@@ -353,6 +353,7 @@ namespace Frosty.Core
             string exit;
             bool normal = false;
             bool relaunch = false;
+            bool missed = false;
             if (handle != IntPtr.Zero)
             {
                 while (WaitForSingleObject(handle, modules.NextWait) == WaitTimeout)
@@ -374,14 +375,15 @@ namespace Frosty.Core
                     Thread.Sleep((int)Math.Min(modules.NextWait, 1000));
                     modules.Sample();
                 }
-                exit = $"an unknown exit code (Windows error {openError} opening the process)";
+                // error 87: it had already closed, as the EA app's first copy of the game does within a second
+                missed = openError == 87;
+                exit = missed ? "an exit code Frosty was too late to read (if another copy starts right after, this was the EA app's copy protection restarting the game)" : $"an unknown exit code (Windows error {openError} opening the process)";
             }
 
-            // the EA app's first copy of the game closes within a second, too soon to list anything
-            modules.Report("before it closed", relaunch);
+            modules.Report("before it closed", relaunch || missed);
             DiagnosticLog.Log($"Game process {processId} exited after {(DateTime.Now - started).TotalSeconds:0}s with {exit}");
             if (!normal)
-                LogCrashReports(name + ".exe", gameFolder, started.AddSeconds(-5));
+                LogCrashReports(name + ".exe", gameFolder, processId, started.AddSeconds(-5), missed);
         }
 
         // DLLs seen in the game while it starts; overlays, antivirus hooks and mod loaders show up here
@@ -523,6 +525,7 @@ namespace Frosty.Core
             switch (code)
             {
                 case 0: meaning = "normal exit"; break;
+                case 1: meaning = "ended from outside, e.g. Task Manager, or the game reported an error"; break;
                 case 0xC0000005: meaning = "access violation, a crash"; break;
                 case 0xC0000409: meaning = "stack buffer overrun or fail-fast, a crash"; break;
                 case 0xC0000374: meaning = "heap corruption, a crash"; break;
@@ -540,8 +543,9 @@ namespace Frosty.Core
         }
 
         // Windows Error Reporting names the module that crashed; the game can also leave a crash dump
-        private static void LogCrashReports(string exeName, string gameFolder, DateTime since)
+        private static void LogCrashReports(string exeName, string gameFolder, int processId, DateTime since, bool onlyIfFound)
         {
+            string prefix = $"Game process {processId}: ";
             string[] sources = { "Application Error", "Application Hang", "Windows Error Reporting" };
             Stopwatch timer = Stopwatch.StartNew();
             bool found = false;
@@ -565,32 +569,32 @@ namespace Frosty.Core
                         if (entry.Source == "Application Error" && (entry.InstanceId & 0xFFFF) == 1000 && fields != null && fields.Length >= 8)
                         {
                             string modulePath = (fields.Length > 11) ? fields[11] : fields[3];
-                            DiagnosticLog.Log($"Crash ({entry.TimeGenerated:HH:mm:ss}): faulting module {fields[3]} v{fields[4]} at offset 0x{fields[7].Replace("0x", "")}, exception code 0x{fields[6].Replace("0x", "")}; module path {modulePath}");
+                            DiagnosticLog.Log($"{prefix}crash at {entry.TimeGenerated:HH:mm:ss}, faulting module {fields[3]} v{fields[4]} at offset 0x{fields[7].Replace("0x", "")}, exception code 0x{fields[6].Replace("0x", "")}; module path {modulePath}{((fields.Length > 8) ? "; process id in the report 0x" + fields[8].Replace("0x", "") : "")}");
                         }
 
                         string message = string.Join(" | ", entry.Message.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim()));
-                        DiagnosticLog.Log($"Windows event log ({entry.Source}, {entry.TimeGenerated:HH:mm:ss}): {((message.Length > 1500) ? message.Substring(0, 1500) + "..." : message)}");
+                        DiagnosticLog.Log($"{prefix}Windows event log ({entry.Source}, {entry.TimeGenerated:HH:mm:ss}): {((message.Length > 1500) ? message.Substring(0, 1500) + "..." : message)}");
                         found = true;
                     }
                 }
             }
 
-            if (!found)
-                DiagnosticLog.Log("No crash report for the game in the Windows event log");
+            if (!found && !onlyIfFound)
+                DiagnosticLog.Log(prefix + "no crash report in the Windows event log");
 
             bool reportFound = false;
-            Run(() => reportFound = LogErrorReports(exeName, since));
-            Run(() => LogCrashDumps(gameFolder, since));
+            Run(() => reportFound = LogErrorReports(exeName, prefix, since));
+            Run(() => LogCrashDumps(gameFolder, prefix, since, onlyIfFound));
 
-            if (!found && !reportFound)
+            if (!found && !reportFound && !onlyIfFound)
             {
                 object disabled = ReadRegistry(@"SOFTWARE\Policies\Microsoft\Windows\Windows Error Reporting", "Disabled") ?? ReadRegistry(@"SOFTWARE\Microsoft\Windows\Windows Error Reporting", "Disabled");
-                DiagnosticLog.Log($"Windows Error Reporting is {((disabled != null && Convert.ToInt32(disabled) == 1) ? "turned OFF on this PC, so Windows can't name the crashing module" : "on")}; with no report, the game may have handled the error itself and closed");
+                DiagnosticLog.Log($"{prefix}Windows Error Reporting is {((disabled != null && Convert.ToInt32(disabled) == 1) ? "turned OFF on this PC, so Windows can't name the crashing module" : "on")}; with no report, the game may have handled the error itself and closed");
             }
         }
 
         // the report folders keep the crash details even when the event log entry is missing
-        private static bool LogErrorReports(string exeName, DateTime since)
+        private static bool LogErrorReports(string exeName, string prefix, DateTime since)
         {
             string[] roots =
             {
@@ -634,7 +638,7 @@ namespace Frosty.Core
                             signature.Add($"{values[$"Sig[{i}].Name"]}={(values.TryGetValue($"Sig[{i}].Value", out string v) ? v : "")}");
 
                         string eventType = values.TryGetValue("EventType", out string type) ? type : "?";
-                        DiagnosticLog.Log($"Windows error report {report.FullName} ({eventType}): {string.Join(", ", signature)}");
+                        DiagnosticLog.Log($"{prefix}Windows error report {report.FullName} ({eventType}): {string.Join(", ", signature)}");
                         found = true;
                     }
                 }
@@ -642,7 +646,7 @@ namespace Frosty.Core
             return found;
         }
 
-        private static void LogCrashDumps(string gameFolder, DateTime since)
+        private static void LogCrashDumps(string gameFolder, string prefix, DateTime since, bool onlyIfFound)
         {
             List<string> folders = new List<string>
             {
@@ -664,7 +668,8 @@ namespace Frosty.Core
                     DiagnosticLog.Detail($"  couldn't look for crash dumps in {folder}: {e.Message}");
                 }
             }
-            DiagnosticLog.Log($"Crash dump files written since the launch: {(dumps.Count > 0 ? string.Join("; ", dumps) : "none")}");
+            if (dumps.Count > 0 || !onlyIfFound)
+                DiagnosticLog.Log($"{prefix}crash dump files written since it started: {(dumps.Count > 0 ? string.Join("; ", dumps) : "none")}");
         }
     }
 }
