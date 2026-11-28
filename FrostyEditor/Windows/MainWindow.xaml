@@ -389,7 +389,7 @@
                                                 </TextBlock>
                                             </StackPanel>-->
                                             <StackPanel x:Name="generalSupportPanel" Orientation="Horizontal" Margin="8,8,0,0" Visibility="Collapsed">
-                                                <TextBlock Text="Frosty 1.7+ Discord:" Foreground="{StaticResource FontColor}" Margin="0,0,20,0"/>
+                                                <TextBlock Text="This version (1.7+):" Foreground="{StaticResource FontColor}" Margin="0,0,20,0"/>
                                                 <TextBlock>
                                                     <Hyperlink NavigateUri="https://discord.gg/Fwxf3sxRu5" Foreground="{StaticResource FontColor}" RequestNavigate="hyperlink_RequestNavigate">
                                                         https://discord.gg/Fwxf3sxRu5
@@ -397,7 +397,7 @@
                                                 </TextBlock>
                                             </StackPanel>
                                             <StackPanel x:Name="originalFrostyPanel" Orientation="Horizontal" Margin="8,8,0,0" Visibility="Collapsed">
-                                                <TextBlock Text="Frosty 1.0.6.3 Discord:" Foreground="{StaticResource FontColor}" Margin="0,0,20,0"/>
+                                                <TextBlock Text="Original Frosty Toolsuite:" Foreground="{StaticResource FontColor}" Margin="0,0,20,0"/>
                                                 <TextBlock>
                                                     <Hyperlink NavigateUri="https://discord.gg/sB8ZUAT" Foreground="{StaticResource FontColor}" RequestNavigate="hyperlink_RequestNavigate">
                                                         https://discord.gg/sB8ZUAT
