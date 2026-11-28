@@ -16,6 +16,14 @@
         <conv:BooleanToVisibilityConverter x:Key="booleanToVisibilityConverter"/>
         <local:ModAppliedConverter x:Key="ModAppliedConverter"/>
         <local:AppliedModsDropHandler x:Key="AppliedModsDropHandler"/>
+        <!-- [DAI fix] description tooltips; ModTooltipsEnabled is set from the Mod Description Tooltips option -->
+        <local:ModTooltipConverter x:Key="ModTooltipConverter"/>
+        <Style x:Key="ModTooltipListViewItemStyle" TargetType="{x:Type ListViewItem}" BasedOn="{StaticResource {x:Type ListViewItem}}">
+            <Setter Property="ToolTip" Value="{Binding Converter={StaticResource ModTooltipConverter}}"/>
+            <Setter Property="ToolTipService.IsEnabled" Value="{DynamicResource ModTooltipsEnabled}"/>
+            <Setter Property="ToolTipService.InitialShowDelay" Value="600"/>
+            <Setter Property="ToolTipService.ShowDuration" Value="30000"/>
+        </Style>
         <Style x:Key="ContainerStyle" TargetType="{x:Type GroupItem}">
             <Setter Property="Template">
                 <Setter.Value>
@@ -493,7 +501,7 @@
                                                                      LostFocus="availableModsFilter_LostFocus"/>
                                     </DockPanel>
 
-                                    <ListView x:Name="availableModsList" Grid.Row="2" MouseDoubleClick="availableModsList_MouseDoubleClick" SelectionChanged="availableModsList_SelectionChanged" ContextMenuOpening="availableModsList_ContextMenuOpening" FocusManager.IsFocusScope="True">
+                                    <ListView x:Name="availableModsList" Grid.Row="2" ItemContainerStyle="{StaticResource ModTooltipListViewItemStyle}" MouseDoubleClick="availableModsList_MouseDoubleClick" SelectionChanged="availableModsList_SelectionChanged" ContextMenuOpening="availableModsList_ContextMenuOpening" FocusManager.IsFocusScope="True">
                                         <!-- [DAI fix] Reconfigure... -->
                                         <ListView.ContextMenu>
                                             <ContextMenu>
@@ -511,7 +519,7 @@
                                                                 <Grid Margin="0,0,16,0">
                                                                     <Expander x:Name="modsExpander" IsExpanded="False">
                                                                         <Border BorderThickness="1" BorderBrush="{DynamicResource DividerBrush}" Margin="16, 0, -97, 2">
-                                                                            <ListView x:Name="collectionModsList" ItemsSource="{Binding Path=Mods}" MouseDoubleClick="collectionModsList_MouseDoubleClick" ScrollViewer.HorizontalScrollBarVisibility="Disabled" PreviewMouseWheel="ScrollViewer_PreviewMouseWheel" LostFocus="collectionModsList_LostFocus">
+                                                                            <ListView x:Name="collectionModsList" ItemsSource="{Binding Path=Mods}" ItemContainerStyle="{StaticResource ModTooltipListViewItemStyle}" MouseDoubleClick="collectionModsList_MouseDoubleClick" ScrollViewer.HorizontalScrollBarVisibility="Disabled" PreviewMouseWheel="ScrollViewer_PreviewMouseWheel" LostFocus="collectionModsList_LostFocus">
                                                                                 <ListView.View>
                                                                                     <GridView ScrollViewer.CanContentScroll="False">
                                                                                         <GridView.ColumnHeaderContainerStyle>
@@ -965,7 +973,8 @@
                                 <Grid>
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="38"/>
-                                        <RowDefinition Height="*"/>
+                                        <RowDefinition Height="*" MinHeight="80"/>
+                                        <RowDefinition x:Name="appliedModDescRow" Height="0"/>
                                     </Grid.RowDefinitions>
 
                                     <Border Grid.Row="0" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
@@ -1044,6 +1053,10 @@
                                         <ListBox.ItemContainerStyle>
                                             <Style TargetType="{x:Type ListBoxItem}" BasedOn="{StaticResource {x:Type ListBoxItem}}">
                                                 <Setter Property="DockPanel.Dock" Value="Top" />
+                                                <Setter Property="ToolTip" Value="{Binding Converter={StaticResource ModTooltipConverter}}"/>
+                                                <Setter Property="ToolTipService.IsEnabled" Value="{DynamicResource ModTooltipsEnabled}"/>
+                                                <Setter Property="ToolTipService.InitialShowDelay" Value="600"/>
+                                                <Setter Property="ToolTipService.ShowDuration" Value="30000"/>
                                             </Style>
                                         </ListBox.ItemContainerStyle>
                                         <ListBox.ItemsPanel>
@@ -1052,6 +1065,38 @@
                                             </ItemsPanelTemplate>
                                         </ListBox.ItemsPanel>
                                     </ListBox>
+
+                                    <!-- [DAI fix] selected applied mod's description -->
+                                    <Border x:Name="appliedModDescPanel" Grid.Row="2" Visibility="Collapsed" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0">
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="*"/>
+                                            </Grid.RowDefinitions>
+
+                                            <Border Grid.Row="0" Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
+                                                <DockPanel Margin="10,5,8,5" LastChildFill="True">
+                                                    <Button x:Name="appliedModDetailsButton" DockPanel.Dock="Right" Style="{StaticResource GhostButtonStyle}" Height="26" Padding="8,0,10,0" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="Show this mod's full description, screenshots and affected files in the Description tab" Click="appliedModDetailsButton_Click">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <TextBlock Text="&#xE946;" Style="{StaticResource GlyphTextStyle}" Foreground="{DynamicResource IconBrush}" VerticalAlignment="Center"/>
+                                                            <TextBlock Text="Full Details" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                                                        </StackPanel>
+                                                    </Button>
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock x:Name="appliedModDescTitle" Foreground="{DynamicResource HeaderFontBrush}" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis"/>
+                                                        <DockPanel LastChildFill="True">
+                                                            <TextBlock x:Name="appliedModDescVersion" DockPanel.Dock="Right" Margin="8,0,0,0" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                                                            <TextBlock x:Name="appliedModDescAuthor" Foreground="{DynamicResource SecondaryFontBrush}" TextTrimming="CharacterEllipsis"/>
+                                                        </DockPanel>
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Border>
+
+                                            <TextBox x:Name="appliedModDescText" Grid.Row="1" IsReadOnly="True" FontFamily="MS Reference Sans Serif" Padding="8,6,8,6" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                                                     Background="{DynamicResource ListBackground}" Foreground="{DynamicResource FontColor}" BorderThickness="0"/>
+                                        </Grid>
+                                    </Border>
+                                    <GridSplitter x:Name="appliedModDescSplitter" Grid.Row="2" Height="4" VerticalAlignment="Top" HorizontalAlignment="Stretch" Background="Transparent" Visibility="Collapsed"/>
                                 </Grid>
                             </ctrl:FrostyTabItem>
                             <!-- Mod Description -->

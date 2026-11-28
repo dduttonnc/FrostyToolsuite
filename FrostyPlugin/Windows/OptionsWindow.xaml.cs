@@ -398,7 +398,7 @@ namespace Frosty.Core.Windows
             new[] { "Launch", nameof(UseSteamProtocol), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(CommandLineArgs) },
             new[] { "Mods & ModData", nameof(UseCustomModsDirectory), nameof(CustomModsDirectory), nameof(MaxCasFileSize), nameof(UseAltSymLink) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
-            new[] { "Interface", nameof(Theme), nameof(RememberChoice), nameof(ProgressView) },
+            new[] { "Interface", nameof(Theme), nameof(ModTooltips), nameof(RememberChoice), nameof(ProgressView) },
             new[] { "Performance", nameof(WorkerPriority), nameof(WorkerThreads) },
             new[] { "Updates", nameof(UpdateCheck) },
         };
@@ -459,6 +459,19 @@ namespace Frosty.Core.Windows
         public CustomComboData<string, string> Theme { get; set; }
 
         public static void ApplyTheme() => FrostyThemeManager.Apply(Config.Get<string>("Theme", FrostyThemeManager.DefaultTheme));
+
+        // [DAI fix] hover tooltips on the mod lists; read by the Mod Manager through the ModTooltipsEnabled resource
+        [Category("Interface")]
+        [DisplayName("Mod Description Tooltips")]
+        [Description("Shows the first few lines of a mod's description when the mouse rests on it in the Available Mods or Applied Mods list. Turn it off if the pop-ups get in the way.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool ModTooltips { get; set; } = true;
+
+        public static void ApplyModTooltips()
+        {
+            if (Application.Current != null)
+                Application.Current.Resources["ModTooltipsEnabled"] = Config.Get<bool>("ModTooltips", true);
+        }
 
         // [DAI fix] for troubleshooting someone else's PC; off by default so normal logs stay the same
         [Category("Logging")]
@@ -554,6 +567,7 @@ namespace Frosty.Core.Windows
             CustomModsDirectory = Config.Get<string>("CustomModsDirectory", "");
             DiagnosticLogging = Config.Get<bool>("DiagnosticLogging", false);
             AutoLogCleanup = Config.Get<bool>("AutoLogCleanup", false);
+            ModTooltips = Config.Get<bool>("ModTooltips", true);
 
             List<string> threadValues = new List<string>();
             List<string> threadNames = new List<string>();
@@ -595,6 +609,7 @@ namespace Frosty.Core.Windows
             Config.Add("WorkerPriority", WorkerPriority.SelectedValue);
             Config.Add("ProgressView", ProgressView.SelectedValue);
             Config.Add("Theme", Theme.SelectedValue);
+            Config.Add("ModTooltips", ModTooltips);
             Config.Add("DiagnosticLogging", DiagnosticLogging);
             Config.Add("AutoLogCleanup", AutoLogCleanup);
             Config.Add("LogCleanupDays", LogCleanupDays.SelectedValue);
@@ -602,6 +617,7 @@ namespace Frosty.Core.Windows
             ApplyLogCleanup();
             ApplyDiagnosticSetting();
             ApplyTheme();
+            ApplyModTooltips();
 
             if (RememberChoice)
                 Config.Add("DefaultProfile2", ProfilesLibrary.ProfileName);
