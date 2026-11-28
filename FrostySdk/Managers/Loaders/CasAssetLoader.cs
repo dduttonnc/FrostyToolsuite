@@ -5,10 +5,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
-using System.Text;
-using System.Threading;
-using System.Threading.Tasks;
-using FrostySdk.Interfaces;
 
 namespace FrostySdk.Managers
 {
@@ -50,26 +46,14 @@ namespace FrostySdk.Managers
                 public List<BaseBundleInfo> ToList() => items.FindAll(bi => bi != null);
             }
 
-            // [DAI fix] the loading thread runs at the CPU priority option too
+            // [DAI fix] parsed ahead on the worker pool, added here in the original order
             public void Load(AssetManager parent, BinarySbDataHelper helper)
             {
-                Thread thread = Thread.CurrentThread;
-                ThreadPriority oldPriority = thread.Priority;
-                thread.Priority = WorkerPool.Priority;
-                try
-                {
-                    LoadSuperBundles(parent, helper);
-                }
-                finally
-                {
-                    thread.Priority = oldPriority;
-                }
-            }
-
-            // [DAI fix] parsed ahead on the worker pool, added here in the original order
-            private void LoadSuperBundles(AssetManager parent, BinarySbDataHelper helper)
-            {
-                Pipeline pipeline = new Pipeline(parent, new List<SuperBundleInfo>(parent.m_fileSystem.EnumerateSuperBundleInfos()));
+                List<SuperBundleInfo> sbInfos = new List<SuperBundleInfo>(parent.m_fileSystem.EnumerateSuperBundleInfos());
+                LoadPipeline<PreparedSuperBundle> pipeline = new LoadPipeline<PreparedSuperBundle>(parent, sbInfos.ConvertAll(sbInfo => sbInfo.Name),
+                    i => ReadTocs(parent, sbInfos[i], i),
+                    sb => sb.Bundles.Count,
+                    (sb, start, count) => ReadBundles(parent, sb.Bundles, start, count));
                 int sbCount = pipeline.Count;
 
                 for (int sbIndex = 0; sbIndex < sbCount; sbIndex++)
@@ -104,8 +88,6 @@ namespace FrostySdk.Managers
                         parent.WriteToLog("progress:{0}", (sbIndex + added / (double)sb.Bundles.Count) * 100.0 / sbCount);
                     }
                 }
-
-                pipeline.ClearList();
             }
 
             private struct TocChunk
@@ -118,163 +100,6 @@ namespace FrostySdk.Managers
             {
                 public List<TocChunk> Chunks = new List<TocChunk>();
                 public List<BaseBundleInfo> Bundles;
-            }
-
-            private class BundleBatch
-            {
-                public int SbIndex;
-                public int Start;
-                public Task<DbObject[]> Task;
-            }
-
-            // [DAI fix] schedules strictly in load order, so the loading thread never waits on work that can't start
-            private class Pipeline
-            {
-                private const int BatchSize = 64;
-                private const int MaxLines = 32;
-
-                private readonly AssetManager parent;
-                private readonly List<SuperBundleInfo> sbInfos;
-                private readonly Task<PreparedSuperBundle>[] tocs;
-                private readonly int tocWindow;
-                private readonly int maxBatches;
-                private readonly Queue<BundleBatch> batches = new Queue<BundleBatch>();
-                private readonly ILoadingListLogger logger;
-                private readonly Stopwatch timer = Stopwatch.StartNew();
-                private long lastUpdate = -1000;
-                private int nextToc;
-                private int nextSb;
-                private int nextStart;
-
-                public Pipeline(AssetManager inParent, List<SuperBundleInfo> inSbInfos)
-                {
-                    parent = inParent;
-                    sbInfos = inSbInfos;
-                    tocs = new Task<PreparedSuperBundle>[sbInfos.Count];
-                    tocWindow = Math.Max(2, WorkerPool.MaxThreads);
-                    maxBatches = 2 * tocWindow;
-                    logger = parent.m_logger as ILoadingListLogger;
-                }
-
-                public int Count => sbInfos.Count;
-
-                public string Name(int sbIndex) => sbInfos[sbIndex].Name;
-
-                public PreparedSuperBundle WaitToc(int sbIndex)
-                {
-                    Pump(sbIndex);
-                    PreparedSuperBundle sb = tocs[sbIndex].GetAwaiter().GetResult();
-                    Pump(sbIndex);
-                    return sb;
-                }
-
-                public DbObject[] WaitBatch(int sbIndex, int start)
-                {
-                    if (batches.Count == 0)
-                        Pump(sbIndex);
-
-                    BundleBatch batch = batches.Peek();
-                    Debug.Assert(batch.SbIndex == sbIndex && batch.Start == start);
-
-                    // keep scheduling while a toc that is holding up later batches finishes
-                    while (!batch.Task.IsCompleted)
-                    {
-                        Task toc = BlockingToc();
-                        if (toc == null)
-                            Task.WaitAny(batch.Task);
-                        else
-                            Task.WaitAny(batch.Task, toc);
-                        Pump(sbIndex);
-                    }
-
-                    batches.Dequeue();
-                    DbObject[] parsed = batch.Task.GetAwaiter().GetResult();
-                    Pump(sbIndex);
-                    return parsed;
-                }
-
-                private Task BlockingToc()
-                {
-                    if (batches.Count < maxBatches && nextSb < nextToc && !tocs[nextSb].IsCompleted)
-                        return tocs[nextSb];
-                    return null;
-                }
-
-                private void Pump(int sbIndex)
-                {
-                    while (nextToc < sbInfos.Count && nextToc < sbIndex + tocWindow)
-                    {
-                        int i = nextToc++;
-                        tocs[i] = WorkerPool.Run(() => ReadTocs(parent, sbInfos[i], i));
-                    }
-
-                    while (batches.Count < maxBatches && nextSb < nextToc && tocs[nextSb].IsCompleted)
-                    {
-                        List<BaseBundleInfo> bundles = tocs[nextSb].GetAwaiter().GetResult().Bundles;
-                        if (nextStart >= bundles.Count)
-                        {
-                            nextSb++;
-                            nextStart = 0;
-                            continue;
-                        }
-
-                        int start = nextStart;
-                        int count = Math.Min(BatchSize, bundles.Count - start);
-                        batches.Enqueue(new BundleBatch
-                        {
-                            SbIndex = nextSb,
-                            Start = start,
-                            Task = WorkerPool.Run(() => ReadBundles(parent, bundles, start, count))
-                        });
-                        nextStart += count;
-                    }
-                }
-
-                public void UpdateList(int sbIndex, int added, int total)
-                {
-                    if (logger == null || timer.ElapsedMilliseconds - lastUpdate < 100)
-                        return;
-                    lastUpdate = timer.ElapsedMilliseconds;
-
-                    StringBuilder text = new StringBuilder();
-                    text.Append(sbInfos[sbIndex].Name).AppendFormat("  (adding {0}/{1} bundles)", added, total);
-
-                    int end = Math.Min(sbIndex + tocWindow, sbInfos.Count);
-                    for (int i = sbIndex + 1; i < end; i++)
-                    {
-                        if (i - sbIndex == MaxLines)
-                        {
-                            text.AppendFormat("\n... and {0} more", end - i);
-                            break;
-                        }
-
-                        string state;
-                        if (tocs[i] == null || !tocs[i].IsCompleted)
-                            state = "reading";
-                        else if (i > nextSb || (i == nextSb && nextStart == 0))
-                            state = "waiting";
-                        else
-                            state = IsUnpacking(i) ? "unpacking" : "ready";
-
-                        text.Append('\n').Append(sbInfos[i].Name).Append("  (").Append(state).Append(')');
-                    }
-
-                    logger.LogLoadingList(text.ToString());
-                }
-
-                private bool IsUnpacking(int sbIndex)
-                {
-                    if (sbIndex == nextSb)
-                        return true;
-                    foreach (BundleBatch batch in batches)
-                    {
-                        if (batch.SbIndex == sbIndex && !batch.Task.IsCompleted)
-                            return true;
-                    }
-                    return false;
-                }
-
-                public void ClearList() => logger?.LogLoadingList("");
             }
 
             private static void AddTocChunks(AssetManager parent, PreparedSuperBundle sb)
