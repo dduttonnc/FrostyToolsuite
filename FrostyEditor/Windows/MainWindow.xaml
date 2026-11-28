@@ -389,18 +389,18 @@
                                                 </TextBlock>
                                             </StackPanel>-->
                                             <StackPanel x:Name="generalSupportPanel" Orientation="Horizontal" Margin="8,8,0,0" Visibility="Collapsed">
-                                                <TextBlock Text="General Support:" Foreground="{StaticResource FontColor}" Margin="0,0,20,0"/>
+                                                <TextBlock Text="This version (1.7+):" Foreground="{StaticResource FontColor}" Margin="0,0,20,0"/>
                                                 <TextBlock>
-                                                    <Hyperlink NavigateUri="https://discord.gg/sB8ZUAT" Foreground="{StaticResource FontColor}" RequestNavigate="hyperlink_RequestNavigate">
-                                                        https://discord.gg/sB8ZUAT
+                                                    <Hyperlink NavigateUri="https://discord.gg/Fwxf3sxRu5" Foreground="{StaticResource FontColor}" RequestNavigate="hyperlink_RequestNavigate">
+                                                        https://discord.gg/Fwxf3sxRu5
                                                     </Hyperlink>
                                                 </TextBlock>
                                             </StackPanel>
-                                            <StackPanel x:Name="veilguardPanel" Orientation="Horizontal" Margin="8,8,0,0" Visibility="Collapsed">
-                                                <TextBlock Text="Veilguard Support:" Foreground="{StaticResource FontColor}" Margin="0,0,20,0"/>
+                                            <StackPanel x:Name="originalFrostyPanel" Orientation="Horizontal" Margin="8,8,0,0" Visibility="Collapsed">
+                                                <TextBlock Text="Original Frosty Toolsuite:" Foreground="{StaticResource FontColor}" Margin="0,0,20,0"/>
                                                 <TextBlock>
-                                                    <Hyperlink NavigateUri="https://discord.gg/pKF9ReTdAh" Foreground="{StaticResource FontColor}" RequestNavigate="hyperlink_RequestNavigate">
-                                                        https://discord.gg/pKF9ReTdAh
+                                                    <Hyperlink NavigateUri="https://discord.gg/sB8ZUAT" Foreground="{StaticResource FontColor}" RequestNavigate="hyperlink_RequestNavigate">
+                                                        https://discord.gg/sB8ZUAT
                                                     </Hyperlink>
                                                 </TextBlock>
                                             </StackPanel>
