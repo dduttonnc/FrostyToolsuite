@@ -1627,18 +1627,26 @@ namespace Frosty.ModSupport
                 assetEntries.AddRange(m_modifiedRes.Values);
                 assetEntries.AddRange(m_modifiedChunks.Values);
 
+                // [SWBF2 fix] with Diagnostic Logging on, the log shows how long each handler took and on what
+                HandlerTiming.Reset();
+                Stopwatch handlerWatch = Stopwatch.StartNew();
+
                 int currentResource = 0;
                 WorkerPool.ForEach(assetEntries, entry =>
                 {
                     if (entry.ExtraData is HandlerExtraData handlerExtaData)
                     {
+                        HandlerTiming.Begin();
                         handlerExtaData.Handler.Modify(entry, m_am, runtimeResources, handlerExtaData.Data, out byte[] data);
+                        HandlerTiming.End(handlerExtaData.Handler.GetType(), entry.Name);
 
                         if (!m_archiveData.TryAdd(entry.Sha1, new ArchiveInfo() { Data = data, RefCount = 1 }))
                             m_archiveData[entry.Sha1].RefCount++;
                     }
                     ReportProgress(currentResource++, assetEntries.Count);
                 });
+
+                double handlerSeconds = handlerWatch.Elapsed.TotalSeconds;
 
                 // process any new resources added during custom handler modification
                 ProcessModResources(runtimeResources);
@@ -1655,6 +1663,8 @@ namespace Frosty.ModSupport
                     PrintLog(modPackName);
                 }
 #endif
+
+                HandlerTiming.Report(handlerSeconds, handlerWatch.Elapsed.TotalSeconds - handlerSeconds);
 
                 cancelToken.ThrowIfCancellationRequested();
                 logStepTime("Applying handlers");
@@ -2559,6 +2569,7 @@ namespace Frosty.ModSupport
                 // create the frosty mod list file
                 File.WriteAllText(Path.Combine(modDataPath, m_patchPath, "mods.json"), JsonConvert.SerializeObject(GenerateModInfoList(modPaths, rootPath), Formatting.Indented));
                 File.WriteAllText(dataVersionPath, DataVersions.ModDataVersion.ToString());
+                logStepTime("Writing manifest");
                 if (DiagnosticLog.Enabled)
                     LogDiagnostics(() => LogModDataContents(modDataPath));
 

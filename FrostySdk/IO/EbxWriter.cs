@@ -161,18 +161,27 @@ namespace FrostySdk.IO
 
         public override void WriteAsset(EbxAsset asset, Stream stream = null)
         {
-            if (m_flags.HasFlag(EbxWriteFlags.DoNotSort))
+            // [SWBF2 fix] timed for Diagnostic Logging while a custom handler runs
+            int timed = HandlerTiming.Enter(HandlerTiming.Part.WriteEbx);
+            try
             {
-                foreach (object obj in asset.Objects)
-                    ExtractClass(obj.GetType(), obj);
-                WriteEbx(asset.FileGuid);
+                if (m_flags.HasFlag(EbxWriteFlags.DoNotSort))
+                {
+                    foreach (object obj in asset.Objects)
+                        ExtractClass(obj.GetType(), obj);
+                    WriteEbx(asset.FileGuid);
+                }
+                else
+                {
+                    List<object> writeObjs = new List<object>();
+                    foreach (object obj in asset.RootObjects)
+                        writeObjs.Add(obj);
+                    WriteEbxObjects(writeObjs, asset.FileGuid);
+                }
             }
-            else
+            finally
             {
-                List<object> writeObjs = new List<object>();
-                foreach (object obj in asset.RootObjects)
-                    writeObjs.Add(obj);
-                WriteEbxObjects(writeObjs, asset.FileGuid);
+                HandlerTiming.Leave(timed);
             }
         }
 
@@ -1045,18 +1054,27 @@ namespace FrostySdk.IO
 
         public override void WriteAsset(EbxAsset asset, Stream stream = null)
         {
-            if (m_flags.HasFlag(EbxWriteFlags.DoNotSort))
+            // [SWBF2 fix] timed for Diagnostic Logging while a custom handler runs
+            int timed = HandlerTiming.Enter(HandlerTiming.Part.WriteEbx);
+            try
             {
-                foreach (object obj in asset.Objects)
-                    ExtractClass(obj.GetType(), obj);
-                WriteEbx(asset.FileGuid);
+                if (m_flags.HasFlag(EbxWriteFlags.DoNotSort))
+                {
+                    foreach (object obj in asset.Objects)
+                        ExtractClass(obj.GetType(), obj);
+                    WriteEbx(asset.FileGuid);
+                }
+                else
+                {
+                    List<object> writeObjs = new List<object>();
+                    foreach (object obj in asset.RootObjects)
+                        writeObjs.Add(obj);
+                    WriteEbxObjects(writeObjs, asset.FileGuid);
+                }
             }
-            else
+            finally
             {
-                List<object> writeObjs = new List<object>();
-                foreach (object obj in asset.RootObjects)
-                    writeObjs.Add(obj);
-                WriteEbxObjects(writeObjs, asset.FileGuid);
+                HandlerTiming.Leave(timed);
             }
         }
 

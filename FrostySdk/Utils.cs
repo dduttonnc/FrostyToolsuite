@@ -998,7 +998,18 @@ namespace FrostySdk
         }
 
         public static byte[] CompressFile(byte[] inData, Texture texture = null, ResourceType resType = ResourceType.Invalid, CompressionType compressionOverride = CompressionType.Default, uint offset = 0)
-            => CompressFile(inData, texture, resType, compressionOverride, offset, 9);
+        {
+            // [SWBF2 fix] timed for Diagnostic Logging while a custom handler runs
+            int timed = HandlerTiming.Enter(HandlerTiming.Part.Compress);
+            try
+            {
+                return CompressFile(inData, texture, resType, compressionOverride, offset, 9);
+            }
+            finally
+            {
+                HandlerTiming.Leave(timed);
+            }
+        }
 
         // [DAI fix] for Frosty's own cache: zlib level 1 is many times faster than 9 and reads back the same
         public static byte[] CompressFileForCache(byte[] inData) => CompressFile(inData, null, ResourceType.Invalid, CompressionType.Default, 0, 1);
