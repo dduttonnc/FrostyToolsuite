@@ -132,10 +132,13 @@ namespace FrostySdk.IO
         public uint Hash;
     }
 
-    public struct EbxImportReference
+    public struct EbxImportReference : IEquatable<EbxImportReference>
     {
         public Guid FileGuid;
         public Guid ClassGuid;
+
+        // [SWBF2 fix] compared without boxing; the ebx writer looks up every pointer's import
+        public bool Equals(EbxImportReference b) => FileGuid == b.FileGuid && ClassGuid == b.ClassGuid;
 
         public override string ToString() => FileGuid.ToString() + "/" + ClassGuid.ToString();
 
