@@ -347,11 +347,13 @@ namespace Frosty.Core
         private static void WatchProcess(string name, string gameFolder, int processId, IntPtr handle, int openError, DateTime started)
         {
             DiagnosticLog.Log($"Game process {processId} started at {started:HH:mm:ss}, command line: {GetCommandLine(processId) ?? "(couldn't be read)"}");
-            ModuleSampler modules = new ModuleSampler(processId);
+            ModuleSampler modules = new ModuleSampler(processId, gameFolder);
             modules.Sample();
 
             string exit;
             bool normal = false;
+            bool relaunch = false;
+            bool missed = false;
             if (handle != IntPtr.Zero)
             {
                 while (WaitForSingleObject(handle, modules.NextWait) == WaitTimeout)
@@ -359,7 +361,8 @@ namespace Frosty.Core
                 if (GetExitCodeProcess(handle, out uint code))
                 {
                     exit = DescribeExitCode(code);
-                    normal = code == 0 || code == EaRelaunchCode;
+                    relaunch = code == EaRelaunchCode;
+                    normal = code == 0 || relaunch;
                 }
                 else
                     exit = "an unknown exit code";
@@ -372,25 +375,32 @@ namespace Frosty.Core
                     Thread.Sleep((int)Math.Min(modules.NextWait, 1000));
                     modules.Sample();
                 }
-                exit = $"an unknown exit code (Windows error {openError} opening the process)";
+                // error 87: it had already closed, as the EA app's first copy of the game does within a second
+                missed = openError == 87;
+                exit = missed ? "an exit code Frosty was too late to read (if another copy starts right after, this was the EA app's copy protection restarting the game)" : $"an unknown exit code (Windows error {openError} opening the process)";
             }
 
-            modules.Report("before it closed");
+            modules.Report("before it closed", relaunch || missed);
             DiagnosticLog.Log($"Game process {processId} exited after {(DateTime.Now - started).TotalSeconds:0}s with {exit}");
             if (!normal)
-                LogCrashReports(name + ".exe", gameFolder, started.AddSeconds(-5));
+                LogCrashReports(name + ".exe", gameFolder, processId, started.AddSeconds(-5), missed);
         }
 
         // DLLs seen in the game while it starts; overlays, antivirus hooks and mod loaders show up here
         private sealed class ModuleSampler
         {
             private readonly int m_processId;
+            private readonly string m_gameFolder;
             private readonly HashSet<string> m_modules = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             private readonly Stopwatch m_timer = Stopwatch.StartNew();
             private string m_error;
             private bool m_done;
 
-            public ModuleSampler(int processId) => m_processId = processId;
+            public ModuleSampler(int processId, string gameFolder)
+            {
+                m_processId = processId;
+                m_gameFolder = gameFolder;
+            }
 
             public uint NextWait => m_done ? uint.MaxValue : (m_timer.Elapsed.TotalSeconds < 10) ? 200u : 2000u;
 
@@ -416,10 +426,10 @@ namespace Frosty.Core
                 }
 
                 if (m_timer.Elapsed.TotalSeconds > 120)
-                    Report("in its first 2 minutes");
+                    Report("in its first 2 minutes", false);
             }
 
-            public void Report(string when)
+            public void Report(string when, bool quietIfEmpty)
             {
                 if (m_done)
                     return;
@@ -427,12 +437,17 @@ namespace Frosty.Core
 
                 if (m_modules.Count == 0)
                 {
-                    DiagnosticLog.Log($"Game process {m_processId}: its DLL list couldn't be read ({m_error ?? "it closed too soon"})");
+                    if (!quietIfEmpty)
+                        DiagnosticLog.Log($"Game process {m_processId}: its DLL list couldn't be read ({m_error ?? "it closed too soon"})");
                     return;
                 }
 
                 string windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows).TrimEnd('\\') + "\\";
-                List<string> other = new List<string>();
+                List<string> fromOthers = new List<string>();
+                List<string> fromGame = new List<string>();
+                List<string> fromWindows = new List<string>();
+                bool hookLoaded = false;
+
                 foreach (string path in m_modules.OrderBy(p => p))
                 {
                     string company = "";
@@ -448,11 +463,28 @@ namespace Frosty.Core
                     }
 
                     string text = $"{path} ({(version.Length > 0 ? "v" + version : "no version")}{(company.Length > 0 ? ", " + company : "")})";
-                    DiagnosticLog.Detail("  DLL " + text);
-                    if (!path.StartsWith(windows, StringComparison.OrdinalIgnoreCase) || company.IndexOf("Microsoft", StringComparison.OrdinalIgnoreCase) < 0)
-                        other.Add(text);
+                    bool inWindows = path.StartsWith(windows, StringComparison.OrdinalIgnoreCase);
+                    if (!inWindows && Path.GetFileName(path).Equals("CryptBase.dll", StringComparison.OrdinalIgnoreCase))
+                        hookLoaded = true;
+
+                    if (!string.IsNullOrEmpty(m_gameFolder) && path.StartsWith(m_gameFolder, StringComparison.OrdinalIgnoreCase))
+                        fromGame.Add(text);
+                    else if (inWindows && company.IndexOf("Microsoft", StringComparison.OrdinalIgnoreCase) >= 0)
+                        fromWindows.Add(text);
+                    else
+                        fromOthers.Add(text);
                 }
-                DiagnosticLog.Log($"Game process {m_processId} loaded {m_modules.Count} DLLs {when} (full list in the diagnostic log file); not part of Windows: {(other.Count > 0 ? string.Join("; ", other) : "none")}");
+
+                DiagnosticLog.Log($"Game process {m_processId} loaded {m_modules.Count} DLLs {when}: {fromOthers.Count} from other programs and drivers, {fromGame.Count} from the game folder, {fromWindows.Count} part of Windows; the list is in the diagnostic log file, other programs first");
+                foreach (string text in fromOthers)
+                    DiagnosticLog.Detail("  DLL (other program) " + text);
+                foreach (string text in fromGame)
+                    DiagnosticLog.Detail("  DLL (game folder) " + text);
+                foreach (string text in fromWindows)
+                    DiagnosticLog.Detail("  DLL (Windows) " + text);
+
+                if (!string.IsNullOrEmpty(m_gameFolder) && File.Exists(Path.Combine(m_gameFolder, "CryptBase.dll")))
+                    DiagnosticLog.Log($"Frosty's CryptBase.dll {(hookLoaded ? "was loaded by the game" : "was NOT loaded by the game")}");
             }
         }
 
@@ -493,6 +525,7 @@ namespace Frosty.Core
             switch (code)
             {
                 case 0: meaning = "normal exit"; break;
+                case 1: meaning = "ended from outside, e.g. Task Manager, or the game reported an error"; break;
                 case 0xC0000005: meaning = "access violation, a crash"; break;
                 case 0xC0000409: meaning = "stack buffer overrun or fail-fast, a crash"; break;
                 case 0xC0000374: meaning = "heap corruption, a crash"; break;
@@ -510,8 +543,9 @@ namespace Frosty.Core
         }
 
         // Windows Error Reporting names the module that crashed; the game can also leave a crash dump
-        private static void LogCrashReports(string exeName, string gameFolder, DateTime since)
+        private static void LogCrashReports(string exeName, string gameFolder, int processId, DateTime since, bool onlyIfFound)
         {
+            string prefix = $"Game process {processId}: ";
             string[] sources = { "Application Error", "Application Hang", "Windows Error Reporting" };
             Stopwatch timer = Stopwatch.StartNew();
             bool found = false;
@@ -535,32 +569,32 @@ namespace Frosty.Core
                         if (entry.Source == "Application Error" && (entry.InstanceId & 0xFFFF) == 1000 && fields != null && fields.Length >= 8)
                         {
                             string modulePath = (fields.Length > 11) ? fields[11] : fields[3];
-                            DiagnosticLog.Log($"Crash ({entry.TimeGenerated:HH:mm:ss}): faulting module {fields[3]} v{fields[4]} at offset 0x{fields[7].Replace("0x", "")}, exception code 0x{fields[6].Replace("0x", "")}; module path {modulePath}");
+                            DiagnosticLog.Log($"{prefix}crash at {entry.TimeGenerated:HH:mm:ss}, faulting module {fields[3]} v{fields[4]} at offset 0x{fields[7].Replace("0x", "")}, exception code 0x{fields[6].Replace("0x", "")}; module path {modulePath}{((fields.Length > 8) ? "; process id in the report 0x" + fields[8].Replace("0x", "") : "")}");
                         }
 
                         string message = string.Join(" | ", entry.Message.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim()));
-                        DiagnosticLog.Log($"Windows event log ({entry.Source}, {entry.TimeGenerated:HH:mm:ss}): {((message.Length > 1500) ? message.Substring(0, 1500) + "..." : message)}");
+                        DiagnosticLog.Log($"{prefix}Windows event log ({entry.Source}, {entry.TimeGenerated:HH:mm:ss}): {((message.Length > 1500) ? message.Substring(0, 1500) + "..." : message)}");
                         found = true;
                     }
                 }
             }
 
-            if (!found)
-                DiagnosticLog.Log("No crash report for the game in the Windows event log");
+            if (!found && !onlyIfFound)
+                DiagnosticLog.Log(prefix + "no crash report in the Windows event log");
 
             bool reportFound = false;
-            Run(() => reportFound = LogErrorReports(exeName, since));
-            Run(() => LogCrashDumps(gameFolder, since));
+            Run(() => reportFound = LogErrorReports(exeName, prefix, since));
+            Run(() => LogCrashDumps(gameFolder, prefix, since, onlyIfFound));
 
-            if (!found && !reportFound)
+            if (!found && !reportFound && !onlyIfFound)
             {
                 object disabled = ReadRegistry(@"SOFTWARE\Policies\Microsoft\Windows\Windows Error Reporting", "Disabled") ?? ReadRegistry(@"SOFTWARE\Microsoft\Windows\Windows Error Reporting", "Disabled");
-                DiagnosticLog.Log($"Windows Error Reporting is {((disabled != null && Convert.ToInt32(disabled) == 1) ? "turned OFF on this PC, so Windows can't name the crashing module" : "on")}; with no report, the game may have handled the error itself and closed");
+                DiagnosticLog.Log($"{prefix}Windows Error Reporting is {((disabled != null && Convert.ToInt32(disabled) == 1) ? "turned OFF on this PC, so Windows can't name the crashing module" : "on")}; with no report, the game may have handled the error itself and closed");
             }
         }
 
         // the report folders keep the crash details even when the event log entry is missing
-        private static bool LogErrorReports(string exeName, DateTime since)
+        private static bool LogErrorReports(string exeName, string prefix, DateTime since)
         {
             string[] roots =
             {
@@ -604,7 +638,7 @@ namespace Frosty.Core
                             signature.Add($"{values[$"Sig[{i}].Name"]}={(values.TryGetValue($"Sig[{i}].Value", out string v) ? v : "")}");
 
                         string eventType = values.TryGetValue("EventType", out string type) ? type : "?";
-                        DiagnosticLog.Log($"Windows error report {report.FullName} ({eventType}): {string.Join(", ", signature)}");
+                        DiagnosticLog.Log($"{prefix}Windows error report {report.FullName} ({eventType}): {string.Join(", ", signature)}");
                         found = true;
                     }
                 }
@@ -612,7 +646,7 @@ namespace Frosty.Core
             return found;
         }
 
-        private static void LogCrashDumps(string gameFolder, DateTime since)
+        private static void LogCrashDumps(string gameFolder, string prefix, DateTime since, bool onlyIfFound)
         {
             List<string> folders = new List<string>
             {
@@ -634,7 +668,8 @@ namespace Frosty.Core
                     DiagnosticLog.Detail($"  couldn't look for crash dumps in {folder}: {e.Message}");
                 }
             }
-            DiagnosticLog.Log($"Crash dump files written since the launch: {(dumps.Count > 0 ? string.Join("; ", dumps) : "none")}");
+            if (dumps.Count > 0 || !onlyIfFound)
+                DiagnosticLog.Log($"{prefix}crash dump files written since it started: {(dumps.Count > 0 ? string.Join("; ", dumps) : "none")}");
         }
     }
 }
