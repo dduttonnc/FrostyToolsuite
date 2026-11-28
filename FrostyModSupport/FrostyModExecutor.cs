@@ -2617,6 +2617,13 @@ namespace Frosty.ModSupport
                 CopyFileIfRequired("thirdparty/fifaconfig.exe", m_fs.BasePath + "FIFASetup\\fifaconfig.exe");
             }
 
+            // [DAI fix] Diagnostic Logging: ModData's links and rewritten files, built now or reused
+            if (DiagnosticLog.Enabled)
+            {
+                LogDiagnostics(() => ModDataDiagnostics.CheckLinks(modDataPath));
+                LogDiagnostics(() => ModDataDiagnostics.CheckRewrittenFiles(m_fs, modDataPath));
+            }
+
             // launch the game (redirecting to the modPath directory)
             Logger.Log("Launching Game");
 
