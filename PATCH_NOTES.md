@@ -16,6 +16,9 @@ Not released yet
 --------
 Improvements:
 - Dead Space (2023): the Mod Manager no longer shows the "hasn't been tested with this version of Frosty" message when you pick the Dead Space profile, and Dead Space is listed with the tested games
+- All games: selecting a mod in the Applied Mods tab shows its description in a panel under the list (title, author, version and the full description text, with any warnings), so it no longer has to be found in the Available Mods list first. Drag the panel's top edge to make it taller or shorter. Its Full Details button opens the Description tab for that mod, with its screenshots and affected files. Selecting a separator or a missing mod hides the panel
+- All games: resting the mouse on a mod in the Available Mods or Applied Mods list shows a tooltip with its title and the first few lines of its description. New 'Mod Description Tooltips' option (Options, Mod Manager Options, Interface), on by default, turns them off; the change shows as soon as the options are saved
+- All games: the Options window can be resized by dragging its edges (Mod Manager and Editor), and it opens at the size it was last left at
 
 Bug Fixes:
 - Dead Space (2023): Frosty no longer asks to rebuild the Dead Space SDK. The SDK that came with Frosty was made for an early 2023 version of the game, so Frosty saw a different game version and asked for a rebuild, and every Frosty update put the old SDK back. It now comes with an SDK for the current game version (made from the Steam copy; EA app copies are untested)

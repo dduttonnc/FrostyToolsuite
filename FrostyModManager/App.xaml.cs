@@ -130,6 +130,7 @@ namespace FrostyModManager
             Frosty.Core.Windows.ModManagerOptionsData.ApplyLogCleanup();
             Frosty.Core.Windows.ModManagerOptionsData.ApplyDiagnosticSetting();
             Frosty.Core.Windows.ModManagerOptionsData.ApplyTheme();
+            Frosty.Core.Windows.ModManagerOptionsData.ApplyModTooltips();
 
             StringBuilder sb = new StringBuilder();
             if (e.Args.Length > 0)

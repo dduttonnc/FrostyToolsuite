@@ -5,8 +5,8 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
         mc:Ignorable="d"
-        Title="Options" Height="720" Width="680" Loaded="OptionsWindow_Loaded"
-        ResizeMode="NoResize" WindowStartupLocation="CenterScreen" SnapsToDevicePixels="True">
+        Title="Options" Height="720" Width="680" MinHeight="400" MinWidth="520" Loaded="OptionsWindow_Loaded" Closing="OptionsWindow_Closing"
+        ResizeMode="CanResize" WindowStartupLocation="CenterScreen" SnapsToDevicePixels="True">
     <Grid Background="{DynamicResource WindowBackground}">
         <Grid.RowDefinitions>
             <RowDefinition Height="38"/>

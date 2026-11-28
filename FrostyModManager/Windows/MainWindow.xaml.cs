@@ -89,6 +89,62 @@ namespace FrostyModManager
         }
     }
 
+    // [DAI fix] hover tooltip with the start of a mod's description (Mod Description Tooltips option)
+    public class ModTooltipConverter : IValueConverter
+    {
+        private const int MaxLines = 6;
+        private const int MaxChars = 400;
+
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            IFrostyMod mod = (value is FrostyAppliedMod appliedMod) ? appliedMod.Mod : value as IFrostyMod;
+            string excerpt = GetExcerpt(mod?.ModDetails?.Description);
+            if (excerpt == null)
+                return null;
+
+            TextBlock text = new TextBlock { MaxWidth = 420, TextWrapping = TextWrapping.Wrap };
+            text.Inlines.Add(new System.Windows.Documents.Run(mod.ModDetails.Title) { FontWeight = FontWeights.SemiBold });
+            text.Inlines.Add(new System.Windows.Documents.LineBreak());
+            text.Inlines.Add(new System.Windows.Documents.Run(excerpt));
+            return text;
+        }
+
+        private static string GetExcerpt(string description)
+        {
+            if (string.IsNullOrWhiteSpace(description))
+                return null;
+
+            List<string> lines = new List<string>();
+            bool cut = false;
+            foreach (string line in description.Replace("\r\n", "\n").Replace('\r', '\n').Trim().Split('\n'))
+            {
+                string trimmed = line.TrimEnd();
+                if (trimmed.Length == 0 && (lines.Count == 0 || lines[lines.Count - 1].Length == 0))
+                    continue;
+                if (lines.Count == MaxLines)
+                {
+                    cut = true;
+                    break;
+                }
+                lines.Add(trimmed);
+            }
+
+            string excerpt = string.Join("\n", lines).Trim();
+            if (excerpt.Length > MaxChars)
+            {
+                int space = excerpt.LastIndexOf(' ', MaxChars);
+                excerpt = excerpt.Substring(0, (space > MaxChars / 2) ? space : MaxChars).TrimEnd();
+                cut = true;
+            }
+            return cut ? excerpt + "\u2026" : excerpt;
+        }
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            throw new NotImplementedException();
+        }
+    }
+
     public class ModPrimaryActionTooltipConverter : IValueConverter
     {
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
@@ -1215,14 +1271,19 @@ namespace FrostyModManager
                 return;
             }
 
+            ShowModDescription(mod);
+
+            uninstallModButton.IsEnabled = true;
+            addModButton.IsEnabled = true;
+        }
+
+        private void ShowModDescription(IFrostyMod mod)
+        {
             FrostyModDescription modDescPanel = new FrostyModDescription { Mod = mod };
             modDescPanel.ScreenshotClicked += ModDescPanel_ScreenshotClicked;
 
             modDescTabItem.Content = modDescPanel;
             modDescTabItem.Visibility = Visibility.Visible;
-
-            uninstallModButton.IsEnabled = true;
-            addModButton.IsEnabled = true;
         }
 
         private void ModDescPanel_ScreenshotClicked(object sender, ScreenshotButtonEventArgs e)
@@ -2946,7 +3007,57 @@ namespace FrostyModManager
             }
         }
 
-        private void appliedModsList_SelectionChanged(object sender, SelectionChangedEventArgs e) => updateAppliedModButtons();
+        private void appliedModsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            updateAppliedModButtons();
+            updateAppliedModDescription();
+        }
+
+        // [DAI fix] description of the selected applied mod, under the Applied Mods list
+        private double appliedModDescHeight = 150;
+        private readonly ModDescriptionConverter appliedModDescConverter = new ModDescriptionConverter();
+
+        private void updateAppliedModDescription()
+        {
+            IFrostyMod mod = (appliedModsList.SelectedItem as FrostyAppliedMod)?.Mod;
+            bool wasShown = appliedModDescPanel.Visibility == Visibility.Visible;
+
+            if (mod == null)
+            {
+                if (wasShown)
+                    appliedModDescHeight = appliedModDescRow.ActualHeight;
+
+                appliedModDescRow.Height = new GridLength(0);
+                appliedModDescPanel.Visibility = Visibility.Collapsed;
+                appliedModDescSplitter.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            if (!wasShown)
+            {
+                appliedModDescRow.Height = new GridLength(appliedModDescHeight);
+                appliedModDescPanel.Visibility = Visibility.Visible;
+                appliedModDescSplitter.Visibility = Visibility.Visible;
+            }
+
+            appliedModDescTitle.Text = mod.ModDetails.Title;
+            appliedModDescAuthor.Text = string.IsNullOrWhiteSpace(mod.ModDetails.Author) ? "" : $"by {mod.ModDetails.Author}";
+            appliedModDescVersion.Text = mod.ModDetails.Version;
+
+            string desc = appliedModDescConverter.Convert(mod, typeof(string), null, CultureInfo.CurrentCulture) as string;
+            appliedModDescText.Text = string.IsNullOrWhiteSpace(desc) ? "This mod has no description." : desc;
+            appliedModDescText.ScrollToHome();
+        }
+
+        private void appliedModDetailsButton_Click(object sender, RoutedEventArgs e)
+        {
+            IFrostyMod mod = (appliedModsList.SelectedItem as FrostyAppliedMod)?.Mod;
+            if (mod == null)
+                return;
+
+            ShowModDescription(mod);
+            modDescTabItem.IsSelected = true;
+        }
 
         private void updateAppliedModButtons()
         {
@@ -3563,7 +3674,7 @@ namespace FrostyModManager
                     Config.Add("ApplyModOrder", "Priority");
                     break;
             }
-            Style style = new Style(typeof(ListBoxItem), FindResource(typeof(ListBoxItem)) as Style);
+            Style style = new Style(typeof(ListBoxItem), FindResource("AppliedModItemStyle") as Style);
             style.Setters.Add(setter);
             appliedModsList.ItemContainerStyle = style;
 
