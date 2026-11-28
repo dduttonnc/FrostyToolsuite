@@ -50,6 +50,9 @@ namespace FrostySdk.IO
 
         protected EbxWriteFlags m_flags;
         protected List<string> m_strings = new List<string>();
+        private Dictionary<string, uint> m_stringOffsets = new Dictionary<string, uint>();
+        private int m_stringsIndexed = 0;
+        private uint m_stringsIndexedLength = 0;
         protected List<EbxBoxedValue> m_boxedValues = new List<EbxBoxedValue>();
         protected List<byte[]> m_boxedValueData = new List<byte[]>();
         protected NativeWriter m_boxedValueWriter = new NativeWriter(new MemoryStream());
@@ -106,17 +109,16 @@ namespace FrostySdk.IO
             if (stringToAdd == "")
                 return 0xFFFFFFFF;
 
-            uint offset = 0;
-            if (m_strings.Contains(stringToAdd))
+            // [SWBF2 fix] the string list was searched from the start for every string; now each string's offset is kept
+            for (; m_stringsIndexed < m_strings.Count; m_stringsIndexed++)
             {
-                for (int i = 0; i < m_strings.Count; i++)
-                {
-                    if (m_strings[i] == stringToAdd)
-                        break;
-                    offset += (uint)(m_strings[i].Length + 1);
-                }
+                string indexed = m_strings[m_stringsIndexed];
+                if (!m_stringOffsets.ContainsKey(indexed))
+                    m_stringOffsets.Add(indexed, m_stringsIndexedLength);
+                m_stringsIndexedLength += (uint)(indexed.Length + 1);
             }
-            else
+
+            if (!m_stringOffsets.TryGetValue(stringToAdd, out uint offset))
             {
                 offset = m_stringsLength;
                 m_strings.Add(stringToAdd);
@@ -153,6 +155,69 @@ namespace FrostySdk.IO
         private ushort uniqueClassCount = 0;
         private ushort exportedCount = 0;
 
+        // [SWBF2 fix] where things sit in the lists above; the lists were searched from the start for every object and pointer
+        private HashSet<object> objsToProcessSet = new HashSet<object>();
+        private Dictionary<Type, int> typeIndices = new Dictionary<Type, int>();
+        private Dictionary<string, int> classIndices = new Dictionary<string, int>();
+        private Dictionary<EbxImportReference, int> importIndices = new Dictionary<EbxImportReference, int>();
+        private Dictionary<object, int> sortedObjIndices = new Dictionary<object, int>(new ReferenceComparer());
+        private HashSet<Guid> dependencySet = new HashSet<Guid>();
+
+        private class ReferenceComparer : IEqualityComparer<object>
+        {
+            bool IEqualityComparer<object>.Equals(object a, object b) => ReferenceEquals(a, b);
+            int IEqualityComparer<object>.GetHashCode(object obj) => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(obj);
+        }
+
+        // [SWBF2 fix] a type's properties and their attributes, read once instead of for every object written
+        private class FieldDesc
+        {
+            public PropertyInfo Property;
+            public bool IsTransient;
+            public bool IsReference;
+            public bool IsInstanceGuid;
+            public bool IsPointer;
+            public bool IsStruct;
+            public bool IsList;
+            public bool IsPointerList;
+            public bool IsStructList;
+            public EbxFieldMetaAttribute Meta;
+        }
+
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, FieldDesc[]> s_fields = new System.Collections.Concurrent.ConcurrentDictionary<Type, FieldDesc[]>();
+
+        private static FieldDesc[] GetFields(Type type)
+        {
+            return s_fields.GetOrAdd(type, t =>
+            {
+                PropertyInfo[] pis = t.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly);
+                FieldDesc[] fields = new FieldDesc[pis.Length];
+
+                for (int i = 0; i < pis.Length; i++)
+                {
+                    PropertyInfo pi = pis[i];
+                    Type propType = pi.PropertyType;
+                    bool isList = propType.Name == "List`1";
+                    Type itemType = isList ? propType.GenericTypeArguments[0] : null;
+
+                    fields[i] = new FieldDesc
+                    {
+                        Property = pi,
+                        IsTransient = pi.GetCustomAttribute<IsTransientAttribute>() != null,
+                        IsReference = pi.GetCustomAttribute<IsReferenceAttribute>() != null,
+                        IsInstanceGuid = pi.Name.Equals("__InstanceGuid"),
+                        IsPointer = propType == typeof(PointerRef),
+                        IsStruct = propType.Namespace == "FrostySdk.Ebx" && propType.BaseType != typeof(Enum),
+                        IsList = isList,
+                        IsPointerList = isList && itemType == typeof(PointerRef),
+                        IsStructList = isList && itemType.Namespace == "FrostySdk.Ebx" && itemType.BaseType != typeof(Enum),
+                        Meta = pi.GetCustomAttribute<EbxFieldMetaAttribute>()
+                    };
+                }
+                return fields;
+            });
+        }
+
         internal EbxWriter(Stream inStream, EbxWriteFlags inFlags = EbxWriteFlags.None, bool leaveOpen = false)
             : base(inStream, inFlags, leaveOpen)
         {
@@ -161,18 +226,27 @@ namespace FrostySdk.IO
 
         public override void WriteAsset(EbxAsset asset, Stream stream = null)
         {
-            if (m_flags.HasFlag(EbxWriteFlags.DoNotSort))
+            // [SWBF2 fix] timed for Diagnostic Logging while a custom handler runs
+            int timed = HandlerTiming.Enter(HandlerTiming.Part.WriteEbx);
+            try
             {
-                foreach (object obj in asset.Objects)
-                    ExtractClass(obj.GetType(), obj);
-                WriteEbx(asset.FileGuid);
+                if (m_flags.HasFlag(EbxWriteFlags.DoNotSort))
+                {
+                    foreach (object obj in asset.Objects)
+                        ExtractClass(obj.GetType(), obj);
+                    WriteEbx(asset.FileGuid);
+                }
+                else
+                {
+                    List<object> writeObjs = new List<object>();
+                    foreach (object obj in asset.RootObjects)
+                        writeObjs.Add(obj);
+                    WriteEbxObjects(writeObjs, asset.FileGuid);
+                }
             }
-            else
+            finally
             {
-                List<object> writeObjs = new List<object>();
-                foreach (object obj in asset.RootObjects)
-                    writeObjs.Add(obj);
-                WriteEbxObjects(writeObjs, asset.FileGuid);
+                HandlerTiming.Leave(timed);
             }
         }
 
@@ -187,10 +261,9 @@ namespace FrostySdk.IO
             List<object> subObjs = new List<object>();
             subObjs.AddRange(inObjects);
 
-            while (subObjs.Count > 0)
+            for (int i = 0; i < subObjs.Count; i++)
             {
-                object nxtObj = subObjs[0];
-                subObjs.RemoveAt(0);
+                object nxtObj = subObjs[i];
 
                 // add all sub objects for extraction
                 subObjs.AddRange(ExtractClass(nxtObj.GetType(), nxtObj));
@@ -397,65 +470,60 @@ namespace FrostySdk.IO
         {
             if (add)
             {
-                if (objsToProcess.Contains(obj))
+                if (!objsToProcessSet.Add(obj))
                     return new List<object>();
 
                 objsToProcess.Add(obj);
                 objs.Add(obj);
             }
 
-            PropertyInfo[] pis = type.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly);
             List<object> retObjects = new List<object>();
+            bool includeTransient = m_flags.HasFlag(EbxWriteFlags.IncludeTransient);
 
-            foreach (PropertyInfo pi in pis)
+            foreach (FieldDesc field in GetFields(type))
             {
-                if (pi.GetCustomAttribute<IsTransientAttribute>() != null && !m_flags.HasFlag(EbxWriteFlags.IncludeTransient))
+                PropertyInfo pi = field.Property;
+                if (field.IsTransient && !includeTransient)
                     continue;
 
-                if (pi.PropertyType == typeof(PointerRef))
+                if (field.IsPointer)
                 {
                     PointerRef value = (PointerRef)pi.GetValue(obj);
                     if (value.Type == PointerRefType.Internal)
                         retObjects.Add(value.Internal);
                     //ExtractClass(value.Internal.GetType(), value.Internal);
                     else if (value.Type == PointerRefType.External)
-                    {
-                        if (!imports.Contains(value.External))
-                            imports.Add(value.External);
-                    }
+                        AddImport(value.External);
                 }
-                else if (pi.PropertyType.Namespace == "FrostySdk.Ebx" && pi.PropertyType.BaseType != typeof(Enum))
+                else if (field.IsStruct)
                 {
                     object structObj = pi.GetValue(obj);
                     retObjects.AddRange(ExtractClass(structObj.GetType(), structObj, false));
                 }
-                else if (pi.PropertyType.Name == "List`1")
+                else if (field.IsList)
                 {
-                    Type arrayType = pi.PropertyType;
-                    int count = (int)arrayType.GetMethod("get_Count").Invoke(pi.GetValue(obj), null);
+                    IList list = (IList)pi.GetValue(obj);
+                    int count = list.Count;
 
                     if (count > 0)
                     {
-                        if (arrayType.GenericTypeArguments[0] == typeof(PointerRef))
+                        if (field.IsPointerList)
                         {
                             for (int i = 0; i < count; i++)
                             {
-                                PointerRef value = (PointerRef)arrayType.GetMethod("get_Item").Invoke(pi.GetValue(obj), new object[] { i });
+                                PointerRef value = (PointerRef)list[i];
                                 if (value.Type == PointerRefType.Internal)
                                     retObjects.Add(value.Internal);
                                 //ExtractClass(value.Internal.GetType(), value.Internal);
                                 else if (value.Type == PointerRefType.External)
-                                {
-                                    if (!imports.Contains(value.External))
-                                        imports.Add(value.External);
-                                }
+                                    AddImport(value.External);
                             }
                         }
-                        else if (arrayType.GenericTypeArguments[0].Namespace == "FrostySdk.Ebx" && arrayType.GenericTypeArguments[0].BaseType != typeof(Enum))
+                        else if (field.IsStructList)
                         {
                             for (int i = 0; i < count; i++)
                             {
-                                object value = arrayType.GetMethod("get_Item").Invoke(pi.GetValue(obj), new object[] { i });
+                                object value = list[i];
                                 retObjects.AddRange(ExtractClass(value.GetType(), value, false));
                             }
                         }
@@ -467,6 +535,15 @@ namespace FrostySdk.IO
                 retObjects.AddRange(ExtractClass(type.BaseType, obj, false));
 
             return retObjects;
+        }
+
+        private void AddImport(EbxImportReference import)
+        {
+            if (!importIndices.ContainsKey(import))
+            {
+                importIndices.Add(import, imports.Count);
+                imports.Add(import);
+            }
         }
 
         private ushort ProcessClass(Type objType)
@@ -537,7 +614,7 @@ namespace FrostySdk.IO
                         if (FindExistingClass(arrayType) == -1)
                         {
 
-                            if (!typesToProcess.Contains(arrayType))
+                            if (!typeIndices.ContainsKey(arrayType))
                             {
                                 arrayTypes.Add(fta);
                                 AddClass("array", 0, 1, 4, fta.Flags, 4, 0, arrayType);
@@ -643,7 +720,7 @@ namespace FrostySdk.IO
             EbxFieldType ebxType = (EbxFieldType)((fta.Flags >> 4) & 0x1F);
 
             Type propType = pi.PropertyType;
-            classRef = (ushort)typesToProcess.FindIndex((Type value) => { return value == propType; });
+            classRef = (ushort)(typeIndices.TryGetValue(propType, out int typeIndex) ? typeIndex : -1);
             if (classRef == 0xFFFF)
                 classRef = 0;
 
@@ -688,6 +765,12 @@ namespace FrostySdk.IO
             sortedObjs.Add(root);
             sortedObjs.AddRange(exportedObjs);
             sortedObjs.AddRange(otherObjs);
+
+            for (int i = 0; i < sortedObjs.Count; i++)
+            {
+                if (!sortedObjIndices.ContainsKey(sortedObjs[i]))
+                    sortedObjIndices.Add(sortedObjs[i], i);
+            }
 
             MemoryStream dataStream = new MemoryStream();
             using (NativeWriter writer = new NativeWriter(dataStream))
@@ -766,24 +849,21 @@ namespace FrostySdk.IO
             if (objType.BaseType.Namespace == "FrostySdk.Ebx")
                 WriteClass(obj, objType.BaseType, writer);
 
-            PropertyInfo[] pis = objType.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
             EbxClass classType = classTypes[FindExistingClass(objType)];
+            bool includeTransient = m_flags.HasFlag(EbxWriteFlags.IncludeTransient);
 
-            foreach (PropertyInfo pi in pis)
+            foreach (FieldDesc field in GetFields(objType))
             {
                 // ignore transients if not saving to project
-                if (pi.GetCustomAttribute<IsTransientAttribute>() != null && !m_flags.HasFlag(EbxWriteFlags.IncludeTransient))
+                if (field.IsTransient && !includeTransient)
                     continue;
 
                 // ignore the instance guid
-                if (pi.Name.Equals("__InstanceGuid"))
+                if (field.IsInstanceGuid)
                     continue;
 
-                EbxFieldMetaAttribute fta = pi.GetCustomAttribute<EbxFieldMetaAttribute>();
-                bool isReference = pi.GetCustomAttribute<IsReferenceAttribute>() != null;
-
-                EbxFieldType ebxType = (EbxFieldType)((fta.Flags >> 4) & 0x1F);
-                WriteField(pi.GetValue(obj), ebxType, classType.Alignment, writer, isReference);
+                EbxFieldType ebxType = (EbxFieldType)((field.Meta.Flags >> 4) & 0x1F);
+                WriteField(field.Property.GetValue(obj), ebxType, classType.Alignment, writer, field.IsReference);
             }
 
             writer.WritePadding(classType.Alignment);
@@ -817,14 +897,14 @@ namespace FrostySdk.IO
 
                         if (pointer.Type == PointerRefType.External)
                         {
-                            int importIdx = imports.FindIndex((EbxImportReference value) => value == pointer.External);
+                            int importIdx = importIndices.TryGetValue(pointer.External, out int foundImport) ? foundImport : -1;
                             pointerIndex = (uint)(importIdx | 0x80000000);
 
-                            if (isReference && !dependencies.Contains(imports[importIdx].FileGuid))
+                            if (isReference && dependencySet.Add(imports[importIdx].FileGuid))
                                 dependencies.Add(imports[importIdx].FileGuid);
                         }
                         else if (pointer.Type == PointerRefType.Internal)
-                            pointerIndex = (uint)(sortedObjs.FindIndex((object value) => value == pointer.Internal) + 1);
+                            pointerIndex = (uint)((pointer.Internal != null && sortedObjIndices.TryGetValue(pointer.Internal, out int foundObj) ? foundObj : -1) + 1);
 
                         writer.Write(pointerIndex);
                     }
@@ -844,7 +924,7 @@ namespace FrostySdk.IO
 
                 case EbxFieldType.Array:
                     {
-                        int arrayClassIdx = typesToProcess.FindIndex((Type item) => item == obj.GetType());
+                        int arrayClassIdx = typeIndices.TryGetValue(obj.GetType(), out int foundType) ? foundType : -1;
                         int arrayIdx = 0;
 
                         EbxClass arrayClassType = classTypes[arrayClassIdx];
@@ -852,8 +932,8 @@ namespace FrostySdk.IO
 
                         ebxType = arrayFieldType.DebugType;
 
-                        Type arrayType = obj.GetType();
-                        int count = (int)arrayType.GetMethod("get_Count").Invoke(obj, null);
+                        IList list = (IList)obj;
+                        int count = list.Count;
 
                         if (arrays.Count == 0)
                         {
@@ -871,7 +951,7 @@ namespace FrostySdk.IO
                         {
                             for (int i = 0; i < count; i++)
                             {
-                                object subValue = arrayType.GetMethod("get_Item").Invoke(obj, new object[] { i });
+                                object subValue = list[i];
                                 Type subValueType = subValue.GetType();
 
                                 WriteField(subValue, ebxType, classAlignment, arrayWriter, isReference);
@@ -956,7 +1036,7 @@ namespace FrostySdk.IO
 
         private int FindExistingClass(Type inType)
         {
-            return classTypes.FindIndex((EbxClass value) => { return value.Name == inType.Name; });
+            return classIndices.TryGetValue(inType.Name, out int index) ? index : -1;
         }
 
         private void AddTypeName(string inName)
@@ -980,6 +1060,10 @@ namespace FrostySdk.IO
             });
 
             AddTypeName(name);
+            if (!classIndices.ContainsKey(name))
+                classIndices.Add(name, classTypes.Count - 1);
+            if (!typeIndices.ContainsKey(classType))
+                typeIndices.Add(classType, typesToProcess.Count);
             typesToProcess.Add(classType);
 
             return (classTypes.Count - 1);
@@ -1045,18 +1129,27 @@ namespace FrostySdk.IO
 
         public override void WriteAsset(EbxAsset asset, Stream stream = null)
         {
-            if (m_flags.HasFlag(EbxWriteFlags.DoNotSort))
+            // [SWBF2 fix] timed for Diagnostic Logging while a custom handler runs
+            int timed = HandlerTiming.Enter(HandlerTiming.Part.WriteEbx);
+            try
             {
-                foreach (object obj in asset.Objects)
-                    ExtractClass(obj.GetType(), obj);
-                WriteEbx(asset.FileGuid);
+                if (m_flags.HasFlag(EbxWriteFlags.DoNotSort))
+                {
+                    foreach (object obj in asset.Objects)
+                        ExtractClass(obj.GetType(), obj);
+                    WriteEbx(asset.FileGuid);
+                }
+                else
+                {
+                    List<object> writeObjs = new List<object>();
+                    foreach (object obj in asset.RootObjects)
+                        writeObjs.Add(obj);
+                    WriteEbxObjects(writeObjs, asset.FileGuid);
+                }
             }
-            else
+            finally
             {
-                List<object> writeObjs = new List<object>();
-                foreach (object obj in asset.RootObjects)
-                    writeObjs.Add(obj);
-                WriteEbxObjects(writeObjs, asset.FileGuid);
+                HandlerTiming.Leave(timed);
             }
         }
 

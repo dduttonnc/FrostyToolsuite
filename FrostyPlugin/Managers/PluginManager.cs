@@ -4,6 +4,7 @@ using System.IO;
 using System.Reflection;
 using System.Threading;
 using Frosty.Core.Attributes;
+using Frosty.Core.Managers;
 using Frosty.Hash;
 using FrostySdk;
 using FrostySdk.Interfaces;
@@ -95,13 +96,19 @@ namespace Frosty.Core
 
         public Assembly Assembly { get; private set; }
 
-        public Plugin(string name, string author, string version, Assembly assembly)
+        // [SWBF2 fix] an adapted plugin is loaded from memory, so its assembly has no Location
+        public string FileName { get; private set; }
+        public bool Adapted { get; private set; }
+
+        public Plugin(string name, string author, string version, Assembly assembly, string fileName = null, bool adapted = false)
         {
             Name = name;
             Author = author;
             Version = version;
 
             Assembly = assembly;
+            FileName = fileName ?? Path.GetFileName(assembly.Location);
+            Adapted = adapted;
         }
     }
 
@@ -236,6 +243,7 @@ namespace Frosty.Core
         
         private Type m_localizedStringDatabaseType;
         private readonly PluginManagerType m_managerType;
+        private IDisposable m_legacyAdapter;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="PluginManager"/> class with the specified logger and context.
@@ -264,7 +272,9 @@ namespace Frosty.Core
 
                     try
                     {
-                        var assembly = Assembly.LoadFile(fi.FullName);
+                        // [SWBF2 fix] plugins made for Frosty 1.0.6.x are adapted to the current code as they load
+                        List<string> adaptations = new List<string>();
+                        var assembly = LoadAdaptedPlugin(fi.FullName, adaptations) ?? Assembly.LoadFile(fi.FullName);
 
                         LoadDefinitionsFromAssembly(PluginLoadType.Startup, assembly);
 
@@ -282,8 +292,10 @@ namespace Frosty.Core
                         statusText += displayName + " (v" + version + ") by " + author;
                         pluginCount++;
 
-                        m_plugins.Add(new Plugin(displayName, author, version, assembly));
+                        m_plugins.Add(new Plugin(displayName, author, version, assembly, fi.Name, adaptations.Count > 0));
                         logger.Log(statusText);
+                        if (adaptations.Count > 0)
+                            logger.Log($"  {fi.Name} was made for an older Frosty and was adapted to this version: {string.Join("; ", adaptations)}");
                     }
                     catch (Exception e)
                     {
@@ -295,6 +307,36 @@ namespace Frosty.Core
 
             logger.Log("Found a total of {0} plugins", pluginCount);
             logger.Log("");
+
+            m_legacyAdapter?.Dispose();
+            m_legacyAdapter = null;
+        }
+
+        // [SWBF2 fix] null when the plugin loads as it is, or when it can't be adapted (it then fails as before)
+        private Assembly LoadAdaptedPlugin(string path, List<string> adaptations)
+        {
+            try
+            {
+                byte[] adapted = AdaptPlugin(path, adaptations);
+                if (adapted != null)
+                    return Assembly.Load(adapted);
+            }
+            catch (Exception)
+            {
+                // not a .NET dll, or Mono.Cecil.dll is missing
+            }
+
+            adaptations.Clear();
+            return null;
+        }
+
+        // the only method that touches the adapter's type, so a missing Mono.Cecil.dll only fails this call
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private byte[] AdaptPlugin(string path, List<string> adaptations)
+        {
+            if (m_legacyAdapter == null)
+                m_legacyAdapter = new LegacyPluginAdapter(AppDomain.CurrentDomain.BaseDirectory);
+            return ((LegacyPluginAdapter)m_legacyAdapter).Adapt(path, adaptations);
         }
 
         /// <summary>

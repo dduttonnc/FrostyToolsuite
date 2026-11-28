@@ -1403,6 +1403,20 @@ namespace FrostySdk.Managers
 
         public Stream GetAsset(AssetEntry entry)
         {
+            // [SWBF2 fix] timed for Diagnostic Logging while a custom handler runs
+            int timed = HandlerTiming.Enter(HandlerTiming.Part.GetData);
+            try
+            {
+                return GetAssetData(entry);
+            }
+            finally
+            {
+                HandlerTiming.Leave(timed);
+            }
+        }
+
+        private Stream GetAssetData(AssetEntry entry)
+        {
             // return modified data
             if (entry.ModifiedEntry != null && entry.ModifiedEntry.Data != null)
                 return m_resourceManager.GetResourceData(entry.ModifiedEntry.Data);

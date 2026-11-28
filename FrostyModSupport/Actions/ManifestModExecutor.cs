@@ -42,6 +42,10 @@ namespace Frosty.ModSupport
                 {
                     FileSystemManager fs = parent.m_fs;
 
+                    // [SWBF2 fix] looked up once per catalog / cas file instead of once per file of every bundle
+                    Dictionary<int, int> catFileHashes = new Dictionary<int, int>();
+                    Dictionary<Dictionary<uint, CatResourceEntry>, List<uint>> casOffsets = new Dictionary<Dictionary<uint, CatResourceEntry>, List<uint>>();
+
                     foreach (ModBundleInfo bundle in bundles)
                     {
                         cancelToken.ThrowIfCancellationRequested();
@@ -75,11 +79,15 @@ namespace Frosty.ModSupport
                             {
                                 ManifestFileInfo fi = manifestBundle.files[i];
 
-                                string catFile = fs.ResolvePath(((fi.file.IsInPatch) ? "native_patch/" : "native_data/") + fs.GetCatalog(fi.file) + "/cas.cat");
-                                int catFileHash = Fnv1.HashString(catFile.ToLower());
+                                int catKey = (fi.file.CatalogIndex << 1) | (fi.file.IsInPatch ? 1 : 0);
+                                if (!catFileHashes.TryGetValue(catKey, out int catFileHash))
+                                {
+                                    string catFile = fs.ResolvePath(((fi.file.IsInPatch) ? "native_patch/" : "native_data/") + fs.GetCatalog(fi.file) + "/cas.cat");
+                                    catFileHash = Fnv1.HashString(catFile.ToLower());
+                                    catFileHashes.Add(catKey, catFileHash);
+                                }
 
                                 Dictionary<uint, CatResourceEntry> casList = parent.m_resources[catFileHash][fi.file.CasIndex];
-                                List<uint> offsets = casList.Keys.ToList();
 
                                 uint totalSize = 0;
                                 uint offset = fi.offset;
@@ -91,6 +99,12 @@ namespace Frosty.ModSupport
 
                                 if (!casList.ContainsKey(offset))
                                 {
+                                    if (!casOffsets.TryGetValue(casList, out List<uint> offsets))
+                                    {
+                                        offsets = casList.Keys.ToList();
+                                        casOffsets.Add(casList, offsets);
+                                    }
+
                                     offset += (uint)fi.size;
 
                                     int nextIdx = (!casList.ContainsKey(offset)) ? casList.Count : offsets.BinarySearch(offset);

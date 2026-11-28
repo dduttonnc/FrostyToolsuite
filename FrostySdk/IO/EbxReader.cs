@@ -132,10 +132,13 @@ namespace FrostySdk.IO
         public uint Hash;
     }
 
-    public struct EbxImportReference
+    public struct EbxImportReference : IEquatable<EbxImportReference>
     {
         public Guid FileGuid;
         public Guid ClassGuid;
+
+        // [SWBF2 fix] compared without boxing; the ebx writer looks up every pointer's import
+        public bool Equals(EbxImportReference b) => FileGuid == b.FileGuid && ClassGuid == b.ClassGuid;
 
         public override string ToString() => FileGuid.ToString() + "/" + ClassGuid.ToString();
 
@@ -848,17 +851,26 @@ namespace FrostySdk.IO
 
         public T ReadAsset<T>() where T : EbxAsset, new()
         {
-            T asset = new T();
-            InternalReadObjects();
+            // [SWBF2 fix] timed for Diagnostic Logging while a custom handler runs
+            int timed = HandlerTiming.Enter(HandlerTiming.Part.ReadEbx);
+            try
+            {
+                T asset = new T();
+                InternalReadObjects();
 
-            asset.fileGuid = fileGuid;
-            asset.objects = objects;
-            asset.dependencies = dependencies;
-            asset.refCounts = refCounts;
-            asset.debugInformation = debugInformation;
-            asset.OnLoadComplete();
+                asset.fileGuid = fileGuid;
+                asset.objects = objects;
+                asset.dependencies = dependencies;
+                asset.refCounts = refCounts;
+                asset.debugInformation = debugInformation;
+                asset.OnLoadComplete();
 
-            return asset;
+                return asset;
+            }
+            finally
+            {
+                HandlerTiming.Leave(timed);
+            }
         }
 
         public dynamic ReadObject()

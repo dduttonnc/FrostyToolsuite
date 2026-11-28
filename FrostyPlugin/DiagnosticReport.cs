@@ -236,7 +236,7 @@ namespace Frosty.Core
 
         private static void LogPlugins()
         {
-            DiagnosticLog.Log($"Plugins loaded for this game: {string.Join(", ", App.PluginManager.LoadedPlugins.Select(p => $"{p.Name} v{p.Version} ({Path.GetFileName(p.Assembly.Location)})"))}");
+            DiagnosticLog.Log($"Plugins loaded for this game: {string.Join(", ", App.PluginManager.LoadedPlugins.Select(p => $"{p.Name} v{p.Version} ({p.FileName}{(p.Adapted ? ", adapted from an older Frosty" : "")})"))}");
             DiagnosticLog.Log($"Launch actions: {string.Join(", ", App.PluginManager.ExecutionActions.Select(a => a.GetType().FullName).DefaultIfEmpty("none"))}");
         }
 

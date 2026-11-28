@@ -773,11 +773,23 @@ namespace FrostySdk
             using (NativeWriter writer = new NativeWriter(new MemoryStream()))
             {
                 List<ManifestFileInfo> files = new List<ManifestFileInfo>();
+
+                // [SWBF2 fix] where each bundle's first file sits in the list, instead of searching the whole list per bundle
+                HashSet<ManifestFileInfo> bundleFiles = new HashSet<ManifestFileInfo>();
+                foreach (ManifestBundleInfo bi in manifestBundles)
+                {
+                    if (bi.files.Count > 0)
+                        bundleFiles.Add(bi.files[0]);
+                }
+                Dictionary<ManifestFileInfo, int> bundleFileIndex = new Dictionary<ManifestFileInfo, int>();
+
                 foreach (ManifestBundleInfo bi in manifestBundles)
                 {
                     for (int i = 0; i < bi.files.Count; i++)
                     {
                         ManifestFileInfo fi = bi.files[i];
+                        if (bundleFiles.Contains(fi) && !bundleFileIndex.ContainsKey(fi))
+                            bundleFileIndex.Add(fi, files.Count);
                         //if (i < bi.files.Count - 2)
                         //{
                         //    ManifestFileInfo nextFi = bi.files[i + 1];
@@ -813,7 +825,7 @@ namespace FrostySdk
                 foreach (ManifestBundleInfo bi in manifestBundles)
                 {
                     writer.Write(bi.hash);
-                    writer.Write(files.IndexOf(bi.files[0]));
+                    writer.Write(bundleFileIndex[bi.files[0]]);
                     writer.Write(bi.files.Count);
                     writer.Write(0);
                     writer.Write(0);
