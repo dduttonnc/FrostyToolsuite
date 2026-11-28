@@ -41,7 +41,7 @@ namespace Frosty.ModSupport
                 }
             }
 
-            DiagnosticLog.Log($"Link check: {fileLinks.Count} file links and {folderLinks.Count} folder links in {modDataPath}; {DescribeSymlinkEvaluation()}");
+            DiagnosticLog.Log($"Link check: {fileLinks.Count} file link(s) and {folderLinks.Count} folder link(s) in {modDataPath}; {DescribeSymlinkEvaluation()}");
             if (fileLinks.Count + folderLinks.Count == 0)
                 return;
 
@@ -164,7 +164,7 @@ namespace Frosty.ModSupport
                 return;
             }
 
-            DiagnosticLog.Log($"Rewritten file {relative}: {sizes}; header: Frosty's {DescribeHeader(moddedBytes)}, game's {DescribeHeader(originalBytes)}");
+            DiagnosticLog.Log($"Rewritten file {relative}: {sizes}; header: Frosty's is {DescribeHeader(moddedBytes)}; the game's is {DescribeHeader(originalBytes)}");
 
             DbObject moddedDb = Read(fs, moddedBytes, out string moddedError);
             DbObject originalDb = Read(fs, originalBytes, out string originalError);
@@ -303,7 +303,7 @@ namespace Frosty.ModSupport
             bool blank = true;
             for (int i = 4; i < 0x22C && blank; i++)
                 blank = data[i] == 0;
-            return $"0x{magic:X8}, {(blank ? "blank" : "signed")}";
+            return $"0x{magic:X8} {(blank ? "with a blank signature" : "with a signature")}";
         }
 
         private static string List(List<string> names)
