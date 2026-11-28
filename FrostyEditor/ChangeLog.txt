@@ -27,6 +27,7 @@ Bug Fixes:
 - All games: if ModData was made by a build that laid it out differently and the folder where changed files go is a link to the game's own folder, ModData is now rebuilt from scratch, removing only the links. Before, cleaning it up followed the link and deleted the game's archive files (seen with Dead Space ModData from 1.7.6, whose Data folder was a link to the game's Data). Cleanup also no longer goes into any linked folder
 - Editor, Dragon Age: Inquisition, Mass Effect: Andromeda and other older games: a saved project opens with its edits again. Reopening a project lost every asset change, and projects from Frosty 1.0.6.3 opened empty too
 - Editor, Star Wars Battlefront II: projects saved with Frosty 1.0.6.3 open again (tested outside the game with 300 test assets)
+- Dragon Age: Inquisition, Mass Effect: Andromeda and Star Wars Battlefront II: writing an asset no longer zeros the last value of some lists. This is used when the Editor saves or exports, and when a plugin merges mods in the Mod Manager (like the Swbf2 Gameplay Merger). One DAI project lost the stock count of the last item in 7 of its 17 stores
 
 v1.7.6 - 2026.11.27.1
 --------
