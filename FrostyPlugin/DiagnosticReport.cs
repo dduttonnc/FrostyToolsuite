@@ -23,6 +23,7 @@ namespace Frosty.Core
                 return;
 
             Run(LogSystem);
+            Run(LogSecurity);
             Run(LogGame);
             Run(LogGameFolderFiles);
             Run(() => LogCacheFile("Cache"));
@@ -61,7 +62,8 @@ namespace Frosty.Core
                 return;
 
             string name = ProfilesLibrary.ProfileName;
-            new Thread(() => Run(() => Watch(name))) { IsBackground = true, Name = "Diagnostics game watcher" }.Start();
+            string gameFolder = App.FileSystemManager?.BasePath;
+            new Thread(() => Run(() => Watch(name, gameFolder))) { IsBackground = true, Name = "Diagnostics game watcher" }.Start();
         }
 
         private static void Run(Action action)
@@ -96,6 +98,95 @@ namespace Frosty.Core
 
             bool admin = new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator);
             DiagnosticLog.Log($"Windows: {windows}, {(Environment.Is64BitOperatingSystem ? "64" : "32")}-bit, {Environment.ProcessorCount} logical processors, {memory} RAM, Frosty running as administrator: {(admin ? "yes" : "no")}");
+        }
+
+        // antivirus and Windows protection settings can block or break a game started with mods
+        private static void LogSecurity()
+        {
+            List<string> products = new List<string>();
+            try
+            {
+                using (ManagementObjectSearcher searcher = new ManagementObjectSearcher(@"root\SecurityCenter2", "SELECT displayName, productState, pathToSignedProductExe FROM AntiVirusProduct"))
+                {
+                    foreach (ManagementBaseObject obj in searcher.Get())
+                    {
+                        uint state = Convert.ToUInt32(obj["productState"]);
+                        string on = ((state >> 12) & 0xF) == 1 ? "on" : "off";
+                        string current = ((state >> 4) & 0xF) == 0 ? "up to date" : "out of date";
+                        products.Add($"{obj["displayName"]} ({on}, {current}, {obj["pathToSignedProductExe"]})");
+                    }
+                }
+                DiagnosticLog.Log($"Antivirus: {(products.Count > 0 ? string.Join("; ", products) : "none registered with Windows Security")}");
+            }
+            catch (Exception e)
+            {
+                // Windows Server has no Security Center
+                DiagnosticLog.Log("Antivirus: could not be read (" + e.Message.Trim() + ")");
+            }
+
+            object folderAccess = ReadRegistry(@"SOFTWARE\Policies\Microsoft\Windows Defender\Windows Defender Exploit Guard\Controlled Folder Access", "EnableControlledFolderAccess")
+                ?? ReadRegistry(@"SOFTWARE\Microsoft\Windows Defender\Windows Defender Exploit Guard\Controlled Folder Access", "EnableControlledFolderAccess");
+            string folderAccessText = (folderAccess == null) ? "not set" : (Convert.ToInt32(folderAccess) == 1) ? "ON" : (Convert.ToInt32(folderAccess) == 2) ? "audit only" : "off";
+            object systemMitigations = ReadRegistry(@"SYSTEM\CurrentControlSet\Control\Session Manager\kernel", "MitigationOptions");
+            DiagnosticLog.Log($"Windows Defender Controlled folder access: {folderAccessText}; system-wide Exploit protection overrides: {(systemMitigations == null ? "none" : "set")}");
+
+            if (!ProfilesLibrary.HasLoadedProfile || App.FileSystemManager == null)
+                return;
+
+            // per-program Exploit protection, debugger hooks and compatibility mode for the game exe
+            string exeName = ProfilesLibrary.ProfileName + ".exe";
+            List<string> options = new List<string>();
+            using (RegistryKey key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\" + exeName))
+            {
+                if (key != null)
+                {
+                    options.AddRange(key.GetValueNames().Where(n => n.Length > 0).Select(n => $"{n}={DescribeRegistryValue(key.GetValue(n))}"));
+                    foreach (string sub in key.GetSubKeyNames())
+                    {
+                        using (RegistryKey filter = key.OpenSubKey(sub))
+                            options.Add($"{sub}: {string.Join(", ", filter.GetValueNames().Select(n => $"{n}={DescribeRegistryValue(filter.GetValue(n))}"))}");
+                    }
+                }
+            }
+            DiagnosticLog.Log($"Windows program settings for {exeName}: {(options.Count > 0 ? string.Join("; ", options) : "none")}");
+
+            string exe = Path.GetFullPath(Path.Combine(App.FileSystemManager.BasePath, exeName));
+            string frosty = System.Reflection.Assembly.GetEntryAssembly()?.Location ?? "";
+            List<string> layers = new List<string>();
+            foreach (RegistryKey hive in new[] { Registry.CurrentUser, Registry.LocalMachine })
+            {
+                using (RegistryKey key = hive.OpenSubKey(@"Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers"))
+                {
+                    foreach (string name in key?.GetValueNames() ?? new string[0])
+                    {
+                        if (name.Equals(exe, StringComparison.OrdinalIgnoreCase) || name.Equals(frosty, StringComparison.OrdinalIgnoreCase))
+                            layers.Add($"{Path.GetFileName(name)} ({(hive == Registry.CurrentUser ? "this user" : "all users")}): {key.GetValue(name)}");
+                    }
+                }
+            }
+            DiagnosticLog.Log($"Compatibility settings (Properties > Compatibility): {(layers.Count > 0 ? string.Join("; ", layers) : "none")}");
+        }
+
+        private static object ReadRegistry(string path, string name)
+        {
+            try
+            {
+                using (RegistryKey key = Registry.LocalMachine.OpenSubKey(path))
+                    return key?.GetValue(name);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static string DescribeRegistryValue(object value)
+        {
+            if (value is byte[] bytes)
+                return BitConverter.ToString(bytes).Replace("-", "");
+            if (value is string[] lines)
+                return string.Join("|", lines);
+            return value?.ToString() ?? "";
         }
 
         private static void LogGame()
@@ -210,7 +301,7 @@ namespace Frosty.Core
         private static extern bool CloseHandle(IntPtr handle);
 
         // follows the game, and any copy that relaunches it (Steam or the EA app can restart it)
-        private static void Watch(string name)
+        private static void Watch(string name, string gameFolder)
         {
             TimeSpan wait = TimeSpan.FromSeconds(90);
             HashSet<int> seen = new HashSet<int>();
@@ -235,7 +326,7 @@ namespace Frosty.Core
                         Interlocked.Increment(ref running);
                         new Thread(() =>
                         {
-                            Run(() => WatchProcess(name, processId, handle, openError, started));
+                            Run(() => WatchProcess(name, gameFolder, processId, handle, openError, started));
                             Interlocked.Exchange(ref lastChange, Stopwatch.GetTimestamp());
                             Interlocked.Decrement(ref running);
                         }) { IsBackground = true, Name = "Diagnostics game watcher" }.Start();
@@ -251,27 +342,118 @@ namespace Frosty.Core
             DiagnosticLog.Log((seen.Count == 0) ? $"{name}.exe wasn't seen running within {wait.TotalSeconds:0}s of the launch" : $"No other {name}.exe started within {wait.TotalSeconds:0}s of the last one closing");
         }
 
-        private static void WatchProcess(string name, int processId, IntPtr handle, int openError, DateTime started)
+        private const uint WaitTimeout = 0x00000102;
+
+        private static void WatchProcess(string name, string gameFolder, int processId, IntPtr handle, int openError, DateTime started)
         {
             DiagnosticLog.Log($"Game process {processId} started at {started:HH:mm:ss}, command line: {GetCommandLine(processId) ?? "(couldn't be read)"}");
+            ModuleSampler modules = new ModuleSampler(processId);
+            modules.Sample();
 
             string exit;
+            bool normal = false;
             if (handle != IntPtr.Zero)
             {
-                WaitForSingleObject(handle, uint.MaxValue);
-                exit = GetExitCodeProcess(handle, out uint code) ? DescribeExitCode(code) : "an unknown exit code";
+                while (WaitForSingleObject(handle, modules.NextWait) == WaitTimeout)
+                    modules.Sample();
+                if (GetExitCodeProcess(handle, out uint code))
+                {
+                    exit = DescribeExitCode(code);
+                    normal = code == 0 || code == EaRelaunchCode;
+                }
+                else
+                    exit = "an unknown exit code";
                 CloseHandle(handle);
             }
             else
             {
                 while (IsRunning(processId))
-                    Thread.Sleep(1000);
+                {
+                    Thread.Sleep((int)Math.Min(modules.NextWait, 1000));
+                    modules.Sample();
+                }
                 exit = $"an unknown exit code (Windows error {openError} opening the process)";
             }
 
+            modules.Report("before it closed");
             DiagnosticLog.Log($"Game process {processId} exited after {(DateTime.Now - started).TotalSeconds:0}s with {exit}");
-            if (!exit.StartsWith("exit code 0x00000000"))
-                LogCrashEvents(name + ".exe", started.AddSeconds(-5));
+            if (!normal)
+                LogCrashReports(name + ".exe", gameFolder, started.AddSeconds(-5));
+        }
+
+        // DLLs seen in the game while it starts; overlays, antivirus hooks and mod loaders show up here
+        private sealed class ModuleSampler
+        {
+            private readonly int m_processId;
+            private readonly HashSet<string> m_modules = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            private readonly Stopwatch m_timer = Stopwatch.StartNew();
+            private string m_error;
+            private bool m_done;
+
+            public ModuleSampler(int processId) => m_processId = processId;
+
+            public uint NextWait => m_done ? uint.MaxValue : (m_timer.Elapsed.TotalSeconds < 10) ? 200u : 2000u;
+
+            public void Sample()
+            {
+                if (m_done)
+                    return;
+
+                try
+                {
+                    using (Process process = Process.GetProcessById(m_processId))
+                    {
+                        foreach (ProcessModule module in process.Modules)
+                        {
+                            using (module)
+                                m_modules.Add(module.FileName);
+                        }
+                    }
+                }
+                catch (Exception e)
+                {
+                    m_error = e.Message;
+                }
+
+                if (m_timer.Elapsed.TotalSeconds > 120)
+                    Report("in its first 2 minutes");
+            }
+
+            public void Report(string when)
+            {
+                if (m_done)
+                    return;
+                m_done = true;
+
+                if (m_modules.Count == 0)
+                {
+                    DiagnosticLog.Log($"Game process {m_processId}: its DLL list couldn't be read ({m_error ?? "it closed too soon"})");
+                    return;
+                }
+
+                string windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows).TrimEnd('\\') + "\\";
+                List<string> other = new List<string>();
+                foreach (string path in m_modules.OrderBy(p => p))
+                {
+                    string company = "";
+                    string version = "";
+                    try
+                    {
+                        FileVersionInfo info = FileVersionInfo.GetVersionInfo(path);
+                        company = info.CompanyName?.Trim() ?? "";
+                        version = info.FileVersion?.Trim() ?? "";
+                    }
+                    catch
+                    {
+                    }
+
+                    string text = $"{path} ({(version.Length > 0 ? "v" + version : "no version")}{(company.Length > 0 ? ", " + company : "")})";
+                    DiagnosticLog.Detail("  DLL " + text);
+                    if (!path.StartsWith(windows, StringComparison.OrdinalIgnoreCase) || company.IndexOf("Microsoft", StringComparison.OrdinalIgnoreCase) < 0)
+                        other.Add(text);
+                }
+                DiagnosticLog.Log($"Game process {m_processId} loaded {m_modules.Count} DLLs {when} (full list in the diagnostic log file); not part of Windows: {(other.Count > 0 ? string.Join("; ", other) : "none")}");
+            }
         }
 
         private static bool IsRunning(int processId)
@@ -303,6 +485,8 @@ namespace Frosty.Core
             return null;
         }
 
+        private const uint EaRelaunchCode = 0x000186AA;
+
         private static string DescribeExitCode(uint code)
         {
             string meaning;
@@ -319,13 +503,14 @@ namespace Frosty.Core
                 case 0x80000003: meaning = "breakpoint, a crash"; break;
                 case 0xE06D7363: meaning = "unhandled C++ exception, a crash"; break;
                 case 0x40010004: meaning = "closed by Windows or another program"; break;
+                case EaRelaunchCode: meaning = "the EA app's copy protection restarting the game, normal"; break;
                 default: meaning = null; break;
             }
             return $"exit code 0x{code:X8}" + ((meaning != null) ? $" ({meaning})" : "");
         }
 
-        // Windows Error Reporting names the module that crashed
-        private static void LogCrashEvents(string exeName, DateTime since)
+        // Windows Error Reporting names the module that crashed; the game can also leave a crash dump
+        private static void LogCrashReports(string exeName, string gameFolder, DateTime since)
         {
             string[] sources = { "Application Error", "Application Hang", "Windows Error Reporting" };
             Stopwatch timer = Stopwatch.StartNew();
@@ -346,6 +531,13 @@ namespace Frosty.Core
                         if (!sources.Contains(entry.Source) || entry.Message.IndexOf(exeName, StringComparison.OrdinalIgnoreCase) < 0)
                             continue;
 
+                        string[] fields = entry.ReplacementStrings;
+                        if (entry.Source == "Application Error" && (entry.InstanceId & 0xFFFF) == 1000 && fields != null && fields.Length >= 8)
+                        {
+                            string modulePath = (fields.Length > 11) ? fields[11] : fields[3];
+                            DiagnosticLog.Log($"Crash ({entry.TimeGenerated:HH:mm:ss}): faulting module {fields[3]} v{fields[4]} at offset 0x{fields[7].Replace("0x", "")}, exception code 0x{fields[6].Replace("0x", "")}; module path {modulePath}");
+                        }
+
                         string message = string.Join(" | ", entry.Message.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim()));
                         DiagnosticLog.Log($"Windows event log ({entry.Source}, {entry.TimeGenerated:HH:mm:ss}): {((message.Length > 1500) ? message.Substring(0, 1500) + "..." : message)}");
                         found = true;
@@ -355,6 +547,94 @@ namespace Frosty.Core
 
             if (!found)
                 DiagnosticLog.Log("No crash report for the game in the Windows event log");
+
+            bool reportFound = false;
+            Run(() => reportFound = LogErrorReports(exeName, since));
+            Run(() => LogCrashDumps(gameFolder, since));
+
+            if (!found && !reportFound)
+            {
+                object disabled = ReadRegistry(@"SOFTWARE\Policies\Microsoft\Windows\Windows Error Reporting", "Disabled") ?? ReadRegistry(@"SOFTWARE\Microsoft\Windows\Windows Error Reporting", "Disabled");
+                DiagnosticLog.Log($"Windows Error Reporting is {((disabled != null && Convert.ToInt32(disabled) == 1) ? "turned OFF on this PC, so Windows can't name the crashing module" : "on")}; with no report, the game may have handled the error itself and closed");
+            }
+        }
+
+        // the report folders keep the crash details even when the event log entry is missing
+        private static bool LogErrorReports(string exeName, DateTime since)
+        {
+            string[] roots =
+            {
+                Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)
+            };
+
+            bool found = false;
+            foreach (string root in roots)
+            {
+                foreach (string kind in new[] { "ReportArchive", "ReportQueue" })
+                {
+                    DirectoryInfo folder = new DirectoryInfo(Path.Combine(root, "Microsoft", "Windows", "WER", kind));
+                    if (!folder.Exists)
+                        continue;
+
+                    IEnumerable<DirectoryInfo> reports;
+                    try
+                    {
+                        reports = folder.GetDirectories().Where(d => d.CreationTime >= since).ToList();
+                    }
+                    catch (UnauthorizedAccessException)
+                    {
+                        continue;
+                    }
+
+                    foreach (DirectoryInfo report in reports)
+                    {
+                        string wer = Path.Combine(report.FullName, "Report.wer");
+                        if (!File.Exists(wer))
+                            continue;
+
+                        string[] lines = File.ReadAllLines(wer);
+                        if (!lines.Any(l => l.IndexOf(exeName, StringComparison.OrdinalIgnoreCase) >= 0))
+                            continue;
+
+                        // Sig[n].Name / Sig[n].Value pairs, e.g. Fault Module Name, Exception Code, Exception Offset
+                        Dictionary<string, string> values = lines.Select(l => l.Split(new[] { '=' }, 2)).Where(p => p.Length == 2).GroupBy(p => p[0]).ToDictionary(g => g.Key, g => g.First()[1]);
+                        List<string> signature = new List<string>();
+                        for (int i = 0; values.ContainsKey($"Sig[{i}].Name"); i++)
+                            signature.Add($"{values[$"Sig[{i}].Name"]}={(values.TryGetValue($"Sig[{i}].Value", out string v) ? v : "")}");
+
+                        string eventType = values.TryGetValue("EventType", out string type) ? type : "?";
+                        DiagnosticLog.Log($"Windows error report {report.FullName} ({eventType}): {string.Join(", ", signature)}");
+                        found = true;
+                    }
+                }
+            }
+            return found;
+        }
+
+        private static void LogCrashDumps(string gameFolder, DateTime since)
+        {
+            List<string> folders = new List<string>
+            {
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CrashDumps"),
+                Path.GetTempPath()
+            };
+            if (!string.IsNullOrEmpty(gameFolder))
+                folders.Add(gameFolder);
+
+            List<string> dumps = new List<string>();
+            foreach (string folder in folders.Where(Directory.Exists))
+            {
+                try
+                {
+                    dumps.AddRange(new DirectoryInfo(folder).GetFiles("*.*dmp").Where(f => f.LastWriteTime >= since).Select(f => $"{f.FullName} ({DiagnosticLog.Size(f.Length)})"));
+                }
+                catch (Exception e)
+                {
+                    DiagnosticLog.Detail($"  couldn't look for crash dumps in {folder}: {e.Message}");
+                }
+            }
+            DiagnosticLog.Log($"Crash dump files written since the launch: {(dumps.Count > 0 ? string.Join("; ", dumps) : "none")}");
         }
     }
 }

@@ -82,6 +82,7 @@
     <Compile Include="Actions\HeatModExecutor.cs" />
     <Compile Include="FrostyLegacyScripting.cs" />
     <Compile Include="FrostyModExecutor.cs" />
+    <Compile Include="ModDataDiagnostics.cs" />
     <Compile Include="Actions\FifaModExecutor.cs" />
     <Compile Include="Actions\ManifestModExecutor.cs" />
     <Compile Include="Actions\StandardModExecutor.cs" />
