@@ -3674,7 +3674,7 @@ namespace FrostyModManager
                     Config.Add("ApplyModOrder", "Priority");
                     break;
             }
-            Style style = new Style(typeof(ListBoxItem), FindResource(typeof(ListBoxItem)) as Style);
+            Style style = new Style(typeof(ListBoxItem), FindResource("AppliedModItemStyle") as Style);
             style.Setters.Add(setter);
             appliedModsList.ItemContainerStyle = style;
 

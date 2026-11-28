@@ -24,6 +24,14 @@
             <Setter Property="ToolTipService.InitialShowDelay" Value="600"/>
             <Setter Property="ToolTipService.ShowDuration" Value="30000"/>
         </Style>
+        <!-- base for the Applied Mods item style that orderComboBox_SelectionChanged builds -->
+        <Style x:Key="AppliedModItemStyle" TargetType="{x:Type ListBoxItem}" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+            <Setter Property="DockPanel.Dock" Value="Top"/>
+            <Setter Property="ToolTip" Value="{Binding Converter={StaticResource ModTooltipConverter}}"/>
+            <Setter Property="ToolTipService.IsEnabled" Value="{DynamicResource ModTooltipsEnabled}"/>
+            <Setter Property="ToolTipService.InitialShowDelay" Value="600"/>
+            <Setter Property="ToolTipService.ShowDuration" Value="30000"/>
+        </Style>
         <Style x:Key="ContainerStyle" TargetType="{x:Type GroupItem}">
             <Setter Property="Template">
                 <Setter.Value>
@@ -1051,13 +1059,7 @@
                                             </DataTemplate>
                                         </ListBox.ItemTemplate>
                                         <ListBox.ItemContainerStyle>
-                                            <Style TargetType="{x:Type ListBoxItem}" BasedOn="{StaticResource {x:Type ListBoxItem}}">
-                                                <Setter Property="DockPanel.Dock" Value="Top" />
-                                                <Setter Property="ToolTip" Value="{Binding Converter={StaticResource ModTooltipConverter}}"/>
-                                                <Setter Property="ToolTipService.IsEnabled" Value="{DynamicResource ModTooltipsEnabled}"/>
-                                                <Setter Property="ToolTipService.InitialShowDelay" Value="600"/>
-                                                <Setter Property="ToolTipService.ShowDuration" Value="30000"/>
-                                            </Style>
+                                            <Style TargetType="{x:Type ListBoxItem}" BasedOn="{StaticResource AppliedModItemStyle}"/>
                                         </ListBox.ItemContainerStyle>
                                         <ListBox.ItemsPanel>
                                             <ItemsPanelTemplate>
