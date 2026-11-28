@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
+using System.Threading;
 using FrostySdk.Managers.Entries;
 using FrostySdk.BaseProfile;
 
@@ -216,6 +217,7 @@ namespace FrostySdk.Managers
         private FileSystemManager m_fileSystem;
         private ResourceManager m_resourceManager;
         private ILogger m_logger;
+        private LoadingList m_loadingList;
 
         private List<SuperBundleEntry> m_superBundles = new List<SuperBundleEntry>();
         private List<BundleEntry> m_bundles = new List<BundleEntry>();
@@ -251,9 +253,10 @@ namespace FrostySdk.Managers
 
                 // load in assets from specified loader
                 IAssetLoader loader = (IAssetLoader)Activator.CreateInstance(ProfilesLibrary.AssetLoader);
-                loader.Load(this, helper);
+                LoadAssets(loader, helper);
 
                 // write any patched sb data to cache
+                WriteToLog("Saving cache");
                 helper.WriteToCache(this);
 
                 GC.Collect();
@@ -376,6 +379,25 @@ namespace FrostySdk.Managers
                     WriteToLog("Loading type info");
                     TypeLibrary.Reflection.LoadClassInfoAssets(this);
                 }
+            }
+        }
+
+        // [DAI fix] every loader runs at the CPU priority option and can list what it loads on the splash screen
+        private void LoadAssets(IAssetLoader loader, BinarySbDataHelper helper)
+        {
+            Thread thread = Thread.CurrentThread;
+            ThreadPriority oldPriority = thread.Priority;
+            thread.Priority = WorkerPool.Priority;
+            m_loadingList = new LoadingList(this);
+            try
+            {
+                loader.Load(this, helper);
+            }
+            finally
+            {
+                m_loadingList.Clear();
+                m_loadingList = null;
+                thread.Priority = oldPriority;
             }
         }
 
@@ -1447,6 +1469,8 @@ namespace FrostySdk.Managers
         #region -- Process Functions --
         private void ProcessBundleEbx(DbObject sb, int bundleId, BinarySbDataHelper helper)
         {
+            m_loadingList?.BundleAdded(bundleId);
+
             if (sb.GetValue<DbObject>("ebx") == null)
                 return;
 

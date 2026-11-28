@@ -1,12 +1,8 @@
-﻿using FrostySdk.Interfaces;
-using FrostySdk.IO;
+﻿using FrostySdk.IO;
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using FrostySdk.Managers.Entries;
-using System.Text;
-using System.Threading;
 using System.Threading.Tasks;
 
 namespace FrostySdk.Managers
@@ -27,23 +23,7 @@ namespace FrostySdk.Managers
                 public DbObject[] Bundles;
             }
 
-            // [DAI fix] the loading thread runs at the CPU priority option too
             public void Load(AssetManager parent, BinarySbDataHelper helper)
-            {
-                Thread thread = Thread.CurrentThread;
-                ThreadPriority oldPriority = thread.Priority;
-                thread.Priority = WorkerPool.Priority;
-                try
-                {
-                    LoadSuperBundles(parent, helper);
-                }
-                finally
-                {
-                    thread.Priority = oldPriority;
-                }
-            }
-
-            private void LoadSuperBundles(AssetManager parent, BinarySbDataHelper helper)
             {
                 // [DAI fix] parsed ahead on other threads, added here in the original order
                 List<string> superBundleNames = new List<string>(parent.m_fileSystem.SuperBundles);
@@ -54,7 +34,7 @@ namespace FrostySdk.Managers
                     preloads[i] = StartPreload(parent, superBundleNames[i]);
 
                 BinaryPipeline binary = new BinaryPipeline(parent, superBundleNames, preloads, 2 * window);
-                LoadingList loadingList = new LoadingList(parent, superBundleNames, preloads, binary, window);
+                SuperBundleList loadingList = new SuperBundleList(parent, superBundleNames, preloads, binary, window);
 
                 for (int sbIndex = 0; sbIndex < superBundleNames.Count; sbIndex++)
                 {
@@ -129,25 +109,20 @@ namespace FrostySdk.Managers
                 }
 
                 binary.Dispose();
-                loadingList.Clear();
             }
 
-            // [DAI fix] lists the superbundles in flight on the splash screen, at most ten times a second
-            private class LoadingList
+            // [DAI fix] the superbundles in flight, for the splash screen
+            private class SuperBundleList
             {
-                private const int MaxLines = 32;
-
-                private readonly ILoadingListLogger logger;
+                private readonly AssetManager parent;
                 private readonly List<string> superBundleNames;
                 private readonly Task<PreloadedSuperBundle>[] preloads;
                 private readonly BinaryPipeline binary;
                 private readonly int window;
-                private readonly Stopwatch timer = Stopwatch.StartNew();
-                private long lastUpdate = -1000;
 
-                public LoadingList(AssetManager parent, List<string> inSuperBundleNames, Task<PreloadedSuperBundle>[] inPreloads, BinaryPipeline inBinary, int inWindow)
+                public SuperBundleList(AssetManager inParent, List<string> inSuperBundleNames, Task<PreloadedSuperBundle>[] inPreloads, BinaryPipeline inBinary, int inWindow)
                 {
-                    logger = parent.m_logger as ILoadingListLogger;
+                    parent = inParent;
                     superBundleNames = inSuperBundleNames;
                     preloads = inPreloads;
                     binary = inBinary;
@@ -156,22 +131,12 @@ namespace FrostySdk.Managers
 
                 public void Update(int sbIndex, string currentState)
                 {
-                    if (logger == null || timer.ElapsedMilliseconds - lastUpdate < 100)
-                        return;
-                    lastUpdate = timer.ElapsedMilliseconds;
-
-                    StringBuilder text = new StringBuilder();
                     int end = Math.Min(sbIndex + window, superBundleNames.Count);
-                    for (int i = sbIndex; i < end; i++)
+                    parent.m_loadingList?.Update(end - sbIndex, line =>
                     {
-                        if (i - sbIndex == MaxLines)
-                        {
-                            text.AppendFormat("\n... and {0} more", end - i);
-                            break;
-                        }
-
+                        int i = sbIndex + line;
                         string state = currentState;
-                        if (i != sbIndex)
+                        if (line != 0)
                         {
                             if (binary.IsStarted(i))
                                 state = "unpacking";
@@ -181,15 +146,9 @@ namespace FrostySdk.Managers
                                 state = "ready";
                         }
 
-                        if (i != sbIndex)
-                            text.Append('\n');
-                        text.Append(superBundleNames[i]).Append("  (").Append(state).Append(')');
-                    }
-
-                    logger.LogLoadingList(text.ToString());
+                        return superBundleNames[i] + "  (" + state + ")";
+                    });
                 }
-
-                public void Clear() => logger?.LogLoadingList("");
             }
 
             private class BinaryBundleWork
@@ -345,7 +304,7 @@ namespace FrostySdk.Managers
                 }
             }
 
-            private static void LoadBinaryBundles(AssetManager parent, BinarySbDataHelper helper, BinaryPipeline binary, LoadingList loadingList, int sbIndex)
+            private static void LoadBinaryBundles(AssetManager parent, BinarySbDataHelper helper, BinaryPipeline binary, SuperBundleList loadingList, int sbIndex)
             {
                 BinarySuperBundle sb = binary.Get(sbIndex);
 

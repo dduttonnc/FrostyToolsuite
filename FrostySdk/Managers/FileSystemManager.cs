@@ -663,17 +663,42 @@ namespace FrostySdk
 
         public IEnumerable<DbObject> EnumerateBundles()
         {
-            foreach (ManifestBundleInfo bi in manifestBundles)
+            for (int i = 0; i < manifestBundles.Count; i++)
             {
-                ManifestFileInfo fi = bi.files[0];
-                CatalogInfo catalog = catalogs[fi.file.CatalogIndex];
+                DbObject bundle = ReadManifestBundles(i, 1)[0];
+                if (bundle != null)
+                    yield return bundle;
+            }
+        }
 
-                string path = ResolvePath(fi.file);
-                if (!File.Exists(path))
-                    continue;
+        public int ManifestBundleCount => manifestBundles.Count;
 
-                using (NativeReader reader = new NativeReader(new FileStream(path, FileMode.Open, FileAccess.Read)))
+        // [SWBF2 fix] reads only, so loaders can call it from worker threads; a bundle whose file is missing comes back null
+        public DbObject[] ReadManifestBundles(int start, int count)
+        {
+            DbObject[] bundles = new DbObject[count];
+            string openPath = null;
+            NativeReader reader = null;
+
+            try
+            {
+                for (int i = 0; i < count; i++)
                 {
+                    ManifestBundleInfo bi = manifestBundles[start + i];
+                    ManifestFileInfo fi = bi.files[0];
+                    CatalogInfo catalog = catalogs[fi.file.CatalogIndex];
+
+                    string path = ResolvePath(fi.file);
+                    if (!File.Exists(path))
+                        continue;
+
+                    if (path != openPath)
+                    {
+                        reader?.Dispose();
+                        reader = new NativeReader(new FileStream(path, FileMode.Open, FileAccess.Read));
+                        openPath = path;
+                    }
+
                     using (BinarySbReader sbReader = new BinarySbReader(reader.CreateViewStream(fi.offset, fi.size), null))
                     {
                         DbObject bundle = sbReader.ReadDbObject();
@@ -685,10 +710,16 @@ namespace FrostySdk
                         bundle.SetValue("name", name);
                         bundle.SetValue("catalog", catalog.Name);
 
-                        yield return bundle;
+                        bundles[i] = bundle;
                     }
                 }
             }
+            finally
+            {
+                reader?.Dispose();
+            }
+
+            return bundles;
         }
 
         public List<ChunkAssetEntry> ProcessManifestChunks()
