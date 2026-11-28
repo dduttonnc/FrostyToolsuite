@@ -406,12 +406,14 @@
       <FilesToMove Include="$(OutputPath)\Newtonsoft.Json.dll"/>
       <FilesToMove Include="$(OutputPath)\Ookii.Dialogs.Wpf.dll"/>
       <FilesToMove Include="$(OutputPath)\GongSolutions.WPF.DragDrop.dll"/>
+      <FilesToMove Include="$(OutputPath)\Mono.Cecil.dll"/>
     </ItemGroup>
     <Move SourceFiles="@(FilesToMove)" DestinationFolder="$(OutputPath)\ThirdParty" />
   </Target>
   <Target Name="DeletePDBs" AfterTargets="MoveFiles">
     <ItemGroup>
       <FilesToDelete Include="$(OutputPath)\Ookii.Dialogs.Wpf.pdb"/>
+      <FilesToDelete Include="$(OutputPath)\Mono.Cecil.Mdb.dll;$(OutputPath)\Mono.Cecil.Pdb.dll;$(OutputPath)\Mono.Cecil.Rocks.dll;$(OutputPath)\Mono.Cecil*.pdb"/>
     </ItemGroup>
     <Delete Files="@(FilesToDelete)" />
   </Target>
