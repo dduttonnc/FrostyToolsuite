@@ -54,18 +54,10 @@
                         </TextBlock>
                     </StackPanel>-->
                     <StackPanel x:Name="generalSupportPanel" Orientation="Horizontal" HorizontalAlignment="Center" Visibility="Collapsed">
-                        <TextBlock Text="General Support: " Foreground="{DynamicResource SecondaryFontBrush}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <TextBlock Text="Support Discord: " Foreground="{DynamicResource SecondaryFontBrush}" FontWeight="SemiBold" VerticalAlignment="Center"/>
                         <TextBlock FontFamily="Global User Interface" FontSize="12" Margin="2" HorizontalAlignment="Center">
-                            <Hyperlink NavigateUri="https://discord.gg/sB8ZUAT" Foreground="{DynamicResource AccentBrush}" RequestNavigate="hyperlink_RequestNavigate">
-                                https://discord.gg/sB8ZUAT
-                            </Hyperlink>
-                        </TextBlock>
-                    </StackPanel>
-                    <StackPanel x:Name="veilguardPanel" Orientation="Horizontal" HorizontalAlignment="Center" Visibility="Collapsed">
-                        <TextBlock Text="Veilguard Support: " Foreground="{DynamicResource SecondaryFontBrush}" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                        <TextBlock FontFamily="Global User Interface" FontSize="12" Margin="2" HorizontalAlignment="Center">
-                            <Hyperlink NavigateUri="https://discord.gg/pKF9ReTdAh" Foreground="{DynamicResource AccentBrush}" RequestNavigate="hyperlink_RequestNavigate">
-                                https://discord.gg/pKF9ReTdAh
+                            <Hyperlink NavigateUri="https://discord.gg/Fwxf3sxRu5" Foreground="{DynamicResource AccentBrush}" RequestNavigate="hyperlink_RequestNavigate">
+                                https://discord.gg/Fwxf3sxRu5
                             </Hyperlink>
                         </TextBlock>
                     </StackPanel>

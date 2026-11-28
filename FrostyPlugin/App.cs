@@ -28,8 +28,8 @@ namespace Frosty.Core
         public static string SelectedPack;
         public static ILogger Logger;
 
-        // [DAI fix] the Frosty team's Discord links stay hidden until this fork has its own server
-        public static readonly bool ShowDiscordLinks = false;
+        // [DAI fix] support link points to this fork's own Discord server
+        public static readonly bool ShowDiscordLinks = true;
 
         public static bool IsEditor = true;
         public static string Title = "Frosty Editor";

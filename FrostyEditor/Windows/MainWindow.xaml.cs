@@ -546,10 +546,6 @@ namespace FrostyEditor.Windows
             if (Frosty.Core.App.ShowDiscordLinks)
             {
                 generalSupportPanel.Visibility = Visibility.Visible;
-                if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard))
-                {
-                    veilguardPanel.Visibility = Visibility.Visible;
-                }
             }
 
             if (Config.Get<bool>("UpdateCheck", true) || Config.Get<bool>("UpdateCheckPrerelease", false))

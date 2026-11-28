@@ -4,6 +4,8 @@ The short version of what changed. Full notes: [PATCH_NOTES.md](PATCH_NOTES.md).
 
 DAI = Dragon Age: Inquisition, DAV = Dragon Age: The Veilguard, MEA = Mass Effect: Andromeda.
 
+Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
+
 ## 1.7.6
 
 - Options: ModData Build Log files now go in the Logs folder (one per build, with the date and time) instead of log.txt in the Frosty folder
