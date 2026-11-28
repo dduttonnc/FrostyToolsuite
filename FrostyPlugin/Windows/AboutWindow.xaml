@@ -54,10 +54,18 @@
                         </TextBlock>
                     </StackPanel>-->
                     <StackPanel x:Name="generalSupportPanel" Orientation="Horizontal" HorizontalAlignment="Center" Visibility="Collapsed">
-                        <TextBlock Text="Support Discord: " Foreground="{DynamicResource SecondaryFontBrush}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <TextBlock Text="Frosty 1.7+ Discord: " Foreground="{DynamicResource SecondaryFontBrush}" FontWeight="SemiBold" VerticalAlignment="Center"/>
                         <TextBlock FontFamily="Global User Interface" FontSize="12" Margin="2" HorizontalAlignment="Center">
                             <Hyperlink NavigateUri="https://discord.gg/Fwxf3sxRu5" Foreground="{DynamicResource AccentBrush}" RequestNavigate="hyperlink_RequestNavigate">
                                 https://discord.gg/Fwxf3sxRu5
+                            </Hyperlink>
+                        </TextBlock>
+                    </StackPanel>
+                    <StackPanel x:Name="originalFrostyPanel" Orientation="Horizontal" HorizontalAlignment="Center" Visibility="Collapsed">
+                        <TextBlock Text="Frosty 1.0.6.3 Discord: " Foreground="{DynamicResource SecondaryFontBrush}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <TextBlock FontFamily="Global User Interface" FontSize="12" Margin="2" HorizontalAlignment="Center">
+                            <Hyperlink NavigateUri="https://discord.gg/sB8ZUAT" Foreground="{DynamicResource AccentBrush}" RequestNavigate="hyperlink_RequestNavigate">
+                                https://discord.gg/sB8ZUAT
                             </Hyperlink>
                         </TextBlock>
                     </StackPanel>

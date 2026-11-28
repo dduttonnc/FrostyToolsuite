@@ -546,6 +546,7 @@ namespace FrostyEditor.Windows
             if (Frosty.Core.App.ShowDiscordLinks)
             {
                 generalSupportPanel.Visibility = Visibility.Visible;
+                originalFrostyPanel.Visibility = Visibility.Visible;
             }
 
             if (Config.Get<bool>("UpdateCheck", true) || Config.Get<bool>("UpdateCheckPrerelease", false))

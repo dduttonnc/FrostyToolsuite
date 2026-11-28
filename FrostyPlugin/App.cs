@@ -28,7 +28,7 @@ namespace Frosty.Core
         public static string SelectedPack;
         public static ILogger Logger;
 
-        // [DAI fix] support link points to this fork's own Discord server
+        // [DAI fix] Discord links: this fork's own server and the original Frosty team's
         public static readonly bool ShowDiscordLinks = true;
 
         public static bool IsEditor = true;

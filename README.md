@@ -12,7 +12,9 @@ This version runs Dragon Age: Inquisition, Dragon Age: The Veilguard and Mass Ef
 Download the latest release from [releases](https://github.com/dduttonnc/FrostyToolsuite/releases/latest). What changed in each version is in [PATCH_NOTES.md](PATCH_NOTES.md), with a quick summary in [QUICK_NOTES.md](QUICK_NOTES.md).
 
 ## Support
-Questions, problems or crash reports: join the Discord server at https://discord.gg/Fwxf3sxRu5
+Questions, problems or crash reports about this version (1.7 and later): join the Discord server at https://discord.gg/Fwxf3sxRu5
+
+For the original Frosty Toolsuite (1.0.6.3), the Frosty team's Discord server is https://discord.gg/sB8ZUAT
 
 ## Build
 

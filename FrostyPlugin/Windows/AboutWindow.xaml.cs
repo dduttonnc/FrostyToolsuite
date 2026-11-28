@@ -36,6 +36,7 @@ namespace Frosty.Core.Windows
             if (App.ShowDiscordLinks)
             {
                 generalSupportPanel.Visibility = Visibility.Visible;
+                originalFrostyPanel.Visibility = Visibility.Visible;
             }
 
             versionTextBox.Text = "Version " + App.Version;
