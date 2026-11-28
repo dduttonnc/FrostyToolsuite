@@ -347,11 +347,12 @@ namespace Frosty.Core
         private static void WatchProcess(string name, string gameFolder, int processId, IntPtr handle, int openError, DateTime started)
         {
             DiagnosticLog.Log($"Game process {processId} started at {started:HH:mm:ss}, command line: {GetCommandLine(processId) ?? "(couldn't be read)"}");
-            ModuleSampler modules = new ModuleSampler(processId);
+            ModuleSampler modules = new ModuleSampler(processId, gameFolder);
             modules.Sample();
 
             string exit;
             bool normal = false;
+            bool relaunch = false;
             if (handle != IntPtr.Zero)
             {
                 while (WaitForSingleObject(handle, modules.NextWait) == WaitTimeout)
@@ -359,7 +360,8 @@ namespace Frosty.Core
                 if (GetExitCodeProcess(handle, out uint code))
                 {
                     exit = DescribeExitCode(code);
-                    normal = code == 0 || code == EaRelaunchCode;
+                    relaunch = code == EaRelaunchCode;
+                    normal = code == 0 || relaunch;
                 }
                 else
                     exit = "an unknown exit code";
@@ -375,7 +377,8 @@ namespace Frosty.Core
                 exit = $"an unknown exit code (Windows error {openError} opening the process)";
             }
 
-            modules.Report("before it closed");
+            // the EA app's first copy of the game closes within a second, too soon to list anything
+            modules.Report("before it closed", relaunch);
             DiagnosticLog.Log($"Game process {processId} exited after {(DateTime.Now - started).TotalSeconds:0}s with {exit}");
             if (!normal)
                 LogCrashReports(name + ".exe", gameFolder, started.AddSeconds(-5));
@@ -385,12 +388,17 @@ namespace Frosty.Core
         private sealed class ModuleSampler
         {
             private readonly int m_processId;
+            private readonly string m_gameFolder;
             private readonly HashSet<string> m_modules = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             private readonly Stopwatch m_timer = Stopwatch.StartNew();
             private string m_error;
             private bool m_done;
 
-            public ModuleSampler(int processId) => m_processId = processId;
+            public ModuleSampler(int processId, string gameFolder)
+            {
+                m_processId = processId;
+                m_gameFolder = gameFolder;
+            }
 
             public uint NextWait => m_done ? uint.MaxValue : (m_timer.Elapsed.TotalSeconds < 10) ? 200u : 2000u;
 
@@ -416,10 +424,10 @@ namespace Frosty.Core
                 }
 
                 if (m_timer.Elapsed.TotalSeconds > 120)
-                    Report("in its first 2 minutes");
+                    Report("in its first 2 minutes", false);
             }
 
-            public void Report(string when)
+            public void Report(string when, bool quietIfEmpty)
             {
                 if (m_done)
                     return;
@@ -427,12 +435,17 @@ namespace Frosty.Core
 
                 if (m_modules.Count == 0)
                 {
-                    DiagnosticLog.Log($"Game process {m_processId}: its DLL list couldn't be read ({m_error ?? "it closed too soon"})");
+                    if (!quietIfEmpty)
+                        DiagnosticLog.Log($"Game process {m_processId}: its DLL list couldn't be read ({m_error ?? "it closed too soon"})");
                     return;
                 }
 
                 string windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows).TrimEnd('\\') + "\\";
-                List<string> other = new List<string>();
+                List<string> fromOthers = new List<string>();
+                List<string> fromGame = new List<string>();
+                List<string> fromWindows = new List<string>();
+                bool hookLoaded = false;
+
                 foreach (string path in m_modules.OrderBy(p => p))
                 {
                     string company = "";
@@ -448,11 +461,28 @@ namespace Frosty.Core
                     }
 
                     string text = $"{path} ({(version.Length > 0 ? "v" + version : "no version")}{(company.Length > 0 ? ", " + company : "")})";
-                    DiagnosticLog.Detail("  DLL " + text);
-                    if (!path.StartsWith(windows, StringComparison.OrdinalIgnoreCase) || company.IndexOf("Microsoft", StringComparison.OrdinalIgnoreCase) < 0)
-                        other.Add(text);
+                    bool inWindows = path.StartsWith(windows, StringComparison.OrdinalIgnoreCase);
+                    if (!inWindows && Path.GetFileName(path).Equals("CryptBase.dll", StringComparison.OrdinalIgnoreCase))
+                        hookLoaded = true;
+
+                    if (!string.IsNullOrEmpty(m_gameFolder) && path.StartsWith(m_gameFolder, StringComparison.OrdinalIgnoreCase))
+                        fromGame.Add(text);
+                    else if (inWindows && company.IndexOf("Microsoft", StringComparison.OrdinalIgnoreCase) >= 0)
+                        fromWindows.Add(text);
+                    else
+                        fromOthers.Add(text);
                 }
-                DiagnosticLog.Log($"Game process {m_processId} loaded {m_modules.Count} DLLs {when} (full list in the diagnostic log file); not part of Windows: {(other.Count > 0 ? string.Join("; ", other) : "none")}");
+
+                DiagnosticLog.Log($"Game process {m_processId} loaded {m_modules.Count} DLLs {when}: {fromOthers.Count} from other programs and drivers, {fromGame.Count} from the game folder, {fromWindows.Count} part of Windows; the list is in the diagnostic log file, other programs first");
+                foreach (string text in fromOthers)
+                    DiagnosticLog.Detail("  DLL (other program) " + text);
+                foreach (string text in fromGame)
+                    DiagnosticLog.Detail("  DLL (game folder) " + text);
+                foreach (string text in fromWindows)
+                    DiagnosticLog.Detail("  DLL (Windows) " + text);
+
+                if (!string.IsNullOrEmpty(m_gameFolder) && File.Exists(Path.Combine(m_gameFolder, "CryptBase.dll")))
+                    DiagnosticLog.Log($"Frosty's CryptBase.dll {(hookLoaded ? "was loaded by the game" : "was NOT loaded by the game")}");
             }
         }
 
