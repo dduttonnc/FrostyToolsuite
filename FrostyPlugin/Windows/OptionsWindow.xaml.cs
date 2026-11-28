@@ -727,6 +727,47 @@ namespace Frosty.Core.Windows
         public OptionsWindow()
         {
             InitializeComponent();
+            RestoreSize();
+
+            // no maximize button; a title bar double-click would maximize past the screen edges
+            StateChanged += (s, e) =>
+            {
+                if (WindowState == WindowState.Maximized)
+                    WindowState = WindowState.Normal;
+            };
+        }
+
+        // [DAI fix] the window is resizable and keeps its size between sessions
+        private Size openedSize;
+
+        private void RestoreSize()
+        {
+            Rect workArea = SystemParameters.WorkArea;
+            int width = Config.Get<int>("OptionsWindowWidth", 0);
+            int height = Config.Get<int>("OptionsWindowHeight", 0);
+
+            if (width > 0)
+                Width = Math.Max(MinWidth, Math.Min(width, workArea.Width));
+            if (height > 0)
+                Height = Math.Max(MinHeight, Math.Min(height, workArea.Height));
+
+            openedSize = new Size(Math.Round(Width), Math.Round(Height));
+        }
+
+        private void OptionsWindow_Closing(object sender, System.ComponentModel.CancelEventArgs e)
+        {
+            if (WindowState != WindowState.Normal)
+                return;
+
+            int width = (int)Math.Round(ActualWidth);
+            int height = (int)Math.Round(ActualHeight);
+
+            if (width != openedSize.Width || height != openedSize.Height)
+            {
+                Config.Add("OptionsWindowWidth", width);
+                Config.Add("OptionsWindowHeight", height);
+                Config.Save();
+            }
         }
 
         private void OptionsWindow_Loaded(object sender, RoutedEventArgs e)
