@@ -566,7 +566,7 @@ namespace FrostyModManager
                 }
             }
 
-            FillAdvancedMenu(advancedMenuItem.Items, false);
+            FillAdvancedMenu(advancedMenuItem.Items);
 
             if (toolsMenuItem.Items.Count != 0)
                 toolsMenuItem.Items.Add(new Separator());
@@ -929,7 +929,7 @@ namespace FrostyModManager
             built = false;
             if (buildOnly && fs.Head != startupHead)
             {
-                if (FrostyMessageBox.Show($"{ProfilesLibrary.DisplayName} was updated after Frosty started, so Frosty needs to restart and update its cache before it can build ModData.\r\n\r\nRestart Frosty now?", "Build ModData", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
+                if (FrostyMessageBox.Show($"{ProfilesLibrary.DisplayName} was updated after Frosty started, so Frosty needs to restart and update its cache before it can build ModData.\r\n\r\nRestart Frosty now?", "Build/Rebuild ModData", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
                     RestartIntoThisGame();
                 return -1;
             }
@@ -1038,9 +1038,9 @@ namespace FrostyModManager
             if (built)
             {
                 string took = (watch.Elapsed.TotalMinutes >= 1) ? $"{(int)watch.Elapsed.TotalMinutes}m {watch.Elapsed.Seconds}s" : $"{watch.Elapsed.Seconds}s";
-                FrostyMessageBox.Show($"ModData for pack \"{packName}\" was built in {took}.", "Build ModData");
+                FrostyMessageBox.Show($"ModData for pack \"{packName}\" was built in {took}.", "Build/Rebuild ModData");
             }
-            else if (FrostyMessageBox.Show($"ModData for pack \"{packName}\" is already up to date.\r\n\r\nRebuild it anyway?", "Build ModData", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
+            else if (FrostyMessageBox.Show($"ModData for pack \"{packName}\" is already up to date.\r\n\r\nRebuild it anyway?", "Build/Rebuild ModData", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
             {
                 BuildModData(true);
             }
@@ -1049,7 +1049,7 @@ namespace FrostyModManager
         private void advancedButton_ContextMenuOpening(object sender, ContextMenuEventArgs e)
         {
             advancedButton.ContextMenu.Items.Clear();
-            FillAdvancedMenu(advancedButton.ContextMenu.Items, true);
+            FillAdvancedMenu(advancedButton.ContextMenu.Items);
         }
 
         private void advancedButton_Click(object sender, RoutedEventArgs e)
@@ -1085,14 +1085,13 @@ namespace FrostyModManager
         }
 
         // the Advanced button and Tools > Advanced show the same tools
-        private void FillAdvancedMenu(ItemCollection items, bool fromToolbar)
+        private void FillAdvancedMenu(ItemCollection items)
         {
             items.Add(HeaderItem("ModData for pack", selectedPack?.Name));
-            items.Add(CreateToolItem("Rebuild ModData", "LucideBox", rebuildModData_Click, "even if up to date"));
+            items.Add(CreateToolItem("Build/Rebuild ModData", "LucideBox", rebuildModData_Click, "even if up to date"));
             items.Add(CreateToolItem("Delete ModData...", "LucideTrash", deleteModData_Click));
             items.Add(CreateToolItem("Open ModData Folder", "LucideFolder", openModDataFolder_Click));
-            if (fromToolbar)
-                items.Add(CreateToolItem("Manage ModData", "LucideList", modDataMenuItem_Click, "all packs"));
+            items.Add(CreateToolItem("Manage ModData", "LucideList", modDataMenuItem_Click, "all packs"));
             items.Add(new Separator());
             items.Add(HeaderItem("Cache"));
             items.Add(CreateToolItem("Delete Cache for This Game...", "LucideDatabase", deleteGameCache_Click, "restarts Frosty"));
@@ -1119,7 +1118,7 @@ namespace FrostyModManager
             string path = SelectedModDataPath;
             if (!Directory.Exists(path))
             {
-                FrostyMessageBox.Show($"Pack \"{selectedPack.Name}\" has no ModData yet. Press Build ModData or Launch to make it.", "Open ModData Folder");
+                FrostyMessageBox.Show($"Pack \"{selectedPack.Name}\" has no ModData yet. Press Build/Rebuild ModData or Launch to make it.", "Open ModData Folder");
                 return;
             }
             Process.Start("explorer.exe", $"\"{path}\"");
@@ -1135,7 +1134,7 @@ namespace FrostyModManager
                 return;
             }
 
-            string text = $"Delete the ModData for pack \"{packName}\"?\r\n\r\nThis is permanent. Frosty builds it again the next time you launch the game or press Build ModData.";
+            string text = $"Delete the ModData for pack \"{packName}\"?\r\n\r\nThis is permanent. Frosty builds it again the next time you launch the game or press Build/Rebuild ModData.";
             List<string> sharing = packs.Where(p => p != selectedPack && string.Equals(p.Name.CleanPackName(), folderName, StringComparison.OrdinalIgnoreCase)).Select(p => $"\"{p.Name}\"").ToList();
             if (sharing.Count > 0)
                 text += (sharing.Count == 1)

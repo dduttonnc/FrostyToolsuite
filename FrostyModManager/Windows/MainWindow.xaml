@@ -200,19 +200,12 @@
                     </MenuItem>
                 </MenuItem>
                 <MenuItem x:Name="toolsMenuItem" Header="Tools" Height="26">
-                    <!-- [DAI fix] the same tools as the Build ModData and Advanced buttons; Advanced is filled in code -->
-                    <MenuItem Header="Build ModData" Click="buildModDataButton_Click">
-                        <MenuItem.Icon>
-                            <Viewbox Width="16" Height="16"><Path Style="{StaticResource LineIconStyle}" Data="{StaticResource LucideBox}"/></Viewbox>
-                        </MenuItem.Icon>
-                    </MenuItem>
+                    <!-- [DAI fix] the same tools as the Advanced button, filled in code; Manage ModData moved in there -->
                     <MenuItem x:Name="advancedMenuItem" Header="Advanced" SubmenuOpened="advancedMenuItem_SubmenuOpened">
                         <MenuItem.Icon>
                             <Viewbox Width="16" Height="16"><Path Style="{StaticResource LineIconStyle}" Data="{StaticResource LucideWrench}"/></Viewbox>
                         </MenuItem.Icon>
                     </MenuItem>
-                    <Separator/>
-                    <MenuItem x:Name="manageModData" Header="Manage ModData" Click="modDataMenuItem_Click"/>
                     <MenuItem x:Name="dexHeader" Header="DAVExtender(Dex)" Visibility="Collapsed">
                         <MenuItem x:Name="dexInstall" Header="Install" Click="dexInstall_Click"/>
                         <MenuItem x:Name="dexMods" Header="Open Mods Folder" IsEnabled="False" Click="dexMods_Click"/>
@@ -283,7 +276,7 @@
                             <Button x:Name="buildModDataButton" Height="32" Padding="12,0,14,0" ToolTip="Build this pack's ModData without launching the game" Click="buildModDataButton_Click">
                                 <StackPanel Orientation="Horizontal">
                                     <Viewbox Width="16" Height="16" Margin="0,0,8,0"><Path Style="{StaticResource LineIconStyle}" Data="{StaticResource LucideBox}"/></Viewbox>
-                                    <TextBlock Text="Build ModData" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Build/Rebuild ModData" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
                             <Button x:Name="advancedButton" Height="32" Padding="10,0,10,0" Margin="6,0,0,0" ToolTip="ModData and cache tools" Click="advancedButton_Click" ContextMenuOpening="advancedButton_ContextMenuOpening">

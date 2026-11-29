@@ -488,7 +488,7 @@ namespace Frosty.Core.Windows
         // [DAI fix] off gives the old toolbar; the same tools stay in the Tools menu
         [Category("Interface")]
         [DisplayName("Build and Advanced Buttons")]
-        [Description("Shows the Build ModData and Advanced buttons next to Launch. When off, only the Pack box and Launch are on the toolbar, and the same tools are still in the Tools menu.")]
+        [Description("Shows the Build/Rebuild ModData and Advanced buttons next to Launch. When off, only the Pack box and Launch are on the toolbar, and the same tools are still in the Tools menu.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool ToolbarTools { get; set; } = true;
 
