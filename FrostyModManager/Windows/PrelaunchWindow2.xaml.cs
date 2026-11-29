@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -20,10 +21,66 @@ namespace FrostyModManager.Windows
     {
         private ObservableCollection<FrostyConfiguration> configurations = new ObservableCollection<FrostyConfiguration>();
         private FrostyConfiguration defaultConfiguration;
+        private static readonly string[] profileSorts = { "AToZ", "ZToA", "Added" };
+        private bool simpleView;
 
         public PrelaunchWindow2()
         {
             InitializeComponent();
+
+            // [DAI fix] Load Profile View option: Simple brings back the old icon grid at the old size
+            if (!Frosty.Core.Windows.ModManagerOptionsData.IsDetailedProfileView())
+            {
+                simpleView = true;
+                Width = 400;
+                Height = 250;
+                ConfigurationListView.ItemsPanel = (ItemsPanelTemplate)FindResource("IconPanel");
+                ConfigurationListView.ItemTemplate = (DataTemplate)FindResource("IconTemplate");
+                ConfigurationListView.ItemContainerStyle = (Style)FindResource("IconItemStyle");
+            }
+
+            RestoreSize();
+
+            // no maximize button; a title bar double-click would maximize past the screen edges
+            StateChanged += (s, e) =>
+            {
+                if (WindowState == WindowState.Maximized)
+                    WindowState = WindowState.Normal;
+            };
+        }
+
+        // [DAI fix] the window is resizable and keeps its size between sessions (one size per view), like the Options window
+        private Size openedSize;
+        private string SizeKey => simpleView ? "ProfileWindowSimple" : "ProfileWindow";
+
+        private void RestoreSize()
+        {
+            Rect workArea = SystemParameters.WorkArea;
+            int width = Config.Get<int>(SizeKey + "Width", 0);
+            int height = Config.Get<int>(SizeKey + "Height", 0);
+
+            if (width > 0)
+                Width = Math.Max(MinWidth, Math.Min(width, workArea.Width));
+            if (height > 0)
+                Height = Math.Max(MinHeight, Math.Min(height, workArea.Height));
+
+            openedSize = new Size(Math.Round(Width), Math.Round(Height));
+        }
+
+        private void Window_Closing(object sender, CancelEventArgs e)
+        {
+            if (WindowState != WindowState.Normal)
+                return;
+
+            int width = (int)Math.Round(ActualWidth);
+            int height = (int)Math.Round(ActualHeight);
+
+            if (width != openedSize.Width || height != openedSize.Height)
+            {
+                Config.Add(SizeKey + "Width", width);
+                Config.Add(SizeKey + "Height", height);
+                Config.Save();
+            }
         }
 
         private void LaunchConfiguration(string profile)
@@ -55,6 +112,7 @@ namespace FrostyModManager.Windows
             ModifyConfigurationButton.IsEnabled = false;
             RemoveConfigurationButton.IsEnabled = false;
             LaunchConfigurationButton.IsEnabled = false;
+            SortComboBox.SelectedIndex = Math.Max(0, Array.IndexOf(profileSorts, Config.Get("ProfileSort", "AToZ")));
 
             RefreshConfigurationList();
 
@@ -99,30 +157,35 @@ namespace FrostyModManager.Windows
 
         private void ConfigurationListView_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            ModifyConfigurationButton.IsEnabled = true;
-            RemoveConfigurationButton.IsEnabled = true;
-            LaunchConfigurationButton.IsEnabled = true;
+            FrostyConfiguration configuration = ConfigurationListView.SelectedItem as FrostyConfiguration;
+            bool selected = configuration != null;
+            ModifyConfigurationButton.IsEnabled = selected;
+            RemoveConfigurationButton.IsEnabled = selected;
+            LaunchConfigurationButton.IsEnabled = selected;
 
-            if (SelectGameTextBlock.IsVisible)
+            // icons alone don't say which game it is, so the simple view names it at the top as before
+            if (simpleView)
             {
-                SelectGameTextBlock.Visibility = Visibility.Collapsed;
+                ProfileNameTextBlock.Text = configuration?.GameName;
+                ProfilePathTextBlock.Text = configuration?.Location;
+                GameInfoStackPanel.Visibility = selected ? Visibility.Visible : Visibility.Collapsed;
+                SelectGameTextBlock.Visibility = selected ? Visibility.Collapsed : Visibility.Visible;
+            }
+        }
+
+        // [DAI fix] the sort choice is remembered for next time
+        private void SortComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            string sort = profileSorts[Math.Max(0, SortComboBox.SelectedIndex)];
+            if (Config.Get("ProfileSort", "AToZ") != sort)
+            {
+                Config.Add("ProfileSort", sort);
+                Config.Save();
             }
 
-            if (ConfigurationListView.SelectedItem is FrostyConfiguration configuration)
-            {
-                ProfileNameTextBlock.Text = configuration.GameName;
-                ProfilePathTextBlock.Text = configuration.GamePath;
-            }
-            else
-            {
-                ProfileNameTextBlock.Text = "";
-                ProfilePathTextBlock.Text = "";
-                SelectGameTextBlock.Visibility = Visibility.Visible;
-
-                ModifyConfigurationButton.IsEnabled = false;
-                RemoveConfigurationButton.IsEnabled = false;
-                LaunchConfigurationButton.IsEnabled = false;
-            }
+            ConfigurationListView.Items.SortDescriptions.Clear();
+            if (sort != "Added")
+                ConfigurationListView.Items.SortDescriptions.Add(new SortDescription(nameof(FrostyConfiguration.GameName), sort == "ZToA" ? ListSortDirection.Descending : ListSortDirection.Ascending));
         }
 
         private void ConfigurationListView_OnMouseDoubleClick(object sender, MouseButtonEventArgs e)

@@ -1441,6 +1441,7 @@ namespace Frosty.Core.Controls
     [TemplatePart(Name = PART_FilterTextBox, Type = typeof(FrostyWatermarkTextBox))]
     [TemplatePart(Name = PART_FilterInProgresBorder, Type = typeof(Border))]
     [TemplatePart(Name = PART_FilterProgressBar, Type = typeof(ProgressBar))]
+    [TemplatePart(Name = PART_DescriptionSplitter, Type = typeof(GridSplitter))]
     public class FrostyPropertyGrid : Control
     {
         private const string PART_ClassesComboBox = "PART_ClassesComboBox";
@@ -1448,6 +1449,7 @@ namespace Frosty.Core.Controls
         private const string PART_FilterTextBox = "PART_FilterTextBox";
         private const string PART_FilterInProgresBorder = "PART_FilterInProgresBorder";
         private const string PART_FilterProgressBar = "PART_FilterProgressBar";
+        private const string PART_DescriptionSplitter = "PART_DescriptionSplitter";
 
         #region -- Properties --
 
@@ -1517,6 +1519,28 @@ namespace Frosty.Core.Controls
         }
         #endregion
 
+        #region -- DescriptionResizable --
+        // [DAI fix] turned on by the Options window: the description at the bottom can be resized by its top edge, and DescriptionHeight keeps its height
+        public static readonly DependencyProperty DescriptionResizableProperty = DependencyProperty.Register("DescriptionResizable", typeof(bool), typeof(FrostyPropertyGrid), new UIPropertyMetadata(false, OnDescriptionHeightChanged));
+        public bool DescriptionResizable
+        {
+            get => (bool)GetValue(DescriptionResizableProperty);
+            set => SetValue(DescriptionResizableProperty, value);
+        }
+
+        public static readonly DependencyProperty DescriptionHeightProperty = DependencyProperty.Register("DescriptionHeight", typeof(double), typeof(FrostyPropertyGrid), new FrameworkPropertyMetadata(80.0, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, OnDescriptionHeightChanged));
+        public double DescriptionHeight
+        {
+            get => (double)GetValue(DescriptionHeightProperty);
+            set => SetValue(DescriptionHeightProperty, value);
+        }
+
+        private static void OnDescriptionHeightChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args)
+        {
+            ((FrostyPropertyGrid)sender).ApplyDescriptionHeight();
+        }
+        #endregion
+
         #region -- Modified --
         public static readonly DependencyProperty ModifiedProperty = DependencyProperty.Register("Modified", typeof(bool), typeof(FrostyPropertyGrid), new UIPropertyMetadata(false));
         public bool Modified
@@ -1557,6 +1581,8 @@ namespace Frosty.Core.Controls
         private FrostyWatermarkTextBox filterBox;
         private Border filterInProgressBorder;
         private ProgressBar filterProgressBar;
+        private GridSplitter descriptionSplitter;
+        private RowDefinition descriptionRow;
         private ObservableCollection<FrostyPropertyGridItemData> items;
         private FrostyPropertyGridItemData rootChild;
         private EbxAsset asset;
@@ -1607,10 +1633,30 @@ namespace Frosty.Core.Controls
             filterBox.LostFocus += FilterBox_LostFocus;
             //filterBox.TextChanged += FilterBox_TextChanged;
 
+            if (descriptionSplitter != null)
+                descriptionSplitter.DragCompleted -= DescriptionSplitter_DragCompleted;
+            descriptionSplitter = GetTemplateChild(PART_DescriptionSplitter) as GridSplitter;
+            descriptionRow = GetTemplateChild("classViewRow") as RowDefinition;
+            if (descriptionSplitter != null)
+                descriptionSplitter.DragCompleted += DescriptionSplitter_DragCompleted;
+            ApplyDescriptionHeight();
+
             if (asset != null)
                 SetClass(asset.RootObject);
             else if (classes != null)
                 SetClass(classes.Cast<object>().First());
+        }
+
+        private void ApplyDescriptionHeight()
+        {
+            if (descriptionRow != null && DescriptionResizable && ClassViewVisible)
+                descriptionRow.Height = new GridLength(DescriptionHeight);
+        }
+
+        private void DescriptionSplitter_DragCompleted(object sender, System.Windows.Controls.Primitives.DragCompletedEventArgs e)
+        {
+            if (descriptionRow != null)
+                SetCurrentValue(DescriptionHeightProperty, Math.Round(descriptionRow.ActualHeight));
         }
 
         private async void FilterBox_LostFocus(object sender, RoutedEventArgs e)
