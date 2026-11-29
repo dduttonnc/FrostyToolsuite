@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.IO;
 using FrostySdk;
 using Microsoft.Win32;
@@ -163,7 +164,12 @@ namespace FrostyModManager.Windows
                 return;
             }
 
-            switch (QuickLaunch.Launch(pack, mods))
+            QuickLaunch.Result result = QuickLaunch.Launch(pack, mods);
+
+            // the launch may have asked about a higher patch for DAI saves
+            RefreshPatchComboBox();
+
+            switch (result)
             {
                 case QuickLaunch.Result.Launched:
                     RememberProfile(profile);
@@ -243,6 +249,124 @@ namespace FrostyModManager.Windows
                 return;
             }
             Process.Start("explorer.exe", $"\"{configuration.GamePath.TrimEnd('\\')}\"");
+        }
+
+        #endregion
+
+        #region -- [DAI fix] DAI save patch dropdown --
+
+        private const string DaiProfile = "DragonAgeInquisition";
+        private ComboBox rowPatchComboBox;
+        private SortedDictionary<int, int> daiSaves;
+        private bool fillingPatch;
+
+        private void PatchComboBox_Loaded(object sender, RoutedEventArgs e)
+        {
+            ComboBox combo = (ComboBox)sender;
+            FillPatchComboBox(combo, combo.DataContext as FrostyConfiguration);
+        }
+
+        private void FillPatchComboBox(ComboBox combo, FrostyConfiguration configuration)
+        {
+            int gamePatch = (configuration?.ProfileName == DaiProfile) ? DaiPatchVersion.GetGamePatchVersion(configuration.GamePath) : -1;
+            if (gamePatch < 0)
+            {
+                combo.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            if (!simpleView)
+                rowPatchComboBox = combo;
+
+            int chosen = Math.Max(gamePatch, Config.Get<int>(DaiPatchVersion.VersionKey, 0, ConfigScope.Game, DaiProfile));
+            if (daiSaves == null)
+                daiSaves = DaiPatchVersion.ScanSaves();
+
+            fillingPatch = true;
+            combo.Items.Clear();
+            foreach (KeyValuePair<int, string> choice in DaiPatchVersion.GetChoices(gamePatch, chosen, daiSaves))
+            {
+                combo.Items.Add(new ComboBoxItem { Content = choice.Value, Tag = choice.Key });
+                if (choice.Key == ((chosen > gamePatch) ? chosen : 0))
+                    combo.SelectedIndex = combo.Items.Count - 1;
+            }
+            combo.Visibility = Visibility.Visible;
+            fillingPatch = false;
+        }
+
+        private void RefreshPatchComboBox()
+        {
+            daiSaves = null;
+            if (simpleView)
+                FillPatchComboBox(SimplePatchComboBox, ConfigurationListView.SelectedItem as FrostyConfiguration);
+            else if (rowPatchComboBox != null)
+                FillPatchComboBox(rowPatchComboBox, rowPatchComboBox.DataContext as FrostyConfiguration);
+        }
+
+        private void PatchComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            // it would reach the game list's handler otherwise
+            e.Handled = true;
+
+            ComboBox combo = (ComboBox)sender;
+            if (fillingPatch || !(combo.SelectedItem is ComboBoxItem item))
+                return;
+
+            // after the dropdown has closed, since a question may be shown
+            int picked = (int)item.Tag;
+            Dispatcher.BeginInvoke(new Action(() => SavePatchChoice(combo, picked)));
+        }
+
+        private void SavePatchChoice(ComboBox combo, int picked)
+        {
+            FrostyConfiguration dai = configurations.FirstOrDefault(x => x.ProfileName == DaiProfile);
+            int gamePatch = (dai != null) ? DaiPatchVersion.GetGamePatchVersion(dai.GamePath) : -1;
+            if (gamePatch < 0)
+                return;
+
+            int reported = Math.Max(gamePatch, Config.Get<int>(DaiPatchVersion.VersionKey, 0, ConfigScope.Game, DaiProfile));
+            int wanted = Math.Max(gamePatch, picked);
+            if (wanted == reported)
+                return;
+
+            // same warning as Options when lowering it
+            if (wanted < reported && FrostyMessageBox.Show(DaiPatchVersion.LoweringWarning(reported, wanted), "Dragon Age Inquisition", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+            {
+                FillPatchComboBox(combo, dai);
+                return;
+            }
+
+            Config.Add(DaiPatchVersion.VersionKey, picked, ConfigScope.Game, DaiProfile);
+            Config.Save();
+        }
+
+        // using the dropdown counts as clicking the game
+        private void PatchComboBox_DropDownOpened(object sender, EventArgs e)
+        {
+            if (((ComboBox)sender).DataContext is FrostyConfiguration configuration)
+                ConfigurationListView.SelectedItem = configuration;
+        }
+
+        // the wheel scrolls the game list and doesn't change the patch by accident
+        private void PatchComboBox_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+        {
+            ComboBox combo = (ComboBox)sender;
+            if (combo.IsDropDownOpen)
+                return;
+
+            e.Handled = true;
+            (VisualTreeHelper.GetParent(combo) as UIElement)?.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent });
+        }
+
+        private static bool IsInComboBox(DependencyObject source)
+        {
+            while (source != null)
+            {
+                if (source is ComboBox || source is ComboBoxItem)
+                    return true;
+                source = ((source is Visual) ? VisualTreeHelper.GetParent(source) : null) ?? LogicalTreeHelper.GetParent(source);
+            }
+            return false;
         }
 
         #endregion
@@ -329,6 +453,7 @@ namespace FrostyModManager.Windows
                 ProfilePathTextBlock.Text = configuration?.Location;
                 GameInfoStackPanel.Visibility = selected ? Visibility.Visible : Visibility.Collapsed;
                 SelectGameTextBlock.Visibility = selected ? Visibility.Collapsed : Visibility.Visible;
+                FillPatchComboBox(SimplePatchComboBox, configuration);
             }
         }
 
@@ -349,6 +474,10 @@ namespace FrostyModManager.Windows
 
         private void ConfigurationListView_OnMouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
+            // [DAI fix] a double-click on the patch dropdown isn't a double-click on the game
+            if (IsInComboBox(e.OriginalSource as DependencyObject))
+                return;
+
             SelectConfiguration();
         }
 
@@ -577,6 +706,8 @@ namespace FrostyModManager.Windows
             Dispatcher.Invoke(() =>
             {
                 configurations.Clear();
+                rowPatchComboBox = null;
+                daiSaves = null;
 
                 foreach (string profile in Config.GameProfiles)
                 {

@@ -2,6 +2,7 @@ using FrostySdk.Interfaces;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 
 namespace Frosty.Core
@@ -24,6 +25,32 @@ namespace Frosty.Core
         }
 
         public static int GetChosenVersion(int gamePatch) => Math.Max(gamePatch, Config.Get<int>(VersionKey, 0, ConfigScope.Game));
+
+        // the list Options and the Load Profile window show; 0 stands for the game's real patch
+        public static List<KeyValuePair<int, string>> GetChoices(int gamePatch, int chosen, SortedDictionary<int, int> saves)
+        {
+            List<KeyValuePair<int, string>> choices = new List<KeyValuePair<int, string>>() { new KeyValuePair<int, string>(0, (gamePatch < 0) ? "Game's real patch" : $"Patch {gamePatch} (game's real patch)") };
+            if (gamePatch < 0)
+                return choices;
+
+            // a few extra numbers for saves copied from another PC
+            SortedSet<int> versions = new SortedSet<int>(saves.Keys.Where(v => v > gamePatch)) { gamePatch + 1, gamePatch + 2, gamePatch + 3, chosen };
+            versions.Remove(gamePatch);
+            foreach (int version in versions)
+            {
+                saves.TryGetValue(version, out int count);
+                if (count > 0)
+                    choices.Add(new KeyValuePair<int, string>(version, $"Patch {version} ({count} {((count == 1) ? "save needs" : "saves need")} this)"));
+                else
+                    choices.Add(new KeyValuePair<int, string>(version, (version > gamePatch + 1) ? $"Patch {version} (experimental)" : $"Patch {version}"));
+            }
+            return choices;
+        }
+
+        public static string LoweringWarning(int reported, int picked)
+        {
+            return $"Saves made while patch {reported} was reported won't load at patch {picked}. While 'Ask When Saves Need a Higher Patch' is ticked, Frosty offers the higher patch again at launch.\r\n\r\nChange it anyway?";
+        }
 
         // patch version -> number of saves made at it
         public static SortedDictionary<int, int> ScanSaves()

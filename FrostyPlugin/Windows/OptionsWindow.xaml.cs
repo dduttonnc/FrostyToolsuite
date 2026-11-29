@@ -706,25 +706,11 @@ namespace Frosty.Core.Windows
 
             gamePatch = DaiPatchVersion.GetGamePatchVersion(Config.Get<string>("GamePath", "", ConfigScope.Game));
             loadedVersion = DaiPatchVersion.GetChosenVersion(gamePatch);
-            SortedDictionary<int, int> saves = DaiPatchVersion.ScanSaves();
 
-            List<string> values = new List<string>() { "0" };
-            List<string> names = new List<string>() { (gamePatch < 0) ? "Game's real patch" : $"Patch {gamePatch} (game's real patch)" };
-            if (gamePatch >= 0)
-            {
-                // a few extra numbers for saves copied from another PC
-                SortedSet<int> versions = new SortedSet<int>(saves.Keys.Where(v => v > gamePatch)) { gamePatch + 1, gamePatch + 2, gamePatch + 3, loadedVersion };
-                versions.Remove(gamePatch);
-                foreach (int version in versions)
-                {
-                    saves.TryGetValue(version, out int count);
-                    values.Add(version.ToString());
-                    if (count > 0)
-                        names.Add($"Patch {version} ({count} {((count == 1) ? "save needs" : "saves need")} this)");
-                    else
-                        names.Add((version > gamePatch + 1) ? $"Patch {version} (experimental)" : $"Patch {version}");
-                }
-            }
+            // the same list as the dropdown on the Load Profile window
+            List<KeyValuePair<int, string>> choices = DaiPatchVersion.GetChoices(gamePatch, loadedVersion, DaiPatchVersion.ScanSaves());
+            List<string> values = choices.Select(c => c.Key.ToString()).ToList();
+            List<string> names = choices.Select(c => c.Value).ToList();
 
             PatchVersion = new CustomComboData<string, string>(values, names);
             PatchVersion.SelectedIndex = Math.Max(0, values.IndexOf((loadedVersion > gamePatch) ? loadedVersion.ToString() : "0"));
@@ -737,7 +723,7 @@ namespace Frosty.Core.Windows
             if (gamePatch < 0 || picked >= loadedVersion)
                 return true;
 
-            return FrostyMessageBox.Show($"Saves made while patch {loadedVersion} was reported won't load at patch {picked}. While 'Ask When Saves Need a Higher Patch' is ticked, Frosty offers the higher patch again at launch.\r\n\r\nChange it anyway?", "Dragon Age Inquisition", MessageBoxButton.YesNo) == MessageBoxResult.Yes;
+            return FrostyMessageBox.Show(DaiPatchVersion.LoweringWarning(loadedVersion, picked), "Dragon Age Inquisition", MessageBoxButton.YesNo) == MessageBoxResult.Yes;
         }
 
         public override void Save()
