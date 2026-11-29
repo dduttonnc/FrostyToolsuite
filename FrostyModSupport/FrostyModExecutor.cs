@@ -2570,11 +2570,11 @@ namespace Frosty.ModSupport
                 watch.Stop();
                 if (watch.Elapsed.Minutes > 0)
                 {
-                    App.Logger.Log($"Applied Mods in {watch.Elapsed.Minutes}m {watch.Elapsed.Seconds}s");
+                    App.Logger.Log($"Applied Mods in {watch.Elapsed.Minutes}m {watch.Elapsed.Seconds}s ({WorkerPool.MaxThreads} CPU threads)");
                 }
                 else
                 {
-                    App.Logger.Log($"Applied Mods in {watch.Elapsed.Seconds}s");
+                    App.Logger.Log($"Applied Mods in {watch.Elapsed.TotalSeconds:0.0}s ({WorkerPool.MaxThreads} CPU threads)");
                 }
             }
             else
