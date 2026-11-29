@@ -49,6 +49,7 @@ Data numbers: Dead Space ModData 1 -> 2, DAV ModData 1 -> 2.
 - A cancelled launch only deletes ModData while it is half-written (`ModDataChanging`) (`FrostyModSupport/FrostyModExecutor.cs`, `FrostyModManager/Windows/MainWindow.xaml.cs`)
 - Editor and plugin handlers: `EbxWriter` (EbxVersion 2 and 4) uses the 1.0.6.3 array loop again, fixing array alignment and padding. Output matches 1.0.6.3 apart from import order (`FrostySdk/IO/EbxWriter.cs`)
 - The Mod Manager's Load Profile window lists one game per row, sortable (`ProfileSort`) and resizable. New 'Load Profile View' option (`ProfileView`, Interface): Detailed (default) or Simple, the old grid (`FrostyModManager/Windows/PrelaunchWindow2.xaml(.cs)`, `FrostyPlugin/FrostyConfiguration.cs`, `FrostyPlugin/Config.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`)
+- `docs/CHANGELOG.md` is no longer copied into the build and stays on GitHub only. `PATCH_NOTES.md` now links to it there (`FrostyModManager/FrostyModManager.csproj`, `PATCH_NOTES.md`)
 
 ## 1.7.6
 

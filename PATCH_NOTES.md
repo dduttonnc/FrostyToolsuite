@@ -6,7 +6,7 @@ Notes for three Frosty programs, each with its own version numbers, newest first
 2. [J-Lyt's Frosty](#2-j-lyts-frosty): v1.0.7 builds
 3. [Original Frosty Toolsuite](#3-original-frosty-toolsuite): v1.0.0 to v1.0.6.4
 
-Frosty by dduttonnc is built on J-Lyt's Frosty, which is built on the original Frosty Toolsuite. The short version is in [QUICK_NOTES.md](QUICK_NOTES.md), and the full detail behind each change is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
+Frosty by dduttonnc is built on J-Lyt's Frosty, which is built on the original Frosty Toolsuite. The short version is in [QUICK_NOTES.md](QUICK_NOTES.md), and the full detail behind each change is in [docs/CHANGELOG.md](https://github.com/dduttonnc/FrostyToolsuite/blob/main/docs/CHANGELOG.md) on GitHub.
 
 # 1. Frosty by dduttonnc
 
@@ -37,6 +37,7 @@ Improvements:
 - The Load Profile window lists games by name, platform and folder, sortable and resizable. For the old icons-only look, set the new 'Load Profile View' option (Options > Interface) to Simple
 - New Build ModData button next to Launch builds the pack's ModData without starting the game. If it's already up to date, it offers to rebuild it
 - New Advanced button next to Launch to rebuild, open or delete the pack's ModData, and to delete the cache for this game or all games (Frosty then restarts into the same game). Every delete asks first. Also in Tools > Advanced. To hide both buttons, turn off 'Build and Advanced Buttons' (Options > Interface)
+- The detailed changelog (docs\CHANGELOG.md) is no longer in the download. It's still on GitHub, linked at the top of PATCH_NOTES.md
 
 Bug Fixes:
 - Half-made ModData (Frosty closed or crashed at the admin prompt) is repaired on the next launch. ModData an older version left half-made, or broken by a game folder move, is rebuilt once
