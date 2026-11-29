@@ -518,30 +518,30 @@ namespace Frosty.Core.Windows
         // [DAI fix] for troubleshooting someone else's PC; off by default so normal logs stay the same
         [Category("Logging")]
         [DisplayName("Diagnostic Logging")]
-        [Description("Adds extra detail to the Log tab for troubleshooting: the game's version and platform, paths, cache, plugins and settings, each mod being applied and where its data is written, how the game is launched, and how it exits.\r\n\r\nThe whole log is also saved to a file in the Logs folder next to FrostyModManager.exe so it can be sent to whoever is helping. Leave it off normally, or turn on Automatic Log Cleanup below so old files are deleted.")]
+        [Description("Adds extra detail to the Log tab for troubleshooting: the game's version and platform, paths, cache, plugins and settings, each mod being applied and where its data is written, how the game is launched, and how it exits.\r\n\r\nThe log with this extra detail is saved as a Diagnostics file in the Logs folder (Tools > Open Log Folder) so it can be sent to whoever is helping. Leave it off normally.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool DiagnosticLogging { get; set; } = false;
 
         [Category("Logging")]
         [DisplayName("Automatic Log Cleanup")]
-        [Description("Deletes Diagnostic Logging and ModData Build Log files in the Logs folder that are older than the age chosen below, each time the Mod Manager starts and when these options are saved. Only those Frosty files are deleted.\r\n\r\nWhen off, every file is kept.")]
+        [Description("Deletes log files in the Logs folder (Log, Diagnostics and ModData Build Log) that are older than the age chosen below, each time the Mod Manager starts and when these options are saved. Only those Frosty files are deleted. On by default.\r\n\r\nWhen off, every file is kept.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
-        public bool AutoLogCleanup { get; set; } = false;
+        public bool AutoLogCleanup { get; set; } = true;
 
         [Category("Logging")]
         [DisplayName("Delete Logs Older Than")]
-        [Description("How old a Diagnostic Logging or ModData Build Log file must be before Automatic Log Cleanup deletes it.")]
+        [Description("How old a log file must be before Automatic Log Cleanup deletes it.")]
         [EbxFieldMeta(EbxFieldType.Struct)]
         [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
         [DependsOn("AutoLogCleanup")]
         public CustomComboData<string, string> LogCleanupDays { get; set; }
 
         private static readonly List<string> logCleanupDayValues = new List<string>() { "14", "30", "60", "90" };
-        private const string DefaultLogCleanupDays = "30";
+        private const string DefaultLogCleanupDays = "14";
 
         public static void ApplyLogCleanup()
         {
-            if (!Config.Get<bool>("AutoLogCleanup", false))
+            if (!Config.Get<bool>("AutoLogCleanup", true))
                 return;
 
             string days = Config.Get<string>("LogCleanupDays", DefaultLogCleanupDays);
@@ -608,7 +608,7 @@ namespace Frosty.Core.Windows
             UseCustomModsDirectory = Config.Get<bool>("UseCustomModsDirectory", false);
             CustomModsDirectory = Config.Get<string>("CustomModsDirectory", "");
             DiagnosticLogging = Config.Get<bool>("DiagnosticLogging", false);
-            AutoLogCleanup = Config.Get<bool>("AutoLogCleanup", false);
+            AutoLogCleanup = Config.Get<bool>("AutoLogCleanup", true);
             ModTooltips = Config.Get<bool>("ModTooltips", true);
             ToolbarTools = Config.Get<bool>("ToolbarTools", true);
             LogWrap = Config.Get<bool>("LogWrap", true);

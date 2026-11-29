@@ -3305,6 +3305,24 @@ namespace FrostyModManager
             }
         }
 
+        // [DAI fix] opens Logs with this session's log file selected
+        private void openLogFolder_Click(object sender, RoutedEventArgs e)
+        {
+            string folder = DiagnosticLog.LogsFolder;
+            try
+            {
+                Directory.CreateDirectory(folder);
+                DiagnosticLog.Flush();
+
+                string file = DiagnosticLog.LogFilePath;
+                Process.Start("explorer.exe", File.Exists(file) ? $"/select,\"{file}\"" : $"\"{folder}\"");
+            }
+            catch (Exception ex)
+            {
+                FrostyMessageBox.Show($"The Logs folder could not be opened.\r\n\r\n{folder}\r\n\r\n{ex.Message}", "Frosty Mod Manager");
+            }
+        }
+
         private void openSettingsEditor_Click(object sender, RoutedEventArgs e)
         {
             try
