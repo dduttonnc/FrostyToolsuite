@@ -6,7 +6,7 @@
                            xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
                            Icon="/FrostyCore;component/AppIcon.ico"
                            mc:Ignorable="d"
-                           Title="Load Profile" Height="400" Width="480" MinHeight="250" MinWidth="400" Loaded="Window_Loaded" Closing="Window_Closing"
+                           Title="Load Profile" Height="400" Width="570" MinHeight="250" MinWidth="570" Loaded="Window_Loaded" Closing="Window_Closing"
                            ResizeMode="CanResize" WindowStartupLocation="CenterScreen" SnapsToDevicePixels="True">
 
     <ctrl:FrostyDockableWindow.Resources>
@@ -16,12 +16,16 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="32"/>
                     <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="26"/>
                 </Grid.ColumnDefinitions>
                 <Image Source="{Binding Path=Thumbnail}" Width="32" Height="32" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
-                <StackPanel Grid.Column="1" Margin="10,0,26,0" VerticalAlignment="Center">
+                <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
                     <TextBlock Text="{Binding Path=GameName}" Foreground="{DynamicResource HeaderFontBrush}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                     <TextBlock Text="{Binding Path=Location}" ToolTip="{Binding Path=GamePath}" Foreground="{DynamicResource SecondaryFontBrush}" FontSize="11" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
+                <!-- [DAI fix] only shown on Dragon Age Inquisition's row: the patch version from Options > Dragon Age Inquisition -->
+                <ComboBox Grid.Column="2" Width="190" Height="24" Margin="10,0,0,0" Padding="4,2,4,2" VerticalAlignment="Center" Visibility="Collapsed" ToolTip="Patch version reported to the game, for saves made with DAI Mod Manager. The same setting as in Options > Dragon Age Inquisition." Loaded="PatchComboBox_Loaded" SelectionChanged="PatchComboBox_SelectionChanged" DropDownOpened="PatchComboBox_DropDownOpened" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel"/>
             </Grid>
         </DataTemplate>
 
@@ -107,7 +111,7 @@
             <RowDefinition Height="2"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="2"/>
-            <RowDefinition Height="22"/>
+            <RowDefinition Height="26"/>
             <RowDefinition Height="2"/>
             <RowDefinition Height="38"/>
         </Grid.RowDefinitions>
@@ -123,6 +127,12 @@
                 <TextBlock x:Name="ProfilePathTextBlock" Foreground="{DynamicResource SecondaryFontBrush}" FontSize="10" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,8,8,8">
+                <!-- [DAI fix] the Load Profile View option, switched without reopening the window -->
+                <TextBlock Text="View:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                <ComboBox x:Name="ViewComboBox" Width="85" Height="24" Margin="6,0,12,0" Padding="4,2,4,2" SelectionChanged="ViewComboBox_SelectionChanged">
+                    <ComboBoxItem Content="Detailed"/>
+                    <ComboBoxItem Content="Simple"/>
+                </ComboBox>
                 <TextBlock Text="Sort:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
                 <ComboBox x:Name="SortComboBox" Width="110" Height="24" Margin="6,0,0,0" Padding="4,2,4,2" SelectionChanged="SortComboBox_SelectionChanged">
                     <ComboBoxItem Content="A-Z"/>
@@ -143,15 +153,23 @@
             <StackPanel HorizontalAlignment="Left" Orientation="Horizontal">
                 <CheckBox x:Name="RememberProfileCheckBox" VerticalAlignment="Center" IsChecked="False" Content="Remember Profile" ToolTip="Automatically load profile when starting the Mod Manager." Padding="4, 0, 0, 1" Margin="8,0,0,0" Foreground="{DynamicResource SecondaryFontBrush}"/>
             </StackPanel>
+            <!-- [DAI fix] Simple view: shown while Dragon Age Inquisition is the clicked game -->
+            <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+                <TextBlock Text="Save patch:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}" Visibility="{Binding Visibility, ElementName=SimplePatchComboBox}"/>
+                <ComboBox x:Name="SimplePatchComboBox" Width="190" Height="22" Margin="6,0,8,0" Padding="4,1,4,1" VerticalAlignment="Center" Visibility="Collapsed" ToolTip="Patch version reported to the game, for saves made with DAI Mod Manager. The same setting as in Options > Dragon Age Inquisition." SelectionChanged="PatchComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel"/>
+            </StackPanel>
         </Grid>
         <Border Grid.Row="5" Background="{DynamicResource SurfaceAltBrush}"/>
         
         <Grid Grid.Row="6" Background="{DynamicResource SurfaceAltBrush}" >
             <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+                <!-- [DAI fix] Launch starts the game with its selected pack without opening the Mod Manager -->
+                <Button x:Name="LaunchGameButton" Content="Launch" ToolTip="Launch the game with its mods without opening the Mod Manager." Padding="12,0" Margin="6,6,0,6" Click="LaunchGameButton_OnClick" Style="{StaticResource AccentButtonStyle}"/>
+                <Button x:Name="LaunchConfigurationButton" Content="Select" Padding="12,0" Margin="6,6,0,6" Click="LaunchConfigurationButton_OnClick" Style="{StaticResource AccentButtonStyle}"/>
                 <Button x:Name="AddConfigurationButton" Content="Add" Padding="12,0" Margin="6,6,0,6" Click="AddConfigurationButton_OnClick"/>
                 <Button x:Name="ModifyConfigurationButton" Content="Modify" Padding="12,0" Margin="6,6,0,6" Click="ModifyConfigurationButton_OnClick"/>
                 <Button x:Name="RemoveConfigurationButton" Content="Remove" Padding="12,0" Margin="6,6,0,6" Click="RemoveConfigurationButton_OnClick"/>
-                <Button x:Name="LaunchConfigurationButton" Content="Select" Padding="12,0" Margin="6,6,6,6" Click="LaunchConfigurationButton_OnClick" Style="{StaticResource AccentButtonStyle}"/>
+                <Button x:Name="OpenFolderButton" Content="Open Folder" ToolTip="Open the game's folder." Padding="12,0" Margin="6,6,6,6" Click="OpenFolderButton_OnClick"/>
             </StackPanel>
 
             <StackPanel HorizontalAlignment="Left" Orientation="Horizontal">

@@ -200,7 +200,12 @@
                     </MenuItem>
                 </MenuItem>
                 <MenuItem x:Name="toolsMenuItem" Header="Tools" Height="26">
-                    <MenuItem x:Name="manageModData" Header="Manage ModData" Click="modDataMenuItem_Click"/>
+                    <!-- [DAI fix] the same tools as the Advanced button, filled in code; Manage ModData moved in there -->
+                    <MenuItem x:Name="advancedMenuItem" Header="Advanced" SubmenuOpened="advancedMenuItem_SubmenuOpened">
+                        <MenuItem.Icon>
+                            <Viewbox Width="16" Height="16"><Path Style="{StaticResource LineIconStyle}" Data="{StaticResource LucideWrench}"/></Viewbox>
+                        </MenuItem.Icon>
+                    </MenuItem>
                     <MenuItem x:Name="dexHeader" Header="DAVExtender(Dex)" Visibility="Collapsed">
                         <MenuItem x:Name="dexInstall" Header="Install" Click="dexInstall_Click"/>
                         <MenuItem x:Name="dexMods" Header="Open Mods Folder" IsEnabled="False" Click="dexMods_Click"/>
@@ -266,6 +271,25 @@
                                 </Button>
                             </StackPanel>
                         </Border>
+                        <!-- [DAI fix] Build ModData and Advanced; hidden by the Build and Advanced Buttons option -->
+                        <StackPanel Orientation="Horizontal" Margin="8,0,0,0" DockPanel.Dock="Left" VerticalAlignment="Center" Visibility="{DynamicResource ToolbarToolsVisibility}">
+                            <Button x:Name="buildModDataButton" Height="32" Padding="12,0,14,0" ToolTip="Build this pack's ModData without launching the game" Click="buildModDataButton_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Viewbox Width="16" Height="16" Margin="0,0,8,0"><Path Style="{StaticResource LineIconStyle}" Data="{StaticResource LucideBox}"/></Viewbox>
+                                    <TextBlock Text="Build/Rebuild ModData" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="advancedButton" Height="32" Padding="10,0,10,0" Margin="6,0,0,0" ToolTip="ModData and cache tools" Click="advancedButton_Click" ContextMenuOpening="advancedButton_ContextMenuOpening">
+                                <Button.ContextMenu>
+                                    <ContextMenu/>
+                                </Button.ContextMenu>
+                                <StackPanel Orientation="Horizontal">
+                                    <Viewbox Width="16" Height="16" Margin="0,0,8,0"><Path Style="{StaticResource LineIconStyle}" Data="{StaticResource LucideWrench}"/></Viewbox>
+                                    <TextBlock Text="Advanced" VerticalAlignment="Center"/>
+                                    <Viewbox Width="14" Height="14" Margin="6,0,0,0"><Path Style="{StaticResource LineIconStyle}" Data="{StaticResource LucideChevronDown}"/></Viewbox>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
                         <!-- Filler -->
                         <Border Background="Transparent" Margin="1,0,0,0" HorizontalAlignment="Stretch" DockPanel.Dock="Left"/>
                     </DockPanel>

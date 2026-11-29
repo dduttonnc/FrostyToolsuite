@@ -398,7 +398,7 @@ namespace Frosty.Core.Windows
             new[] { "Launch", nameof(UseSteamProtocol), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(CommandLineArgs) },
             new[] { "Mods & ModData", nameof(UseCustomModsDirectory), nameof(CustomModsDirectory), nameof(MaxCasFileSize), nameof(UseAltSymLink) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
-            new[] { "Interface", nameof(Theme), nameof(ModTooltips), nameof(RememberChoice), nameof(ProfileView), nameof(ProgressView) },
+            new[] { "Interface", nameof(Theme), nameof(ModTooltips), nameof(ToolbarTools), nameof(RememberChoice), nameof(ProfileView), nameof(ProgressView) },
             new[] { "Performance", nameof(WorkerPriority), nameof(WorkerThreads) },
             new[] { "Updates", nameof(UpdateCheck) },
         };
@@ -453,7 +453,7 @@ namespace Frosty.Core.Windows
         // [DAI fix] Simple brings back the icon grid the Load Profile window had before
         [Category("Interface")]
         [DisplayName("Load Profile View")]
-        [Description("How the Load Profile window shows your games.\r\n\r\nDetailed (the default) lists one game per row with its icon, name, platform and folder. Simple shows only the game icons, like earlier versions, with the selected game's name at the top. Takes effect the next time the Load Profile window opens (File > Select Game).")]
+        [Description("How the Load Profile window shows your games.\r\n\r\nDetailed (the default) lists one game per row with its icon, name, platform and folder. Simple shows only the game icons, like earlier versions, with the selected game's name at the top. Takes effect the next time the Load Profile window opens (File > Select Game). That window's View dropdown changes it too.")]
         [EbxFieldMeta(EbxFieldType.Struct)]
         [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
         public CustomComboData<string, string> ProfileView { get; set; }
@@ -483,6 +483,19 @@ namespace Frosty.Core.Windows
         {
             if (Application.Current != null)
                 Application.Current.Resources["ModTooltipsEnabled"] = Config.Get<bool>("ModTooltips", true);
+        }
+
+        // [DAI fix] off gives the old toolbar; the same tools stay in the Tools menu
+        [Category("Interface")]
+        [DisplayName("Build and Advanced Buttons")]
+        [Description("Shows the Build/Rebuild ModData and Advanced buttons next to Launch. When off, only the Pack box and Launch are on the toolbar, and the same tools are still in the Tools menu.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool ToolbarTools { get; set; } = true;
+
+        public static void ApplyToolbarTools()
+        {
+            if (Application.Current != null)
+                Application.Current.Resources["ToolbarToolsVisibility"] = Config.Get<bool>("ToolbarTools", true) ? Visibility.Visible : Visibility.Collapsed;
         }
 
         // [DAI fix] for troubleshooting someone else's PC; off by default so normal logs stay the same
@@ -580,6 +593,7 @@ namespace Frosty.Core.Windows
             DiagnosticLogging = Config.Get<bool>("DiagnosticLogging", false);
             AutoLogCleanup = Config.Get<bool>("AutoLogCleanup", false);
             ModTooltips = Config.Get<bool>("ModTooltips", true);
+            ToolbarTools = Config.Get<bool>("ToolbarTools", true);
 
             List<string> threadValues = new List<string>();
             List<string> threadNames = new List<string>();
@@ -626,6 +640,7 @@ namespace Frosty.Core.Windows
             Config.Add("ProfileView", ProfileView.SelectedValue);
             Config.Add("Theme", Theme.SelectedValue);
             Config.Add("ModTooltips", ModTooltips);
+            Config.Add("ToolbarTools", ToolbarTools);
             Config.Add("DiagnosticLogging", DiagnosticLogging);
             Config.Add("AutoLogCleanup", AutoLogCleanup);
             Config.Add("LogCleanupDays", LogCleanupDays.SelectedValue);
@@ -634,6 +649,7 @@ namespace Frosty.Core.Windows
             ApplyDiagnosticSetting();
             ApplyTheme();
             ApplyModTooltips();
+            ApplyToolbarTools();
 
             if (RememberChoice)
                 Config.Add("DefaultProfile2", ProfilesLibrary.ProfileName);
@@ -690,25 +706,11 @@ namespace Frosty.Core.Windows
 
             gamePatch = DaiPatchVersion.GetGamePatchVersion(Config.Get<string>("GamePath", "", ConfigScope.Game));
             loadedVersion = DaiPatchVersion.GetChosenVersion(gamePatch);
-            SortedDictionary<int, int> saves = DaiPatchVersion.ScanSaves();
 
-            List<string> values = new List<string>() { "0" };
-            List<string> names = new List<string>() { (gamePatch < 0) ? "Game's real patch" : $"Patch {gamePatch} (game's real patch)" };
-            if (gamePatch >= 0)
-            {
-                // a few extra numbers for saves copied from another PC
-                SortedSet<int> versions = new SortedSet<int>(saves.Keys.Where(v => v > gamePatch)) { gamePatch + 1, gamePatch + 2, gamePatch + 3, loadedVersion };
-                versions.Remove(gamePatch);
-                foreach (int version in versions)
-                {
-                    saves.TryGetValue(version, out int count);
-                    values.Add(version.ToString());
-                    if (count > 0)
-                        names.Add($"Patch {version} ({count} {((count == 1) ? "save needs" : "saves need")} this)");
-                    else
-                        names.Add((version > gamePatch + 1) ? $"Patch {version} (experimental)" : $"Patch {version}");
-                }
-            }
+            // the same list as the dropdown on the Load Profile window
+            List<KeyValuePair<int, string>> choices = DaiPatchVersion.GetChoices(gamePatch, loadedVersion, DaiPatchVersion.ScanSaves());
+            List<string> values = choices.Select(c => c.Key.ToString()).ToList();
+            List<string> names = choices.Select(c => c.Value).ToList();
 
             PatchVersion = new CustomComboData<string, string>(values, names);
             PatchVersion.SelectedIndex = Math.Max(0, values.IndexOf((loadedVersion > gamePatch) ? loadedVersion.ToString() : "0"));
@@ -721,7 +723,7 @@ namespace Frosty.Core.Windows
             if (gamePatch < 0 || picked >= loadedVersion)
                 return true;
 
-            return FrostyMessageBox.Show($"Saves made while patch {loadedVersion} was reported won't load at patch {picked}. While 'Ask When Saves Need a Higher Patch' is ticked, Frosty offers the higher patch again at launch.\r\n\r\nChange it anyway?", "Dragon Age Inquisition", MessageBoxButton.YesNo) == MessageBoxResult.Yes;
+            return FrostyMessageBox.Show(DaiPatchVersion.LoweringWarning(loadedVersion, picked), "Dragon Age Inquisition", MessageBoxButton.YesNo) == MessageBoxResult.Yes;
         }
 
         public override void Save()
@@ -730,6 +732,9 @@ namespace Frosty.Core.Windows
 
             Config.Add(DaiPatchVersion.VersionKey, int.Parse(PatchVersion.SelectedValue), ConfigScope.Game);
             Config.Add(DaiPatchVersion.AskKey, AskForHigherPatch, ConfigScope.Game);
+
+            // after Apply the window stays open, so the next check compares with this save
+            loadedVersion = DaiPatchVersion.GetChosenVersion(gamePatch);
         }
     }
 
@@ -868,6 +873,7 @@ namespace Frosty.Core.Windows
                 optionData.Load();
 
                 FrostyPropertyGrid pg = new FrostyPropertyGrid() { Object = optionData, DescriptionResizable = true };
+                pg.MarkSaved();
                 pg.SetBinding(FrostyPropertyGrid.DescriptionHeightProperty, new Binding(nameof(DescriptionHeight)) { Source = this, Mode = BindingMode.TwoWay });
 
                 FrostyTabItem ti = new FrostyTabItem
@@ -888,15 +894,30 @@ namespace Frosty.Core.Windows
 
         private void saveButton_Click(object sender, RoutedEventArgs e)
         {
-            if (Validate())
-            {
-                foreach (var optionData in optionDataList)
-                    optionData.Save();
-
-                Config.Save();
-
+            if (SaveOptions())
                 Close();
-            }
+        }
+
+        // [DAI fix] saves without closing the window
+        private void applyButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (!SaveOptions())
+                return;
+
+            foreach (FrostyTabItem ti in optionsTabControl.Items)
+                (ti.Content as FrostyPropertyGrid)?.MarkSaved();
+        }
+
+        private bool SaveOptions()
+        {
+            if (!Validate())
+                return false;
+
+            foreach (var optionData in optionDataList)
+                optionData.Save();
+
+            Config.Save();
+            return true;
         }
 
         private bool Validate()

@@ -181,7 +181,9 @@
     <Compile Include="Compression\SharpSevenZip\ZipEncryptionMethod.cs" />
     <Compile Include="DEXManifest.cs" />
     <Compile Include="FrostyAppliedMod.cs" />
+    <Compile Include="CacheTools.cs" />
     <Compile Include="PackHelper.cs" />
+    <Compile Include="QuickLaunch.cs" />
     <Compile Include="Windows\CollectionSettingsWindow.xaml.cs">
       <DependentUpon>CollectionSettingsWindow.xaml</DependentUpon>
     </Compile>
@@ -370,6 +372,9 @@
     <Resource Include="Images\Change.png" />
     <Resource Include="Images\Exit.png" />
     <Content Include="ThirdParty\7z.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="ThirdParty\Lucide-LICENSE.txt">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>
