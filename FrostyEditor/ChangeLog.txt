@@ -25,11 +25,16 @@ Improvements:
 - SWBF2: the Mod Manager no longer asks 'Untested Profile' when the game is picked. The Editor still does (editing SWBF2 is untested)
 - Every game now gets the cache window's loading list and progress bar (Detailed view), including SWBF2 and MEA. Other games that load the same way are untested. It says 'Saving cache' while writing
 - SWBF2 and MEA: the cache build now uses the CPU Threads and CPU Priority options (only a little faster). Cache files are unchanged, so nothing is rebuilt
-- The Load Profile window lists games by name, platform and folder, sortable and resizable. For the old icons-only look, set the new 'Load Profile View' option (Options > Interface) to Simple
+- The Load Profile window lists games by name, platform and folder, sortable and resizable. For the old icons-only look, pick Simple in its View dropdown or in the new 'Load Profile View' option (Options > Interface)
 - New Build/Rebuild ModData button next to Launch builds the pack's ModData without starting the game. If it's already up to date, it offers to rebuild it
 - New Advanced button next to Launch to rebuild, open or delete the pack's ModData, and to delete the cache for this game or all games (Frosty then restarts into the same game). Every delete asks first. Also in Tools > Advanced, where Manage ModData is now too. To hide both buttons, turn off 'Build and Advanced Buttons' (Options > Interface)
 - The detailed changelog (docs\CHANGELOG.md) is no longer in the download. It's still on GitHub, linked at the top of PATCH_NOTES.md
 - The Options window has an Apply button next to Save that saves without closing it
+- The Load Profile window has a new Launch button that starts the selected game with its mods without opening the Mod Manager. If ModData needs building first, the Mod Manager opens and launches when it's done. With 0 mods it asks first
+- The Load Profile window has a new Open Folder button that opens the selected game's folder
+- Launch on the Load Profile window offers to end a game that is still running before it launches another one, because the EA app signs you out when two run at once
+- Dragon Age Inquisition has its save patch dropdown from Options on the Load Profile window too, so the patch can be picked before using Launch
+- The DAI save patch question at launch has a Cancel button and a 'Don't ask again' checkbox
 
 Bug Fixes:
 - Half-made ModData (Frosty closed or crashed at the admin prompt) is repaired on the next launch. ModData an older version left half-made, or broken by a game folder move, is rebuilt once
@@ -41,6 +46,7 @@ Bug Fixes:
 - A pack with / or \ in its name gets a ModData folder without them, so it's built again once. Delete the old folder in Tools > Manage ModData
 - Pack names: 'Default ' with a space at the end no longer makes a second Default pack, renaming to a taken name no longer closes the Mod Manager, and an import with a taken name becomes 'Name (2)'
 - Message fixes: the 'One ore more' typo, Mod Manager messages titled 'Frosty Editor', the link error now mentions Alternate SymLink Method, and a clearer Terminate Stuck Game description
+- Closing the DAI save patch question with the X no longer launches the game. It now cancels the launch
 - Dead Space: Frosty no longer asks to rebuild the SDK. It now comes with one for the current game version (made from the Steam copy, EA app untested)
 - Dead Space: applying mods now writes them into ModData (before, the game stayed unchanged). ModData is rebuilt once. Based on HarGabt's Frosty 1.0.7 fork (github.com/HarGabt/FrostyToolsuite)
 - Dead Space: mods now load in game. Frosty starts the game from ModData (no loader DLL in the game folder), and starting it from Steam as usual stays unmodded (tested on Steam, EA app untested)
