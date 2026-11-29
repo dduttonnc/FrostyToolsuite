@@ -420,7 +420,7 @@ namespace Frosty.Core.Windows
         // [DAI fix] off gives the old behaviour: refuse to launch while the game is running
         [Category("Launch")]
         [DisplayName("Terminate Stuck Game")]
-        [Description("When the game is still running in the background as you launch (for example its window closed but it never fully shut down), Frosty asks whether to end it. On Yes it ends the game, losing anything not saved in it, asking for admin rights through the Windows prompt only if needed, and launches once the old game has fully closed. If it can't be ended, Frosty explains how to end it in Task Manager.\r\n\r\nWhen off, Frosty only says the game is already running and doesn't launch. Not used while Disable Launch Process Check is on.")]
+        [Description("If the game is still running in the background when you launch, Frosty offers to end it and then launch. Anything not saved in the game is lost. When off, Frosty asks whether to turn this on and end the game. Not used while Disable Launch Process Check is on.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool TerminateStuckGame { get; set; } = true;
 

@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -68,7 +69,8 @@ namespace Frosty.Core.Mod
         public void AddScreenshot(byte[] buffer)
         {
             ImageSource screenshot = LoadImage(buffer);
-            Screenshots.Add(screenshot);
+            if (screenshot != null)
+                Screenshots.Add(screenshot);
         }
 
         public override int GetHashCode()
@@ -88,18 +90,27 @@ namespace Frosty.Core.Mod
             if (buffer == null || buffer.Length == 0)
                 return null;
 
-            BitmapImage image = new BitmapImage();
-            using (MemoryStream ms = new MemoryStream(buffer))
+            // [DAI fix] a damaged icon or screenshot is left out instead of dropping the mod or closing the Mod Manager
+            try
             {
-                image.BeginInit();
-                image.CreateOptions = BitmapCreateOptions.PreservePixelFormat;
-                image.CacheOption = BitmapCacheOption.OnLoad;
-                image.UriSource = null;
-                image.StreamSource = ms;
-                image.EndInit();
+                BitmapImage image = new BitmapImage();
+                using (MemoryStream ms = new MemoryStream(buffer))
+                {
+                    image.BeginInit();
+                    image.CreateOptions = BitmapCreateOptions.PreservePixelFormat;
+                    image.CacheOption = BitmapCacheOption.OnLoad;
+                    image.UriSource = null;
+                    image.StreamSource = ms;
+                    image.EndInit();
+                }
+                image.Freeze();
+                return image;
             }
-            image.Freeze();
-            return image;
+            catch (Exception e)
+            {
+                App.Logger?.LogWarning("{0}: an image in this mod is damaged and isn't shown ({1})", Title, e.Message);
+                return null;
+            }
         }
     }
 }
