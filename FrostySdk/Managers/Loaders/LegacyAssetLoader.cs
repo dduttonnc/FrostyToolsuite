@@ -36,15 +36,13 @@ namespace FrostySdk.Managers
                 BinaryPipeline binary = new BinaryPipeline(parent, superBundleNames, preloads, 2 * window);
                 SuperBundleList loadingList = new SuperBundleList(parent, superBundleNames, preloads, binary, window);
 
-                long sbStart = LoadTimings.Now;
                 for (int sbIndex = 0; sbIndex < superBundleNames.Count; sbIndex++)
                 {
                     string superBundleName = superBundleNames[sbIndex];
-                    if (sbIndex > 0)
-                        LoadTimings.AddSuperBundle(superBundleNames[sbIndex - 1], sbStart);
-                    sbStart = LoadTimings.Now;
+                    LoadTimings.BeginSuperBundle(superBundleName);
+                    long waitStart = LoadTimings.Now;
                     PreloadedSuperBundle preload = preloads[sbIndex].GetAwaiter().GetResult();
-                    LoadTimings.Add(LoadTimings.Step.WaitTocs, sbStart);
+                    LoadTimings.Add(LoadTimings.Step.WaitTocs, waitStart);
 
                     binary.Close(sbIndex - 1);
                     binary.Open(sbIndex, preload);
@@ -61,9 +59,7 @@ namespace FrostySdk.Managers
                     // process base toc, bail out if it doesnt exist
                     if (!preload.BaseTocFound)
                         continue;
-                    long tocStart = LoadTimings.Now;
                     DbObject baseToc = parent.ProcessTocChunks(preload.BaseToc, string.Format("native_data/{0}.toc", superBundleName), helper, true);
-                    LoadTimings.Add(LoadTimings.Step.TocChunks, tocStart);
                     bool isBinarySuperBundle = !baseToc.GetValue<bool>("cas");
 
                     // [DAI fix] show the count and progress, since several superbundles are in flight at once
@@ -72,11 +68,9 @@ namespace FrostySdk.Managers
                     loadingList.Update(sbIndex, "adding");
 
                     // process patch toc
-                    tocStart = LoadTimings.Now;
                     DbObject patchToc = (preload.PatchTocFound)
                         ? parent.ProcessTocChunks(preload.PatchToc, string.Format("native_patch/{0}.toc", superBundleName), helper, false)
                         : null;
-                    LoadTimings.Add(LoadTimings.Step.TocChunks, tocStart);
 
                     // default to base bundles first
                     DbObject baseBundleList = baseToc.GetValue<DbObject>("bundles");
@@ -114,8 +108,6 @@ namespace FrostySdk.Managers
                     LoadCasBundles(parent, helper, patchBundleList, basePath, patchPath);
                 }
 
-                if (superBundleNames.Count > 0)
-                    LoadTimings.AddSuperBundle(superBundleNames[superBundleNames.Count - 1], sbStart);
                 binary.Dispose();
             }
 
@@ -334,12 +326,12 @@ namespace FrostySdk.Managers
                     parent.m_bundles.Add(new BundleEntry() { Name = bundleName, SuperBundleId = parent.m_superBundles.Count - 1 });
                     int bundleId = parent.m_bundles.Count - 1;
 
-                    long addStart = LoadTimings.Now;
                     if (result.Prepared != null)
                         helper.AddPreparedBundleData(result.Prepared);
-                    LoadTimings.Add(LoadTimings.Step.AddPatched, addStart);
 
-                    AddBundle(parent, helper, result.Sb, bundleId);
+                    parent.ProcessBundleEbx(result.Sb, bundleId, helper);
+                    parent.ProcessBundleRes(result.Sb, bundleId, helper);
+                    parent.ProcessBundleChunks(result.Sb, bundleId, helper);
                 }
 
                 binary.Close(sbIndex);
@@ -580,23 +572,10 @@ namespace FrostySdk.Managers
                     parent.m_bundles.Add(new BundleEntry() { Name = bundleName, SuperBundleId = parent.m_superBundles.Count - 1 });
                     int bundleId = parent.m_bundles.Count - 1;
 
-                    AddBundle(parent, helper, sbs[i], bundleId);
+                    parent.ProcessBundleEbx(sbs[i], bundleId, helper);
+                    parent.ProcessBundleRes(sbs[i], bundleId, helper);
+                    parent.ProcessBundleChunks(sbs[i], bundleId, helper);
                 }
-            }
-
-            private static void AddBundle(AssetManager parent, BinarySbDataHelper helper, DbObject sb, int bundleId)
-            {
-                long start = LoadTimings.Now;
-                parent.ProcessBundleEbx(sb, bundleId, helper);
-                LoadTimings.Add(LoadTimings.Step.AddEbx, start);
-
-                start = LoadTimings.Now;
-                parent.ProcessBundleRes(sb, bundleId, helper);
-                LoadTimings.Add(LoadTimings.Step.AddRes, start);
-
-                start = LoadTimings.Now;
-                parent.ProcessBundleChunks(sb, bundleId, helper);
-                LoadTimings.Add(LoadTimings.Step.AddChunks, start);
             }
         }
     }

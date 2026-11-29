@@ -63,9 +63,11 @@ namespace FrostySdk.Managers
 
             public void AddPreparedBundleData(PreparedBundleData data)
             {
+                long start = LoadTimings.Now;
                 AddPreparedList(data.Ebx, ebxDataFiles);
                 AddPreparedList(data.Res, resDataFiles);
                 AddPreparedList(data.Chunks, chunkDataFiles);
+                LoadTimings.Add(LoadTimings.Step.AddPatched, start);
             }
 
             public void RemoveEbxData(string name) => ebxDataFiles.Remove(name);
@@ -417,6 +419,7 @@ namespace FrostySdk.Managers
             }
             finally
             {
+                LoadTimings.EndSuperBundle();
                 m_loadingList.Clear();
                 m_loadingList = null;
                 thread.Priority = oldPriority;
@@ -1489,7 +1492,37 @@ namespace FrostySdk.Managers
         #endregion
 
         #region -- Process Functions --
+        // [DAI fix] timed for the log; these run on the loading thread
         private void ProcessBundleEbx(DbObject sb, int bundleId, BinarySbDataHelper helper)
+        {
+            long start = LoadTimings.Now;
+            AddBundleEbx(sb, bundleId, helper);
+            LoadTimings.Add(LoadTimings.Step.AddEbx, start);
+        }
+
+        private void ProcessBundleRes(DbObject sb, int bundleId, BinarySbDataHelper helper)
+        {
+            long start = LoadTimings.Now;
+            AddBundleRes(sb, bundleId, helper);
+            LoadTimings.Add(LoadTimings.Step.AddRes, start);
+        }
+
+        private void ProcessBundleChunks(DbObject sb, int bundleId, BinarySbDataHelper helper)
+        {
+            long start = LoadTimings.Now;
+            AddBundleChunks(sb, bundleId, helper);
+            LoadTimings.Add(LoadTimings.Step.AddChunks, start);
+        }
+
+        private DbObject ProcessTocChunks(DbObject toc, string superBundleName, BinarySbDataHelper helper, bool isBase)
+        {
+            long start = LoadTimings.Now;
+            DbObject result = AddTocChunkEntries(toc, superBundleName, helper, isBase);
+            LoadTimings.Add(LoadTimings.Step.TocChunks, start);
+            return result;
+        }
+
+        private void AddBundleEbx(DbObject sb, int bundleId, BinarySbDataHelper helper)
         {
             m_loadingList?.BundleAdded(bundleId);
 
@@ -1515,7 +1548,7 @@ namespace FrostySdk.Managers
             }
         }
 
-        private void ProcessBundleRes(DbObject sb, int bundleId, BinarySbDataHelper helper)
+        private void AddBundleRes(DbObject sb, int bundleId, BinarySbDataHelper helper)
         {
             if (sb.GetValue<DbObject>("res") == null)
                 return;
@@ -1554,7 +1587,7 @@ namespace FrostySdk.Managers
             }
         }
 
-        private void ProcessBundleChunks(DbObject sb, int bundleId, BinarySbDataHelper helper)
+        private void AddBundleChunks(DbObject sb, int bundleId, BinarySbDataHelper helper)
         {
             if (sb.GetValue<DbObject>("chunks") == null)
                 return;
@@ -1604,7 +1637,7 @@ namespace FrostySdk.Managers
         }
 
         // [DAI fix] split from the above so the loader can read tocs on other threads
-        private DbObject ProcessTocChunks(DbObject toc, string superBundleName, BinarySbDataHelper helper, bool isBase)
+        private DbObject AddTocChunkEntries(DbObject toc, string superBundleName, BinarySbDataHelper helper, bool isBase)
         {
             if (isBase && !(ProfilesLibrary.DataVersion == (int)ProfileVersion.DragonAgeInquisition || ProfilesLibrary.DataVersion == (int)ProfileVersion.Battlefield4 || ProfilesLibrary.DataVersion == (int)ProfileVersion.NeedForSpeed || ProfilesLibrary.DataVersion == (int)ProfileVersion.PlantsVsZombiesGardenWarfare2 || ProfilesLibrary.DataVersion == (int)ProfileVersion.NeedForSpeedRivals ||
                 ProfilesLibrary.DataVersion == (int)ProfileVersion.PlantsVsZombiesGardenWarfare))
