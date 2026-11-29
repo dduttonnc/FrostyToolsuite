@@ -45,6 +45,8 @@ Improvements:
 - Dragon Age Inquisition has its save patch dropdown from Options on the Load Profile window too, so the patch can be picked before using Launch
 - The DAI save patch question at launch has a Cancel button and a 'Don't ask again' checkbox
 - The cache window and the mod apply window keep one height in the Detailed view instead of growing and shrinking while they work
+- DAI: building the cache is about 3 times faster (about 13 s instead of 38 s). The cache files come out the same, nothing to delete
+- The log now shows how long loading the game data took. After a cache build it also lists where the time went, for every game. Copy those lines into a report if a cache build is slow
 
 Bug Fixes:
 - Half-made ModData (Frosty closed or crashed at the admin prompt) is repaired on the next launch. ModData an older version left half-made, or broken by a game folder move, is rebuilt once

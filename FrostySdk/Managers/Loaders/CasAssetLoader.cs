@@ -62,7 +62,9 @@ namespace FrostySdk.Managers
                     parent.m_superBundles.Add(new SuperBundleEntry() { Name = sbName });
 
                     PreparedSuperBundle sb = pipeline.WaitToc(sbIndex);
+                    long tocStart = LoadTimings.Now;
                     AddTocChunks(parent, sb);
+                    LoadTimings.Add(LoadTimings.Step.TocChunks, tocStart);
 
                     parent.WriteToLog("Loading Data {0}/{1} (up to {2} at once): {3}", sbIndex + 1, sbCount, WorkerPool.MaxThreads, sbName);
                     parent.WriteToLog("progress:{0}", sbIndex * 100.0 / sbCount);
