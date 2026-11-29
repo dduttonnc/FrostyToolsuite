@@ -20,9 +20,6 @@ namespace FrostySdk
 
         public static int DefaultThreads => Math.Max(1, Environment.ProcessorCount - 2);
 
-        // experiment: a few more threads than the CPU has, to see if waits on the disk leave room for them
-        public static int ThreadLimit => Environment.ProcessorCount + 4;
-
         public static int MaxThreads => maxThreads;
 
         public static ThreadPriority Priority => priority;
@@ -31,7 +28,7 @@ namespace FrostySdk
         {
             lock (sync)
             {
-                maxThreads = Math.Max(1, Math.Min(threads, ThreadLimit));
+                maxThreads = Math.Max(1, Math.Min(threads, Environment.ProcessorCount));
                 priority = inPriority;
                 Monitor.PulseAll(sync);
             }

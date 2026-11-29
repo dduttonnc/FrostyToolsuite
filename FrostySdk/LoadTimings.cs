@@ -6,7 +6,7 @@ using System.Threading;
 
 namespace FrostySdk
 {
-    // [DAI fix] where startup and the cache build spend their time, for the log
+    // where startup and the cache build spend their time, for the log
     public static class LoadTimings
     {
         public enum Step

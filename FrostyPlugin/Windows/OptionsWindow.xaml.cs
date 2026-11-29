@@ -553,7 +553,7 @@ namespace Frosty.Core.Windows
         // [DAI fix] limits for Frosty's worker threads (cache build and applying mods)
         [Category("Performance")]
         [DisplayName("CPU Threads")]
-        [Description("How many CPU threads (logical processors in Task Manager) Frosty uses when it builds its cache and applies mods.\r\n\r\nThe default leaves two free so the PC stays responsive. Lower it if your PC gets unstable under full load. The last 4 choices are more threads than the CPU has (experimental).")]
+        [Description("How many CPU threads (logical processors in Task Manager) Frosty uses when it builds its cache and applies mods.\r\n\r\nThe default leaves two free so the PC stays responsive. Lower it if your PC gets unstable under full load.")]
         [EbxFieldMeta(EbxFieldType.Struct)]
         [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
         public CustomComboData<string, string> WorkerThreads { get; set; }
@@ -597,13 +597,10 @@ namespace Frosty.Core.Windows
 
             List<string> threadValues = new List<string>();
             List<string> threadNames = new List<string>();
-            for (int i = 1; i <= WorkerPool.ThreadLimit; i++)
+            for (int i = 1; i <= Environment.ProcessorCount; i++)
             {
                 threadValues.Add(i.ToString());
-                if (i > Environment.ProcessorCount)
-                    threadNames.Add(i + " (" + (i - Environment.ProcessorCount) + " more than the CPU has)");
-                else
-                    threadNames.Add((i == WorkerPool.DefaultThreads) ? i + " (default)" : i.ToString());
+                threadNames.Add((i == WorkerPool.DefaultThreads) ? i + " (default)" : i.ToString());
             }
             WorkerThreads = new CustomComboData<string, string>(threadValues, threadNames);
             WorkerThreads.SelectedIndex = Math.Max(0, Math.Min(WorkerPool.MaxThreads, threadValues.Count) - 1);
