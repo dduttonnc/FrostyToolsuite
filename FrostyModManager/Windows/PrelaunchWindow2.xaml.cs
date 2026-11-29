@@ -15,6 +15,9 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using System.Diagnostics;
 using System.Reflection;
+using System.Threading;
+using Frosty.Core.Windows;
+using Frosty.ModSupport;
 using Newtonsoft.Json.Linq;
 
 namespace FrostyModManager.Windows
@@ -135,25 +138,29 @@ namespace FrostyModManager.Windows
                 LaunchGame(configuration.ProfileName);
         }
 
-        private void LaunchGame(string profile)
+        // confirmed: the 0 mods question was answered before Frosty restarted
+        private void LaunchGame(string profile, bool confirmed = false)
         {
-            if (QuickLaunch.LoadedProfile != null && QuickLaunch.LoadedProfile != profile)
-            {
-                RestartInto(profile, "-play");
-                return;
-            }
-
             ProfilesLibrary.SelectProfile(profile);
             string pack = QuickLaunch.SelectedPack();
             List<string> mods = QuickLaunch.AppliedMods(pack);
 
-            if (mods.Count == 0)
+            if (mods.Count == 0 && !confirmed)
             {
                 MessageBoxResult answer = FrostyMessageBox.Show($"Are you sure you want to launch the game with 0 mods?\r\n\r\nPack \"{pack}\" has no mods turned on. No opens the Mod Manager for {ProfilesLibrary.DisplayName} instead.", "Frosty Mod Manager", MessageBoxButton.YesNo);
                 if (answer == MessageBoxResult.No)
                     OpenModManager(profile, false);
                 if (answer != MessageBoxResult.Yes)
                     return;
+            }
+
+            if (!EndOtherGames(profile))
+                return;
+
+            if (QuickLaunch.LoadedProfile != null && QuickLaunch.LoadedProfile != profile)
+            {
+                RestartInto(profile, "-play");
+                return;
             }
 
             switch (QuickLaunch.Launch(pack, mods))
@@ -167,6 +174,38 @@ namespace FrostyModManager.Windows
                     OpenModManager(profile, true);
                     break;
             }
+        }
+
+        // the EA app signs you out when a second game is launched while one is running, so the running one is ended first if the player agrees
+        private bool EndOtherGames(string profile)
+        {
+            string nextGame = configurations.FirstOrDefault(x => x.ProfileName == profile)?.GameName ?? ProfilesLibrary.DisplayName;
+            foreach (FrostyConfiguration other in configurations.Where(x => x.ProfileName != profile && IsRunning(x.ProfileName)).ToList())
+            {
+                bool ended = false;
+                FrostyTaskWindow.Show("Launching", "", (task) =>
+                {
+                    ended = new FrostyModExecutor { Logger = task.TaskLogger }.EndRunningGame(true, other.ProfileName, other.GameName, nextGame);
+
+                    // the EA app needs a moment after a game closes
+                    if (ended)
+                    {
+                        task.Update("Waiting a moment before launching");
+                        Thread.Sleep(3000);
+                    }
+                });
+                if (!ended)
+                    return false;
+            }
+            return true;
+        }
+
+        private static bool IsRunning(string processName)
+        {
+            Process[] processes = Process.GetProcessesByName(processName);
+            foreach (Process process in processes)
+                process.Dispose();
+            return processes.Length > 0;
         }
 
         private void OpenModManager(string profile, bool launchAfter)
@@ -239,7 +278,7 @@ namespace FrostyModManager.Windows
                 await Task.Delay(1);
                 if (App.StartPlay)
                 {
-                    LaunchGame(restartGame.ProfileName);
+                    LaunchGame(restartGame.ProfileName, true);
                     return;
                 }
                 LaunchConfiguration(restartGame.ProfileName);

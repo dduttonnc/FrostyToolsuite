@@ -2646,19 +2646,29 @@ namespace Frosty.ModSupport
 
         // [DAI fix] a game left running (e.g. its window closed but the process stayed) can be ended from here
         // launching false: for Build ModData and Delete ModData, which can't change ModData while the game has it open
-        public bool EndRunningGame(bool launching)
+        public bool EndRunningGame(bool launching) => EndRunningGame(launching, ProfilesLibrary.ProfileName, ProfilesLibrary.DisplayName, null);
+
+        // nextGame: Launch on the Load Profile window is about to start another game, and the EA app signs out when two run at once
+        public bool EndRunningGame(bool launching, string processName, string gameName, string nextGame)
         {
-            string processName = ProfilesLibrary.ProfileName;
             List<int> ids = GetRunningGameIds(processName, null);
             if (ids.Count == 0)
                 return true;
 
-            string gameName = ProfilesLibrary.DisplayName;
             string idText = string.Join(", ", ids);
             string step = launching ? "Launch" : "ModData";
             DiagnosticLog.Log($"{step}: {processName}.exe is already running (process ID {idText})");
 
-            if (!launching)
+            if (nextGame != null)
+            {
+                if (FrostyMessageBox.Show($"{gameName} is still running (process ID {idText}), so {nextGame} can't be launched yet.\r\n\r\nDo you want Frosty to end {gameName} now and then launch {nextGame}? Anything not saved in {gameName} will be lost.",
+                    "Frosty Toolsuite", System.Windows.MessageBoxButton.YesNo) != System.Windows.MessageBoxResult.Yes)
+                {
+                    DiagnosticLog.Log("Launch: cancelled, the other game was left running");
+                    return false;
+                }
+            }
+            else if (!launching)
             {
                 if (FrostyMessageBox.Show($"{gameName} is running (process ID {idText}), and Frosty can't change its ModData while the game is using it.\r\n\r\nDo you want Frosty to end {gameName} now? Anything not saved in the game will be lost.",
                     "Frosty Toolsuite", System.Windows.MessageBoxButton.YesNo) != System.Windows.MessageBoxResult.Yes)
