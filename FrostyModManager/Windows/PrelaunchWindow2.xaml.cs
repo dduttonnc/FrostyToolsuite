@@ -132,6 +132,16 @@ namespace FrostyModManager.Windows
                 }
             }
 
+            // [DAI fix] Frosty restarting itself goes straight back to the same game
+            FrostyConfiguration restartGame = configurations.FirstOrDefault(x => x.ProfileName == App.StartProfile);
+            if (restartGame != null)
+            {
+                await Task.Delay(1);
+                LaunchConfiguration(restartGame.ProfileName);
+                Close();
+                return;
+            }
+
             if (Config.Get<bool>("UseDefaultProfile2", false))
             {
                 string defaultConfigurationName = Config.Get<string>("DefaultProfile2", null);

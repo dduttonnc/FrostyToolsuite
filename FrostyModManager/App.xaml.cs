@@ -32,6 +32,9 @@ namespace FrostyModManager
         }
 
         public static string LaunchProfile { get; private set; }
+
+        // [DAI fix] set when the Mod Manager restarts itself into the same game
+        public static string StartProfile { get; private set; }
         public static string LaunchArgs { get; private set; }
 
         public static PluginManager PluginManager { get => Frosty.Core.App.PluginManager; private set => Frosty.Core.App.PluginManager = value; }
@@ -131,6 +134,7 @@ namespace FrostyModManager
             Frosty.Core.Windows.ModManagerOptionsData.ApplyDiagnosticSetting();
             Frosty.Core.Windows.ModManagerOptionsData.ApplyTheme();
             Frosty.Core.Windows.ModManagerOptionsData.ApplyModTooltips();
+            Frosty.Core.Windows.ModManagerOptionsData.ApplyToolbarTools();
 
             StringBuilder sb = new StringBuilder();
             if (e.Args.Length > 0)
@@ -153,6 +157,10 @@ namespace FrostyModManager
                         arg = e.Args[i];
                         sb.Append(arg + " ");
                     }
+                }
+                else if (arg == "-profile" && e.Args.Length > 1)
+                {
+                    StartProfile = e.Args[1];
                 }
             }
 

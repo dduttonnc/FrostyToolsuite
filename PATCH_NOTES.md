@@ -35,6 +35,8 @@ Improvements:
 - Every game now gets the cache window's loading list and progress bar (Detailed view), including SWBF2 and MEA. Other games that load the same way are untested. It says 'Saving cache' while writing
 - SWBF2 and MEA: the cache build now uses the CPU Threads and CPU Priority options (only a little faster). Cache files are unchanged, so nothing is rebuilt
 - The Load Profile window lists games by name, platform and folder, sortable and resizable. For the old icons-only look, set the new 'Load Profile View' option (Options > Interface) to Simple
+- New Build ModData button next to Launch builds the pack's ModData without starting the game. If it's already up to date, it offers to rebuild it
+- New Advanced button next to Launch to rebuild, open or delete the pack's ModData, and to delete the cache for this game or all games (Frosty then restarts into the same game). Every delete asks first. Also in Tools > Advanced. To hide both buttons, turn off 'Build and Advanced Buttons' (Options > Interface)
 
 Bug Fixes:
 - Half-made ModData (Frosty closed or crashed at the admin prompt) is repaired on the next launch. ModData an older version left half-made, or broken by a game folder move, is rebuilt once
@@ -53,6 +55,7 @@ Bug Fixes:
 - Editor, DAI, MEA and other older games: saved projects open with their edits again, including projects from Frosty 1.0.6.3
 - Editor, SWBF2: projects saved with Frosty 1.0.6.3 open again
 - DAI, MEA and SWBF2: the last value in some lists is no longer zeroed when the Editor saves or exports, or when a plugin like the Gameplay Merger merges mods
+- Cancelling a launch no longer deletes ModData that was already finished or not changed yet
 
 v1.7.6 - 2026.11.27.1
 --------
