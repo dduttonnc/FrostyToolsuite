@@ -1023,8 +1023,6 @@ namespace FrostyModManager
 
         private void buildModDataButton_Click(object sender, RoutedEventArgs e) => BuildModData(false);
 
-        private void rebuildModData_Click(object sender, RoutedEventArgs e) => BuildModData(true);
-
         private void BuildModData(bool force)
         {
             if (!ConfirmIfGameStarting())
@@ -1088,7 +1086,7 @@ namespace FrostyModManager
         private void FillAdvancedMenu(ItemCollection items)
         {
             items.Add(HeaderItem("ModData for pack", selectedPack?.Name));
-            items.Add(CreateToolItem("Build/Rebuild ModData", "LucideBox", rebuildModData_Click, "even if up to date"));
+            items.Add(CreateToolItem("Build/Rebuild ModData", "LucideBox", buildModDataButton_Click, "without launching"));
             items.Add(CreateToolItem("Delete ModData...", "LucideTrash", deleteModData_Click));
             items.Add(CreateToolItem("Open ModData Folder", "LucideFolder", openModDataFolder_Click));
             items.Add(CreateToolItem("Manage ModData", "LucideList", modDataMenuItem_Click, "all packs"));
