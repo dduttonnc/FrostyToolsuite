@@ -746,6 +746,9 @@ namespace Frosty.Core.Windows
 
             Config.Add(DaiPatchVersion.VersionKey, int.Parse(PatchVersion.SelectedValue), ConfigScope.Game);
             Config.Add(DaiPatchVersion.AskKey, AskForHigherPatch, ConfigScope.Game);
+
+            // after Apply the window stays open, so the next check compares with this save
+            loadedVersion = DaiPatchVersion.GetChosenVersion(gamePatch);
         }
     }
 
@@ -884,6 +887,7 @@ namespace Frosty.Core.Windows
                 optionData.Load();
 
                 FrostyPropertyGrid pg = new FrostyPropertyGrid() { Object = optionData, DescriptionResizable = true };
+                pg.MarkSaved();
                 pg.SetBinding(FrostyPropertyGrid.DescriptionHeightProperty, new Binding(nameof(DescriptionHeight)) { Source = this, Mode = BindingMode.TwoWay });
 
                 FrostyTabItem ti = new FrostyTabItem
@@ -904,15 +908,30 @@ namespace Frosty.Core.Windows
 
         private void saveButton_Click(object sender, RoutedEventArgs e)
         {
-            if (Validate())
-            {
-                foreach (var optionData in optionDataList)
-                    optionData.Save();
-
-                Config.Save();
-
+            if (SaveOptions())
                 Close();
-            }
+        }
+
+        // [DAI fix] saves without closing the window
+        private void applyButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (!SaveOptions())
+                return;
+
+            foreach (FrostyTabItem ti in optionsTabControl.Items)
+                (ti.Content as FrostyPropertyGrid)?.MarkSaved();
+        }
+
+        private bool SaveOptions()
+        {
+            if (!Validate())
+                return false;
+
+            foreach (var optionData in optionDataList)
+                optionData.Save();
+
+            Config.Save();
+            return true;
         }
 
         private bool Validate()
