@@ -38,7 +38,8 @@ Improvements:
 - The cache window and the mod apply window keep one height in the Detailed view instead of growing and shrinking while they work
 - DAI: building the cache is about 3 times faster (about 13 s instead of 38 s). The cache files come out the same, nothing to delete
 - The log now shows how long loading the game data took. After a cache build it also lists where the time went, for every game. Copy those lines into a report if a cache build is slow
-- The log is now always saved to the Logs folder as a Log file with the date and time, one each time Frosty starts. Automatic Log Cleanup (Options > Logging) deletes old ones when it's on
+- The log is now always saved to the Logs folder as a Log file with the date and time, one each time Frosty starts. Automatic Log Cleanup (Options > Logging) deletes old ones
+- Automatic Log Cleanup is now on by default and deletes Frosty's log files older than 14 days (was off, 30 days). Turn it off in Options > Logging to keep every file. A choice you already saved in Options is kept
 - New Tools > Open Log Folder opens the Logs folder with the current log selected
 
 Bug Fixes:

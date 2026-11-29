@@ -507,9 +507,9 @@ namespace Frosty.Core.Windows
 
         [Category("Logging")]
         [DisplayName("Automatic Log Cleanup")]
-        [Description("Deletes log files in the Logs folder (Log, Diagnostics and ModData Build Log) that are older than the age chosen below, each time the Mod Manager starts and when these options are saved. Only those Frosty files are deleted.\r\n\r\nWhen off, every file is kept.")]
+        [Description("Deletes log files in the Logs folder (Log, Diagnostics and ModData Build Log) that are older than the age chosen below, each time the Mod Manager starts and when these options are saved. Only those Frosty files are deleted. On by default.\r\n\r\nWhen off, every file is kept.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
-        public bool AutoLogCleanup { get; set; } = false;
+        public bool AutoLogCleanup { get; set; } = true;
 
         [Category("Logging")]
         [DisplayName("Delete Logs Older Than")]
@@ -520,11 +520,11 @@ namespace Frosty.Core.Windows
         public CustomComboData<string, string> LogCleanupDays { get; set; }
 
         private static readonly List<string> logCleanupDayValues = new List<string>() { "14", "30", "60", "90" };
-        private const string DefaultLogCleanupDays = "30";
+        private const string DefaultLogCleanupDays = "14";
 
         public static void ApplyLogCleanup()
         {
-            if (!Config.Get<bool>("AutoLogCleanup", false))
+            if (!Config.Get<bool>("AutoLogCleanup", true))
                 return;
 
             string days = Config.Get<string>("LogCleanupDays", DefaultLogCleanupDays);
@@ -591,7 +591,7 @@ namespace Frosty.Core.Windows
             UseCustomModsDirectory = Config.Get<bool>("UseCustomModsDirectory", false);
             CustomModsDirectory = Config.Get<string>("CustomModsDirectory", "");
             DiagnosticLogging = Config.Get<bool>("DiagnosticLogging", false);
-            AutoLogCleanup = Config.Get<bool>("AutoLogCleanup", false);
+            AutoLogCleanup = Config.Get<bool>("AutoLogCleanup", true);
             ModTooltips = Config.Get<bool>("ModTooltips", true);
             ToolbarTools = Config.Get<bool>("ToolbarTools", true);
 
