@@ -105,16 +105,13 @@ namespace FrostySdk.Managers
                         continue;
                     }
 
-                    // open superbundles for processing
-                    NativeReader baseMf = new NativeReader(new FileStream(parent.m_fileSystem.ResolvePath(string.Format("native_data/{0}.sb", superBundleName)), FileMode.Open, FileAccess.Read));
-                    NativeReader patchMf = baseMf;
+                    // [DAI fix] the superbundle files are read on other threads, so this one only adds
+                    string basePath = parent.m_fileSystem.ResolvePath(string.Format("native_data/{0}.sb", superBundleName));
+                    string patchPath = patchFileExists
+                        ? parent.m_fileSystem.ResolvePath(string.Format("native_patch/{0}.sb", superBundleName))
+                        : basePath;
 
-                    if (patchFileExists)
-                        patchMf = new NativeReader(new FileStream(parent.m_fileSystem.ResolvePath(string.Format("native_patch/{0}.sb", superBundleName)), FileMode.Open, FileAccess.Read));
-
-                    LoadCasBundles(parent, helper, patchBundleList, baseMf, patchMf);
-                    baseMf.Dispose();
-                    patchMf.Dispose();
+                    LoadCasBundles(parent, helper, patchBundleList, basePath, patchPath);
                 }
 
                 if (superBundleNames.Count > 0)
@@ -170,11 +167,12 @@ namespace FrostySdk.Managers
 
             private class BinarySuperBundle
             {
-                public NativeReader BaseMf;
-                public NativeReader PatchMf;
+                public string BasePath;
+                public string PatchPath;
                 public List<DbObject> Bundles;
                 public Dictionary<string, BaseBundleInfo> BaseBundles;
                 public Task<BinaryBundleWork>[] Work;
+                public long[] Sizes;
                 public int Started;
             }
 
@@ -184,10 +182,15 @@ namespace FrostySdk.Managers
                 private readonly AssetManager parent;
                 private readonly List<string> superBundleNames;
                 private readonly Task<PreloadedSuperBundle>[] preloads;
+                // [DAI fix] small bundles may run further ahead, so one slow bundle doesn't leave the other threads idle
+                private const long AheadBytes = 256L * 1024 * 1024;
+
                 private readonly int maxInFlight;
+                private readonly int maxAhead;
                 private readonly Dictionary<int, BinarySuperBundle> opened = new Dictionary<int, BinarySuperBundle>();
                 private int feedIndex;
                 private int inFlight;
+                private long inFlightBytes;
 
                 public BinaryPipeline(AssetManager inParent, List<string> inSuperBundleNames, Task<PreloadedSuperBundle>[] inPreloads, int inMaxInFlight)
                 {
@@ -195,6 +198,7 @@ namespace FrostySdk.Managers
                     superBundleNames = inSuperBundleNames;
                     preloads = inPreloads;
                     maxInFlight = inMaxInFlight;
+                    maxAhead = 8 * inMaxInFlight;
                 }
 
                 public void Open(int sbIndex, PreloadedSuperBundle preload)
@@ -213,7 +217,7 @@ namespace FrostySdk.Managers
                     if (feedIndex < currentIndex)
                         feedIndex = currentIndex;
 
-                    while (inFlight < maxInFlight && feedIndex < superBundleNames.Count)
+                    while (inFlight < maxAhead && feedIndex < superBundleNames.Count)
                     {
                         if (!opened.TryGetValue(feedIndex, out BinarySuperBundle sb))
                         {
@@ -231,6 +235,9 @@ namespace FrostySdk.Managers
                             continue;
                         }
 
+                        if (inFlight >= maxInFlight && inFlightBytes + sb.Sizes[sb.Started] > AheadBytes)
+                            return;
+
                         StartNext(sb);
                     }
                 }
@@ -245,32 +252,18 @@ namespace FrostySdk.Managers
                     LoadTimings.Add(LoadTimings.Step.WaitWorkers, waitStart);
                     sb.Work[index] = null;
                     inFlight--;
+                    inFlightBytes -= sb.Sizes[index];
                     return result;
                 }
 
-                public void Close(int sbIndex)
-                {
-                    if (!opened.TryGetValue(sbIndex, out BinarySuperBundle sb))
-                        return;
+                public void Close(int sbIndex) => opened.Remove(sbIndex);
 
-                    opened.Remove(sbIndex);
-                    if (sb != null)
-                    {
-                        if (sb.PatchMf != sb.BaseMf)
-                            sb.PatchMf.Dispose();
-                        sb.BaseMf.Dispose();
-                    }
-                }
-
-                public void Dispose()
-                {
-                    foreach (int sbIndex in new List<int>(opened.Keys))
-                        Close(sbIndex);
-                }
+                public void Dispose() => opened.Clear();
 
                 private void StartNext(BinarySuperBundle sb)
                 {
-                    sb.Work[sb.Started] = StartBinaryBundle(parent, sb.Bundles[sb.Started], sb.BaseBundles, sb.BaseMf, sb.PatchMf);
+                    sb.Work[sb.Started] = StartBinaryBundle(parent, sb.Bundles[sb.Started], sb.BaseBundles, sb.BasePath, sb.PatchPath);
+                    inFlightBytes += sb.Sizes[sb.Started];
                     sb.Started++;
                     inFlight++;
                 }
@@ -308,11 +301,21 @@ namespace FrostySdk.Managers
                         sb.Bundles.Add(bundle);
                     sb.Work = new Task<BinaryBundleWork>[sb.Bundles.Count];
 
+                    // what a bundle holds in memory while it waits its turn: its own bytes plus its base bundle's
+                    sb.Sizes = new long[sb.Bundles.Count];
+                    for (int i = 0; i < sb.Sizes.Length; i++)
+                    {
+                        DbObject bundle = sb.Bundles[i];
+                        sb.Sizes[i] = bundle.GetValue<long>("size");
+                        if (bundle.GetValue<bool>("delta") && sb.BaseBundles.TryGetValue(bundle.GetValue<string>("id").ToLower(), out BaseBundleInfo bi))
+                            sb.Sizes[i] += bi.Size;
+                    }
+
                     string superBundleName = superBundleNames[sbIndex];
-                    sb.BaseMf = new NativeReader(new FileStream(parent.m_fileSystem.ResolvePath(string.Format("native_data/{0}.sb", superBundleName)), FileMode.Open, FileAccess.Read));
-                    sb.PatchMf = patchFileExists
-                        ? new NativeReader(new FileStream(parent.m_fileSystem.ResolvePath(string.Format("native_patch/{0}.sb", superBundleName)), FileMode.Open, FileAccess.Read))
-                        : sb.BaseMf;
+                    sb.BasePath = parent.m_fileSystem.ResolvePath(string.Format("native_data/{0}.sb", superBundleName));
+                    sb.PatchPath = patchFileExists
+                        ? parent.m_fileSystem.ResolvePath(string.Format("native_patch/{0}.sb", superBundleName))
+                        : sb.BasePath;
                     return sb;
                 }
             }
@@ -342,8 +345,28 @@ namespace FrostySdk.Managers
                 binary.Close(sbIndex);
             }
 
-            // the superbundle files are read here, on the loading thread; the rest runs on the thread pool
-            private static Task<BinaryBundleWork> StartBinaryBundle(AssetManager parent, DbObject bundle, Dictionary<string, BaseBundleInfo> baseBundles, NativeReader baseMf, NativeReader patchMf)
+            // [DAI fix] one part of a superbundle file, read by the thread that parses it
+            private static byte[] ReadBundleBytes(string path, long offset, long size)
+            {
+                long start = LoadTimings.Now;
+                byte[] data = new byte[(int)size];
+                using (FileStream stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+                {
+                    stream.Position = offset;
+                    int total = 0;
+                    while (total < data.Length)
+                    {
+                        int read = stream.Read(data, total, data.Length - total);
+                        if (read == 0)
+                            break;
+                        total += read;
+                    }
+                }
+                LoadTimings.Add(LoadTimings.Step.WorkRead, start);
+                return data;
+            }
+
+            private static Task<BinaryBundleWork> StartBinaryBundle(AssetManager parent, DbObject bundle, Dictionary<string, BaseBundleInfo> baseBundles, string basePath, string patchPath)
             {
                 string bundleName = bundle.GetValue<string>("id").ToLower();
                 long offset = bundle.GetValue<long>("offset");
@@ -351,16 +374,13 @@ namespace FrostySdk.Managers
                 bool isDeltaBundle = bundle.GetValue<bool>("delta");
                 bool isBaseBundle = bundle.GetValue<bool>("base");
 
-                long readStart = LoadTimings.Now;
-                Stream stream = (isBaseBundle)
-                    ? baseMf.CreateViewStream(offset, size)
-                    : patchMf.CreateViewStream(offset, size);
+                string path = isBaseBundle ? basePath : patchPath;
 
                 if (!isDeltaBundle)
                 {
-                    LoadTimings.Add(LoadTimings.Step.ReadBundles, readStart);
                     return WorkerPool.Run(() =>
                     {
+                        Stream stream = new MemoryStream(ReadBundleBytes(path, offset, size));
                         long start = LoadTimings.Now;
                         using (BinarySbReader reader = new LegacyBinarySbReader(stream, offset, parent.m_fileSystem.CreateDeobfuscator()))
                         {
@@ -372,12 +392,16 @@ namespace FrostySdk.Managers
                 }
 
                 BaseBundleInfo bi = (baseBundles.ContainsKey(bundleName)) ? baseBundles[bundleName] : null;
-                Stream baseStream = (bi != null) ? baseMf.CreateViewStream(bi.Offset, bi.Size) : null;
-                Stream baseSbStream = (bi != null) ? baseMf.CreateViewStream(bi.Offset, bi.Size) : null;
-                LoadTimings.Add(LoadTimings.Step.ReadBundles, readStart);
 
                 return WorkerPool.Run(() =>
                 {
+                    Stream stream = new MemoryStream(ReadBundleBytes(path, offset, size));
+
+                    // the base bundle is read once and used twice (it was read from disk twice)
+                    byte[] baseBytes = (bi != null) ? ReadBundleBytes(basePath, bi.Offset, bi.Size) : null;
+                    Stream baseStream = (bi != null) ? new MemoryStream(baseBytes, false) : null;
+                    Stream baseSbStream = (bi != null) ? new MemoryStream(baseBytes, false) : null;
+
                     long parseStart = LoadTimings.Now;
                     DbObject sb;
                     using (BinarySbReader reader = new LegacyBinarySbReader(baseStream, stream, parent.m_fileSystem.CreateDeobfuscator()))
@@ -469,7 +493,7 @@ namespace FrostySdk.Managers
             }
 
             // [DAI fix] bundles of large superbundles are parsed on several cores, then added one at a time in toc order
-            private static void LoadCasBundles(AssetManager parent, BinarySbDataHelper helper, DbObject bundleList, NativeReader baseMf, NativeReader patchMf)
+            private static void LoadCasBundles(AssetManager parent, BinarySbDataHelper helper, DbObject bundleList, string basePath, string patchPath)
             {
                 const int batchSize = 256;
 
@@ -482,18 +506,11 @@ namespace FrostySdk.Managers
 
                 for (int start = 0; start < tocBundles.Count; start += batchSize)
                 {
-                    long readStart = LoadTimings.Now;
-                    Stream[] streams = new Stream[Math.Min(batchSize, tocBundles.Count - start)];
-                    for (int i = 0; i < streams.Length; i++)
-                    {
-                        DbObject bundle = tocBundles[start + i];
-                        NativeReader mf = bundle.GetValue<bool>("base") ? baseMf : patchMf;
-                        streams[i] = mf.CreateViewStream(bundle.GetValue<long>("offset"), bundle.GetValue<long>("size"));
-                    }
-                    LoadTimings.Add(LoadTimings.Step.ReadBundles, readStart);
+                    int batchStart = start;
+                    int batchCount = Math.Min(batchSize, tocBundles.Count - start);
 
-                    // the next batch parses while this thread adds the previous one
-                    Task<DbObject[]> next = WorkerPool.Run(() => ParseBundles(parent, streams));
+                    // the next batch is read and parsed while this thread adds the previous one
+                    Task<DbObject[]> next = WorkerPool.Run(() => ParseBundles(parent, ReadBundles(tocBundles, batchStart, batchCount, basePath, patchPath)));
                     if (parsing != null)
                         AddBundles(parent, helper, tocBundles, parsingStart, WaitParsed(parsing));
 
@@ -511,6 +528,34 @@ namespace FrostySdk.Managers
                 DbObject[] sbs = parsing.GetAwaiter().GetResult();
                 LoadTimings.Add(LoadTimings.Step.WaitWorkers, start);
                 return sbs;
+            }
+
+            private static Stream[] ReadBundles(List<DbObject> tocBundles, int start, int count, string basePath, string patchPath)
+            {
+                long readStart = LoadTimings.Now;
+                Stream[] streams = new Stream[count];
+                NativeReader baseMf = null;
+                NativeReader patchMf = null;
+                try
+                {
+                    for (int i = 0; i < count; i++)
+                    {
+                        DbObject bundle = tocBundles[start + i];
+                        NativeReader mf;
+                        if (bundle.GetValue<bool>("base") || patchPath == basePath)
+                            mf = baseMf ?? (baseMf = new NativeReader(new FileStream(basePath, FileMode.Open, FileAccess.Read)));
+                        else
+                            mf = patchMf ?? (patchMf = new NativeReader(new FileStream(patchPath, FileMode.Open, FileAccess.Read)));
+                        streams[i] = mf.CreateViewStream(bundle.GetValue<long>("offset"), bundle.GetValue<long>("size"));
+                    }
+                }
+                finally
+                {
+                    baseMf?.Dispose();
+                    patchMf?.Dispose();
+                }
+                LoadTimings.Add(LoadTimings.Step.WorkRead, readStart);
+                return streams;
             }
 
             private static DbObject[] ParseBundles(AssetManager parent, Stream[] streams)

@@ -12,8 +12,8 @@ namespace FrostySdk
         public enum Step
         {
             FileSystem, Catalogs, TypesAndPlugins, ReadCache, Load, SavePatchedData, Cleanup, WriteCache,
-            WaitTocs, TocChunks, ReadBundles, WaitWorkers, AddPatched, AddEbx, AddRes, AddChunks,
-            WorkTocs, WorkParse, WorkMatch, WorkCompress,
+            WaitTocs, TocChunks, WaitWorkers, AddPatched, AddEbx, AddRes, AddChunks,
+            WorkTocs, WorkRead, WorkParse, WorkMatch, WorkCompress,
             Count
         }
 
@@ -62,18 +62,18 @@ namespace FrostySdk
             }
 
             double load = Seconds(Step.Load);
-            Step[] mainSteps = { Step.WaitTocs, Step.WaitWorkers, Step.ReadBundles, Step.TocChunks, Step.AddPatched, Step.AddEbx, Step.AddRes, Step.AddChunks };
+            Step[] mainSteps = { Step.WaitTocs, Step.WaitWorkers, Step.TocChunks, Step.AddPatched, Step.AddEbx, Step.AddRes, Step.AddChunks };
             double other = Math.Max(0, load - mainSteps.Sum(s => Seconds(s)));
             lines.Add($"  Loading thread ({load:0.0}s, one thread): " + string.Join(", ",
-                Part("waiting on tocs", Step.WaitTocs), Part("waiting on bundles", Step.WaitWorkers), Part("reading bundles from disk", Step.ReadBundles),
+                Part("waiting on tocs", Step.WaitTocs), Part("waiting on bundles", Step.WaitWorkers),
                 Part("toc chunks", Step.TocChunks), Part("adding patched data", Step.AddPatched), Part("adding ebx", Step.AddEbx), Part("adding res", Step.AddRes),
                 Part("adding chunks", Step.AddChunks), $"other {other:0.0}s"));
 
-            Step[] workSteps = { Step.WorkTocs, Step.WorkParse, Step.WorkMatch, Step.WorkCompress };
+            Step[] workSteps = { Step.WorkTocs, Step.WorkRead, Step.WorkParse, Step.WorkMatch, Step.WorkCompress };
             double work = workSteps.Sum(s => Seconds(s));
             double busy = (load > 0) ? work / load : 0;
             lines.Add($"  Other threads ({work:0.0}s of work, {busy:0.0} of {threads} busy on average): " + string.Join(", ",
-                Part("tocs and small superbundles", Step.WorkTocs), Part("parsing bundles", Step.WorkParse), Part("matching patched data", Step.WorkMatch),
+                Part("tocs and small superbundles", Step.WorkTocs), Part("reading bundles from disk", Step.WorkRead), Part("parsing bundles", Step.WorkParse), Part("matching patched data", Step.WorkMatch),
                 Part("compressing", Step.WorkCompress)));
 
             lines.Add("  After loading: " + string.Join(", ", Part("saving patched data", Step.SavePatchedData), Part("memory cleanup", Step.Cleanup),
