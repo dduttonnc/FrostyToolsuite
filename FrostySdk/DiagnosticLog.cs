@@ -2,6 +2,8 @@ using FrostySdk.Interfaces;
 using System;
 using System.IO;
 using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
 
 namespace FrostySdk
 {
@@ -14,7 +16,87 @@ namespace FrostySdk
 
         private static readonly object s_lock = new object();
         private static ILogger s_logger;
-        private static StreamWriter s_file;
+        private static LogFile s_file;
+        private static LogFile s_logFile;
+
+        // [DAI fix] the Log tab's text, always saved to Logs as Log_<date>.txt
+        public static string LogFilePath => s_logFile?.FileName;
+
+        static DiagnosticLog()
+        {
+            AppDomain.CurrentDomain.ProcessExit += (s, e) => Flush();
+        }
+
+        // [DAI fix] closed between writes, so Explorer shows its real size and it can be opened or copied while Frosty runs
+        private sealed class LogFile
+        {
+            public readonly string FileName;
+            private readonly StringBuilder pending = new StringBuilder();
+            private bool scheduled;
+
+            public LogFile(string fileName, string text)
+            {
+                FileName = fileName;
+                File.WriteAllText(fileName, text ?? "");
+            }
+
+            public void WriteLine(string line)
+            {
+                lock (pending)
+                {
+                    pending.AppendLine(line);
+                    if (scheduled)
+                        return;
+                    scheduled = true;
+                }
+
+                // a short wait, so a burst of lines is one write
+                Task.Delay(200).ContinueWith(t => Flush());
+            }
+
+            public void Flush()
+            {
+                lock (pending)
+                {
+                    scheduled = false;
+                    if (pending.Length == 0)
+                        return;
+
+                    // on failure (another program has the file locked) the lines wait for the next write
+                    try
+                    {
+                        File.AppendAllText(FileName, pending.ToString());
+                        pending.Clear();
+                    }
+                    catch { }
+                }
+            }
+        }
+
+        public static void StartLogFile(string folder, string existingText)
+        {
+            lock (s_lock)
+            {
+                if (s_logFile != null)
+                    return;
+
+                try
+                {
+                    Directory.CreateDirectory(folder);
+                    s_logFile = new LogFile(Path.Combine(folder, $"Log_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.txt"), existingText);
+                }
+                catch { }
+            }
+        }
+
+        public static void Flush()
+        {
+            lock (s_lock)
+            {
+                s_logFile?.Flush();
+                s_file?.Flush();
+            }
+        }
 
         public static void Start(ILogger logger, string folder, string existingText)
         {
@@ -30,8 +112,7 @@ namespace FrostySdk
                 {
                     Directory.CreateDirectory(folder);
                     FilePath = Path.Combine(folder, $"Diagnostics_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.txt");
-                    s_file = new StreamWriter(new FileStream(FilePath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite)) { AutoFlush = true };
-                    s_file.Write(existingText ?? "");
+                    s_file = new LogFile(FilePath, existingText);
                 }
                 catch (Exception e)
                 {
@@ -44,7 +125,7 @@ namespace FrostySdk
             Log((error == null) ? "Diagnostic logging is on. The whole log is also saved to " + FilePath : "Diagnostic logging is on, but the log file could not be created: " + error);
         }
 
-        // [DAI fix] Options > Logging > Automatic Log Cleanup; only Frosty's own Diagnostics and ModData Build Log files
+        // [DAI fix] Options > Logging > Automatic Log Cleanup; only Frosty's own Log, Diagnostics and ModData Build Log files
         public static int DeleteOldFiles(string folder, int days)
         {
             if (!Directory.Exists(folder))
@@ -55,7 +136,7 @@ namespace FrostySdk
             try
             {
                 DirectoryInfo dir = new DirectoryInfo(folder);
-                foreach (FileInfo old in dir.GetFiles("Diagnostics_*.txt").Concat(dir.GetFiles("ModDataBuild_*.txt")).Where(f => f.LastWriteTime < cutoff))
+                foreach (FileInfo old in dir.GetFiles("Log_*.txt").Concat(dir.GetFiles("Diagnostics_*.txt")).Concat(dir.GetFiles("ModDataBuild_*.txt")).Where(f => f.LastWriteTime < cutoff))
                 {
                     try { old.Delete(); deleted++; } catch { }
                 }
@@ -69,7 +150,7 @@ namespace FrostySdk
             lock (s_lock)
             {
                 Enabled = false;
-                s_file?.Dispose();
+                s_file?.Flush();
                 s_file = null;
                 FilePath = null;
             }
@@ -85,18 +166,20 @@ namespace FrostySdk
         // the file only, for long lists that would flood the Log tab
         public static void Detail(string text)
         {
-            if (Enabled)
-                WriteLine("[" + DateTime.Now.ToLongTimeString() + "]: [Diagnostics] " + text);
-        }
-
-        public static void WriteLine(string line)
-        {
             if (!Enabled)
                 return;
 
             lock (s_lock)
+                s_file?.WriteLine("[" + DateTime.Now.ToLongTimeString() + "]: [Diagnostics] " + text);
+        }
+
+        // every line of the Log tab
+        public static void WriteLine(string line)
+        {
+            lock (s_lock)
             {
-                try { s_file?.WriteLine(line); } catch { }
+                s_logFile?.WriteLine(line);
+                s_file?.WriteLine(line);
             }
         }
 

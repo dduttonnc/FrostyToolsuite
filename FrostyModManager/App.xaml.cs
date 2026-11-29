@@ -135,6 +135,8 @@ namespace FrostyModManager
             // [DAI fix] CPU Threads and CPU Priority options
             Frosty.Core.Windows.ModManagerOptionsData.ApplyPerformanceSettings();
             Frosty.Core.Windows.ModManagerOptionsData.ApplyLogCleanup();
+            // [DAI fix] the log is always saved to the Logs folder
+            DiagnosticLog.StartLogFile(DiagnosticLog.LogsFolder, (Logger as FrostyLogger)?.LogText);
             Frosty.Core.Windows.ModManagerOptionsData.ApplyDiagnosticSetting();
             Frosty.Core.Windows.ModManagerOptionsData.ApplyTheme();
             Frosty.Core.Windows.ModManagerOptionsData.ApplyModTooltips();
