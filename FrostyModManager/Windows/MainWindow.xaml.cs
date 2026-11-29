@@ -641,12 +641,20 @@ namespace FrostyModManager
                 openSettingsEditor.IsEnabled = false;
             }
             
-            if (Config.Get<bool>("UpdateCheck", true) || Config.Get<bool>("UpdateCheckPrerelease", false))
+            // [DAI fix] not while launching straight from the Load Profile window: the update window would open over the launch
+            if (!App.LaunchAfterLoad && (Config.Get<bool>("UpdateCheck", true) || Config.Get<bool>("UpdateCheckPrerelease", false)))
             {
                 App.CheckVersion();
             }
 
             GC.Collect();
+
+            // [DAI fix] Launch on the Load Profile window, when ModData had to be built first
+            if (App.LaunchAfterLoad)
+            {
+                App.LaunchAfterLoad = false;
+                launchButton_Click(this, new RoutedEventArgs());
+            }
         }
 
         private void RefreshDexMods()
@@ -1236,7 +1244,7 @@ namespace FrostyModManager
         #endregion
 
         // [DAI fix] the Options checkbox alone decides whether this is asked, so a "No" is asked again next launch
-        private void AskDaiSavePatchVersion()
+        internal static void AskDaiSavePatchVersion()
         {
             if (!ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition) || !Config.Get<bool>(DaiPatchVersion.AskKey, true, ConfigScope.Game))
                 return;

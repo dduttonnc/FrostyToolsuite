@@ -227,6 +227,11 @@ namespace Frosty.ModSupport
         public bool ForceRebuild { get; set; }
         public bool ModDataBuilt { get; private set; }
 
+        // [DAI fix] Launch on the Load Profile window: CheckOnly only reports whether ModData needs building, NoBuild launches only when it doesn't
+        public bool CheckOnly { get; set; }
+        public bool NoBuild { get; set; }
+        public bool NeedsBuild { get; private set; }
+
         // [DAI fix] true only while ModData is half-written, so a cancel doesn't delete ModData that was untouched or finished
         public bool ModDataChanging { get; private set; }
 
@@ -1414,7 +1419,8 @@ namespace Frosty.ModSupport
             m_modDirName = "ModData\\" + modPackName;
             cancelToken.ThrowIfCancellationRequested();
 
-            App.Logger.Log(BuildOnly ? "Building ModData" : "Launching");
+            if (!CheckOnly)
+                App.Logger.Log(BuildOnly ? "Building ModData" : "Launching");
 
             m_fs = inFs;
             Logger = inLogger;
@@ -1430,7 +1436,7 @@ namespace Frosty.ModSupport
                 m_hasUpdateFolder = false;
             }
 
-            DiagnosticLog.Log($"{(BuildOnly ? "Build" : "Launch")}: pack '{modPackName}', ModData {modDataPath}, changed game files go under {m_patchPath}, extra arguments '{additionalArgs}', {modPaths.Length} mods applied");
+            DiagnosticLog.Log($"{(CheckOnly ? "Launch check" : BuildOnly ? "Build" : "Launch")}: pack '{modPackName}', ModData {modDataPath}, changed game files go under {m_patchPath}, extra arguments '{additionalArgs}', {modPaths.Length} mods applied");
 
             if (ProfilesLibrary.IsLoaded(ProfileVersion.Madden20))
             {
@@ -1445,7 +1451,7 @@ namespace Frosty.ModSupport
 
             // check for already running process ([DAI fix] always for a build, since the game holds ModData's files open;
             // a plain build only checks once it knows ModData needs rebuilding)
-            bool checkGameLater = BuildOnly && !ForceRebuild;
+            bool checkGameLater = (BuildOnly && !ForceRebuild) || CheckOnly;
             if (!checkGameLater && (BuildOnly || !Config.Get<bool>("DisableLaunchProcessCheck", false)) && !EndRunningGame(!BuildOnly))
                 return -1;
 
@@ -1491,7 +1497,7 @@ namespace Frosty.ModSupport
                     hashMatch = false;
                 }
 
-                bool samePatch = IsSamePatch(modDataPath + m_patchPath, !checkGameLater, out oldModData);
+                bool samePatch = IsSamePatch(modDataPath + m_patchPath, !checkGameLater && !NoBuild, out oldModData);
                 if (!samePatch || !hashMatch)
                 {
                     needsModding = true;
@@ -1530,6 +1536,12 @@ namespace Frosty.ModSupport
             {
                 App.Logger.Log("Rebuilding ModData even though it is up to date");
                 needsModding = true;
+            }
+
+            if (CheckOnly || (NoBuild && needsModding))
+            {
+                NeedsBuild = needsModding;
+                return needsModding ? 1 : 0;
             }
 
             if (checkGameLater && needsModding)

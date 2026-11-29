@@ -13,6 +13,8 @@ using Frosty.Controls;
 using Frosty.Core;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Diagnostics;
+using System.Reflection;
 using Newtonsoft.Json.Linq;
 
 namespace FrostyModManager.Windows
@@ -26,16 +28,19 @@ namespace FrostyModManager.Windows
         private FrostyConfiguration defaultConfiguration;
         private static readonly string[] profileSorts = { "AToZ", "ZToA", "Added" };
         private bool simpleView;
+        private bool restarting;
 
         public PrelaunchWindow2()
         {
             InitializeComponent();
 
-            // [DAI fix] Load Profile View option: Simple brings back the old icon grid at the old size
+            // the Launching window shows its progress on this window's taskbar button
+            TaskbarItemInfo = new System.Windows.Shell.TaskbarItemInfo();
+
+            // [DAI fix] Load Profile View option: Simple brings back the old icon grid
             if (!Frosty.Core.Windows.ModManagerOptionsData.IsDetailedProfileView())
             {
                 simpleView = true;
-                Width = 400;
                 Height = 250;
                 ConfigurationListView.ItemsPanel = (ItemsPanelTemplate)FindResource("IconPanel");
                 ConfigurationListView.ItemTemplate = (DataTemplate)FindResource("IconTemplate");
@@ -72,6 +77,13 @@ namespace FrostyModManager.Windows
 
         private void Window_Closing(object sender, CancelEventArgs e)
         {
+            // already saved; saving again could clash with the restarted Mod Manager reading it
+            if (!restarting)
+                SaveSize();
+        }
+
+        private void SaveSize()
+        {
             if (WindowState != WindowState.Normal)
                 return;
 
@@ -96,12 +108,7 @@ namespace FrostyModManager.Windows
                 return;
             }
             
-            if (RememberProfileCheckBox.IsChecked == true)
-            {
-                Config.Add("UseDefaultProfile2", true);
-                Config.Add("DefaultProfile2", profile);
-                Config.Save();
-            }
+            RememberProfile(profile);
 
             // launch splash
             SplashWindow splash = new SplashWindow();
@@ -110,11 +117,104 @@ namespace FrostyModManager.Windows
             Close();
         }
 
+        private void RememberProfile(string profile)
+        {
+            if (RememberProfileCheckBox.IsChecked == true)
+            {
+                Config.Add("UseDefaultProfile2", true);
+                Config.Add("DefaultProfile2", profile);
+                Config.Save();
+            }
+        }
+
+        #region -- [DAI fix] Launch and Open Folder --
+
+        private void LaunchGameButton_OnClick(object sender, RoutedEventArgs e)
+        {
+            if (ConfigurationListView.SelectedItem is FrostyConfiguration configuration && ConfirmUntested(configuration))
+                LaunchGame(configuration.ProfileName);
+        }
+
+        private void LaunchGame(string profile)
+        {
+            if (QuickLaunch.LoadedProfile != null && QuickLaunch.LoadedProfile != profile)
+            {
+                RestartInto(profile, "-play");
+                return;
+            }
+
+            ProfilesLibrary.SelectProfile(profile);
+            string pack = QuickLaunch.SelectedPack();
+            List<string> mods = QuickLaunch.AppliedMods(pack);
+
+            if (mods.Count == 0)
+            {
+                MessageBoxResult answer = FrostyMessageBox.Show($"Are you sure you want to launch the game with 0 mods?\r\n\r\nPack \"{pack}\" has no mods turned on. No opens the Mod Manager for {ProfilesLibrary.DisplayName} instead.", "Frosty Mod Manager", MessageBoxButton.YesNo);
+                if (answer == MessageBoxResult.No)
+                    OpenModManager(profile, false);
+                if (answer != MessageBoxResult.Yes)
+                    return;
+            }
+
+            switch (QuickLaunch.Launch(pack, mods))
+            {
+                case QuickLaunch.Result.Launched:
+                    RememberProfile(profile);
+                    DiagnosticReport.WatchGame();
+                    WindowState = WindowState.Minimized;
+                    break;
+                case QuickLaunch.Result.NeedsBuild:
+                    OpenModManager(profile, true);
+                    break;
+            }
+        }
+
+        private void OpenModManager(string profile, bool launchAfter)
+        {
+            // plugins are already loaded for the game launched from here, and can't be loaded twice
+            if (QuickLaunch.LoadedProfile != null)
+            {
+                RestartInto(profile, launchAfter ? "-loadandplay" : "");
+                return;
+            }
+
+            App.LaunchAfterLoad = launchAfter;
+            LaunchConfiguration(profile);
+        }
+
+        // Frosty starts again straight into this game: -play launches it from this window, -loadandplay from the Mod Manager
+        private void RestartInto(string profile, string then)
+        {
+            RememberProfile(profile);
+            SaveSize();
+            Config.Save();
+            Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location, $"-profile \"{profile}\" {then}".Trim()) { WorkingDirectory = Environment.CurrentDirectory });
+            restarting = true;
+            Close();
+        }
+
+        private void OpenFolderButton_OnClick(object sender, RoutedEventArgs e)
+        {
+            if (!(ConfigurationListView.SelectedItem is FrostyConfiguration configuration))
+                return;
+
+            if (!Directory.Exists(configuration.GamePath))
+            {
+                FrostyMessageBox.Show($"The folder for {configuration.GameName} could not be found.\r\n\r\n{configuration.GamePath}", "Frosty Mod Manager");
+                return;
+            }
+            Process.Start("explorer.exe", $"\"{configuration.GamePath.TrimEnd('\\')}\"");
+        }
+
+        #endregion
+
         private async void Window_Loaded(object sender, RoutedEventArgs e)
         {
             ModifyConfigurationButton.IsEnabled = false;
             RemoveConfigurationButton.IsEnabled = false;
             LaunchConfigurationButton.IsEnabled = false;
+            LaunchGameButton.IsEnabled = false;
+            OpenFolderButton.IsEnabled = false;
             SortComboBox.SelectedIndex = Math.Max(0, Array.IndexOf(profileSorts, Config.Get("ProfileSort", "AToZ")));
 
             RefreshConfigurationList();
@@ -137,6 +237,11 @@ namespace FrostyModManager.Windows
             if (restartGame != null)
             {
                 await Task.Delay(1);
+                if (App.StartPlay)
+                {
+                    LaunchGame(restartGame.ProfileName);
+                    return;
+                }
                 LaunchConfiguration(restartGame.ProfileName);
                 Close();
                 return;
@@ -175,6 +280,8 @@ namespace FrostyModManager.Windows
             ModifyConfigurationButton.IsEnabled = selected;
             RemoveConfigurationButton.IsEnabled = selected;
             LaunchConfigurationButton.IsEnabled = selected;
+            LaunchGameButton.IsEnabled = selected;
+            OpenFolderButton.IsEnabled = selected;
 
             // icons alone don't say which game it is, so the simple view names it at the top as before
             if (simpleView)
@@ -494,26 +601,18 @@ namespace FrostyModManager.Windows
             if (ConfigurationListView.SelectedIndex == -1)
                 return;
 
-            if (ConfigurationListView.SelectedItem is FrostyConfiguration configuration)
-            {
-                string version = Frosty.Core.App.Version;
-
-                // [DAI fix] DAI is supported again; [MEA fix] so is MEA; [DS fix] and Dead Space; [SWBF2 fix] and Battlefront II
-                if (configuration.ProfileName == "Dragon Age The Veilguard" || configuration.ProfileName == "DragonAgeInquisition" || configuration.ProfileName == "MassEffectAndromeda" || configuration.ProfileName == "Dead Space" || configuration.ProfileName == "starwarsbattlefrontii")
-                {
-                    LaunchConfiguration(configuration.ProfileName);
-                    Close();
-                }
-                else
-                {
-                    if (FrostyMessageBox.Show($"{configuration.GameName} hasn't been tested with this version of Frosty.\n\nTested games: Dragon Age\u2122: Inquisition, Dragon Age\u2122: The Veilguard, Mass Effect\u2122: Andromeda, Dead Space\u2122 and STAR WARS\u2122 Battlefront\u2122 II\n\nDo you wish to continue anyway?", "Untested Profile", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
-                    {
-                        LaunchConfiguration(configuration.ProfileName);
-                        Close();
-                    }
-                }
-            }
+            if (ConfigurationListView.SelectedItem is FrostyConfiguration configuration && ConfirmUntested(configuration))
+                OpenModManager(configuration.ProfileName, false);
             ConfigurationListView.SelectedIndex = -1;
+        }
+
+        private static bool ConfirmUntested(FrostyConfiguration configuration)
+        {
+            // [DAI fix] DAI is supported again; [MEA fix] so is MEA; [DS fix] and Dead Space; [SWBF2 fix] and Battlefront II
+            if (configuration.ProfileName == "Dragon Age The Veilguard" || configuration.ProfileName == "DragonAgeInquisition" || configuration.ProfileName == "MassEffectAndromeda" || configuration.ProfileName == "Dead Space" || configuration.ProfileName == "starwarsbattlefrontii")
+                return true;
+
+            return FrostyMessageBox.Show($"{configuration.GameName} hasn't been tested with this version of Frosty.\n\nTested games: Dragon Age\u2122: Inquisition, Dragon Age\u2122: The Veilguard, Mass Effect\u2122: Andromeda, Dead Space\u2122 and STAR WARS\u2122 Battlefront\u2122 II\n\nDo you wish to continue anyway?", "Untested Profile", MessageBoxButton.YesNo) == MessageBoxResult.Yes;
         }
 
         private async Task ScanGames()

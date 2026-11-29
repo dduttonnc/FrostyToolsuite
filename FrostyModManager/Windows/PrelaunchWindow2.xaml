@@ -6,7 +6,7 @@
                            xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
                            Icon="/FrostyCore;component/AppIcon.ico"
                            mc:Ignorable="d"
-                           Title="Load Profile" Height="400" Width="480" MinHeight="250" MinWidth="400" Loaded="Window_Loaded" Closing="Window_Closing"
+                           Title="Load Profile" Height="400" Width="570" MinHeight="250" MinWidth="570" Loaded="Window_Loaded" Closing="Window_Closing"
                            ResizeMode="CanResize" WindowStartupLocation="CenterScreen" SnapsToDevicePixels="True">
 
     <ctrl:FrostyDockableWindow.Resources>
@@ -148,10 +148,13 @@
         
         <Grid Grid.Row="6" Background="{DynamicResource SurfaceAltBrush}" >
             <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+                <!-- [DAI fix] Launch starts the game with its selected pack without opening the Mod Manager -->
+                <Button x:Name="LaunchGameButton" Content="Launch" ToolTip="Launch the game with its mods without opening the Mod Manager." Padding="12,0" Margin="6,6,0,6" Click="LaunchGameButton_OnClick"/>
+                <Button x:Name="LaunchConfigurationButton" Content="Select" Padding="12,0" Margin="6,6,0,6" Click="LaunchConfigurationButton_OnClick" Style="{StaticResource AccentButtonStyle}"/>
                 <Button x:Name="AddConfigurationButton" Content="Add" Padding="12,0" Margin="6,6,0,6" Click="AddConfigurationButton_OnClick"/>
                 <Button x:Name="ModifyConfigurationButton" Content="Modify" Padding="12,0" Margin="6,6,0,6" Click="ModifyConfigurationButton_OnClick"/>
                 <Button x:Name="RemoveConfigurationButton" Content="Remove" Padding="12,0" Margin="6,6,0,6" Click="RemoveConfigurationButton_OnClick"/>
-                <Button x:Name="LaunchConfigurationButton" Content="Select" Padding="12,0" Margin="6,6,6,6" Click="LaunchConfigurationButton_OnClick" Style="{StaticResource AccentButtonStyle}"/>
+                <Button x:Name="OpenFolderButton" Content="Open Folder" ToolTip="Open the game's folder." Padding="12,0" Margin="6,6,6,6" Click="OpenFolderButton_OnClick"/>
             </StackPanel>
 
             <StackPanel HorizontalAlignment="Left" Orientation="Horizontal">
