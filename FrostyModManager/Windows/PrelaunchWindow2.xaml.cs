@@ -414,6 +414,11 @@ namespace FrostyModManager.Windows
             SortComboBox.SelectedIndex = Math.Max(0, Array.IndexOf(profileSorts, Config.Get("ProfileSort", "AToZ")));
             ViewComboBox.SelectedIndex = simpleView ? 1 : 0;
 
+            for (int i = 1; i <= Environment.ProcessorCount; i++)
+                ThreadsComboBox.Items.Add(i);
+            ThreadsComboBox.SelectedItem = WorkerPool.MaxThreads;
+            ThreadsComboBox.ToolTip = $"CPU threads Frosty uses to build its cache and apply mods. The default is {WorkerPool.DefaultThreads}. The same setting as in Options > Performance.";
+
             RefreshConfigurationList();
 
             if (ConfigurationListView.Items.Count == 0)
@@ -495,6 +500,17 @@ namespace FrostyModManager.Windows
             ConfigurationListView.Items.SortDescriptions.Clear();
             if (sort != "Added")
                 ConfigurationListView.Items.SortDescriptions.Add(new SortDescription(nameof(FrostyConfiguration.GameName), sort == "ZToA" ? ListSortDirection.Descending : ListSortDirection.Ascending));
+        }
+
+        // [DAI fix] CPU dropdown: the same setting as CPU Threads in Options
+        private void ThreadsComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (!(ThreadsComboBox.SelectedItem is int threads) || threads == WorkerPool.MaxThreads)
+                return;
+
+            Config.Add("WorkerThreads", threads.ToString());
+            Config.Save();
+            ModManagerOptionsData.ApplyPerformanceSettings();
         }
 
         private void ConfigurationListView_OnMouseDoubleClick(object sender, MouseButtonEventArgs e)

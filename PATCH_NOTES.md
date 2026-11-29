@@ -39,10 +39,13 @@ Improvements:
 - New Advanced button next to Launch to rebuild, open or delete the pack's ModData, and to delete the cache for this game or all games (Frosty then restarts into the same game). Every delete asks first. Also in Tools > Advanced, where Manage ModData is now too. To hide both buttons, turn off 'Build and Advanced Buttons' (Options > Interface)
 - The detailed changelog (docs\CHANGELOG.md) is no longer in the download. It's still on GitHub, linked at the top of PATCH_NOTES.md
 - The Options window has an Apply button next to Save that saves without closing it
-- The Load Profile window has a new Launch button that starts the selected game with its mods without opening the Mod Manager. If ModData needs building first, the Mod Manager opens and launches when it's done. With 0 mods it asks first
+- The Load Profile window has a new Quick Launch button that starts the selected game with its mods without opening the Mod Manager. If ModData needs building first, the Mod Manager opens and launches when it's done. With 0 mods it asks first
 - The Load Profile window has a new Open Folder button that opens the selected game's folder
-- Launch on the Load Profile window offers to end a game that is still running before it launches another one, because the EA app signs you out when two run at once
-- Dragon Age Inquisition has its save patch dropdown from Options on the Load Profile window too, so the patch can be picked before using Launch
+- Quick Launch on the Load Profile window offers to end a game that is still running before it launches another one, because the EA app signs you out when two run at once
+- Dragon Age Inquisition has its save patch dropdown from Options on the Load Profile window too, so the patch can be picked before using Quick Launch
+- The Load Profile window's Select button is now called Load
+- The Load Profile window has a CPU dropdown next to Sort, the same setting as CPU Threads in Options, so it can be changed before the cache is built
+- Long lines in the Log tab wrap to the width of the panel. To go back to one line per entry, turn off 'Wrap Log Text' (Options > Interface)
 - The DAI save patch question at launch has a Cancel button and a 'Don't ask again' checkbox
 - The cache window and the mod apply window keep one height in the Detailed view instead of growing and shrinking while they work
 - DAI: building the cache is about 3 times faster (about 13 s instead of 38 s). The cache files come out the same, nothing to delete

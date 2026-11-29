@@ -6,7 +6,7 @@
                            xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
                            Icon="/FrostyCore;component/AppIcon.ico"
                            mc:Ignorable="d"
-                           Title="Load Profile" Height="400" Width="570" MinHeight="250" MinWidth="570" Loaded="Window_Loaded" Closing="Window_Closing"
+                           Title="Load Profile" Height="400" Width="620" MinHeight="250" MinWidth="620" Loaded="Window_Loaded" Closing="Window_Closing"
                            ResizeMode="CanResize" WindowStartupLocation="CenterScreen" SnapsToDevicePixels="True">
 
     <ctrl:FrostyDockableWindow.Resources>
@@ -134,11 +134,14 @@
                     <ComboBoxItem Content="Simple"/>
                 </ComboBox>
                 <TextBlock Text="Sort:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
-                <ComboBox x:Name="SortComboBox" Width="110" Height="24" Margin="6,0,0,0" Padding="4,2,4,2" SelectionChanged="SortComboBox_SelectionChanged">
+                <ComboBox x:Name="SortComboBox" Width="110" Height="24" Margin="6,0,12,0" Padding="4,2,4,2" SelectionChanged="SortComboBox_SelectionChanged">
                     <ComboBoxItem Content="A-Z"/>
                     <ComboBoxItem Content="Z-A"/>
                     <ComboBoxItem Content="Order added"/>
                 </ComboBox>
+                <!-- [DAI fix] the CPU Threads option, so it can be changed before the cache is built -->
+                <TextBlock Text="CPU:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                <ComboBox x:Name="ThreadsComboBox" Width="55" Height="24" Margin="6,0,0,0" Padding="4,2,4,2" SelectionChanged="ThreadsComboBox_SelectionChanged"/>
             </StackPanel>
         </Grid>
 
@@ -164,8 +167,9 @@
         <Grid Grid.Row="6" Background="{DynamicResource SurfaceAltBrush}" >
             <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
                 <!-- [DAI fix] Launch starts the game with its selected pack without opening the Mod Manager -->
-                <Button x:Name="LaunchGameButton" Content="Launch" ToolTip="Launch the game with its mods without opening the Mod Manager." Padding="12,0" Margin="6,6,0,6" Click="LaunchGameButton_OnClick" Style="{StaticResource AccentButtonStyle}"/>
-                <Button x:Name="LaunchConfigurationButton" Content="Select" Padding="12,0" Margin="6,6,0,6" Click="LaunchConfigurationButton_OnClick" Style="{StaticResource AccentButtonStyle}"/>
+                <Button x:Name="LaunchGameButton" Content="Quick Launch" ToolTip="Launch the game with its mods without opening the Mod Manager." Padding="12,0" Margin="6,6,0,6" Click="LaunchGameButton_OnClick" Style="{StaticResource AccentButtonStyle}"/>
+                <Border Width="1" Margin="8,8,2,8" Background="{DynamicResource DividerBrush}"/>
+                <Button x:Name="LaunchConfigurationButton" Content="Load" ToolTip="Open the Mod Manager for this game." Padding="12,0" Margin="6,6,0,6" Click="LaunchConfigurationButton_OnClick" Style="{StaticResource AccentButtonStyle}"/>
                 <Button x:Name="AddConfigurationButton" Content="Add" Padding="12,0" Margin="6,6,0,6" Click="AddConfigurationButton_OnClick"/>
                 <Button x:Name="ModifyConfigurationButton" Content="Modify" Padding="12,0" Margin="6,6,0,6" Click="ModifyConfigurationButton_OnClick"/>
                 <Button x:Name="RemoveConfigurationButton" Content="Remove" Padding="12,0" Margin="6,6,0,6" Click="RemoveConfigurationButton_OnClick"/>
