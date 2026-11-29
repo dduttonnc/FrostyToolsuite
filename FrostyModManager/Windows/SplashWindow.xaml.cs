@@ -270,7 +270,9 @@ namespace FrostyModManager.Windows
             DiagnosticReport.LogCacheFile("Cache before loading");
 
             // load data from game or cache
+            System.Diagnostics.Stopwatch loadWatch = System.Diagnostics.Stopwatch.StartNew();
             await LoadData(logger, KeyManager.Instance.GetKey("Key1"), result);
+            App.Logger.Log($"Loading the game data took {loadWatch.Elapsed.TotalSeconds:0.0}s ({WorkerPool.MaxThreads} CPU threads)");
 
             // check to make sure SDK is up to date
             if (TypeLibrary.GetSdkVersion() != Frosty.Core.App.FileSystemManager.Head)
