@@ -733,6 +733,31 @@ namespace Frosty.Core.Windows
         }
     }
 
+    // [DS fix] Dead Space runs from ModData, so add-ons in the game folder are linked there
+    [DisplayName("Dead Space")]
+    public class DeadSpaceOptionsData : OptionsExtension
+    {
+        public const string AddOnsKey = "DeadSpaceGameFolderAddOns";
+
+        [Category("Launch")]
+        [DisplayName("Use Add-ons From the Game Folder")]
+        [Description("Frosty starts Dead Space from its ModData folder. When on, add-ons installed in the game folder (ReShade, OptiScaler, an ASI loader and its plugins, and so on) are linked into ModData on every launch, so they load in modded games and come back on their own after ModData is rebuilt or deleted. Install or remove them in the game folder as usual.\r\n\r\nWhen off, only the game's exe and DLLs are linked into ModData, as before.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool GameFolderAddOns { get; set; } = true;
+
+        public override void Load()
+        {
+            base.Load();
+            GameFolderAddOns = Config.Get<bool>(AddOnsKey, true, ConfigScope.Game);
+        }
+
+        public override void Save()
+        {
+            base.Save();
+            Config.Add(AddOnsKey, GameFolderAddOns, ConfigScope.Game);
+        }
+    }
+
     /// <summary>
     /// Interaction logic for OptionsWindow.xaml
     /// </summary>
@@ -820,6 +845,8 @@ namespace Frosty.Core.Windows
                 optionDataList.Add(new ModManagerOptionsData());
                 if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition))
                     optionDataList.Add(new DaiPatchVersionOptionsData());
+                if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace))
+                    optionDataList.Add(new DeadSpaceOptionsData());
             }
 
             // Add plugin settings
