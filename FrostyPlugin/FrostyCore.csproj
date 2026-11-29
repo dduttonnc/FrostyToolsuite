@@ -148,6 +148,7 @@
     <Compile Include="Extensions\TextExtension.cs" />
     <Compile Include="Extensions\ToolbarExtension.cs" />
     <Compile Include="FrostyConfiguration.cs" />
+    <Compile Include="DetailsSizer.cs" />
     <Compile Include="FrostyLogger.cs" />
     <Compile Include="FrostyProfileTaskWindowLogger.cs" />
     <Compile Include="FrostyTaskLogger.cs" />

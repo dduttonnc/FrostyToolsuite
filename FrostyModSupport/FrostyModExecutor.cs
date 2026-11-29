@@ -401,18 +401,25 @@ namespace Frosty.ModSupport
         private class ProgressDetails
         {
             private const int MaxLines = 32;
+            // seven steps in all; "Applying mods" is the fifth and can list a task per CPU thread under it
+            private const int StepCount = 7;
+            private const int TaskStep = 5;
 
             private readonly ILoadingListLogger logger;
+            private readonly int room;
             private readonly List<string> doneSteps = new List<string>();
             private readonly Stopwatch stepWatch = new Stopwatch();
             private readonly Stopwatch timer = Stopwatch.StartNew();
             private long lastUpdate = -1000;
             private string step;
 
-            public ProgressDetails(ILogger inLogger)
+            public ProgressDetails(ILogger inLogger, bool listsTasks)
             {
                 if (Frosty.Core.Windows.ModManagerOptionsData.IsDetailedProgressView())
                     logger = inLogger as ILoadingListLogger;
+
+                int tasks = Math.Min(WorkerPool.MaxThreads, MaxLines) + ((WorkerPool.MaxThreads > MaxLines) ? 1 : 0);
+                room = Math.Max(StepCount, listsTasks ? TaskStep + tasks : 0);
             }
 
             public bool Due => logger != null && timer.ElapsedMilliseconds - lastUpdate >= 100;
@@ -453,6 +460,10 @@ namespace Frosty.ModSupport
                         lines.Add("    " + running[i]);
                     }
                 }
+
+                // blank lines up to the most that can show, so the window keeps one height
+                while (lines.Count < room)
+                    lines.Add("");
 
                 logger.LogLoadingList(string.Join("\n", lines));
             }
@@ -1560,7 +1571,9 @@ namespace Frosty.ModSupport
                 cancelToken.ThrowIfCancellationRequested();
                 // [DAI fix] each step's time goes to the log, to see where applying mods spends its time
                 Stopwatch stepWatch = Stopwatch.StartNew();
-                ProgressDetails progress = new ProgressDetails(m_logger);
+                bool listsTasks = !ProfilesLibrary.IsLoaded(ProfileVersion.Fifa19, ProfileVersion.Fifa20, ProfileVersion.Madden20,
+                    ProfileVersion.StarWarsBattlefrontII, ProfileVersion.Battlefield5, ProfileVersion.StarWarsSquadrons);
+                ProgressDetails progress = new ProgressDetails(m_logger, listsTasks);
                 Action<string> logStepTime = step =>
                 {
                     App.Logger.Log($"{step} took {stepWatch.Elapsed.TotalSeconds:0.0}s");

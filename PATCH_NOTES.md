@@ -44,6 +44,7 @@ Improvements:
 - Launch on the Load Profile window offers to end a game that is still running before it launches another one, because the EA app signs you out when two run at once
 - Dragon Age Inquisition has its save patch dropdown from Options on the Load Profile window too, so the patch can be picked before using Launch
 - The DAI save patch question at launch has a Cancel button and a 'Don't ask again' checkbox
+- The cache window and the mod apply window keep one height in the Detailed view instead of growing and shrinking while they work
 
 Bug Fixes:
 - Half-made ModData (Frosty closed or crashed at the admin prompt) is repaired on the next launch. ModData an older version left half-made, or broken by a game folder move, is rebuilt once

@@ -34,6 +34,7 @@ namespace FrostyModManager.Windows
             private double progress;
             private string status;
             private string loadingList = "";
+            private readonly DetailsSizer loadingListSizer = new DetailsSizer();
             private bool detailed = ModManagerOptionsData.IsDetailedProgressView();
 
             public event PropertyChangedEventHandler PropertyChanged;
@@ -78,10 +79,14 @@ namespace FrostyModManager.Windows
                     if (value != loadingList)
                     {
                         loadingList = value;
+                        if (loadingListSizer.Grow(loadingList))
+                            NotifyPropertyChanged(nameof(LoadingListRoom));
                         NotifyPropertyChanged();
                     }
                 }
             }
+
+            public string LoadingListRoom => loadingListSizer.Text;
 
             public SplashWindowLogger(SplashWindow inParent)
             {
@@ -93,6 +98,10 @@ namespace FrostyModManager.Windows
                     Source = this
                 });
                 BindingOperations.SetBinding(parent.loadingListTextBlock, TextBlock.TextProperty, new Binding("LoadingList")
+                {
+                    Source = this
+                });
+                BindingOperations.SetBinding(parent.loadingListSizer, TextBlock.TextProperty, new Binding("LoadingListRoom")
                 {
                     Source = this
                 });
@@ -151,6 +160,9 @@ namespace FrostyModManager.Windows
         public SplashWindow()
         {
             InitializeComponent();
+
+            // [DAI fix] also holds the height if a line comes out taller than the hidden ones
+            loadingListPanel.SizeChanged += (s, e) => loadingListPanel.MinHeight = Math.Max(loadingListPanel.MinHeight, e.NewSize.Height);
 
             // [DAI fix] the window grows while data loads; keep it centered
             SizeChanged += (s, e) =>
