@@ -3691,12 +3691,6 @@
                                                        VerticalAlignment="Center" />
                                         </Button>
                                     </Grid>
-                                    <Border x:Name="underline"
-                                            Height="2"
-                                            VerticalAlignment="Bottom"
-                                            Background="{DynamicResource AccentBrush}"
-                                            IsHitTestVisible="False"
-                                            Visibility="Collapsed" />
                                 </Grid>
                             </Border>
 
@@ -3764,9 +3758,6 @@
                             <Setter Property="BorderBrush"
                                     TargetName="mainBorder"
                                     Value="{DynamicResource AccentBrush}" />
-                            <Setter Property="Visibility"
-                                    TargetName="underline"
-                                    Value="Visible" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

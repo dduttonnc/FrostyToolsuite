@@ -29,6 +29,7 @@ Improvements:
 - New Build ModData button next to Launch builds the pack's ModData without starting the game. If it's already up to date, it offers to rebuild it
 - New Advanced button next to Launch to rebuild, open or delete the pack's ModData, and to delete the cache for this game or all games (Frosty then restarts into the same game). Every delete asks first. Also in Tools > Advanced. To hide both buttons, turn off 'Build and Advanced Buttons' (Options > Interface)
 - The detailed changelog (docs\CHANGELOG.md) is no longer in the download. It's still on GitHub, linked at the top of PATCH_NOTES.md
+- The Options window has an Apply button next to Save that saves without closing it
 
 Bug Fixes:
 - Half-made ModData (Frosty closed or crashed at the admin prompt) is repaired on the next launch. ModData an older version left half-made, or broken by a game folder move, is rebuilt once
@@ -48,6 +49,8 @@ Bug Fixes:
 - Editor, SWBF2: projects saved with Frosty 1.0.6.3 open again
 - DAI, MEA and SWBF2: the last value in some lists is no longer zeroed when the Editor saves or exports, or when a plugin like the Gameplay Merger merges mods
 - Cancelling a launch no longer deletes ModData that was already finished or not changed yet
+- Options: a setting's name is now bold only while it has an unsaved change, instead of turning bold or normal each time a box is ticked
+- Selected tabs no longer have an underline
 
 v1.7.6 - 2026.11.27.1
 --------

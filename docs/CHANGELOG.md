@@ -50,6 +50,8 @@ Data numbers: Dead Space ModData 1 -> 2, DAV ModData 1 -> 2.
 - Editor and plugin handlers: `EbxWriter` (EbxVersion 2 and 4) uses the 1.0.6.3 array loop again, fixing array alignment and padding. Output matches 1.0.6.3 apart from import order (`FrostySdk/IO/EbxWriter.cs`)
 - The Mod Manager's Load Profile window lists one game per row, sortable (`ProfileSort`) and resizable. New 'Load Profile View' option (`ProfileView`, Interface): Detailed (default) or Simple, the old grid (`FrostyModManager/Windows/PrelaunchWindow2.xaml(.cs)`, `FrostyPlugin/FrostyConfiguration.cs`, `FrostyPlugin/Config.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`)
 - `docs/CHANGELOG.md` is no longer copied into the build and stays on GitHub only. `PATCH_NOTES.md` now links to it there (`FrostyModManager/FrostyModManager.csproj`, `PATCH_NOTES.md`)
+- Options window: new Apply button (`applyButton_Click`) saves without closing. `FrostyPropertyGrid.MarkSaved` makes bold mean changed since the last save, Options only. Marked `[DAI fix]` (`FrostyPlugin/Windows/OptionsWindow.xaml`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyPlugin/Controls/FrostyPropertyGrid.cs`)
+- The selected `FrostyTabItem` no longer has the accent underline, only the accent outline (`FrostyControls/Themes/Generic.xaml`)
 
 ## 1.7.6
 
