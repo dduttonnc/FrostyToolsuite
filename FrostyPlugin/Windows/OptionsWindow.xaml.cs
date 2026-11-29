@@ -398,7 +398,7 @@ namespace Frosty.Core.Windows
             new[] { "Launch", nameof(UseSteamProtocol), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(CommandLineArgs) },
             new[] { "Mods & ModData", nameof(UseCustomModsDirectory), nameof(CustomModsDirectory), nameof(MaxCasFileSize), nameof(UseAltSymLink) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
-            new[] { "Interface", nameof(Theme), nameof(ModTooltips), nameof(RememberChoice), nameof(ProfileView), nameof(ProgressView) },
+            new[] { "Interface", nameof(Theme), nameof(ModTooltips), nameof(ToolbarTools), nameof(RememberChoice), nameof(ProfileView), nameof(ProgressView) },
             new[] { "Performance", nameof(WorkerPriority), nameof(WorkerThreads) },
             new[] { "Updates", nameof(UpdateCheck) },
         };
@@ -483,6 +483,19 @@ namespace Frosty.Core.Windows
         {
             if (Application.Current != null)
                 Application.Current.Resources["ModTooltipsEnabled"] = Config.Get<bool>("ModTooltips", true);
+        }
+
+        // [DAI fix] off gives the old toolbar; the same tools stay in the Tools menu
+        [Category("Interface")]
+        [DisplayName("Build and Advanced Buttons")]
+        [Description("Shows the Build/Rebuild ModData and Advanced buttons next to Launch. When off, only the Pack box and Launch are on the toolbar, and the same tools are still in the Tools menu.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool ToolbarTools { get; set; } = true;
+
+        public static void ApplyToolbarTools()
+        {
+            if (Application.Current != null)
+                Application.Current.Resources["ToolbarToolsVisibility"] = Config.Get<bool>("ToolbarTools", true) ? Visibility.Visible : Visibility.Collapsed;
         }
 
         // [DAI fix] for troubleshooting someone else's PC; off by default so normal logs stay the same
@@ -580,6 +593,7 @@ namespace Frosty.Core.Windows
             DiagnosticLogging = Config.Get<bool>("DiagnosticLogging", false);
             AutoLogCleanup = Config.Get<bool>("AutoLogCleanup", false);
             ModTooltips = Config.Get<bool>("ModTooltips", true);
+            ToolbarTools = Config.Get<bool>("ToolbarTools", true);
 
             List<string> threadValues = new List<string>();
             List<string> threadNames = new List<string>();
@@ -626,6 +640,7 @@ namespace Frosty.Core.Windows
             Config.Add("ProfileView", ProfileView.SelectedValue);
             Config.Add("Theme", Theme.SelectedValue);
             Config.Add("ModTooltips", ModTooltips);
+            Config.Add("ToolbarTools", ToolbarTools);
             Config.Add("DiagnosticLogging", DiagnosticLogging);
             Config.Add("AutoLogCleanup", AutoLogCleanup);
             Config.Add("LogCleanupDays", LogCleanupDays.SelectedValue);
@@ -634,6 +649,7 @@ namespace Frosty.Core.Windows
             ApplyDiagnosticSetting();
             ApplyTheme();
             ApplyModTooltips();
+            ApplyToolbarTools();
 
             if (RememberChoice)
                 Config.Add("DefaultProfile2", ProfilesLibrary.ProfileName);

@@ -222,6 +222,14 @@ namespace Frosty.ModSupport
 
         public ILogger Logger { get => m_logger; set => m_logger = value; }
 
+        // [DAI fix] Build ModData in the Mod Manager: stops once ModData is written, without launching
+        public bool BuildOnly { get; set; }
+        public bool ForceRebuild { get; set; }
+        public bool ModDataBuilt { get; private set; }
+
+        // [DAI fix] true only while ModData is half-written, so a cancel doesn't delete ModData that was untouched or finished
+        public bool ModDataChanging { get; private set; }
+
         private void PrintLog(string modPackName)
         {
             // [DAI fix] dated file in Logs (was log.txt next to the exe), so Automatic Log Cleanup can delete old ones
@@ -1382,34 +1390,39 @@ namespace Frosty.ModSupport
             }
         }
 
-        public int Run(FileSystemManager inFs, CancellationToken cancelToken, ILogger inLogger, string rootPath, string modPackName, string additionalArgs, params string[] modPaths)
+        // where changed game files go inside ModData\<pack>
+        public static string GetPatchPath()
         {
-            m_modDirName = "ModData\\" + modPackName;
-            cancelToken.ThrowIfCancellationRequested();
-
-            App.Logger.Log("Launching");
-
-            m_fs = inFs;
-            Logger = inLogger;
-
-            string modDataPath = m_fs.BasePath + m_modDirName + "\\";
-
+            // old fb3 games use an update folder
             if (ProfilesLibrary.IsLoaded(ProfileVersion.Fifa17,
                 ProfileVersion.DragonAgeInquisition,
                 ProfileVersion.Battlefield4,
                 ProfileVersion.NeedForSpeed,
                 ProfileVersion.PlantsVsZombiesGardenWarfare2,
                 ProfileVersion.NeedForSpeedRivals))
-            {
-                // old fb3 games use an update folder
-                m_patchPath = "Update\\Patch\\Data";
-            }
-            else if (ProfilesLibrary.IsLoaded(ProfileVersion.Battlefield5, ProfileVersion.NeedForSpeedUnbound, ProfileVersion.DragonAgeTheVeilguard, ProfileVersion.DeadSpace))
-            {
-                // bfv doesnt have a patch directory
-                m_patchPath = "Data";
-                m_hasPatchFolder = false;
-            }
+                return "Update\\Patch\\Data";
+
+            // bfv doesnt have a patch directory
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.Battlefield5, ProfileVersion.NeedForSpeedUnbound, ProfileVersion.DragonAgeTheVeilguard, ProfileVersion.DeadSpace))
+                return "Data";
+
+            return "Patch";
+        }
+
+        public int Run(FileSystemManager inFs, CancellationToken cancelToken, ILogger inLogger, string rootPath, string modPackName, string additionalArgs, params string[] modPaths)
+        {
+            m_modDirName = "ModData\\" + modPackName;
+            cancelToken.ThrowIfCancellationRequested();
+
+            App.Logger.Log(BuildOnly ? "Building ModData" : "Launching");
+
+            m_fs = inFs;
+            Logger = inLogger;
+
+            string modDataPath = m_fs.BasePath + m_modDirName + "\\";
+
+            m_patchPath = GetPatchPath();
+            m_hasPatchFolder = m_patchPath != "Data";
 
             // [DS fix] Dead Space has no Patch or Update folder: changed files go into ModData's Data folder
             if (ProfilesLibrary.IsLoaded(ProfileVersion.Fifa17, ProfileVersion.DragonAgeTheVeilguard, ProfileVersion.DeadSpace))
@@ -1417,7 +1430,7 @@ namespace Frosty.ModSupport
                 m_hasUpdateFolder = false;
             }
 
-            DiagnosticLog.Log($"Launch: pack '{modPackName}', ModData {modDataPath}, changed game files go under {m_patchPath}, extra arguments '{additionalArgs}', {modPaths.Length} mods applied");
+            DiagnosticLog.Log($"{(BuildOnly ? "Build" : "Launch")}: pack '{modPackName}', ModData {modDataPath}, changed game files go under {m_patchPath}, extra arguments '{additionalArgs}', {modPaths.Length} mods applied");
 
             if (ProfilesLibrary.IsLoaded(ProfileVersion.Madden20))
             {
@@ -1430,12 +1443,14 @@ namespace Frosty.ModSupport
                 }
             }
 
-            // check for already running process
-            if (!Config.Get<bool>("DisableLaunchProcessCheck", false) && !EndRunningGame())
+            // check for already running process ([DAI fix] always for a build, since the game holds ModData's files open;
+            // a plain build only checks once it knows ModData needs rebuilding)
+            bool checkGameLater = BuildOnly && !ForceRebuild;
+            if (!checkGameLater && (BuildOnly || !Config.Get<bool>("DisableLaunchProcessCheck", false)) && !EndRunningGame(!BuildOnly))
                 return -1;
 
             // [DS fix] before ModData can be rebuilt
-            if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace) && Directory.Exists(modDataPath))
+            if (!checkGameLater && ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace) && Directory.Exists(modDataPath))
                 SaveAddOnFiles(m_fs.BasePath, modDataPath);
 
             Stopwatch watch = new Stopwatch();
@@ -1445,6 +1460,7 @@ namespace Frosty.ModSupport
             Logger.Log("Loading Mods");
 
             bool needsModding = false;
+            string oldModData = null;
             if (!File.Exists(Path.Combine(modDataPath, m_patchPath, "mods.json")))
             {
                 needsModding = true;
@@ -1475,7 +1491,7 @@ namespace Frosty.ModSupport
                     hashMatch = false;
                 }
 
-                bool samePatch = IsSamePatch(modDataPath + m_patchPath);
+                bool samePatch = IsSamePatch(modDataPath + m_patchPath, !checkGameLater, out oldModData);
                 if (!samePatch || !hashMatch)
                 {
                     needsModding = true;
@@ -1508,6 +1524,22 @@ namespace Frosty.ModSupport
                 {
                     DiagnosticLog.Log($"ModData link check skipped: {e.Message}");
                 }
+            }
+
+            if (ForceRebuild && !needsModding)
+            {
+                App.Logger.Log("Rebuilding ModData even though it is up to date");
+                needsModding = true;
+            }
+
+            if (checkGameLater && needsModding)
+            {
+                if (!EndRunningGame(false))
+                    return -1;
+                if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace) && Directory.Exists(modDataPath))
+                    SaveAddOnFiles(m_fs.BasePath, modDataPath);
+                if (oldModData != null && Directory.Exists(oldModData))
+                    Directory.Delete(oldModData, true);
             }
 
             cancelToken.ThrowIfCancellationRequested();
@@ -1693,6 +1725,7 @@ namespace Frosty.ModSupport
                 logStepTime("Applying handlers");
                 progress.Begin("Cleaning up ModData");
                 Logger.Log("Cleaning Up ModData");
+                ModDataChanging = true;
                 App.Logger.Log("Cleaning Up ModData");
 
                 List<SymLinkStruct> cmdArgs = new List<SymLinkStruct>();
@@ -2502,6 +2535,8 @@ namespace Frosty.ModSupport
                 // create the frosty mod list file
                 File.WriteAllText(Path.Combine(modDataPath, m_patchPath, "mods.json"), JsonConvert.SerializeObject(GenerateModInfoList(modPaths, rootPath), Formatting.Indented));
                 File.WriteAllText(dataVersionPath, DataVersions.ModDataVersion.ToString());
+                ModDataChanging = false;
+                ModDataBuilt = true;
                 logStepTime("Writing manifest");
                 if (DiagnosticLog.Enabled)
                     LogDiagnostics(() => LogModDataContents(modDataPath));
@@ -2519,12 +2554,19 @@ namespace Frosty.ModSupport
             }
             else
             {
-                App.Logger.Log("Launching with previously generated data.");
+                App.Logger.Log(BuildOnly ? "ModData is already up to date." : "Launching with previously generated data.");
             }
 
             // [DAI fix] written on every launch, so a changed patch version choice needs no rebuild
             if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition))
                 DaiPatchVersion.WriteModDataManifest(m_fs.BasePath, modDataPath, App.Logger);
+
+            if (BuildOnly)
+            {
+                App.Logger.Log("Done");
+                GC.Collect();
+                return 0;
+            }
 
             cancelToken.ThrowIfCancellationRequested();
 
@@ -2591,7 +2633,8 @@ namespace Frosty.ModSupport
         }
 
         // [DAI fix] a game left running (e.g. its window closed but the process stayed) can be ended from here
-        private bool EndRunningGame()
+        // launching false: for Build ModData and Delete ModData, which can't change ModData while the game has it open
+        public bool EndRunningGame(bool launching)
         {
             string processName = ProfilesLibrary.ProfileName;
             List<int> ids = GetRunningGameIds(processName, null);
@@ -2600,9 +2643,19 @@ namespace Frosty.ModSupport
 
             string gameName = ProfilesLibrary.DisplayName;
             string idText = string.Join(", ", ids);
-            DiagnosticLog.Log($"Launch: {processName}.exe is already running (process ID {idText})");
+            string step = launching ? "Launch" : "ModData";
+            DiagnosticLog.Log($"{step}: {processName}.exe is already running (process ID {idText})");
 
-            if (!Config.Get<bool>("TerminateStuckGame", true))
+            if (!launching)
+            {
+                if (FrostyMessageBox.Show($"{gameName} is running (process ID {idText}), and Frosty can't change its ModData while the game is using it.\r\n\r\nDo you want Frosty to end {gameName} now? Anything not saved in the game will be lost.",
+                    "Frosty Toolsuite", System.Windows.MessageBoxButton.YesNo) != System.Windows.MessageBoxResult.Yes)
+                {
+                    DiagnosticLog.Log("ModData: cancelled, the game was left running");
+                    return false;
+                }
+            }
+            else if (!Config.Get<bool>("TerminateStuckGame", true))
             {
                 if (FrostyMessageBox.Show($"{gameName} is already running (process ID {idText}), so it can't be launched again. This can happen when the game closes but doesn't fully shut down.\r\n\r\nDo you want Frosty to turn on Terminate Stuck Game and end {gameName} now? Anything not saved in that game will be lost. The option can be turned off again in Options.",
                     "Frosty Toolsuite", System.Windows.MessageBoxButton.YesNo) != System.Windows.MessageBoxResult.Yes)
@@ -2637,12 +2690,12 @@ namespace Frosty.ModSupport
                 }
                 catch (System.ComponentModel.Win32Exception e)
                 {
-                    DiagnosticLog.Log($"Launch: could not end process {id}: {e.Message}");
+                    DiagnosticLog.Log($"{step}: could not end process {id}: {e.Message}");
                     denied.Add(id);
                 }
                 catch (Exception e)
                 {
-                    DiagnosticLog.Log($"Launch: could not end process {id}: {e.Message}");
+                    DiagnosticLog.Log($"{step}: could not end process {id}: {e.Message}");
                 }
             }
 
@@ -2650,7 +2703,7 @@ namespace Frosty.ModSupport
             denied = GetRunningGameIds(processName, denied);
             if (denied.Count > 0)
             {
-                DiagnosticLog.Log("Launch: asking for admin rights to end the game");
+                DiagnosticLog.Log($"{step}: asking for admin rights to end the game");
                 try
                 {
                     ProcessStartInfo info = new ProcessStartInfo("taskkill.exe", "/F " + string.Join(" ", denied.Select(id => "/PID " + id)))
@@ -2666,7 +2719,7 @@ namespace Frosty.ModSupport
                 {
                     // 1223: the Windows admin prompt was answered No
                     adminRefused = e.NativeErrorCode == 1223;
-                    DiagnosticLog.Log($"Launch: ending the game as admin failed: {e.Message}");
+                    DiagnosticLog.Log($"{step}: ending the game as admin failed: {e.Message}");
                 }
             }
 
@@ -2678,16 +2731,18 @@ namespace Frosty.ModSupport
             List<int> left = GetRunningGameIds(processName, ids);
             if (left.Count == 0)
             {
-                DiagnosticLog.Log($"Launch: the old game process closed after {wait.Elapsed.TotalSeconds:0.0}s");
+                DiagnosticLog.Log($"{step}: the old game process closed after {wait.Elapsed.TotalSeconds:0.0}s");
                 return true;
             }
 
-            DiagnosticLog.Log($"Launch: the game is still running (process ID {string.Join(", ", left)}), launch cancelled");
+            DiagnosticLog.Log($"{step}: the game is still running (process ID {string.Join(", ", left)}), cancelled");
             string reason = adminRefused ? "Windows needs admin rights to end it, and the admin prompt was declined." : "It didn't close when asked.";
-            FrostyMessageBox.Show($"Frosty couldn't end {gameName} (process ID {string.Join(", ", left)}). {reason}\r\n\r\nTo end it yourself:\r\n1. Press Ctrl+Shift+Esc to open Task Manager. If that doesn't open it, press Ctrl+Alt+Del and choose Task Manager.\r\n2. If it opens as a small window, click More details.\r\n3. Go to the Details tab (on Windows 11 it's in the list on the left).\r\n4. Find {processName}.exe, right-click it and choose End task.\r\n5. If Windows asks whether you want to end it, click End process.\r\n6. Launch the game again from Frosty.\r\n\r\nIf it still won't close, restart your PC.",
+            FrostyMessageBox.Show($"Frosty couldn't end {gameName} (process ID {string.Join(", ", left)}). {reason}\r\n\r\nTo end it yourself:\r\n1. Press Ctrl+Shift+Esc to open Task Manager. If that doesn't open it, press Ctrl+Alt+Del and choose Task Manager.\r\n2. If it opens as a small window, click More details.\r\n3. Go to the Details tab (on Windows 11 it's in the list on the left).\r\n4. Find {processName}.exe, right-click it and choose End task.\r\n5. If Windows asks whether you want to end it, click End process.\r\n6. {(launching ? "Launch the game again from Frosty." : "Try again in Frosty.")}\r\n\r\nIf it still won't close, restart your PC.",
                 "Frosty Toolsuite");
             return false;
         }
+
+        public static bool IsGameRunning() => GetRunningGameIds(ProfilesLibrary.ProfileName, null).Count > 0;
 
         // ids of the game's processes still running; only those in 'among' when it is given
         private static List<int> GetRunningGameIds(string processName, List<int> among)
@@ -3163,6 +3218,16 @@ namespace Frosty.ModSupport
                 volume = info.VolumeSerialNumber;
                 index = ((ulong)info.FileIndexHigh << 32) | info.FileIndexLow;
                 return true;
+            }
+        }
+
+        private static uint GetLinkCount(string path)
+        {
+            using (Microsoft.Win32.SafeHandles.SafeFileHandle handle = CreateFile(path, 0, FileShare.ReadWrite | FileShare.Delete, IntPtr.Zero, FileMode.Open, BackupSemantics, IntPtr.Zero))
+            {
+                if (handle.IsInvalid || !GetFileInformationByHandle(handle, out ByHandleFileInformation info))
+                    return 0;
+                return info.NumberOfLinks;
             }
         }
 
@@ -3788,8 +3853,10 @@ namespace Frosty.ModSupport
             return false;
         }
 
-        private bool IsSamePatch(string modPath)
+        // deleteOld false: ModData from an older game patch is left for the caller, its path in oldModData
+        private bool IsSamePatch(string modPath, bool deleteOld, out string oldModData)
         {
+            oldModData = null;
             // [DS fix] Dead Space has no Patch folder either, so its layout was never found and ModData was rebuilt on every launch
             string baseLayoutPath = m_fs.ResolvePath("native_patch/layout.toc");
             if (ProfilesLibrary.IsLoaded(ProfileVersion.StarWarsBattlefrontII, ProfileVersion.Battlefield5, ProfileVersion.StarWarsSquadrons, ProfileVersion.DragonAgeTheVeilguard, ProfileVersion.DeadSpace))
@@ -3826,14 +3893,20 @@ namespace Frosty.ModSupport
                 if (patchHead == 0xBDFB3 && modHead != patchHead)
                 {
                     // SWBF2 new layout requires completely rebuilding ModData from scratch
-                    Directory.Delete(modPathParent, true);
+                    if (deleteOld)
+                        Directory.Delete(modPathParent, true);
+                    else
+                        oldModData = modPathParent;
                     return false;
                 }
             }
 
             if (modHead != patchHead)
             {
-                Directory.Delete(modPathParent, true);
+                if (deleteOld)
+                    Directory.Delete(modPathParent, true);
+                else
+                    oldModData = modPathParent;
                 return false;
             }
 
@@ -3889,6 +3962,120 @@ namespace Frosty.ModSupport
                     return true;
             }
             return false;
+        }
+
+        // [DAI fix] Delete ModData in the Mod Manager: links are removed, never what they point to, and anything that can't be deleted is skipped and returned
+        public static List<string> DeleteModData(string basePath, string packFolderName)
+        {
+            List<string> failed = new List<string>();
+            string modDataRoot = Path.GetFullPath(Path.Combine(basePath, "ModData")).TrimEnd('\\', '/');
+            string target = Path.GetFullPath(Path.Combine(modDataRoot, packFolderName ?? ""));
+            if (string.IsNullOrWhiteSpace(packFolderName) || !string.Equals(Path.GetDirectoryName(target), modDataRoot, StringComparison.OrdinalIgnoreCase)
+                || !string.Equals(Path.GetFileName(target), packFolderName, StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException($"{packFolderName} is not a pack folder in ModData");
+
+            DirectoryInfo folder = new DirectoryInfo(target);
+            if (!folder.Exists)
+                return failed;
+
+            lock (s_linkLock)
+            {
+                if (folder.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                {
+                    TryDelete(folder, null, failed);
+                    return failed;
+                }
+
+                if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace))
+                    SaveAddOnFiles(basePath, target);
+
+                // these go first, so whatever can't be deleted is rebuilt on the next launch
+                string patchPath = GetPatchPath();
+                if (!PathGoesThroughLink(target, patchPath))
+                {
+                    foreach (string name in new[] { "mods.json", "moddata_version.txt" })
+                    {
+                        FileInfo file = new FileInfo(Path.Combine(target, patchPath, name));
+                        if (file.Exists)
+                            TryDelete(file, null, failed);
+                    }
+                }
+
+                DeleteKeepingGoing(folder, target, basePath, failed);
+            }
+
+            if (failed.Count > 0)
+                App.Logger.Log("Delete ModData: {0} item(s) could not be deleted", failed.Count);
+            return failed;
+        }
+
+        private static void DeleteKeepingGoing(DirectoryInfo folder, string packPath, string basePath, List<string> failed)
+        {
+            int failedBefore = failed.Count;
+            try
+            {
+                foreach (FileSystemInfo item in folder.GetFileSystemInfos())
+                {
+                    if (item is DirectoryInfo subFolder && !item.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                        DeleteKeepingGoing(subFolder, packPath, basePath, failed);
+                    else
+                        TryDelete(item, Path.Combine(basePath, item.FullName.Substring(packPath.Length).TrimStart('\\', '/')), failed);
+                }
+                Directory.Delete(folder.FullName, false);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                if (failed.Count == failedBefore)
+                    failed.Add(folder.FullName);
+            }
+        }
+
+        // gameFile: where the game folder's copy would be, for a hard link
+        private static void TryDelete(FileSystemInfo item, string gameFile, List<string> failed)
+        {
+            string restoreReadOnly = null;
+            try
+            {
+                if (item is DirectoryInfo)
+                {
+                    Directory.Delete(item.FullName, false);
+                    return;
+                }
+
+                // a hard link shares read-only with the game's file, so it is put back on that one
+                if (item.Attributes.HasFlag(FileAttributes.ReadOnly) && !item.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                {
+                    if (GetLinkCount(item.FullName) != 1)
+                    {
+                        if (gameFile == null || !File.Exists(gameFile) || !IsSameFile(gameFile, item.FullName))
+                            throw new UnauthorizedAccessException("read-only, and linked to a file outside ModData");
+                        restoreReadOnly = gameFile;
+                    }
+                    item.Attributes &= ~FileAttributes.ReadOnly;
+                }
+                item.Delete();
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                DiagnosticLog.Log($"Delete ModData: {item.FullName}: {e.Message}");
+                failed.Add(item.FullName);
+            }
+            finally
+            {
+                if (restoreReadOnly != null)
+                {
+                    try
+                    {
+                        File.SetAttributes(restoreReadOnly, File.GetAttributes(restoreReadOnly) | FileAttributes.ReadOnly);
+                        if (File.Exists(item.FullName))
+                            File.SetAttributes(item.FullName, File.GetAttributes(item.FullName) | FileAttributes.ReadOnly);
+                    }
+                    catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                    {
+                        DiagnosticLog.Log($"Could not set {restoreReadOnly} back to read-only: {e.Message}");
+                    }
+                }
+            }
         }
 
         // links are removed, never what they point to

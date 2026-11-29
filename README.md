@@ -31,8 +31,11 @@ This is a fork of a fork. Thanks to everyone whose work it is built on:
 * **Contributors along the way**: Mophead, Wannkunstbeikor, Brawltendo, Dyvinia, Zhpete, NoOneOfSignificance, AllyJaxx, MrJTGaming, Wavebend, CosmicDreamsofCode
 * **This version** (DAI, Veilguard and Mass Effect: Andromeda in one build, DAI and MEA mod fixes, multithreading): dduttonnc
 * **Frosty Toolsuite v2**, the next generation, is at https://github.com/FrostyToolsuite/FrostyToolsuite
+* **Icons** on the Build ModData and Advanced tools: Lucide, https://lucide.dev
 
 The full list is in the About window of the Mod Manager and Editor.
 
 ## License
-The Content, Name, Code, and all assets are licensed under a Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International License. This version is published with permission from the Frosty team.
+The Content, Name, Code, and all assets (except the Lucide icons) are licensed under a Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International License. This version is published with permission from the Frosty team.
+
+The icons from Lucide keep their own license (ISC, and MIT for the ones that came from Feather). The full text is in `FrostyModManager/ThirdParty/Lucide-LICENSE.txt`, and in the `ThirdParty` folder of a release.
