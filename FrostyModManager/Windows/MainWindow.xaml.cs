@@ -1064,22 +1064,35 @@ namespace FrostyModManager
         private void advancedMenuItem_SubmenuOpened(object sender, RoutedEventArgs e)
         {
             if (advancedMenuItem.Items.Count > 0 && advancedMenuItem.Items[0] is MenuItem header)
-                header.Header = new TextBlock { Text = ModDataHeaderText };
+                header.Header = HeaderLabel("ModData for pack", selectedPack?.Name);
         }
 
-        private string ModDataHeaderText => $"ModData for pack {selectedPack?.Name}";
+        // a disabled item's grey is hard to read, so the label gets its own colours
+        private static TextBlock HeaderLabel(string label, string name = null)
+        {
+            TextBlock text = new TextBlock { FontWeight = FontWeights.SemiBold };
+            text.SetResourceReference(TextBlock.ForegroundProperty, "SecondaryFontBrush");
+            text.Inlines.Add(new System.Windows.Documents.Run(label.ToUpperInvariant()));
+            if (name != null)
+            {
+                System.Windows.Documents.Run nameRun = new System.Windows.Documents.Run(" " + name) { FontWeight = FontWeights.Bold };
+                nameRun.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "FontColor");
+                text.Inlines.Add(nameRun);
+            }
+            return text;
+        }
 
         // the Advanced button and Tools > Advanced show the same tools
         private void FillAdvancedMenu(ItemCollection items, bool fromToolbar)
         {
-            items.Add(new MenuItem { Header = new TextBlock { Text = ModDataHeaderText }, IsEnabled = false });
+            items.Add(new MenuItem { Header = HeaderLabel("ModData for pack", selectedPack?.Name), IsEnabled = false });
             items.Add(CreateToolItem("Rebuild ModData", "LucideBox", rebuildModData_Click, "even if up to date"));
             items.Add(CreateToolItem("Delete ModData...", "LucideTrash", deleteModData_Click));
             items.Add(CreateToolItem("Open ModData Folder", "LucideFolder", openModDataFolder_Click));
             if (fromToolbar)
                 items.Add(CreateToolItem("Manage ModData", "LucideList", modDataMenuItem_Click, "all packs"));
             items.Add(new Separator());
-            items.Add(new MenuItem { Header = "Cache", IsEnabled = false });
+            items.Add(new MenuItem { Header = HeaderLabel("Cache"), IsEnabled = false });
             items.Add(CreateToolItem("Delete Cache for This Game...", "LucideDatabase", deleteGameCache_Click, "restarts Frosty"));
             items.Add(CreateToolItem("Delete Cache for All Games...", "LucideDatabase", deleteAllCaches_Click, "restarts Frosty"));
         }
