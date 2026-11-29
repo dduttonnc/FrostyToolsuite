@@ -3776,6 +3776,7 @@
                     <Grid Background="{DynamicResource SurfaceBrush}">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
                             <RowDefinition Height="38" />
                         </Grid.RowDefinitions>
 
@@ -3790,7 +3791,17 @@
                                        VerticalAlignment="Center" />
                         </Border>
 
-                        <Border Grid.Row="1"
+                        <!-- [DAI fix] only for questions shown with the rememberAction overload -->
+                        <CheckBox x:Name="PART_MessageBoxRemember"
+                                  Grid.Row="1"
+                                  Content="Don't ask again"
+                                  Margin="12,0,12,14"
+                                  HorizontalAlignment="Left"
+                                  Foreground="{DynamicResource FontColor}"
+                                  Visibility="Collapsed"
+                                  IsChecked="{Binding RememberActionResult, Mode=TwoWay, RelativeSource={RelativeSource AncestorType={x:Type ctrl:FrostyMessageBox}}}" />
+
+                        <Border Grid.Row="2"
                                 Background="{DynamicResource SurfaceAltBrush}"
                                 BorderBrush="{DynamicResource DividerBrush}"
                                 BorderThickness="0,1,0,0">
@@ -3841,6 +3852,12 @@
                     </Grid>
 
                     <DataTemplate.Triggers>
+                        <DataTrigger Binding="{Binding Path=RememberActionPrompt, RelativeSource={RelativeSource AncestorType={x:Type ctrl:FrostyMessageBox}}}"
+                                     Value="True">
+                            <Setter Property="Visibility"
+                                    TargetName="PART_MessageBoxRemember"
+                                    Value="Visible" />
+                        </DataTrigger>
                         <DataTrigger Binding="{Binding Path=Buttons, RelativeSource={RelativeSource AncestorType={x:Type ctrl:FrostyMessageBox}}}"
                                      Value="OKCancel">
                             <Setter Property="Visibility"

@@ -34,6 +34,7 @@ Improvements:
 - The Load Profile window has a new Open Folder button that opens the selected game's folder
 - Launch on the Load Profile window offers to end a game that is still running before it launches another one, because the EA app signs you out when two run at once
 - Dragon Age Inquisition has its save patch dropdown from Options on the Load Profile window too, so the patch can be picked before using Launch
+- The DAI save patch question at launch has a Cancel button and a 'Don't ask again' checkbox
 
 Bug Fixes:
 - Half-made ModData (Frosty closed or crashed at the admin prompt) is repaired on the next launch. ModData an older version left half-made, or broken by a game folder move, is rebuilt once
@@ -45,6 +46,7 @@ Bug Fixes:
 - A pack with / or \ in its name gets a ModData folder without them, so it's built again once. Delete the old folder in Tools > Manage ModData
 - Pack names: 'Default ' with a space at the end no longer makes a second Default pack, renaming to a taken name no longer closes the Mod Manager, and an import with a taken name becomes 'Name (2)'
 - Message fixes: the 'One ore more' typo, Mod Manager messages titled 'Frosty Editor', the link error now mentions Alternate SymLink Method, and a clearer Terminate Stuck Game description
+- Closing the DAI save patch question with the X no longer launches the game. It now cancels the launch
 - Dead Space: Frosty no longer asks to rebuild the SDK. It now comes with one for the current game version (made from the Steam copy, EA app untested)
 - Dead Space: applying mods now writes them into ModData (before, the game stayed unchanged). ModData is rebuilt once. Based on HarGabt's Frosty 1.0.7 fork (github.com/HarGabt/FrostyToolsuite)
 - Dead Space: mods now load in game. Frosty starts the game from ModData (no loader DLL in the game folder), and starting it from Steam as usual stays unmodded (tested on Steam, EA app untested)

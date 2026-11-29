@@ -93,6 +93,19 @@ namespace FrostyModManager
 
                     checking = false;
 
+                    // asked before the plugins load, so Cancel leaves Frosty as it was
+                    bool cancelled = false;
+                    Application.Current.Dispatcher.Invoke(() =>
+                    {
+                        cancelled = !MainWindow.AskDaiSavePatchVersion();
+                        Config.Save();
+                    });
+                    if (cancelled)
+                    {
+                        App.Logger.Log("Launch Cancelled");
+                        return;
+                    }
+
                     // set before the plugins load: DatapathFix reads the game folder as it loads
                     Frosty.Core.App.FileSystemManager = fs;
                     App.SelectedPack = packFolder;
@@ -103,12 +116,6 @@ namespace FrostyModManager
                         App.PluginManager.Initialize();
                         DiagnosticReport.LogProfile();
                     }
-
-                    Application.Current.Dispatcher.Invoke(() =>
-                    {
-                        MainWindow.AskDaiSavePatchVersion();
-                        Config.Save();
-                    });
 
                     launching = true;
                     App.PluginManager.RunPreLaunchActions(task.TaskLogger, PluginManagerType.ModManager, cancelToken.Token);
