@@ -398,7 +398,7 @@ namespace Frosty.Core.Windows
             new[] { "Launch", nameof(UseSteamProtocol), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(CommandLineArgs) },
             new[] { "Mods & ModData", nameof(UseCustomModsDirectory), nameof(CustomModsDirectory), nameof(MaxCasFileSize), nameof(UseAltSymLink) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
-            new[] { "Interface", nameof(Theme), nameof(ModTooltips), nameof(ToolbarTools), nameof(RememberChoice), nameof(ProfileView), nameof(ProgressView) },
+            new[] { "Interface", nameof(Theme), nameof(ModTooltips), nameof(ToolbarTools), nameof(LogWrap), nameof(RememberChoice), nameof(ProfileView), nameof(ProgressView) },
             new[] { "Performance", nameof(WorkerPriority), nameof(WorkerThreads) },
             new[] { "Updates", nameof(UpdateCheck) },
         };
@@ -498,6 +498,23 @@ namespace Frosty.Core.Windows
                 Application.Current.Resources["ToolbarToolsVisibility"] = Config.Get<bool>("ToolbarTools", true) ? Visibility.Visible : Visibility.Collapsed;
         }
 
+        // [DAI fix] off gives the old Log tab: one line per entry with a scroll bar along the bottom
+        [Category("Interface")]
+        [DisplayName("Wrap Log Text")]
+        [Description("Long lines in the Log tab wrap to the width of the panel. When off, each entry stays on one line and the tab scrolls sideways, like earlier versions.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool LogWrap { get; set; } = true;
+
+        public static void ApplyLogWrap()
+        {
+            if (Application.Current == null)
+                return;
+
+            bool wrap = Config.Get<bool>("LogWrap", true);
+            Application.Current.Resources["LogTextWrapping"] = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap;
+            Application.Current.Resources["LogScrollBar"] = wrap ? System.Windows.Controls.ScrollBarVisibility.Disabled : System.Windows.Controls.ScrollBarVisibility.Auto;
+        }
+
         // [DAI fix] for troubleshooting someone else's PC; off by default so normal logs stay the same
         [Category("Logging")]
         [DisplayName("Diagnostic Logging")]
@@ -553,7 +570,7 @@ namespace Frosty.Core.Windows
         // [DAI fix] limits for Frosty's worker threads (cache build and applying mods)
         [Category("Performance")]
         [DisplayName("CPU Threads")]
-        [Description("How many CPU threads (logical processors in Task Manager) Frosty uses when it builds its cache and applies mods.\r\n\r\nThe default leaves two free so the PC stays responsive. Lower it if your PC gets unstable under full load.")]
+        [Description("How many CPU threads (logical processors in Task Manager) Frosty uses when it builds its cache and applies mods.\r\n\r\nThe default uses all of them. Lower it if your PC gets slow or unstable while Frosty works.")]
         [EbxFieldMeta(EbxFieldType.Struct)]
         [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
         public CustomComboData<string, string> WorkerThreads { get; set; }
@@ -594,6 +611,7 @@ namespace Frosty.Core.Windows
             AutoLogCleanup = Config.Get<bool>("AutoLogCleanup", false);
             ModTooltips = Config.Get<bool>("ModTooltips", true);
             ToolbarTools = Config.Get<bool>("ToolbarTools", true);
+            LogWrap = Config.Get<bool>("LogWrap", true);
 
             List<string> threadValues = new List<string>();
             List<string> threadNames = new List<string>();
@@ -641,6 +659,7 @@ namespace Frosty.Core.Windows
             Config.Add("Theme", Theme.SelectedValue);
             Config.Add("ModTooltips", ModTooltips);
             Config.Add("ToolbarTools", ToolbarTools);
+            Config.Add("LogWrap", LogWrap);
             Config.Add("DiagnosticLogging", DiagnosticLogging);
             Config.Add("AutoLogCleanup", AutoLogCleanup);
             Config.Add("LogCleanupDays", LogCleanupDays.SelectedValue);
@@ -650,6 +669,7 @@ namespace Frosty.Core.Windows
             ApplyTheme();
             ApplyModTooltips();
             ApplyToolbarTools();
+            ApplyLogWrap();
 
             if (RememberChoice)
                 Config.Add("DefaultProfile2", ProfilesLibrary.ProfileName);

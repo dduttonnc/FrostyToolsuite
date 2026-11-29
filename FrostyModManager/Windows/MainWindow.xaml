@@ -829,7 +829,8 @@
                             <ctrl:FrostyTabItem Header="Log">
                                 <Grid>
                                     <Border BorderBrush="{DynamicResource DividerBrush}" RenderOptions.EdgeMode="Aliased" BorderThickness="0">
-                                        <TextBox x:Name="tb" FontFamily="Consolas" IsReadOnly="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Background="{DynamicResource ListBackground}" Foreground="{DynamicResource FontColor}" BorderThickness="0" Padding="8,6,8,6" TextChanged="logTextBox_TextChanged"/>
+                                        <!-- [DAI fix] long lines wrap to the panel width; LogTextWrapping and LogScrollBar are set from the Wrap Log Text option -->
+                                        <TextBox x:Name="tb" FontFamily="Consolas" IsReadOnly="True" TextWrapping="{DynamicResource LogTextWrapping}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="{DynamicResource LogScrollBar}" Background="{DynamicResource ListBackground}" Foreground="{DynamicResource FontColor}" BorderThickness="0" Padding="8,6,8,6" TextChanged="logTextBox_TextChanged"/>
                                     </Border>
                                 </Grid>
                             </ctrl:FrostyTabItem>

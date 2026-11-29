@@ -15,6 +15,9 @@
             <sys:Boolean x:Key="ModTooltipsEnabled">True</sys:Boolean>
             <!-- [DAI fix] replaced at startup from the Build and Advanced Buttons option -->
             <Visibility x:Key="ToolbarToolsVisibility">Visible</Visibility>
+            <!-- [DAI fix] replaced at startup from the Wrap Log Text option -->
+            <TextWrapping x:Key="LogTextWrapping">Wrap</TextWrapping>
+            <ScrollBarVisibility x:Key="LogScrollBar">Disabled</ScrollBarVisibility>
         </ResourceDictionary>
     </Application.Resources>
 </Application>
