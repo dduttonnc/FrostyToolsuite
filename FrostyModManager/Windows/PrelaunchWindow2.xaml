@@ -168,7 +168,7 @@
             <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
                 <!-- [DAI fix] Launch starts the game with its selected pack without opening the Mod Manager -->
                 <Button x:Name="LaunchGameButton" Content="Quick Launch" ToolTip="Launch the game with its mods without opening the Mod Manager." Padding="12,0" Margin="6,6,0,6" Click="LaunchGameButton_OnClick" Style="{StaticResource AccentButtonStyle}"/>
-                <Border Width="1" Margin="8,8,2,8" Background="{DynamicResource DividerBrush}"/>
+                <Border Width="1" Margin="8,6,2,6" Background="{DynamicResource SecondaryFontBrush}" Opacity="0.7"/>
                 <Button x:Name="LaunchConfigurationButton" Content="Load" ToolTip="Open the Mod Manager for this game." Padding="12,0" Margin="6,6,0,6" Click="LaunchConfigurationButton_OnClick" Style="{StaticResource AccentButtonStyle}"/>
                 <Button x:Name="AddConfigurationButton" Content="Add" Padding="12,0" Margin="6,6,0,6" Click="AddConfigurationButton_OnClick"/>
                 <Button x:Name="ModifyConfigurationButton" Content="Modify" Padding="12,0" Margin="6,6,0,6" Click="ModifyConfigurationButton_OnClick"/>
