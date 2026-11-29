@@ -117,6 +117,7 @@ namespace FrostySdk.Managers
 
             private static List<PreparedEntry> PrepareList(DbObject baseList, DbObject deltaList, string listName)
             {
+                long matchStart = LoadTimings.Now;
                 // [DAI fix] was a scan of the whole base list for every patched entry
                 Dictionary<Sha1, DbObject> baseBySha1 = new Dictionary<Sha1, DbObject>();
                 if (baseList != null)
@@ -144,7 +145,13 @@ namespace FrostySdk.Managers
                     prepared.Add(p);
                 }
 
-                WorkerPool.ForEach(toCompress, p => p.CompressedData = Utils.CompressFileForCache(p.Entry.GetValue<byte[]>("data")));
+                LoadTimings.Add(LoadTimings.Step.WorkMatch, matchStart);
+                WorkerPool.ForEach(toCompress, p =>
+                {
+                    long start = LoadTimings.Now;
+                    p.CompressedData = Utils.CompressFileForCache(p.Entry.GetValue<byte[]>("data"));
+                    LoadTimings.Add(LoadTimings.Step.WorkCompress, start);
+                });
                 return prepared;
             }
 
@@ -247,24 +254,39 @@ namespace FrostySdk.Managers
             DateTime startTime = DateTime.Now;
             List<EbxAssetEntry> prePatchCache = new List<EbxAssetEntry>();
 
-            if (!ReadFromCache(out prePatchCache))
+            long stepStart = LoadTimings.Now;
+            bool cached = ReadFromCache(out prePatchCache);
+            LoadTimings.Add(LoadTimings.Step.ReadCache, stepStart);
+
+            if (!cached)
             {
+                LoadTimings.CacheBuilt = true;
+                int cleanups = GC.CollectionCount(2);
                 BinarySbDataHelper helper = new BinarySbDataHelper(this);
 
                 // load in assets from specified loader
                 IAssetLoader loader = (IAssetLoader)Activator.CreateInstance(ProfilesLibrary.AssetLoader);
+                stepStart = LoadTimings.Now;
                 LoadAssets(loader, helper);
+                LoadTimings.Add(LoadTimings.Step.Load, stepStart);
 
                 // write any patched sb data to cache
                 WriteToLog("Saving cache");
+                stepStart = LoadTimings.Now;
                 helper.WriteToCache(this);
+                LoadTimings.Add(LoadTimings.Step.SavePatchedData, stepStart);
 
+                stepStart = LoadTimings.Now;
                 GC.Collect();
+                LoadTimings.Add(LoadTimings.Step.Cleanup, stepStart);
 
                 if (!additionalStartup)
                 {
+                    stepStart = LoadTimings.Now;
                     WriteToCache();
+                    LoadTimings.Add(LoadTimings.Step.WriteCache, stepStart);
                 }
+                LoadTimings.CountCleanups(cleanups);
             }
 
             TimeSpan elapsedTime = DateTime.Now - startTime;

@@ -153,6 +153,7 @@
     <Compile Include="TypeLibrary.cs" />
     <Compile Include="Utils.cs" />
     <Compile Include="Utils\HuffmanDecoder.cs" />
+    <Compile Include="LoadTimings.cs" />
     <Compile Include="WorkerPool.cs" />
   </ItemGroup>
   <ItemGroup>

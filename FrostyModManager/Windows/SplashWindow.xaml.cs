@@ -272,7 +272,9 @@ namespace FrostyModManager.Windows
             // load data from game or cache
             System.Diagnostics.Stopwatch loadWatch = System.Diagnostics.Stopwatch.StartNew();
             await LoadData(logger, KeyManager.Instance.GetKey("Key1"), result);
-            App.Logger.Log($"Loading the game data took {loadWatch.Elapsed.TotalSeconds:0.0}s ({WorkerPool.MaxThreads} CPU threads)");
+            App.Logger.Log($"Loading the game data took {loadWatch.Elapsed.TotalSeconds:0.0}s ({WorkerPool.MaxThreads} CPU threads){(LoadTimings.CacheBuilt ? ", cache built" : "")}");
+            foreach (string line in LoadTimings.Report(WorkerPool.MaxThreads))
+                App.Logger.Log(line);
 
             // check to make sure SDK is up to date
             if (TypeLibrary.GetSdkVersion() != Frosty.Core.App.FileSystemManager.Head)
@@ -313,22 +315,29 @@ namespace FrostyModManager.Windows
             {
                 string basePath = Config.Get<string>("GamePath", null, ConfigScope.Game);
 
+                LoadTimings.Reset();
+                long stepStart = LoadTimings.Now;
                 Frosty.Core.App.FileSystemManager = new FileSystemManager(basePath);
                 foreach (FileSystemSource source in ProfilesLibrary.Sources)
                 {
                     Frosty.Core.App.FileSystemManager.AddSource(source.Path, source.SubDirs);
                 }
                 Frosty.Core.App.FileSystemManager.Initialize(key);
+                LoadTimings.Add(LoadTimings.Step.FileSystem, stepStart);
 
+                stepStart = LoadTimings.Now;
                 Frosty.Core.App.ResourceManager = new ResourceManager(Frosty.Core.App.FileSystemManager);
                 Frosty.Core.App.ResourceManager.SetLogger(logger);
                 Frosty.Core.App.ResourceManager.Initialize();
+                LoadTimings.Add(LoadTimings.Step.Catalogs, stepStart);
 
                 Frosty.Core.App.AssetManager = new AssetManager(Frosty.Core.App.FileSystemManager, Frosty.Core.App.ResourceManager);
 
                 // Initialize plugin extensions
+                stepStart = LoadTimings.Now;
                 TypeLibrary.Initialize();
                 App.PluginManager.Initialize();
+                LoadTimings.Add(LoadTimings.Step.TypesAndPlugins, stepStart);
 
                 // load legacy asset manager if profile uses legacy system
                 if (ProfilesLibrary.IsLoaded(ProfileVersion.Fifa17,

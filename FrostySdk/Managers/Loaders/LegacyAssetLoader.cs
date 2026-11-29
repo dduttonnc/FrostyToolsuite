@@ -36,10 +36,15 @@ namespace FrostySdk.Managers
                 BinaryPipeline binary = new BinaryPipeline(parent, superBundleNames, preloads, 2 * window);
                 SuperBundleList loadingList = new SuperBundleList(parent, superBundleNames, preloads, binary, window);
 
+                long sbStart = LoadTimings.Now;
                 for (int sbIndex = 0; sbIndex < superBundleNames.Count; sbIndex++)
                 {
                     string superBundleName = superBundleNames[sbIndex];
+                    if (sbIndex > 0)
+                        LoadTimings.AddSuperBundle(superBundleNames[sbIndex - 1], sbStart);
+                    sbStart = LoadTimings.Now;
                     PreloadedSuperBundle preload = preloads[sbIndex].GetAwaiter().GetResult();
+                    LoadTimings.Add(LoadTimings.Step.WaitTocs, sbStart);
 
                     binary.Close(sbIndex - 1);
                     binary.Open(sbIndex, preload);
@@ -56,7 +61,9 @@ namespace FrostySdk.Managers
                     // process base toc, bail out if it doesnt exist
                     if (!preload.BaseTocFound)
                         continue;
+                    long tocStart = LoadTimings.Now;
                     DbObject baseToc = parent.ProcessTocChunks(preload.BaseToc, string.Format("native_data/{0}.toc", superBundleName), helper, true);
+                    LoadTimings.Add(LoadTimings.Step.TocChunks, tocStart);
                     bool isBinarySuperBundle = !baseToc.GetValue<bool>("cas");
 
                     // [DAI fix] show the count and progress, since several superbundles are in flight at once
@@ -65,9 +72,11 @@ namespace FrostySdk.Managers
                     loadingList.Update(sbIndex, "adding");
 
                     // process patch toc
+                    tocStart = LoadTimings.Now;
                     DbObject patchToc = (preload.PatchTocFound)
                         ? parent.ProcessTocChunks(preload.PatchToc, string.Format("native_patch/{0}.toc", superBundleName), helper, false)
                         : null;
+                    LoadTimings.Add(LoadTimings.Step.TocChunks, tocStart);
 
                     // default to base bundles first
                     DbObject baseBundleList = baseToc.GetValue<DbObject>("bundles");
@@ -108,6 +117,8 @@ namespace FrostySdk.Managers
                     patchMf.Dispose();
                 }
 
+                if (superBundleNames.Count > 0)
+                    LoadTimings.AddSuperBundle(superBundleNames[superBundleNames.Count - 1], sbStart);
                 binary.Dispose();
             }
 
@@ -229,7 +240,9 @@ namespace FrostySdk.Managers
                     while (sb.Started <= index)
                         StartNext(sb);
 
+                    long waitStart = LoadTimings.Now;
                     BinaryBundleWork result = sb.Work[index].GetAwaiter().GetResult();
+                    LoadTimings.Add(LoadTimings.Step.WaitWorkers, waitStart);
                     sb.Work[index] = null;
                     inFlight--;
                     return result;
@@ -318,12 +331,12 @@ namespace FrostySdk.Managers
                     parent.m_bundles.Add(new BundleEntry() { Name = bundleName, SuperBundleId = parent.m_superBundles.Count - 1 });
                     int bundleId = parent.m_bundles.Count - 1;
 
+                    long addStart = LoadTimings.Now;
                     if (result.Prepared != null)
                         helper.AddPreparedBundleData(result.Prepared);
+                    LoadTimings.Add(LoadTimings.Step.AddPatched, addStart);
 
-                    parent.ProcessBundleEbx(result.Sb, bundleId, helper);
-                    parent.ProcessBundleRes(result.Sb, bundleId, helper);
-                    parent.ProcessBundleChunks(result.Sb, bundleId, helper);
+                    AddBundle(parent, helper, result.Sb, bundleId);
                 }
 
                 binary.Close(sbIndex);
@@ -338,25 +351,34 @@ namespace FrostySdk.Managers
                 bool isDeltaBundle = bundle.GetValue<bool>("delta");
                 bool isBaseBundle = bundle.GetValue<bool>("base");
 
+                long readStart = LoadTimings.Now;
                 Stream stream = (isBaseBundle)
                     ? baseMf.CreateViewStream(offset, size)
                     : patchMf.CreateViewStream(offset, size);
 
                 if (!isDeltaBundle)
                 {
+                    LoadTimings.Add(LoadTimings.Step.ReadBundles, readStart);
                     return WorkerPool.Run(() =>
                     {
+                        long start = LoadTimings.Now;
                         using (BinarySbReader reader = new LegacyBinarySbReader(stream, offset, parent.m_fileSystem.CreateDeobfuscator()))
-                            return new BinaryBundleWork { Sb = reader.ReadDbObject() };
+                        {
+                            BinaryBundleWork work = new BinaryBundleWork { Sb = reader.ReadDbObject() };
+                            LoadTimings.Add(LoadTimings.Step.WorkParse, start);
+                            return work;
+                        }
                     });
                 }
 
                 BaseBundleInfo bi = (baseBundles.ContainsKey(bundleName)) ? baseBundles[bundleName] : null;
                 Stream baseStream = (bi != null) ? baseMf.CreateViewStream(bi.Offset, bi.Size) : null;
                 Stream baseSbStream = (bi != null) ? baseMf.CreateViewStream(bi.Offset, bi.Size) : null;
+                LoadTimings.Add(LoadTimings.Step.ReadBundles, readStart);
 
                 return WorkerPool.Run(() =>
                 {
+                    long parseStart = LoadTimings.Now;
                     DbObject sb;
                     using (BinarySbReader reader = new LegacyBinarySbReader(baseStream, stream, parent.m_fileSystem.CreateDeobfuscator()))
                         sb = reader.ReadDbObject();
@@ -367,6 +389,7 @@ namespace FrostySdk.Managers
                         using (BinarySbReader reader = new LegacyBinarySbReader(baseSbStream, bi.Offset, parent.m_fileSystem.CreateDeobfuscator()))
                             baseSb = reader.ReadDbObject();
                     }
+                    LoadTimings.Add(LoadTimings.Step.WorkParse, parseStart);
 
                     return new BinaryBundleWork { Sb = sb, Prepared = BinarySbDataHelper.PrepareBundleData(baseSb, sb) };
                 });
@@ -374,7 +397,13 @@ namespace FrostySdk.Managers
 
             private static Task<PreloadedSuperBundle> StartPreload(AssetManager parent, string superBundleName)
             {
-                return WorkerPool.Run(() => Preload(parent, superBundleName));
+                return WorkerPool.Run(() =>
+                {
+                    long start = LoadTimings.Now;
+                    PreloadedSuperBundle preload = Preload(parent, superBundleName);
+                    LoadTimings.Add(LoadTimings.Step.WorkTocs, start);
+                    return preload;
+                });
             }
 
             // reads only; anything that changes the asset lists happens on the loading thread
@@ -453,6 +482,7 @@ namespace FrostySdk.Managers
 
                 for (int start = 0; start < tocBundles.Count; start += batchSize)
                 {
+                    long readStart = LoadTimings.Now;
                     Stream[] streams = new Stream[Math.Min(batchSize, tocBundles.Count - start)];
                     for (int i = 0; i < streams.Length; i++)
                     {
@@ -460,18 +490,27 @@ namespace FrostySdk.Managers
                         NativeReader mf = bundle.GetValue<bool>("base") ? baseMf : patchMf;
                         streams[i] = mf.CreateViewStream(bundle.GetValue<long>("offset"), bundle.GetValue<long>("size"));
                     }
+                    LoadTimings.Add(LoadTimings.Step.ReadBundles, readStart);
 
                     // the next batch parses while this thread adds the previous one
                     Task<DbObject[]> next = WorkerPool.Run(() => ParseBundles(parent, streams));
                     if (parsing != null)
-                        AddBundles(parent, helper, tocBundles, parsingStart, parsing.GetAwaiter().GetResult());
+                        AddBundles(parent, helper, tocBundles, parsingStart, WaitParsed(parsing));
 
                     parsing = next;
                     parsingStart = start;
                 }
 
                 if (parsing != null)
-                    AddBundles(parent, helper, tocBundles, parsingStart, parsing.GetAwaiter().GetResult());
+                    AddBundles(parent, helper, tocBundles, parsingStart, WaitParsed(parsing));
+            }
+
+            private static DbObject[] WaitParsed(Task<DbObject[]> parsing)
+            {
+                long start = LoadTimings.Now;
+                DbObject[] sbs = parsing.GetAwaiter().GetResult();
+                LoadTimings.Add(LoadTimings.Step.WaitWorkers, start);
+                return sbs;
             }
 
             private static DbObject[] ParseBundles(AssetManager parent, Stream[] streams)
@@ -479,8 +518,10 @@ namespace FrostySdk.Managers
                 DbObject[] result = new DbObject[streams.Length];
                 WorkerPool.For(streams.Length, i =>
                 {
+                    long start = LoadTimings.Now;
                     using (DbReader reader = new DbReader(streams[i], parent.m_fileSystem.CreateDeobfuscator()))
                         result[i] = reader.ReadDbObject();
+                    LoadTimings.Add(LoadTimings.Step.WorkParse, start);
                 });
                 return result;
             }
@@ -494,10 +535,23 @@ namespace FrostySdk.Managers
                     parent.m_bundles.Add(new BundleEntry() { Name = bundleName, SuperBundleId = parent.m_superBundles.Count - 1 });
                     int bundleId = parent.m_bundles.Count - 1;
 
-                    parent.ProcessBundleEbx(sbs[i], bundleId, helper);
-                    parent.ProcessBundleRes(sbs[i], bundleId, helper);
-                    parent.ProcessBundleChunks(sbs[i], bundleId, helper);
+                    AddBundle(parent, helper, sbs[i], bundleId);
                 }
+            }
+
+            private static void AddBundle(AssetManager parent, BinarySbDataHelper helper, DbObject sb, int bundleId)
+            {
+                long start = LoadTimings.Now;
+                parent.ProcessBundleEbx(sb, bundleId, helper);
+                LoadTimings.Add(LoadTimings.Step.AddEbx, start);
+
+                start = LoadTimings.Now;
+                parent.ProcessBundleRes(sb, bundleId, helper);
+                LoadTimings.Add(LoadTimings.Step.AddRes, start);
+
+                start = LoadTimings.Now;
+                parent.ProcessBundleChunks(sb, bundleId, helper);
+                LoadTimings.Add(LoadTimings.Step.AddChunks, start);
             }
         }
     }
