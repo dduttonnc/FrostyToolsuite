@@ -33,6 +33,7 @@ namespace FrostyModManager.Windows
         private static readonly string[] profileSorts = { "AToZ", "ZToA", "Added" };
         private bool simpleView;
         private bool restarting;
+        private readonly ItemsPanelTemplate rowPanel;
 
         public PrelaunchWindow2()
         {
@@ -41,17 +42,8 @@ namespace FrostyModManager.Windows
             // the Launching window shows its progress on this window's taskbar button
             TaskbarItemInfo = new System.Windows.Shell.TaskbarItemInfo();
 
-            // [DAI fix] Load Profile View option: Simple brings back the old icon grid
-            if (!Frosty.Core.Windows.ModManagerOptionsData.IsDetailedProfileView())
-            {
-                simpleView = true;
-                Height = 250;
-                ConfigurationListView.ItemsPanel = (ItemsPanelTemplate)FindResource("IconPanel");
-                ConfigurationListView.ItemTemplate = (DataTemplate)FindResource("IconTemplate");
-                ConfigurationListView.ItemContainerStyle = (Style)FindResource("IconItemStyle");
-            }
-
-            RestoreSize();
+            rowPanel = ConfigurationListView.ItemsPanel;
+            ApplyView(!Frosty.Core.Windows.ModManagerOptionsData.IsDetailedProfileView());
 
             // no maximize button; a title bar double-click would maximize past the screen edges
             StateChanged += (s, e) =>
@@ -59,6 +51,47 @@ namespace FrostyModManager.Windows
                 if (WindowState == WindowState.Maximized)
                     WindowState = WindowState.Normal;
             };
+        }
+
+        // [DAI fix] Load Profile View option: Simple brings back the old icon grid
+        private void ApplyView(bool simple)
+        {
+            simpleView = simple;
+            ConfigurationListView.ItemsPanel = simple ? (ItemsPanelTemplate)FindResource("IconPanel") : rowPanel;
+            ConfigurationListView.ItemTemplate = (DataTemplate)FindResource(simple ? "IconTemplate" : "RowTemplate");
+            ConfigurationListView.ItemContainerStyle = (Style)FindResource(simple ? "IconItemStyle" : "RowItemStyle");
+            rowPatchComboBox = null;
+
+            // each view has its own size
+            Width = MinWidth;
+            Height = simple ? 250 : 400;
+            RestoreSize();
+        }
+
+        // [DAI fix] View dropdown: the same setting as Load Profile View in Options
+        private void ViewComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            bool simple = ViewComboBox.SelectedIndex == 1;
+            if (simple == simpleView)
+                return;
+
+            SaveSize();
+            ApplyView(simple);
+            UpdateGameInfo();
+
+            Config.Add("ProfileView", simple ? "Simple" : "Detailed");
+            Config.Save();
+        }
+
+        // icons alone don't say which game it is, so the simple view names it at the top as before
+        private void UpdateGameInfo()
+        {
+            FrostyConfiguration configuration = simpleView ? ConfigurationListView.SelectedItem as FrostyConfiguration : null;
+            ProfileNameTextBlock.Text = configuration?.GameName;
+            ProfilePathTextBlock.Text = configuration?.Location;
+            GameInfoStackPanel.Visibility = (configuration != null) ? Visibility.Visible : Visibility.Collapsed;
+            SelectGameTextBlock.Visibility = (configuration != null) ? Visibility.Collapsed : Visibility.Visible;
+            FillPatchComboBox(SimplePatchComboBox, configuration);
         }
 
         // [DAI fix] the window is resizable and keeps its size between sessions (one size per view), like the Options window
@@ -379,6 +412,7 @@ namespace FrostyModManager.Windows
             LaunchGameButton.IsEnabled = false;
             OpenFolderButton.IsEnabled = false;
             SortComboBox.SelectedIndex = Math.Max(0, Array.IndexOf(profileSorts, Config.Get("ProfileSort", "AToZ")));
+            ViewComboBox.SelectedIndex = simpleView ? 1 : 0;
 
             RefreshConfigurationList();
 
@@ -445,16 +479,7 @@ namespace FrostyModManager.Windows
             LaunchConfigurationButton.IsEnabled = selected;
             LaunchGameButton.IsEnabled = selected;
             OpenFolderButton.IsEnabled = selected;
-
-            // icons alone don't say which game it is, so the simple view names it at the top as before
-            if (simpleView)
-            {
-                ProfileNameTextBlock.Text = configuration?.GameName;
-                ProfilePathTextBlock.Text = configuration?.Location;
-                GameInfoStackPanel.Visibility = selected ? Visibility.Visible : Visibility.Collapsed;
-                SelectGameTextBlock.Visibility = selected ? Visibility.Collapsed : Visibility.Visible;
-                FillPatchComboBox(SimplePatchComboBox, configuration);
-            }
+            UpdateGameInfo();
         }
 
         // [DAI fix] the sort choice is remembered for next time

@@ -111,7 +111,7 @@
             <RowDefinition Height="2"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="2"/>
-            <RowDefinition Height="22"/>
+            <RowDefinition Height="26"/>
             <RowDefinition Height="2"/>
             <RowDefinition Height="38"/>
         </Grid.RowDefinitions>
@@ -120,16 +120,19 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <TextBlock x:Name="SelectGameTextBlock" Text="Select Game" Margin="10,0,0,0" Foreground="{DynamicResource HeaderFontBrush}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
             <StackPanel x:Name="GameInfoStackPanel" Margin="10,0,8,0" VerticalAlignment="Center" Visibility="Collapsed">
                 <TextBlock x:Name="ProfileNameTextBlock" Foreground="{DynamicResource HeaderFontBrush}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                 <TextBlock x:Name="ProfilePathTextBlock" Foreground="{DynamicResource SecondaryFontBrush}" FontSize="10" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
-            <!-- [DAI fix] Simple view: shown while Dragon Age Inquisition is the clicked game -->
-            <ComboBox x:Name="SimplePatchComboBox" Grid.Column="1" Width="190" Height="24" Margin="0,8,12,8" Padding="4,2,4,2" Visibility="Collapsed" ToolTip="Patch version reported to the game, for saves made with DAI Mod Manager. The same setting as in Options > Dragon Age Inquisition." SelectionChanged="PatchComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel"/>
-            <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="0,8,8,8">
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,8,8,8">
+                <!-- [DAI fix] the Load Profile View option, switched without reopening the window -->
+                <TextBlock Text="View:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                <ComboBox x:Name="ViewComboBox" Width="85" Height="24" Margin="6,0,12,0" Padding="4,2,4,2" SelectionChanged="ViewComboBox_SelectionChanged">
+                    <ComboBoxItem Content="Detailed"/>
+                    <ComboBoxItem Content="Simple"/>
+                </ComboBox>
                 <TextBlock Text="Sort:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
                 <ComboBox x:Name="SortComboBox" Width="110" Height="24" Margin="6,0,0,0" Padding="4,2,4,2" SelectionChanged="SortComboBox_SelectionChanged">
                     <ComboBoxItem Content="A-Z"/>
@@ -149,6 +152,11 @@
         <Grid Grid.Row="4" Background="{DynamicResource SurfaceAltBrush}" >
             <StackPanel HorizontalAlignment="Left" Orientation="Horizontal">
                 <CheckBox x:Name="RememberProfileCheckBox" VerticalAlignment="Center" IsChecked="False" Content="Remember Profile" ToolTip="Automatically load profile when starting the Mod Manager." Padding="4, 0, 0, 1" Margin="8,0,0,0" Foreground="{DynamicResource SecondaryFontBrush}"/>
+            </StackPanel>
+            <!-- [DAI fix] Simple view: shown while Dragon Age Inquisition is the clicked game -->
+            <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+                <TextBlock Text="Save patch:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}" Visibility="{Binding Visibility, ElementName=SimplePatchComboBox}"/>
+                <ComboBox x:Name="SimplePatchComboBox" Width="190" Height="22" Margin="6,0,8,0" Padding="4,1,4,1" VerticalAlignment="Center" Visibility="Collapsed" ToolTip="Patch version reported to the game, for saves made with DAI Mod Manager. The same setting as in Options > Dragon Age Inquisition." SelectionChanged="PatchComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel"/>
             </StackPanel>
         </Grid>
         <Border Grid.Row="5" Background="{DynamicResource SurfaceAltBrush}"/>

@@ -453,7 +453,7 @@ namespace Frosty.Core.Windows
         // [DAI fix] Simple brings back the icon grid the Load Profile window had before
         [Category("Interface")]
         [DisplayName("Load Profile View")]
-        [Description("How the Load Profile window shows your games.\r\n\r\nDetailed (the default) lists one game per row with its icon, name, platform and folder. Simple shows only the game icons, like earlier versions, with the selected game's name at the top. Takes effect the next time the Load Profile window opens (File > Select Game).")]
+        [Description("How the Load Profile window shows your games.\r\n\r\nDetailed (the default) lists one game per row with its icon, name, platform and folder. Simple shows only the game icons, like earlier versions, with the selected game's name at the top. Takes effect the next time the Load Profile window opens (File > Select Game). That window's View dropdown changes it too.")]
         [EbxFieldMeta(EbxFieldType.Struct)]
         [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
         public CustomComboData<string, string> ProfileView { get; set; }
