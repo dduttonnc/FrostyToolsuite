@@ -117,7 +117,9 @@
     <Compile Include="IO\EbxWriter.cs" />
     <Compile Include="IO\EbxYamlWriter.cs" />
     <Compile Include="IO\EbxXmlWriter.cs" />
+    <Compile Include="IO\FileWindowStream.cs" />
     <Compile Include="IO\LegacyBinarySbReader.cs" />
+    <Compile Include="IO\LegacyDeltaSbReader.cs" />
     <Compile Include="IO\NativeReader.cs" />
     <Compile Include="DataVersions.cs" />
     <Compile Include="DiagnosticLog.cs" />

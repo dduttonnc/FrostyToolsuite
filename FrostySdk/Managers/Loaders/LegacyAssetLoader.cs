@@ -293,14 +293,13 @@ namespace FrostySdk.Managers
                         sb.Bundles.Add(bundle);
                     sb.Work = new Task<BinaryBundleWork>[sb.Bundles.Count];
 
-                    // what a bundle holds in memory while it waits its turn: its own bytes plus its base bundle's
+                    // what a bundle holds in memory while it waits its turn: a patched bundle's own bytes
                     sb.Sizes = new long[sb.Bundles.Count];
                     for (int i = 0; i < sb.Sizes.Length; i++)
                     {
                         DbObject bundle = sb.Bundles[i];
-                        sb.Sizes[i] = bundle.GetValue<long>("size");
-                        if (bundle.GetValue<bool>("delta") && sb.BaseBundles.TryGetValue(bundle.GetValue<string>("id").ToLower(), out BaseBundleInfo bi))
-                            sb.Sizes[i] += bi.Size;
+                        if (bundle.GetValue<bool>("delta"))
+                            sb.Sizes[i] = bundle.GetValue<long>("size");
                     }
 
                     string superBundleName = superBundleNames[sbIndex];
@@ -372,8 +371,9 @@ namespace FrostySdk.Managers
                 {
                     return WorkerPool.Run(() =>
                     {
-                        Stream stream = new MemoryStream(ReadBundleBytes(path, offset, size));
+                        // [DAI fix] only the entry lists and block sizes are read, the data in between is stepped over
                         long start = LoadTimings.Now;
+                        Stream stream = new FileWindowStream(path, offset, size);
                         using (BinarySbReader reader = new LegacyBinarySbReader(stream, offset, parent.m_fileSystem.CreateDeobfuscator()))
                         {
                             BinaryBundleWork work = new BinaryBundleWork { Sb = reader.ReadDbObject() };
@@ -387,23 +387,30 @@ namespace FrostySdk.Managers
 
                 return WorkerPool.Run(() =>
                 {
-                    Stream stream = new MemoryStream(ReadBundleBytes(path, offset, size));
-
-                    // the base bundle is read once and used twice (it was read from disk twice)
-                    byte[] baseBytes = (bi != null) ? ReadBundleBytes(basePath, bi.Offset, bi.Size) : null;
-                    Stream baseStream = (bi != null) ? new MemoryStream(baseBytes, false) : null;
-                    Stream baseSbStream = (bi != null) ? new MemoryStream(baseBytes, false) : null;
-
+                    byte[] patchBytes = ReadBundleBytes(path, offset, size);
                     long parseStart = LoadTimings.Now;
-                    DbObject sb;
-                    using (BinarySbReader reader = new LegacyBinarySbReader(baseStream, stream, parent.m_fileSystem.CreateDeobfuscator()))
-                        sb = reader.ReadDbObject();
 
                     DbObject baseSb = null;
                     if (bi != null)
                     {
-                        using (BinarySbReader reader = new LegacyBinarySbReader(baseSbStream, bi.Offset, parent.m_fileSystem.CreateDeobfuscator()))
+                        using (BinarySbReader reader = new LegacyBinarySbReader(new FileWindowStream(basePath, bi.Offset, bi.Size), bi.Offset, parent.m_fileSystem.CreateDeobfuscator()))
                             baseSb = reader.ReadDbObject();
+                    }
+
+                    // [DAI fix] the base bundle used to be read and unpacked whole, now only what the patch changed is
+                    DbObject sb;
+                    using (Stream baseStream = (bi != null) ? new FileWindowStream(basePath, bi.Offset, bi.Size) : null)
+                    using (Stream stream = new MemoryStream(patchBytes, false))
+                    {
+                        sb = LegacyDeltaSbReader.Read(baseStream, stream, baseSb);
+                        if (sb == null)
+                        {
+                            stream.Position = 0;
+                            if (baseStream != null)
+                                baseStream.Position = 0;
+                            using (BinarySbReader reader = new LegacyBinarySbReader(baseStream, stream, parent.m_fileSystem.CreateDeobfuscator()))
+                                sb = reader.ReadDbObject();
+                        }
                     }
                     LoadTimings.Add(LoadTimings.Step.WorkParse, parseStart);
 
