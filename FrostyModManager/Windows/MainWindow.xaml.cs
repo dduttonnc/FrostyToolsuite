@@ -645,7 +645,8 @@ namespace FrostyModManager
         {
             var activeMods = new List<ActiveMod>();
 
-            string selectedPackName = Config.Get<string>("SelectedPack", "", ConfigScope.Game);
+            // [DAI fix] the folder name, not the pack name: spaces are left out of it
+            string selectedPackName = Config.Get<string>("SelectedPack", "", ConfigScope.Game).CleanPackName();
             string modPath = $"{fs.BasePath}ModData\\{selectedPackName}\\Data\\DAVExtender";
 
             if (Directory.Exists(modPath))
@@ -725,9 +726,23 @@ namespace FrostyModManager
                 Config.Remove(selectedPack.Name, ConfigScope.Pack);
                 packs.Remove(selectedPack);
 
-                DirectoryInfo di = new DirectoryInfo(fs.BasePath + "ModData\\" + selectedPack.Name);
-                if (di.Exists)
-                    di.Delete(true);
+                // [DAI fix] the pack's own ModData folder (spaces left out), kept while another pack still uses it
+                string folderName = selectedPack.Name.CleanPackName();
+                DirectoryInfo di = new DirectoryInfo(fs.BasePath + "ModData\\" + folderName);
+                if (di.Exists && !packs.Any(p => string.Equals(p.Name.CleanPackName(), folderName, StringComparison.OrdinalIgnoreCase)))
+                {
+                    try
+                    {
+                        if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace))
+                            FrostyModExecutor.SaveAddOnFiles(fs.BasePath, di.FullName);
+                        di.Delete(true);
+                    }
+                    catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                    {
+                        App.Logger.LogWarning("ModData for this pack could not be deleted ({0})", ex.Message);
+                        FrostyMessageBox.Show($"The pack was deleted, but its ModData folder could not be removed. Close the game if it's running, then delete it in Tools > Manage ModData.\r\n\r\n{ex.Message}", "Frosty Mod Manager");
+                    }
+                }
 
 
                 packsComboBox.Items.Refresh();
@@ -738,13 +753,15 @@ namespace FrostyModManager
         private void packRename_Click(object sender, RoutedEventArgs e)
         {
 
-            var win = new Windows.AddProfileWindow("Rename Pack", "Rename", packs);
+            var win = new Windows.AddProfileWindow("Rename Pack", "Rename", packs, selectedPack.Name);
             win.ShowDialog();
 
             if (win.DialogResult == true)
             {
                 string newPackName = win.ProfileName;
                 var oldPack = selectedPack;
+                if (newPackName == oldPack.Name)
+                    return;
 
                 Config.Rename(oldPack.Name, newPackName, ConfigScope.Pack);
 
@@ -773,7 +790,7 @@ namespace FrostyModManager
                 string newPackName = win.ProfileName;
                 var oldPack = selectedPack;
 
-                Config.Add(newPackName, ConfigScope.Pack);
+                Config.Add(newPackName, "", ConfigScope.Pack);
 
                 FrostyPack newPack = new FrostyPack(newPackName);
                 foreach (FrostyAppliedMod mod in oldPack.AppliedMods)
@@ -1002,6 +1019,16 @@ namespace FrostyModManager
 
         private void FrostyWindow_Closing(object sender, CancelEventArgs e)
             => Config.Save();
+
+        // [DAI fix] an imported pack never takes over an existing pack's name and mod list
+        private string UniquePackName(string packName)
+        {
+            string name = string.IsNullOrWhiteSpace(packName) ? "Imported Pack" : packName.Trim();
+            string unique = name;
+            for (int i = 2; packs.Any(p => string.Equals(p.Name, unique, StringComparison.OrdinalIgnoreCase)); i++)
+                unique = $"{name} ({i})";
+            return unique;
+        }
 
         private bool AddPack(string packName)
         {
@@ -2913,7 +2940,7 @@ namespace FrostyModManager
 
             if (packManifest != null)
             {
-                if (AddPack(packManifest.name))
+                if (AddPack(UniquePackName(packManifest.name)))
                 {
                     foreach (string modName in packManifest.mods)
                     {
@@ -2975,7 +3002,7 @@ namespace FrostyModManager
 
         private void dexMods_Click(object sender, RoutedEventArgs e)
         {
-            string selectedPackName = Config.Get<string>("SelectedPack", "", ConfigScope.Game);
+            string selectedPackName = Config.Get<string>("SelectedPack", "", ConfigScope.Game).CleanPackName();
             string modsPath = $"{fs.BasePath}ModData\\{selectedPackName}\\Data\\DAVExtender";
 
             try

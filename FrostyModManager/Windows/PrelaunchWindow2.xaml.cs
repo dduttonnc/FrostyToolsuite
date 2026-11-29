@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Threading.Tasks;
@@ -11,6 +12,8 @@ using Microsoft.Win32;
 using Frosty.Controls;
 using Frosty.Core;
 using System.Linq;
+using System.Text.RegularExpressions;
+using Newtonsoft.Json.Linq;
 
 namespace FrostyModManager.Windows
 {
@@ -245,13 +248,18 @@ namespace FrostyModManager.Windows
 
         private void IterateSubKeys(RegistryKey subKey, ref int totalCount)
         {
+            // [DAI fix] one unreadable key or folder no longer stops the whole scan
             foreach (string subKeyName in subKey.GetSubKeyNames())
             {
                 try
                 {
-                    IterateSubKeys(subKey.OpenSubKey(subKeyName), ref totalCount);
+                    using (RegistryKey child = subKey.OpenSubKey(subKeyName))
+                    {
+                        if (child != null)
+                            IterateSubKeys(child, ref totalCount);
+                    }
                 }
-                catch (System.Security.SecurityException)
+                catch (Exception)
                 {
                     // do nothing
                 }
@@ -264,33 +272,122 @@ namespace FrostyModManager.Windows
                     string installDir = subKey.GetValue("Install Dir") as string;
                     if (string.IsNullOrEmpty(installDir))
                         continue;
-                    if (!Directory.Exists(installDir))
+
+                    totalCount += AddGamesInFolder(installDir);
+                }
+            }
+        }
+
+        private int AddGamesInFolder(string folder)
+        {
+            int count = 0;
+            try
+            {
+                if (!Directory.Exists(folder))
+                    return 0;
+
+                foreach (string filename in Directory.EnumerateFiles(folder, "*.exe"))
+                {
+                    FileInfo fi = new FileInfo(filename);
+                    string profileName = Path.GetFileNameWithoutExtension(fi.Name);
+                    if (!ProfilesLibrary.HasProfile(profileName))
                         continue;
 
-                    foreach (string filename in Directory.EnumerateFiles(installDir, "*.exe"))
+                    bool added = Application.Current.Dispatcher.Invoke(() =>
                     {
-                        FileInfo fi = new FileInfo(filename);
-                        string nameWithoutExt = fi.Name.Replace(fi.Extension, "");
+                        if (configurations.Any(c => c.ProfileName == profileName))
+                            return false;
 
-                        if (ProfilesLibrary.HasProfile(nameWithoutExt))
+                        Config.AddGame(profileName, fi.DirectoryName);
+                        configurations.Add(new FrostyConfiguration(profileName));
+                        return true;
+                    });
+                    if (added)
+                        count++;
+                }
+            }
+            catch (Exception e)
+            {
+                App.Logger?.Log("Scan: couldn't look in {0} ({1})", folder, e.Message);
+            }
+            return count;
+        }
+
+        // [DAI fix] Steam and Epic copies are found too, since most of them never write the "Install Dir" value the registry scan looks for
+        private static List<string> GetLauncherGameFolders()
+        {
+            List<string> folders = new List<string>();
+
+            foreach (string library in GetSteamLibraries())
+            {
+                try
+                {
+                    string common = Path.Combine(library, "steamapps", "common");
+                    if (Directory.Exists(common))
+                        folders.AddRange(Directory.EnumerateDirectories(common));
+                }
+                catch (Exception e)
+                {
+                    App.Logger?.Log("Scan: couldn't read the Steam library {0} ({1})", library, e.Message);
+                }
+            }
+
+            try
+            {
+                string manifests = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Epic", "EpicGamesLauncher", "Data", "Manifests");
+                if (Directory.Exists(manifests))
+                {
+                    foreach (string item in Directory.EnumerateFiles(manifests, "*.item"))
+                    {
+                        try
                         {
-                            Application.Current.Dispatcher.Invoke(() =>
-                            {
-                                foreach (FrostyConfiguration configuration in configurations)
-                                {
-                                    if (configuration.ProfileName == fi.Name.Remove(fi.Name.Length - 4))
-                                        return;
-                                }
-
-                                Config.AddGame(fi.Name.Remove(fi.Name.Length - 4), fi.DirectoryName);
-                                configurations.Add(new FrostyConfiguration(fi.Name.Remove(fi.Name.Length - 4)));
-                            });
-
-                            totalCount++;
+                            string location = JObject.Parse(File.ReadAllText(item))["InstallLocation"]?.ToString();
+                            if (!string.IsNullOrEmpty(location))
+                                folders.Add(location);
+                        }
+                        catch (Exception e)
+                        {
+                            App.Logger?.Log("Scan: couldn't read the Epic manifest {0} ({1})", Path.GetFileName(item), e.Message);
                         }
                     }
                 }
             }
+            catch (Exception e)
+            {
+                App.Logger?.Log("Scan: couldn't read the Epic manifests ({0})", e.Message);
+            }
+
+            return folders;
+        }
+
+        private static List<string> GetSteamLibraries()
+        {
+            List<string> libraries = new List<string>();
+            try
+            {
+                string steamPath = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string;
+                if (string.IsNullOrEmpty(steamPath))
+                    steamPath = Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath", null) as string;
+                if (string.IsNullOrEmpty(steamPath))
+                    return libraries;
+
+                steamPath = steamPath.Replace('/', '\\');
+                libraries.Add(steamPath);
+
+                // newer files list each library as "path", older ones as "1", "2"...
+                string libraryFile = Path.Combine(steamPath, "steamapps", "libraryfolders.vdf");
+                if (File.Exists(libraryFile))
+                {
+                    foreach (Match match in Regex.Matches(File.ReadAllText(libraryFile), "\"(?:path|\\d+)\"\\s+\"([A-Za-z]:\\\\[^\"]*)\""))
+                        libraries.Add(match.Groups[1].Value.Replace("\\\\", "\\"));
+                }
+            }
+            catch (Exception e)
+            {
+                App.Logger?.Log("Scan: couldn't read the Steam library list ({0})", e.Message);
+            }
+
+            return libraries.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         }
 
         private void RemoveConfigurationButton_OnClick(object sender, RoutedEventArgs e)
@@ -413,17 +510,34 @@ namespace FrostyModManager.Windows
         {
             ScanButton.IsEnabled = false;
 
-            await Task.Run((() =>
+            try
             {
-                using (RegistryKey lmKey = Registry.LocalMachine.OpenSubKey("SOFTWARE\\WOW6432Node"))
+                await Task.Run((() =>
                 {
                     int totalCount = 0;
+                    try
+                    {
+                        using (RegistryKey lmKey = Registry.LocalMachine.OpenSubKey("SOFTWARE\\WOW6432Node"))
+                        {
+                            if (lmKey != null)
+                                IterateSubKeys(lmKey, ref totalCount);
+                        }
+                    }
+                    catch (Exception e)
+                    {
+                        App.Logger?.Log("Scan: couldn't read the registry ({0})", e.Message);
+                    }
 
-                    IterateSubKeys(lmKey, ref totalCount);
-                }
-            }));
+                    foreach (string folder in GetLauncherGameFolders())
+                        totalCount += AddGamesInFolder(folder);
 
-            ScanButton.IsEnabled = true;
+                    App.Logger?.Log("Scan: {0} new game(s) added", totalCount);
+                }));
+            }
+            finally
+            {
+                ScanButton.IsEnabled = true;
+            }
         }
 
         private void CancelButton_OnClick(object sender, RoutedEventArgs e)

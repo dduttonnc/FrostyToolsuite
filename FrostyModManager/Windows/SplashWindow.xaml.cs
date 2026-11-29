@@ -174,7 +174,7 @@ namespace FrostyModManager.Windows
                     KeyPromptWindow keyPromptWin = new KeyPromptWindow();
                     if (keyPromptWin.ShowDialog() == false)
                     {
-                        FrostyMessageBox.Show("Encryption key not entered. Unable to load profile.", "Frosty Editor");
+                        FrostyMessageBox.Show("Encryption key not entered. Unable to load profile.", "Frosty Mod Manager");
                         Close();
                         return;
                     }
@@ -200,7 +200,7 @@ namespace FrostyModManager.Windows
                 catch
                 {
                     File.Delete(ProfilesLibrary.CacheName + ".key");
-                    FrostyMessageBox.Show("Encryption key is invalid. Unable to load profile.", "Frosty Editor");
+                    FrostyMessageBox.Show("Encryption key is invalid. Unable to load profile.", "Frosty Mod Manager");
                     Close();
                     return;
                 }
@@ -221,7 +221,7 @@ namespace FrostyModManager.Windows
                     catch
                     {
                         File.Delete(ProfilesLibrary.CacheName + ".key");
-                        FrostyMessageBox.Show("Encryption key is invalid. Unable to load profile.", "Frosty Editor");
+                        FrostyMessageBox.Show("Encryption key is invalid. Unable to load profile.", "Frosty Mod Manager");
                         Close();
                         return;
                     }
