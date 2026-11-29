@@ -1,180 +1,185 @@
 # Frosty Toolsuite patch notes
 
-These notes cover three Frosty programs, each with its own version numbers. Newest first:
+Notes for three Frosty programs, each with its own version numbers, newest first:
 
 1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
 2. [J-Lyt's Frosty](#2-j-lyts-frosty): v1.0.7 builds
 3. [Original Frosty Toolsuite](#3-original-frosty-toolsuite): v1.0.0 to v1.0.6.4
 
-Frosty by dduttonnc is built on J-Lyt's Frosty, which is built on the original Frosty Toolsuite. Detailed notes for section 1 are in [docs/CHANGELOG.md](docs/CHANGELOG.md), and a quick summary is in [QUICK_NOTES.md](QUICK_NOTES.md).
+Frosty by dduttonnc is built on J-Lyt's Frosty, which is built on the original Frosty Toolsuite. The short version is in [QUICK_NOTES.md](QUICK_NOTES.md), and the full detail behind each change is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
 # 1. Frosty by dduttonnc
 
-One Frosty Mod Manager for Dragon Age: Inquisition, Dragon Age: The Veilguard and Mass Effect: Andromeda. https://github.com/dduttonnc/FrostyToolsuite
+One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilguard (DAV) and Mass Effect: Andromeda (MEA), also tested with Dead Space (2023) and Star Wars Battlefront II (SWBF2). https://github.com/dduttonnc/FrostyToolsuite
 
 Not released yet
 --------
+Dead Space and DAV: ModData is rebuilt once on the next launch, nothing to delete.
+
 Improvements:
-- Dead Space (2023): ModData is no longer rebuilt on every launch, and is rebuilt from scratch after a game update
-- Dead Space (2023): screenshots, presets and other files add-ons save in ModData are moved to the game folder, so deleting ModData no longer loses them (delete them in the game folder). Can be turned off in Options, Dead Space. Tested with Steam only, EA app untested
-- Dead Space (2023): add-ons installed in the game folder (ReShade, OptiScaler, ASI loader, etc.) now work when launching from Frosty, and survive ModData being deleted. Can be turned off in Options, Dead Space. Tested with Steam only, EA app untested
-- Dead Space (2023): the Mod Manager no longer shows the "hasn't been tested with this version of Frosty" message when you pick the Dead Space profile, and Dead Space is listed with the tested games
-- All games: selecting a mod in the Applied Mods tab shows its description in a panel under the list (title, author, version and the full description text, with any warnings), so it no longer has to be found in the Available Mods list first. Drag the panel's top edge to make it taller or shorter. Its Full Details button opens the Description tab for that mod, with its screenshots and affected files. Selecting a separator or a missing mod hides the panel
-- All games: resting the mouse on a mod in the Available Mods or Applied Mods list shows a tooltip with its title and the first few lines of its description. New 'Mod Description Tooltips' option (Options, Mod Manager Options, Interface), on by default, turns them off; the change shows as soon as the options are saved
-- All games: the Options window can be resized by dragging its edges (Mod Manager and Editor), and it opens at the size it was last left at. The description panel at the bottom can be made taller or shorter by dragging its top edge, and it keeps its height too
-- All games: the Discord links are back in the About window and on the Editor's start page: 'This version (1.7+)' leads to this version's own Discord server (https://discord.gg/Fwxf3sxRu5) and 'Original Frosty Toolsuite' to the Frosty team's server, for the original Frosty (1.0.6.3). The Veilguard modding server's link, hidden since 1.7.5, is no longer shown
-- All games: Diagnostic Logging checks more while it's on. Before each launch it opens ModData's links to make sure they work, reads back the layout.toc and initfs_win32 files Frosty rewrote and compares them with the game's own, and lists the antivirus and the Windows settings that can affect the game (Exploit protection, Controlled folder access, compatibility mode). When the game closes with an error, the log lists the DLLs that were loaded in the game, the module that crashed (from the Windows event log or Windows error reports) and any crash dump files. Nothing changes while Diagnostic Logging is off
-- Star Wars Battlefront II: the DifficultyWeaponTableData plugin is built with the Mod Manager and the Editor again. It was left out when the Veilguard code was merged in 1.7, and the DifficultyWeaponTableDataPlugin.dll from Frosty 1.0.6.3 can't be loaded by this version (it shows as Failed in the log), so mods that change these weapon tables could not be applied. A DifficultyWeaponTableDataPlugin.dll copied over from 1.0.6.3 should be replaced with the new one. Limited testing, with an EA app copy only. Untested with Steam and Epic: no copy was available to test with
-- All games: plugins made for Frosty 1.0.6.x load again. Parts of Frosty's code have moved since 1.0.6.3, so those DLLs failed with "Method not found" and showed as Failed in the log. Frosty now adapts such a plugin in memory while loading it (the DLL file is not changed), and the log names each adapted plugin and what was changed. Done for Star Wars Battlefront II, where many mods need Mophead's Swbf2 Gameplay Merger (Swbf2MergerPlugin.dll): copy it from the old Frosty's Plugins folder into this one's. With five mods the Gameplay Merger merged 694 resources without an error and the mods worked in game. A plugin that relies on something else that changed can still fail. Limited testing, with an EA app copy only. Untested with Steam and Epic: no copy was available to test with
-- Star Wars Battlefront II: applying mods is much faster when a mod changes large bundles, as menu and frontend mods do. For every file of every changed bundle, Frosty looked up the same catalog file on disk again and made a new copy of that catalog's whole file list, and while writing the manifest it searched the full file list once for each of the game's 4,777 bundles. Each of these is now looked up once. A small menu mod that changes 41 bundles went from about 50 seconds in 'Applying Mods' and 6 to 10 seconds in 'Writing Manifest' to 2 seconds and under 1 second (a bigger one that changes 333 bundles took 91 seconds before). The files Frosty writes are the same as before. Battlefield V and Star Wars: Squadrons use the same code and get the same speedup (untested with those two games)
-- All games: Diagnostic Logging shows where the 'Applying Handlers' step spends its time. For each plugin handler that merged mod data (for example Mophead's Swbf2 Gameplay Merger for Star Wars Battlefront II), the log lists how many resources it changed, how long that took, how much of that was Frosty getting the game's data, reading ebx, writing ebx and compressing, and which resource was the slowest. 'Writing Manifest' gets its own 'took' line in the log like the other steps. Apart from that line, nothing changes while Diagnostic Logging is off
-- Star Wars Battlefront II, Dragon Age: Inquisition, Mass Effect: Andromeda and other games whose ebx files go through the same writer: the 'Applying Handlers' step is much faster when a plugin handler merges large files, as Mophead's Swbf2 Gameplay Merger does. For every object, pointer and string it wrote, Frosty's ebx writer searched its lists from the start again, so a file that is ten times larger took a hundred times longer. With five Battlefront II mods the step took over a minute, and writing one level's network registry was 62 seconds of that. In a test outside the game a registry of that size is now written in 0.1 seconds instead of 64. The written files are byte for byte the same as before: checked with 2,300 ebx files from Battlefront II mods, 451 from Dragon Age: Inquisition mods and 8 from Mass Effect: Andromeda mods. Saving in the Editor uses the same writer and gets the same speedup. In the Mod Manager, 'Applying Handlers' went from 64 seconds to 1.5 seconds with those five mods, and the slowest registry from 62.7 seconds to 0.8
-- Star Wars Battlefront II: the Mod Manager no longer asks 'Untested Profile' when the game is picked. The Editor still asks, as editing Battlefront II is untested with this version
-- All games: building a game's cache shows the taller loading window, with the list of what is being loaded at once and a progress bar, for every game (when Progress View is Detailed). Before, only Dragon Age: Inquisition, Veilguard and Dead Space had it: Star Wars Battlefront II showed a single line ('Loading data from manifest') with no progress, and Mass Effect: Andromeda one superbundle at a time. The list, and reading ahead on several CPU cores, is now one shared piece of code that every game's loading goes through, instead of a separate copy per game. Battlefront II and Andromeda now read their bundles ahead on the CPU Threads set in Options, at the CPU Priority set there, like the other three games. Games that load the same way get this too (Battlefield V and Star Wars: Squadrons like Battlefront II; Battlefield 1, Star Wars Battlefront (2015), Mirror's Edge Catalyst, Need for Speed Payback, FIFA 17, FIFA 18 and Madden 19 like Andromeda; untested with those games). Any other game shows one line with the superbundle and bundle being added. While the cache file is written the window says 'Saving cache' instead of the last thing that was loaded. The cache files are the same as before, so nothing is rebuilt after updating: for Battlefront II the cache made by the new loading is byte for byte the same as the one made before (the whole game, 4,777 bundles), and the same holds for Andromeda with 36 of its superbundles. Loading is only a little faster for these two games, since most of the time goes into adding what was read to Frosty's lists, which stays on one thread
-- All games: the Mod Manager's Load Profile window lists each game with its name, platform and folder next to its icon, with a sort choice (A-Z, Z-A, order added). The window can be resized and remembers its size and sort. For the old icons-only look, set the new 'Load Profile View' option (Options, Mod Manager Options, Interface) to Simple
+- Dead Space: ModData is no longer rebuilt on every launch. After a game update it's rebuilt from scratch
+- Dead Space: screenshots, presets and other files add-ons save are moved to the game folder, so deleting ModData no longer loses them (delete them there). Can be turned off in Options > Dead Space (tested on Steam, EA app untested)
+- Dead Space: add-ons in the game folder (ReShade, OptiScaler, ASI loader) now work when launching from Frosty and survive deleting ModData. Can be turned off in Options > Dead Space (tested on Steam, EA app untested)
+- Dead Space: no more "hasn't been tested" message when picking it in the Mod Manager, and it's listed with the tested games
+- Selecting a mod in the Applied Mods tab shows its description in a resizable panel under the list, with a Full Details button for the Description tab
+- Hovering a mod in the Available Mods or Applied Mods list shows a tooltip with the start of its description. New 'Mod Description Tooltips' option (Options > Interface), on by default
+- The Options window can be resized in the Mod Manager and Editor and opens at its last size. Its description panel can be resized too and keeps its height
+- Discord links are back in the About window and the Editor's start page, for this version (1.7+) and for the original Frosty. The Veilguard modding server link stays hidden
+- Diagnostic Logging now also checks ModData's links, the files Frosty rewrote and antivirus/Windows settings before launch, and logs the crashing module, loaded DLLs and crash dumps after a crash
+- SWBF2: the DifficultyWeaponTableData plugin is back, so weapon table mods apply again. Replace an old DifficultyWeaponTableDataPlugin.dll from 1.0.6.3 with the new one (limited testing, EA app only, Steam/Epic untested)
+- Plugins made for Frosty 1.0.6.x load again (some may still fail). For SWBF2, copy Mophead's Swbf2 Gameplay Merger (Swbf2MergerPlugin.dll) from the old Frosty's Plugins folder (limited testing, EA app only, Steam/Epic untested)
+- SWBF2: applying mods that change large bundles (menu and frontend mods) is much faster (about 2 s instead of 50 s). Battlefield V and Star Wars: Squadrons get it too (untested)
+- Diagnostic Logging breaks down the 'Applying Handlers' step per plugin handler (time taken and slowest resource). The log also times 'Writing Manifest' now, even with Diagnostic Logging off
+- DAI, MEA and SWBF2 (and other games with the same ebx writer): 'Applying Handlers' is much faster with big plugin merges (64 s down to about 1.5 s), and so is saving in the Editor
+- SWBF2: the Mod Manager no longer asks 'Untested Profile' when the game is picked. The Editor still does (editing SWBF2 is untested)
+- Every game now gets the cache window's loading list and progress bar (Detailed view), including SWBF2 and MEA. Other games that load the same way are untested. It says 'Saving cache' while writing
+- SWBF2 and MEA: the cache build now uses the CPU Threads and CPU Priority options (only a little faster). Cache files are unchanged, so nothing is rebuilt
+- The Load Profile window lists games by name, platform and folder, sortable and resizable. For the old icons-only look, set the new 'Load Profile View' option (Options > Interface) to Simple
 
 Bug Fixes:
-- All games: ModData left half-made (Frosty closed or crashed at the admin prompt) gets its missing links to the game back on the next launch, instead of the game starting without its data. ModData an older version already left that way, or whose links broke because the game folder was moved, is rebuilt once
-- All games: saying No to the second admin prompt while mods are applied now asks again, like the first one, instead of leaving ModData without some of the game's files
-- All games: a mod with a damaged icon or screenshot loads without that picture, instead of missing from the list. Installing one no longer closes the Mod Manager
-- All games: Scan in the Load Profile window also finds games in Steam libraries and the Epic Games launcher (Epic untested). A folder or registry key it can't read no longer stops the scan or leaves the button greyed out
-- All games: for a pack with spaces in its name, the Veilguard Dex tab, Open Mods Folder and Delete Pack now use the same ModData folder as the launch. Deleting such a pack no longer leaves its ModData behind
-- All games: a pack with a blank name (from an imported pack or an old settings file) no longer closes the Mod Manager at launch, and deleting it no longer deletes every pack's ModData
-- All games: a pack whose name has / or \ in it gets a ModData folder without them, so it's built again once. The old folder can be deleted in Tools > Manage ModData
-- All games: adding a pack named 'Default ' (with a space at the end) no longer makes a second Default pack, renaming a pack to a name that's taken no longer closes the Mod Manager, and an imported pack whose name is taken is added as 'Name (2)'
-- All games: message fixes: the 'One ore more' typo, and a few Mod Manager messages titled 'Frosty Editor'. The link error now mentions Alternate SymLink Method, and the Terminate Stuck Game description is shorter and says what happens when it's off
-- Dead Space (2023): Frosty no longer asks to rebuild the Dead Space SDK. The SDK that came with Frosty was made for an early 2023 version of the game, so Frosty saw a different game version and asked for a rebuild, and every Frosty update put the old SDK back. It now comes with an SDK for the current game version (made from the Steam copy; EA app copies are untested)
-- Dead Space (2023): applying mods now writes them into ModData. Before, Frosty treated Dead Space like a game with a Patch folder, which it doesn't have, so it built ModData with links to the game's own files only and none of the mods' changes (the mods showed as applied but the game was unchanged). Changed files now go into ModData's Data folder, the way Need for Speed Unbound and Veilguard work, and new archive files are numbered after the highest one the game has. Frosty rebuilds Dead Space ModData once. Based on how HarGabt's Frosty 1.0.7 fork (github.com/HarGabt/FrostyToolsuite) handles Dead Space.
-- Dead Space (2023): mods now load in game. The game never reads its command line, so it ignored -dataPath and always loaded its normal Data folder. It does load the Data folder next to the exe it was started from, so Frosty now puts hard links to the game's exe and DLLs into ModData (no extra disk space, renewed on every launch) and starts the game from there. No loader DLL is added to the game folder, and starting the game from Steam as usual stays unmodded. Tested with Steam. EA app copies are untested
-- All games: if ModData was made by a build that laid it out differently and the folder where changed files go is a link to the game's own folder, ModData is now rebuilt from scratch, removing only the links. Before, cleaning it up followed the link and deleted the game's archive files (seen with Dead Space ModData from 1.7.6, whose Data folder was a link to the game's Data). Cleanup also no longer goes into any linked folder
-- Editor, Dragon Age: Inquisition, Mass Effect: Andromeda and other older games: a saved project opens with its edits again. Reopening a project lost every asset change, and projects from Frosty 1.0.6.3 opened empty too
-- Editor, Star Wars Battlefront II: projects saved with Frosty 1.0.6.3 open again (tested outside the game with 300 test assets)
-- Dragon Age: Inquisition, Mass Effect: Andromeda and Star Wars Battlefront II: the last value in some lists no longer gets zeroed when the Editor saves or exports, or when a plugin like the Swbf2 Gameplay Merger merges mods
+- Half-made ModData (Frosty closed or crashed at the admin prompt) is repaired on the next launch. ModData an older version left half-made, or broken by a game folder move, is rebuilt once
+- Saying No to the second admin prompt while applying mods now asks again, like the first one, instead of leaving ModData incomplete
+- A mod with a damaged icon or screenshot now loads without that picture instead of missing from the list, and installing one no longer closes the Mod Manager
+- Scan in the Load Profile window also finds games in Steam libraries and the Epic Games launcher (Epic untested). An unreadable folder or registry key no longer stops it or greys it out
+- For packs with spaces in the name, the Dex tab, Open Mods Folder and Delete Pack use the same ModData folder as the launch, and deleting one removes its ModData
+- A pack with a blank name no longer closes the Mod Manager at launch, and deleting it no longer deletes every pack's ModData
+- A pack with / or \ in its name gets a ModData folder without them, so it's built again once. Delete the old folder in Tools > Manage ModData
+- Pack names: 'Default ' with a space at the end no longer makes a second Default pack, renaming to a taken name no longer closes the Mod Manager, and an import with a taken name becomes 'Name (2)'
+- Message fixes: the 'One ore more' typo, Mod Manager messages titled 'Frosty Editor', the link error now mentions Alternate SymLink Method, and a clearer Terminate Stuck Game description
+- Dead Space: Frosty no longer asks to rebuild the SDK. It now comes with one for the current game version (made from the Steam copy, EA app untested)
+- Dead Space: applying mods now writes them into ModData (before, the game stayed unchanged). ModData is rebuilt once. Based on HarGabt's Frosty 1.0.7 fork (github.com/HarGabt/FrostyToolsuite)
+- Dead Space: mods now load in game. Frosty starts the game from ModData (no loader DLL in the game folder), and starting it from Steam as usual stays unmodded (tested on Steam, EA app untested)
+- Rebuilding ModData from an older layout no longer deletes the game's archive files through a link (seen with Dead Space ModData from 1.7.6). Linked folders are left alone
+- Editor, DAI, MEA and other older games: saved projects open with their edits again, including projects from Frosty 1.0.6.3
+- Editor, SWBF2: projects saved with Frosty 1.0.6.3 open again
+- DAI, MEA and SWBF2: the last value in some lists is no longer zeroed when the Editor saves or exports, or when a plugin like the Gameplay Merger merges mods
 
 v1.7.6 - 2026.11.27.1
 --------
-No need to delete Caches or ModData after updating: nothing Frosty writes for the games changed in this version. Dragon Age: Inquisition: if DAI Mod Manager's Patch.daimod was ever added as a mod (it shows as 'Official Patch' by Bioware), remove it from the mod list and apply mods again; Frosty doesn't need it and it gives thousands of game files the wrong data. Full details: docs/CHANGELOG.md
+No need to delete Caches or ModData after updating. DAI: if DAI Mod Manager's Patch.daimod ('Official Patch' by Bioware) is in your mod list, remove it and apply mods again.
 
 Improvements:
-- All games: the ModData Build Log (formerly Print Log) is saved in the Logs folder next to the exe as ModDataBuild_ with the date and time, one file per ModData build, instead of log.txt in the Frosty folder (overwritten each time). Automatic Log Cleanup deletes old ones too. Each file starts with the game and mod pack it was built for. A log.txt left in the Frosty folder by an older version can be deleted by hand
-- All games: the Mod Manager Options page is sorted into clearer groups, in this order: Launch (Launch Game Using Steam Protocol, Disable Shader Compilation At Launch, Disable Launch Process Check, Command Line Arguments), Mods & ModData (Enable Custom Mods Directory, Custom Mods Directory, CAS Max File Size, Alternate SymLink Method), Logging (ModData Build Log, Diagnostic Logging, Automatic Log Cleanup, Delete Logs Older Than), Interface (Theme, Remember Profile Choice, Progress View), Performance (CPU Priority, CPU Threads) and Updates (Check for Updates). Before, most settings were mixed together under General and Manager in no particular order. Within each group a switch now comes before the setting it controls. 'Print Log' is renamed 'ModData Build Log' with a clearer description (each time ModData is built it lists what the mods added or changed, for mod authors). Every setting keeps its saved value. The Editor's Options page is unchanged apart from the Print Log rename
-- All games: new 'Automatic Log Cleanup' option (Options, Mod Manager Options, Logging), off by default, with a 'Delete Logs Older Than' choice of 14, 30 (the default), 60 or 90 days. When it's on, Diagnostic Logging and ModData Build Log files in the Logs folder older than that are deleted each time the Mod Manager starts and when Options are saved. Only those Frosty files are touched, and the Diagnostic Logging setting itself is never changed, so it can stay on as long as wanted. Diagnostic Logging no longer deletes files on its own (it kept the last 10); with the cleanup off, every file is kept
-- All games: the separate 'Applying Thread Count' option (Options, Mod Manager Options, General) is gone. Applying mods follows the Performance options, CPU Threads and CPU Priority, the same as building the cache. Dragon Age: Inquisition, Mass Effect: Andromeda and Veilguard already applied mods with those options: the old setting only capped Windows' shared thread pool, which can't be set below one thread per CPU core, so it had no real effect there. A value saved by an older version is ignored and removed the next time Options are saved
-- All games: when the game is still running in the background (for example its window closed but it never fully shut down), launching no longer just refuses with 'Unable to launch process'. Frosty asks whether to end it (anything not saved in that game is lost) and on Yes ends it, asking for admin rights through the usual Windows prompt only if Windows won't let it end the game otherwise (Frosty itself keeps running as before). The game is only launched once the old one has fully closed. If it hasn't closed after about 20 seconds, or the admin prompt is declined, Frosty explains how to end it in Task Manager. Answering No cancels the launch as before. The new 'Terminate Stuck Game' option (Options, Mod Manager Options, Launch), on by default, turns this on or off; when off, Frosty says the game is already running and asks whether to turn the option on and end the game (No cancels the launch). 'Disable Launch Process Check' still turns the whole check off. The Editor's Launch button does the same
-- All games: the Mod Manager has a new look, with five color themes to choose from in Options, Mod Manager Options, Interface, Theme: Dark (the default), Light, Frosty (snow white and light blues, with snowflakes in the title bar), Dark Frosty (midnight blue with ice blue snowflakes) and Original (the classic Frosty greys and white text, with the new shapes and icons). The new theme shows as soon as the options are saved. Buttons, lists, menus, tabs, check boxes and scroll bars are restyled, the icons are crisp symbols that suit every theme, the main actions (Launch, Apply Mod(s), Save) stand out, and mods without an icon show a round 'NO ICON' placeholder. How mods are added, applied and launched is unchanged, and every setting keeps its saved value. The Editor uses the new Dark look and has no theme choice
+- ModData Build Log files now go in the Logs folder, one dated file per build, instead of log.txt. An old log.txt in the Frosty folder can be deleted
+- Mod Manager Options are sorted into groups (Launch, Mods & ModData, Logging, Interface, Performance, Updates), and 'Print Log' is now 'ModData Build Log' (Editor too). Saved settings are kept
+- New 'Automatic Log Cleanup' option (Options > Logging), off by default, deletes Frosty logs past the 'Delete Logs Older Than' age (30 days by default). With it off, every log is kept
+- The 'Applying Thread Count' option is gone. Applying mods now follows CPU Threads and CPU Priority (Options > Performance), like building the cache
+- Launching while the game is stuck in the background now offers to end it, from the Editor too (anything unsaved in the game is lost). New 'Terminate Stuck Game' option (Options > Launch), on by default
+- The Mod Manager has a new look with five themes (Options > Interface > Theme): Dark (default), Light, Frosty, Dark Frosty and Original (classic greys). The Editor gets the Dark look
 
 Bug Fixes:
-- All games: the Installation Report window (shown after adding mods with errors or notes) wraps long messages onto several lines instead of cutting them off at the window's edge, and is a little larger
-- All games: the Launch Platform plugin no longer runs when the DatapathFix plugin is enabled for the same game, so the two no longer break each other's launch (Launch Platform closed the EA app and Steam while DatapathFix was still relaunching the game through them). When both are on, DatapathFix wins and Launch Platform skips its restart of the launchers; the log says Launch Platform was skipped. DatapathFix only tried to turn Platform Launching off when its own options were saved, and the Launch Options page turned it straight back on. Untested: this only matters for Steam and Epic copies, and none was available
-- All games: the Launch Platform plugin no longer closes Steam and the EA app a few seconds after the game starts. A game that goes through the EA app can first run a short-lived copy that hands the launch over to the EA app and closes, and the EA app then starts the game again (seen with Mass Effect: Andromeda; a Steam copy of Dragon Age: Inquisition, which needs the EA app, is expected to do the same). Launch Platform took that first copy closing for the game closing, so it closed the launchers while the game was still starting. That is most likely why the Steam overlay was missing: with 'Keep Platform Launched' on, Steam was opened again, but the game was already starting without it. Launch Platform now closes them only after 3 minutes with no copy of the game running, which gives the EA app time to start and start the game again, or after about 10 seconds once the game has been running for 30 seconds. Tested with the EA app. Untested with Steam and Epic: no copy was available to test with
-- Dragon Age: Inquisition and Mass Effect: Andromeda: a Steam copy with steam_appid.txt in its game folder no longer gets DatapathFix's first-launch question, and DatapathFix stays off for it. The question says Steam copies need DatapathFix, but since 1.7.3 Frosty launches these copies through Steam, which loads mods without it. With DatapathFix on, the game was started outside Steam, so the Steam overlay, screenshots and achievements were missing (a player confirmed mods and the overlay work with it off). The log says DatapathFix was left off. Anyone who already turned it on can turn it off in Options, DatapathFix Options. Epic copies, and Steam copies without steam_appid.txt, still get the question. Untested: no Steam copy was available to test with
-- Dragon Age: Inquisition: DAI Mod Manager's own Patch.daimod (the copy of the official game patch it makes in its folder) is no longer installed as a mod. Adding it now shows a short note that Frosty doesn't need it. Before, it became an 'Official Patch' mod that would have given about 14,000 game files the wrong data. A file inside a .daimod that is stored as a patch delta (only DAI Mod Manager's patch copy has these) is now skipped with a note instead of installed with the wrong data
-- Dragon Age: Inquisition: .daimods with a settings window now run their settings the way DAI Mod Manager does. A setting that turns part of the mod off now turns off the right part, including a step that removes something from the game (with removal steps in the mod it used to turn off a different file, and a removal could never be turned off). Mods that use DAI Mod Manager's colour settings, or pick between their own files by name or by swapping one file's data for another's, no longer fail to import. Dropdown settings give the mod the position of the choice again, as DAI Mod Manager and the original Frosty did (1.0.6.4-dai.1 to 1.7.5 gave a different number when the choices have their own numbers), and the mod's description shows the choice by name. When a setting replaces texture data, the texture's size information now comes from the new data. Settings saved by older versions carry over to Reconfigure. Of the 21 .daimods it was checked with, three have settings and all three give the same result as before (one now shows its dropdown choices by name in its description). Setting names with an underscore in them now show it; it was hidden and the letter after it underlined
+- The Installation Report window wraps long messages instead of cutting them off, and is a little larger
+- The Launch Platform and DatapathFix plugins no longer break each other's launch. When both are on for a game, DatapathFix wins (only matters for Steam/Epic, untested)
+- The Launch Platform plugin no longer closes Steam and the EA app right after the game starts, likely the cause of the missing Steam overlay (EA app tested, Steam/Epic untested)
+- DAI and MEA: Steam copies with steam_appid.txt no longer get DatapathFix's first-launch question and keep the Steam overlay. If you already turned it on, turn it off in Options > DatapathFix Options (untested)
+- DAI: DAI Mod Manager's own Patch.daimod is no longer installed as a mod (Frosty doesn't need it), and patch-delta files inside a .daimod are skipped with a note
+- DAI: .daimod settings work like DAI Mod Manager's: on/off options switch the right part, dropdowns pass the right value, and colour or file-swap mods import. Older settings carry over
+- DAI: .daimod setting names with an underscore now show it, instead of underlining the next letter
 
 v1.7.5 - 2026.11.26.1
 --------
-Dragon Age: Inquisition: Frosty rebuilds each mod pack's ModData once on its next launch, so the fixes below are applied. Nothing needs deleting by hand, and no mod needs importing again. Full details: docs/CHANGELOG.md
+DAI: each mod pack's ModData is rebuilt once on its next launch. Nothing to delete or re-import.
 
 Improvements:
-- All games: the Discord support links in the About window and on the Editor's start page are hidden for now. They lead to the Frosty team's and the Veilguard modding community's servers, and this version is not supported there. These will eventually return pointing to the original Frosty discord as well as my discord for this version.
-- All games: the window shown while mods are applied has a new Detailed view that looks like the cache window, with the same Frosty logo, game banner and version. It lists each step with how long it took, and while mods are applied, every superbundle being worked on (one per CPU thread) with how far along it is (Veilguard: how long it has been running). The new 'Progress View' option (Options, Mod Manager Options, Manager) switches both the cache window and this window between Detailed (the default) and Simple, the one-line window from before. Applying mods is not slowed down (the window is updated at most ten times a second), and the step times in the log are unchanged. The Editor's Launch window shows the same lines, always in the Detailed view and without the banner
-- All games: the download now always includes README.md, PATCH_NOTES.md, QUICK_NOTES.md and docs\CHANGELOG.md (every change in full detail), and QUICK_NOTES.md is caught up with 1.7.4
-- Dragon Age: Inquisition: importing a .daimod now checks every game file it changes against your game. A converted mod whose files all match no longer shows the 'Mod was designed for a different game version' warning (mods imported before keep it until they are imported again or reconfigured). If a game patch updated one of those files after the mod was made, the import shows a short note naming it: the mod is installed and works as usual and simply uses its own copy of that file, which is usually harmless (DAI Mod Manager skipped such a file instead). Most mods are made for older patches and still match: of 21 .daimods made for patches 5 to 12, only one file in one mod (Inventory Capacity) differs from the current game
-- All games: new 'Diagnostic Logging' option (Options, Mod Manager Options, Manager), off by default, to help find out why mods or the game misbehave on someone else's PC. When it's on, the Log tab also shows: Windows version, RAM and drives; the game's folder, exe, version and platform (e.g. Veilguard Steam, or EA app/Epic); the SDK and cache and whether they match the game; platform and loader files in the game folder (e.g. steam_appid.txt, CryptBase.dll, d3d11.dll); the loaded plugins and settings; each applied mod with the game version it was made for and what it contains; why ModData is rebuilt; what is written to ModData (each superbundle for Veilguard; the full file list is in the saved file only); how the game is started and with which arguments; and when the game exits, its exit code and any crash report Windows recorded for it. The whole log is also saved to a file in the Logs folder next to FrostyModManager.exe (the last 10 are kept), so it can be sent in. The file has folder paths, which can include the Windows user name, but no keys or passwords. Nothing changes while the option is off
+- Discord support links are hidden for now (their servers don't support this version). These will eventually return pointing to the original Frosty discord as well as my discord for this version.
+- Applying mods gets a Detailed window like the cache window (always Detailed in the Editor). New 'Progress View' option (Options > Manager) sets both to Detailed (default) or Simple, the old one-line look
+- The download now includes README.md, PATCH_NOTES.md, QUICK_NOTES.md and docs\CHANGELOG.md, and QUICK_NOTES.md is caught up with 1.7.4
+- DAI: .daimods that match your game no longer get the 'different game version' warning (older imports keep it until re-imported or reconfigured). Files a later patch changed get a note
+- New 'Diagnostic Logging' option (Options > Manager), off by default, saves a much more detailed log of the PC, game and mods in the Logs folder to send in (folder paths can show your Windows user name)
 
 Bug Fixes:
-- Dragon Age: Inquisition: texture mods made for DAI Mod Manager (.daimod) that were converted with the original Frosty (1.0.6.4 or older) no longer show rainbow or black noise while an area loads, when zooming, or all the time on Low texture quality (e.g. HairyNudeMale). These mods swap a texture's data for new data: remove the old, add the new. The original Frosty's converter skipped every 'remove' step, so the game's old data stayed in the bundle next to the mod's and the game read the wrong one for the small, always-loaded versions of the texture. Frosty now restores the missing step when it applies such a mod. Mods imported with 1.0.6.4-dai.1 or newer already had it, and mods that overwrite the game's data in place (e.g. Cullen 4k Armor Textures) were not affected
-- Dragon Age: Inquisition: two texture mods that change the same texture (e.g. Cullen Face Retexture and Scarless Cullen, or HairyNudeMale and HairyNudeMaleJockStrap) no longer leave both mods' texture data in the game's files, which could show rainbow or black noise while an area loads, when zooming, or all the time on Low texture quality. The mod that wins in the load order now decides, as if it were the only one installed, and the losing mod's texture data is no longer written to ModData. This also covers a .daimod texture mod together with a Frosty texture mod for the same texture
-- Dragon Age: Inquisition: mods that remove something from a DLC or multiplayer area (Jaws of Hakkon, The Descent, Trespasser, Black Emporium, the multiplayer maps) now have it removed; Frosty used to skip removals there, so a texture swap in those areas could leave the game's old texture data next to the mod's
-- Dragon Age: Inquisition: a mod that changes a small file the game keeps inside its bundle files (e.g. collision meshes for line of sight, sound banks, animation data, some effect textures) now takes effect. Frosty wrote the mod's version but left the game's own copy in the bundle, which the game could keep using. It mostly affects converted .daimods and old-format .fbmods; none of the mods it was checked with were affected
-- All games: the Launch Platform plugin is included again (Frosty 1.0.6.3 had it, but this version's builds left it out). Its 'Launch Options' page in Options can start the game through the EA app, Steam or Epic with mods; it is off unless turned on, and settings from an older Frosty carry over. A Launch Platform DLL copied over from Frosty 1.0.6.3 or older closed this version's Mod Manager when a game was launched; the bundled one is the same plugin, updated for this version. Also, a plugin that fails while a game is launched no longer closes the Mod Manager or the Editor: the error is written to the log and the launch goes on. Launching through Steam or Epic with the plugin is untested: no Steam or Epic copy was available to test with
+- DAI: .daimod texture mods converted with the original Frosty (1.0.6.4 or older) no longer show rainbow or black noise while loading, zooming or on Low texture quality
+- DAI: two texture mods for the same texture (.daimod or .fbmod) no longer mix into rainbow or black noise. The load order winner is used as if it were alone
+- DAI: mods that remove something from a DLC or multiplayer area now have it removed, so texture swaps there no longer leave old data behind
+- DAI: mods that change small files kept inside the game's bundles now take effect (mostly converted .daimods and old-format .fbmods)
+- The Launch Platform plugin is back for launching through the EA app, Steam or Epic (Options > Launch Options, off by default). Use the bundled DLL, not a 1.0.6.3 copy (Steam/Epic untested)
+- A plugin that fails while a game is launched no longer closes the Mod Manager or the Editor. The error is logged and the launch goes on
 
 v1.7.4 - 2026.11.25.1
 --------
-Mass Effect: Andromeda: Frosty rebuilds each mod pack's ModData once on its next launch, so text mods get the new localization fix. Nothing needs deleting by hand. Full details: docs/CHANGELOG.md
+MEA: each mod pack's ModData is rebuilt once on its next launch, nothing to delete.
 
 Improvements:
-- Dragon Age: Inquisition and Mass Effect: Andromeda: applying mods (building ModData) is faster, most of all with many mods. Old-format mods (converted .daimods and old .fbmods) are now read and checked on all CPU threads instead of one, parts of the game files that no mod changes are copied as they are instead of being taken apart and put back together, the biggest parts start first, changed bundles in DLC levels are matched up with the game's originals much faster, and their changed data is compressed on all CPU threads instead of one.
-- All games: launching with an unchanged mod list no longer reads every mod's icon and screenshots, and the progress bar is updated less often while mods are applied
-- All games: the log shows how long each step of applying mods took, and the 3 slowest superbundles
+- DAI and MEA: applying mods (building ModData) is faster, most of all with many mods
+- Launching with an unchanged mod list no longer reads every mod's icon and screenshots, and the progress bar updates less often while mods are applied
+- The log shows how long each step of applying mods took, and the 3 slowest superbundles
 
 Bug Fixes:
-- Dragon Age: Inquisition: saves made with DAI Mod Manager can be loaded. DAI Mod Manager's merged patch tells the game it is one patch newer (e.g. 13 instead of 12), saves record that number, and through Frosty the game refused them with 'This save data was created with a newer version of the game'. When some saves need a higher patch, Frosty now asks at launch whether to report that patch to the game. The new 'Dragon Age Inquisition' page in Options shows the patch Frosty reports (the game's real patch by default, the next three, and any patch your saves need) and can turn the question off. Warning: saves made while a higher patch is reported only load when the game is launched through Frosty (or DAI Mod Manager), not when it is started normally. Back up your saves before saying Yes (the pop-up opens the save folder); Frosty only reads them and never changes them. Nothing changes when all saves match the game's patch
-- Mass Effect: Andromeda: the bundled Bioware Localization plugin now uses the 1.1.1.2 changes for Mass Effect: Andromeda too (1.7.3 only used them for Dragon Age: Inquisition), so texts changed by mods are stored the way the game expects. Only checked briefly, in Russian
+- DAI: DAI Mod Manager saves can be loaded (Frosty asks first, see Options > Dragon Age Inquisition). Back up saves: those made while a higher patch is reported only load through Frosty
+- MEA: the bundled Bioware Localization plugin now uses its 1.1.1.2 changes for MEA too, so mod texts are stored the way the game expects (only briefly checked, in Russian)
 
 v1.7.3 - 2026.11.24.3
 --------
-No need to delete Caches or ModData after updating: Frosty rebuilds each mod pack's ModData once on its next launch, and a Mass Effect: Andromeda cache from before 1.7.1 at the next start. Deleting them by hand is still fine. Full details: docs/CHANGELOG.md
+No need to delete Caches or ModData. Each mod pack's ModData is rebuilt once, and an MEA cache from before 1.7.1 too.
 
 Improvements:
-- All games: after a Frosty update, the cache and ModData are rebuilt automatically when the update changes what Frosty writes for that game, so they no longer need to be deleted by hand. Each game has its own data number, so an update for one game does not rebuild the others. This update rebuilds each mod pack's ModData once, on its next launch
-- Bioware Localization plugin: two new options on the 'Bioware Localization Options' page, 'Log verification texts' (debug logging) and 'Reuse original resource's text bits' (faster writing). Both are off by default
-- Dragon Age: The Veilguard: the EA app version no longer has to generate a new SDK (with the game running) the first time Frosty opens it. Frosty only shipped the SDK made from the Steam version, and the EA app version of the same patch has a different version number and a few platform-only types, so it always asked for a new one. Frosty now ships both and loads the one that matches the installed game
-- All games: generating a new SDK (needed after a game patch) is much faster. The 'Creating SDK' step searched long lists for every type and field, which took about 15 minutes for Dragon Age: The Veilguard; it now uses lookup tables, and the game's type data is read from memory a page at a time instead of a few bytes at a time. The SDK it makes is unchanged. The SDK window now shows how long each step took
-- Dragon Age: Inquisition: DAI Mod Manager mods (.daimod) can be installed straight from the downloaded .zip, .7z or .rar, without unpacking it first (Add Mod or drag and drop). Every .daimod in the archive is converted as if it had been picked on its own, so configurable mods still show their settings window and Reconfigure... still works. If the archive also has a Frosty version (.fbmod) of the same mod, only the Frosty version is installed
+- After a Frosty update, the cache and ModData rebuild by themselves when needed, per game, so they no longer need deleting by hand. This update rebuilds ModData once
+- Bioware Localization plugin: new 'Log verification texts' (debug logging) and 'Reuse original resource's text bits' (faster writing) options on its Options page, both off by default
+- DAV: the EA app version no longer has to generate a new SDK on first open. Frosty now ships SDKs for both the Steam and EA app versions
+- Generating a new SDK after a game patch is much faster (DAV took about 15 minutes before). The SDK window now shows each step's time
+- DAI: .daimod mods can be installed straight from the downloaded .zip, .7z or .rar. Settings windows and Reconfigure... still work, and an .fbmod of the same mod in the archive is installed instead
 
 Bug Fixes:
-- Dragon Age: Inquisition: the bundled Bioware Localization plugin is updated to 1.1.1.2 (by KrrKs), which text mods made for 1.1.1.2 need, e.g. Fixes of Russian localization. Texts changed by mods no longer go missing in game, mostly in non-English versions: female variants of a line are now stored right after the male line and the text data is padded, as the game expects. Mass Effect: Andromeda keeps the 1.1.1.1 behaviour, and Veilguard support is unchanged
-- Mass Effect: Andromeda: a cache built before 1.7.1 is now rebuilt automatically at the next start, so texture mods work without deleting Caches\masseffect.cache by hand
-- Dragon Age: Inquisition and Mass Effect: Andromeda: an old-format mod (old .fbmod or converted .daimod) is no longer cut short while loading. When it replaced an asset that an earlier mod had already changed through a plugin (e.g. text edited with the Bioware Localization plugin), the rest of that mod was skipped; only that one asset is skipped now, as in 1.0.6.3
-- Dragon Age: Inquisition and Mass Effect: Andromeda: Steam copies launch through Steam again without ticking 'Use Steam protocol' in Options, as in 1.0.6.3, so mods load. Nothing changes when the DatapathFix plugin is enabled, and nothing changes for Dragon Age: The Veilguard. Untested: no Steam copy was available to test with
-- All games: the DatapathFix plugin's Enabled and First Launch settings are now kept per game. Its first-launch question is asked once for each game, and turning it on or off for one game no longer changes the others. Existing settings carry over until they are changed for a game. Untested: no Steam or Epic copy was available to test with
-- Dragon Age: Inquisition and Mass Effect: Andromeda: the DAVExtender(Dex) menu entry, the empty Dex Mods tab and the 'DAVExtender(Dex) is installed' log line no longer appear when d3d11.dll is in the game folder (e.g. ReShade). They are for Dragon Age: The Veilguard only
-- All games: a mod that refers to an asset the game does not have shows the '"X" is incompatible with the installed version of the game' message again and the launch is cancelled cleanly. Since the mod loading speedup the message was skipped and a general error box appeared instead
-- All games: mod collections (.fbcollection) made before Veilguard support no longer show the 'Has DAVExtender(Dex) Archive' icon, and their mods are no longer scanned for a Dex archive at launch
-- Dragon Age: Inquisition: a .daimod that Frosty can't read is now listed in the install errors instead of closing the Mod Manager
+- DAI: the bundled Bioware Localization plugin is updated to 1.1.1.2 (by KrrKs), so mod texts no longer go missing in game, mostly in non-English versions. MEA and DAV are unchanged
+- MEA: a cache built before 1.7.1 is rebuilt by itself at the next start, so texture mods work without deleting Caches\masseffect.cache
+- DAI and MEA: an old-format mod (old .fbmod or converted .daimod) is no longer cut short when an earlier mod changed the same asset through a plugin
+- DAI and MEA: Steam copies launch through Steam again without ticking 'Use Steam protocol', so mods load. Nothing changes with the DatapathFix plugin on (untested)
+- The DatapathFix plugin's Enabled and First Launch settings are now kept per game, so its first-launch question is asked once per game. Existing settings carry over (Steam/Epic untested)
+- DAI and MEA: the DAVExtender(Dex) menu entry, empty Dex Mods tab and log line no longer show up when d3d11.dll is in the game folder (e.g. ReShade)
+- A mod that refers to an asset the game doesn't have shows the 'incompatible with the installed version' message again and the launch is cancelled cleanly
+- Mod collections (.fbcollection) made before Veilguard support no longer show the 'Has DAVExtender(Dex) Archive' icon or get scanned for one at launch
+- DAI: a .daimod Frosty can't read is listed in the install errors instead of closing the Mod Manager
 - Other games: a .daimod is now refused with 'Mod was not designed for this game.' instead of being converted for the wrong game
 
 v1.7.2 - 2026.11.24.2
 --------
-Dragon Age: Inquisition users: delete the game's ModData folder once after updating, so it is rebuilt at the smaller size. Full details: docs/CHANGELOG.md
+DAI: delete the game's ModData folder once after updating, so it's rebuilt at the smaller size.
 
 Improvements:
-- Dragon Age: Inquisition: ModData is much smaller and the main menu and saves load faster with mods that add new chunks (e.g. 4k Map textures). Brand-new chunks now go only into the global chunk list (chunks0), as DAI Mod Manager did; each of the 8 DLC chunk files used to get its own full copy of every one (about 5 GB of a 7.5 GB ModData in one 28-mod setup). Chunks that replace one of the game's own chunks still get their copy in the DLC chunk files, which the game needs
+- DAI: ModData is much smaller (about 5 GB less in one setup), and the main menu and saves load faster with mods that add new chunks (e.g. 4k Map textures)
 
 v1.7.1 - 2026.11.24.1
 --------
-Dragon Age: Inquisition users: delete the game's ModData folder once after updating. Mass Effect: Andromeda users: delete the MEA cache (Caches\masseffect.cache) once. Full details: docs/CHANGELOG.md
+DAI: delete the game's ModData folder once after updating. MEA: delete Caches\masseffect.cache once.
 
 Improvements:
-- Mass Effect: Andromeda is now a supported game: selecting it no longer shows the 'not supported' message
-- Other games are no longer blocked or called 'not supported': they show an 'untested with this version' note and can be opened anyway (the profile picker used to refuse them)
+- MEA: now a supported game, no more 'not supported' message when selecting it
+- Other games are no longer blocked: they show an 'untested with this version' note and can be opened anyway
 
 Bug Fixes:
-- Mass Effect: Andromeda: fixed texture mods leaving the streamed full-resolution copy of a texture unchanged, so save loads and area transitions hung (e.g. Beard Styles). Toc chunks were recorded under the previous superbundle, so chunks0 was never updated. The MEA cache must be rebuilt once
-- Mass Effect: Andromeda: old-format texture mods are now split at the texture's first streamed mip, as Frosty's texture importer does, instead of putting the whole texture into the bundle
-- Dragon Age: Inquisition: old-format mods that replace existing textures (e.g. Cullen 4k Armor Textures) no longer show sparkles, pixelated or wrongly colored textures. 1.7 ignored the mod's own chunk instructions and marked the replaced textures as patch deltas in the game's chunk list; chunks are now handled as in 1.0.6.4. New chunks from some mods (e.g. Creation Magic Expanded) were also left out and are now added again
+- MEA: texture mods (e.g. Beard Styles) no longer hang save loads and area transitions. The MEA cache must be rebuilt once
+- MEA: old-format texture mods are now split at the first streamed mip, as Frosty's texture importer does, instead of going whole into the bundle
+- DAI: old-format mods that replace textures (e.g. Cullen 4k Armor Textures) no longer show sparkles or pixelated, wrongly coloured textures. New chunks some mods add (e.g. Creation Magic Expanded) are back
 
 v1.7 - 2026.11.21.1
 --------
-One Frosty Mod Manager for Dragon Age: Inquisition and Dragon Age: The Veilguard. Built on J-Lyt's Veilguard Frosty (v1.0.7 - 2026.08.21.0) with every change from v1.0.6.4-dai.1 carried over. Full details: docs/CHANGELOG.md
+One Frosty Mod Manager for DAI and DAV, built on J-Lyt's Veilguard Frosty (v1.0.7 - 2026.08.21.0) with every v1.0.6.4-dai.1 change carried over.
 
 Improvements:
-- Dragon Age: Inquisition can be selected again, alongside Dragon Age: The Veilguard
-- Faster Veilguard cache build: tocs and bundles of several superbundles now load at once on all CPU Threads
-- Veilguard now uses the taller loading screen, with the superbundle count, per-bundle progress and the list of superbundles being loaded
+- DAI: the game can be selected again, alongside DAV
+- DAV: faster cache build, with the tocs and bundles of several superbundles loading at once on all CPU Threads
+- DAV: now uses the taller loading screen, with the superbundle count, per-bundle progress and the list of superbundles being loaded
 
 Bug Fixes:
-- Fixed issue where DAI asked to regenerate its SDK, and the regeneration failed (all game SDKs are included in the build again)
-- Fixed issue where DAI mods were applied without the 1.0.6.4 fixes for binary superbundles, patched toc chunks, missing base tocs and new bundles
+- DAI: fixed issue where it asked to regenerate its SDK and the regeneration failed (all game SDKs are included in the build again)
+- DAI: fixed issue where mods were applied without the 1.0.6.4 fixes for binary superbundles, patched toc chunks, missing base tocs and new bundles
 - Fixed issue where old-format .fbmod files failed to load ("Object reference not set to an instance of an object")
-- Fixed issue where one mod or collection that failed to load closed the Mod Manager; it's now logged and skipped
+- Fixed issue where one mod or collection that failed to load closed the Mod Manager. It's now logged and skipped
 
 Misc:
 - Version is now 1.7, in the Mod Manager and the Editor
 - Updated Credits and About window with the fork history and links
-- Check for Updates now checks this fork's releases (github.com/dduttonnc/FrostyToolsuite); with no release or no connection it's only logged
+- Check for Updates now checks this fork's releases (github.com/dduttonnc/FrostyToolsuite). With no release or no connection it's only logged
 
 Technical Changes:
-- The DAI cache uses the 1.0.7 cache format, so the first launch rebuilds it
-- J-Lyt's SDK-style plugin projects have the correct project type in the solution, so Visual Studio 2022 can parse them (DatapathFix itself stays old-style, so Visual Studio doesn't warn about its Veilguard configurations, and the Release build no longer fails on a missing DatapathFix(DEBUG).exe)
+- DAI: the cache uses the 1.0.7 cache format, so the first launch rebuilds it
+- J-Lyt's SDK-style plugin projects have the correct project type, so Visual Studio 2022 can parse them, and the Release build no longer fails on DatapathFix
 
 v1.0.6.4-dai.1 - 2026.11.19.0
 --------
 Dragon Age: Inquisition build on CadeEvs' Frosty 1.0.6.4.
 
 Improvements:
-- Much faster cache build: about 32 seconds instead of 10-15 minutes on an i9-9900K 16-thread CPU
+- Much faster cache build (about 30 s instead of 10-15 min)
 - Faster mod apply: unmodified base bundles are skipped and mod data loads on several cores
 - Added 'CPU Threads' and 'CPU Priority' options (Options > Performance), so Frosty doesn't take over the whole PC
 - Taller loading screen with the superbundle count, progress and the list of superbundles being loaded
@@ -182,7 +187,7 @@ Improvements:
 - Configurable .daimod files keep a copy of the original and the chosen settings in 'DAI originals'
 - Re-importing an installed .daimod replaces it in place and starts from the last settings
 - Load order modes 'List' and 'Priority' renamed to 'Bottom wins' and 'Top wins'
-- Each .daimod import writes a summary to the log, and script 'LogLn' output goes to the log
+- Each .daimod import writes a summary to the log, and script 'LogLn' output goes there too
 
 Bug Fixes:
 - Fixed issue where assets added by a .daimod were dropped
@@ -198,7 +203,7 @@ Bug Fixes:
 - Fixed issue where chunk meta got out of step after a chunk was removed
 - Fixed crash when importing a .daimod with some resource types
 - Fixed issue where closing the .daimod settings window with X imported the mod unconfigured
-- Fixed crashes from .daimod script errors; they're now listed as import errors
+- Fixed crashes from .daimod script errors, which are now listed as import errors
 - Fixed issue where settings dropdowns passed the wrong value, and a value still being typed was lost
 - Fixed race conditions on shared mod data while loading mods
 
@@ -494,7 +499,7 @@ Technical Changes:
 - Changed versioning to build date and revision
 
 Plugin Changes:
-- [SoundEditorPlugin] Updated 'System.Drawing.Common' Package to 4.7.2  
+- [SoundEditorPlugin] Updated 'System.Drawing.Common' Package to 4.7.2
 
 v1.0.7 - 2025.4.20.0
 --------
@@ -600,7 +605,7 @@ Misc:
 
 # 3. Original Frosty Toolsuite
 
-The original Frosty Toolsuite by GalaxyMan2015 and the Frosty team. https://github.com/CadeEvs/FrostyToolsuite (v1.0.6.4 had no changelog entry of its own; that entry lists its changes from the repository)
+The original Frosty Toolsuite by GalaxyMan2015 and the Frosty team. https://github.com/CadeEvs/FrostyToolsuite (1.0.6.4 had no changelog of its own, so its entry below is taken from the repository)
 
 v1.0.6.4
 --------
@@ -646,7 +651,7 @@ v1.0.6.3 (Beta 2)
 - Added MenuExtension support to ModManager (#311)
 - Added ReadOnly Star Wars Squadrons profile (#301)
 - Added full Battlefield V profile (#301)
-- Added Math expressions in number textboxes (#291) 
+- Added Math expressions in number textboxes (#291)
 
 Plugin Changes
 - Fixed issue with mesh importing composite meshes
@@ -861,7 +866,7 @@ v1.0.6 (Beta 1)
 - Fixed numerous profile banners (#19)
 - Fixed ScalableEmitterDocument asset not using the correct icon (#6)
 - Fixed hard crashing when config gets corrupted
-- Fixed minor inconsistencies with UI 
+- Fixed minor inconsistencies with UI
 
 Technical Changes
 - Added writing functionality for ulong (#17)
@@ -1113,7 +1118,7 @@ v1.0.4.2
  - Fixed the modding process for Star Wars: Battlefront II after the latest patch changed the layout
  - Added taskbar progress to all tasks with a progress bar
  - Fixed issue with new projects with no modifications were being autosaved
- 
+
 v1.0.4.1
 --------
  - Can now load other language databases via config using category Init and key Language (some examples include English,Russian,SimplifiedChinese,TraditionalChinese,etc.)
