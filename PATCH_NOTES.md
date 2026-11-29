@@ -44,7 +44,8 @@ Improvements:
 - Quick Launch on the Load Profile window offers to end a game that is still running before it launches another one, because the EA app signs you out when two run at once
 - Dragon Age Inquisition has its save patch dropdown from Options on the Load Profile window too, so the patch can be picked before using Quick Launch
 - The Load Profile window's Select button is now called Load
-- The Load Profile window has a CPU dropdown next to Sort, the same setting as CPU Threads in Options, so it can be changed before the cache is built
+- The Load Profile window has a CPU Threads dropdown next to Sort, the same setting as in Options, so it can be changed before the cache is built
+- CPU Threads now defaults to all of the CPU's threads instead of leaving two free. A number you already saved in Options is kept
 - Long lines in the Log tab wrap to the width of the panel. To go back to one line per entry, turn off 'Wrap Log Text' (Options > Interface)
 - The DAI save patch question at launch has a Cancel button and a 'Don't ask again' checkbox
 - The cache window and the mod apply window keep one height in the Detailed view instead of growing and shrinking while they work

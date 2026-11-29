@@ -415,9 +415,9 @@ namespace FrostyModManager.Windows
             ViewComboBox.SelectedIndex = simpleView ? 1 : 0;
 
             for (int i = 1; i <= Environment.ProcessorCount; i++)
-                ThreadsComboBox.Items.Add(i);
-            ThreadsComboBox.SelectedItem = WorkerPool.MaxThreads;
-            ThreadsComboBox.ToolTip = $"CPU threads Frosty uses to build its cache and apply mods. The default is {WorkerPool.DefaultThreads}. The same setting as in Options > Performance.";
+                ThreadsComboBox.Items.Add(new ComboBoxItem { Content = (i == WorkerPool.DefaultThreads) ? i + " (default)" : i.ToString(), Tag = i });
+            ThreadsComboBox.SelectedIndex = Math.Min(WorkerPool.MaxThreads, ThreadsComboBox.Items.Count) - 1;
+            ThreadsComboBox.ToolTip = "CPU threads Frosty uses to build its cache and apply mods. The same setting as in Options > Performance.";
 
             RefreshConfigurationList();
 
@@ -502,13 +502,13 @@ namespace FrostyModManager.Windows
                 ConfigurationListView.Items.SortDescriptions.Add(new SortDescription(nameof(FrostyConfiguration.GameName), sort == "ZToA" ? ListSortDirection.Descending : ListSortDirection.Ascending));
         }
 
-        // [DAI fix] CPU dropdown: the same setting as CPU Threads in Options
+        // [DAI fix] CPU Threads dropdown: the same setting as in Options
         private void ThreadsComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (!(ThreadsComboBox.SelectedItem is int threads) || threads == WorkerPool.MaxThreads)
+            if (!(ThreadsComboBox.SelectedItem is ComboBoxItem item) || (int)item.Tag == WorkerPool.MaxThreads)
                 return;
 
-            Config.Add("WorkerThreads", threads.ToString());
+            Config.Add("WorkerThreads", item.Tag.ToString());
             Config.Save();
             ModManagerOptionsData.ApplyPerformanceSettings();
         }

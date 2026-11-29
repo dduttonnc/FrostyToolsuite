@@ -6,7 +6,7 @@
                            xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
                            Icon="/FrostyCore;component/AppIcon.ico"
                            mc:Ignorable="d"
-                           Title="Load Profile" Height="400" Width="620" MinHeight="250" MinWidth="620" Loaded="Window_Loaded" Closing="Window_Closing"
+                           Title="Load Profile" Height="400" Width="660" MinHeight="250" MinWidth="660" Loaded="Window_Loaded" Closing="Window_Closing"
                            ResizeMode="CanResize" WindowStartupLocation="CenterScreen" SnapsToDevicePixels="True">
 
     <ctrl:FrostyDockableWindow.Resources>
@@ -140,8 +140,8 @@
                     <ComboBoxItem Content="Order added"/>
                 </ComboBox>
                 <!-- [DAI fix] the CPU Threads option, so it can be changed before the cache is built -->
-                <TextBlock Text="CPU:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
-                <ComboBox x:Name="ThreadsComboBox" Width="55" Height="24" Margin="6,0,0,0" Padding="4,2,4,2" SelectionChanged="ThreadsComboBox_SelectionChanged"/>
+                <TextBlock Text="CPU Threads:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                <ComboBox x:Name="ThreadsComboBox" Width="100" Height="24" Margin="6,0,0,0" Padding="4,2,4,2" SelectionChanged="ThreadsComboBox_SelectionChanged"/>
             </StackPanel>
         </Grid>
 

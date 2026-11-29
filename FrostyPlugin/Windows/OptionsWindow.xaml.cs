@@ -570,7 +570,7 @@ namespace Frosty.Core.Windows
         // [DAI fix] limits for Frosty's worker threads (cache build and applying mods)
         [Category("Performance")]
         [DisplayName("CPU Threads")]
-        [Description("How many CPU threads (logical processors in Task Manager) Frosty uses when it builds its cache and applies mods.\r\n\r\nThe default leaves two free so the PC stays responsive. Lower it if your PC gets unstable under full load.")]
+        [Description("How many CPU threads (logical processors in Task Manager) Frosty uses when it builds its cache and applies mods.\r\n\r\nThe default uses all of them. Lower it if your PC gets slow or unstable while Frosty works.")]
         [EbxFieldMeta(EbxFieldType.Struct)]
         [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
         public CustomComboData<string, string> WorkerThreads { get; set; }
