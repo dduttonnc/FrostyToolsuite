@@ -1434,6 +1434,10 @@ namespace Frosty.ModSupport
             if (!Config.Get<bool>("DisableLaunchProcessCheck", false) && !EndRunningGame())
                 return -1;
 
+            // [DS fix] before ModData can be rebuilt
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace) && Directory.Exists(modDataPath))
+                SaveAddOnFiles(m_fs.BasePath, modDataPath);
+
             Stopwatch watch = new Stopwatch();
             watch.Start();
 
@@ -2772,48 +2776,489 @@ namespace Frosty.ModSupport
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern bool CreateHardLink(string fileName, string existingFileName, IntPtr securityAttributes);
 
-        // [DS fix] hard links to the exe and its DLLs (same drive, no extra space), made fresh each launch so a game update is picked up
+        // [DS fix] hard links to the exe, its DLLs and add-ons in the game folder (same drive, no extra space), checked each launch so a game update or a new add-on is picked up
         private static string PrepareExeInModData(string basePath, string modDataPath)
         {
-            List<string> files = new List<string> { $"{ProfilesLibrary.ProfileName}.exe" };
-            files.AddRange(Directory.EnumerateFiles(basePath, "*.dll").Select(Path.GetFileName));
-            if (Directory.Exists(Path.Combine(basePath, "x64")))
-                files.AddRange(Directory.EnumerateFiles(Path.Combine(basePath, "x64"), "*.dll").Select(f => Path.Combine("x64", Path.GetFileName(f))));
+            string exeName = $"{ProfilesLibrary.ProfileName}.exe";
+            bool addOns = Config.Get<bool>(Frosty.Core.Windows.DeadSpaceOptionsData.AddOnsKey, true, ConfigScope.Game);
+            bool listedAll = true;
+
+            List<string> files = new List<string> { exeName };
+            if (addOns)
+            {
+                string root = basePath.TrimEnd('\\', '/');
+                List<string> found = new List<string>();
+                listedAll = ListGameFolderFiles(root, root, modDataPath, found);
+                files.AddRange(found.Where(f => !f.Equals(exeName, StringComparison.OrdinalIgnoreCase)));
+            }
+            else
+            {
+                files.AddRange(Directory.EnumerateFiles(basePath, "*.dll").Select(Path.GetFileName));
+                if (Directory.Exists(Path.Combine(basePath, "x64")))
+                    files.AddRange(Directory.EnumerateFiles(Path.Combine(basePath, "x64"), "*.dll").Select(f => Path.Combine("x64", Path.GetFileName(f))));
+            }
 
             // a folder link here (left by a manual test) would put the DLLs into the game's own x64 folder
             DirectoryInfo x64Folder = new DirectoryInfo(Path.Combine(modDataPath, "x64"));
             if (x64Folder.Exists && x64Folder.Attributes.HasFlag(FileAttributes.ReparsePoint))
                 x64Folder.Delete(false);
 
+            string listPath = Path.Combine(modDataPath, LinkedFilesListName);
+            bool firstRun = !File.Exists(listPath);
+            Dictionary<string, string> linkedBefore = ReadLinkedFiles(listPath);
+            bool listReadable = linkedBefore != null;
+            if (!listReadable)
+                linkedBefore = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+            // entries are only dropped when the file was found to be someone else's or was removed
+            Dictionary<string, string> linkedNow = new Dictionary<string, string>(linkedBefore, StringComparer.OrdinalIgnoreCase);
+            int relinked = 0, kept = 0;
+
             foreach (string file in files)
             {
-                string source = Path.Combine(basePath, file);
-                string link = Path.Combine(modDataPath, file);
-                Directory.CreateDirectory(Path.GetDirectoryName(link));
-
-                FileInfo existing = new FileInfo(link);
-                if (existing.Exists)
+                try
                 {
-                    if (existing.Attributes.HasFlag(FileAttributes.ReadOnly))
-                        existing.Attributes &= ~FileAttributes.ReadOnly;
-                    existing.Delete();
+                    LinkResult result = LinkIntoModData(basePath, modDataPath, file, file == exeName, firstRun, linkedBefore);
+                    if (result == LinkResult.Kept)
+                    {
+                        kept++;
+                        linkedNow[file] = KeptMarker;
+                    }
+                    else if (result != LinkResult.Skipped)
+                    {
+                        if (result == LinkResult.Linked)
+                            relinked++;
+                        linkedNow[file] = DescribeForList(Path.Combine(modDataPath, file));
+                    }
                 }
-
-                if (!CreateHardLink(link, source, IntPtr.Zero))
+                catch (Exception ex) when (file != exeName)
                 {
-                    DiagnosticLog.Log($"Could not link {file} into ModData (error {Marshal.GetLastWin32Error()}), copying it instead");
-                    File.Copy(source, link, true);
+                    App.Logger.Log($"Could not link {file} into ModData: {ex.Message}");
+                    DiagnosticLog.Log($"Could not link {file} into ModData: {ex.Message}");
                 }
             }
+
+            int removed = 0;
+            if (listReadable)
+            {
+                // a folder that couldn't be listed doesn't mean its add-ons were removed
+                if (listedAll)
+                    removed = RemoveOldLinks(basePath, modDataPath, linkedBefore, files, addOns, linkedNow);
+                try
+                {
+                    File.WriteAllLines(listPath, linkedNow.Select(f => f.Key + "|" + f.Value));
+                }
+                catch (Exception ex)
+                {
+                    DiagnosticLog.Log($"Could not write {LinkedFilesListName}: {ex.Message}");
+                }
+            }
+            DiagnosticLog.Log($"Dead Space: {files.Count} files from the game folder, {relinked} linked into ModData now, {kept} left as they are because ModData has its own copy, {removed} old links removed");
 
             // stops the Steam API from restarting the game from its normal folder
             if (File.Exists(Path.Combine(basePath, "steam_api64.dll")))
                 File.WriteAllText(Path.Combine(modDataPath, "steam_appid.txt"), DeadSpaceSteamAppId);
 
-            return Path.Combine(modDataPath, $"{ProfilesLibrary.ProfileName}.exe");
+            return Path.Combine(modDataPath, exeName);
         }
 
         private const string DeadSpaceSteamAppId = "1693980";
+        private const string LinkedFilesListName = "FrostyLinkedFiles.txt";
+        private const string KeptMarker = "kept";
+        private const string LastStartFileName = "FrostyLastLaunch.txt";
+        private static readonly object s_linkLock = new object();
+        private static readonly HashSet<string> ProgramExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".exe", ".dll", ".asi", ".sys", ".bat", ".cmd", ".ps1", ".vbs", ".com", ".scr" };
+
+        // [DS fix] files add-ons made in ModData while the game ran (screenshots, presets, logs) are moved to the game folder and linked back, so deleting ModData doesn't lose them.
+        // Program files are left alone, so nothing new loads in a normal launch, and a file already in the game folder is never replaced
+        public static void SaveAddOnFiles(string basePath, string modDataPath)
+        {
+            if (!Config.Get<bool>(Frosty.Core.Windows.DeadSpaceOptionsData.AddOnsKey, true, ConfigScope.Game) || !Config.Get<bool>(Frosty.Core.Windows.DeadSpaceOptionsData.SaveFilesKey, true, ConfigScope.Game))
+                return;
+
+            lock (s_linkLock)
+            {
+                string listPath = Path.Combine(modDataPath, LinkedFilesListName);
+                if (!File.Exists(listPath))
+                    return;
+
+                Dictionary<string, string> linked = ReadLinkedFiles(listPath);
+                if (linked == null || !TryReadLastLaunch(modDataPath, out DateTime lastStart, out DateTime lastClose))
+                    return;
+
+                string root = modDataPath.TrimEnd('\\', '/');
+                List<string> found = new List<string>();
+                ListGameFolderFiles(root, root, "", found);
+
+                int saved = 0;
+                foreach (string file in found)
+                {
+                    FileInfo made = new FileInfo(Path.Combine(modDataPath, file));
+                    string gameFile = Path.Combine(basePath, file);
+                    string folder = Path.GetDirectoryName(file);
+                    if (folder.Length > 0 && PathGoesThroughLink(basePath, folder))
+                        continue;
+
+                    try
+                    {
+                        // only files made while the game last ran from here, so files put in ModData by hand stay there
+                        if (linked.ContainsKey(file) || made.CreationTimeUtc < lastStart || made.CreationTimeUtc > lastClose || File.Exists(gameFile) || Directory.Exists(gameFile)
+                            || made.Attributes.HasFlag(FileAttributes.ReadOnly) || IsProgramFile(made.FullName))
+                            continue;
+
+                        Directory.CreateDirectory(Path.GetDirectoryName(gameFile));
+                        File.Move(made.FullName, gameFile);
+                        if (!CreateHardLink(made.FullName, gameFile, IntPtr.Zero))
+                        {
+                            DiagnosticLog.Log($"Dead Space: could not link {file} back into ModData (error {Marshal.GetLastWin32Error()}), left it in ModData");
+                            File.Move(gameFile, made.FullName);
+                            continue;
+                        }
+                        linked[file] = DescribeForList(made.FullName);
+                        saved++;
+                    }
+                    catch (Exception ex)
+                    {
+                        DiagnosticLog.Log($"Dead Space: could not save {file} to the game folder: {ex.Message}");
+                    }
+                }
+
+                if (saved > 0)
+                {
+                    try
+                    {
+                        File.WriteAllLines(listPath, linked.Select(f => f.Key + "|" + f.Value));
+                    }
+                    catch (Exception ex)
+                    {
+                        DiagnosticLog.Log($"Could not write {LinkedFilesListName}: {ex.Message}");
+                    }
+                }
+                DiagnosticLog.Log($"Dead Space: {saved} files that add-ons made in ModData moved to the game folder");
+            }
+        }
+
+        // start and close times of the last game run from this ModData; the close time is only known when Frosty saw the game close
+        private static bool TryReadLastLaunch(string modDataPath, out DateTime started, out DateTime closed)
+        {
+            started = DateTime.MaxValue;
+            closed = DateTime.MaxValue;
+            try
+            {
+                string path = Path.Combine(modDataPath, LastStartFileName);
+                if (!File.Exists(path))
+                    return false;
+
+                string[] times = File.ReadAllText(path).Trim().Split('|');
+                if (!long.TryParse(times[0], out long startTicks))
+                    return false;
+                started = new DateTime(startTicks, DateTimeKind.Utc);
+                if (times.Length > 1 && long.TryParse(times[1], out long closeTicks))
+                    closed = new DateTime(closeTicks, DateTimeKind.Utc);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLog.Log($"Could not read {LastStartFileName}: {ex.Message}");
+                return false;
+            }
+        }
+
+        private static void MarkGameClosed(string modDataPath)
+        {
+            lock (s_linkLock)
+            {
+                if (!TryReadLastLaunch(modDataPath, out DateTime started, out DateTime closed) || closed != DateTime.MaxValue)
+                    return;
+                try
+                {
+                    File.WriteAllText(Path.Combine(modDataPath, LastStartFileName), $"{started.Ticks}|{DateTime.UtcNow.Ticks}");
+                }
+                catch (Exception ex)
+                {
+                    DiagnosticLog.Log($"Could not write {LastStartFileName}: {ex.Message}");
+                }
+            }
+        }
+
+        // by extension, or a Windows program file under another name (e.g. ReShade's .addon64)
+        private static bool IsProgramFile(string path)
+        {
+            if (ProgramExtensions.Contains(Path.GetExtension(path)))
+                return true;
+
+            using (FileStream stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                return stream.ReadByte() == 'M' && stream.ReadByte() == 'Z';
+        }
+
+        // the files are saved as soon as the game closes, if Frosty is still open; otherwise on the next launch
+        private static void StartDeadSpace(string executable, string args, string basePath, string modDataPath)
+        {
+            Process process = new Process();
+            process.StartInfo.FileName = executable;
+            process.StartInfo.WorkingDirectory = Path.GetDirectoryName(executable);
+            process.StartInfo.Arguments = args;
+            process.StartInfo.UseShellExecute = false;
+            process.EnableRaisingEvents = true;
+            process.Exited += (sender, e) =>
+            {
+                try
+                {
+                    DiagnosticLog.Log("Dead Space closed");
+                    MarkGameClosed(modDataPath);
+                    SaveAddOnFiles(basePath, modDataPath);
+                }
+                catch (Exception ex)
+                {
+                    DiagnosticLog.Log($"Dead Space: saving add-on files failed: {ex.Message}");
+                }
+                finally
+                {
+                    process.Dispose();
+                }
+            };
+
+            try
+            {
+                process.Start();
+                s_startedGame = process;
+                DiagnosticLog.Log($"Started {Path.GetFileName(executable)}{DescribeProcessId(process)}");
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLog.Log($"Could not start {executable}: {ex.Message}");
+                process.Dispose();
+            }
+        }
+
+        // keeps the started game's Process alive until it closes
+        private static Process s_startedGame;
+
+        // files Frosty writes into ModData itself
+        private static readonly HashSet<string> NotLinkedFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "steam_appid.txt", "user.cfg", LinkedFilesListName, LastStartFileName };
+        private static readonly HashSet<string> NotLinkedFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Data", "ModData", "Update", "Patch", "shader_cache" };
+
+        private enum LinkResult { Linked, Same, Kept, Skipped }
+
+        // everything in the game folder except its data, ModData and installer folders, with paths relative to the game folder; false if a folder couldn't be listed
+        private static bool ListGameFolderFiles(string root, string folder, string modDataPath, List<string> found)
+        {
+            bool atRoot = folder.Length == root.Length;
+            try
+            {
+                foreach (string file in Directory.GetFiles(folder))
+                {
+                    string relative = file.Substring(root.Length + 1);
+                    if (!atRoot || !NotLinkedFiles.Contains(relative))
+                        found.Add(relative);
+                }
+
+                bool listedAll = true;
+                foreach (string subFolder in Directory.GetDirectories(folder))
+                {
+                    DirectoryInfo di = new DirectoryInfo(subFolder);
+                    if (modDataPath.StartsWith(subFolder + "\\", StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    if (atRoot && (NotLinkedFolders.Contains(di.Name) || di.Name.StartsWith("__") || di.Name.StartsWith(".")))
+                        continue;
+                    if (di.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                    {
+                        DiagnosticLog.Log($"Dead Space: skipped {subFolder}, it is a folder link");
+                        continue;
+                    }
+
+                    listedAll &= ListGameFolderFiles(root, subFolder, modDataPath, found);
+                }
+                return listedAll;
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLog.Log($"Dead Space: could not list {folder}: {ex.Message}");
+                return false;
+            }
+        }
+
+        private static LinkResult LinkIntoModData(string basePath, string modDataPath, string file, bool isExe, bool firstRun, Dictionary<string, string> linkedBefore)
+        {
+            // a folder link made by hand already shows the game's files, and replacing files inside it would delete the game's own
+            string folder = Path.GetDirectoryName(file);
+            if (folder.Length > 0 && PathGoesThroughLink(modDataPath, folder))
+                return LinkResult.Skipped;
+
+            FileInfo original = new FileInfo(Path.Combine(basePath, file));
+            FileInfo existing = new FileInfo(Path.Combine(modDataPath, file));
+            bool readOnly = original.Attributes.HasFlag(FileAttributes.ReadOnly);
+
+            if (existing.Exists)
+            {
+                if (IsSameFile(existing.FullName, original.FullName))
+                    return LinkResult.Same;
+
+                // only replace the exe or a link Frosty made (the same file it recorded); before the list existed, the DLLs it always renewed.
+                // anything else is an add-on's saved settings or a file the user put here
+                bool frostysLink = linkedBefore.TryGetValue(file, out string described) && SameId(described, DescribeForList(existing.FullName));
+                bool oldStyleLink = firstRun && (folder.Length == 0 || folder.Equals("x64", StringComparison.OrdinalIgnoreCase))
+                    && Path.GetExtension(file).Equals(".dll", StringComparison.OrdinalIgnoreCase);
+                if (!isExe && !frostysLink && !oldStyleLink)
+                    return LinkResult.Kept;
+
+                // a copy (read-only file, or where linking failed) that is still up to date
+                if (frostysLink && existing.Length == original.Length && existing.LastWriteTimeUtc == original.LastWriteTimeUtc)
+                    return LinkResult.Same;
+
+                if (existing.Attributes.HasFlag(FileAttributes.ReadOnly))
+                    existing.Attributes &= ~FileAttributes.ReadOnly;
+                existing.Delete();
+            }
+
+            Directory.CreateDirectory(existing.DirectoryName);
+
+            // a read-only link would share the flag and stop ModData from being deleted, so those are copied
+            if (readOnly || !CreateHardLink(existing.FullName, original.FullName, IntPtr.Zero))
+            {
+                if (!readOnly)
+                    DiagnosticLog.Log($"Could not link {file} into ModData (error {Marshal.GetLastWin32Error()}), copying it instead");
+                File.Copy(original.FullName, existing.FullName, true);
+                File.SetAttributes(existing.FullName, File.GetAttributes(existing.FullName) & ~FileAttributes.ReadOnly);
+            }
+            return LinkResult.Linked;
+        }
+
+        // Frosty's links from an earlier launch whose game folder file is gone (e.g. an add-on was uninstalled there), or all add-on links once the option is off
+        private static int RemoveOldLinks(string basePath, string modDataPath, Dictionary<string, string> linkedBefore, List<string> files, bool addOns, Dictionary<string, string> linkedNow)
+        {
+            HashSet<string> current = new HashSet<string>(files, StringComparer.OrdinalIgnoreCase);
+            int removed = 0;
+
+            foreach (KeyValuePair<string, string> entry in linkedBefore)
+            {
+                string file = entry.Key;
+                string gameFile = Path.Combine(basePath, file);
+                if (current.Contains(file) || Path.IsPathRooted(file) || file.Contains("..") || (addOns && File.Exists(gameFile)))
+                    continue;
+
+                string folder = Path.GetDirectoryName(file);
+                if (NotLinkedFolders.Contains(folder.Split('\\', '/')[0]) || (folder.Length > 0 && PathGoesThroughLink(modDataPath, folder)))
+                    continue;
+
+                FileInfo old = new FileInfo(Path.Combine(modDataPath, file));
+                if (!old.Exists || !SameId(entry.Value, DescribeForList(old.FullName)))
+                {
+                    // a changed file stays as the user's own, remembered so it is never moved to the game folder
+                    if (old.Exists)
+                        linkedNow[file] = KeptMarker;
+                    else
+                        linkedNow.Remove(file);
+                    continue;
+                }
+
+                // a hard link shares its attributes with the game folder's file, so read-only is put back on it
+                bool readOnly = old.Attributes.HasFlag(FileAttributes.ReadOnly);
+                try
+                {
+                    if (readOnly)
+                        old.Attributes &= ~FileAttributes.ReadOnly;
+                    old.Delete();
+                    linkedNow.Remove(file);
+                    removed++;
+
+                    // and the folders it leaves empty
+                    for (DirectoryInfo di = old.Directory; di.FullName.Length > modDataPath.TrimEnd('\\', '/').Length; di = di.Parent)
+                    {
+                        if (!di.Exists || di.Attributes.HasFlag(FileAttributes.ReparsePoint) || di.EnumerateFileSystemInfos().Any())
+                            break;
+                        di.Delete(false);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    DiagnosticLog.Log($"Could not remove {file} from ModData: {ex.Message}");
+                }
+                finally
+                {
+                    try
+                    {
+                        if (readOnly && File.Exists(gameFile))
+                            File.SetAttributes(gameFile, File.GetAttributes(gameFile) | FileAttributes.ReadOnly);
+                        if (readOnly && File.Exists(old.FullName))
+                            File.SetAttributes(old.FullName, File.GetAttributes(old.FullName) | FileAttributes.ReadOnly);
+                    }
+                    catch (Exception ex)
+                    {
+                        DiagnosticLog.Log($"Could not set {file} back to read-only: {ex.Message}");
+                    }
+                }
+            }
+            return removed;
+        }
+
+        // null if the list is there but can't be read
+        private static Dictionary<string, string> ReadLinkedFiles(string listPath)
+        {
+            Dictionary<string, string> linked = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                if (File.Exists(listPath))
+                {
+                    foreach (string line in File.ReadAllLines(listPath))
+                    {
+                        int split = line.IndexOf('|');
+                        if (split > 0)
+                            linked[line.Substring(0, split)] = line.Substring(split + 1);
+                    }
+                }
+                return linked;
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLog.Log($"Could not read {LinkedFilesListName}: {ex.Message}");
+                return null;
+            }
+        }
+
+        // the file's NTFS id, so a link stays recognised however its contents change
+        private static string DescribeForList(string path) => GetFileId(path, out ulong volume, out ulong index) ? $"{volume:X}:{index:X}" : "";
+
+        private static bool SameId(string first, string second) => first.Length > 0 && first == second;
+
+        private static bool IsSameFile(string first, string second) => SameId(DescribeForList(first), DescribeForList(second));
+
+        private static bool GetFileId(string path, out ulong volume, out ulong index)
+        {
+            volume = 0;
+            index = 0;
+            using (Microsoft.Win32.SafeHandles.SafeFileHandle handle = CreateFile(path, 0, FileShare.ReadWrite | FileShare.Delete, IntPtr.Zero, FileMode.Open, BackupSemantics, IntPtr.Zero))
+            {
+                if (handle.IsInvalid || !GetFileInformationByHandle(handle, out ByHandleFileInformation info))
+                    return false;
+                volume = info.VolumeSerialNumber;
+                index = ((ulong)info.FileIndexHigh << 32) | info.FileIndexLow;
+                return true;
+            }
+        }
+
+        private const uint BackupSemantics = 0x02000000;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct ByHandleFileInformation
+        {
+            public uint FileAttributes;
+            public System.Runtime.InteropServices.ComTypes.FILETIME CreationTime;
+            public System.Runtime.InteropServices.ComTypes.FILETIME LastAccessTime;
+            public System.Runtime.InteropServices.ComTypes.FILETIME LastWriteTime;
+            public uint VolumeSerialNumber;
+            public uint FileSizeHigh;
+            public uint FileSizeLow;
+            public uint NumberOfLinks;
+            public uint FileIndexHigh;
+            public uint FileIndexLow;
+        }
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFile(string fileName, uint desiredAccess, FileShare shareMode, IntPtr securityAttributes, FileMode creationDisposition, uint flagsAndAttributes, IntPtr templateFile);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool GetFileInformationByHandle(Microsoft.Win32.SafeHandles.SafeFileHandle file, out ByHandleFileInformation information);
 
         private static int HighestCasIndex(string catalogPath)
         {
@@ -2838,9 +3283,19 @@ namespace Frosty.ModSupport
             // [DS fix] Dead Space never splits its command line, so -dataPath is never seen; with no dataPath it uses the exe's own folder as the data root
             if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace))
             {
-                string moddedExecutable = PrepareExeInModData(basePath, modDataPath);
+                string moddedExecutable;
+                lock (s_linkLock)
+                    moddedExecutable = PrepareExeInModData(basePath, modDataPath);
                 DiagnosticLog.Log($"Starting Dead Space from its ModData folder: \"{moddedExecutable}\" {additionalArgs}");
-                ExecuteProcess(moddedExecutable, additionalArgs);
+                try
+                {
+                    File.WriteAllText(Path.Combine(modDataPath, LastStartFileName), DateTime.UtcNow.Ticks.ToString());
+                }
+                catch (Exception ex)
+                {
+                    DiagnosticLog.Log($"Could not write {LastStartFileName}: {ex.Message}");
+                }
+                StartDeadSpace(moddedExecutable, additionalArgs, basePath, modDataPath);
                 return;
             }
 
@@ -3406,14 +3861,15 @@ namespace Frosty.ModSupport
 
         private bool IsSamePatch(string modPath)
         {
+            // [DS fix] Dead Space has no Patch folder either, so its layout was never found and ModData was rebuilt on every launch
             string baseLayoutPath = m_fs.ResolvePath("native_patch/layout.toc");
-            if (ProfilesLibrary.IsLoaded(ProfileVersion.StarWarsBattlefrontII, ProfileVersion.Battlefield5, ProfileVersion.StarWarsSquadrons, ProfileVersion.DragonAgeTheVeilguard))
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.StarWarsBattlefrontII, ProfileVersion.Battlefield5, ProfileVersion.StarWarsSquadrons, ProfileVersion.DragonAgeTheVeilguard, ProfileVersion.DeadSpace))
             {
                 baseLayoutPath = m_fs.ResolvePath("native_data/layout.toc");
             }
 
             string modLayoutPath = modPath + "/layout.toc";
-            if (ProfilesLibrary.IsLoaded(ProfileVersion.StarWarsBattlefrontII, ProfileVersion.Battlefield5, ProfileVersion.StarWarsSquadrons, ProfileVersion.DragonAgeTheVeilguard))
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.StarWarsBattlefrontII, ProfileVersion.Battlefield5, ProfileVersion.StarWarsSquadrons, ProfileVersion.DragonAgeTheVeilguard, ProfileVersion.DeadSpace))
             {
                 modLayoutPath = Directory.GetParent(modPath).FullName + "/Data/layout.toc";
             }

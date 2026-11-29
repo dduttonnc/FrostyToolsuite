@@ -931,6 +931,9 @@ namespace FrostyModManager
                     
                     if (Directory.Exists(modDataPath))
                     {
+                        // [DS fix] keep what add-ons made there
+                        if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace))
+                            FrostyModExecutor.SaveAddOnFiles(fs.BasePath, modDataPath);
                         Directory.Delete(modDataPath, true);
                     }
                     
@@ -2952,6 +2955,8 @@ namespace FrostyModManager
 
         private void modDataMenuItem_Click(object sender, RoutedEventArgs e)
         {
+            // [DS fix] add-on files in a Dead Space pack are moved to the game folder before it is deleted
+            ManageModDataWindow.BeforeDelete = ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace) ? path => FrostyModExecutor.SaveAddOnFiles(fs.BasePath, path) : (Action<string>)null;
             ManageModDataWindow win = new ManageModDataWindow();
             win.ShowDialog();
         }

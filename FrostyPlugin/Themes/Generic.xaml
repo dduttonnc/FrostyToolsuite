@@ -697,7 +697,7 @@
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="32"/>
                                 <RowDefinition Height="Auto"/>
-                                <RowDefinition/>
+                                <RowDefinition x:Name="propertiesRow"/>
                                 <RowDefinition x:Name="classViewRow" Height="80"/>
                             </Grid.RowDefinitions>
 
@@ -808,6 +808,25 @@
                                 </Grid>
                             </Grid>
 
+                            <!-- [DAI fix] the description's top edge can be dragged to resize it where DescriptionResizable is on (the Options window) -->
+                            <GridSplitter x:Name="PART_DescriptionSplitter" Grid.Row="3" Height="4" VerticalAlignment="Top" HorizontalAlignment="Stretch" ResizeDirection="Rows" Background="Transparent" Focusable="False" Visibility="Collapsed">
+                                <GridSplitter.Template>
+                                    <ControlTemplate TargetType="{x:Type GridSplitter}">
+                                        <Border Background="{TemplateBinding Background}">
+                                            <Border x:Name="splitterLine" Height="2" VerticalAlignment="Top" Background="Transparent"/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter Property="Background" TargetName="splitterLine" Value="{DynamicResource AccentBrush}"/>
+                                            </Trigger>
+                                            <Trigger Property="IsDragging" Value="True">
+                                                <Setter Property="Background" TargetName="splitterLine" Value="{DynamicResource AccentBrush}"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </GridSplitter.Template>
+                            </GridSplitter>
+
                         </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
@@ -815,6 +834,15 @@
                             <Setter Property="Height" TargetName="classViewRow" Value="0"/>
                             <Setter Property="Visibility" TargetName="classViewGrid" Value="Collapsed"/>
                         </Trigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="DescriptionResizable" Value="True"/>
+                                <Condition Property="ClassViewVisible" Value="True"/>
+                            </MultiTrigger.Conditions>
+                            <Setter Property="Visibility" TargetName="PART_DescriptionSplitter" Value="Visible"/>
+                            <Setter Property="MinHeight" TargetName="propertiesRow" Value="60"/>
+                            <Setter Property="MinHeight" TargetName="classViewRow" Value="44"/>
+                        </MultiTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>

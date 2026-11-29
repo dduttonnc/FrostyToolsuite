@@ -148,7 +148,11 @@ namespace Frosty.Core
         {
             if (Current.Games.ContainsKey(profile))
             {
-                Current.Games.Remove(profile);
+                // [DAI fix] refilled in order, so a game added later goes last (the Load Profile list can sort by order added)
+                List<KeyValuePair<string, GameOptions>> rest = Current.Games.Where(g => g.Key != profile).ToList();
+                Current.Games.Clear();
+                foreach (KeyValuePair<string, GameOptions> game in rest)
+                    Current.Games.Add(game.Key, game.Value);
                 Save();
             }
         }

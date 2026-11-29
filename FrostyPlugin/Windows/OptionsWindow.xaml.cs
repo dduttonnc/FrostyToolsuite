@@ -398,7 +398,7 @@ namespace Frosty.Core.Windows
             new[] { "Launch", nameof(UseSteamProtocol), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(CommandLineArgs) },
             new[] { "Mods & ModData", nameof(UseCustomModsDirectory), nameof(CustomModsDirectory), nameof(MaxCasFileSize), nameof(UseAltSymLink) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
-            new[] { "Interface", nameof(Theme), nameof(ModTooltips), nameof(RememberChoice), nameof(ProgressView) },
+            new[] { "Interface", nameof(Theme), nameof(ModTooltips), nameof(RememberChoice), nameof(ProfileView), nameof(ProgressView) },
             new[] { "Performance", nameof(WorkerPriority), nameof(WorkerThreads) },
             new[] { "Updates", nameof(UpdateCheck) },
         };
@@ -449,6 +449,18 @@ namespace Frosty.Core.Windows
 
         // a method, since the options page would list a static property as a setting
         public static bool IsDetailedProgressView() => Config.Get<string>("ProgressView", "Detailed") != "Simple";
+
+        // [DAI fix] Simple brings back the icon grid the Load Profile window had before
+        [Category("Interface")]
+        [DisplayName("Load Profile View")]
+        [Description("How the Load Profile window shows your games.\r\n\r\nDetailed (the default) lists one game per row with its icon, name, platform and folder. Simple shows only the game icons, like earlier versions, with the selected game's name at the top. Takes effect the next time the Load Profile window opens (File > Select Game).")]
+        [EbxFieldMeta(EbxFieldType.Struct)]
+        [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
+        public CustomComboData<string, string> ProfileView { get; set; }
+
+        private static readonly List<string> profileViewNames = new List<string>() { "Detailed", "Simple" };
+
+        public static bool IsDetailedProfileView() => Config.Get<string>("ProfileView", "Detailed") != "Simple";
 
         // [DAI fix] color theme for the Mod Manager windows, applied as soon as the options are saved
         [Category("Interface")]
@@ -585,6 +597,9 @@ namespace Frosty.Core.Windows
             ProgressView = new CustomComboData<string, string>(progressViewNames, progressViewNames);
             ProgressView.SelectedIndex = IsDetailedProgressView() ? 0 : 1;
 
+            ProfileView = new CustomComboData<string, string>(profileViewNames, profileViewNames);
+            ProfileView.SelectedIndex = IsDetailedProfileView() ? 0 : 1;
+
             List<string> themeNames = FrostyThemeManager.ThemeNames.ToList();
             Theme = new CustomComboData<string, string>(themeNames, themeNames.Select((t, i) => FrostyThemeManager.ThemeDisplayNames[i] + ((t == FrostyThemeManager.DefaultTheme) ? " (default)" : "")).ToList());
             Theme.SelectedIndex = Math.Max(0, themeNames.IndexOf(Config.Get<string>("Theme", FrostyThemeManager.DefaultTheme)));
@@ -608,6 +623,7 @@ namespace Frosty.Core.Windows
             Config.Add("WorkerThreads", WorkerThreads.SelectedValue);
             Config.Add("WorkerPriority", WorkerPriority.SelectedValue);
             Config.Add("ProgressView", ProgressView.SelectedValue);
+            Config.Add("ProfileView", ProfileView.SelectedValue);
             Config.Add("Theme", Theme.SelectedValue);
             Config.Add("ModTooltips", ModTooltips);
             Config.Add("DiagnosticLogging", DiagnosticLogging);
@@ -717,6 +733,41 @@ namespace Frosty.Core.Windows
         }
     }
 
+    // [DS fix] Dead Space runs from ModData, so add-ons in the game folder are linked there
+    [DisplayName("Dead Space")]
+    public class DeadSpaceOptionsData : OptionsExtension
+    {
+        public const string AddOnsKey = "DeadSpaceGameFolderAddOns";
+        public const string SaveFilesKey = "DeadSpaceSaveAddOnFiles";
+
+        [Category("Launch")]
+        [DisplayName("Use Add-ons From the Game Folder")]
+        [Description("Frosty starts Dead Space from its ModData folder. When on, add-ons installed in the game folder (ReShade, OptiScaler, an ASI loader and its plugins, and so on) are linked into ModData on every launch, so they load in modded games and come back on their own after ModData is rebuilt or deleted. Install or remove them in the game folder as usual.\r\n\r\nWhen off, only the game's exe and DLLs are linked into ModData, as before.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool GameFolderAddOns { get; set; } = true;
+
+        [Category("Launch")]
+        [DisplayName("Save Add-on Files to the Game Folder")]
+        [Description("Screenshots, new presets, logs and other files that add-ons create in ModData while you play are moved to the game folder when the game closes (or on the next launch if Frosty was closed), and linked back into ModData. Deleting or rebuilding ModData then doesn't lose them. Program files (.dll, .asi, .exe) are never moved, a file already in the game folder is never replaced, and files you put in ModData yourself stay there.\r\n\r\nOnly used while Use Add-ons From the Game Folder is on. When off, those files stay in ModData only, as before.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        [DependsOn("GameFolderAddOns")]
+        public bool SaveAddOnFiles { get; set; } = true;
+
+        public override void Load()
+        {
+            base.Load();
+            GameFolderAddOns = Config.Get<bool>(AddOnsKey, true, ConfigScope.Game);
+            SaveAddOnFiles = Config.Get<bool>(SaveFilesKey, true, ConfigScope.Game);
+        }
+
+        public override void Save()
+        {
+            base.Save();
+            Config.Add(AddOnsKey, GameFolderAddOns, ConfigScope.Game);
+            Config.Add(SaveFilesKey, SaveAddOnFiles, ConfigScope.Game);
+        }
+    }
+
     /// <summary>
     /// Interaction logic for OptionsWindow.xaml
     /// </summary>
@@ -740,6 +791,15 @@ namespace Frosty.Core.Windows
         // [DAI fix] the window is resizable and keeps its size between sessions
         private Size openedSize;
 
+        // [DAI fix] height of the description at the bottom, shared by every page and kept between sessions
+        public static readonly DependencyProperty DescriptionHeightProperty = DependencyProperty.Register(nameof(DescriptionHeight), typeof(double), typeof(OptionsWindow), new PropertyMetadata(80.0));
+        public double DescriptionHeight
+        {
+            get => (double)GetValue(DescriptionHeightProperty);
+            set => SetValue(DescriptionHeightProperty, value);
+        }
+        private int openedDescriptionHeight;
+
         private void RestoreSize()
         {
             Rect workArea = SystemParameters.WorkArea;
@@ -752,22 +812,37 @@ namespace Frosty.Core.Windows
                 Height = Math.Max(MinHeight, Math.Min(height, workArea.Height));
 
             openedSize = new Size(Math.Round(Width), Math.Round(Height));
+
+            // kept small enough to leave room for the settings list
+            int descriptionHeight = Config.Get<int>("OptionsDescriptionHeight", 0);
+            if (descriptionHeight > 0)
+                DescriptionHeight = Math.Max(44, Math.Min(descriptionHeight, Math.Round(Height) - 240));
+            openedDescriptionHeight = (int)DescriptionHeight;
         }
 
         private void OptionsWindow_Closing(object sender, System.ComponentModel.CancelEventArgs e)
         {
-            if (WindowState != WindowState.Normal)
-                return;
+            bool changed = false;
 
             int width = (int)Math.Round(ActualWidth);
             int height = (int)Math.Round(ActualHeight);
 
-            if (width != openedSize.Width || height != openedSize.Height)
+            if (WindowState == WindowState.Normal && (width != openedSize.Width || height != openedSize.Height))
             {
                 Config.Add("OptionsWindowWidth", width);
                 Config.Add("OptionsWindowHeight", height);
-                Config.Save();
+                changed = true;
             }
+
+            int descriptionHeight = (int)Math.Round(DescriptionHeight);
+            if (descriptionHeight != openedDescriptionHeight)
+            {
+                Config.Add("OptionsDescriptionHeight", descriptionHeight);
+                changed = true;
+            }
+
+            if (changed)
+                Config.Save();
         }
 
         private void OptionsWindow_Loaded(object sender, RoutedEventArgs e)
@@ -780,6 +855,8 @@ namespace Frosty.Core.Windows
                 optionDataList.Add(new ModManagerOptionsData());
                 if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition))
                     optionDataList.Add(new DaiPatchVersionOptionsData());
+                if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace))
+                    optionDataList.Add(new DeadSpaceOptionsData());
             }
 
             // Add plugin settings
@@ -790,10 +867,13 @@ namespace Frosty.Core.Windows
             {
                 optionData.Load();
 
+                FrostyPropertyGrid pg = new FrostyPropertyGrid() { Object = optionData, DescriptionResizable = true };
+                pg.SetBinding(FrostyPropertyGrid.DescriptionHeightProperty, new Binding(nameof(DescriptionHeight)) { Source = this, Mode = BindingMode.TwoWay });
+
                 FrostyTabItem ti = new FrostyTabItem
                 {
                     Header = new OptionsDisplayNameToStringConverter().Convert(optionData, null, null, null),
-                    Content = new FrostyPropertyGrid() {Object = optionData}
+                    Content = pg
                 };
                 optionsTabControl.Items.Add(ti);
             }

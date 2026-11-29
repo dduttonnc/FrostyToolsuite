@@ -1,4 +1,6 @@
-﻿using System.Windows;
+﻿using System;
+using System.IO;
+using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Diagnostics;
@@ -13,6 +15,9 @@ namespace Frosty.Core
         public string GamePath { get; }
         public string ProfileName { get; }
         public string GameName { get; private set; }
+        public string Platform { get; }
+
+        public string Location => Platform != null ? Platform + " \u00B7 " + GamePath : GamePath;
 
         public FrostyConfiguration()
         {
@@ -25,7 +30,8 @@ namespace Frosty.Core
             GamePath = Config.Get<string>("GamePath", "", ConfigScope.Game, profile);
 
             FileVersionInfo vi = FileVersionInfo.GetVersionInfo(System.IO.Path.Combine(GamePath, ProfileName) + ".exe");
-            GameName = vi.ProductName;
+            GameName = string.IsNullOrWhiteSpace(vi.ProductName) ? profile : vi.ProductName;
+            Platform = FindPlatform(GamePath);
 
             // Try to extract the icon
             try
@@ -41,6 +47,24 @@ namespace Frosty.Core
             {
 
             }
+        }
+
+        // [DAI fix] Steam and Epic copies of EA games can have __Installer too, so they're checked first
+        private static string FindPlatform(string gamePath)
+        {
+            try
+            {
+                if (Directory.Exists(Path.Combine(gamePath, ".egstore")))
+                    return "Epic Games";
+                if (gamePath.IndexOf("\\steamapps\\", StringComparison.OrdinalIgnoreCase) != -1 || File.Exists(Path.Combine(gamePath, "steam_appid.txt")))
+                    return "Steam";
+                if (Directory.Exists(Path.Combine(gamePath, "__Installer")))
+                    return "EA app";
+            }
+            catch (Exception)
+            {
+            }
+            return null;
         }
     }
 }
