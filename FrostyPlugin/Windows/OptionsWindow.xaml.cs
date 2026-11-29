@@ -738,6 +738,7 @@ namespace Frosty.Core.Windows
     public class DeadSpaceOptionsData : OptionsExtension
     {
         public const string AddOnsKey = "DeadSpaceGameFolderAddOns";
+        public const string SaveFilesKey = "DeadSpaceSaveAddOnFiles";
 
         [Category("Launch")]
         [DisplayName("Use Add-ons From the Game Folder")]
@@ -745,16 +746,25 @@ namespace Frosty.Core.Windows
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool GameFolderAddOns { get; set; } = true;
 
+        [Category("Launch")]
+        [DisplayName("Save Add-on Files to the Game Folder")]
+        [Description("Screenshots, new presets, logs and other files that add-ons create in ModData while you play are moved to the game folder when the game closes (or on the next launch if Frosty was closed), and linked back into ModData. Deleting or rebuilding ModData then doesn't lose them. Program files (.dll, .asi, .exe) are never moved, a file already in the game folder is never replaced, and files you put in ModData yourself stay there.\r\n\r\nOnly used while Use Add-ons From the Game Folder is on. When off, those files stay in ModData only, as before.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        [DependsOn("GameFolderAddOns")]
+        public bool SaveAddOnFiles { get; set; } = true;
+
         public override void Load()
         {
             base.Load();
             GameFolderAddOns = Config.Get<bool>(AddOnsKey, true, ConfigScope.Game);
+            SaveAddOnFiles = Config.Get<bool>(SaveFilesKey, true, ConfigScope.Game);
         }
 
         public override void Save()
         {
             base.Save();
             Config.Add(AddOnsKey, GameFolderAddOns, ConfigScope.Game);
+            Config.Add(SaveFilesKey, SaveAddOnFiles, ConfigScope.Game);
         }
     }
 
