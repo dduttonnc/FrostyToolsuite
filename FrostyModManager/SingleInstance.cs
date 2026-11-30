@@ -21,7 +21,7 @@ namespace FrostyModManager
         // false when the other copy stays, so this one has to close
         public static bool Check()
         {
-            if (!Config.Get<bool>("SingleInstance", false))
+            if (!Config.Get<bool>("SingleInstance", true))
                 return true;
 
             List<int> others = Others();

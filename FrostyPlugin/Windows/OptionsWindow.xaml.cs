@@ -414,9 +414,9 @@ namespace Frosty.Core.Windows
         // [DAI fix] off gives the old behaviour: any number of Mod Managers can run
         [Category("Interface")]
         [DisplayName("Single Instance")]
-        [Description("Only one Frosty Mod Manager can run at a time. Starting a second one asks whether to end the one already running. Desktop shortcuts still launch while Frosty is open.")]
+        [Description("Only one Frosty Mod Manager runs at a time. Starting a second one asks whether to end the one already running. Desktop shortcuts still launch while Frosty is open. Turn off to run several at once.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
-        public bool SingleInstance { get; set; } = false;
+        public bool SingleInstance { get; set; } = true;
 
         [Category("Launch")]
         [DisplayName("Command Line Arguments")]
@@ -659,7 +659,7 @@ namespace Frosty.Core.Windows
             ModTooltips = Config.Get<bool>("ModTooltips", true);
             ToolbarTools = Config.Get<bool>("ToolbarTools", true);
             ShortcutButton = Config.Get<bool>("ShortcutButton", true);
-            SingleInstance = Config.Get<bool>("SingleInstance", false);
+            SingleInstance = Config.Get<bool>("SingleInstance", true);
             LogWrap = Config.Get<bool>("LogWrap", true);
 
             List<string> threadValues = new List<string>();
