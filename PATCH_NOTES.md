@@ -14,7 +14,7 @@ One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilgu
 
 v1.7.7.1 - 2026.11.30.1
 --------
-Dead Space and DAV: ModData is rebuilt once on the next launch, nothing to delete. Log files older than 14 days are now deleted by default (turn off Automatic Log Cleanup in Options > Logging to keep them). Mirror's Edge Catalyst: the game starts again with EA's servers shut down. Click OK on the server warning. NFS Unbound: if you applied mods with an older build, run Repair in the EA app, then delete the game's ModData folder. Dead Space: if you used another Frosty version for it before, Frosty offers to clean up after it when the game loads.
+1.7.7 was taken down to fix a critical Dead Space issue. This version replaces it and has everything from 1.7.7. Dead Space and DAV: ModData is rebuilt once on the next launch, nothing to delete. Log files older than 14 days are now deleted by default (turn off Automatic Log Cleanup in Options > Logging to keep them). Mirror's Edge Catalyst: the game starts again with EA's servers shut down. Click OK on the server warning. NFS Unbound: if you applied mods with an older build, run Repair in the EA app, then delete the game's ModData folder. Dead Space: if you used another Frosty version for it before, Frosty offers to clean up after it when the game loads.
 
 Improvements:
 - Dead Space: when the game loads, Frosty offers to move files other Frosty versions left in the game folder (dpapi.dll, an ASI loader set to load ModData) to a backup folder, so a normal Steam launch is unmodded again. If the game files still have another version's mods in them, it explains how to repair the game, then rebuilds its cache and ModData. Can be turned off in Options > Dead Space (EA app untested)

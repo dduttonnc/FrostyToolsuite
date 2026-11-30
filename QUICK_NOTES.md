@@ -8,6 +8,7 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 ## 1.7.7.1
 
+- 1.7.7 was taken down to fix a critical Dead Space issue. This version replaces it and has everything from 1.7.7
 - Dead Space and DAV: ModData is rebuilt once on the next launch, nothing to delete
 - Dead Space: Frosty offers to clean up files other Frosty versions left in the game folder, so a normal Steam launch is unmodded again (EA app untested)
 - Dead Space: if another Frosty version put mods into the game files, Frosty explains how to repair the game, then rebuilds its cache and ModData
