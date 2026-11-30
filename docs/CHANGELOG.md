@@ -2,7 +2,7 @@
 
 The detail behind [PATCH_NOTES.md](../PATCH_NOTES.md): what changed in the code and which files. Same three sections, newest first:
 
-1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.7.1, v1.7.7, v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
+1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.7.1, v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
 2. [J-Lyt's Frosty](#2-j-lyts-frosty): v1.0.7 builds
 3. [Original Frosty Toolsuite](#3-original-frosty-toolsuite): v1.0.0 to v1.0.6.4
 
@@ -24,8 +24,6 @@ Code changes are marked with a `[DAI fix]` comment (`[MEA fix]`, `[DS fix]`, `[S
 - NFS Unbound: the SDK generator tries the original 1.0.7 type info patterns before ours. New SDK generated with it for game version 541607. Marked `[NFSU fix]` (`FrostyPlugin/Windows/SdkUpdateWindow.xaml.cs`, `FrostySdk/Profiles/NFSUnboundSDK.dll`)
 - Tools > Create Desktop Shortcut (`DesktopShortcut.Create`) saves a `.lnk` with the game's icon that runs `-shortcut "<profile>" "<pack>"`. That start skips Load Profile, uses `QuickLaunch.Launch` and exits once the game closes. `EndOtherGames` moved to `QuickLaunch` (`FrostyModManager/DesktopShortcut.cs` (new), `FrostyModManager/App.xaml.cs`, `FrostyModManager/QuickLaunch.cs`, `FrostyModManager/Windows/MainWindow.xaml`, `FrostyModManager/Windows/MainWindow.xaml.cs`, `FrostyModManager/Windows/PrelaunchWindow2.xaml.cs`, `FrostyModManager/Themes/Generic.xaml`)
 - Toolbar button `createShortcutButton` right of Advanced runs the same. New option 'Desktop Shortcut Button' (`ShortcutButton`, Options > Interface, default on) hides it (`FrostyModManager/Windows/MainWindow.xaml`, `FrostyModManager/App.xaml`, `FrostyModManager/App.xaml.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`)
-
-## 1.7.7
 
 Tag `2026.11.29.1`. Data numbers: Dead Space ModData 1 -> 2, DAV ModData 1 -> 2, so their ModData is rebuilt once.
 
