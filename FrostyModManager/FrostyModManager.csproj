@@ -183,6 +183,7 @@
     <Compile Include="FrostyAppliedMod.cs" />
     <Compile Include="CacheTools.cs" />
     <Compile Include="PackHelper.cs" />
+    <Compile Include="DesktopShortcut.cs" />
     <Compile Include="QuickLaunch.cs" />
     <Compile Include="Windows\CollectionSettingsWindow.xaml.cs">
       <DependentUpon>CollectionSettingsWindow.xaml</DependentUpon>

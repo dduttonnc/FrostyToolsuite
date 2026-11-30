@@ -210,6 +210,12 @@
                         <MenuItem x:Name="dexInstall" Header="Install" Click="dexInstall_Click"/>
                         <MenuItem x:Name="dexMods" Header="Open Mods Folder" IsEnabled="False" Click="dexMods_Click"/>
                     </MenuItem>
+                    <!-- [DAI fix] launches the game with the selected pack without opening Frosty -->
+                    <MenuItem x:Name="createShortcutMenuItem" Header="Create Desktop Shortcut" Click="createShortcutMenuItem_Click">
+                        <MenuItem.Icon>
+                            <Viewbox Width="16" Height="16"><Path Style="{StaticResource LineIconStyle}" Data="{StaticResource LucideMonitor}"/></Viewbox>
+                        </MenuItem.Icon>
+                    </MenuItem>
                     <MenuItem Header="Open Config">
                         <MenuItem x:Name="openSettingsModManager" Header="Mod Manager" Click="openSettingsModManager_Click"/>
                         <MenuItem x:Name="openSettingsEditor" Header="Editor" Click="openSettingsEditor_Click"/>
