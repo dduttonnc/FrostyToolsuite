@@ -172,7 +172,6 @@ namespace FrostyModManager
                         sb.Append(e.Args[i] + " ");
                     LaunchArgs = sb.ToString().Trim();
 
-                    StartupUri = null;
                     string profile = e.Args[1];
                     string pack = e.Args[2];
                     Dispatcher.BeginInvoke(new Action(() => DesktopShortcut.Run(profile, pack)));
@@ -188,6 +187,9 @@ namespace FrostyModManager
             }
 
             LaunchArgs = sb.ToString().Trim();
+
+            // [DAI fix] set here so a desktop shortcut can start without the Load Profile window
+            StartupUri = new Uri("/FrostyModManager;component/Windows/PrelaunchWindow2.xaml", UriKind.Relative);
         }
 
         public static void CheckVersion()
