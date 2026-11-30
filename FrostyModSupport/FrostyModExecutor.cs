@@ -2612,6 +2612,10 @@ namespace Frosty.ModSupport
             }
             CopyFileIfRequired(m_fs.BasePath + "user.cfg", modDataPath + "user.cfg");
 
+            // [MEC fix] gets the game past EA's shut down servers
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.MirrorsEdgeCatalyst) && MirrorsEdgeOfflineFix.Enabled)
+                MirrorsEdgeOfflineFix.Install(m_fs.BasePath);
+
             // FIFA games require a fifaconfig workaround
             if (ProfilesLibrary.IsLoaded(ProfileVersion.Fifa17,
                 ProfileVersion.Fifa18,

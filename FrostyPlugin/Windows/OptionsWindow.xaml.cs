@@ -793,6 +793,32 @@ namespace Frosty.Core.Windows
         }
     }
 
+    // [MEC fix] EA shut the game's servers down and it hangs at start without the fix
+    [DisplayName("Mirror's Edge Catalyst")]
+    public class MirrorsEdgeOptionsData : OptionsExtension
+    {
+        [Category("Launch")]
+        [DisplayName("Offline Server Fix")]
+        [Description("EA shut down the game's servers, and the game gets stuck on the server warning when it starts. When on, Frosty puts a small fix (by xpawelsky) in the game folder on launch, so OK on the warning works. It stays there, so the game also starts from the EA app. When off, the game's own file is put back.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool OfflineFix { get; set; } = true;
+
+        public override void Load()
+        {
+            base.Load();
+            OfflineFix = MirrorsEdgeOfflineFix.Enabled;
+        }
+
+        public override void Save()
+        {
+            base.Save();
+            bool wasOn = MirrorsEdgeOfflineFix.Enabled;
+            Config.Add(MirrorsEdgeOfflineFix.EnabledKey, OfflineFix, ConfigScope.Game);
+            if (wasOn && !OfflineFix)
+                MirrorsEdgeOfflineFix.Remove(App.FileSystemManager.BasePath);
+        }
+    }
+
     /// <summary>
     /// Interaction logic for OptionsWindow.xaml
     /// </summary>
@@ -882,6 +908,8 @@ namespace Frosty.Core.Windows
                     optionDataList.Add(new DaiPatchVersionOptionsData());
                 if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace))
                     optionDataList.Add(new DeadSpaceOptionsData());
+                if (ProfilesLibrary.IsLoaded(ProfileVersion.MirrorsEdgeCatalyst))
+                    optionDataList.Add(new MirrorsEdgeOptionsData());
             }
 
             // Add plugin settings
