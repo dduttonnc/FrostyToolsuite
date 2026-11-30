@@ -1794,8 +1794,9 @@ namespace Frosty.ModSupport
                 bool repairingLinks = !newInstallation && cmdArgs.Count > 0;
 
                 // if there is a gamedir/shader_cache folder, symlink it
-                string baseShaderCachePath = Path.Combine(m_fs.BasePath, "shader_cache");
-                string shaderCacheLinkPath = Path.Combine(modDataPath, "shader_cache");
+                string shaderCacheFolder = ProfilesLibrary.IsLoaded(ProfileVersion.NeedForSpeedUnbound) ? "shadercache" : "shader_cache"; // [NFSU fix]
+                string baseShaderCachePath = Path.Combine(m_fs.BasePath, shaderCacheFolder);
+                string shaderCacheLinkPath = Path.Combine(modDataPath, shaderCacheFolder);
                 if (Directory.Exists(baseShaderCachePath))
                 {
                     DirectoryInfo shaderCacheLink = new DirectoryInfo(shaderCacheLinkPath);
@@ -1920,7 +1921,8 @@ namespace Frosty.ModSupport
                         }
 
                         // [DS fix] Dead Space cas numbering can have gaps: new cas files go after the highest one
-                        if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace))
+                        // [NFSU fix] Unbound too: writing into a gap ran on into the game's own cas files
+                        if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace, ProfileVersion.NeedForSpeedUnbound))
                             casIndex = Math.Max(casIndex, HighestCasIndex(m_fs.BasePath + m_patchPath + "\\" + catalog) + 1);
 
                         CasBundleAction.CasFiles.Add(catalog, casIndex);
@@ -2611,6 +2613,10 @@ namespace Frosty.ModSupport
                     DiagnosticLog.Log("Frosty's CryptBase.dll in the game folder: " + DiagnosticLog.DescribeFile(m_fs.BasePath + "CryptBase.dll"));
             }
             CopyFileIfRequired(m_fs.BasePath + "user.cfg", modDataPath + "user.cfg");
+
+            // [MEC fix] gets the game past EA's shut down servers
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.MirrorsEdgeCatalyst) && MirrorsEdgeOfflineFix.Enabled)
+                MirrorsEdgeOfflineFix.Install(m_fs.BasePath);
 
             // FIFA games require a fifaconfig workaround
             if (ProfilesLibrary.IsLoaded(ProfileVersion.Fifa17,
@@ -4217,7 +4223,8 @@ namespace Frosty.ModSupport
                         links.Add(new SymLinkStruct(modDataPath + "Update/" + di.Name, di.FullName, true));
                 }
             }
-            else if (m_hasUpdateFolder)
+            // [MEC fix] no Update link when the game has no Update folder: the dead link made ModData rebuild on every launch
+            else if (m_hasUpdateFolder && Directory.Exists(m_fs.BasePath + "Update"))
             {
                 links.Add(new SymLinkStruct(modDataPath + "Update", m_fs.BasePath + "Update", true));
             }

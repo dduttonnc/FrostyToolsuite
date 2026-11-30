@@ -50,6 +50,14 @@ Copyright (c) Lucide Icons and Contributors
 Copyright (c) 2013-present Cole Bemis (icons that came from Feather)
 License (ISC, Feather icons MIT): https://github.com/lucide-icons/lucide/blob/main/LICENSE
 
+Project: MinHook
+Copyright (C) 2009-2017 Tsuda Kageyu. All rights reserved.
+License (BSD 2-Clause): https://github.com/TsudaKageyu/minhook/blob/master/LICENSE.txt
+
+Project: Mirror's Edge Catalyst offline loading fix
+Copyright (c) 2026 xpawelsky
+License (MIT): https://github.com/xpawelsky/me-catalyst-offline-menu-fix/blob/main/LICENSE
+
 Project: Ookii.Dialogs.Wpf
 Copyright (c) 2018-2021 Augusto Proiete. All rights reserved.
 Copyright (c) 2009-2018, Sven Groot. All rights reserved.
