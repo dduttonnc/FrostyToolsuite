@@ -27,6 +27,7 @@
                     case ProfileVersion.MassEffectAndromeda: return 2;
                     case ProfileVersion.DragonAgeTheVeilguard: return 2;
                     case ProfileVersion.DeadSpace: return 2;
+                    case ProfileVersion.NeedForSpeedUnbound: return 2;
                     default: return 1;
                 }
             }
