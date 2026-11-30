@@ -395,7 +395,7 @@ namespace Frosty.Core.Windows
         // [DAI fix] groups and order shown on this page; settings keep their config keys
         private static readonly string[][] categoryLayout =
         {
-            new[] { "Launch", nameof(UseSteamProtocol), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(CommandLineArgs) },
+            new[] { "Launch", nameof(UseSteamProtocol), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(PostLaunchBehavior), nameof(CommandLineArgs) },
             new[] { "Mods & ModData", nameof(UseCustomModsDirectory), nameof(CustomModsDirectory), nameof(MaxCasFileSize), nameof(UseAltSymLink) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
             new[] { "Interface", nameof(Theme), nameof(ModTooltips), nameof(ToolbarTools), nameof(ShortcutButton), nameof(LogWrap), nameof(RememberChoice), nameof(ProfileView), nameof(ProgressView) },
@@ -423,6 +423,33 @@ namespace Frosty.Core.Windows
         [Description("If the game is still running in the background when you launch, Frosty offers to end it and then launch. Anything not saved in the game is lost. When off, Frosty asks whether to turn this on and end the game. Not used while Disable Launch Process Check is on.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool TerminateStuckGame { get; set; } = true;
+
+        // [DAI fix] Minimize is what the Mod Manager always did after a launch
+        [Category("Launch")]
+        [DisplayName("Post Launch Behavior")]
+        [Description("What Frosty does after it launches a game. Desktop shortcuts aren't affected.")]
+        [ChoiceDescriptions(
+            "Minimize: the window minimizes to the taskbar.",
+            "Do Nothing: the window stays open as it is.",
+            "Terminate: Frosty closes. When Launch Platform, Diagnostic Logging or Dead Space still need it, it stays hidden and closes after the game does.",
+            "Minimize to System Tray: Frosty hides to an icon by the clock. Double-click the icon to bring Frosty back, or right-click it for a menu.")]
+        [EbxFieldMeta(EbxFieldType.Struct)]
+        [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
+        public CustomComboData<string, string> PostLaunchBehavior { get; set; }
+
+        public const string PostLaunchMinimize = "Minimize";
+        public const string PostLaunchNothing = "Nothing";
+        public const string PostLaunchTerminate = "Terminate";
+        public const string PostLaunchTray = "Tray";
+
+        private static readonly List<string> postLaunchValues = new List<string>() { PostLaunchMinimize, PostLaunchNothing, PostLaunchTerminate, PostLaunchTray };
+        private static readonly List<string> postLaunchNames = new List<string>() { "Minimize (default)", "Do Nothing", "Terminate", "Minimize to System Tray" };
+
+        public static string GetPostLaunchBehavior()
+        {
+            string value = Config.Get<string>("PostLaunchBehavior", PostLaunchMinimize);
+            return postLaunchValues.Contains(value) ? value : PostLaunchMinimize;
+        }
 
         [Category("Mods & ModData")]
         [DisplayName("Enable Custom Mods Directory")]
@@ -640,6 +667,9 @@ namespace Frosty.Core.Windows
             WorkerPriority = new CustomComboData<string, string>(priorityNames, priorityNames);
             WorkerPriority.SelectedIndex = Math.Max(0, priorityNames.IndexOf(Config.Get<string>("WorkerPriority", "Low")));
 
+            PostLaunchBehavior = new CustomComboData<string, string>(postLaunchValues, postLaunchNames);
+            PostLaunchBehavior.SelectedIndex = postLaunchValues.IndexOf(GetPostLaunchBehavior());
+
             ProgressView = new CustomComboData<string, string>(progressViewNames, progressViewNames);
             ProgressView.SelectedIndex = IsDetailedProgressView() ? 0 : 1;
 
@@ -662,6 +692,7 @@ namespace Frosty.Core.Windows
             Config.Add("UseDefaultProfile2", RememberChoice);
             Config.Add("CommandLineArgs", CommandLineArgs, ConfigScope.Game);
             Config.Add("TerminateStuckGame", TerminateStuckGame);
+            Config.Add("PostLaunchBehavior", PostLaunchBehavior.SelectedValue);
             
             Config.Add("UseCustomModsDirectory", UseCustomModsDirectory);
             Config.Add("CustomModsDirectory", CustomModsDirectory);
@@ -794,11 +825,20 @@ namespace Frosty.Core.Windows
         [DependsOn("GameFolderAddOns")]
         public bool SaveAddOnFiles { get; set; } = true;
 
+        [Category("Other Frosty Versions")]
+        [DisplayName("Check for Other Frosty Versions' Files")]
+        [Description("When Dead Space loads, Frosty looks for files that other Frosty versions for Dead Space leave behind: a dpapi.dll or ASI loader setup that loads mods in a normal launch, and game files that still have mods in them. It offers to move those files to a backup folder and never links them into ModData. Turning this back on also brings back any of its questions you chose not to see again.\r\n\r\nWhen off, nothing is checked and those files are linked into ModData like any add-on, as before.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool CheckOtherFrosty { get; set; } = true;
+
+        private bool checkWasOn;
+
         public override void Load()
         {
             base.Load();
             GameFolderAddOns = Config.Get<bool>(AddOnsKey, true, ConfigScope.Game);
             SaveAddOnFiles = Config.Get<bool>(SaveFilesKey, true, ConfigScope.Game);
+            CheckOtherFrosty = checkWasOn = Config.Get<bool>(DeadSpaceOtherFrosty.CheckKey, true, ConfigScope.Game);
         }
 
         public override void Save()
@@ -806,6 +846,13 @@ namespace Frosty.Core.Windows
             base.Save();
             Config.Add(AddOnsKey, GameFolderAddOns, ConfigScope.Game);
             Config.Add(SaveFilesKey, SaveAddOnFiles, ConfigScope.Game);
+            Config.Add(DeadSpaceOtherFrosty.CheckKey, CheckOtherFrosty, ConfigScope.Game);
+            if (CheckOtherFrosty && !checkWasOn)
+            {
+                Config.Remove(DeadSpaceOtherFrosty.FilesNoAskKey, ConfigScope.Game);
+                Config.Remove(DeadSpaceOtherFrosty.DataNoAskKey, ConfigScope.Game);
+            }
+            checkWasOn = CheckOtherFrosty;
         }
     }
 

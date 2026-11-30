@@ -13,7 +13,6 @@ using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Media.Imaging;
 using System.Windows.Shell;
-using System.Windows.Threading;
 
 namespace FrostyModManager
 {
@@ -21,11 +20,6 @@ namespace FrostyModManager
     public static class DesktopShortcut
     {
         public const string Argument = "-shortcut";
-
-        // the Launch Platform watcher can wait this long for the game to come back after its first process closes
-        private const int NeverPlayedWaitSeconds = 190;
-        private const int ClosedWaitSeconds = 20;
-        private const int PlayedSeconds = 30;
 
         private static Window host;
 
@@ -146,7 +140,9 @@ namespace FrostyModManager
                 case QuickLaunch.Result.Launched:
                     DiagnosticReport.WatchGame();
                     host.Hide();
-                    ExitAfterGame(profile);
+
+                    // Frosty stays open while the game runs: Launch Platform closes the launchers and Dead Space saves its add-on files once the game closes
+                    PostLaunch.CloseAfterGame(host, profile);
                     return true;
 
                 case QuickLaunch.Result.NeedsBuild:
@@ -175,35 +171,6 @@ namespace FrostyModManager
             Application.Current.MainWindow = splash;
             splash.Show();
             host.Close();
-        }
-
-        // Frosty stays open while the game runs: Launch Platform closes the launchers and Dead Space saves its add-on files once the game closes
-        private static void ExitAfterGame(string profile)
-        {
-            Stopwatch sinceSeen = Stopwatch.StartNew();
-            Stopwatch running = new Stopwatch();
-            bool played = false;
-
-            DispatcherTimer timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
-            timer.Tick += (s, e) =>
-            {
-                if (QuickLaunch.IsRunning(profile))
-                {
-                    sinceSeen.Restart();
-                    running.Start();
-                    played |= running.Elapsed.TotalSeconds >= PlayedSeconds;
-                    return;
-                }
-
-                running.Reset();
-                if (sinceSeen.Elapsed.TotalSeconds >= (played ? ClosedWaitSeconds : NeverPlayedWaitSeconds))
-                {
-                    timer.Stop();
-                    App.Logger.Log("{0} closed, Frosty is closing too", profile);
-                    host.Close();
-                }
-            };
-            timer.Start();
         }
 
         // the name players know, without characters a file name can't have

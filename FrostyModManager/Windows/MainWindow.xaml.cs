@@ -917,12 +917,12 @@ namespace FrostyModManager
                 lastLaunch = DateTime.Now;
             }
 
-            if (retCode != -1)
-                WindowState = WindowState.Minimized;
-
             // kill the application if launched from the command line
             if (App.LaunchGameImmediately)
                 Close();
+            // [DAI fix] Post Launch Behavior option
+            else if (retCode != -1)
+                PostLaunch.Apply(this, ProfilesLibrary.ProfileName, () => launchButton_Click(this, new RoutedEventArgs()));
 
             GC.Collect();
         }

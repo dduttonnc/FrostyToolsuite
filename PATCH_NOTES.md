@@ -2,7 +2,7 @@
 
 Notes for three Frosty programs, each with its own version numbers, newest first:
 
-1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.7, v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
+1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.7.1, v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
 2. [J-Lyt's Frosty](#2-j-lyts-frosty): v1.0.7 builds
 3. [Original Frosty Toolsuite](#3-original-frosty-toolsuite): v1.0.0 to v1.0.6.4
 
@@ -14,9 +14,20 @@ One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilgu
 
 Not released yet
 --------
-Mirror's Edge Catalyst: the game starts again with EA's servers shut down. Click OK on the server warning. No need to delete Caches or ModData after updating. NFS Unbound: if you applied mods with an older build, run Repair in the EA app, then delete the game's ModData folder.
+No need to delete Caches or ModData after updating.
 
 Improvements:
+- New 'Post Launch Behavior' option (Options > Launch) picks what Frosty does after it launches a game: Minimize (default, same as before), Do Nothing, Terminate or Minimize to System Tray. Desktop shortcuts aren't affected
+- Terminate closes Frosty once the game is launched. If Launch Platform, Diagnostic Logging or Dead Space still need Frosty, it stays hidden and closes after the game does
+- Minimize to System Tray hides Frosty to an icon by the clock. Double-click the icon to bring Frosty back, or right-click it for Restore, Launch and Exit
+- The description at the bottom of the Options window shows what the picked Post Launch Behavior choice does
+
+v1.7.7.1 - 2026.11.30.1
+--------
+1.7.7 was taken down to fix a critical Dead Space issue. This version replaces it and has everything from 1.7.7. Dead Space and DAV: ModData is rebuilt once on the next launch, nothing to delete. Log files older than 14 days are now deleted by default (turn off Automatic Log Cleanup in Options > Logging to keep them). Mirror's Edge Catalyst: the game starts again with EA's servers shut down. Click OK on the server warning. NFS Unbound: if you applied mods with an older build, run Repair in the EA app, then delete the game's ModData folder. Dead Space: if you used another Frosty version for it before, Frosty offers to clean up after it when the game loads.
+
+Improvements:
+- Dead Space: when the game loads, Frosty offers to move files other Frosty versions left in the game folder (dpapi.dll, an ASI loader set to load ModData) to a backup folder, so a normal Steam launch is unmodded again. If the game files still have another version's mods in them, it explains how to repair the game, then rebuilds its cache and ModData. Can be turned off in Options > Dead Space (EA app untested)
 - Mirror's Edge Catalyst: the game gets past the server warning at start again. Frosty puts xpawelsky's offline fix in the game folder on launch, and it stays there so the EA app can start the game too. Can be turned off in Options > Mirror's Edge Catalyst (EA app only, Steam untested)
 - Mirror's Edge Catalyst: no more "hasn't been tested" message when picking it in the Mod Manager, and it's listed with the tested games
 - NFS Unbound: SDK updated for the current game version, and the SDK generator also tries the search patterns from the original Frosty 1.0.7
@@ -25,17 +36,6 @@ Improvements:
 - NFS Unbound: no more "hasn't been tested" message when picking it in the Mod Manager, and it's listed with the tested games
 - New Tools > Create Desktop Shortcut puts a shortcut on the desktop that starts the game with the selected pack, like Quick Launch. If ModData needs building, the Mod Manager opens first and builds it
 - New Create Desktop Shortcut button next to Advanced does the same. Can be hidden in Options > Interface
-
-Bug Fixes:
-- ModData is no longer rebuilt on every launch for games with no Update folder, like Mirror's Edge Catalyst
-- NFS Unbound: applying mods no longer overwrites some of the game's own files, which made the game lock up. ModData is rebuilt once on the next launch (EA app only, Steam/Epic untested)
-- Frosty no longer writes new mod files through a ModData link into the game folder
-
-v1.7.7 - 2026.11.29.1
---------
-Dead Space and DAV: ModData is rebuilt once on the next launch, nothing to delete. Log files older than 14 days are now deleted by default (turn off Automatic Log Cleanup in Options > Logging to keep them).
-
-Improvements:
 - Dead Space: ModData is no longer rebuilt on every launch. After a game update it's rebuilt from scratch
 - Dead Space: screenshots, presets and other files add-ons save are moved to the game folder, so deleting ModData no longer loses them (delete them there). Can be turned off in Options > Dead Space (tested on Steam, EA app untested)
 - Dead Space: add-ons in the game folder (ReShade, OptiScaler, ASI loader) now work when launching from Frosty and survive deleting ModData. Can be turned off in Options > Dead Space (tested on Steam, EA app untested)
@@ -75,6 +75,10 @@ Improvements:
 - New Tools > Open Log Folder opens the Logs folder with the current log selected
 
 Bug Fixes:
+- Dead Space: other Frosty versions' files and their DSBackup folder are no longer linked into ModData, and ones already linked are removed
+- ModData is no longer rebuilt on every launch for games with no Update folder, like Mirror's Edge Catalyst
+- NFS Unbound: applying mods no longer overwrites some of the game's own files, which made the game lock up. ModData is rebuilt once on the next launch (EA app only, Steam/Epic untested)
+- Frosty no longer writes new mod files through a ModData link into the game folder
 - Half-made ModData (Frosty closed or crashed at the admin prompt) is repaired on the next launch. ModData an older version left half-made, or broken by a game folder move, is rebuilt once
 - Saying No to the second admin prompt while applying mods now asks again, like the first one, instead of leaving ModData incomplete
 - A mod with a damaged icon or screenshot now loads without that picture instead of missing from the list, and installing one no longer closes the Mod Manager
