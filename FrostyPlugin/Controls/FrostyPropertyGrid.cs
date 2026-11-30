@@ -170,7 +170,7 @@ namespace Frosty.Core.Controls
                         if (item.IsArrayChild)
                             item = item.Parent;
 
-                        return param.Equals("Name") ? item.DisplayName : item.Description;
+                        return param.Equals("Name") ? item.DisplayName : item.Description + ChoiceDescription(item);
                     }
                 }
             }
@@ -205,6 +205,17 @@ namespace Frosty.Core.Controls
 
                 return attr != null ? attr.Description : "";
             }
+        }
+
+        // [DAI fix] a dropdown setting can describe the choice that is picked
+        private static string ChoiceDescription(FrostyPropertyGridItemData item)
+        {
+            string[] choices = item.GetCustomAttribute<ChoiceDescriptionsAttribute>()?.Descriptions;
+            if (choices == null || item.Value == null)
+                return "";
+
+            int picked = item.Value.GetType().GetProperty("SelectedIndex")?.GetValue(item.Value) as int? ?? -1;
+            return (picked >= 0 && picked < choices.Length) ? "\r\n" + choices[picked] : "";
         }
 
         public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture)

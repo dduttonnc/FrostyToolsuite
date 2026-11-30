@@ -77,6 +77,7 @@
     <Reference Include="System" />
     <Reference Include="System.Data" />
     <Reference Include="System.Drawing" />
+    <Reference Include="System.Windows.Forms" />
     <PackageReference Include="gong-wpf-dragdrop" Version="4.0.0" />
     <PackageReference Include="ILRepack.Lib.MSBuild.Task" Version="2.0.43">
       <PrivateAssets>all</PrivateAssets>
@@ -184,7 +185,9 @@
     <Compile Include="CacheTools.cs" />
     <Compile Include="PackHelper.cs" />
     <Compile Include="DesktopShortcut.cs" />
+    <Compile Include="PostLaunch.cs" />
     <Compile Include="QuickLaunch.cs" />
+    <Compile Include="TrayIcon.cs" />
     <Compile Include="Windows\CollectionSettingsWindow.xaml.cs">
       <DependentUpon>CollectionSettingsWindow.xaml</DependentUpon>
     </Compile>

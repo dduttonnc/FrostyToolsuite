@@ -802,6 +802,8 @@
                                             <MultiBinding Converter="{StaticResource FrostyObjectTypeConverter}" ConverterParameter="Description">
                                                 <Binding Path="Object" RelativeSource="{RelativeSource TemplatedParent}" Mode="OneWay"/>
                                                 <Binding Path="SelectedItem" ElementName="tv" Mode="OneWay"/>
+                                                <!-- [DAI fix] only so the text refreshes when a dropdown's choice has its own description -->
+                                                <Binding Path="SelectedItem.Value" ElementName="tv" Mode="OneWay"/>
                                             </MultiBinding>
                                         </TextBox.Text>
                                     </TextBox>

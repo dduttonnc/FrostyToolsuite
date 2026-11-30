@@ -207,7 +207,7 @@ namespace FrostyModManager.Windows
                 case QuickLaunch.Result.Launched:
                     RememberProfile(profile);
                     DiagnosticReport.WatchGame();
-                    WindowState = WindowState.Minimized;
+                    PostLaunch.Apply(this, profile, () => LaunchGame(profile));
                     break;
                 case QuickLaunch.Result.NeedsBuild:
                     OpenModManager(profile, true);
