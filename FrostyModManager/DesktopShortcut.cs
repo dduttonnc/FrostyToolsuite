@@ -90,18 +90,25 @@ namespace FrostyModManager
             try
             {
                 if (!Launch(profile, pack))
-                    host.Close();
+                    Exit();
             }
             catch (Exception e)
             {
                 App.Logger.LogError("Launch from the desktop shortcut failed: {0}", e.Message);
                 DiagnosticLog.Log("Launch from the desktop shortcut failed: " + e);
                 FrostyMessageBox.Show($"The game couldn't be launched.\r\n\r\n{e.Message}", "Frosty Mod Manager");
-                host.Close();
+                Exit();
             }
         }
 
-        // true while Frosty has more to do: the game is running or the Mod Manager is opening
+        // nothing left open or hidden may keep Frosty running
+        private static void Exit()
+        {
+            host.Close();
+            Application.Current?.Shutdown();
+        }
+
+        // true while Frosty has more to do: it waits for the game to close or the Mod Manager is opening
         private static bool Launch(string profile, string pack)
         {
             string shortcutHelp = "Open Frosty Mod Manager, pick the game and use Tools > Create Desktop Shortcut to make a new shortcut.";
@@ -139,9 +146,15 @@ namespace FrostyModManager
             {
                 case QuickLaunch.Result.Launched:
                     DiagnosticReport.WatchGame();
-                    host.Hide();
+                    if (!PostLaunch.NeededWhileGameRuns())
+                    {
+                        App.Logger.Log("{0} launched, Frosty is closing", game);
+                        return false;
+                    }
 
-                    // Frosty stays open while the game runs: Launch Platform closes the launchers and Dead Space saves its add-on files once the game closes
+                    // Launch Platform closes the launchers, Dead Space saves its add-on files and Diagnostic Logging records the exit once the game closes
+                    App.Logger.Log("Frosty stays open in the background and closes after {0} does", game);
+                    host.Hide();
                     PostLaunch.CloseAfterGame(host, profile);
                     return true;
 

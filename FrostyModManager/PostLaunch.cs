@@ -47,7 +47,7 @@ namespace FrostyModManager
         }
 
         // once the game closes, Launch Platform closes the launchers, Dead Space saves its add-on files and Diagnostic Logging records how the game exited
-        private static bool NeededWhileGameRuns()
+        public static bool NeededWhileGameRuns()
         {
             return DiagnosticLog.Enabled
                 || Config.Get("PlatformLaunchingEnabled", false, ConfigScope.Game)
@@ -78,6 +78,8 @@ namespace FrostyModManager
                     timer.Stop();
                     App.Logger.Log("{0} closed, Frosty is closing too", profile);
                     window.Close();
+                    // nothing left open or hidden may keep Frosty running
+                    Application.Current?.Shutdown();
                 }
             };
             timer.Start();

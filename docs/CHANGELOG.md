@@ -16,6 +16,8 @@ Code changes are marked with a `[DAI fix]` comment (`[MEA fix]`, `[DS fix]`, `[S
 - Terminate closes the window. With Launch Platform on, Diagnostic Logging on or Dead Space loaded it hides instead and `CloseAfterGame` (moved from `DesktopShortcut`) closes it once the game is gone (`FrostyModManager/PostLaunch.cs`, `FrostyModManager/DesktopShortcut.cs`)
 - Minimize to System Tray hides the window behind a WinForms `NotifyIcon` with Restore, Launch and Exit. The icon is removed on restore, exit and crash. New `System.Windows.Forms` reference (`FrostyModManager/TrayIcon.cs` (new), `FrostyModManager/App.xaml.cs`, `FrostyModManager/FrostyModManager.csproj`)
 - New `ChoiceDescriptions` attribute adds the picked choice's line to a dropdown setting's description in the property grid (`FrostyPlugin/Misc/CustomComboData.cs`, `FrostyPlugin/Controls/FrostyPropertyGrid.cs`, `FrostyPlugin/Themes/Generic.xaml`)
+- Shortcut launches exit right after the launch unless `PostLaunch.NeededWhileGameRuns` (now public). `CloseAfterGame` and the shortcut's exit also call `Application.Shutdown` (`FrostyModManager/DesktopShortcut.cs`, `FrostyModManager/PostLaunch.cs`)
+- `DeleteCache` checks for the running game before `OtherFrostyRunning` (`FrostyModManager/Windows/MainWindow.xaml.cs`)
 
 ## 1.7.7.1
 
