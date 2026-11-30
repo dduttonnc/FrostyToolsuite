@@ -4217,7 +4217,8 @@ namespace Frosty.ModSupport
                         links.Add(new SymLinkStruct(modDataPath + "Update/" + di.Name, di.FullName, true));
                 }
             }
-            else if (m_hasUpdateFolder)
+            // [MEC fix] no Update link when the game has no Update folder: the dead link made ModData rebuild on every launch
+            else if (m_hasUpdateFolder && Directory.Exists(m_fs.BasePath + "Update"))
             {
                 links.Add(new SymLinkStruct(modDataPath + "Update", m_fs.BasePath + "Update", true));
             }
