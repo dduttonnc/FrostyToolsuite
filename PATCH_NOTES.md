@@ -22,6 +22,7 @@ Improvements:
 - NFS Unbound: SDK updated for the current game version, and the SDK generator also tries the search patterns from the original Frosty 1.0.7
 - NFS Unbound: mods that change initfs files now apply
 - NFS Unbound: the game's shader cache is linked into ModData
+- NFS Unbound: no more "hasn't been tested" message when picking it in the Mod Manager, and it's listed with the tested games
 
 Bug Fixes:
 - ModData is no longer rebuilt on every launch for games with no Update folder, like Mirror's Edge Catalyst
