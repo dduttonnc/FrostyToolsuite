@@ -159,15 +159,18 @@ namespace FrostyModManager
                     return true;
 
                 case QuickLaunch.Result.NeedsBuild:
-                    OpenModManager(profile, pack);
-                    return true;
+                    return OpenModManager(profile, pack);
             }
             return false;
         }
 
         // the Mod Manager builds ModData and then launches, same as Launch on the Load Profile window
-        private static void OpenModManager(string profile, string pack)
+        private static bool OpenModManager(string profile, string pack)
         {
+            // from here on this is a full Mod Manager; checked before the pack is saved, since a copy that gets ended saves its own settings
+            if (!SingleInstance.Check())
+                return false;
+
             Config.Add("SelectedPack", pack, ConfigScope.Game);
             Config.Save();
 
@@ -175,8 +178,7 @@ namespace FrostyModManager
             if (QuickLaunch.LoadedProfile != null)
             {
                 Process.Start(new ProcessStartInfo(Assembly.GetEntryAssembly().Location, $"-profile {Quote(profile)} -loadandplay") { WorkingDirectory = Environment.CurrentDirectory });
-                host.Close();
-                return;
+                return false;
             }
 
             App.LaunchAfterLoad = true;
@@ -184,6 +186,7 @@ namespace FrostyModManager
             Application.Current.MainWindow = splash;
             splash.Show();
             host.Close();
+            return true;
         }
 
         // the name players know, without characters a file name can't have

@@ -1427,6 +1427,13 @@ namespace Frosty.ModSupport
 
         public int Run(FileSystemManager inFs, CancellationToken cancelToken, ILogger inLogger, string rootPath, string modPackName, string additionalArgs, params string[] modPaths)
         {
+            // [DAI fix] a second Mod Manager warns before it ends this one part way through
+            using (CheckOnly ? null : InstanceMarks.Set(InstanceMarks.ApplyingMods))
+                return RunMods(inFs, cancelToken, inLogger, rootPath, modPackName, additionalArgs, modPaths);
+        }
+
+        private int RunMods(FileSystemManager inFs, CancellationToken cancelToken, ILogger inLogger, string rootPath, string modPackName, string additionalArgs, string[] modPaths)
+        {
             m_modDirName = "ModData\\" + modPackName;
             cancelToken.ThrowIfCancellationRequested();
 

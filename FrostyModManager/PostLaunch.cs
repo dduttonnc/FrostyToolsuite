@@ -54,9 +54,12 @@ namespace FrostyModManager
                 || ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace);
         }
 
+        private static IDisposable waitingMark;
+
         // closes the window, and Frosty with it, when the game has been gone for a while
         public static void CloseAfterGame(Window window, string profile)
         {
+            waitingMark = InstanceMarks.Set(InstanceMarks.WaitingForGame);
             Stopwatch sinceSeen = Stopwatch.StartNew();
             Stopwatch running = new Stopwatch();
             bool played = false;

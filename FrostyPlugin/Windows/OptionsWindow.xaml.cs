@@ -398,7 +398,7 @@ namespace Frosty.Core.Windows
             new[] { "Launch", nameof(UseSteamProtocol), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(PostLaunchBehavior), nameof(CommandLineArgs) },
             new[] { "Mods & ModData", nameof(UseCustomModsDirectory), nameof(CustomModsDirectory), nameof(MaxCasFileSize), nameof(UseAltSymLink) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
-            new[] { "Interface", nameof(Theme), nameof(ModTooltips), nameof(ToolbarTools), nameof(ShortcutButton), nameof(LogWrap), nameof(RememberChoice), nameof(ProfileView), nameof(ProgressView) },
+            new[] { "Interface", nameof(Theme), nameof(ModTooltips), nameof(ToolbarTools), nameof(ShortcutButton), nameof(LogWrap), nameof(RememberChoice), nameof(SingleInstance), nameof(ProfileView), nameof(ProgressView) },
             new[] { "Performance", nameof(WorkerPriority), nameof(WorkerThreads) },
             new[] { "Updates", nameof(UpdateCheck) },
         };
@@ -410,6 +410,13 @@ namespace Frosty.Core.Windows
         [Description("If true, the last chosen profile will be automatically loaded when starting the Mod Manager.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool RememberChoice { get; set; } = false;
+
+        // [DAI fix] off gives the old behaviour: any number of Mod Managers can run
+        [Category("Interface")]
+        [DisplayName("Single Instance")]
+        [Description("Only one Frosty Mod Manager can run at a time. Starting a second one asks whether to end the one already running. Desktop shortcuts still launch while Frosty is open.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool SingleInstance { get; set; } = false;
 
         [Category("Launch")]
         [DisplayName("Command Line Arguments")]
@@ -652,6 +659,7 @@ namespace Frosty.Core.Windows
             ModTooltips = Config.Get<bool>("ModTooltips", true);
             ToolbarTools = Config.Get<bool>("ToolbarTools", true);
             ShortcutButton = Config.Get<bool>("ShortcutButton", true);
+            SingleInstance = Config.Get<bool>("SingleInstance", false);
             LogWrap = Config.Get<bool>("LogWrap", true);
 
             List<string> threadValues = new List<string>();
@@ -705,6 +713,7 @@ namespace Frosty.Core.Windows
             Config.Add("ModTooltips", ModTooltips);
             Config.Add("ToolbarTools", ToolbarTools);
             Config.Add("ShortcutButton", ShortcutButton);
+            Config.Add("SingleInstance", SingleInstance);
             Config.Add("LogWrap", LogWrap);
             Config.Add("DiagnosticLogging", DiagnosticLogging);
             Config.Add("AutoLogCleanup", AutoLogCleanup);
