@@ -1189,17 +1189,18 @@ namespace FrostyModManager
         {
             string gameName = ProfilesLibrary.DisplayName;
             string title = allGames ? "Delete Cache for All Games" : "Delete Cache";
+            // checked first: a Frosty started by a desktop shortcut can be waiting in the background for the game to close
+            if (FrostyModExecutor.IsGameRunning())
+            {
+                FrostyMessageBox.Show($"Close {gameName} first. Frosty restarts after deleting the cache.", title);
+                return;
+            }
             string other = CacheTools.OtherFrostyRunning(out bool sameFolder);
             if (other != null)
             {
                 FrostyMessageBox.Show(sameFolder
                     ? $"Close {other} first. It runs from the same folder, so it may be using this cache."
                     : $"Close {other} first. Frosty couldn't check which folder it runs from (it may belong to another Windows user), so it may be using this cache.", title);
-                return;
-            }
-            if (FrostyModExecutor.IsGameRunning())
-            {
-                FrostyMessageBox.Show($"Close {gameName} first. Frosty restarts after deleting the cache.", title);
                 return;
             }
 
