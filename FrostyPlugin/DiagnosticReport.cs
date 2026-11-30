@@ -215,7 +215,7 @@ namespace Frosty.Core
                 sources.Add(source.Path + (Directory.Exists(fs.BasePath + source.Path) ? "" : " (missing)"));
             DiagnosticLog.Log($"Data folders: {string.Join(", ", sources)}; {fs.SuperBundleCount} superbundles, {fs.Catalogs.Count()} catalogs");
 
-            string[] markers = { "steam_appid.txt", "steam_api64.dll", ".egstore", "EOSSDK-Win64-Shipping.dll", "__Installer", "CryptBase.dll", "bcrypt.dll", "d3d11.dll", "dxgi.dll", "dinput8.dll", "version.dll", "DAVE.asi", "DAVExtender", ProfilesLibrary.ProfileName + ".orig.exe", "DatapathFix.exe", "tmp" };
+            string[] markers = { "steam_appid.txt", "steam_api64.dll", ".egstore", "EOSSDK-Win64-Shipping.dll", "__Installer", "CryptBase.dll", "Engine.BuildInfo_Win64_retail_original.dll", "bcrypt.dll", "d3d11.dll", "dxgi.dll", "dinput8.dll", "version.dll", "DAVE.asi", "DAVExtender", ProfilesLibrary.ProfileName + ".orig.exe", "DatapathFix.exe", "tmp" };
             List<string> found = markers.Where(m => File.Exists(Path.Combine(fs.BasePath, m)) || Directory.Exists(Path.Combine(fs.BasePath, m))).ToList();
             string steamAppId = Path.Combine(fs.BasePath, "steam_appid.txt");
             if (File.Exists(steamAppId))

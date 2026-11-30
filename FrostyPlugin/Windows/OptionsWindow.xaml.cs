@@ -398,7 +398,7 @@ namespace Frosty.Core.Windows
             new[] { "Launch", nameof(UseSteamProtocol), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(CommandLineArgs) },
             new[] { "Mods & ModData", nameof(UseCustomModsDirectory), nameof(CustomModsDirectory), nameof(MaxCasFileSize), nameof(UseAltSymLink) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
-            new[] { "Interface", nameof(Theme), nameof(ModTooltips), nameof(ToolbarTools), nameof(LogWrap), nameof(RememberChoice), nameof(ProfileView), nameof(ProgressView) },
+            new[] { "Interface", nameof(Theme), nameof(ModTooltips), nameof(ToolbarTools), nameof(ShortcutButton), nameof(LogWrap), nameof(RememberChoice), nameof(ProfileView), nameof(ProgressView) },
             new[] { "Performance", nameof(WorkerPriority), nameof(WorkerThreads) },
             new[] { "Updates", nameof(UpdateCheck) },
         };
@@ -496,6 +496,19 @@ namespace Frosty.Core.Windows
         {
             if (Application.Current != null)
                 Application.Current.Resources["ToolbarToolsVisibility"] = Config.Get<bool>("ToolbarTools", true) ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        // [DAI fix] off hides the toolbar button; Tools > Create Desktop Shortcut stays
+        [Category("Interface")]
+        [DisplayName("Desktop Shortcut Button")]
+        [Description("Shows the Create Desktop Shortcut button next to Advanced. When off, it's still in the Tools menu.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool ShortcutButton { get; set; } = true;
+
+        public static void ApplyShortcutButton()
+        {
+            if (Application.Current != null)
+                Application.Current.Resources["ShortcutButtonVisibility"] = Config.Get<bool>("ShortcutButton", true) ? Visibility.Visible : Visibility.Collapsed;
         }
 
         // [DAI fix] off gives the old Log tab: one line per entry with a scroll bar along the bottom
@@ -611,6 +624,7 @@ namespace Frosty.Core.Windows
             AutoLogCleanup = Config.Get<bool>("AutoLogCleanup", true);
             ModTooltips = Config.Get<bool>("ModTooltips", true);
             ToolbarTools = Config.Get<bool>("ToolbarTools", true);
+            ShortcutButton = Config.Get<bool>("ShortcutButton", true);
             LogWrap = Config.Get<bool>("LogWrap", true);
 
             List<string> threadValues = new List<string>();
@@ -659,6 +673,7 @@ namespace Frosty.Core.Windows
             Config.Add("Theme", Theme.SelectedValue);
             Config.Add("ModTooltips", ModTooltips);
             Config.Add("ToolbarTools", ToolbarTools);
+            Config.Add("ShortcutButton", ShortcutButton);
             Config.Add("LogWrap", LogWrap);
             Config.Add("DiagnosticLogging", DiagnosticLogging);
             Config.Add("AutoLogCleanup", AutoLogCleanup);
@@ -669,6 +684,7 @@ namespace Frosty.Core.Windows
             ApplyTheme();
             ApplyModTooltips();
             ApplyToolbarTools();
+            ApplyShortcutButton();
             ApplyLogWrap();
 
             if (RememberChoice)
@@ -778,11 +794,20 @@ namespace Frosty.Core.Windows
         [DependsOn("GameFolderAddOns")]
         public bool SaveAddOnFiles { get; set; } = true;
 
+        [Category("Other Frosty Versions")]
+        [DisplayName("Check for Other Frosty Versions' Files")]
+        [Description("When Dead Space loads, Frosty looks for files that other Frosty versions for Dead Space leave behind: a dpapi.dll or ASI loader setup that loads mods in a normal launch, and game files that still have mods in them. It offers to move those files to a backup folder and never links them into ModData. Turning this back on also brings back any of its questions you chose not to see again.\r\n\r\nWhen off, nothing is checked and those files are linked into ModData like any add-on, as before.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool CheckOtherFrosty { get; set; } = true;
+
+        private bool checkWasOn;
+
         public override void Load()
         {
             base.Load();
             GameFolderAddOns = Config.Get<bool>(AddOnsKey, true, ConfigScope.Game);
             SaveAddOnFiles = Config.Get<bool>(SaveFilesKey, true, ConfigScope.Game);
+            CheckOtherFrosty = checkWasOn = Config.Get<bool>(DeadSpaceOtherFrosty.CheckKey, true, ConfigScope.Game);
         }
 
         public override void Save()
@@ -790,6 +815,39 @@ namespace Frosty.Core.Windows
             base.Save();
             Config.Add(AddOnsKey, GameFolderAddOns, ConfigScope.Game);
             Config.Add(SaveFilesKey, SaveAddOnFiles, ConfigScope.Game);
+            Config.Add(DeadSpaceOtherFrosty.CheckKey, CheckOtherFrosty, ConfigScope.Game);
+            if (CheckOtherFrosty && !checkWasOn)
+            {
+                Config.Remove(DeadSpaceOtherFrosty.FilesNoAskKey, ConfigScope.Game);
+                Config.Remove(DeadSpaceOtherFrosty.DataNoAskKey, ConfigScope.Game);
+            }
+            checkWasOn = CheckOtherFrosty;
+        }
+    }
+
+    // [MEC fix] EA shut the game's servers down and it hangs at start without the fix
+    [DisplayName("Mirror's Edge Catalyst")]
+    public class MirrorsEdgeOptionsData : OptionsExtension
+    {
+        [Category("Launch")]
+        [DisplayName("Offline Server Fix")]
+        [Description("EA shut down the game's servers, and the game gets stuck on the server warning when it starts. When on, Frosty puts a small fix (by xpawelsky) in the game folder on launch, so OK on the warning works. It stays there, so the game also starts from the EA app. When off, the game's own file is put back.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool OfflineFix { get; set; } = true;
+
+        public override void Load()
+        {
+            base.Load();
+            OfflineFix = MirrorsEdgeOfflineFix.Enabled;
+        }
+
+        public override void Save()
+        {
+            base.Save();
+            bool wasOn = MirrorsEdgeOfflineFix.Enabled;
+            Config.Add(MirrorsEdgeOfflineFix.EnabledKey, OfflineFix, ConfigScope.Game);
+            if (wasOn && !OfflineFix)
+                MirrorsEdgeOfflineFix.Remove(App.FileSystemManager.BasePath);
         }
     }
 
@@ -882,6 +940,8 @@ namespace Frosty.Core.Windows
                     optionDataList.Add(new DaiPatchVersionOptionsData());
                 if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace))
                     optionDataList.Add(new DeadSpaceOptionsData());
+                if (ProfilesLibrary.IsLoaded(ProfileVersion.MirrorsEdgeCatalyst))
+                    optionDataList.Add(new MirrorsEdgeOptionsData());
             }
 
             // Add plugin settings

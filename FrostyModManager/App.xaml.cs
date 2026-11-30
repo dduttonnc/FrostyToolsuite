@@ -141,6 +141,7 @@ namespace FrostyModManager
             Frosty.Core.Windows.ModManagerOptionsData.ApplyTheme();
             Frosty.Core.Windows.ModManagerOptionsData.ApplyModTooltips();
             Frosty.Core.Windows.ModManagerOptionsData.ApplyToolbarTools();
+            Frosty.Core.Windows.ModManagerOptionsData.ApplyShortcutButton();
             Frosty.Core.Windows.ModManagerOptionsData.ApplyLogWrap();
 
             StringBuilder sb = new StringBuilder();
@@ -165,6 +166,18 @@ namespace FrostyModManager
                         sb.Append(arg + " ");
                     }
                 }
+                // [DAI fix] desktop shortcut: -shortcut "<profile>" "<pack>" [game args]
+                else if (arg == DesktopShortcut.Argument && e.Args.Length > 2)
+                {
+                    for (int i = 3; i < e.Args.Length; i++)
+                        sb.Append(e.Args[i] + " ");
+                    LaunchArgs = sb.ToString().Trim();
+
+                    string profile = e.Args[1];
+                    string pack = e.Args[2];
+                    Dispatcher.BeginInvoke(new Action(() => DesktopShortcut.Run(profile, pack)));
+                    return;
+                }
                 else if (arg == "-profile" && e.Args.Length > 1)
                 {
                     StartProfile = e.Args[1];
@@ -175,6 +188,9 @@ namespace FrostyModManager
             }
 
             LaunchArgs = sb.ToString().Trim();
+
+            // [DAI fix] set here so a desktop shortcut can start without the Load Profile window
+            StartupUri = new Uri("/FrostyModManager;component/Windows/PrelaunchWindow2.xaml", UriKind.Relative);
         }
 
         public static void CheckVersion()

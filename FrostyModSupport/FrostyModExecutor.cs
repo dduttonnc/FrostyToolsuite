@@ -1794,8 +1794,9 @@ namespace Frosty.ModSupport
                 bool repairingLinks = !newInstallation && cmdArgs.Count > 0;
 
                 // if there is a gamedir/shader_cache folder, symlink it
-                string baseShaderCachePath = Path.Combine(m_fs.BasePath, "shader_cache");
-                string shaderCacheLinkPath = Path.Combine(modDataPath, "shader_cache");
+                string shaderCacheFolder = ProfilesLibrary.IsLoaded(ProfileVersion.NeedForSpeedUnbound) ? "shadercache" : "shader_cache"; // [NFSU fix]
+                string baseShaderCachePath = Path.Combine(m_fs.BasePath, shaderCacheFolder);
+                string shaderCacheLinkPath = Path.Combine(modDataPath, shaderCacheFolder);
                 if (Directory.Exists(baseShaderCachePath))
                 {
                     DirectoryInfo shaderCacheLink = new DirectoryInfo(shaderCacheLinkPath);
@@ -1920,7 +1921,8 @@ namespace Frosty.ModSupport
                         }
 
                         // [DS fix] Dead Space cas numbering can have gaps: new cas files go after the highest one
-                        if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace))
+                        // [NFSU fix] Unbound too: writing into a gap ran on into the game's own cas files
+                        if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace, ProfileVersion.NeedForSpeedUnbound))
                             casIndex = Math.Max(casIndex, HighestCasIndex(m_fs.BasePath + m_patchPath + "\\" + catalog) + 1);
 
                         CasBundleAction.CasFiles.Add(catalog, casIndex);
@@ -2612,6 +2614,10 @@ namespace Frosty.ModSupport
             }
             CopyFileIfRequired(m_fs.BasePath + "user.cfg", modDataPath + "user.cfg");
 
+            // [MEC fix] gets the game past EA's shut down servers
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.MirrorsEdgeCatalyst) && MirrorsEdgeOfflineFix.Enabled)
+                MirrorsEdgeOfflineFix.Install(m_fs.BasePath);
+
             // FIFA games require a fifaconfig workaround
             if (ProfilesLibrary.IsLoaded(ProfileVersion.Fifa17,
                 ProfileVersion.Fifa18,
@@ -2802,6 +2808,8 @@ namespace Frosty.ModSupport
             bool addOns = Config.Get<bool>(Frosty.Core.Windows.DeadSpaceOptionsData.AddOnsKey, true, ConfigScope.Game);
             bool listedAll = true;
 
+            DeadSpaceOtherFrosty.RemoveFromModData(modDataPath);
+
             List<string> files = new List<string> { exeName };
             if (addOns)
             {
@@ -2812,7 +2820,7 @@ namespace Frosty.ModSupport
             }
             else
             {
-                files.AddRange(Directory.EnumerateFiles(basePath, "*.dll").Select(Path.GetFileName));
+                files.AddRange(Directory.EnumerateFiles(basePath, "*.dll").Select(Path.GetFileName).Where(f => !DeadSpaceOtherFrosty.SkipFile(basePath, f)));
                 if (Directory.Exists(Path.Combine(basePath, "x64")))
                     files.AddRange(Directory.EnumerateFiles(Path.Combine(basePath, "x64"), "*.dll").Select(f => Path.Combine("x64", Path.GetFileName(f))));
             }
@@ -3068,7 +3076,7 @@ namespace Frosty.ModSupport
                 foreach (string file in Directory.GetFiles(folder))
                 {
                     string relative = file.Substring(root.Length + 1);
-                    if (!atRoot || !NotLinkedFiles.Contains(relative))
+                    if (!atRoot || (!NotLinkedFiles.Contains(relative) && !DeadSpaceOtherFrosty.SkipFile(root, relative)))
                         found.Add(relative);
                 }
 
@@ -3078,7 +3086,7 @@ namespace Frosty.ModSupport
                     DirectoryInfo di = new DirectoryInfo(subFolder);
                     if (modDataPath.StartsWith(subFolder + "\\", StringComparison.OrdinalIgnoreCase))
                         continue;
-                    if (atRoot && (NotLinkedFolders.Contains(di.Name) || di.Name.StartsWith("__") || di.Name.StartsWith(".")))
+                    if (atRoot && (NotLinkedFolders.Contains(di.Name) || di.Name.StartsWith("__") || di.Name.StartsWith(".") || DeadSpaceOtherFrosty.SkipFolder(di.Name)))
                         continue;
                     if (di.Attributes.HasFlag(FileAttributes.ReparsePoint))
                     {
@@ -3153,7 +3161,13 @@ namespace Frosty.ModSupport
             {
                 string file = entry.Key;
                 string gameFile = Path.Combine(basePath, file);
-                if (current.Contains(file) || Path.IsPathRooted(file) || file.Contains("..") || (addOns && File.Exists(gameFile)))
+                if (Path.IsPathRooted(file) || file.Contains(".."))
+                    continue;
+
+                // [DS fix] another Frosty version's files linked by an older build are removed even though the game folder still has them
+                string[] parts = file.Split('\\', '/');
+                bool otherFrosty = parts.Length > 1 ? DeadSpaceOtherFrosty.SkipFolder(parts[0]) : DeadSpaceOtherFrosty.SkipFile(basePath, file);
+                if (!otherFrosty && (current.Contains(file) || (addOns && File.Exists(gameFile))))
                     continue;
 
                 string folder = Path.GetDirectoryName(file);
@@ -4217,7 +4231,8 @@ namespace Frosty.ModSupport
                         links.Add(new SymLinkStruct(modDataPath + "Update/" + di.Name, di.FullName, true));
                 }
             }
-            else if (m_hasUpdateFolder)
+            // [MEC fix] no Update link when the game has no Update folder: the dead link made ModData rebuild on every launch
+            else if (m_hasUpdateFolder && Directory.Exists(m_fs.BasePath + "Update"))
             {
                 links.Add(new SymLinkStruct(modDataPath + "Update", m_fs.BasePath + "Update", true));
             }

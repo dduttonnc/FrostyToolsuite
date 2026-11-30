@@ -2,17 +2,32 @@
 
 The detail behind [PATCH_NOTES.md](../PATCH_NOTES.md): what changed in the code and which files. Same three sections, newest first:
 
-1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
+1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.7.1, v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
 2. [J-Lyt's Frosty](#2-j-lyts-frosty): v1.0.7 builds
 3. [Original Frosty Toolsuite](#3-original-frosty-toolsuite): v1.0.0 to v1.0.6.4
 
 # 1. Frosty by dduttonnc
 
-Code changes are marked with a `[DAI fix]` comment (`[MEA fix]`, `[DS fix]` and `[SWBF2 fix]` for those games' own changes).
+Code changes are marked with a `[DAI fix]` comment (`[MEA fix]`, `[DS fix]`, `[SWBF2 fix]` and `[MEC fix]` for those games' own changes).
 
-## Not released yet
+## 1.7.7.1
 
-Data numbers: Dead Space ModData 1 -> 2, DAV ModData 1 -> 2.
+Tag `2026.11.30.1`. Replaces 1.7.7 (tag `2026.11.29.1`), which was taken down for the Dead Space fix below. Data numbers: Dead Space ModData 1 -> 2, DAV ModData 1 -> 2, NFS Unbound ModData 1 -> 2.
+
+- Dead Space: new `DeadSpaceOtherFrosty` runs before the cache loads. It finds HarGabt's proxy `dpapi.dll` and `datapath` files, a `global.ini` with `OverloadFromFolder` pointing at ModData (plus that fork's `winmm.dll` when no `.asi` plugins need it) and offers to move them to `Backups\Dead Space\<date>` in Frosty's folder. It compares the game's Data with a `DSBackup` folder (RichardHafer's and undermuz's versions copy mods into Data) and, when they differ, explains how to repair. Once clean, the cache is deleted and ModData marked for rebuild. `PrepareExeInModData` no longer links those files or `DSBackup` and removes ones already in ModData. Option `DeadSpaceCheckOtherFrosty` (Options > Dead Space, per game, default on), off = old behaviour. Marked `[DS fix]` (`FrostyPlugin/DeadSpaceOtherFrosty.cs` (new), `FrostyPlugin/FrostyCore.csproj`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyModManager/Windows/SplashWindow.xaml.cs`, `FrostyModSupport/FrostyModExecutor.cs`)
+- Mirror's Edge Catalyst: `MirrorsEdgeOfflineFix.Install` runs on launch, copies the game's `Engine.BuildInfo_Win64_retail.dll` to `..._original.dll` and puts the fix DLL from `ThirdParty\MecOfflineFix` in its place. Option `MirrorsEdgeOfflineFix` (Options > Mirror's Edge Catalyst, per game, default on), turning it off restores the game's file. The DLL is built from xpawelsky's me-catalyst-offline-menu-fix, source unchanged (MIT, with MinHook, BSD 2-Clause), license text next to it and both credited in the About window. Marked `[MEC fix]` (`FrostyPlugin/MirrorsEdgeOfflineFix.cs` (new), `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyModSupport/FrostyModExecutor.cs`, `FrostyModSupport/FrostyModSupport.csproj`, `FrostyModSupport/ThirdParty/MecOfflineFix/` (new), `FrostyPlugin/CreditsFMM.txt`, `FrostyPlugin/DiagnosticReport.cs`)
+- Mirror's Edge Catalyst: `ConfirmUntested` no longer asks 'Untested Profile' for it and lists it with the tested games. The Editor still asks. Marked `[MEC fix]` (`FrostyModManager/Windows/PrelaunchWindow2.xaml.cs`)
+- `GetBaseLinks` no longer adds the `Update` link when the game has no `Update` folder. The dead link failed `LinkUsable`, so ModData was rebuilt on every launch. Marked `[MEC fix]` (`FrostyModSupport/FrostyModExecutor.cs`)
+- NFS Unbound: new cas files start after the highest existing index, like Dead Space. Unbound has a gap at `cas_175`, and the files after it went through ModData links into the game's `cas_176`-`cas_179`. Data number: NFS Unbound ModData 1 -> 2. Marked `[NFSU fix]` (`FrostyModSupport/FrostyModExecutor.cs`, `FrostySdk/DataVersions.cs`)
+- `GetNextCas` deletes a link sitting at the new cas path before writing, so mod data never goes into a game file (`FrostyModSupport/Actions/CasModExecutor.cs`)
+- NFS Unbound: `WriteInitFs` decrypts its initfs like Heat and Dead Space. Marked `[NFSU fix]` (`FrostySdk/Managers/FileSystemManager.cs`)
+- NFS Unbound: the game's `shadercache` folder is linked into ModData (other games keep `shader_cache`). Marked `[NFSU fix]` (`FrostyModSupport/FrostyModExecutor.cs`)
+- NFS Unbound: `ConfirmUntested` no longer asks 'Untested Profile' for it and lists it with the tested games. The Editor still asks. Marked `[NFSU fix]` (`FrostyModManager/Windows/PrelaunchWindow2.xaml.cs`)
+- NFS Unbound: the SDK generator tries the original 1.0.7 type info patterns before ours. New SDK generated with it for game version 541607. Marked `[NFSU fix]` (`FrostyPlugin/Windows/SdkUpdateWindow.xaml.cs`, `FrostySdk/Profiles/NFSUnboundSDK.dll`)
+- Tools > Create Desktop Shortcut (`DesktopShortcut.Create`) saves a `.lnk` with the game's icon that runs `-shortcut "<profile>" "<pack>"`. That start skips Load Profile, uses `QuickLaunch.Launch` and exits once the game closes. `EndOtherGames` moved to `QuickLaunch` (`FrostyModManager/DesktopShortcut.cs` (new), `FrostyModManager/App.xaml.cs`, `FrostyModManager/QuickLaunch.cs`, `FrostyModManager/Windows/MainWindow.xaml`, `FrostyModManager/Windows/MainWindow.xaml.cs`, `FrostyModManager/Windows/PrelaunchWindow2.xaml.cs`, `FrostyModManager/Themes/Generic.xaml`)
+- Toolbar button `createShortcutButton` right of Advanced runs the same. New option 'Desktop Shortcut Button' (`ShortcutButton`, Options > Interface, default on) hides it (`FrostyModManager/Windows/MainWindow.xaml`, `FrostyModManager/App.xaml`, `FrostyModManager/App.xaml.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`)
+
+Tag `2026.11.29.1`. Data numbers: Dead Space ModData 1 -> 2, DAV ModData 1 -> 2, so their ModData is rebuilt once.
 
 - ModData base links (`GetBaseLinks`) are checked on every build and missing ones relinked. A missing or dangling link (`LinkUsable`) before a launch now triggers a one-time rebuild (`FrostyModSupport/FrostyModExecutor.cs`)
 - The toc/sb link pass after applying mods retries once and, if that fails too, deletes ModData and returns -1 like the first pass, instead of writing `mods.json` anyway (`FrostyModSupport/FrostyModExecutor.cs`)

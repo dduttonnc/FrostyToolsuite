@@ -2,9 +2,55 @@
 
 The short version of what changed. Full notes: [PATCH_NOTES.md](PATCH_NOTES.md).
 
-DAI = Dragon Age: Inquisition, DAV = Dragon Age: The Veilguard, MEA = Mass Effect: Andromeda.
+DAI = Dragon Age: Inquisition, DAV = Dragon Age: The Veilguard, MEA = Mass Effect: Andromeda, SWBF2 = Star Wars Battlefront II.
 
 Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
+
+## 1.7.7.1
+
+- 1.7.7 was taken down to fix a critical Dead Space issue. This version replaces it and has everything from 1.7.7
+- Dead Space and DAV: ModData is rebuilt once on the next launch, nothing to delete
+- Dead Space: Frosty offers to clean up files other Frosty versions left in the game folder, so a normal Steam launch is unmodded again (EA app untested)
+- Dead Space: if another Frosty version put mods into the game files, Frosty explains how to repair the game, then rebuilds its cache and ModData
+- Mirror's Edge Catalyst: the game starts again with EA's servers shut down. Click OK on the server warning (EA app only, Steam untested)
+- NFS Unbound: mods no longer overwrite the game's own files, initfs mods apply and the SDK is up to date (EA app only, Steam/Epic untested)
+- NFS Unbound: if you applied mods with an older build, run Repair in the EA app, then delete the game's ModData folder
+- ModData is no longer rebuilt on every launch for games with no Update folder
+- New Create Desktop Shortcut (Tools menu and a button next to Advanced) starts a game with its mods without opening Frosty
+- Dead Space: mods now load in game. Frosty starts the game from ModData (tested on Steam, EA app untested)
+- Dead Space: no more SDK rebuild question, and ModData is no longer rebuilt on every launch
+- Dead Space: ReShade, OptiScaler and ASI loaders in the game folder work when launching from Frosty (tested on Steam, EA app untested)
+- Dead Space: screenshots and presets that add-ons save go to the game folder, so deleting ModData keeps them
+- SWBF2: plugins are back, and plugins made for Frosty 1.0.6.x load again (limited testing, EA app only, Steam/Epic untested)
+- SWBF2: replace an old DifficultyWeaponTableDataPlugin.dll with the new one, and copy Swbf2MergerPlugin.dll over from your old Frosty's Plugins folder
+- SWBF2: applying menu and frontend mods is much faster
+- DAI: building the cache is about 3 times faster
+- DAI, MEA and SWBF2: applying big plugin merges is much faster
+- New Build/Rebuild ModData button next to Launch builds ModData without starting the game
+- New Advanced button next to Launch to rebuild, open or delete ModData and to delete the cache. Both buttons can be hidden in Options > Interface
+- The Load Profile window lists games by name, platform and folder. Pick Simple in its View dropdown for the old look
+- Load Profile: new Quick Launch button starts the selected game with its mods without opening the Mod Manager
+- Load Profile: new Open Folder button and CPU Threads dropdown, and Select is now called Load
+- DAI: the save patch can be picked on the Load Profile window, and the save patch question has Cancel and 'Don't ask again'
+- CPU Threads now defaults to all of the CPU's threads. A number you already saved is kept
+- Selecting an applied mod shows its description under the list, and hovering a mod shows a tooltip (turn off in Options > Interface)
+- The Options window can be resized and has an Apply button that saves without closing it
+- Long lines in the Log tab wrap. Turn off 'Wrap Log Text' (Options > Interface) to go back
+- The log is always saved to the Logs folder, and Tools > Open Log Folder opens it
+- Automatic Log Cleanup is now on by default and deletes log files older than 14 days. Turn it off in Options > Logging to keep them
+- Diagnostic Logging checks more before launch and logs more after a crash
+- Every game gets the detailed cache window, and the cache and apply windows keep one height
+- Discord links are back in the About window
+- The detailed changelog is no longer in the download. It's still on GitHub
+- Half-made ModData (Frosty closed or crashed at the admin prompt) is repaired on the next launch
+- A mod with a damaged icon or screenshot no longer goes missing or closes the Mod Manager
+- Scan in the Load Profile window also finds games in Steam libraries and the Epic Games launcher (Epic untested)
+- Pack names with spaces, blank names or taken names no longer use the wrong ModData folder or close the Mod Manager
+- A pack with / or \ in its name gets a new ModData folder. Delete the old one in Tools > Manage ModData
+- Cancelling a launch no longer deletes ModData that was already finished
+- Closing the DAI save patch question with the X now cancels the launch
+- Editor: saved projects open with their edits again, including projects from Frosty 1.0.6.3
+- DAI, MEA and SWBF2: the last value in some lists is no longer zeroed when the Editor saves or a plugin merges mods
 
 ## 1.7.6
 

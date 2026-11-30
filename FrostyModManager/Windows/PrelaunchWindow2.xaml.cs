@@ -215,36 +215,10 @@ namespace FrostyModManager.Windows
             }
         }
 
-        // the EA app signs you out when a second game is launched while one is running, so the running one is ended first if the player agrees
         private bool EndOtherGames(string profile)
         {
             string nextGame = configurations.FirstOrDefault(x => x.ProfileName == profile)?.GameName ?? ProfilesLibrary.DisplayName;
-            foreach (FrostyConfiguration other in configurations.Where(x => x.ProfileName != profile && IsRunning(x.ProfileName)).ToList())
-            {
-                bool ended = false;
-                FrostyTaskWindow.Show("Launching", "", (task) =>
-                {
-                    ended = new FrostyModExecutor { Logger = task.TaskLogger }.EndRunningGame(true, other.ProfileName, other.GameName, nextGame);
-
-                    // the EA app needs a moment after a game closes
-                    if (ended)
-                    {
-                        task.Update("Waiting a moment before launching");
-                        Thread.Sleep(3000);
-                    }
-                });
-                if (!ended)
-                    return false;
-            }
-            return true;
-        }
-
-        private static bool IsRunning(string processName)
-        {
-            Process[] processes = Process.GetProcessesByName(processName);
-            foreach (Process process in processes)
-                process.Dispose();
-            return processes.Length > 0;
+            return QuickLaunch.EndOtherGames(profile, nextGame, configurations.Select(x => new KeyValuePair<string, string>(x.ProfileName, x.GameName)));
         }
 
         private void OpenModManager(string profile, bool launchAfter)
@@ -819,11 +793,11 @@ namespace FrostyModManager.Windows
 
         private static bool ConfirmUntested(FrostyConfiguration configuration)
         {
-            // [DAI fix] DAI is supported again; [MEA fix] so is MEA; [DS fix] and Dead Space; [SWBF2 fix] and Battlefront II
-            if (configuration.ProfileName == "Dragon Age The Veilguard" || configuration.ProfileName == "DragonAgeInquisition" || configuration.ProfileName == "MassEffectAndromeda" || configuration.ProfileName == "Dead Space" || configuration.ProfileName == "starwarsbattlefrontii")
+            // [DAI fix] DAI is supported again; [MEA fix] so is MEA; [DS fix] and Dead Space; [SWBF2 fix] and Battlefront II; [MEC fix] and Mirror's Edge Catalyst; [NFSU fix] and NFS Unbound
+            if (configuration.ProfileName == "Dragon Age The Veilguard" || configuration.ProfileName == "DragonAgeInquisition" || configuration.ProfileName == "MassEffectAndromeda" || configuration.ProfileName == "Dead Space" || configuration.ProfileName == "starwarsbattlefrontii" || configuration.ProfileName == "MirrorsEdgeCatalyst" || configuration.ProfileName == "NeedForSpeedUnbound")
                 return true;
 
-            return FrostyMessageBox.Show($"{configuration.GameName} hasn't been tested with this version of Frosty.\n\nTested games: Dragon Age\u2122: Inquisition, Dragon Age\u2122: The Veilguard, Mass Effect\u2122: Andromeda, Dead Space\u2122 and STAR WARS\u2122 Battlefront\u2122 II\n\nDo you wish to continue anyway?", "Untested Profile", MessageBoxButton.YesNo) == MessageBoxResult.Yes;
+            return FrostyMessageBox.Show($"{configuration.GameName} hasn't been tested with this version of Frosty.\n\nTested games: Dragon Age\u2122: Inquisition, Dragon Age\u2122: The Veilguard, Mass Effect\u2122: Andromeda, Dead Space\u2122, STAR WARS\u2122 Battlefront\u2122 II, Mirror's Edge\u2122 Catalyst and Need for Speed\u2122 Unbound\n\nDo you wish to continue anyway?", "Untested Profile", MessageBoxButton.YesNo) == MessageBoxResult.Yes;
         }
 
         private async Task ScanGames()
