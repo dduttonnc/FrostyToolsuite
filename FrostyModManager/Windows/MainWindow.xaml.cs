@@ -405,6 +405,11 @@ namespace FrostyModManager
 
         private static int manifestVersion = 1;
 
+        // [DAI fix] for Build ModData and the Advanced tools
+        private uint startupHead;
+        private DateTime lastLaunch = DateTime.MinValue;
+        private bool restarting;
+
         public MainWindow()
         {
             InitializeComponent();
@@ -420,6 +425,7 @@ namespace FrostyModManager
 
             Config.Save();
             Title = "Frosty Mod Manager - " + Frosty.Core.App.Version + " (" + ProfilesLibrary.DisplayName + ")";
+            startupHead = fs.Head;
 
             LoadMenuExtensions();
 
@@ -560,6 +566,8 @@ namespace FrostyModManager
                 }
             }
 
+            FillAdvancedMenu(advancedMenuItem.Items);
+
             if (toolsMenuItem.Items.Count != 0)
                 toolsMenuItem.Items.Add(new Separator());
 
@@ -633,19 +641,28 @@ namespace FrostyModManager
                 openSettingsEditor.IsEnabled = false;
             }
             
-            if (Config.Get<bool>("UpdateCheck", true) || Config.Get<bool>("UpdateCheckPrerelease", false))
+            // [DAI fix] not while launching straight from the Load Profile window: the update window would open over the launch
+            if (!App.LaunchAfterLoad && (Config.Get<bool>("UpdateCheck", true) || Config.Get<bool>("UpdateCheckPrerelease", false)))
             {
                 App.CheckVersion();
             }
 
             GC.Collect();
+
+            // [DAI fix] Launch on the Load Profile window, when ModData had to be built first
+            if (App.LaunchAfterLoad)
+            {
+                App.LaunchAfterLoad = false;
+                launchButton_Click(this, new RoutedEventArgs());
+            }
         }
 
         private void RefreshDexMods()
         {
             var activeMods = new List<ActiveMod>();
 
-            string selectedPackName = Config.Get<string>("SelectedPack", "", ConfigScope.Game);
+            // [DAI fix] the folder name, not the pack name: spaces are left out of it
+            string selectedPackName = Config.Get<string>("SelectedPack", "", ConfigScope.Game).CleanPackName();
             string modPath = $"{fs.BasePath}ModData\\{selectedPackName}\\Data\\DAVExtender";
 
             if (Directory.Exists(modPath))
@@ -725,9 +742,23 @@ namespace FrostyModManager
                 Config.Remove(selectedPack.Name, ConfigScope.Pack);
                 packs.Remove(selectedPack);
 
-                DirectoryInfo di = new DirectoryInfo(fs.BasePath + "ModData\\" + selectedPack.Name);
-                if (di.Exists)
-                    di.Delete(true);
+                // [DAI fix] the pack's own ModData folder (spaces left out), kept while another pack still uses it
+                string folderName = selectedPack.Name.CleanPackName();
+                DirectoryInfo di = new DirectoryInfo(fs.BasePath + "ModData\\" + folderName);
+                if (di.Exists && !packs.Any(p => string.Equals(p.Name.CleanPackName(), folderName, StringComparison.OrdinalIgnoreCase)))
+                {
+                    try
+                    {
+                        if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace))
+                            FrostyModExecutor.SaveAddOnFiles(fs.BasePath, di.FullName);
+                        di.Delete(true);
+                    }
+                    catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                    {
+                        App.Logger.LogWarning("ModData for this pack could not be deleted ({0})", ex.Message);
+                        FrostyMessageBox.Show($"The pack was deleted, but its ModData folder could not be removed. Close the game if it's running, then delete it in Tools > Manage ModData.\r\n\r\n{ex.Message}", "Frosty Mod Manager");
+                    }
+                }
 
 
                 packsComboBox.Items.Refresh();
@@ -738,13 +769,15 @@ namespace FrostyModManager
         private void packRename_Click(object sender, RoutedEventArgs e)
         {
 
-            var win = new Windows.AddProfileWindow("Rename Pack", "Rename", packs);
+            var win = new Windows.AddProfileWindow("Rename Pack", "Rename", packs, selectedPack.Name);
             win.ShowDialog();
 
             if (win.DialogResult == true)
             {
                 string newPackName = win.ProfileName;
                 var oldPack = selectedPack;
+                if (newPackName == oldPack.Name)
+                    return;
 
                 Config.Rename(oldPack.Name, newPackName, ConfigScope.Pack);
 
@@ -773,7 +806,7 @@ namespace FrostyModManager
                 string newPackName = win.ProfileName;
                 var oldPack = selectedPack;
 
-                Config.Add(newPackName, ConfigScope.Pack);
+                Config.Add(newPackName, "", ConfigScope.Pack);
 
                 FrostyPack newPack = new FrostyPack(newPackName);
                 foreach (FrostyAppliedMod mod in oldPack.AppliedMods)
@@ -869,7 +902,34 @@ namespace FrostyModManager
 
         private void launchButton_Click(object sender, RoutedEventArgs e)
         {
-            AskDaiSavePatchVersion();
+            if (!AskDaiSavePatchVersion())
+            {
+                App.Logger.Log("Launch Cancelled");
+                return;
+            }
+
+            int retCode = ApplyMods(false, false, out _);
+
+            // [DAI fix] Diagnostic Logging: how the game runs and exits
+            if (retCode == 0)
+            {
+                DiagnosticReport.WatchGame();
+                lastLaunch = DateTime.Now;
+            }
+
+            if (retCode != -1)
+                WindowState = WindowState.Minimized;
+
+            // kill the application if launched from the command line
+            if (App.LaunchGameImmediately)
+                Close();
+
+            GC.Collect();
+        }
+
+        // [DAI fix] shared by Launch and Build ModData; buildOnly stops once ModData is written
+        private int ApplyMods(bool buildOnly, bool forceRebuild, out bool built)
+        {
             Config.Save();
 
             // initialize
@@ -877,6 +937,14 @@ namespace FrostyModManager
             foreach (FileSystemSource source in ProfilesLibrary.Sources)
                 Frosty.Core.App.FileSystemManager.AddSource(source.Path, source.SubDirs);
             Frosty.Core.App.FileSystemManager.Initialize();
+
+            built = false;
+            if (buildOnly && fs.Head != startupHead)
+            {
+                if (FrostyMessageBox.Show($"{ProfilesLibrary.DisplayName} was updated after Frosty started, so Frosty needs to restart and update its cache before it can build ModData.\r\n\r\nRestart Frosty now?", "Build/Rebuild ModData", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
+                    RestartIntoThisGame();
+                return -1;
+            }
 
             // Set selected pack
             App.SelectedPack = selectedPack.Name.CleanPackName();
@@ -898,6 +966,7 @@ namespace FrostyModManager
 
             // launch
             int retCode = 0;
+            FrostyModExecutor modExecutor = new FrostyModExecutor { BuildOnly = buildOnly, ForceRebuild = forceRebuild };
 
             // [DAI fix] the Detailed view uses the splash banner, so it looks like the cache window
             SplashHeader header = null;
@@ -907,29 +976,33 @@ namespace FrostyModManager
                 header.ShowProfile();
             }
 
-            FrostyTaskWindow.ShowWithHeader("Launching", "", header, (task) =>
+            FrostyTaskWindow.ShowWithHeader(buildOnly ? "Building ModData" : "Launching", "", header, (task) =>
             {
                 try
                 {
-                    App.PluginManager.RunPreLaunchActions(task.TaskLogger, PluginManagerType.ModManager, cancelToken.Token);
+                    // [DAI fix] launch plugins (Launch Platform, DatapathFix) only run when the game is launched
+                    if (!buildOnly)
+                        App.PluginManager.RunPreLaunchActions(task.TaskLogger, PluginManagerType.ModManager, cancelToken.Token);
 
-                    FrostyModExecutor modExecutor = new FrostyModExecutor();
                     retCode = modExecutor.Run(fs, cancelToken.Token, task.TaskLogger, modsDir.FullName, App.SelectedPack, additionalArgs.Trim(), modPaths.ToArray());
 
-                    App.PluginManager.RunPostLaunchActions(task.TaskLogger, PluginManagerType.ModManager, cancelToken.Token);
+                    if (!buildOnly)
+                        App.PluginManager.RunPostLaunchActions(task.TaskLogger, PluginManagerType.ModManager, cancelToken.Token);
                 }
                 catch (Exception ex) when (ex is OperationCanceledException || ex is SymbolicLinkException)
                 {
                     retCode = -1;
 
-                    App.PluginManager.RunPostLaunchActions(task.TaskLogger, PluginManagerType.ModManager, cancelToken.Token);
+                    if (!buildOnly)
+                        App.PluginManager.RunPostLaunchActions(task.TaskLogger, PluginManagerType.ModManager, cancelToken.Token);
 
                     // process was cancelled
-                    App.Logger.Log("Launch Cancelled");
+                    App.Logger.Log(buildOnly ? "Build Cancelled" : "Launch Cancelled");
 
                     string modDataPath = $"{fs.BasePath}ModData\\{App.SelectedPack}";
-                    
-                    if (Directory.Exists(modDataPath))
+
+                    // [DAI fix] only ModData left half-written is deleted
+                    if (modExecutor.ModDataChanging && Directory.Exists(modDataPath))
                     {
                         // [DS fix] keep what add-ons made there
                         if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace))
@@ -954,35 +1027,242 @@ namespace FrostyModManager
 
             RefreshDexMods();
 
-            // [DAI fix] Diagnostic Logging: how the game runs and exits
-            if (retCode == 0)
-                DiagnosticReport.WatchGame();
-
-            if (retCode != -1)
-                WindowState = WindowState.Minimized;
-
-            // kill the application if launched from the command line
-            if (App.LaunchGameImmediately)
-                Close();
-
-            GC.Collect();
+            built = modExecutor.ModDataBuilt;
+            return retCode;
         }
 
+        #region -- [DAI fix] Build ModData and the Advanced tools --
+
+        private void buildModDataButton_Click(object sender, RoutedEventArgs e) => BuildModData(false);
+
+        private void BuildModData(bool force)
+        {
+            if (!ConfirmIfGameStarting())
+                return;
+
+            Stopwatch watch = Stopwatch.StartNew();
+            if (ApplyMods(true, force, out bool built) != 0)
+                return;
+
+            string packName = selectedPack.Name;
+            if (built)
+            {
+                string took = (watch.Elapsed.TotalMinutes >= 1) ? $"{(int)watch.Elapsed.TotalMinutes}m {watch.Elapsed.Seconds}s" : $"{watch.Elapsed.Seconds}s";
+                FrostyMessageBox.Show($"ModData for pack \"{packName}\" was built in {took}.", "Build/Rebuild ModData");
+            }
+            else if (FrostyMessageBox.Show($"ModData for pack \"{packName}\" is already up to date.\r\n\r\nRebuild it anyway?", "Build/Rebuild ModData", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
+            {
+                BuildModData(true);
+            }
+        }
+
+        private void advancedButton_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+        {
+            advancedButton.ContextMenu.Items.Clear();
+            FillAdvancedMenu(advancedButton.ContextMenu.Items);
+        }
+
+        private void advancedButton_Click(object sender, RoutedEventArgs e)
+        {
+            ContextMenu menu = advancedButton.ContextMenu;
+            advancedButton_ContextMenuOpening(sender, null);
+            menu.PlacementTarget = advancedButton;
+            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+            menu.IsOpen = true;
+        }
+
+        private void advancedMenuItem_SubmenuOpened(object sender, RoutedEventArgs e)
+        {
+            if (advancedMenuItem.Items.Count > 0 && advancedMenuItem.Items[0] is MenuItem header)
+                header.Header = HeaderLabel("ModData for pack", selectedPack?.Name);
+        }
+
+        // a label can't be clicked, but the theme fades disabled items and their text, so opacity and colours are set here
+        private static MenuItem HeaderItem(string label, string name = null) => new MenuItem { Header = HeaderLabel(label, name), IsEnabled = false, Opacity = 1 };
+
+        private static TextBlock HeaderLabel(string label, string name = null)
+        {
+            TextBlock text = new TextBlock { FontWeight = FontWeights.SemiBold, Opacity = 1 };
+            text.SetResourceReference(TextBlock.ForegroundProperty, "SecondaryFontBrush");
+            text.Inlines.Add(new System.Windows.Documents.Run(label.ToUpperInvariant()));
+            if (name != null)
+            {
+                System.Windows.Documents.Run nameRun = new System.Windows.Documents.Run(" " + name) { FontWeight = FontWeights.Bold };
+                nameRun.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "FontColor");
+                text.Inlines.Add(nameRun);
+            }
+            return text;
+        }
+
+        // the Advanced button and Tools > Advanced show the same tools
+        private void FillAdvancedMenu(ItemCollection items)
+        {
+            items.Add(HeaderItem("ModData for pack", selectedPack?.Name));
+            items.Add(CreateToolItem("Build/Rebuild ModData", "LucideBox", buildModDataButton_Click, "without launching"));
+            items.Add(CreateToolItem("Delete ModData...", "LucideTrash", deleteModData_Click));
+            items.Add(CreateToolItem("Open ModData Folder", "LucideFolder", openModDataFolder_Click));
+            items.Add(CreateToolItem("Manage ModData", "LucideList", modDataMenuItem_Click, "all packs"));
+            items.Add(new Separator());
+            items.Add(HeaderItem("Cache"));
+            items.Add(CreateToolItem("Delete Cache for This Game...", "LucideDatabase", deleteGameCache_Click, "restarts Frosty"));
+            items.Add(CreateToolItem("Delete Cache for All Games...", "LucideDatabase", deleteAllCaches_Click, "restarts Frosty"));
+        }
+
+        private static MenuItem CreateToolItem(string header, string iconKey, RoutedEventHandler click, string hint = null)
+        {
+            System.Windows.Shapes.Path icon = new System.Windows.Shapes.Path();
+            icon.SetResourceReference(FrameworkElement.StyleProperty, "LineIconStyle");
+            icon.SetResourceReference(System.Windows.Shapes.Path.DataProperty, iconKey);
+
+            MenuItem item = new MenuItem { Header = header, Icon = new Viewbox { Width = 16, Height = 16, Child = icon } };
+            if (hint != null)
+                item.InputGestureText = hint;
+            item.Click += click;
+            return item;
+        }
+
+        private string SelectedModDataPath => Path.Combine(fs.BasePath, "ModData", selectedPack.Name.CleanPackName());
+
+        private void openModDataFolder_Click(object sender, RoutedEventArgs e)
+        {
+            string path = SelectedModDataPath;
+            if (!Directory.Exists(path))
+            {
+                FrostyMessageBox.Show($"Pack \"{selectedPack.Name}\" has no ModData yet. Press Build/Rebuild ModData or Launch to make it.", "Open ModData Folder");
+                return;
+            }
+            Process.Start("explorer.exe", $"\"{path}\"");
+        }
+
+        private void deleteModData_Click(object sender, RoutedEventArgs e)
+        {
+            string packName = selectedPack.Name;
+            string folderName = packName.CleanPackName();
+            if (!Directory.Exists(SelectedModDataPath))
+            {
+                FrostyMessageBox.Show($"Pack \"{packName}\" has no ModData to delete.", "Delete ModData");
+                return;
+            }
+
+            string text = $"Delete the ModData for pack \"{packName}\"?\r\n\r\nThis is permanent. Frosty builds it again the next time you launch the game or press Build/Rebuild ModData.";
+            List<string> sharing = packs.Where(p => p != selectedPack && string.Equals(p.Name.CleanPackName(), folderName, StringComparison.OrdinalIgnoreCase)).Select(p => $"\"{p.Name}\"").ToList();
+            if (sharing.Count > 0)
+                text += (sharing.Count == 1)
+                    ? $"\r\n\r\nPack {sharing[0]} uses the same ModData folder ({folderName}), so it is deleted for that pack too."
+                    : $"\r\n\r\nPacks {string.Join(", ", sharing)} use the same ModData folder ({folderName}), so it is deleted for them too.";
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace))
+            {
+                text += (Config.Get<bool>(DeadSpaceOptionsData.AddOnsKey, true, ConfigScope.Game) && Config.Get<bool>(DeadSpaceOptionsData.SaveFilesKey, true, ConfigScope.Game))
+                    ? "\r\n\r\nNew files your add-ons made there while you played (like ReShade screenshots) are moved to the game folder first."
+                    : "\r\n\r\nFiles your add-ons made there (like ReShade screenshots) are deleted too, because 'Save Add-on Files to the Game Folder' or 'Use Add-ons From the Game Folder' is off (Options > Dead Space).";
+            }
+
+            if (FrostyMessageBox.Show(text, "Delete ModData", MessageBoxButton.YesNo) != MessageBoxResult.Yes || !ConfirmIfGameStarting())
+                return;
+
+            List<string> left = null;
+            FrostyTaskWindow.Show("Deleting ModData", "", (task) =>
+            {
+                FrostyModExecutor executor = new FrostyModExecutor { Logger = task.TaskLogger };
+                if (executor.EndRunningGame(false))
+                    left = FrostyModExecutor.DeleteModData(fs.BasePath, folderName);
+            });
+            RefreshDexMods();
+
+            if (left == null)
+                return;
+            if (left.Count == 0)
+            {
+                App.Logger.Log("ModData for pack {0} deleted", packName);
+                return;
+            }
+
+            string shown = string.Join("\r\n", left.Take(5)) + ((left.Count > 5) ? $"\r\n...and {left.Count - 5} more" : "");
+            FrostyMessageBox.Show($"Some of the ModData couldn't be deleted. Frosty rebuilds it on the next launch anyway. To remove the rest, close anything using those files (or run Frosty as administrator) and delete it again.\r\n\r\n{shown}", "Delete ModData");
+        }
+
+        private void deleteGameCache_Click(object sender, RoutedEventArgs e) => DeleteCache(false);
+
+        private void deleteAllCaches_Click(object sender, RoutedEventArgs e) => DeleteCache(true);
+
+        private void DeleteCache(bool allGames)
+        {
+            string gameName = ProfilesLibrary.DisplayName;
+            string title = allGames ? "Delete Cache for All Games" : "Delete Cache";
+            string other = CacheTools.OtherFrostyRunning(out bool sameFolder);
+            if (other != null)
+            {
+                FrostyMessageBox.Show(sameFolder
+                    ? $"Close {other} first. It runs from the same folder, so it may be using this cache."
+                    : $"Close {other} first. Frosty couldn't check which folder it runs from (it may belong to another Windows user), so it may be using this cache.", title);
+                return;
+            }
+            if (FrostyModExecutor.IsGameRunning())
+            {
+                FrostyMessageBox.Show($"Close {gameName} first. Frosty restarts after deleting the cache.", title);
+                return;
+            }
+
+            string text = allGames
+                ? $"Delete the cache for all games?\r\n\r\nThis is permanent. Frosty will restart and build a new cache for {gameName}. Other games build theirs the next time you load them."
+                : $"Delete the cache for {gameName}?\r\n\r\nThis is permanent. Frosty will restart and build a new one.";
+            if (FrostyMessageBox.Show(text, title, MessageBoxButton.YesNo) != MessageBoxResult.Yes || !ConfirmIfGameStarting())
+                return;
+
+            List<string> failed = allGames ? CacheTools.DeleteAllCaches() : CacheTools.DeleteGameCache(ProfilesLibrary.CacheName);
+            if (failed.Count > 0)
+            {
+                bool restart = !File.Exists(CacheTools.MainCacheFile(ProfilesLibrary.CacheName));
+                string files = string.Join("\r\n", failed.Take(5)) + ((failed.Count > 5) ? $"\r\n...and {failed.Count - 5} more" : "");
+                FrostyMessageBox.Show(restart
+                    ? $"Some cache files couldn't be deleted. Frosty will restart now and build a new cache. If that fails, close anything using these files and start Frosty again.\r\n\r\n{files}"
+                    : $"Some cache files couldn't be deleted, so Frosty won't restart. Close anything that might be using these files and try again.\r\n\r\n{files}", title);
+                if (!restart)
+                    return;
+            }
+
+            App.Logger.Log(allGames ? "Cache deleted for all games" : "Cache deleted");
+            RestartIntoThisGame();
+        }
+
+        // straight back into this game, without the Load Profile window and without changing Remember Profile Choice
+        private void RestartIntoThisGame()
+        {
+            Config.Save();
+            Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location, $"-profile \"{ProfilesLibrary.ProfileName}\"") { WorkingDirectory = Environment.CurrentDirectory });
+            restarting = true;
+            Close();
+        }
+
+        // a game started through Steam or the EA app takes a while to show up as running
+        private bool ConfirmIfGameStarting()
+        {
+            double seconds = (DateTime.Now - lastLaunch).TotalSeconds;
+            if (seconds > 90 || FrostyModExecutor.IsGameRunning())
+                return true;
+
+            string ago = (seconds < 2) ? "just now" : $"{(int)seconds} seconds ago";
+            return FrostyMessageBox.Show($"{ProfilesLibrary.DisplayName} was launched {ago} and may still be starting.\r\n\r\nContinue anyway?", "Frosty Mod Manager", MessageBoxButton.YesNo) == MessageBoxResult.Yes;
+        }
+
+        #endregion
+
         // [DAI fix] the Options checkbox alone decides whether this is asked, so a "No" is asked again next launch
-        private void AskDaiSavePatchVersion()
+        // false when the player cancelled, so nothing should be launched
+        internal static bool AskDaiSavePatchVersion()
         {
             if (!ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition) || !Config.Get<bool>(DaiPatchVersion.AskKey, true, ConfigScope.Game))
-                return;
+                return true;
 
             int gamePatch = DaiPatchVersion.GetGamePatchVersion(Config.Get<string>("GamePath", "", ConfigScope.Game));
             SortedDictionary<int, int> saves = DaiPatchVersion.ScanSaves();
             if (gamePatch < 0 || saves.Count == 0)
-                return;
+                return true;
 
             int needed = saves.Keys.Last();
             int current = DaiPatchVersion.GetChosenVersion(gamePatch);
             if (needed <= current)
-                return;
+                return true;
 
             List<int> higher = saves.Keys.Where(v => v > current).ToList();
             int count = higher.Sum(v => saves[v]);
@@ -991,17 +1271,42 @@ namespace FrostyModManager
                 + $"Report patch {needed} to the game so they load?\r\n\r\n"
                 + $"Warning: saves you make afterwards record patch {needed} too, and will then only load when the game is launched through Frosty (or DAI Mod Manager), not when it is started normally.\r\n\r\n"
                 + $"Back up your saves first. Frosty only reads them and never changes them, but a copy is always good to have. Yes also opens the save folder:\r\n{DaiPatchVersion.SaveFolder}\r\n\r\n"
-                + $"No keeps patch {current} and asks again next launch. To stop asking, untick 'Ask When Saves Need a Higher Patch' under Options > Dragon Age Inquisition, where the patch can also be changed later.";
+                + $"No keeps patch {current} and launches. Cancel doesn't launch the game.\r\n\r\n"
+                + "Tick 'Don't ask again' to stop this question. It can be turned back on with 'Ask When Saves Need a Higher Patch' under Options > Dragon Age Inquisition, where the patch can also be changed later.";
 
-            if (FrostyMessageBox.Show(text, "Frosty Mod Manager", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
+            // the X counts as Cancel
+            bool dontAskAgain = false;
+            MessageBoxResult answer = FrostyMessageBox.Show(text, "Frosty Mod Manager", MessageBoxButton.YesNoCancel, ref dontAskAgain);
+            if (answer != MessageBoxResult.Yes && answer != MessageBoxResult.No)
+                return false;
+
+            if (dontAskAgain)
+                Config.Add(DaiPatchVersion.AskKey, false, ConfigScope.Game);
+
+            if (answer == MessageBoxResult.Yes)
             {
                 Config.Add(DaiPatchVersion.VersionKey, needed, ConfigScope.Game);
                 Process.Start("explorer.exe", $"\"{DaiPatchVersion.SaveFolder}\"");
             }
+            return true;
         }
 
         private void FrostyWindow_Closing(object sender, CancelEventArgs e)
-            => Config.Save();
+        {
+            // [DAI fix] already saved; saving again could clash with the restarted Mod Manager reading it
+            if (!restarting)
+                Config.Save();
+        }
+
+        // [DAI fix] an imported pack never takes over an existing pack's name and mod list
+        private string UniquePackName(string packName)
+        {
+            string name = string.IsNullOrWhiteSpace(packName) ? "Imported Pack" : packName.Trim();
+            string unique = name;
+            for (int i = 2; packs.Any(p => string.Equals(p.Name, unique, StringComparison.OrdinalIgnoreCase)); i++)
+                unique = $"{name} ({i})";
+            return unique;
+        }
 
         private bool AddPack(string packName)
         {
@@ -2913,7 +3218,7 @@ namespace FrostyModManager
 
             if (packManifest != null)
             {
-                if (AddPack(packManifest.name))
+                if (AddPack(UniquePackName(packManifest.name)))
                 {
                     foreach (string modName in packManifest.mods)
                     {
@@ -2975,7 +3280,7 @@ namespace FrostyModManager
 
         private void dexMods_Click(object sender, RoutedEventArgs e)
         {
-            string selectedPackName = Config.Get<string>("SelectedPack", "", ConfigScope.Game);
+            string selectedPackName = Config.Get<string>("SelectedPack", "", ConfigScope.Game).CleanPackName();
             string modsPath = $"{fs.BasePath}ModData\\{selectedPackName}\\Data\\DAVExtender";
 
             try
@@ -2997,6 +3302,24 @@ namespace FrostyModManager
             catch
             {
                 FrostyMessageBox.Show($"{Frosty.Core.App.GlobalSettingsPath}/manager_config.json could not be found.", "Frosty Mod Manager", MessageBoxButton.OK);
+            }
+        }
+
+        // [DAI fix] opens Logs with this session's log file selected
+        private void openLogFolder_Click(object sender, RoutedEventArgs e)
+        {
+            string folder = DiagnosticLog.LogsFolder;
+            try
+            {
+                Directory.CreateDirectory(folder);
+                DiagnosticLog.Flush();
+
+                string file = DiagnosticLog.LogFilePath;
+                Process.Start("explorer.exe", File.Exists(file) ? $"/select,\"{file}\"" : $"\"{folder}\"");
+            }
+            catch (Exception ex)
+            {
+                FrostyMessageBox.Show($"The Logs folder could not be opened.\r\n\r\n{folder}\r\n\r\n{ex.Message}", "Frosty Mod Manager");
             }
         }
 

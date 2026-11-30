@@ -19,6 +19,7 @@ using System.ComponentModel;
 using FrostySdk.Ebx;
 using Frosty.Core.Controls.Editors;
 using Frosty.Core.Converters;
+using Frosty.Core.Misc;
 using FrostySdk;
 
 namespace Frosty.Core.Controls
@@ -446,6 +447,8 @@ namespace Frosty.Core.Controls
             {
                 if (!_isEnabled||_isReadOnly)
                     return false;
+                if (_tracksSaved)
+                    return _isModified;
                 if (Value != null)
                 {
                     EbxFieldMetaAttribute meta = GetCustomAttribute<EbxFieldMetaAttribute>();
@@ -565,6 +568,9 @@ namespace Frosty.Core.Controls
         private bool _isHidden;
         private FrostyPropertyGridItemFlags _flags;
         private IValueConverter _valueConverter;
+        // [DAI fix] set by MarkSaved: bold then means changed since the last save, not different from the default
+        private bool _tracksSaved;
+        private object _savedValue;
 
         private BaseTypeOverride additionalData;
 
@@ -901,10 +907,27 @@ namespace Frosty.Core.Controls
                 }
             }
 
-            IsModified = !_value.Equals(_defaultValue);
+            IsModified = _tracksSaved ? !Equals(SavedKey(_value), _savedValue) : !_value.Equals(_defaultValue);
             NotifyPropertyChanged("Value");
 
             OnModified(this, new ItemModifiedEventArgs(this, oldValue, _value, new ItemModifiedTypeArgs(ItemModifiedTypes.Assign, index)));
+        }
+
+        public void MarkSaved()
+        {
+            _tracksSaved = true;
+            _savedValue = SavedKey(_value);
+            _isModified = false;
+            NotifyPropertyChanged("IsModified");
+        }
+
+        // a combo setting gets a new object on every pick, so compare the picked entry
+        private static object SavedKey(object value)
+        {
+            Type type = value?.GetType();
+            if (type != null && type.IsGenericType && type.GetGenericTypeDefinition() == typeof(CustomComboData<,>))
+                return type.GetProperty("SelectedIndex").GetValue(value);
+            return value;
         }
 
         public T GetCustomAttribute<T>() where T : Attribute
@@ -1715,6 +1738,16 @@ namespace Frosty.Core.Controls
         public void SetClass(object obj)
         {
             Object = obj;
+        }
+
+        // [DAI fix] used by the Options window when it opens and after each save
+        public void MarkSaved()
+        {
+            if (rootChild == null)
+                return;
+
+            foreach (FrostyPropertyGridItemData item in rootChild.Children)
+                item.MarkSaved();
         }
 
         protected void SetItems(FrostyPropertyGridItemData[] inItems)

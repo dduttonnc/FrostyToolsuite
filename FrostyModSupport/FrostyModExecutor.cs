@@ -222,6 +222,19 @@ namespace Frosty.ModSupport
 
         public ILogger Logger { get => m_logger; set => m_logger = value; }
 
+        // [DAI fix] Build ModData in the Mod Manager: stops once ModData is written, without launching
+        public bool BuildOnly { get; set; }
+        public bool ForceRebuild { get; set; }
+        public bool ModDataBuilt { get; private set; }
+
+        // [DAI fix] Launch on the Load Profile window: CheckOnly only reports whether ModData needs building, NoBuild launches only when it doesn't
+        public bool CheckOnly { get; set; }
+        public bool NoBuild { get; set; }
+        public bool NeedsBuild { get; private set; }
+
+        // [DAI fix] true only while ModData is half-written, so a cancel doesn't delete ModData that was untouched or finished
+        public bool ModDataChanging { get; private set; }
+
         private void PrintLog(string modPackName)
         {
             // [DAI fix] dated file in Logs (was log.txt next to the exe), so Automatic Log Cleanup can delete old ones
@@ -388,18 +401,25 @@ namespace Frosty.ModSupport
         private class ProgressDetails
         {
             private const int MaxLines = 32;
+            // seven steps in all; "Applying mods" is the fifth and can list a task per CPU thread under it
+            private const int StepCount = 7;
+            private const int TaskStep = 5;
 
             private readonly ILoadingListLogger logger;
+            private readonly int room;
             private readonly List<string> doneSteps = new List<string>();
             private readonly Stopwatch stepWatch = new Stopwatch();
             private readonly Stopwatch timer = Stopwatch.StartNew();
             private long lastUpdate = -1000;
             private string step;
 
-            public ProgressDetails(ILogger inLogger)
+            public ProgressDetails(ILogger inLogger, bool listsTasks)
             {
                 if (Frosty.Core.Windows.ModManagerOptionsData.IsDetailedProgressView())
                     logger = inLogger as ILoadingListLogger;
+
+                int tasks = Math.Min(WorkerPool.MaxThreads, MaxLines) + ((WorkerPool.MaxThreads > MaxLines) ? 1 : 0);
+                room = Math.Max(StepCount, listsTasks ? TaskStep + tasks : 0);
             }
 
             public bool Due => logger != null && timer.ElapsedMilliseconds - lastUpdate >= 100;
@@ -440,6 +460,10 @@ namespace Frosty.ModSupport
                         lines.Add("    " + running[i]);
                     }
                 }
+
+                // blank lines up to the most that can show, so the window keeps one height
+                while (lines.Count < room)
+                    lines.Add("");
 
                 logger.LogLoadingList(string.Join("\n", lines));
             }
@@ -1382,34 +1406,40 @@ namespace Frosty.ModSupport
             }
         }
 
-        public int Run(FileSystemManager inFs, CancellationToken cancelToken, ILogger inLogger, string rootPath, string modPackName, string additionalArgs, params string[] modPaths)
+        // where changed game files go inside ModData\<pack>
+        public static string GetPatchPath()
         {
-            m_modDirName = "ModData\\" + modPackName;
-            cancelToken.ThrowIfCancellationRequested();
-
-            App.Logger.Log("Launching");
-
-            m_fs = inFs;
-            Logger = inLogger;
-
-            string modDataPath = m_fs.BasePath + m_modDirName + "\\";
-
+            // old fb3 games use an update folder
             if (ProfilesLibrary.IsLoaded(ProfileVersion.Fifa17,
                 ProfileVersion.DragonAgeInquisition,
                 ProfileVersion.Battlefield4,
                 ProfileVersion.NeedForSpeed,
                 ProfileVersion.PlantsVsZombiesGardenWarfare2,
                 ProfileVersion.NeedForSpeedRivals))
-            {
-                // old fb3 games use an update folder
-                m_patchPath = "Update\\Patch\\Data";
-            }
-            else if (ProfilesLibrary.IsLoaded(ProfileVersion.Battlefield5, ProfileVersion.NeedForSpeedUnbound, ProfileVersion.DragonAgeTheVeilguard, ProfileVersion.DeadSpace))
-            {
-                // bfv doesnt have a patch directory
-                m_patchPath = "Data";
-                m_hasPatchFolder = false;
-            }
+                return "Update\\Patch\\Data";
+
+            // bfv doesnt have a patch directory
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.Battlefield5, ProfileVersion.NeedForSpeedUnbound, ProfileVersion.DragonAgeTheVeilguard, ProfileVersion.DeadSpace))
+                return "Data";
+
+            return "Patch";
+        }
+
+        public int Run(FileSystemManager inFs, CancellationToken cancelToken, ILogger inLogger, string rootPath, string modPackName, string additionalArgs, params string[] modPaths)
+        {
+            m_modDirName = "ModData\\" + modPackName;
+            cancelToken.ThrowIfCancellationRequested();
+
+            if (!CheckOnly)
+                App.Logger.Log(BuildOnly ? "Building ModData" : "Launching");
+
+            m_fs = inFs;
+            Logger = inLogger;
+
+            string modDataPath = m_fs.BasePath + m_modDirName + "\\";
+
+            m_patchPath = GetPatchPath();
+            m_hasPatchFolder = m_patchPath != "Data";
 
             // [DS fix] Dead Space has no Patch or Update folder: changed files go into ModData's Data folder
             if (ProfilesLibrary.IsLoaded(ProfileVersion.Fifa17, ProfileVersion.DragonAgeTheVeilguard, ProfileVersion.DeadSpace))
@@ -1417,7 +1447,7 @@ namespace Frosty.ModSupport
                 m_hasUpdateFolder = false;
             }
 
-            DiagnosticLog.Log($"Launch: pack '{modPackName}', ModData {modDataPath}, changed game files go under {m_patchPath}, extra arguments '{additionalArgs}', {modPaths.Length} mods applied");
+            DiagnosticLog.Log($"{(CheckOnly ? "Launch check" : BuildOnly ? "Build" : "Launch")}: pack '{modPackName}', ModData {modDataPath}, changed game files go under {m_patchPath}, extra arguments '{additionalArgs}', {modPaths.Length} mods applied");
 
             if (ProfilesLibrary.IsLoaded(ProfileVersion.Madden20))
             {
@@ -1425,17 +1455,19 @@ namespace Frosty.ModSupport
                 if (Directory.Exists(lcuPath))
                 {
                     DirectoryInfo di = new DirectoryInfo(lcuPath);
-                    FrostyMessageBox.Show("Frosty has detected the presence of a Live Content Update. This must be removed and the game taken offline for mods to take affect.\r\n\r\nThe location of this update is:\r\n\r\n" + di.FullName, "Frosty Editor");
+                    FrostyMessageBox.Show("Frosty has detected the presence of a Live Content Update. This must be removed and the game taken offline for mods to take effect.\r\n\r\nThe location of this update is:\r\n\r\n" + di.FullName, "Frosty Toolsuite");
                     return -1;
                 }
             }
 
-            // check for already running process
-            if (!Config.Get<bool>("DisableLaunchProcessCheck", false) && !EndRunningGame())
+            // check for already running process ([DAI fix] always for a build, since the game holds ModData's files open;
+            // a plain build only checks once it knows ModData needs rebuilding)
+            bool checkGameLater = (BuildOnly && !ForceRebuild) || CheckOnly;
+            if (!checkGameLater && (BuildOnly || !Config.Get<bool>("DisableLaunchProcessCheck", false)) && !EndRunningGame(!BuildOnly))
                 return -1;
 
             // [DS fix] before ModData can be rebuilt
-            if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace) && Directory.Exists(modDataPath))
+            if (!checkGameLater && ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace) && Directory.Exists(modDataPath))
                 SaveAddOnFiles(m_fs.BasePath, modDataPath);
 
             Stopwatch watch = new Stopwatch();
@@ -1445,6 +1477,7 @@ namespace Frosty.ModSupport
             Logger.Log("Loading Mods");
 
             bool needsModding = false;
+            string oldModData = null;
             if (!File.Exists(Path.Combine(modDataPath, m_patchPath, "mods.json")))
             {
                 needsModding = true;
@@ -1475,7 +1508,7 @@ namespace Frosty.ModSupport
                     hashMatch = false;
                 }
 
-                bool samePatch = IsSamePatch(modDataPath + m_patchPath);
+                bool samePatch = IsSamePatch(modDataPath + m_patchPath, !checkGameLater && !NoBuild, out oldModData);
                 if (!samePatch || !hashMatch)
                 {
                     needsModding = true;
@@ -1491,13 +1524,56 @@ namespace Frosty.ModSupport
                 needsModding = true;
             }
 
+            MatchDataFolderName(modDataPath, false);
+
+            // [DAI fix] ModData saved as finished but missing links to the game (left by an older build, or the game folder was moved) is rebuilt
+            if (!needsModding)
+            {
+                try
+                {
+                    if (GetBaseLinks(modDataPath).Any(link => !LinkUsable(link.dest, link.isFolder)))
+                    {
+                        DiagnosticLog.Log("ModData needs rebuilding: some of its links to the game's data are missing or broken");
+                        needsModding = true;
+                    }
+                }
+                catch (Exception e)
+                {
+                    DiagnosticLog.Log($"ModData link check skipped: {e.Message}");
+                }
+            }
+
+            if (ForceRebuild && !needsModding)
+            {
+                App.Logger.Log("Rebuilding ModData even though it is up to date");
+                needsModding = true;
+            }
+
+            if (CheckOnly || (NoBuild && needsModding))
+            {
+                NeedsBuild = needsModding;
+                return needsModding ? 1 : 0;
+            }
+
+            if (checkGameLater && needsModding)
+            {
+                if (!EndRunningGame(false))
+                    return -1;
+                if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace) && Directory.Exists(modDataPath))
+                    SaveAddOnFiles(m_fs.BasePath, modDataPath);
+                if (oldModData != null && Directory.Exists(oldModData))
+                    Directory.Delete(oldModData, true);
+            }
+
             cancelToken.ThrowIfCancellationRequested();
             if (needsModding)
             {
                 cancelToken.ThrowIfCancellationRequested();
                 // [DAI fix] each step's time goes to the log, to see where applying mods spends its time
                 Stopwatch stepWatch = Stopwatch.StartNew();
-                ProgressDetails progress = new ProgressDetails(m_logger);
+                bool listsTasks = !ProfilesLibrary.IsLoaded(ProfileVersion.Fifa19, ProfileVersion.Fifa20, ProfileVersion.Madden20,
+                    ProfileVersion.StarWarsBattlefrontII, ProfileVersion.Battlefield5, ProfileVersion.StarWarsSquadrons);
+                ProgressDetails progress = new ProgressDetails(m_logger, listsTasks);
                 Action<string> logStepTime = step =>
                 {
                     App.Logger.Log($"{step} took {stepWatch.Elapsed.TotalSeconds:0.0}s");
@@ -1674,6 +1750,7 @@ namespace Frosty.ModSupport
                 logStepTime("Applying handlers");
                 progress.Begin("Cleaning up ModData");
                 Logger.Log("Cleaning Up ModData");
+                ModDataChanging = true;
                 App.Logger.Log("Cleaning Up ModData");
 
                 List<SymLinkStruct> cmdArgs = new List<SymLinkStruct>();
@@ -1687,141 +1764,39 @@ namespace Frosty.ModSupport
                 }
 
                 m_fs.ResetManifest();
-                if (!DeleteSelectFiles(modDataPath + m_patchPath))
+                DeleteSelectFiles(modDataPath + m_patchPath);
+
+                // [DAI fix] the links to the game's data are checked on every build, not only for a new folder, so ModData left half-made (Frosty closed or crashed before the links were made) gets them back
+                if (!Directory.Exists(modDataPath))
                 {
-                    if (!Directory.Exists(modDataPath))
-                    {
-                        newInstallation = true;
-                        Logger.Log("Creating ModData");
+                    newInstallation = true;
+                    Logger.Log("Creating ModData");
 
-                        // create mod path
-                        Directory.CreateDirectory(modDataPath);
+                    // create mod path
+                    Directory.CreateDirectory(modDataPath);
+                }
+                MatchDataFolderName(modDataPath, true);
 
-                        if (ProfilesLibrary.IsLoaded(ProfileVersion.StarWarsBattlefrontII, ProfileVersion.StarWarsSquadrons))
-                        {
-                            if (!Directory.Exists(modDataPath + "Data"))
-                                Directory.CreateDirectory(modDataPath + "Data");
+                foreach (SymLinkStruct link in GetBaseLinks(modDataPath))
+                {
+                    if (!LinkMissing(link.dest, link.isFolder))
+                        continue;
 
-                            if (m_useAltSymLink)
-                            {
-                                Utils.Directory.CreateSymbolicLink(modDataPath + "Data/Win32", m_fs.BasePath + "Data/Win32");
-                            }
-                            else
-                            {
-                                cmdArgs.Add(new SymLinkStruct(modDataPath + "Data/Win32", m_fs.BasePath + "Data/Win32", true));
-                            }
-                        }
-                        else if (ProfilesLibrary.IsLoaded(ProfileVersion.Battlefield5, ProfileVersion.NeedForSpeedUnbound, ProfileVersion.DragonAgeTheVeilguard, ProfileVersion.DeadSpace))
-                        {
-                            // bfv and unbound dont have a patch directory so we need to rebuild the data folder structure instead
-                            if (!Directory.Exists(modDataPath + "Data"))
-                                Directory.CreateDirectory(modDataPath + "Data");
-
-                            foreach (string casFilename in Directory.EnumerateFiles(m_fs.BasePath + m_patchPath, "*.cas", SearchOption.AllDirectories))
-                            {
-                                FileInfo casFi = new FileInfo(casFilename);
-                                string destPath = casFi.Directory.FullName.ToLower().Replace("\\" + m_patchPath.ToLower(), "\\" + m_modDirName.ToLower() + "\\" + m_patchPath.ToLower());
-                                string tempPath = Path.Combine(destPath, casFi.Name);
-
-                                if (!Directory.Exists(destPath))
-                                    Directory.CreateDirectory(destPath);
-
-                                if (m_useAltSymLink)
-                                {
-                                    Utils.File.CreateSymbolicLink(tempPath, casFi.FullName);
-                                }
-                                else
-                                {
-                                    cmdArgs.Add(new SymLinkStruct(tempPath, casFi.FullName, false));
-                                }
-                            }
-                        }
-                        else
-                        {
-                            // data path
-                            if (m_useAltSymLink)
-                            {
-                                Utils.Directory.CreateSymbolicLink(modDataPath + "Data", m_fs.BasePath + "Data");
-                            }
-                            else
-                            {
-                                cmdArgs.Add(new SymLinkStruct(modDataPath + "Data", m_fs.BasePath + "Data", true));
-                            }
-                        }
-
-                        if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition,
-                            ProfileVersion.Battlefield4,
-                            ProfileVersion.NeedForSpeed,
-                            ProfileVersion.PlantsVsZombiesGardenWarfare2,
-                            ProfileVersion.NeedForSpeedRivals))
-                        {
-                            // create update dir if it does not exist
-                            if (!Directory.Exists(modDataPath + "Update"))
-                                Directory.CreateDirectory(modDataPath + "Update");
-
-                            // update paths
-                            foreach (string path in Directory.EnumerateDirectories(m_fs.BasePath + "Update"))
-                            {
-                                DirectoryInfo di = new DirectoryInfo(path);
-
-                                // ignore the patch directory
-                                if (di.Name.ToLower() != "patch")
-                                {
-                                    if (m_useAltSymLink)
-                                    {
-                                        Utils.Directory.CreateSymbolicLink(modDataPath + "Update/" + di.Name, di.FullName);
-                                    }
-                                    else
-                                    {
-                                        cmdArgs.Add(new SymLinkStruct(modDataPath + "Update/" + di.Name, di.FullName, true));
-                                    }
-                                }
-                            }
-                        }
-                        else if (m_hasUpdateFolder)
-                        {
-                            // update path
-                            if (m_useAltSymLink)
-                            {
-                                Utils.Directory.CreateSymbolicLink(modDataPath + "Update", m_fs.BasePath + "Update");
-                            }
-                            else
-                            {
-                                cmdArgs.Add(new SymLinkStruct(modDataPath + "Update", m_fs.BasePath + "Update", true));
-                            }
-                        }
-
-                        if (ProfilesLibrary.IsLoaded(ProfileVersion.Fifa19, ProfileVersion.Anthem,
-                            ProfileVersion.Madden20, ProfileVersion.Fifa20,
-                            ProfileVersion.NeedForSpeedHeat, ProfileVersion.PlantsVsZombiesBattleforNeighborville,
-                            ProfileVersion.Fifa21, ProfileVersion.Madden22,
-                            ProfileVersion.Fifa22, ProfileVersion.Madden23))
-                        {
-                            foreach (string casFilename in Directory.EnumerateFiles(m_fs.BasePath + m_patchPath, "*.cas", SearchOption.AllDirectories))
-                            {
-                                FileInfo casFi = new FileInfo(casFilename);
-                                string destPath = casFi.Directory.FullName.ToLower().Replace("\\" + m_patchPath.ToLower(), "\\" + m_modDirName.ToLower() + "\\" + m_patchPath.ToLower());
-                                string tempPath = Path.Combine(destPath, casFi.Name);
-
-                                if (!Directory.Exists(destPath))
-                                    Directory.CreateDirectory(destPath);
-
-                                if (m_useAltSymLink)
-                                {
-                                    Utils.File.CreateSymbolicLink(tempPath, casFi.FullName);
-                                }
-                                else
-                                {
-                                    cmdArgs.Add(new SymLinkStruct(tempPath, casFi.FullName, false));
-                                }
-                            }
-                        }
-                    }
+                    Directory.CreateDirectory(Path.GetDirectoryName(link.dest));
+                    if (!m_useAltSymLink)
+                        cmdArgs.Add(link);
+                    else if (link.isFolder)
+                        Utils.Directory.CreateSymbolicLink(link.dest, link.src);
+                    else
+                        Utils.File.CreateSymbolicLink(link.dest, link.src);
                 }
 
+                bool repairingLinks = !newInstallation && cmdArgs.Count > 0;
+
                 // if there is a gamedir/shader_cache folder, symlink it
-                string baseShaderCachePath = Path.Combine(m_fs.BasePath, "shader_cache");
-                string shaderCacheLinkPath = Path.Combine(modDataPath, "shader_cache");
+                string shaderCacheFolder = ProfilesLibrary.IsLoaded(ProfileVersion.NeedForSpeedUnbound) ? "shadercache" : "shader_cache"; // [NFSU fix]
+                string baseShaderCachePath = Path.Combine(m_fs.BasePath, shaderCacheFolder);
+                string shaderCacheLinkPath = Path.Combine(modDataPath, shaderCacheFolder);
                 if (Directory.Exists(baseShaderCachePath))
                 {
                     DirectoryInfo shaderCacheLink = new DirectoryInfo(shaderCacheLinkPath);
@@ -1891,7 +1866,7 @@ namespace Frosty.ModSupport
                     }
                 }
 
-                DiagnosticLog.Log($"ModData folder {(newInstallation ? "created" : "reused")}; {cmdArgs.Count} links to the game's data to create{(m_useAltSymLink ? ", alternate link method on" : "")}");
+                DiagnosticLog.Log($"ModData folder {(newInstallation ? "created" : repairingLinks ? "reused, some links to the game's data were missing" : "reused")}; {cmdArgs.Count} links to the game's data to create{(m_useAltSymLink ? ", alternate link method on" : "")}");
                 foreach (SymLinkStruct link in cmdArgs)
                     DiagnosticLog.Detail($"  link {link.dest} -> {link.src}");
 
@@ -1900,15 +1875,17 @@ namespace Frosty.ModSupport
                     string reason = "New patch detected.";
                     if (newInstallation)
                         reason = "New installation detected.";
+                    else if (repairingLinks)
+                        reason = "Some of ModData's links to the game's files are missing, so they will be made again.";
 
                     FrostyMessageBox.Show(reason + "\r\n\r\nShortly you will be prompted for elevated privileges, this is required to create symbolic links between the original data and the new modified data. Please ensure that you accept this to avoid any issues.", "Frosty Toolsuite");
                     if (!RunSymbolicLinkProcess(cmdArgs))
                     {
-                        FrostyMessageBox.Show("Frosty needs to generate symbolic links, please ensure that you accept this so you don't have to regenerate ModData.", "Frosty Editor");
+                        FrostyMessageBox.Show("Frosty needs to generate symbolic links, please ensure that you accept this so you don't have to regenerate ModData.", "Frosty Toolsuite");
                         if (!RunSymbolicLinkProcess(cmdArgs))
                         {
                             Directory.Delete(modDataPath, true);
-                            FrostyMessageBox.Show("One ore more symbolic links could not be created, please restart tool as Administrator and ensure your storage drive is formatted to NTFS (not exFAT).", "Frosty Editor");
+                            FrostyMessageBox.Show(LinkFailedMessage, "Frosty Toolsuite");
                             return -1;
                         }
                     }
@@ -1944,7 +1921,8 @@ namespace Frosty.ModSupport
                         }
 
                         // [DS fix] Dead Space cas numbering can have gaps: new cas files go after the highest one
-                        if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace))
+                        // [NFSU fix] Unbound too: writing into a gap ran on into the game's own cas files
+                        if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace, ProfileVersion.NeedForSpeedUnbound))
                             casIndex = Math.Max(casIndex, HighestCasIndex(m_fs.BasePath + m_patchPath + "\\" + catalog) + 1);
 
                         CasBundleAction.CasFiles.Add(catalog, casIndex);
@@ -2287,9 +2265,10 @@ namespace Frosty.ModSupport
                             throw completedAction.Exception;
                         }
 
-                        if (!completedAction.TocModified)
+                        // [DAI fix] nothing to link when the game has no such file (a failed link now stops the build)
+                        string tocSrcPath = completedAction.TocModified ? string.Empty : m_fs.ResolvePath(completedAction.SuperBundle + ".toc");
+                        if (tocSrcPath != string.Empty)
                         {
-                            string srcPath = m_fs.ResolvePath(completedAction.SuperBundle + ".toc");
                             FileInfo sbFi = new FileInfo(modDataPath + m_patchPath + "/" + completedAction.SuperBundle + ".toc");
 
                             if (!Directory.Exists(sbFi.DirectoryName))
@@ -2297,17 +2276,17 @@ namespace Frosty.ModSupport
 
                             if (m_useAltSymLink)
                             {
-                                Utils.File.CreateSymbolicLink(sbFi.FullName, srcPath);
+                                Utils.File.CreateSymbolicLink(sbFi.FullName, tocSrcPath);
                             }
                             else
                             {
-                                cmdArgs.Add(new SymLinkStruct(sbFi.FullName, srcPath, false));
+                                cmdArgs.Add(new SymLinkStruct(sbFi.FullName, tocSrcPath, false));
                             }
                         }
 
-                        if (!completedAction.SbModified)
+                        string sbSrcPath = completedAction.SbModified ? string.Empty : m_fs.ResolvePath(completedAction.SuperBundle + ".sb");
+                        if (sbSrcPath != string.Empty)
                         {
-                            string srcPath = m_fs.ResolvePath(completedAction.SuperBundle + ".sb");
                             FileInfo sbFi = new FileInfo(modDataPath + m_patchPath + "/" + completedAction.SuperBundle + ".sb");
 
                             if (!Directory.Exists(sbFi.DirectoryName))
@@ -2315,11 +2294,11 @@ namespace Frosty.ModSupport
 
                             if (m_useAltSymLink)
                             {
-                                Utils.File.CreateSymbolicLink(sbFi.FullName, srcPath);
+                                Utils.File.CreateSymbolicLink(sbFi.FullName, sbSrcPath);
                             }
                             else
                             {
-                                cmdArgs.Add(new SymLinkStruct(sbFi.FullName, srcPath, false));
+                                cmdArgs.Add(new SymLinkStruct(sbFi.FullName, sbSrcPath, false));
                             }
                         }
 
@@ -2346,7 +2325,17 @@ namespace Frosty.ModSupport
                 {
                     DiagnosticLog.Log($"{cmdArgs.Count} links to unchanged toc/sb files to create");
                     if (!RunSymbolicLinkProcess(cmdArgs))
+                    {
+                        // [DAI fix] ModData missing these links was saved as finished, so the game started without them on every launch after
                         DiagnosticLog.Log("Some of those links could not be created");
+                        FrostyMessageBox.Show("Frosty needs to generate symbolic links, please ensure that you accept this so you don't have to regenerate ModData.", "Frosty Toolsuite");
+                        if (!RunSymbolicLinkProcess(cmdArgs))
+                        {
+                            Directory.Delete(modDataPath, true);
+                            FrostyMessageBox.Show(LinkFailedMessage, "Frosty Toolsuite");
+                            return -1;
+                        }
+                    }
                 }
 
                 logStepTime("Applying mods");
@@ -2573,6 +2562,8 @@ namespace Frosty.ModSupport
                 // create the frosty mod list file
                 File.WriteAllText(Path.Combine(modDataPath, m_patchPath, "mods.json"), JsonConvert.SerializeObject(GenerateModInfoList(modPaths, rootPath), Formatting.Indented));
                 File.WriteAllText(dataVersionPath, DataVersions.ModDataVersion.ToString());
+                ModDataChanging = false;
+                ModDataBuilt = true;
                 logStepTime("Writing manifest");
                 if (DiagnosticLog.Enabled)
                     LogDiagnostics(() => LogModDataContents(modDataPath));
@@ -2581,21 +2572,28 @@ namespace Frosty.ModSupport
                 watch.Stop();
                 if (watch.Elapsed.Minutes > 0)
                 {
-                    App.Logger.Log($"Applied Mods in {watch.Elapsed.Minutes}m {watch.Elapsed.Seconds}s");
+                    App.Logger.Log($"Applied Mods in {watch.Elapsed.Minutes}m {watch.Elapsed.Seconds}s ({WorkerPool.MaxThreads} CPU threads)");
                 }
                 else
                 {
-                    App.Logger.Log($"Applied Mods in {watch.Elapsed.Seconds}s");
+                    App.Logger.Log($"Applied Mods in {watch.Elapsed.TotalSeconds:0.0}s ({WorkerPool.MaxThreads} CPU threads)");
                 }
             }
             else
             {
-                App.Logger.Log("Launching with previously generated data.");
+                App.Logger.Log(BuildOnly ? "ModData is already up to date." : "Launching with previously generated data.");
             }
 
             // [DAI fix] written on every launch, so a changed patch version choice needs no rebuild
             if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition))
                 DaiPatchVersion.WriteModDataManifest(m_fs.BasePath, modDataPath, App.Logger);
+
+            if (BuildOnly)
+            {
+                App.Logger.Log("Done");
+                GC.Collect();
+                return 0;
+            }
 
             cancelToken.ThrowIfCancellationRequested();
 
@@ -2615,6 +2613,10 @@ namespace Frosty.ModSupport
                     DiagnosticLog.Log("Frosty's CryptBase.dll in the game folder: " + DiagnosticLog.DescribeFile(m_fs.BasePath + "CryptBase.dll"));
             }
             CopyFileIfRequired(m_fs.BasePath + "user.cfg", modDataPath + "user.cfg");
+
+            // [MEC fix] gets the game past EA's shut down servers
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.MirrorsEdgeCatalyst) && MirrorsEdgeOfflineFix.Enabled)
+                MirrorsEdgeOfflineFix.Install(m_fs.BasePath);
 
             // FIFA games require a fifaconfig workaround
             if (ProfilesLibrary.IsLoaded(ProfileVersion.Fifa17,
@@ -2662,18 +2664,39 @@ namespace Frosty.ModSupport
         }
 
         // [DAI fix] a game left running (e.g. its window closed but the process stayed) can be ended from here
-        private bool EndRunningGame()
+        // launching false: for Build ModData and Delete ModData, which can't change ModData while the game has it open
+        public bool EndRunningGame(bool launching) => EndRunningGame(launching, ProfilesLibrary.ProfileName, ProfilesLibrary.DisplayName, null);
+
+        // nextGame: Launch on the Load Profile window is about to start another game, and the EA app signs out when two run at once
+        public bool EndRunningGame(bool launching, string processName, string gameName, string nextGame)
         {
-            string processName = ProfilesLibrary.ProfileName;
             List<int> ids = GetRunningGameIds(processName, null);
             if (ids.Count == 0)
                 return true;
 
-            string gameName = ProfilesLibrary.DisplayName;
             string idText = string.Join(", ", ids);
-            DiagnosticLog.Log($"Launch: {processName}.exe is already running (process ID {idText})");
+            string step = launching ? "Launch" : "ModData";
+            DiagnosticLog.Log($"{step}: {processName}.exe is already running (process ID {idText})");
 
-            if (!Config.Get<bool>("TerminateStuckGame", true))
+            if (nextGame != null)
+            {
+                if (FrostyMessageBox.Show($"{gameName} is still running (process ID {idText}), so {nextGame} can't be launched yet.\r\n\r\nDo you want Frosty to end {gameName} now and then launch {nextGame}? Anything not saved in {gameName} will be lost.",
+                    "Frosty Toolsuite", System.Windows.MessageBoxButton.YesNo) != System.Windows.MessageBoxResult.Yes)
+                {
+                    DiagnosticLog.Log("Launch: cancelled, the other game was left running");
+                    return false;
+                }
+            }
+            else if (!launching)
+            {
+                if (FrostyMessageBox.Show($"{gameName} is running (process ID {idText}), and Frosty can't change its ModData while the game is using it.\r\n\r\nDo you want Frosty to end {gameName} now? Anything not saved in the game will be lost.",
+                    "Frosty Toolsuite", System.Windows.MessageBoxButton.YesNo) != System.Windows.MessageBoxResult.Yes)
+                {
+                    DiagnosticLog.Log("ModData: cancelled, the game was left running");
+                    return false;
+                }
+            }
+            else if (!Config.Get<bool>("TerminateStuckGame", true))
             {
                 if (FrostyMessageBox.Show($"{gameName} is already running (process ID {idText}), so it can't be launched again. This can happen when the game closes but doesn't fully shut down.\r\n\r\nDo you want Frosty to turn on Terminate Stuck Game and end {gameName} now? Anything not saved in that game will be lost. The option can be turned off again in Options.",
                     "Frosty Toolsuite", System.Windows.MessageBoxButton.YesNo) != System.Windows.MessageBoxResult.Yes)
@@ -2708,12 +2731,12 @@ namespace Frosty.ModSupport
                 }
                 catch (System.ComponentModel.Win32Exception e)
                 {
-                    DiagnosticLog.Log($"Launch: could not end process {id}: {e.Message}");
+                    DiagnosticLog.Log($"{step}: could not end process {id}: {e.Message}");
                     denied.Add(id);
                 }
                 catch (Exception e)
                 {
-                    DiagnosticLog.Log($"Launch: could not end process {id}: {e.Message}");
+                    DiagnosticLog.Log($"{step}: could not end process {id}: {e.Message}");
                 }
             }
 
@@ -2721,7 +2744,7 @@ namespace Frosty.ModSupport
             denied = GetRunningGameIds(processName, denied);
             if (denied.Count > 0)
             {
-                DiagnosticLog.Log("Launch: asking for admin rights to end the game");
+                DiagnosticLog.Log($"{step}: asking for admin rights to end the game");
                 try
                 {
                     ProcessStartInfo info = new ProcessStartInfo("taskkill.exe", "/F " + string.Join(" ", denied.Select(id => "/PID " + id)))
@@ -2737,7 +2760,7 @@ namespace Frosty.ModSupport
                 {
                     // 1223: the Windows admin prompt was answered No
                     adminRefused = e.NativeErrorCode == 1223;
-                    DiagnosticLog.Log($"Launch: ending the game as admin failed: {e.Message}");
+                    DiagnosticLog.Log($"{step}: ending the game as admin failed: {e.Message}");
                 }
             }
 
@@ -2749,16 +2772,18 @@ namespace Frosty.ModSupport
             List<int> left = GetRunningGameIds(processName, ids);
             if (left.Count == 0)
             {
-                DiagnosticLog.Log($"Launch: the old game process closed after {wait.Elapsed.TotalSeconds:0.0}s");
+                DiagnosticLog.Log($"{step}: the old game process closed after {wait.Elapsed.TotalSeconds:0.0}s");
                 return true;
             }
 
-            DiagnosticLog.Log($"Launch: the game is still running (process ID {string.Join(", ", left)}), launch cancelled");
+            DiagnosticLog.Log($"{step}: the game is still running (process ID {string.Join(", ", left)}), cancelled");
             string reason = adminRefused ? "Windows needs admin rights to end it, and the admin prompt was declined." : "It didn't close when asked.";
-            FrostyMessageBox.Show($"Frosty couldn't end {gameName} (process ID {string.Join(", ", left)}). {reason}\r\n\r\nTo end it yourself:\r\n1. Press Ctrl+Shift+Esc to open Task Manager. If that doesn't open it, press Ctrl+Alt+Del and choose Task Manager.\r\n2. If it opens as a small window, click More details.\r\n3. Go to the Details tab (on Windows 11 it's in the list on the left).\r\n4. Find {processName}.exe, right-click it and choose End task.\r\n5. If Windows asks whether you want to end it, click End process.\r\n6. Launch the game again from Frosty.\r\n\r\nIf it still won't close, restart your PC.",
+            FrostyMessageBox.Show($"Frosty couldn't end {gameName} (process ID {string.Join(", ", left)}). {reason}\r\n\r\nTo end it yourself:\r\n1. Press Ctrl+Shift+Esc to open Task Manager. If that doesn't open it, press Ctrl+Alt+Del and choose Task Manager.\r\n2. If it opens as a small window, click More details.\r\n3. Go to the Details tab (on Windows 11 it's in the list on the left).\r\n4. Find {processName}.exe, right-click it and choose End task.\r\n5. If Windows asks whether you want to end it, click End process.\r\n6. {(launching ? "Launch the game again from Frosty." : "Try again in Frosty.")}\r\n\r\nIf it still won't close, restart your PC.",
                 "Frosty Toolsuite");
             return false;
         }
+
+        public static bool IsGameRunning() => GetRunningGameIds(ProfilesLibrary.ProfileName, null).Count > 0;
 
         // ids of the game's processes still running; only those in 'among' when it is given
         private static List<int> GetRunningGameIds(string processName, List<int> among)
@@ -3234,6 +3259,16 @@ namespace Frosty.ModSupport
                 volume = info.VolumeSerialNumber;
                 index = ((ulong)info.FileIndexHigh << 32) | info.FileIndexLow;
                 return true;
+            }
+        }
+
+        private static uint GetLinkCount(string path)
+        {
+            using (Microsoft.Win32.SafeHandles.SafeFileHandle handle = CreateFile(path, 0, FileShare.ReadWrite | FileShare.Delete, IntPtr.Zero, FileMode.Open, BackupSemantics, IntPtr.Zero))
+            {
+                if (handle.IsInvalid || !GetFileInformationByHandle(handle, out ByHandleFileInformation info))
+                    return 0;
+                return info.NumberOfLinks;
             }
         }
 
@@ -3859,8 +3894,10 @@ namespace Frosty.ModSupport
             return false;
         }
 
-        private bool IsSamePatch(string modPath)
+        // deleteOld false: ModData from an older game patch is left for the caller, its path in oldModData
+        private bool IsSamePatch(string modPath, bool deleteOld, out string oldModData)
         {
+            oldModData = null;
             // [DS fix] Dead Space has no Patch folder either, so its layout was never found and ModData was rebuilt on every launch
             string baseLayoutPath = m_fs.ResolvePath("native_patch/layout.toc");
             if (ProfilesLibrary.IsLoaded(ProfileVersion.StarWarsBattlefrontII, ProfileVersion.Battlefield5, ProfileVersion.StarWarsSquadrons, ProfileVersion.DragonAgeTheVeilguard, ProfileVersion.DeadSpace))
@@ -3897,18 +3934,60 @@ namespace Frosty.ModSupport
                 if (patchHead == 0xBDFB3 && modHead != patchHead)
                 {
                     // SWBF2 new layout requires completely rebuilding ModData from scratch
-                    Directory.Delete(modPathParent, true);
+                    if (deleteOld)
+                        Directory.Delete(modPathParent, true);
+                    else
+                        oldModData = modPathParent;
                     return false;
                 }
             }
 
             if (modHead != patchHead)
             {
-                Directory.Delete(modPathParent, true);
+                if (deleteOld)
+                    Directory.Delete(modPathParent, true);
+                else
+                    oldModData = modPathParent;
                 return false;
             }
 
             return true;
+        }
+
+        // [DS fix] ModData's Data folder is named exactly like the game's: Dead Space crashes on start when it's "data"
+        private void MatchDataFolderName(string modDataPath, bool create)
+        {
+            if (!ProfilesLibrary.IsLoaded(ProfileVersion.Battlefield5, ProfileVersion.NeedForSpeedUnbound, ProfileVersion.DragonAgeTheVeilguard, ProfileVersion.DeadSpace))
+                return;
+
+            try
+            {
+                DirectoryInfo modData = new DirectoryInfo(modDataPath);
+                if (!modData.Exists)
+                    return;
+
+                DirectoryInfo gameFolder = new DirectoryInfo(m_fs.BasePath).EnumerateDirectories().FirstOrDefault(d => d.Name.Equals(m_patchPath, StringComparison.OrdinalIgnoreCase));
+                string name = gameFolder?.Name ?? m_patchPath;
+                DirectoryInfo existing = modData.EnumerateDirectories().FirstOrDefault(d => d.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+
+                if (existing == null)
+                {
+                    if (create)
+                        Directory.CreateDirectory(Path.Combine(modDataPath, name));
+                }
+                else if (existing.Name != name)
+                {
+                    string oldName = existing.Name;
+                    string tempPath = Path.Combine(modDataPath, name + "_rename");
+                    existing.MoveTo(tempPath);
+                    Directory.Move(tempPath, Path.Combine(modDataPath, name));
+                    DiagnosticLog.Log($"ModData folder {oldName} renamed to {name}, like the game's");
+                }
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                DiagnosticLog.Log($"Could not check the name of ModData's {m_patchPath} folder: {e.Message}");
+            }
         }
 
         private static bool PathGoesThroughLink(string modDataPath, string relativePath)
@@ -3924,6 +4003,120 @@ namespace Frosty.ModSupport
                     return true;
             }
             return false;
+        }
+
+        // [DAI fix] Delete ModData in the Mod Manager: links are removed, never what they point to, and anything that can't be deleted is skipped and returned
+        public static List<string> DeleteModData(string basePath, string packFolderName)
+        {
+            List<string> failed = new List<string>();
+            string modDataRoot = Path.GetFullPath(Path.Combine(basePath, "ModData")).TrimEnd('\\', '/');
+            string target = Path.GetFullPath(Path.Combine(modDataRoot, packFolderName ?? ""));
+            if (string.IsNullOrWhiteSpace(packFolderName) || !string.Equals(Path.GetDirectoryName(target), modDataRoot, StringComparison.OrdinalIgnoreCase)
+                || !string.Equals(Path.GetFileName(target), packFolderName, StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException($"{packFolderName} is not a pack folder in ModData");
+
+            DirectoryInfo folder = new DirectoryInfo(target);
+            if (!folder.Exists)
+                return failed;
+
+            lock (s_linkLock)
+            {
+                if (folder.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                {
+                    TryDelete(folder, null, failed);
+                    return failed;
+                }
+
+                if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace))
+                    SaveAddOnFiles(basePath, target);
+
+                // these go first, so whatever can't be deleted is rebuilt on the next launch
+                string patchPath = GetPatchPath();
+                if (!PathGoesThroughLink(target, patchPath))
+                {
+                    foreach (string name in new[] { "mods.json", "moddata_version.txt" })
+                    {
+                        FileInfo file = new FileInfo(Path.Combine(target, patchPath, name));
+                        if (file.Exists)
+                            TryDelete(file, null, failed);
+                    }
+                }
+
+                DeleteKeepingGoing(folder, target, basePath, failed);
+            }
+
+            if (failed.Count > 0)
+                App.Logger.Log("Delete ModData: {0} item(s) could not be deleted", failed.Count);
+            return failed;
+        }
+
+        private static void DeleteKeepingGoing(DirectoryInfo folder, string packPath, string basePath, List<string> failed)
+        {
+            int failedBefore = failed.Count;
+            try
+            {
+                foreach (FileSystemInfo item in folder.GetFileSystemInfos())
+                {
+                    if (item is DirectoryInfo subFolder && !item.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                        DeleteKeepingGoing(subFolder, packPath, basePath, failed);
+                    else
+                        TryDelete(item, Path.Combine(basePath, item.FullName.Substring(packPath.Length).TrimStart('\\', '/')), failed);
+                }
+                Directory.Delete(folder.FullName, false);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                if (failed.Count == failedBefore)
+                    failed.Add(folder.FullName);
+            }
+        }
+
+        // gameFile: where the game folder's copy would be, for a hard link
+        private static void TryDelete(FileSystemInfo item, string gameFile, List<string> failed)
+        {
+            string restoreReadOnly = null;
+            try
+            {
+                if (item is DirectoryInfo)
+                {
+                    Directory.Delete(item.FullName, false);
+                    return;
+                }
+
+                // a hard link shares read-only with the game's file, so it is put back on that one
+                if (item.Attributes.HasFlag(FileAttributes.ReadOnly) && !item.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                {
+                    if (GetLinkCount(item.FullName) != 1)
+                    {
+                        if (gameFile == null || !File.Exists(gameFile) || !IsSameFile(gameFile, item.FullName))
+                            throw new UnauthorizedAccessException("read-only, and linked to a file outside ModData");
+                        restoreReadOnly = gameFile;
+                    }
+                    item.Attributes &= ~FileAttributes.ReadOnly;
+                }
+                item.Delete();
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                DiagnosticLog.Log($"Delete ModData: {item.FullName}: {e.Message}");
+                failed.Add(item.FullName);
+            }
+            finally
+            {
+                if (restoreReadOnly != null)
+                {
+                    try
+                    {
+                        File.SetAttributes(restoreReadOnly, File.GetAttributes(restoreReadOnly) | FileAttributes.ReadOnly);
+                        if (File.Exists(item.FullName))
+                            File.SetAttributes(item.FullName, File.GetAttributes(item.FullName) | FileAttributes.ReadOnly);
+                    }
+                    catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                    {
+                        DiagnosticLog.Log($"Could not set {restoreReadOnly} back to read-only: {e.Message}");
+                    }
+                }
+            }
         }
 
         // links are removed, never what they point to
@@ -3985,6 +4178,129 @@ namespace Frosty.ModSupport
                 string tempPath = Path.Combine(path, subDi.Name);
                 RecursiveDeleteFiles(tempPath);
             }
+        }
+
+        // [DAI fix] the links ModData needs to the game's own data, the same list for building ModData and for checking it before a launch
+        private List<SymLinkStruct> GetBaseLinks(string modDataPath)
+        {
+            List<SymLinkStruct> links = new List<SymLinkStruct>();
+            Action addCasLinks = () =>
+            {
+                foreach (string casFilename in Directory.EnumerateFiles(m_fs.BasePath + m_patchPath, "*.cas", SearchOption.AllDirectories))
+                {
+                    FileInfo casFi = new FileInfo(casFilename);
+                    string destPath = casFi.Directory.FullName.ToLower().Replace("\\" + m_patchPath.ToLower(), "\\" + m_modDirName.ToLower() + "\\" + m_patchPath.ToLower());
+                    links.Add(new SymLinkStruct(Path.Combine(destPath, casFi.Name), casFi.FullName, false));
+                }
+            };
+
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.StarWarsBattlefrontII, ProfileVersion.StarWarsSquadrons))
+            {
+                links.Add(new SymLinkStruct(modDataPath + "Data/Win32", m_fs.BasePath + "Data/Win32", true));
+            }
+            else if (ProfilesLibrary.IsLoaded(ProfileVersion.Battlefield5, ProfileVersion.NeedForSpeedUnbound, ProfileVersion.DragonAgeTheVeilguard, ProfileVersion.DeadSpace))
+            {
+                // bfv and unbound dont have a patch directory so we need to rebuild the data folder structure instead
+                addCasLinks();
+            }
+            else
+            {
+                // data path
+                links.Add(new SymLinkStruct(modDataPath + "Data", m_fs.BasePath + "Data", true));
+            }
+
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition,
+                ProfileVersion.Battlefield4,
+                ProfileVersion.NeedForSpeed,
+                ProfileVersion.PlantsVsZombiesGardenWarfare2,
+                ProfileVersion.NeedForSpeedRivals))
+            {
+                // update paths, except the patch directory
+                foreach (string path in Directory.Exists(m_fs.BasePath + "Update") ? Directory.EnumerateDirectories(m_fs.BasePath + "Update") : Enumerable.Empty<string>())
+                {
+                    DirectoryInfo di = new DirectoryInfo(path);
+                    if (di.Name.ToLower() != "patch")
+                        links.Add(new SymLinkStruct(modDataPath + "Update/" + di.Name, di.FullName, true));
+                }
+            }
+            // [MEC fix] no Update link when the game has no Update folder: the dead link made ModData rebuild on every launch
+            else if (m_hasUpdateFolder && Directory.Exists(m_fs.BasePath + "Update"))
+            {
+                links.Add(new SymLinkStruct(modDataPath + "Update", m_fs.BasePath + "Update", true));
+            }
+
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.Fifa19, ProfileVersion.Anthem,
+                ProfileVersion.Madden20, ProfileVersion.Fifa20,
+                ProfileVersion.NeedForSpeedHeat, ProfileVersion.PlantsVsZombiesBattleforNeighborville,
+                ProfileVersion.Fifa21, ProfileVersion.Madden22,
+                ProfileVersion.Fifa22, ProfileVersion.Madden23))
+            {
+                addCasLinks();
+            }
+
+            return links;
+        }
+
+        private const string LinkFailedMessage = "One or more symbolic links could not be created. Restart Frosty as Administrator and make sure the game's drive is formatted as NTFS (not exFAT).\r\n\r\nIf it still fails, turn on Alternate SymLink Method in Options and run Frosty as Administrator.";
+
+        // a link counts only while what it points to is still there
+        private static bool LinkUsable(string path, bool isFolder)
+        {
+            if (!(isFolder ? Directory.Exists(path) : File.Exists(path)))
+                return false;
+
+            try
+            {
+                if (!File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
+                    return true;
+
+                if (isFolder)
+                {
+                    using (IEnumerator<string> entries = Directory.EnumerateFileSystemEntries(path).GetEnumerator())
+                        entries.MoveNext();
+                }
+                else
+                {
+                    using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                    {
+                    }
+                }
+                return true;
+            }
+            catch (IOException e) when (e is FileNotFoundException || e is DirectoryNotFoundException || e is DriveNotFoundException || (e.HResult & 0xFFFF) == 21)
+            {
+                return false;
+            }
+            catch (Exception)
+            {
+                return true;
+            }
+        }
+
+        // a link left pointing at a game folder that was moved or removed is taken away (only the link, never what it pointed to) so it can be made again
+        private static bool LinkMissing(string path, bool isFolder)
+        {
+            if (LinkUsable(path, isFolder))
+                return false;
+
+            try
+            {
+                FileAttributes attributes = File.GetAttributes(path);
+                if (attributes.HasFlag(FileAttributes.ReparsePoint))
+                {
+                    if (attributes.HasFlag(FileAttributes.Directory))
+                        Directory.Delete(path, false);
+                    else
+                        File.Delete(path);
+                }
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+            return true;
         }
 
         private bool RunSymbolicLinkProcess(List<SymLinkStruct> cmdArgs)

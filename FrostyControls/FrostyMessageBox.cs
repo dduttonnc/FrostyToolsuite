@@ -129,6 +129,7 @@ namespace Frosty.Controls
             return ShowInternal(text, title, button, false, ref rememberAction);
         }
 
+        // [DAI fix] shows a "Don't ask again" checkbox; rememberAction comes back as its tick
         public static MessageBoxResult Show(string text, string title, MessageBoxButton button, ref bool rememberAction)
         {
             return ShowInternal(text, title, button, true, ref rememberAction);
@@ -161,6 +162,7 @@ namespace Frosty.Controls
                     window.ShowDialog();
                     result = true;
                     msgBoxResult = window.MessageBoxResult;
+                    rememberActionResult = window.RememberActionResult;
                 });
 
                 while (!result)
@@ -181,6 +183,7 @@ namespace Frosty.Controls
                 };
                 window.ShowDialog();
                 msgBoxResult = window.MessageBoxResult;
+                rememberAction = window.RememberActionResult;
             }
 
             return msgBoxResult;

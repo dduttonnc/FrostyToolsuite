@@ -181,7 +181,9 @@
     <Compile Include="Compression\SharpSevenZip\ZipEncryptionMethod.cs" />
     <Compile Include="DEXManifest.cs" />
     <Compile Include="FrostyAppliedMod.cs" />
+    <Compile Include="CacheTools.cs" />
     <Compile Include="PackHelper.cs" />
+    <Compile Include="QuickLaunch.cs" />
     <Compile Include="Windows\CollectionSettingsWindow.xaml.cs">
       <DependentUpon>CollectionSettingsWindow.xaml</DependentUpon>
     </Compile>
@@ -372,6 +374,9 @@
     <Content Include="ThirdParty\7z.dll">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <Content Include="ThirdParty\Lucide-LICENSE.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
   <!-- [DAI fix] the release folder always gets the current notes -->
   <ItemGroup>
@@ -385,10 +390,6 @@
     </Content>
     <Content Include="..\QUICK_NOTES.md">
       <Link>QUICK_NOTES.md</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
-    <Content Include="..\docs\CHANGELOG.md">
-      <Link>docs\CHANGELOG.md</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>

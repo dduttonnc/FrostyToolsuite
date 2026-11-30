@@ -148,6 +148,7 @@
     <Compile Include="Extensions\TextExtension.cs" />
     <Compile Include="Extensions\ToolbarExtension.cs" />
     <Compile Include="FrostyConfiguration.cs" />
+    <Compile Include="DetailsSizer.cs" />
     <Compile Include="FrostyLogger.cs" />
     <Compile Include="FrostyProfileTaskWindowLogger.cs" />
     <Compile Include="FrostyTaskLogger.cs" />
@@ -229,6 +230,7 @@
     <Compile Include="Config.cs" />
     <Compile Include="DaiPatchVersion.cs" />
     <Compile Include="DiagnosticReport.cs" />
+    <Compile Include="MirrorsEdgeOfflineFix.cs" />
     <Compile Include="Controls\Editors\FrostyArrayEditor.cs" />
     <Compile Include="Controls\Editors\FrostyBlobEditor.cs" />
     <Compile Include="Controls\Editors\FrostyBooleanEditor.cs" />

@@ -126,8 +126,11 @@ namespace FrostySdk.Managers
 
             public TToc WaitToc(int sbIndex)
             {
+                LoadTimings.BeginSuperBundle(names[sbIndex]);
                 Pump(sbIndex);
+                long start = LoadTimings.Now;
                 TToc toc = tocs[sbIndex].GetAwaiter().GetResult();
+                LoadTimings.Add(LoadTimings.Step.WaitTocs, start);
                 Pump(sbIndex);
                 return toc;
             }
@@ -141,6 +144,7 @@ namespace FrostySdk.Managers
                 Debug.Assert(batch.SbIndex == sbIndex && batch.Start == start);
 
                 // keep scheduling while a toc that is holding up later batches finishes
+                long waitStart = LoadTimings.Now;
                 while (!batch.Task.IsCompleted)
                 {
                     Task toc = BlockingToc();
@@ -153,6 +157,7 @@ namespace FrostySdk.Managers
 
                 batches.Dequeue();
                 DbObject[] parsed = batch.Task.GetAwaiter().GetResult();
+                LoadTimings.Add(LoadTimings.Step.WaitWorkers, waitStart);
                 Pump(sbIndex);
                 return parsed;
             }
@@ -169,7 +174,13 @@ namespace FrostySdk.Managers
                 while (nextToc < names.Count && nextToc < sbIndex + tocWindow)
                 {
                     int i = nextToc++;
-                    tocs[i] = WorkerPool.Run(() => readToc(i));
+                    tocs[i] = WorkerPool.Run(() =>
+                    {
+                        long start = LoadTimings.Now;
+                        TToc toc = readToc(i);
+                        LoadTimings.Add(LoadTimings.Step.WorkTocs, start);
+                        return toc;
+                    });
                 }
 
                 while (batches.Count < maxBatches && nextSb < nextToc && tocs[nextSb].IsCompleted)
@@ -189,7 +200,13 @@ namespace FrostySdk.Managers
                     {
                         SbIndex = nextSb,
                         Start = start,
-                        Task = WorkerPool.Run(() => readBundles(toc, start, count))
+                        Task = WorkerPool.Run(() =>
+                        {
+                            long workStart = LoadTimings.Now;
+                            DbObject[] parsed = readBundles(toc, start, count);
+                            LoadTimings.Add(LoadTimings.Step.WorkParse, workStart);
+                            return parsed;
+                        })
                     });
                     nextStart += count;
                 }

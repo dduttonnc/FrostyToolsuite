@@ -373,6 +373,7 @@ namespace FrostySdk
                     if (ProfilesLibrary.DataVersion == (int)ProfileVersion.Fifa18 || ProfilesLibrary.DataVersion == (int)ProfileVersion.Fifa19 || ProfilesLibrary.DataVersion == (int)ProfileVersion.Anthem || ProfilesLibrary.DataVersion == (int)ProfileVersion.Anthem || ProfilesLibrary.DataVersion == (int)ProfileVersion.Fifa20
                      || ProfilesLibrary.DataVersion == (int)ProfileVersion.PlantsVsZombiesBattleforNeighborville || ProfilesLibrary.DataVersion == (int)ProfileVersion.NeedForSpeedHeat || ProfilesLibrary.DataVersion == (int)ProfileVersion.DragonAgeTheVeilguard
                      || ProfilesLibrary.DataVersion == (int)ProfileVersion.DeadSpace // [DS fix] its initfs is encrypted too
+                     || ProfilesLibrary.DataVersion == (int)ProfileVersion.NeedForSpeedUnbound // [NFSU fix] same for Unbound
                         )
                     {
                         encrypted = true;
