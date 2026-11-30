@@ -6,6 +6,15 @@ DAI = Dragon Age: Inquisition, DAV = Dragon Age: The Veilguard, MEA = Mass Effec
 
 Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
+## 1.7.7.1
+
+- Dead Space: Frosty offers to clean up files other Frosty versions left in the game folder, so a normal Steam launch is unmodded again (EA app untested)
+- Dead Space: if another Frosty version put mods into the game files, Frosty explains how to repair the game, then rebuilds its cache and ModData
+- Mirror's Edge Catalyst: the game starts again with EA's servers shut down. Click OK on the server warning (EA app only, Steam untested)
+- NFS Unbound: mods no longer overwrite the game's own files, initfs mods apply and the SDK is up to date (EA app only, Steam/Epic untested)
+- NFS Unbound: if you applied mods with an older build, run Repair in the EA app, then delete the game's ModData folder
+- ModData is no longer rebuilt on every launch for games with no Update folder
+
 ## 1.7.7
 
 - Dead Space and DAV: ModData is rebuilt once on the next launch, nothing to delete

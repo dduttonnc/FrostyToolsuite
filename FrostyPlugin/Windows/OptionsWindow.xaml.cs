@@ -778,11 +778,20 @@ namespace Frosty.Core.Windows
         [DependsOn("GameFolderAddOns")]
         public bool SaveAddOnFiles { get; set; } = true;
 
+        [Category("Other Frosty Versions")]
+        [DisplayName("Check for Other Frosty Versions' Files")]
+        [Description("When Dead Space loads, Frosty looks for files that other Frosty versions for Dead Space leave behind: a dpapi.dll or ASI loader setup that loads mods in a normal launch, and game files that still have mods in them. It offers to move those files to a backup folder and never links them into ModData. Turning this back on also brings back any of its questions you chose not to see again.\r\n\r\nWhen off, nothing is checked and those files are linked into ModData like any add-on, as before.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool CheckOtherFrosty { get; set; } = true;
+
+        private bool checkWasOn;
+
         public override void Load()
         {
             base.Load();
             GameFolderAddOns = Config.Get<bool>(AddOnsKey, true, ConfigScope.Game);
             SaveAddOnFiles = Config.Get<bool>(SaveFilesKey, true, ConfigScope.Game);
+            CheckOtherFrosty = checkWasOn = Config.Get<bool>(DeadSpaceOtherFrosty.CheckKey, true, ConfigScope.Game);
         }
 
         public override void Save()
@@ -790,6 +799,13 @@ namespace Frosty.Core.Windows
             base.Save();
             Config.Add(AddOnsKey, GameFolderAddOns, ConfigScope.Game);
             Config.Add(SaveFilesKey, SaveAddOnFiles, ConfigScope.Game);
+            Config.Add(DeadSpaceOtherFrosty.CheckKey, CheckOtherFrosty, ConfigScope.Game);
+            if (CheckOtherFrosty && !checkWasOn)
+            {
+                Config.Remove(DeadSpaceOtherFrosty.FilesNoAskKey, ConfigScope.Game);
+                Config.Remove(DeadSpaceOtherFrosty.DataNoAskKey, ConfigScope.Game);
+            }
+            checkWasOn = CheckOtherFrosty;
         }
     }
 

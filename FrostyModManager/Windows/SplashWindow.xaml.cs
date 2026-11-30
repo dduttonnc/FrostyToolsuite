@@ -263,6 +263,20 @@ namespace FrostyModManager.Windows
                     File.Move(sbDataName, ".\\Caches\\" + fi.Name.Replace(".cache", ".sbdata"));
             }
 
+            // [DS fix] before the cache loads, so one built from another Frosty version's modded game files can be rebuilt
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace))
+            {
+                string gamePath = Config.Get<string>("GamePath", null, ConfigScope.Game);
+                Frosty.Core.DeadSpaceOtherFrosty.Result check = await Task.Run(() => Frosty.Core.DeadSpaceOtherFrosty.CheckOnLoad(gamePath));
+                if (check == Frosty.Core.DeadSpaceOtherFrosty.Result.CloseFrosty)
+                {
+                    Close();
+                    return;
+                }
+                if (check == Frosty.Core.DeadSpaceOtherFrosty.Result.RebuildCache)
+                    CacheTools.DeleteGameCache(ProfilesLibrary.CacheName);
+            }
+
             ILogger logger = new SplashWindowLogger(this);
             AssetManagerImportResult result = new AssetManagerImportResult();
 

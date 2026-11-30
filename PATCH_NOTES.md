@@ -2,7 +2,7 @@
 
 Notes for three Frosty programs, each with its own version numbers, newest first:
 
-1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.7, v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
+1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.7.1, v1.7.7, v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
 2. [J-Lyt's Frosty](#2-j-lyts-frosty): v1.0.7 builds
 3. [Original Frosty Toolsuite](#3-original-frosty-toolsuite): v1.0.0 to v1.0.6.4
 
@@ -12,11 +12,12 @@ Frosty by dduttonnc is built on J-Lyt's Frosty, which is built on the original F
 
 One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilguard (DAV) and Mass Effect: Andromeda (MEA), also tested with Dead Space (2023), Star Wars Battlefront II (SWBF2) and Mirror's Edge Catalyst. https://github.com/dduttonnc/FrostyToolsuite
 
-Not released yet
+v1.7.7.1 - 2026.11.30.1
 --------
-Mirror's Edge Catalyst: the game starts again with EA's servers shut down. Click OK on the server warning. No need to delete Caches or ModData after updating. NFS Unbound: if you applied mods with an older build, run Repair in the EA app, then delete the game's ModData folder.
+Mirror's Edge Catalyst: the game starts again with EA's servers shut down. Click OK on the server warning. No need to delete Caches or ModData after updating. NFS Unbound: if you applied mods with an older build, run Repair in the EA app, then delete the game's ModData folder. Dead Space: if you used another Frosty version for it before, Frosty offers to clean up after it when the game loads.
 
 Improvements:
+- Dead Space: when the game loads, Frosty offers to move files other Frosty versions left in the game folder (dpapi.dll, an ASI loader set to load ModData) to a backup folder, so a normal Steam launch is unmodded again. If the game files still have another version's mods in them, it explains how to repair the game, then rebuilds its cache and ModData. Can be turned off in Options > Dead Space (EA app untested)
 - Mirror's Edge Catalyst: the game gets past the server warning at start again. Frosty puts xpawelsky's offline fix in the game folder on launch, and it stays there so the EA app can start the game too. Can be turned off in Options > Mirror's Edge Catalyst (EA app only, Steam untested)
 - Mirror's Edge Catalyst: no more "hasn't been tested" message when picking it in the Mod Manager, and it's listed with the tested games
 - NFS Unbound: SDK updated for the current game version, and the SDK generator also tries the search patterns from the original Frosty 1.0.7
@@ -25,6 +26,7 @@ Improvements:
 - NFS Unbound: no more "hasn't been tested" message when picking it in the Mod Manager, and it's listed with the tested games
 
 Bug Fixes:
+- Dead Space: other Frosty versions' files and their DSBackup folder are no longer linked into ModData, and ones linked by 1.7.7 are removed
 - ModData is no longer rebuilt on every launch for games with no Update folder, like Mirror's Edge Catalyst
 - NFS Unbound: applying mods no longer overwrites some of the game's own files, which made the game lock up. ModData is rebuilt once on the next launch (EA app only, Steam/Epic untested)
 - Frosty no longer writes new mod files through a ModData link into the game folder
