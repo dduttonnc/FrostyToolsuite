@@ -141,6 +141,7 @@ namespace FrostyModManager
             Frosty.Core.Windows.ModManagerOptionsData.ApplyTheme();
             Frosty.Core.Windows.ModManagerOptionsData.ApplyModTooltips();
             Frosty.Core.Windows.ModManagerOptionsData.ApplyToolbarTools();
+            Frosty.Core.Windows.ModManagerOptionsData.ApplyShortcutButton();
             Frosty.Core.Windows.ModManagerOptionsData.ApplyLogWrap();
 
             StringBuilder sb = new StringBuilder();

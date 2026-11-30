@@ -302,6 +302,13 @@
                                 </StackPanel>
                             </Button>
                         </StackPanel>
+                        <!-- [DAI fix] hidden by the Desktop Shortcut Button option -->
+                        <Button x:Name="createShortcutButton" Height="32" Padding="12,0,14,0" Margin="6,0,0,0" DockPanel.Dock="Left" VerticalAlignment="Center" ToolTip="Put a shortcut on the desktop that launches this game with the selected pack" Visibility="{DynamicResource ShortcutButtonVisibility}" Click="createShortcutMenuItem_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <Viewbox Width="16" Height="16" Margin="0,0,8,0"><Path Style="{StaticResource LineIconStyle}" Data="{StaticResource LucideMonitor}"/></Viewbox>
+                                <TextBlock Text="Create Desktop Shortcut" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
                         <!-- Filler -->
                         <Border Background="Transparent" Margin="1,0,0,0" HorizontalAlignment="Stretch" DockPanel.Dock="Left"/>
                     </DockPanel>
