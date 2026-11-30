@@ -21,6 +21,7 @@ Improvements:
 - Terminate closes Frosty once the game is launched. If Launch Platform, Diagnostic Logging or Dead Space still need Frosty, it stays hidden and closes after the game does
 - Minimize to System Tray hides Frosty to an icon by the clock. Double-click the icon to bring Frosty back, or right-click it for Restore, Launch and Exit
 - The description at the bottom of the Options window shows what the picked Post Launch Behavior choice does
+- The spinner on the loading and progress windows stops when its window closes. It used to keep running unseen while Frosty was open, which slowly raised Frosty's memory use while idle
 
 v1.7.7.1 - 2026.11.30.1
 --------
