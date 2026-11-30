@@ -8,7 +8,13 @@ The detail behind [PATCH_NOTES.md](../PATCH_NOTES.md): what changed in the code 
 
 # 1. Frosty by dduttonnc
 
-Code changes are marked with a `[DAI fix]` comment (`[MEA fix]`, `[DS fix]` and `[SWBF2 fix]` for those games' own changes).
+Code changes are marked with a `[DAI fix]` comment (`[MEA fix]`, `[DS fix]`, `[SWBF2 fix]` and `[MEC fix]` for those games' own changes).
+
+## Not released yet
+
+- Mirror's Edge Catalyst: `MirrorsEdgeOfflineFix.Install` runs on launch, copies the game's `Engine.BuildInfo_Win64_retail.dll` to `..._original.dll` and puts the fix DLL from `ThirdParty\MecOfflineFix` in its place. Option `MirrorsEdgeOfflineFix` (Options > Mirror's Edge Catalyst, per game, default on), turning it off restores the game's file. The DLL is built from xpawelsky's me-catalyst-offline-menu-fix, source unchanged (MIT, with MinHook, BSD 2-Clause), license text next to it and both credited in the About window. Marked `[MEC fix]` (`FrostyPlugin/MirrorsEdgeOfflineFix.cs` (new), `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyModSupport/FrostyModExecutor.cs`, `FrostyModSupport/FrostyModSupport.csproj`, `FrostyModSupport/ThirdParty/MecOfflineFix/` (new), `FrostyPlugin/CreditsFMM.txt`, `FrostyPlugin/DiagnosticReport.cs`)
+- Mirror's Edge Catalyst: `ConfirmUntested` no longer asks 'Untested Profile' for it and lists it with the tested games. The Editor still asks. Marked `[MEC fix]` (`FrostyModManager/Windows/PrelaunchWindow2.xaml.cs`)
+- `GetBaseLinks` no longer adds the `Update` link when the game has no `Update` folder. The dead link failed `LinkUsable`, so ModData was rebuilt on every launch. Marked `[MEC fix]` (`FrostyModSupport/FrostyModExecutor.cs`)
 
 ## 1.7.7
 

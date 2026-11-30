@@ -2612,6 +2612,10 @@ namespace Frosty.ModSupport
             }
             CopyFileIfRequired(m_fs.BasePath + "user.cfg", modDataPath + "user.cfg");
 
+            // [MEC fix] gets the game past EA's shut down servers
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.MirrorsEdgeCatalyst) && MirrorsEdgeOfflineFix.Enabled)
+                MirrorsEdgeOfflineFix.Install(m_fs.BasePath);
+
             // FIFA games require a fifaconfig workaround
             if (ProfilesLibrary.IsLoaded(ProfileVersion.Fifa17,
                 ProfileVersion.Fifa18,
@@ -4217,7 +4221,8 @@ namespace Frosty.ModSupport
                         links.Add(new SymLinkStruct(modDataPath + "Update/" + di.Name, di.FullName, true));
                 }
             }
-            else if (m_hasUpdateFolder)
+            // [MEC fix] no Update link when the game has no Update folder: the dead link made ModData rebuild on every launch
+            else if (m_hasUpdateFolder && Directory.Exists(m_fs.BasePath + "Update"))
             {
                 links.Add(new SymLinkStruct(modDataPath + "Update", m_fs.BasePath + "Update", true));
             }

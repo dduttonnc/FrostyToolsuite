@@ -1,7 +1,18 @@
 ﻿============================================================
 1. Frosty by dduttonnc
 ============================================================
-One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilguard (DAV) and Mass Effect: Andromeda (MEA), also tested with Dead Space (2023) and Star Wars Battlefront II (SWBF2). https://github.com/dduttonnc/FrostyToolsuite
+One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilguard (DAV) and Mass Effect: Andromeda (MEA), also tested with Dead Space (2023), Star Wars Battlefront II (SWBF2) and Mirror's Edge Catalyst. https://github.com/dduttonnc/FrostyToolsuite
+
+Not released yet
+--------
+Mirror's Edge Catalyst: the game starts again with EA's servers shut down. Click OK on the server warning. No need to delete Caches or ModData after updating.
+
+Improvements:
+- Mirror's Edge Catalyst: the game gets past the server warning at start again. Frosty puts xpawelsky's offline fix in the game folder on launch, and it stays there so the EA app can start the game too. Can be turned off in Options > Mirror's Edge Catalyst (EA app only, Steam untested)
+- Mirror's Edge Catalyst: no more "hasn't been tested" message when picking it in the Mod Manager, and it's listed with the tested games
+
+Bug Fixes:
+- ModData is no longer rebuilt on every launch for games with no Update folder, like Mirror's Edge Catalyst
 
 v1.7.7 - 2026.11.29.1
 --------
