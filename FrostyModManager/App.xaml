@@ -2,8 +2,7 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:sys="clr-namespace:System;assembly=mscorlib"
-             Startup="Application_Startup"
-             StartupUri="/FrostyModManager;component/Windows/PrelaunchWindow2.xaml">
+             Startup="Application_Startup">
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -15,6 +14,8 @@
             <sys:Boolean x:Key="ModTooltipsEnabled">True</sys:Boolean>
             <!-- [DAI fix] replaced at startup from the Build and Advanced Buttons option -->
             <Visibility x:Key="ToolbarToolsVisibility">Visible</Visibility>
+            <!-- [DAI fix] replaced at startup from the Desktop Shortcut Button option -->
+            <Visibility x:Key="ShortcutButtonVisibility">Visible</Visibility>
             <!-- [DAI fix] replaced at startup from the Wrap Log Text option -->
             <TextWrapping x:Key="LogTextWrapping">Wrap</TextWrapping>
             <ScrollBarVisibility x:Key="LogScrollBar">Disabled</ScrollBarVisibility>

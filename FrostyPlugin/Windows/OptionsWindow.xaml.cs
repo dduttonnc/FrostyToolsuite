@@ -398,7 +398,7 @@ namespace Frosty.Core.Windows
             new[] { "Launch", nameof(UseSteamProtocol), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(CommandLineArgs) },
             new[] { "Mods & ModData", nameof(UseCustomModsDirectory), nameof(CustomModsDirectory), nameof(MaxCasFileSize), nameof(UseAltSymLink) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
-            new[] { "Interface", nameof(Theme), nameof(ModTooltips), nameof(ToolbarTools), nameof(LogWrap), nameof(RememberChoice), nameof(ProfileView), nameof(ProgressView) },
+            new[] { "Interface", nameof(Theme), nameof(ModTooltips), nameof(ToolbarTools), nameof(ShortcutButton), nameof(LogWrap), nameof(RememberChoice), nameof(ProfileView), nameof(ProgressView) },
             new[] { "Performance", nameof(WorkerPriority), nameof(WorkerThreads) },
             new[] { "Updates", nameof(UpdateCheck) },
         };
@@ -496,6 +496,19 @@ namespace Frosty.Core.Windows
         {
             if (Application.Current != null)
                 Application.Current.Resources["ToolbarToolsVisibility"] = Config.Get<bool>("ToolbarTools", true) ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        // [DAI fix] off hides the toolbar button; Tools > Create Desktop Shortcut stays
+        [Category("Interface")]
+        [DisplayName("Desktop Shortcut Button")]
+        [Description("Shows the Create Desktop Shortcut button next to Advanced. When off, it's still in the Tools menu.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool ShortcutButton { get; set; } = true;
+
+        public static void ApplyShortcutButton()
+        {
+            if (Application.Current != null)
+                Application.Current.Resources["ShortcutButtonVisibility"] = Config.Get<bool>("ShortcutButton", true) ? Visibility.Visible : Visibility.Collapsed;
         }
 
         // [DAI fix] off gives the old Log tab: one line per entry with a scroll bar along the bottom
@@ -611,6 +624,7 @@ namespace Frosty.Core.Windows
             AutoLogCleanup = Config.Get<bool>("AutoLogCleanup", true);
             ModTooltips = Config.Get<bool>("ModTooltips", true);
             ToolbarTools = Config.Get<bool>("ToolbarTools", true);
+            ShortcutButton = Config.Get<bool>("ShortcutButton", true);
             LogWrap = Config.Get<bool>("LogWrap", true);
 
             List<string> threadValues = new List<string>();
@@ -659,6 +673,7 @@ namespace Frosty.Core.Windows
             Config.Add("Theme", Theme.SelectedValue);
             Config.Add("ModTooltips", ModTooltips);
             Config.Add("ToolbarTools", ToolbarTools);
+            Config.Add("ShortcutButton", ShortcutButton);
             Config.Add("LogWrap", LogWrap);
             Config.Add("DiagnosticLogging", DiagnosticLogging);
             Config.Add("AutoLogCleanup", AutoLogCleanup);
@@ -669,6 +684,7 @@ namespace Frosty.Core.Windows
             ApplyTheme();
             ApplyModTooltips();
             ApplyToolbarTools();
+            ApplyShortcutButton();
             ApplyLogWrap();
 
             if (RememberChoice)
