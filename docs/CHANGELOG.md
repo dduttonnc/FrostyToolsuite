@@ -18,6 +18,7 @@ Code changes are marked with a `[DAI fix]` comment (`[MEA fix]`, `[DS fix]`, `[S
 - New `ChoiceDescriptions` attribute adds the picked choice's line to a dropdown setting's description in the property grid (`FrostyPlugin/Misc/CustomComboData.cs`, `FrostyPlugin/Controls/FrostyPropertyGrid.cs`, `FrostyPlugin/Themes/Generic.xaml`)
 - Shortcut launches exit right after the launch unless `PostLaunch.NeededWhileGameRuns` (now public). `CloseAfterGame` and the shortcut's exit also call `Application.Shutdown` (`FrostyModManager/DesktopShortcut.cs`, `FrostyModManager/PostLaunch.cs`)
 - `DeleteCache` checks for the running game before `OtherFrostyRunning` (`FrostyModManager/Windows/MainWindow.xaml.cs`)
+- New option 'Single Instance' (`SingleInstance`, Options > Interface, global, default on). `SingleInstance.Check` runs at startup and when a shortcut falls back to the full Mod Manager, waits for a parent Frosty that restarted itself, then asks to end the other copies (close first, then kill). `InstanceMarks` (named events per process) tell it when the other copy is applying mods or waiting for a game (`FrostyModManager/SingleInstance.cs` (new), `FrostyPlugin/InstanceMarks.cs` (new), `FrostyModManager/App.xaml.cs`, `FrostyModManager/DesktopShortcut.cs`, `FrostyModManager/PostLaunch.cs`, `FrostyModSupport/FrostyModExecutor.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyModManager/FrostyModManager.csproj`, `FrostyPlugin/FrostyCore.csproj`)
 
 ## 1.7.7.1
 
