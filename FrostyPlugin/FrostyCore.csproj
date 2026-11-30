@@ -229,6 +229,7 @@
     <Compile Include="Commands\ItemDoubleClickCommand.cs" />
     <Compile Include="Config.cs" />
     <Compile Include="DaiPatchVersion.cs" />
+    <Compile Include="DeadSpaceOtherFrosty.cs" />
     <Compile Include="DiagnosticReport.cs" />
     <Compile Include="MirrorsEdgeOfflineFix.cs" />
     <Compile Include="Controls\Editors\FrostyArrayEditor.cs" />
