@@ -21,6 +21,8 @@ Code changes are marked with a `[DAI fix]` comment (`[MEA fix]`, `[DS fix]`, `[S
 - NFS Unbound: the game's `shadercache` folder is linked into ModData (other games keep `shader_cache`). Marked `[NFSU fix]` (`FrostyModSupport/FrostyModExecutor.cs`)
 - NFS Unbound: `ConfirmUntested` no longer asks 'Untested Profile' for it and lists it with the tested games. The Editor still asks. Marked `[NFSU fix]` (`FrostyModManager/Windows/PrelaunchWindow2.xaml.cs`)
 - NFS Unbound: the SDK generator tries the original 1.0.7 type info patterns before ours. New SDK generated with it for game version 541607. Marked `[NFSU fix]` (`FrostyPlugin/Windows/SdkUpdateWindow.xaml.cs`, `FrostySdk/Profiles/NFSUnboundSDK.dll`)
+- Tools > Create Desktop Shortcut (`DesktopShortcut.Create`) saves a `.lnk` with the game's icon that runs `-shortcut "<profile>" "<pack>"`. That start skips Load Profile, uses `QuickLaunch.Launch` and exits once the game closes. `EndOtherGames` moved to `QuickLaunch` (`FrostyModManager/DesktopShortcut.cs` (new), `FrostyModManager/App.xaml.cs`, `FrostyModManager/QuickLaunch.cs`, `FrostyModManager/Windows/MainWindow.xaml`, `FrostyModManager/Windows/MainWindow.xaml.cs`, `FrostyModManager/Windows/PrelaunchWindow2.xaml.cs`, `FrostyModManager/Themes/Generic.xaml`)
+- Toolbar button `createShortcutButton` right of Advanced runs the same. New option 'Desktop Shortcut Button' (`ShortcutButton`, Options > Interface, default on) hides it (`FrostyModManager/Windows/MainWindow.xaml`, `FrostyModManager/App.xaml`, `FrostyModManager/App.xaml.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`)
 
 ## 1.7.7
 

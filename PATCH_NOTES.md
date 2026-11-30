@@ -23,6 +23,8 @@ Improvements:
 - NFS Unbound: mods that change initfs files now apply
 - NFS Unbound: the game's shader cache is linked into ModData
 - NFS Unbound: no more "hasn't been tested" message when picking it in the Mod Manager, and it's listed with the tested games
+- New Tools > Create Desktop Shortcut puts a shortcut on the desktop that starts the game with the selected pack, like Quick Launch. If ModData needs building, the Mod Manager opens first and builds it
+- New Create Desktop Shortcut button next to Advanced does the same. Can be hidden in Options > Interface
 
 Bug Fixes:
 - ModData is no longer rebuilt on every launch for games with no Update folder, like Mirror's Edge Catalyst

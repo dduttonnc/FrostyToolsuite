@@ -3305,6 +3305,12 @@ namespace FrostyModManager
             }
         }
 
+        private void createShortcutMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            if (selectedPack != null)
+                DesktopShortcut.Create(selectedPack.Name);
+        }
+
         // [DAI fix] opens Logs with this session's log file selected
         private void openLogFolder_Click(object sender, RoutedEventArgs e)
         {
