@@ -19,13 +19,13 @@ Mirror's Edge Catalyst: the game starts again with EA's servers shut down. Click
 Improvements:
 - Mirror's Edge Catalyst: the game gets past the server warning at start again. Frosty puts xpawelsky's offline fix in the game folder on launch, and it stays there so the EA app can start the game too. Can be turned off in Options > Mirror's Edge Catalyst (EA app only, Steam untested)
 - Mirror's Edge Catalyst: no more "hasn't been tested" message when picking it in the Mod Manager, and it's listed with the tested games
-- NFS Unbound: the SDK generator also tries the search patterns from the original Frosty 1.0.7
+- NFS Unbound: SDK updated for the current game version, and the SDK generator also tries the search patterns from the original Frosty 1.0.7
 - NFS Unbound: mods that change initfs files now apply
 - NFS Unbound: the game's shader cache is linked into ModData
 
 Bug Fixes:
 - ModData is no longer rebuilt on every launch for games with no Update folder, like Mirror's Edge Catalyst
-- NFS Unbound: applying mods no longer overwrites some of the game's own files, which made the game lock up. ModData is rebuilt once on the next launch
+- NFS Unbound: applying mods no longer overwrites some of the game's own files, which made the game lock up. ModData is rebuilt once on the next launch (EA app only, Steam/Epic untested)
 - Frosty no longer writes new mod files through a ModData link into the game folder
 
 v1.7.7 - 2026.11.29.1

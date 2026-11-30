@@ -19,7 +19,7 @@ Code changes are marked with a `[DAI fix]` comment (`[MEA fix]`, `[DS fix]`, `[S
 - `GetNextCas` deletes a link sitting at the new cas path before writing, so mod data never goes into a game file (`FrostyModSupport/Actions/CasModExecutor.cs`)
 - NFS Unbound: `WriteInitFs` decrypts its initfs like Heat and Dead Space. Marked `[NFSU fix]` (`FrostySdk/Managers/FileSystemManager.cs`)
 - NFS Unbound: the game's `shadercache` folder is linked into ModData (other games keep `shader_cache`). Marked `[NFSU fix]` (`FrostyModSupport/FrostyModExecutor.cs`)
-- NFS Unbound: the SDK generator tries the original 1.0.7 type info patterns before ours. Marked `[NFSU fix]` (`FrostyPlugin/Windows/SdkUpdateWindow.xaml.cs`)
+- NFS Unbound: the SDK generator tries the original 1.0.7 type info patterns before ours. New SDK generated with it for game version 541607. Marked `[NFSU fix]` (`FrostyPlugin/Windows/SdkUpdateWindow.xaml.cs`, `FrostySdk/Profiles/NFSUnboundSDK.dll`)
 
 ## 1.7.7
 
