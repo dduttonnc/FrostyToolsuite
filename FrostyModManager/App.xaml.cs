@@ -90,6 +90,7 @@ namespace FrostyModManager
         {
             Exception exp = e.Exception;
             DiagnosticLog.Detail("Unhandled error: " + exp);
+            TrayIcon.Remove();
 
             FrostyExceptionBox.Show(exp, "Frosty Mod Manager");
             Environment.Exit(0);

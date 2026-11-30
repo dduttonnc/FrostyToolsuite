@@ -10,6 +10,13 @@ The detail behind [PATCH_NOTES.md](../PATCH_NOTES.md): what changed in the code 
 
 Code changes are marked with a `[DAI fix]` comment (`[MEA fix]`, `[DS fix]`, `[SWBF2 fix]` and `[MEC fix]` for those games' own changes).
 
+## Not released yet
+
+- New option 'Post Launch Behavior' (`PostLaunchBehavior`, Options > Launch, global, default Minimize). `PostLaunch.Apply` replaces the fixed minimize after Launch in the Mod Manager and on Load Profile. Shortcut launches are unchanged (`FrostyModManager/PostLaunch.cs` (new), `FrostyModManager/Windows/MainWindow.xaml.cs`, `FrostyModManager/Windows/PrelaunchWindow2.xaml.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyModManager/FrostyModManager.csproj`)
+- Terminate closes the window. With Launch Platform on, Diagnostic Logging on or Dead Space loaded it hides instead and `CloseAfterGame` (moved from `DesktopShortcut`) closes it once the game is gone (`FrostyModManager/PostLaunch.cs`, `FrostyModManager/DesktopShortcut.cs`)
+- Minimize to System Tray hides the window behind a WinForms `NotifyIcon` with Restore, Launch and Exit. The icon is removed on restore, exit and crash. New `System.Windows.Forms` reference (`FrostyModManager/TrayIcon.cs` (new), `FrostyModManager/App.xaml.cs`, `FrostyModManager/FrostyModManager.csproj`)
+- New `ChoiceDescriptions` attribute adds the picked choice's line to a dropdown setting's description in the property grid (`FrostyPlugin/Misc/CustomComboData.cs`, `FrostyPlugin/Controls/FrostyPropertyGrid.cs`, `FrostyPlugin/Themes/Generic.xaml`)
+
 ## 1.7.7.1
 
 Tag `2026.11.30.1`. Replaces 1.7.7 (tag `2026.11.29.1`), which was taken down for the Dead Space fix below. Data numbers: Dead Space ModData 1 -> 2, DAV ModData 1 -> 2, NFS Unbound ModData 1 -> 2.
