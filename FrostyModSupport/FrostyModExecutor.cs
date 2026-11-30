@@ -1794,8 +1794,9 @@ namespace Frosty.ModSupport
                 bool repairingLinks = !newInstallation && cmdArgs.Count > 0;
 
                 // if there is a gamedir/shader_cache folder, symlink it
-                string baseShaderCachePath = Path.Combine(m_fs.BasePath, "shader_cache");
-                string shaderCacheLinkPath = Path.Combine(modDataPath, "shader_cache");
+                string shaderCacheFolder = ProfilesLibrary.IsLoaded(ProfileVersion.NeedForSpeedUnbound) ? "shadercache" : "shader_cache"; // [NFSU fix]
+                string baseShaderCachePath = Path.Combine(m_fs.BasePath, shaderCacheFolder);
+                string shaderCacheLinkPath = Path.Combine(modDataPath, shaderCacheFolder);
                 if (Directory.Exists(baseShaderCachePath))
                 {
                     DirectoryInfo shaderCacheLink = new DirectoryInfo(shaderCacheLinkPath);
@@ -1920,7 +1921,8 @@ namespace Frosty.ModSupport
                         }
 
                         // [DS fix] Dead Space cas numbering can have gaps: new cas files go after the highest one
-                        if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace))
+                        // [NFSU fix] Unbound too: writing into a gap ran on into the game's own cas files
+                        if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace, ProfileVersion.NeedForSpeedUnbound))
                             casIndex = Math.Max(casIndex, HighestCasIndex(m_fs.BasePath + m_patchPath + "\\" + catalog) + 1);
 
                         CasBundleAction.CasFiles.Add(catalog, casIndex);
