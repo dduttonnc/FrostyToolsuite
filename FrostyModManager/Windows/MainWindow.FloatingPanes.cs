@@ -19,6 +19,9 @@ namespace FrostyModManager
         private const string BarBoundsKey = "FloatingBarBounds";
         private const string AvailableBoundsKey = "FloatingAvailableBounds";
         private const string AppliedBoundsKey = "FloatingAppliedBounds";
+        private const string MoveTogetherKey = "FloatingPanesMoveTogether";
+        private const int WM_SIZING = 0x0214;
+        private const int WM_EXITSIZEMOVE = 0x0232;
         private const double PaneGap = 4;
         private const double TitleBarHeight = 32;
 
@@ -32,12 +35,21 @@ namespace FrostyModManager
         private Rect dockedBounds;
         private double barHeight;
         private double paneSplit = 0.5;
+        private bool moveTogether;
+        private bool trackBar;
+        private bool sizingBar;
+        private Point lastBarPosition;
 
         private void InitFloatingPanes()
         {
             floatingHost = this;
-            Loaded += (s, e) => ApplyFloatingPanes();
+            Loaded += (s, e) =>
+            {
+                HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(BarWndProc);
+                ApplyFloatingPanes();
+            };
             IsVisibleChanged += (s, e) => ShowPanes(IsVisible);
+            LocationChanged += Bar_LocationChanged;
 
             if (!dialogHandlerAdded)
             {
@@ -49,6 +61,7 @@ namespace FrostyModManager
         private void ApplyFloatingPanes()
         {
             bool wanted = Config.Get<bool>(FloatKey, false);
+            moveTogether = Config.Get<bool>(MoveTogetherKey, false);
             floatingPanesMenuItem.IsChecked = wanted;
             resetPanesMenuItem.Visibility = wanted ? Visibility.Visible : Visibility.Collapsed;
 
@@ -113,12 +126,18 @@ namespace FrostyModManager
             PlacePane(availableWindow, LoadBounds(AvailableBoundsKey) ?? available);
             PlacePane(appliedWindow, LoadBounds(AppliedBoundsKey) ?? applied);
             ShowPanes(IsVisible);
+
+            lastBarPosition = new Point(Left, Top);
+            trackBar = true;
         }
 
         private void DockPanes()
         {
             StoreFloatingBounds();
             floating = false;
+            trackBar = false;
+            showAvailableButton.Visibility = Visibility.Collapsed;
+            showAppliedButton.Visibility = Visibility.Collapsed;
 
             closingPanes = true;
             ClosePane(availableWindow);
@@ -173,6 +192,7 @@ namespace FrostyModManager
             pane.Drop += FrostyWindow_Drop;
             pane.Closing += Pane_Closing;
             pane.StateChanged += Pane_StateChanged;
+            pane.Loaded += Pane_Loaded;
             return pane;
         }
 
@@ -217,8 +237,52 @@ namespace FrostyModManager
             {
                 if (!show)
                     pane.Hide();
-                else if (!pane.IsVisible)
+                else if (!pane.IsVisible && !IsPaneMinimized(pane))
                     pane.Show();
+            }
+        }
+
+        private Button ShowButtonFor(Window pane)
+        {
+            return (pane == availableWindow) ? showAvailableButton : showAppliedButton;
+        }
+
+        private bool IsPaneMinimized(Window pane)
+        {
+            return ShowButtonFor(pane).Visibility == Visibility.Visible;
+        }
+
+        // a minimized pane is hidden, and its button on the top bar brings it back
+        private void SetPaneMinimized(Window pane, bool minimized)
+        {
+            ShowButtonFor(pane).Visibility = minimized ? Visibility.Visible : Visibility.Collapsed;
+            if (minimized)
+            {
+                pane.Hide();
+            }
+            else if (IsVisible)
+            {
+                pane.Show();
+                pane.Activate();
+            }
+        }
+
+        private void showPaneButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (floating)
+                SetPaneMinimized((sender == showAvailableButton) ? availableWindow : appliedWindow, false);
+        }
+
+        private void Pane_Loaded(object sender, RoutedEventArgs e)
+        {
+            Window pane = (Window)sender;
+            pane.Loaded -= Pane_Loaded;
+
+            // the title bar button would leave a stub above the taskbar
+            if (pane.Template?.FindName("minimizeButton", pane) is Button button)
+            {
+                button.Command = null;
+                button.Click += (s, a) => SetPaneMinimized(pane, true);
             }
         }
 
@@ -239,7 +303,7 @@ namespace FrostyModManager
             }));
         }
 
-        // a minimized pane would sit as a stub above the taskbar, so all of Frosty minimizes instead
+        // minimized another way, such as Win+Down
         private void Pane_StateChanged(object sender, EventArgs e)
         {
             Window pane = (Window)sender;
@@ -248,9 +312,43 @@ namespace FrostyModManager
 
             Dispatcher.BeginInvoke(new Action(() =>
             {
+                if (!floating || closingPanes)
+                    return;
+
                 pane.WindowState = WindowState.Normal;
-                WindowState = WindowState.Minimized;
+                SetPaneMinimized(pane, true);
             }));
+        }
+
+        private IntPtr BarWndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+        {
+            if (msg == WM_SIZING)
+                sizingBar = true;
+            else if (msg == WM_EXITSIZEMOVE)
+                sizingBar = false;
+            return IntPtr.Zero;
+        }
+
+        // Move Panes Together option: the panes follow the top bar when it is dragged
+        private void Bar_LocationChanged(object sender, EventArgs e)
+        {
+            // a minimized window reports -32000
+            if (!trackBar || WindowState != WindowState.Normal || double.IsNaN(Left) || double.IsNaN(Top) || Left <= -30000 || Top <= -30000)
+                return;
+
+            Vector moved = new Point(Left, Top) - lastBarPosition;
+            lastBarPosition = new Point(Left, Top);
+            if (!moveTogether || sizingBar)
+                return;
+
+            foreach (Window pane in new Window[] { availableWindow, appliedWindow })
+            {
+                if (pane.WindowState == WindowState.Normal)
+                {
+                    pane.Left += moved.X;
+                    pane.Top += moved.Y;
+                }
+            }
         }
 
         protected override void OnStateChanged(EventArgs e)
@@ -356,6 +454,12 @@ namespace FrostyModManager
             DefaultPaneBounds(out Rect available, out Rect applied);
             PlacePane(availableWindow, available);
             PlacePane(appliedWindow, applied);
+
+            foreach (Window pane in new Window[] { availableWindow, appliedWindow })
+            {
+                if (IsPaneMinimized(pane))
+                    SetPaneMinimized(pane, false);
+            }
         }
 
         // a dialog centered on a bar at the top of the screen would open with its title bar off the screen

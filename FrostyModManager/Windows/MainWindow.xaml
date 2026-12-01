@@ -316,6 +316,23 @@
                         <Border Background="Transparent" Margin="1,0,0,0" HorizontalAlignment="Stretch" DockPanel.Dock="Left"/>
                     </DockPanel>
                 </Border>
+                <!-- [DAI fix] Floating Panes: each button shows while its pane is minimized and brings it back -->
+                <Border Grid.Column="1" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="showAvailableButton" Height="32" Padding="12,0,14,0" Margin="0,0,8,0" Visibility="Collapsed" ToolTip="Show the Available Mods window again" Click="showPaneButton_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE923;" Style="{StaticResource GlyphTextStyle}" Foreground="{DynamicResource IconBrush}" Margin="0,0,8,0"/>
+                                <TextBlock Text="Available Mods" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="showAppliedButton" Height="32" Padding="12,0,14,0" Margin="0,0,8,0" Visibility="Collapsed" ToolTip="Show the Applied Mods window again" Click="showPaneButton_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE923;" Style="{StaticResource GlyphTextStyle}" Foreground="{DynamicResource IconBrush}" Margin="0,0,8,0"/>
+                                <TextBlock Text="Applied Mods" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Border>
             </Grid>
 
             <!-- Main Content -->

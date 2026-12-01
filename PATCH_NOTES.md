@@ -22,7 +22,8 @@ Improvements:
 - DAI: outfit mods made with Frosty Editor that cast long, stretched shadows from flaps and other loose parts are repaired while applying mods. The mod files aren't changed. The log says how many were repaired, and the ModData Build Log lists them by mod. Turn off the new 'Repair Stretched Shadows' option (Options > Dragon Age Inquisition, or 'Repair shadows' on the Load Profile window) to apply them as they are
 - DAV: building the cache is about 4 times faster (about 6 s instead of 24 s), and loading it each time Frosty starts is faster too (about 2 s instead of 6 s). The cache file comes out the same, nothing to delete
 - The lines between list columns (Title, Version, Applied and so on in Available Mods) are easy to see in every theme, and easier to grab to resize a column. Turn off the new 'Column Dividers' option (Options > Interface) for the old faint lines
-- New 'Floating Panes' option (Options > Interface, or Tools > Floating Panes) splits the Mod Manager into three windows: the top bar, Available Mods and Applied Mods. Each can be moved and resized on its own and their positions are remembered. Off by default. Closing a pane window puts everything back in one window
+- New 'Floating Panes' option (Options > Interface, or Tools > Floating Panes) splits the Mod Manager into three windows: the top bar, Available Mods and Applied Mods. Each can be moved and resized on its own and their positions are remembered. Off by default. Closing a pane window puts everything back in one window. Minimizing a pane hides only that pane and a button on the top bar brings it back
+- New 'Move Panes Together' option (Options > Interface): with Floating Panes on, dragging the top bar moves the other two windows with it. Off by default
 - Frosty Editor changes moved to their own notes (EDITOR_PATCH_NOTES.md on GitHub). These notes and the update window now list Mod Manager changes only
 
 v1.7.7.2 - 2026.12.01.1

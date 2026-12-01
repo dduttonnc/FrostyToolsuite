@@ -616,7 +616,7 @@ namespace Frosty.Core.Windows
             new[] { "Launch", nameof(UseSteamProtocol), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(PostLaunchBehavior), nameof(CommandLineArgs) },
             new[] { "Mods & ModData", nameof(UseCustomModsDirectory), nameof(CustomModsDirectory), nameof(MaxCasFileSize), nameof(UseAltSymLink) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
-            new[] { "Interface", nameof(Theme), nameof(ColumnDividers), nameof(ModTooltips), nameof(ToolbarTools), nameof(ShortcutButton), nameof(LogWrap), nameof(FloatingPanes), nameof(RememberChoice), nameof(SingleInstance), nameof(ProfileView), nameof(ProgressView) },
+            new[] { "Interface", nameof(Theme), nameof(ColumnDividers), nameof(ModTooltips), nameof(ToolbarTools), nameof(ShortcutButton), nameof(LogWrap), nameof(FloatingPanes), nameof(MovePanesTogether), nameof(RememberChoice), nameof(SingleInstance), nameof(ProfileView), nameof(ProgressView) },
             new[] { "Performance", nameof(WorkerPriority), nameof(WorkerThreads) },
             new[] { "Updates", nameof(UpdateCheck) },
         };
@@ -747,9 +747,16 @@ namespace Frosty.Core.Windows
         // [DAI fix] off is the single window; the Mod Manager switches when Options closes
         [Category("Interface")]
         [DisplayName("Floating Panes")]
-        [Description("Splits the Mod Manager into three windows that can be moved and resized on their own: the top bar, Available Mods and Applied Mods. Their positions are remembered. The change shows when Options closes.\r\n\r\nTools > Floating Panes is the same switch, and closing one of the pane windows puts everything back in a single window.")]
+        [Description("Splits the Mod Manager into three windows that can be moved and resized on their own: the top bar, Available Mods and Applied Mods. Their positions are remembered. The change shows when Options closes.\r\n\r\nTools > Floating Panes is the same switch, and closing one of the pane windows puts everything back in a single window. Minimizing a pane window hides only that pane, and a button on the top bar brings it back. Minimizing the top bar minimizes all three.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool FloatingPanes { get; set; } = false;
+
+        [Category("Interface")]
+        [DisplayName("Move Panes Together")]
+        [Description("With Floating Panes on, dragging the top bar moves the Available Mods and Applied Mods windows along with it. When off, each window moves on its own. The change shows when Options closes.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        [DependsOn("FloatingPanes")]
+        public bool MovePanesTogether { get; set; } = false;
 
         public override void Load()
         {
@@ -764,6 +771,7 @@ namespace Frosty.Core.Windows
             SingleInstance = Config.Get<bool>("SingleInstance", true);
             LogWrap = Config.Get<bool>("LogWrap", true);
             FloatingPanes = Config.Get<bool>("FloatingPanes", false);
+            MovePanesTogether = Config.Get<bool>("FloatingPanesMoveTogether", false);
 
             PostLaunchBehavior = new CustomComboData<string, string>(postLaunchValues, postLaunchNames);
             PostLaunchBehavior.SelectedIndex = postLaunchValues.IndexOf(GetPostLaunchBehavior());
@@ -789,6 +797,7 @@ namespace Frosty.Core.Windows
             Config.Add("SingleInstance", SingleInstance);
             Config.Add("LogWrap", LogWrap);
             Config.Add("FloatingPanes", FloatingPanes);
+            Config.Add("FloatingPanesMoveTogether", MovePanesTogether);
             ApplyModTooltips();
             ApplyToolbarTools();
             ApplyShortcutButton();
