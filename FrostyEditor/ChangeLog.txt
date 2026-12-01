@@ -5,9 +5,10 @@ One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilgu
 
 Not released yet
 --------
-No need to delete Caches or ModData after updating. The Editor now uses the settings saved in the Mod Manager for everything the two share.
+DAI: ModData is rebuilt once on the next launch, nothing to delete. The Editor now uses the settings saved in the Mod Manager for everything the two share.
 
 Improvements:
+- DAI: outfit mods made with Frosty Editor that cast long, stretched shadows from flaps and other loose parts are repaired while applying mods. The mod files aren't changed. The log says how many were repaired, and the ModData Build Log lists them by mod. Turn off the new 'Repair Stretched Shadows' option (Options > Dragon Age Inquisition, or 'Repair shadows' on the Load Profile window) to apply them as they are
 - Editor: Options now has the Mod Manager's Launch, Mods & ModData, Logging, Interface, Performance and Updates settings, and they are shared. Change one in either program and both use it
 - Editor: the game pages (Dragon Age Inquisition, Dead Space, Mirror's Edge Catalyst) and the Launch Platform and DatapathFix settings are shared with the Mod Manager the same way
 - Editor: follows the Theme option. Changing the theme in the Mod Manager or the Editor changes both, right away when both are open
