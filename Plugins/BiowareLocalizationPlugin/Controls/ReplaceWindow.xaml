@@ -16,14 +16,14 @@
         </ResourceDictionary>
     </Window.Resources>
 
-    <Grid Background="{StaticResource WindowBackground}">
+    <Grid Background="{DynamicResource WindowBackground}">
 
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*"/>
             <ColumnDefinition Width="Auto"/>
         </Grid.ColumnDefinitions>
 
-        <Grid Grid.Column="0" Background="{StaticResource ListBackground}">
+        <Grid Grid.Column="0" Background="{DynamicResource ListBackground}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
@@ -49,7 +49,7 @@
                          Margin="1,1,4,1"
                          Width="100"
                          IsReadOnly="True"
-                         Background="{StaticResource ControlBackground}"
+                         Background="{DynamicResource ControlBackground}"
                          />
             </Grid>
 
@@ -85,7 +85,7 @@
                          Padding="4"
                          Margin="1,1,4,1"
                          BorderThickness="1"
-                         Background="{StaticResource ControlBackground}"
+                         Background="{DynamicResource ControlBackground}"
                          />
 
             <RichTextBox Grid.Row="4" x:Name="Part_EditedTextBox"
@@ -99,7 +99,7 @@
 
         </Grid>
 
-        <Grid Grid.Column="1" Background="{StaticResource WindowBackground}">
+        <Grid Grid.Column="1" Background="{DynamicResource WindowBackground}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>

@@ -45,9 +45,10 @@ namespace Frosty.Core.Windows
     {
     }
 
+    // [DAI fix] the settings on this class are used by both tools; SharedConfig keeps them the same in the Mod Manager and the Editor
     public abstract class BaseOptionsData : OptionsExtension
     {
-        [Category("Update Checking")]
+        [Category("Updates")]
         [DisplayName("Check for Updates")]
         [Description("Check GitHub for Frosty updates on startup")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
@@ -59,42 +60,169 @@ namespace Frosty.Core.Windows
         //[EbxFieldMeta(EbxFieldType.Boolean)]
         //public bool UpdateCheckPrerelease { get; set; } = false;
 
-        [Category("General")]
+        [Category("Mods & ModData")]
         [DisplayName("CAS Max File Size")]
         [Description("Change the maximum size of written cas files when applying mods.\r\n\r\nHigher Values decrease system stability but ensure mod compatibility.")]
         [EbxFieldMeta(EbxFieldType.Struct)]
         [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
         public CustomComboData<string, string> MaxCasFileSize { get; set; }
 
-        [Category("General")]
+        [Category("Launch")]
         [DisplayName("Disable Launch Process Check")]
         [Description("Disable the functionality to check if a process is already running when trying to launch")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool DisableLaunchProcessCheck { get; set; } = false;
 
-        [Category("General")]
+        [Category("Launch")]
         [DisplayName("Disable Shader Compilation At Launch")]
         [Description("Disables the shader compilation/verification done by the game at launch")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool DisableShaderCacheSymLink { get; set; } = false;
 
-        [Category("General")]
+        [Category("Launch")]
         [DisplayName("Launch Game Using Steam Protocol")]
         [Description("An alternate launch method that uses the Steam Protocol for launching the game with mods")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool UseSteamProtocol { get; set; } = false;
 
-        [Category("General")]
+        [Category("Logging")]
         [DisplayName("ModData Build Log")]
         [Description("Each time ModData is built, saves a file to the Logs folder next to the exe (ModDataBuild_ with the date and time) listing the superbundles, bundles and chunks the mods added or changed, by name and ID.\r\n\r\nMeant for mod authors. Diagnostic Logging covers troubleshooting. Automatic Log Cleanup deletes old files.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool PrintLog { get; set; } = false;
         
-        [Category("General")]
+        [Category("Mods & ModData")]
         [DisplayName("Alternate SymLink Method")]
         [Description("An alternate method of creating Symbolic Links for ModData")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool UseAltSymLink { get; set; } = false;
+
+        [Category("Launch")]
+        [DisplayName("Command Line Arguments")]
+        [Description("Command line arguments to run on launch.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public string CommandLineArgs { get; set; } = "";
+
+        // [DAI fix] off gives the old behaviour: refuse to launch while the game is running
+        [Category("Launch")]
+        [DisplayName("Terminate Stuck Game")]
+        [Description("If the game is still running in the background when you launch, Frosty offers to end it and then launch. Anything not saved in the game is lost. When off, Frosty asks whether to turn this on and end the game. Not used while Disable Launch Process Check is on.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool TerminateStuckGame { get; set; } = true;
+
+        // [DAI fix] one setting for the cache window and the apply window
+        [Category("Interface")]
+        [DisplayName("Progress View")]
+        [Description("How much the progress windows show while Frosty builds its cache and applies mods.\r\n\r\nDetailed (the default) shows a taller window with each step, how long it took, and what each CPU thread is working on. Simple shows only the current step on one line.")]
+        [EbxFieldMeta(EbxFieldType.Struct)]
+        [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
+        public CustomComboData<string, string> ProgressView { get; set; }
+
+        private static readonly List<string> progressViewNames = new List<string>() { "Detailed", "Simple" };
+
+        // a method, since the options page would list a static property as a setting
+        public static bool IsDetailedProgressView() => Config.Get<string>("ProgressView", "Detailed") != "Simple";
+
+        // [DAI fix] color theme for Frosty's windows, applied as soon as the options are saved
+        [Category("Interface")]
+        [DisplayName("Theme")]
+        [Description("Colors of Frosty's windows: Dark (the default), Light, Frosty, Dark Frosty or Original (the classic Frosty greys). The new theme shows as soon as the options are saved.")]
+        [EbxFieldMeta(EbxFieldType.Struct)]
+        [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
+        public CustomComboData<string, string> Theme { get; set; }
+
+        public static void ApplyTheme() => FrostyThemeManager.Apply(Config.Get<string>("Theme", FrostyThemeManager.DefaultTheme));
+
+        // [DAI fix] for troubleshooting someone else's PC; off by default so normal logs stay the same
+        [Category("Logging")]
+        [DisplayName("Diagnostic Logging")]
+        [Description("Adds extra detail to the Log tab for troubleshooting: the game's version and platform, paths, cache, plugins and settings, each mod being applied and where its data is written, how the game is launched, and how it exits.\r\n\r\nThe log with this extra detail is saved as a Diagnostics file in the Logs folder next to the exe (Tools > Open Log Folder in the Mod Manager) so it can be sent to whoever is helping. Leave it off normally.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool DiagnosticLogging { get; set; } = false;
+
+        [Category("Logging")]
+        [DisplayName("Automatic Log Cleanup")]
+        [Description("Deletes log files in the Logs folder (Log, Diagnostics and ModData Build Log) that are older than the age chosen below, each time Frosty starts and when these options are saved. Only those Frosty files are deleted. On by default.\r\n\r\nWhen off, every file is kept.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool AutoLogCleanup { get; set; } = true;
+
+        [Category("Logging")]
+        [DisplayName("Delete Logs Older Than")]
+        [Description("How old a log file must be before Automatic Log Cleanup deletes it.")]
+        [EbxFieldMeta(EbxFieldType.Struct)]
+        [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
+        [DependsOn("AutoLogCleanup")]
+        public CustomComboData<string, string> LogCleanupDays { get; set; }
+
+        private static readonly List<string> logCleanupDayValues = new List<string>() { "14", "30", "60", "90" };
+        private const string DefaultLogCleanupDays = "14";
+
+        public static void ApplyLogCleanup()
+        {
+            if (!Config.Get<bool>("AutoLogCleanup", true))
+                return;
+
+            string days = Config.Get<string>("LogCleanupDays", DefaultLogCleanupDays);
+            if (!logCleanupDayValues.Contains(days))
+                days = DefaultLogCleanupDays;
+
+            int deleted = DiagnosticLog.DeleteOldFiles(DiagnosticLog.LogsFolder, int.Parse(days));
+            if (deleted > 0)
+                App.Logger?.Log("Automatic Log Cleanup deleted {0} log file(s) older than {1} days.", deleted, days);
+        }
+
+        public static void ApplyDiagnosticSetting()
+        {
+            if (!Config.Get<bool>("DiagnosticLogging", false))
+            {
+                DiagnosticLog.Stop();
+                return;
+            }
+            if (DiagnosticLog.Enabled)
+                return;
+
+            DiagnosticLog.Start(App.Logger, DiagnosticLog.LogsFolder, (App.Logger as FrostyCore.FrostyLogger)?.LogText);
+            DiagnosticReport.LogProfile();
+        }
+
+        // [DAI fix] limits for Frosty's worker threads (cache build and applying mods)
+        [Category("Performance")]
+        [DisplayName("CPU Threads")]
+        [Description("How many CPU threads (logical processors in Task Manager) Frosty uses when it builds its cache and applies mods.\r\n\r\nThe default uses all of them. Lower it if your PC gets slow or unstable while Frosty works.")]
+        [EbxFieldMeta(EbxFieldType.Struct)]
+        [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
+        public CustomComboData<string, string> WorkerThreads { get; set; }
+
+        [Category("Performance")]
+        [DisplayName("CPU Priority")]
+        [Description("Priority of that work compared with other programs. Low (the default) lets everything else go first, so the PC stays usable; the game launched afterwards is not affected.")]
+        [EbxFieldMeta(EbxFieldType.Struct)]
+        [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
+        public CustomComboData<string, string> WorkerPriority { get; set; }
+
+        private static readonly List<string> priorityNames = new List<string>() { "Low", "Below Normal", "Normal", "Above Normal", "High" };
+        private static readonly System.Threading.ThreadPriority[] priorityValues =
+        {
+            System.Threading.ThreadPriority.Lowest, System.Threading.ThreadPriority.BelowNormal, System.Threading.ThreadPriority.Normal,
+            System.Threading.ThreadPriority.AboveNormal, System.Threading.ThreadPriority.Highest
+        };
+
+        public static void ApplyPerformanceSettings()
+        {
+            if (!int.TryParse(Config.Get<string>("WorkerThreads", ""), out int threads))
+                threads = WorkerPool.DefaultThreads;
+
+            int priority = priorityNames.IndexOf(Config.Get<string>("WorkerPriority", "Low"));
+            WorkerPool.Configure(threads, priorityValues[(priority < 0) ? 0 : priority]);
+        }
+
+        // the shared settings that take effect while Frosty runs; used when the other tool changed them
+        public static void ApplySharedSettings()
+        {
+            ApplyPerformanceSettings();
+            ApplyDiagnosticSetting();
+            ApplyTheme();
+        }
 
         public override void Load()
         {
@@ -112,6 +240,35 @@ namespace Frosty.Core.Windows
             UseSteamProtocol = Config.Get<bool>("UseSteamProtocol", false);
             PrintLog = Config.Get<bool>("PrintLog", false);
             UseAltSymLink = Config.Get<bool>("UseAltSymLink", false);
+
+            CommandLineArgs = ProfilesLibrary.HasLoadedProfile ? Config.Get<string>("CommandLineArgs", "", ConfigScope.Game) : "";
+            TerminateStuckGame = Config.Get<bool>("TerminateStuckGame", true);
+            DiagnosticLogging = Config.Get<bool>("DiagnosticLogging", false);
+            AutoLogCleanup = Config.Get<bool>("AutoLogCleanup", true);
+
+            List<string> threadValues = new List<string>();
+            List<string> threadNames = new List<string>();
+            for (int i = 1; i <= Environment.ProcessorCount; i++)
+            {
+                threadValues.Add(i.ToString());
+                threadNames.Add((i == WorkerPool.DefaultThreads) ? i + " (default)" : i.ToString());
+            }
+            WorkerThreads = new CustomComboData<string, string>(threadValues, threadNames);
+            WorkerThreads.SelectedIndex = Math.Max(0, Math.Min(WorkerPool.MaxThreads, threadValues.Count) - 1);
+
+            WorkerPriority = new CustomComboData<string, string>(priorityNames, priorityNames);
+            WorkerPriority.SelectedIndex = Math.Max(0, priorityNames.IndexOf(Config.Get<string>("WorkerPriority", "Low")));
+
+            ProgressView = new CustomComboData<string, string>(progressViewNames, progressViewNames);
+            ProgressView.SelectedIndex = IsDetailedProgressView() ? 0 : 1;
+
+            List<string> themeNames = FrostyThemeManager.ThemeNames.ToList();
+            Theme = new CustomComboData<string, string>(themeNames, themeNames.Select((t, i) => FrostyThemeManager.ThemeDisplayNames[i] + ((t == FrostyThemeManager.DefaultTheme) ? " (default)" : "")).ToList());
+            Theme.SelectedIndex = Math.Max(0, themeNames.IndexOf(Config.Get<string>("Theme", FrostyThemeManager.DefaultTheme)));
+
+            LogCleanupDays = new CustomComboData<string, string>(logCleanupDayValues, logCleanupDayValues.Select(d => (d == DefaultLogCleanupDays) ? d + " days (default)" : d + " days").ToList());
+            int dayIndex = logCleanupDayValues.IndexOf(Config.Get<string>("LogCleanupDays", DefaultLogCleanupDays));
+            LogCleanupDays.SelectedIndex = (dayIndex < 0) ? logCleanupDayValues.IndexOf(DefaultLogCleanupDays) : dayIndex;
         }
 
         public override void Save()
@@ -130,13 +287,55 @@ namespace Frosty.Core.Windows
             Config.Add("UseSteamProtocol", UseSteamProtocol);
             Config.Add("PrintLog", PrintLog);
             Config.Add("UseAltSymLink", UseAltSymLink);
+
+            if (ProfilesLibrary.HasLoadedProfile)
+                Config.Add("CommandLineArgs", CommandLineArgs, ConfigScope.Game);
+            Config.Add("TerminateStuckGame", TerminateStuckGame);
+            Config.Add("WorkerThreads", WorkerThreads.SelectedValue);
+            Config.Add("WorkerPriority", WorkerPriority.SelectedValue);
+            Config.Add("ProgressView", ProgressView.SelectedValue);
+            Config.Add("Theme", Theme.SelectedValue);
+            Config.Add("DiagnosticLogging", DiagnosticLogging);
+            Config.Add("AutoLogCleanup", AutoLogCleanup);
+            Config.Add("LogCleanupDays", LogCleanupDays.SelectedValue);
+
+            ApplyPerformanceSettings();
+            ApplyLogCleanup();
+            ApplyDiagnosticSetting();
+            ApplyTheme();
         }
     }
     
     [DisplayName("Editor Options")]
-    public class EditorOptionsData : BaseOptionsData
+    public class EditorOptionsData : BaseOptionsData, IPropertyGridLayout
     {
-        [Category("General")]
+        // [DAI fix] the Editor's own groups first, then the groups shared with the Mod Manager in the same order as its page
+        private static readonly string[][] categoryLayout =
+        {
+            new[] { "Editor", nameof(Language), nameof(AssetDisplayModuleInId), nameof(RememberChoice), nameof(DefaultInstallation), nameof(ShareSettings) },
+            new[] { "Autosave", nameof(AutosaveEnabled), nameof(AutosavePeriod), nameof(AutosaveMaxSaves), nameof(CustomAutosaveDirectory) },
+            new[] { "Mod Settings", nameof(ModSettingsAuthor) },
+            new[] { "Text Editor", nameof(TextEditorTabSize), nameof(TextEditorIndentOnEnter) },
+            new[] { "Export to XML", nameof(ExportTabSize), nameof(ExportWithOffsets) },
+            new[] { "Discord RPC", nameof(DiscordEnabled), nameof(DiscordHideProject), nameof(DiscordHideAsset) },
+            new[] { "Launch", nameof(UseSteamProtocol), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(CommandLineArgs) },
+            new[] { "Mods & ModData", nameof(MaxCasFileSize), nameof(UseAltSymLink) },
+            new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
+            new[] { "Interface", nameof(Theme), nameof(ProgressView) },
+            new[] { "Performance", nameof(WorkerPriority), nameof(WorkerThreads) },
+            new[] { "Updates", nameof(UpdateCheck) },
+        };
+
+        public string[][] GetCategoryLayout() => categoryLayout;
+
+        // [DAI fix] off gives the old behaviour: the Editor keeps its own copy of every setting
+        [Category("Editor")]
+        [DisplayName("Share Settings With Mod Manager")]
+        [Description("The Launch, Mods & ModData, Logging, Interface, Performance and Updates settings, the game's own page and the launch plugins use the same values as the Mod Manager, so a change in one changes both. Turn off to give the Editor its own settings again.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool ShareSettings { get; set; } = true;
+
+        [Category("Editor")]
         [Description("Selects which localized language files to read from the game files.")]
         [EbxFieldMeta(EbxFieldType.Struct)]
         [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
@@ -270,6 +469,7 @@ namespace Frosty.Core.Windows
 
             AssetDisplayModuleInId = Config.Get<bool>("DisplayModuleInId", false);
             RememberChoice = Config.Get<bool>("UseDefaultProfile2", false);
+            ShareSettings = Config.Get<bool>(SharedConfig.ShareKey, true);
 
             //Checks the registry for the current association instead of loading from config
             string KeyName = "frostyproject";
@@ -303,6 +503,7 @@ namespace Frosty.Core.Windows
 
             Config.Add("DisplayModuleInId", AssetDisplayModuleInId);
             Config.Add("UseDefaultProfile2", RememberChoice);
+            Config.Add(SharedConfig.ShareKey, ShareSettings);
 
             if (RememberChoice)
                 Config.Add("DefaultProfile2", ProfilesLibrary.ProfileName);
@@ -418,19 +619,6 @@ namespace Frosty.Core.Windows
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool SingleInstance { get; set; } = true;
 
-        [Category("Launch")]
-        [DisplayName("Command Line Arguments")]
-        [Description("Command line arguments to run on launch.")]
-        [EbxFieldMeta(EbxFieldType.Boolean)]
-        public string CommandLineArgs { get; set; } = "";
-
-        // [DAI fix] off gives the old behaviour: refuse to launch while the game is running
-        [Category("Launch")]
-        [DisplayName("Terminate Stuck Game")]
-        [Description("If the game is still running in the background when you launch, Frosty offers to end it and then launch. Anything not saved in the game is lost. When off, Frosty asks whether to turn this on and end the game. Not used while Disable Launch Process Check is on.")]
-        [EbxFieldMeta(EbxFieldType.Boolean)]
-        public bool TerminateStuckGame { get; set; } = true;
-
         // [DAI fix] Minimize is what the Mod Manager always did after a launch
         [Category("Launch")]
         [DisplayName("Post Launch Behavior")]
@@ -471,19 +659,6 @@ namespace Frosty.Core.Windows
         [DependsOn("UseCustomModsDirectory")]
         public string CustomModsDirectory { get; set; } = "";
 
-        // [DAI fix] one setting for the cache window and the apply window
-        [Category("Interface")]
-        [DisplayName("Progress View")]
-        [Description("How much the progress windows show while Frosty builds its cache and applies mods.\r\n\r\nDetailed (the default) shows a taller window with each step, how long it took, and what each CPU thread is working on. Simple shows only the current step on one line.")]
-        [EbxFieldMeta(EbxFieldType.Struct)]
-        [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
-        public CustomComboData<string, string> ProgressView { get; set; }
-
-        private static readonly List<string> progressViewNames = new List<string>() { "Detailed", "Simple" };
-
-        // a method, since the options page would list a static property as a setting
-        public static bool IsDetailedProgressView() => Config.Get<string>("ProgressView", "Detailed") != "Simple";
-
         // [DAI fix] Simple brings back the icon grid the Load Profile window had before
         [Category("Interface")]
         [DisplayName("Load Profile View")]
@@ -495,16 +670,6 @@ namespace Frosty.Core.Windows
         private static readonly List<string> profileViewNames = new List<string>() { "Detailed", "Simple" };
 
         public static bool IsDetailedProfileView() => Config.Get<string>("ProfileView", "Detailed") != "Simple";
-
-        // [DAI fix] color theme for the Mod Manager windows, applied as soon as the options are saved
-        [Category("Interface")]
-        [DisplayName("Theme")]
-        [Description("Colors of the Mod Manager's windows: Dark (the default), Light, Frosty, Dark Frosty or Original (the classic Frosty greys). The new theme shows as soon as the options are saved.")]
-        [EbxFieldMeta(EbxFieldType.Struct)]
-        [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
-        public CustomComboData<string, string> Theme { get; set; }
-
-        public static void ApplyTheme() => FrostyThemeManager.Apply(Config.Get<string>("Theme", FrostyThemeManager.DefaultTheme));
 
         // [DAI fix] hover tooltips on the mod lists; read by the Mod Manager through the ModTooltipsEnabled resource
         [Category("Interface")]
@@ -562,135 +727,24 @@ namespace Frosty.Core.Windows
             Application.Current.Resources["LogScrollBar"] = wrap ? System.Windows.Controls.ScrollBarVisibility.Disabled : System.Windows.Controls.ScrollBarVisibility.Auto;
         }
 
-        // [DAI fix] for troubleshooting someone else's PC; off by default so normal logs stay the same
-        [Category("Logging")]
-        [DisplayName("Diagnostic Logging")]
-        [Description("Adds extra detail to the Log tab for troubleshooting: the game's version and platform, paths, cache, plugins and settings, each mod being applied and where its data is written, how the game is launched, and how it exits.\r\n\r\nThe log with this extra detail is saved as a Diagnostics file in the Logs folder (Tools > Open Log Folder) so it can be sent to whoever is helping. Leave it off normally.")]
-        [EbxFieldMeta(EbxFieldType.Boolean)]
-        public bool DiagnosticLogging { get; set; } = false;
-
-        [Category("Logging")]
-        [DisplayName("Automatic Log Cleanup")]
-        [Description("Deletes log files in the Logs folder (Log, Diagnostics and ModData Build Log) that are older than the age chosen below, each time the Mod Manager starts and when these options are saved. Only those Frosty files are deleted. On by default.\r\n\r\nWhen off, every file is kept.")]
-        [EbxFieldMeta(EbxFieldType.Boolean)]
-        public bool AutoLogCleanup { get; set; } = true;
-
-        [Category("Logging")]
-        [DisplayName("Delete Logs Older Than")]
-        [Description("How old a log file must be before Automatic Log Cleanup deletes it.")]
-        [EbxFieldMeta(EbxFieldType.Struct)]
-        [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
-        [DependsOn("AutoLogCleanup")]
-        public CustomComboData<string, string> LogCleanupDays { get; set; }
-
-        private static readonly List<string> logCleanupDayValues = new List<string>() { "14", "30", "60", "90" };
-        private const string DefaultLogCleanupDays = "14";
-
-        public static void ApplyLogCleanup()
-        {
-            if (!Config.Get<bool>("AutoLogCleanup", true))
-                return;
-
-            string days = Config.Get<string>("LogCleanupDays", DefaultLogCleanupDays);
-            if (!logCleanupDayValues.Contains(days))
-                days = DefaultLogCleanupDays;
-
-            int deleted = DiagnosticLog.DeleteOldFiles(DiagnosticLog.LogsFolder, int.Parse(days));
-            if (deleted > 0)
-                App.Logger?.Log("Automatic Log Cleanup deleted {0} log file(s) older than {1} days.", deleted, days);
-        }
-
-        public static void ApplyDiagnosticSetting()
-        {
-            if (!Config.Get<bool>("DiagnosticLogging", false))
-            {
-                DiagnosticLog.Stop();
-                return;
-            }
-            if (DiagnosticLog.Enabled)
-                return;
-
-            DiagnosticLog.Start(App.Logger, DiagnosticLog.LogsFolder, (App.Logger as FrostyCore.FrostyLogger)?.LogText);
-            DiagnosticReport.LogProfile();
-        }
-
-        // [DAI fix] limits for Frosty's worker threads (cache build and applying mods)
-        [Category("Performance")]
-        [DisplayName("CPU Threads")]
-        [Description("How many CPU threads (logical processors in Task Manager) Frosty uses when it builds its cache and applies mods.\r\n\r\nThe default uses all of them. Lower it if your PC gets slow or unstable while Frosty works.")]
-        [EbxFieldMeta(EbxFieldType.Struct)]
-        [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
-        public CustomComboData<string, string> WorkerThreads { get; set; }
-
-        [Category("Performance")]
-        [DisplayName("CPU Priority")]
-        [Description("Priority of that work compared with other programs. Low (the default) lets everything else go first, so the PC stays usable; the game launched afterwards is not affected.")]
-        [EbxFieldMeta(EbxFieldType.Struct)]
-        [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
-        public CustomComboData<string, string> WorkerPriority { get; set; }
-
-        private static readonly List<string> priorityNames = new List<string>() { "Low", "Below Normal", "Normal", "Above Normal", "High" };
-        private static readonly System.Threading.ThreadPriority[] priorityValues =
-        {
-            System.Threading.ThreadPriority.Lowest, System.Threading.ThreadPriority.BelowNormal, System.Threading.ThreadPriority.Normal,
-            System.Threading.ThreadPriority.AboveNormal, System.Threading.ThreadPriority.Highest
-        };
-
-        public static void ApplyPerformanceSettings()
-        {
-            if (!int.TryParse(Config.Get<string>("WorkerThreads", ""), out int threads))
-                threads = WorkerPool.DefaultThreads;
-
-            int priority = priorityNames.IndexOf(Config.Get<string>("WorkerPriority", "Low"));
-            WorkerPool.Configure(threads, priorityValues[(priority < 0) ? 0 : priority]);
-        }
-
         public override void Load()
         {
             base.Load();
             
             RememberChoice = Config.Get<bool>("UseDefaultProfile2", false);
-            CommandLineArgs = Config.Get<string>("CommandLineArgs", "", ConfigScope.Game);
-            TerminateStuckGame = Config.Get<bool>("TerminateStuckGame", true);
             UseCustomModsDirectory = Config.Get<bool>("UseCustomModsDirectory", false);
             CustomModsDirectory = Config.Get<string>("CustomModsDirectory", "");
-            DiagnosticLogging = Config.Get<bool>("DiagnosticLogging", false);
-            AutoLogCleanup = Config.Get<bool>("AutoLogCleanup", true);
             ModTooltips = Config.Get<bool>("ModTooltips", true);
             ToolbarTools = Config.Get<bool>("ToolbarTools", true);
             ShortcutButton = Config.Get<bool>("ShortcutButton", true);
             SingleInstance = Config.Get<bool>("SingleInstance", true);
             LogWrap = Config.Get<bool>("LogWrap", true);
 
-            List<string> threadValues = new List<string>();
-            List<string> threadNames = new List<string>();
-            for (int i = 1; i <= Environment.ProcessorCount; i++)
-            {
-                threadValues.Add(i.ToString());
-                threadNames.Add((i == WorkerPool.DefaultThreads) ? i + " (default)" : i.ToString());
-            }
-            WorkerThreads = new CustomComboData<string, string>(threadValues, threadNames);
-            WorkerThreads.SelectedIndex = Math.Max(0, Math.Min(WorkerPool.MaxThreads, threadValues.Count) - 1);
-
-            WorkerPriority = new CustomComboData<string, string>(priorityNames, priorityNames);
-            WorkerPriority.SelectedIndex = Math.Max(0, priorityNames.IndexOf(Config.Get<string>("WorkerPriority", "Low")));
-
             PostLaunchBehavior = new CustomComboData<string, string>(postLaunchValues, postLaunchNames);
             PostLaunchBehavior.SelectedIndex = postLaunchValues.IndexOf(GetPostLaunchBehavior());
 
-            ProgressView = new CustomComboData<string, string>(progressViewNames, progressViewNames);
-            ProgressView.SelectedIndex = IsDetailedProgressView() ? 0 : 1;
-
             ProfileView = new CustomComboData<string, string>(profileViewNames, profileViewNames);
             ProfileView.SelectedIndex = IsDetailedProfileView() ? 0 : 1;
-
-            List<string> themeNames = FrostyThemeManager.ThemeNames.ToList();
-            Theme = new CustomComboData<string, string>(themeNames, themeNames.Select((t, i) => FrostyThemeManager.ThemeDisplayNames[i] + ((t == FrostyThemeManager.DefaultTheme) ? " (default)" : "")).ToList());
-            Theme.SelectedIndex = Math.Max(0, themeNames.IndexOf(Config.Get<string>("Theme", FrostyThemeManager.DefaultTheme)));
-
-            LogCleanupDays = new CustomComboData<string, string>(logCleanupDayValues, logCleanupDayValues.Select(d => (d == DefaultLogCleanupDays) ? d + " days (default)" : d + " days").ToList());
-            int dayIndex = logCleanupDayValues.IndexOf(Config.Get<string>("LogCleanupDays", DefaultLogCleanupDays));
-            LogCleanupDays.SelectedIndex = (dayIndex < 0) ? logCleanupDayValues.IndexOf(DefaultLogCleanupDays) : dayIndex;
         }
 
         public override void Save()
@@ -698,30 +752,17 @@ namespace Frosty.Core.Windows
             base.Save();
             
             Config.Add("UseDefaultProfile2", RememberChoice);
-            Config.Add("CommandLineArgs", CommandLineArgs, ConfigScope.Game);
-            Config.Add("TerminateStuckGame", TerminateStuckGame);
             Config.Add("PostLaunchBehavior", PostLaunchBehavior.SelectedValue);
             
             Config.Add("UseCustomModsDirectory", UseCustomModsDirectory);
             Config.Add("CustomModsDirectory", CustomModsDirectory);
 
-            Config.Add("WorkerThreads", WorkerThreads.SelectedValue);
-            Config.Add("WorkerPriority", WorkerPriority.SelectedValue);
-            Config.Add("ProgressView", ProgressView.SelectedValue);
             Config.Add("ProfileView", ProfileView.SelectedValue);
-            Config.Add("Theme", Theme.SelectedValue);
             Config.Add("ModTooltips", ModTooltips);
             Config.Add("ToolbarTools", ToolbarTools);
             Config.Add("ShortcutButton", ShortcutButton);
             Config.Add("SingleInstance", SingleInstance);
             Config.Add("LogWrap", LogWrap);
-            Config.Add("DiagnosticLogging", DiagnosticLogging);
-            Config.Add("AutoLogCleanup", AutoLogCleanup);
-            Config.Add("LogCleanupDays", LogCleanupDays.SelectedValue);
-            ApplyPerformanceSettings();
-            ApplyLogCleanup();
-            ApplyDiagnosticSetting();
-            ApplyTheme();
             ApplyModTooltips();
             ApplyToolbarTools();
             ApplyShortcutButton();
@@ -769,7 +810,7 @@ namespace Frosty.Core.Windows
 
         [Category("Saves")]
         [DisplayName("Ask When Saves Need a Higher Patch")]
-        [Description("When launching, ask whether to report a higher patch if some saves need one.")]
+        [Description("When launching from the Mod Manager, ask whether to report a higher patch if some saves need one.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool AskForHigherPatch { get; set; } = true;
 
@@ -966,23 +1007,41 @@ namespace Frosty.Core.Windows
 
             if (changed)
                 Config.Save();
+
+            SharedConfig.Changed -= SharedConfig_Changed;
         }
 
         private void OptionsWindow_Loaded(object sender, RoutedEventArgs e)
+        {
+            LoadPages();
+            SharedConfig.Changed += SharedConfig_Changed;
+        }
+
+        // [DAI fix] the other tool saved a shared setting while this window was open, so show the new values
+        private void SharedConfig_Changed(object sender, EventArgs e)
+        {
+            int selected = optionsTabControl.SelectedIndex;
+            optionDataList.Clear();
+            optionsTabControl.Items.Clear();
+            LoadPages();
+            optionsTabControl.SelectedIndex = Math.Max(0, Math.Min(selected, optionsTabControl.Items.Count - 1));
+        }
+
+        private void LoadPages()
         {
             // Add default settings
             if (App.PluginManager.IsManagerType(PluginManagerType.Editor))
                 optionDataList.Add(new EditorOptionsData());
             else
-            {
                 optionDataList.Add(new ModManagerOptionsData());
-                if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition))
-                    optionDataList.Add(new DaiPatchVersionOptionsData());
-                if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace))
-                    optionDataList.Add(new DeadSpaceOptionsData());
-                if (ProfilesLibrary.IsLoaded(ProfileVersion.MirrorsEdgeCatalyst))
-                    optionDataList.Add(new MirrorsEdgeOptionsData());
-            }
+
+            // [DAI fix] the game pages change how the game is launched, so the Editor has them too
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition))
+                optionDataList.Add(new DaiPatchVersionOptionsData());
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace))
+                optionDataList.Add(new DeadSpaceOptionsData());
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.MirrorsEdgeCatalyst))
+                optionDataList.Add(new MirrorsEdgeOptionsData());
 
             // Add plugin settings
             foreach (var optionExtType in App.PluginManager.OptionsExtensions)
@@ -1037,6 +1096,9 @@ namespace Frosty.Core.Windows
                 optionData.Save();
 
             Config.Save();
+
+            // the Editor's Share Settings With Mod Manager may have changed
+            SharedConfig.Refresh(true);
             return true;
         }
 

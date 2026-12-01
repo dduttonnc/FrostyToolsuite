@@ -3,6 +3,19 @@
 ============================================================
 One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilguard (DAV) and Mass Effect: Andromeda (MEA), also tested with Dead Space (2023), Star Wars Battlefront II (SWBF2) and Mirror's Edge Catalyst. https://github.com/dduttonnc/FrostyToolsuite
 
+Not released yet
+--------
+No need to delete Caches or ModData after updating. The Editor now uses the settings saved in the Mod Manager for everything the two share.
+
+Improvements:
+- Editor: Options now has the Mod Manager's Launch, Mods & ModData, Logging, Interface, Performance and Updates settings, and they are shared. Change one in either program and both use it
+- Editor: the game pages (Dragon Age Inquisition, Dead Space, Mirror's Edge Catalyst) and the Launch Platform and DatapathFix settings are shared with the Mod Manager the same way
+- Editor: follows the Theme option. Changing the theme in the Mod Manager or the Editor changes both, right away when both are open
+- Editor: launching the game uses the Command Line Arguments option, like the Mod Manager
+- Editor: Diagnostic Logging and Automatic Log Cleanup work in the Editor too, with a Logs folder next to its exe
+- Editor: turn off the new 'Share Settings With Mod Manager' option (Options > Editor) to give the Editor its own settings again
+- Editor: on the Light and Frosty themes the small white icons are drawn dark so they can be seen
+
 v1.7.7.2 - 2026.12.01.1
 --------
 Small update. Frosty no longer stays running hidden after a desktop shortcut launch, which blocked Delete Cache and other tools. If a hidden copy from 1.7.7.1 is still running, this version asks to end it when it starts. No need to delete Caches or ModData after updating.

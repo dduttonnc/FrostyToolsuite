@@ -448,8 +448,10 @@ namespace FrostyEditor.Windows
             ModSettings editorSettings = new ModSettings { Title = editorModName, Author = "Frosty Editor", Version = Frosty.Core.App.Version, Category = "Editor" };
 
             // apply mod
-            const string additionalArgs = "";
+            // [DAI fix] the same Command Line Arguments option the Mod Manager launches with
+            string additionalArgs = Config.Get<string>("CommandLineArgs", "", ConfigScope.Game).Trim();
             FrostyModExecutor executor = new FrostyModExecutor();
+            int retCode = -1;
 
             // Set pack
             App.SelectedPack = "Editor";
@@ -487,7 +489,7 @@ namespace FrostyEditor.Windows
                             App.Logger.Log("Removed mods.json");
                         }
                         task.Update("");
-                        executor.Run(App.FileSystem, cancelToken.Token, task.TaskLogger, $"Mods/{ProfilesLibrary.ProfileName}/", App.SelectedPack, additionalArgs, modPaths.ToArray());
+                        retCode = executor.Run(App.FileSystem, cancelToken.Token, task.TaskLogger, $"Mods/{ProfilesLibrary.ProfileName}/", App.SelectedPack, additionalArgs, modPaths.ToArray());
 
                         App.PluginManager.RunPostLaunchActions(task.TaskLogger, PluginManagerType.Editor, cancelToken.Token);
                     }
@@ -506,6 +508,10 @@ namespace FrostyEditor.Windows
                 App.Logger.Log("Launch Cancelled");
                 App.NotificationManager.Show("Launch Cancelled");
             }
+
+            // [DAI fix] Diagnostic Logging: how the game runs and exits
+            if (retCode == 0)
+                DiagnosticReport.WatchGame();
 
             // remove editor mod
             FileInfo editorMod = new FileInfo($"Mods/{ProfilesLibrary.ProfileName}/{editorModName}");

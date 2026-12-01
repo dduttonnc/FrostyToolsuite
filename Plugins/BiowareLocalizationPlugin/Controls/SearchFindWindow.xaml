@@ -17,14 +17,14 @@
         </ResourceDictionary>
     </Window.Resources>
 
-    <Grid Background="{StaticResource WindowBackground}">
+    <Grid Background="{DynamicResource WindowBackground}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="26"/>
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0" Background="{StaticResource ListBackground}">
+        <Grid Grid.Row="0" Background="{DynamicResource ListBackground}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
@@ -33,7 +33,7 @@
             <TextBox Grid.Column="1" Name="searchTextField" Padding="4" FontFamily="Global User Interface" BorderThickness="1" Text="" Margin="1,2,4,1"/>
         </Grid>
 
-        <Grid Grid.Row="1" Background="{StaticResource ListBackground}">
+        <Grid Grid.Row="1" Background="{DynamicResource ListBackground}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
@@ -53,7 +53,7 @@
             </Grid>
         </Grid>
 
-        <Grid Grid.Row="2" Background="{StaticResource WindowBackground}">
+        <Grid Grid.Row="2" Background="{DynamicResource WindowBackground}">
             <Button x:Name="cancelButton" Content="Cancel" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="2,2,2,2" Width="90"
                 ClickMode="Press" Click="Close" IsCancel="True"/>
             <Button x:Name="searchButton" Content="Search" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="2,2,2,2" Width="90"

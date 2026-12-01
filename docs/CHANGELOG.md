@@ -10,6 +10,15 @@ The detail behind [PATCH_NOTES.md](../PATCH_NOTES.md): what changed in the code 
 
 Code changes are marked with a `[DAI fix]` comment (`[MEA fix]`, `[DS fix]`, `[SWBF2 fix]` and `[MEC fix]` for those games' own changes).
 
+## Not released yet
+
+- New `SharedConfig`: the settings both programs use are read and written through `shared_config.json` in `%LocalAppData%\Frosty`. The first run starts it from `manager_config.json`, each program keeps a copy in its own file, and a file watcher picks up the other program's saves while running (`FrostyPlugin/SharedConfig.cs` (new), `FrostyPlugin/Config.cs`, `FrostyPlugin/FrostyCore.csproj`)
+- The shared options moved from `ModManagerOptionsData` to `BaseOptionsData`. `EditorOptionsData` has a `categoryLayout` and the new 'Share Settings With Mod Manager' (`ShareSettings`, Editor only, default on). The Options window shows the game pages in the Editor and reloads when the other program saves (`FrostyPlugin/Windows/OptionsWindow.xaml.cs`)
+- Editor startup applies CPU Threads, CPU Priority, log cleanup, Diagnostic Logging and the theme. Its launch passes `CommandLineArgs` and starts the diagnostics game watcher (`FrostyEditor/App.xaml.cs`, `FrostyEditor/Windows/MainWindow.xaml.cs`, `FrostyEditor/Windows/SplashWindow.xaml.cs`, `FrostyPlugin/DiagnosticReport.cs`)
+- Editor and plugin XAML use `DynamicResource` for the theme colors, and the old fixed greys use theme keys, so a theme switch shows at once (`FrostyEditor/Windows/*.xaml`, `Plugins/*/Themes/Generic.xaml`, `Plugins/*/Windows/*.xaml`)
+- New `FrostyIconTint`: on themes with a dark `IconBrush`, small white icons in `Image` elements are redrawn in that color (`FrostyControls/FrostyIconTint.cs` (new), `FrostyControls/FrostyThemeManager.cs`, `FrostyControls/FrostyControls.csproj`)
+- Plain text in the Lua editor and Type Explorer uses `FontColor` (`Plugins/LuaPlugin/CodeEditor/LuaFormatter.cs`, `Plugins/LuaPlugin/CodeEditor/CodeEditor.cs`, `Plugins/TypeExplorerPlugin/FrostyTypeExplorer.cs`)
+
 ## 1.7.7.2
 
 Tag `2026.12.01.1`. No data numbers changed.

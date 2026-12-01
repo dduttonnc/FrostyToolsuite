@@ -144,7 +144,7 @@ namespace LuaPlugin.CodeEditor
                 {
                     // Draw start of selection (caret) (kinda hacky) HACK 1: Add " " to the end of each line so we can put the caret to the right of the last character.
                     double x = GutterWidth + 5 + new FormattedText((Lines[SelectionStart.Line].Text + " ").Substring(0, SelectionStart.Column), System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Typeface, 12, Brushes.White, 1.0).WidthIncludingTrailingWhitespace;
-                    drawingContext.DrawRectangle(Brushes.White, null, new Rect(x, Lines[SelectionStart.Line].Baseline - 12, 1.5, 14));
+                    drawingContext.DrawRectangle((Application.Current?.TryFindResource("FontColor") as Brush) ?? Brushes.White, null, new Rect(x, Lines[SelectionStart.Line].Baseline - 12, 1.5, 14));
                 }
             }
             else

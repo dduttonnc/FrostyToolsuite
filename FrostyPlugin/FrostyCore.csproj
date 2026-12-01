@@ -189,6 +189,7 @@
     <Compile Include="Mod\RuntimeResources.cs" />
     <Compile Include="Mod\RuntimeResResource.cs" />
     <Compile Include="Sdk\FBTypes\Bf2042.cs" />
+    <Compile Include="SharedConfig.cs" />
     <Compile Include="TypeExtensions.cs" />
     <Compile Include="Utils\HalfUtils.cs" />
     <Compile Include="Utils\UpdateCheckerUtils.cs" />

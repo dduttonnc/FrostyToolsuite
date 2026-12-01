@@ -34,7 +34,8 @@ namespace TypeExplorerPlugin
         private RichTextBox typeFieldsTextBox;
         private CheckBox hideEmptyCheckBox;
 
-        private static readonly SolidColorBrush TextColor = new SolidColorBrush(Color.FromRgb(0xDC, 0xDC, 0xDC));
+        // [DAI fix] plain text follows the theme, so it can be read on the light ones
+        private static Brush TextColor => (Application.Current?.TryFindResource("FontColor") as Brush) ?? Brushes.Gainsboro;
         private static readonly SolidColorBrush EnumColor = new SolidColorBrush(Color.FromRgb(0xB8, 0xD7, 0xA3));
         private static readonly SolidColorBrush ClassColor = new SolidColorBrush(Color.FromRgb(0x4E, 0xC9, 0xB0));
         private static readonly SolidColorBrush StructColor = new SolidColorBrush(Color.FromRgb(0x86, 0xC6, 0x91));

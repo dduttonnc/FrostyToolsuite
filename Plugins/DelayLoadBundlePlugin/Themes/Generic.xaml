@@ -19,26 +19,26 @@
                     <ControlTemplate.Resources>
                         <DataTemplate x:Key="lvNoSorting">
                             <DockPanel LastChildFill="True">
-                                <TextBlock Text="{Binding }" Foreground="{StaticResource FontColor}" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding }" Foreground="{DynamicResource FontColor}" VerticalAlignment="Center"/>
                             </DockPanel>
                         </DataTemplate>
                         <DataTemplate x:Key="lvAscendingSorting">
                             <DockPanel LastChildFill="True">
-                                <TextBlock Text="{Binding }" Foreground="{StaticResource FontColor}" VerticalAlignment="Center"/>
-                                <Path StrokeThickness="1" Fill="{StaticResource FontColor}" Data="M 5,5 L 10,10 L 15,5 L 5,5" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,8,0"/>
+                                <TextBlock Text="{Binding }" Foreground="{DynamicResource FontColor}" VerticalAlignment="Center"/>
+                                <Path StrokeThickness="1" Fill="{DynamicResource FontColor}" Data="M 5,5 L 10,10 L 15,5 L 5,5" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,8,0"/>
                             </DockPanel>
                         </DataTemplate>
                         <DataTemplate x:Key="lvDescendingSorting">
                             <DockPanel LastChildFill="True">
-                                <TextBlock Text="{Binding }" Foreground="{StaticResource FontColor}" VerticalAlignment="Center"/>
-                                <Path StrokeThickness="1" Fill="{StaticResource FontColor}" Data="M 5,10 L 15,10 L 10,5 L 5,10" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,8,0"/>
+                                <TextBlock Text="{Binding }" Foreground="{DynamicResource FontColor}" VerticalAlignment="Center"/>
+                                <Path StrokeThickness="1" Fill="{DynamicResource FontColor}" Data="M 5,10 L 15,10 L 10,5 L 5,10" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,8,0"/>
                             </DockPanel>
                         </DataTemplate>
                     </ControlTemplate.Resources>
-                    <Grid Background="{StaticResource ControlBackground}">
+                    <Grid Background="{DynamicResource ControlBackground}">
                         <Grid Margin="2">
 
-                            <Grid Margin="0" Background="{StaticResource WindowBackground}">
+                            <Grid Margin="0" Background="{DynamicResource WindowBackground}">
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="25"/>
                                     <RowDefinition/>

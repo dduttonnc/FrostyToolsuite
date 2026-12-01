@@ -15,13 +15,13 @@
         </ResourceDictionary>
     </Window.Resources>
     
-    <Grid Background="{StaticResource WindowBackground}">
+    <Grid Background="{DynamicResource WindowBackground}">
         <Grid.RowDefinitions>
             <RowDefinition/>
             <RowDefinition Height="38"/>
         </Grid.RowDefinitions>
 
-        <Grid Background="{StaticResource ListBackground}">
+        <Grid Background="{DynamicResource ListBackground}">
             <DockPanel LastChildFill="True">
                 <Grid DockPanel.Dock="Top" Margin="5">
                     <StackPanel>
@@ -31,7 +31,7 @@
                             </Label>
                         </DockPanel>
                         <DockPanel LastChildFill="True" Margin="0,0,0,5">
-                            <ListBox x:Name="LinkedAssetsListBox" VerticalContentAlignment="Center" Height="135" Margin="1" BorderThickness="1" BorderBrush="#454545" Background="#141414"/>  
+                            <ListBox x:Name="LinkedAssetsListBox" VerticalContentAlignment="Center" Height="135" Margin="1" BorderThickness="1" BorderBrush="{DynamicResource ControlBackground}" Background="{DynamicResource InputBackgroundBrush}"/>  
                         </DockPanel>
                         <DockPanel LastChildFill="True" Margin="0,0,0,10">
                             <Label HorizontalAlignment="Center" FontFamily="Global User Interface">
