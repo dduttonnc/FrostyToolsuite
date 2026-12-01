@@ -417,6 +417,8 @@ namespace FrostyModManager
 
             tabContent.HeaderControl = tabControl;
             availableModsTabContent.HeaderControl = availableModsTabControl;
+
+            InitFloatingPanes();
         }
 
         private void FrostyWindow_FrostyLoaded(object sender, EventArgs e)
@@ -1294,6 +1296,8 @@ namespace FrostyModManager
 
         private void FrostyWindow_Closing(object sender, CancelEventArgs e)
         {
+            FloatingPanesClosing();
+
             // [DAI fix] already saved; saving again could clash with the restarted Mod Manager reading it
             if (!restarting)
                 Config.Save();
@@ -3855,6 +3859,7 @@ namespace FrostyModManager
         {
             OptionsWindow win = new OptionsWindow();
             win.ShowDialog();
+            ApplyFloatingPanes();
         }
 
         private void ZipPack(string filename)
