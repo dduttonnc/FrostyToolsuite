@@ -6,6 +6,16 @@ DAI = Dragon Age: Inquisition, DAV = Dragon Age: The Veilguard, MEA = Mass Effec
 
 Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
+## 1.7.7.2
+
+- Desktop shortcuts: Frosty closes once the game is launched instead of staying hidden in the background
+- If a hidden Frosty from 1.7.7.1 is still running, this version asks to end it when it starts
+- Delete Cache asks to close the running game instead of a Mod Manager window that isn't on screen
+- Only one Frosty Mod Manager runs at a time. Turn off 'Single Instance' in Options > Interface to go back
+- New 'Post Launch Behavior' option (Options > Launch): Minimize, Do Nothing, Terminate or Minimize to System Tray
+- Frosty's memory use no longer climbs slowly while it sits idle
+- No need to delete Caches or ModData after updating
+
 ## 1.7.7.1
 
 - 1.7.7 was taken down to fix a critical Dead Space issue. This version replaces it and has everything from 1.7.7
