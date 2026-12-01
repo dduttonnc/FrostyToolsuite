@@ -13,6 +13,7 @@ Improvements:
 - Minimize to System Tray hides Frosty to an icon by the clock. Double-click the icon to bring Frosty back, or right-click it for Restore, Launch and Exit
 - The description at the bottom of the Options window shows what the picked Post Launch Behavior choice does
 - Only one Frosty Mod Manager runs at a time now. Starting a second one asks whether to end the one already running. Desktop shortcuts still launch while Frosty is open. Turn off the new 'Single Instance' option (Options > Interface) to run several at once
+- DAV: building the cache is a lot faster, and so is loading it each time Frosty starts. The cache file comes out the same, nothing to delete
 
 Bug Fixes:
 - Desktop shortcuts: Frosty now closes once the game is launched instead of staying in the background. With Launch Platform, Diagnostic Logging or Dead Space it closes after the game does
