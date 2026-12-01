@@ -320,6 +320,10 @@ namespace FrostyModManager.Windows
             App.Logger.Log("Initialization complete");
             App.NotificationManager.Show("Initialization complete");
 
+            // [DAI fix] the managers kept this window in memory through its logger
+            Frosty.Core.App.AssetManager.ClearLogger();
+            Frosty.Core.App.ResourceManager.ClearLogger();
+
             Close();
         }
 

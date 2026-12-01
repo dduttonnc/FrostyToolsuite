@@ -2,7 +2,7 @@
 
 The detail behind [PATCH_NOTES.md](../PATCH_NOTES.md): what changed in the code and which files. Same three sections, newest first:
 
-1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.7.1, v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
+1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.7.2, v1.7.7.1, v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
 2. [J-Lyt's Frosty](#2-j-lyts-frosty): v1.0.7 builds
 3. [Original Frosty Toolsuite](#3-original-frosty-toolsuite): v1.0.0 to v1.0.6.4
 
@@ -10,7 +10,9 @@ The detail behind [PATCH_NOTES.md](../PATCH_NOTES.md): what changed in the code 
 
 Code changes are marked with a `[DAI fix]` comment (`[MEA fix]`, `[DS fix]`, `[SWBF2 fix]` and `[MEC fix]` for those games' own changes).
 
-## Not released yet
+## 1.7.7.2
+
+Tag `2026.12.01.1`. No data numbers changed.
 
 - New option 'Post Launch Behavior' (`PostLaunchBehavior`, Options > Launch, global, default Minimize). `PostLaunch.Apply` replaces the fixed minimize after Launch in the Mod Manager and on Load Profile. Shortcut launches are unchanged (`FrostyModManager/PostLaunch.cs` (new), `FrostyModManager/Windows/MainWindow.xaml.cs`, `FrostyModManager/Windows/PrelaunchWindow2.xaml.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyModManager/FrostyModManager.csproj`)
 - Terminate closes the window. With Launch Platform on, Diagnostic Logging on or Dead Space loaded it hides instead and `CloseAfterGame` (moved from `DesktopShortcut`) closes it once the game is gone (`FrostyModManager/PostLaunch.cs`, `FrostyModManager/DesktopShortcut.cs`)
@@ -19,6 +21,7 @@ Code changes are marked with a `[DAI fix]` comment (`[MEA fix]`, `[DS fix]`, `[S
 - Shortcut launches exit right after the launch unless `PostLaunch.NeededWhileGameRuns` (now public). `CloseAfterGame` and the shortcut's exit also call `Application.Shutdown` (`FrostyModManager/DesktopShortcut.cs`, `FrostyModManager/PostLaunch.cs`)
 - `DeleteCache` checks for the running game before `OtherFrostyRunning` (`FrostyModManager/Windows/MainWindow.xaml.cs`)
 - New option 'Single Instance' (`SingleInstance`, Options > Interface, global, default on). `SingleInstance.Check` runs at startup and when a shortcut falls back to the full Mod Manager, waits for a parent Frosty that restarted itself, then asks to end the other copies (close first, then kill). `InstanceMarks` (named events per process) tell it when the other copy is applying mods or waiting for a game (`FrostyModManager/SingleInstance.cs` (new), `FrostyPlugin/InstanceMarks.cs` (new), `FrostyModManager/App.xaml.cs`, `FrostyModManager/DesktopShortcut.cs`, `FrostyModManager/PostLaunch.cs`, `FrostyModSupport/FrostyModExecutor.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyModManager/FrostyModManager.csproj`, `FrostyPlugin/FrostyCore.csproj`)
+- `FrostySpinner` starts its rotation in code and only while visible. The template's `Forever` storyboards kept running after the window closed. The Mod Manager's splash clears the managers' logger, which kept the closed window in memory (`FrostyControls/FrostySpinner.cs`, `FrostyControls/Themes/Generic.xaml`, `FrostyModManager/Windows/SplashWindow.xaml.cs`, `FrostyPlugin/Windows/FrostyTaskWindow.xaml.cs`)
 
 ## 1.7.7.1
 
