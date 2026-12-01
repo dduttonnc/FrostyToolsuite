@@ -21,6 +21,7 @@ Improvements:
 - Editor (DAI): the log warns when a piece of the mesh or its shadow still has more than 63 bones. If it does, use fewer bones or more materials
 - Editor (DAI): a mesh exported by the Editor can be imported straight back (was 'Mesh must be exported with at least one UV channel')
 - Editor: the mesh import window shows a short description of the setting you click
+- Editor: projects made with the 1.0.6.x Editor that have meshes or textures in them can be opened. They loaded wrong or not at all before
 
 v1.7.7.2 - 2026.12.01.1
 --------

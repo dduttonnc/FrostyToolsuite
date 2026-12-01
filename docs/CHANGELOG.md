@@ -23,6 +23,7 @@ Data numbers: DAI ModData 4 -> 5.
 - Plain text in the Lua editor and Type Explorer uses `FontColor` (`Plugins/LuaPlugin/CodeEditor/LuaFormatter.cs`, `Plugins/LuaPlugin/CodeEditor/CodeEditor.cs`, `Plugins/TypeExplorerPlugin/FrostyTypeExplorer.cs`)
 - DAI mesh import: the depth sections are built from the section nodes themselves as in 1.0.6.x (no `MergeMeshes`, which lost the UVs of an FBX the Editor exported and stopped the import), and are split over the lod's unnamed depth sections when they have more than 63 bones (`SplitDepthGroupsByBones`), and `ProcessSection` logs a warning for a section over 63 bones (`Plugins/MeshSetPlugin/Fbx/FBXImporter.cs`)
 - Mesh import window: `FrostyImportExportBox.ShowDescriptions` shows the property grid's description area when a setting has a `Description`; `FrostyMeshImportSettings` has them (`FrostyPlugin/Controls/FrostyImportExportBox.cs`, `Plugins/MeshSetPlugin/FrostyMeshSetEditor.cs`)
+- Project load: 1.0.6.x and the 1.0.7 line both wrote format 14 with different chunk records (1.0.6.x: firstMip and h32 before the modified flag, no superbundle list). `IsOldChunkLayout` test-reads the chunk list of a format 14 file and the loader follows the layout that fits (`FrostyPlugin/FrostyProject.cs`). Other format versions are read as before
 
 ## 1.7.7.2
 
