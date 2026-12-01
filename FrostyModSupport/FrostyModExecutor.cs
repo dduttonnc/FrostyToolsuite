@@ -260,6 +260,21 @@ namespace Frosty.ModSupport
                     writer.WriteLine($"{ProfilesLibrary.DisplayName}, pack '{modPackName}', {DateTime.Now}");
                     writer.WriteLine(string.Empty);
 
+                    // [DAI fix] which meshes Repair Stretched Shadows changed or had to leave
+                    if (m_shadowRepairLog.Count > 0)
+                    {
+                        writer.WriteLine("Repair Stretched Shadows:");
+                        foreach (IGrouping<string, KeyValuePair<string, string>> mod in m_shadowRepairLog.GroupBy(l => l.Key).OrderBy(g => g.Key))
+                        {
+                            writer.WriteLine($"  {mod.Key}:");
+                            foreach (string line in mod.Select(l => l.Value).OrderBy(l => l))
+                            {
+                                writer.WriteLine($"    - {line}");
+                            }
+                        }
+                        writer.WriteLine(string.Empty);
+                    }
+
                     if (m_addedSuperBundles.Count > 0)
                     {
                         writer.WriteLine("Added SuperBundles:");
@@ -796,6 +811,7 @@ namespace Frosty.ModSupport
                             entry.Size = data.Length;
 
                             m_modifiedRes.TryAdd(entry.Name, entry);
+                            NoteMeshMod(entry);
                             AddArchiveRef(entry.Sha1, data); // [DAI fix] thread-safe
                             m_numArchiveEntries++;
                         }
@@ -1268,6 +1284,7 @@ namespace Frosty.ModSupport
                     entry.Sha1 = resourceData[resourceIndex].GetSha1();
 
                     m_modifiedRes.TryAdd(entry.Name, entry);
+                    NoteMeshMod(entry);
                     if (!m_archiveData.ContainsKey(entry.Sha1))
                         m_archiveData.TryAdd(entry.Sha1, new ArchiveInfo() { Data = buffer, RefCount = 1 });
                     else
@@ -1652,6 +1669,7 @@ namespace Frosty.ModSupport
                 foreach (FrostyMod mod in modList)
                 {
                     Logger.Log($"Loading Mods ({mod.ModDetails?.Title ?? mod.Filename.Replace(".fbmod", "")})");
+                    m_loadingMod = mod.ModDetails?.Title ?? mod.Filename.Replace(".fbmod", "");
                     progress.Show($"{currentMod + 1} of {modList.Count}", new[] { mod.ModDetails?.Title ?? mod.Filename.Replace(".fbmod", "") });
                     if (mod.NewFormat)
                     {
@@ -1704,6 +1722,7 @@ namespace Frosty.ModSupport
                     }
                     ReportProgress(currentMod++, modList.Count);
                 }
+                m_loadingMod = null;
 
                 logStepTime("Loading mods");
                 DiagnosticLog.Log($"All mods together change {m_modifiedEbx.Count} ebx, {m_modifiedRes.Count} res and {m_modifiedChunks.Count} chunks in {m_modifiedBundles.Count} bundles; "
@@ -4533,12 +4552,25 @@ namespace Frosty.ModSupport
             return hashes;
         }
 
+        // [DAI fix] the mod each mesh came from and one line per mesh, for the Repair Stretched Shadows list in the ModData Build Log
+        private string m_loadingMod;
+        private ConcurrentDictionary<string, string> m_meshMods = new ConcurrentDictionary<string, string>();
+        private List<KeyValuePair<string, string>> m_shadowRepairLog = new List<KeyValuePair<string, string>>();
+
+        private void NoteMeshMod(ResAssetEntry entry)
+        {
+            if (m_loadingMod != null && entry.ResType == (uint)ResourceType.MeshSet && IsDai)
+                m_meshMods[entry.Name] = m_loadingMod;
+        }
+
         // [DAI fix] meshes imported with the Editor keep one shadow section for the whole outfit; split it when it has too many bones
         private void RepairDaiShadowSections()
         {
             Dictionary<Sha1, List<KeyValuePair<byte[], byte[]>>> compressed = new Dictionary<Sha1, List<KeyValuePair<byte[], byte[]>>>();
             HashSet<Guid> rewritten = new HashSet<Guid>();
-            int repaired = 0;
+            HashSet<string> repairedMods = new HashSet<string>();
+            int repaired = 0, unrepaired = 0;
+            m_shadowRepairLog.Clear();
 
             foreach (ResAssetEntry res in m_modifiedRes.Values.ToList())
             {
@@ -4558,8 +4590,15 @@ namespace Frosty.ModSupport
                         return m_archiveData.TryGetValue(chunk.Sha1, out ArchiveInfo chunkInfo) ? DecompressArchiveData(chunkInfo.Data) : null;
                     }, out int unrepairedBones);
 
+                    if (!m_meshMods.TryGetValue(res.Name, out string modName))
+                        modName = "(unknown mod)";
+
                     if (unrepairedBones > 0)
-                        App.Logger.LogWarning("Could not repair the shadow of {0} ({1} bones in one shadow section), it may look stretched in game", res.Name, unrepairedBones);
+                    {
+                        unrepaired++;
+                        m_shadowRepairLog.Add(new KeyValuePair<string, string>(modName, $"not repaired: {res.Name} ({unrepairedBones} bones in one shadow section, it may look stretched in game)"));
+                        DiagnosticLog.Log($"Shadow repair: {res.Name} from '{modName}' not repaired, {unrepairedBones} bones in one shadow section");
+                    }
                     if (result == null)
                         continue;
 
@@ -4593,7 +4632,9 @@ namespace Frosty.ModSupport
                     AddArchiveRef(res.Sha1, resData);
 
                     repaired++;
-                    DiagnosticLog.Log($"Shadow repair: {res.Name}, {result.Sections} shadow section(s) split, most bones in one section {result.BonesBefore} -> {result.BonesAfter}");
+                    repairedMods.Add(modName);
+                    m_shadowRepairLog.Add(new KeyValuePair<string, string>(modName, $"repaired: {res.Name} ({result.BonesBefore} -> {result.BonesAfter} bones in one shadow section)"));
+                    DiagnosticLog.Log($"Shadow repair: {res.Name} from '{modName}', {result.Sections} shadow section(s) split, most bones in one section {result.BonesBefore} -> {result.BonesAfter}");
                 }
                 catch (Exception e)
                 {
@@ -4601,8 +4642,14 @@ namespace Frosty.ModSupport
                 }
             }
 
-            if (repaired > 0)
-                App.Logger.Log("Repaired the shadows of {0} mesh(es)", repaired);
+            // one line here, the meshes are listed in the ModData Build Log
+            string where = Config.Get<bool>("PrintLog", false) ? "" : " (turn on ModData Build Log in Options to list them)";
+            if (repaired > 0 && unrepaired > 0)
+                App.Logger.Log("Repaired the shadows of {0} mesh(es) in {1} mod(s), {2} could not be repaired{3}", repaired, repairedMods.Count, unrepaired, where);
+            else if (repaired > 0)
+                App.Logger.Log("Repaired the shadows of {0} mesh(es) in {1} mod(s)", repaired, repairedMods.Count);
+            else if (unrepaired > 0)
+                App.Logger.Log("The shadows of {0} mesh(es) could not be repaired{1}", unrepaired, where);
         }
 
         private static byte[] DecompressArchiveData(byte[] data)
