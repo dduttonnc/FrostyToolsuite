@@ -29,7 +29,7 @@ namespace Frosty.Core.Windows
         {
             try
             {
-                string changeLogRaw = await new HttpClient().GetStringAsync(UpdateCheckerUtils.ChangeLogUrl);
+                string changeLogRaw = await new HttpClient().GetStringAsync(App.IsEditor ? UpdateCheckerUtils.EditorChangeLogUrl : UpdateCheckerUtils.ChangeLogUrl);
 
                 // [DAI fix] everything newer than this build's entry ("v<version> - <build date>"), or all of it
                 int index = changeLogRaw.IndexOf(" - " + App.BuildVersion, StringComparison.Ordinal);

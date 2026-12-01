@@ -9,7 +9,7 @@ This version runs Dragon Age: Inquisition, Dragon Age: The Veilguard and Mass Ef
   <img alt="Discord" src="https://img.shields.io/badge/Discord-Join%20the%20server-5865F2?logo=discord&logoColor=white&style=flat-square"></a>
 
 ## Release
-Download the latest release from [releases](https://github.com/dduttonnc/FrostyToolsuite/releases/latest). What changed in each version is in [PATCH_NOTES.md](PATCH_NOTES.md), with a quick summary in [QUICK_NOTES.md](QUICK_NOTES.md).
+Download the latest release from [releases](https://github.com/dduttonnc/FrostyToolsuite/releases/latest). What changed in each version is in [PATCH_NOTES.md](PATCH_NOTES.md), with a quick summary in [QUICK_NOTES.md](QUICK_NOTES.md). Frosty Editor changes are in [EDITOR_PATCH_NOTES.md](EDITOR_PATCH_NOTES.md), with a quick summary in [EDITOR_QUICK_NOTES.md](EDITOR_QUICK_NOTES.md).
 
 ## Support
 Questions, problems or crash reports about this version (1.7 and later): join the Discord server at https://discord.gg/Fwxf3sxRu5

@@ -1,6 +1,6 @@
 # Frosty Mod Manager quick notes
 
-The short version of what changed. Full notes: [PATCH_NOTES.md](PATCH_NOTES.md).
+The short version of what changed. Full notes: [PATCH_NOTES.md](PATCH_NOTES.md). Frosty Editor changes: [EDITOR_QUICK_NOTES.md](https://github.com/dduttonnc/FrostyToolsuite/blob/main/EDITOR_QUICK_NOTES.md).
 
 DAI = Dragon Age: Inquisition, DAV = Dragon Age: The Veilguard, MEA = Mass Effect: Andromeda, SWBF2 = Star Wars Battlefront II.
 
@@ -59,7 +59,6 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 - A pack with / or \ in its name gets a new ModData folder. Delete the old one in Tools > Manage ModData
 - Cancelling a launch no longer deletes ModData that was already finished
 - Closing the DAI save patch question with the X now cancels the launch
-- Editor: saved projects open with their edits again, including projects from Frosty 1.0.6.3
 - DAI, MEA and SWBF2: the last value in some lists is no longer zeroed when the Editor saves or a plugin merges mods
 
 ## 1.7.6
