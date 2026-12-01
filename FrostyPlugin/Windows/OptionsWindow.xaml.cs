@@ -760,6 +760,8 @@ namespace Frosty.Core.Windows
     [DisplayName("Dragon Age Inquisition")]
     public class DaiPatchVersionOptionsData : OptionsExtension
     {
+        public const string ShadowRepairKey = "DaiShadowRepair";
+
         [Category("Saves")]
         [DisplayName("Patch Version Reported to the Game")]
         [Description("Saves made with DAI Mod Manager record a patch one higher than the game's real patch, and won't load at the real patch. Pick the patch those saves need.\r\n\r\nSaves made while a higher patch is picked only load when the game is launched through Frosty. Takes effect on the next launch.")]
@@ -772,6 +774,12 @@ namespace Frosty.Core.Windows
         [Description("When launching, ask whether to report a higher patch if some saves need one.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool AskForHigherPatch { get; set; } = true;
+
+        [Category("Mods")]
+        [DisplayName("Repair Stretched Shadows")]
+        [Description("Some outfit mods made with Frosty Editor cast long, stretched shadows from flaps and other loose parts. When on, Frosty repairs those meshes while applying mods. The mod files are not changed.\r\n\r\nWhen off, meshes are applied as the mod has them, as before. Changing this rebuilds ModData on the next launch.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool ShadowRepair { get; set; } = true;
 
         private int gamePatch;
         private int loadedVersion;
@@ -791,6 +799,7 @@ namespace Frosty.Core.Windows
             PatchVersion = new CustomComboData<string, string>(values, names);
             PatchVersion.SelectedIndex = Math.Max(0, values.IndexOf((loadedVersion > gamePatch) ? loadedVersion.ToString() : "0"));
             AskForHigherPatch = Config.Get<bool>(DaiPatchVersion.AskKey, true, ConfigScope.Game);
+            ShadowRepair = Config.Get<bool>(ShadowRepairKey, true, ConfigScope.Game);
         }
 
         public override bool Validate()
@@ -808,6 +817,7 @@ namespace Frosty.Core.Windows
 
             Config.Add(DaiPatchVersion.VersionKey, int.Parse(PatchVersion.SelectedValue), ConfigScope.Game);
             Config.Add(DaiPatchVersion.AskKey, AskForHigherPatch, ConfigScope.Game);
+            Config.Add(ShadowRepairKey, ShadowRepair, ConfigScope.Game);
 
             // after Apply the window stays open, so the next check compares with this save
             loadedVersion = DaiPatchVersion.GetChosenVersion(gamePatch);

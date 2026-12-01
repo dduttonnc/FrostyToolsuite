@@ -25,7 +25,17 @@
                     <TextBlock Text="{Binding Path=Location}" ToolTip="{Binding Path=GamePath}" Foreground="{DynamicResource SecondaryFontBrush}" FontSize="11" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
                 <!-- [DAI fix] only shown on Dragon Age Inquisition's row: the patch version from Options > Dragon Age Inquisition -->
-                <ComboBox Grid.Column="2" Width="190" Height="24" Margin="10,0,0,0" Padding="4,2,4,2" VerticalAlignment="Center" Visibility="Collapsed" ToolTip="Patch version reported to the game, for saves made with DAI Mod Manager. The same setting as in Options > Dragon Age Inquisition." Loaded="PatchComboBox_Loaded" SelectionChanged="PatchComboBox_SelectionChanged" DropDownOpened="PatchComboBox_DropDownOpened" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel"/>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <!-- [DAI fix] Repair Stretched Shadows from Options > Dragon Age Inquisition, as Yes / No -->
+                    <StackPanel Orientation="Horizontal" Margin="10,0,0,0" Visibility="Collapsed" ToolTip="Repairs the long, stretched shadows of some outfit mods while applying mods. The same setting as Repair Stretched Shadows in Options > Dragon Age Inquisition. Changing it rebuilds ModData on the next launch." Loaded="ShadowPanel_Loaded">
+                        <TextBlock Text="Repair shadows:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                        <ComboBox Width="58" Height="24" Margin="6,0,0,0" Padding="4,2,4,2" VerticalAlignment="Center" SelectionChanged="ShadowComboBox_SelectionChanged" DropDownOpened="PatchComboBox_DropDownOpened" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
+                            <ComboBoxItem Content="Yes"/>
+                            <ComboBoxItem Content="No"/>
+                        </ComboBox>
+                    </StackPanel>
+                    <ComboBox Width="190" Height="24" Margin="10,0,0,0" Padding="4,2,4,2" VerticalAlignment="Center" Visibility="Collapsed" ToolTip="Patch version reported to the game, for saves made with DAI Mod Manager. The same setting as in Options > Dragon Age Inquisition." Loaded="PatchComboBox_Loaded" SelectionChanged="PatchComboBox_SelectionChanged" DropDownOpened="PatchComboBox_DropDownOpened" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel"/>
+                </StackPanel>
             </Grid>
         </DataTemplate>
 
@@ -158,6 +168,13 @@
             </StackPanel>
             <!-- [DAI fix] Simple view: shown while Dragon Age Inquisition is the clicked game -->
             <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+                <StackPanel x:Name="SimpleShadowPanel" Orientation="Horizontal" Margin="0,0,12,0" Visibility="Collapsed" ToolTip="Repairs the long, stretched shadows of some outfit mods while applying mods. The same setting as Repair Stretched Shadows in Options > Dragon Age Inquisition. Changing it rebuilds ModData on the next launch.">
+                    <TextBlock Text="Repair shadows:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                    <ComboBox Width="58" Height="22" Margin="6,0,0,0" Padding="4,1,4,1" VerticalAlignment="Center" SelectionChanged="ShadowComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
+                        <ComboBoxItem Content="Yes"/>
+                        <ComboBoxItem Content="No"/>
+                    </ComboBox>
+                </StackPanel>
                 <TextBlock Text="Save patch:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}" Visibility="{Binding Visibility, ElementName=SimplePatchComboBox}"/>
                 <ComboBox x:Name="SimplePatchComboBox" Width="190" Height="22" Margin="6,0,8,0" Padding="4,1,4,1" VerticalAlignment="Center" Visibility="Collapsed" ToolTip="Patch version reported to the game, for saves made with DAI Mod Manager. The same setting as in Options > Dragon Age Inquisition." SelectionChanged="PatchComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel"/>
             </StackPanel>
