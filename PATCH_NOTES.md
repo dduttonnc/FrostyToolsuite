@@ -12,6 +12,28 @@ Frosty by dduttonnc is built on J-Lyt's Frosty, which is built on the original F
 
 One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilguard (DAV) and Mass Effect: Andromeda (MEA), also tested with Dead Space (2023), Star Wars Battlefront II (SWBF2) and Mirror's Edge Catalyst. https://github.com/dduttonnc/FrostyToolsuite
 
+Not released yet
+--------
+DAI: ModData is rebuilt once on the next launch, nothing to delete. The Editor now uses the settings saved in the Mod Manager for everything the two share.
+
+Improvements:
+- DAI: outfit mods made with Frosty Editor that cast long, stretched shadows from flaps and other loose parts are repaired while applying mods. The mod files aren't changed. The log says how many were repaired, and the ModData Build Log lists them by mod. Turn off the new 'Repair Stretched Shadows' option (Options > Dragon Age Inquisition, or 'Repair shadows' on the Load Profile window) to apply them as they are
+- Editor: Options now has the Mod Manager's Launch, Mods & ModData, Logging, Interface, Performance and Updates settings, and they are shared. Change one in either program and both use it
+- Editor: the game pages (Dragon Age Inquisition, Dead Space, Mirror's Edge Catalyst) and the Launch Platform and DatapathFix settings are shared with the Mod Manager the same way
+- Editor: follows the Theme option. Changing the theme in the Mod Manager or the Editor changes both, right away when both are open
+- Editor: launching the game uses the Command Line Arguments option, like the Mod Manager
+- Editor: Diagnostic Logging and Automatic Log Cleanup work in the Editor too, with a Logs folder next to its exe
+- Editor: turn off the new 'Share Settings With Mod Manager' option (Options > Editor) to give the Editor its own settings again
+- Editor: on the Light and Frosty themes the small white icons are drawn dark so they can be seen
+- Editor (DAI): imported outfit meshes no longer cast long stretched shadows in game. The shadow is split on import so no piece has more than 63 bones
+- Editor (DAI) for modders: leave 'Single Depth Section' unticked (the default) in the import window to get the split. Tick it for the old one piece shadow
+- Editor (DAI): the log warns when a piece of the mesh or its shadow still has more than 63 bones. If it does, use fewer bones or more materials
+- Editor (DAI): a mesh exported by the Editor can be imported straight back (was 'Mesh must be exported with at least one UV channel')
+- Editor: the mesh import window shows a short description of the setting you click
+- Editor: projects made with the 1.0.6.x Editor that have meshes or textures in them can be opened. They loaded wrong or not at all before
+- Editor: a project that can't be read stops with an error in the log and a blank project, it no longer loads forever
+- Editor (DAI): textures in mods exported from the Editor, or launched from it, were black with rainbow patches in game. Fixed
+
 v1.7.7.2 - 2026.12.01.1
 --------
 Small update. Frosty no longer stays running hidden after a desktop shortcut launch, which blocked Delete Cache and other tools. If a hidden copy from 1.7.7.1 is still running, this version asks to end it when it starts. No need to delete Caches or ModData after updating.

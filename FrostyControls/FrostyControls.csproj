@@ -117,6 +117,7 @@
     <Compile Include="FrostyDockableWindow.cs" />
     <Compile Include="FrostyEditableLabel.cs" />
     <Compile Include="FrostyEllipsedTextBox.cs" />
+    <Compile Include="FrostyIconTint.cs" />
     <Compile Include="FrostyImageButton.cs" />
     <Compile Include="FrostyMessageBox.cs" />
     <Compile Include="FrostySpinner.cs" />

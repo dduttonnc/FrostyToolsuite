@@ -260,6 +260,21 @@ namespace Frosty.ModSupport
                     writer.WriteLine($"{ProfilesLibrary.DisplayName}, pack '{modPackName}', {DateTime.Now}");
                     writer.WriteLine(string.Empty);
 
+                    // [DAI fix] which meshes Repair Stretched Shadows changed or had to leave
+                    if (m_shadowRepairLog.Count > 0)
+                    {
+                        writer.WriteLine("Repair Stretched Shadows:");
+                        foreach (IGrouping<string, KeyValuePair<string, string>> mod in m_shadowRepairLog.GroupBy(l => l.Key).OrderBy(g => g.Key))
+                        {
+                            writer.WriteLine($"  {mod.Key}:");
+                            foreach (string line in mod.Select(l => l.Value).OrderBy(l => l))
+                            {
+                                writer.WriteLine($"    - {line}");
+                            }
+                        }
+                        writer.WriteLine(string.Empty);
+                    }
+
                     if (m_addedSuperBundles.Count > 0)
                     {
                         writer.WriteLine("Added SuperBundles:");
@@ -549,6 +564,11 @@ namespace Frosty.ModSupport
         // [DAI fix] DAI uses the 1.0.6.4 "chunks" pseudo-bundle; the superbundle route marked replaced chunks as deltas
         private static bool IsDai => ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition);
 
+        private static bool DaiShadowRepairOn => Config.Get<bool>(Frosty.Core.Windows.DaiPatchVersionOptionsData.ShadowRepairKey, true, ConfigScope.Game);
+
+        // an option that changes what is written is part of the marker, so switching it rebuilds ModData once
+        private static string ModDataMarker => DataVersions.ModDataVersion.ToString() + ((IsDai && !DaiShadowRepairOn) ? " shadow repair off" : "");
+
         private void AddChunkSuperBundles(ChunkAssetEntry chunkEntry, HashSet<int> bundles, List<int> superBundles)
         {
             if (IsDai)
@@ -791,6 +811,7 @@ namespace Frosty.ModSupport
                             entry.Size = data.Length;
 
                             m_modifiedRes.TryAdd(entry.Name, entry);
+                            NoteMeshMod(entry);
                             AddArchiveRef(entry.Sha1, data); // [DAI fix] thread-safe
                             m_numArchiveEntries++;
                         }
@@ -1263,6 +1284,7 @@ namespace Frosty.ModSupport
                     entry.Sha1 = resourceData[resourceIndex].GetSha1();
 
                     m_modifiedRes.TryAdd(entry.Name, entry);
+                    NoteMeshMod(entry);
                     if (!m_archiveData.ContainsKey(entry.Sha1))
                         m_archiveData.TryAdd(entry.Sha1, new ArchiveInfo() { Data = buffer, RefCount = 1 });
                     else
@@ -1525,9 +1547,10 @@ namespace Frosty.ModSupport
 
             // [DAI fix] ModData from a Frosty version that applied this game's mods differently is rebuilt
             string dataVersionPath = Path.Combine(modDataPath, m_patchPath, "moddata_version.txt");
-            if (!needsModding && (!File.Exists(dataVersionPath) || File.ReadAllText(dataVersionPath).Trim() != DataVersions.ModDataVersion.ToString()))
+            if (!needsModding && (!File.Exists(dataVersionPath) || File.ReadAllText(dataVersionPath).Trim() != ModDataMarker))
             {
-                App.Logger.Log("ModData was created by an older version of Frosty, rebuilding");
+                bool sameVersion = File.Exists(dataVersionPath) && File.ReadAllText(dataVersionPath).Trim().Split(' ')[0] == DataVersions.ModDataVersion.ToString();
+                App.Logger.Log(sameVersion ? "An option that changes ModData was changed, rebuilding" : "ModData was created by an older version of Frosty, rebuilding");
                 needsModding = true;
             }
 
@@ -1646,6 +1669,7 @@ namespace Frosty.ModSupport
                 foreach (FrostyMod mod in modList)
                 {
                     Logger.Log($"Loading Mods ({mod.ModDetails?.Title ?? mod.Filename.Replace(".fbmod", "")})");
+                    m_loadingMod = mod.ModDetails?.Title ?? mod.Filename.Replace(".fbmod", "");
                     progress.Show($"{currentMod + 1} of {modList.Count}", new[] { mod.ModDetails?.Title ?? mod.Filename.Replace(".fbmod", "") });
                     if (mod.NewFormat)
                     {
@@ -1698,6 +1722,7 @@ namespace Frosty.ModSupport
                     }
                     ReportProgress(currentMod++, modList.Count);
                 }
+                m_loadingMod = null;
 
                 logStepTime("Loading mods");
                 DiagnosticLog.Log($"All mods together change {m_modifiedEbx.Count} ebx, {m_modifiedRes.Count} res and {m_modifiedChunks.Count} chunks in {m_modifiedBundles.Count} bundles; "
@@ -1741,6 +1766,9 @@ namespace Frosty.ModSupport
                 // [DAI fix] texture mods that overlap, or old .daimod conversions without their remove steps, left extra chunks in bundles
                 if (IsDai)
                     ReconcileTextureChunks();
+
+                if (IsDai && DaiShadowRepairOn)
+                    RepairDaiShadowSections();
 
 #if FROSTY_DEVELOPER
                 PrintLog(modPackName);
@@ -2568,7 +2596,7 @@ namespace Frosty.ModSupport
 
                 // create the frosty mod list file
                 File.WriteAllText(Path.Combine(modDataPath, m_patchPath, "mods.json"), JsonConvert.SerializeObject(GenerateModInfoList(modPaths, rootPath), Formatting.Indented));
-                File.WriteAllText(dataVersionPath, DataVersions.ModDataVersion.ToString());
+                File.WriteAllText(dataVersionPath, ModDataMarker);
                 ModDataChanging = false;
                 ModDataBuilt = true;
                 logStepTime("Writing manifest");
@@ -4522,6 +4550,112 @@ namespace Frosty.ModSupport
                     hashes.Add(HashBundle(m_am.GetBundleEntry(bid)));
             }
             return hashes;
+        }
+
+        // [DAI fix] the mod each mesh came from and one line per mesh, for the Repair Stretched Shadows list in the ModData Build Log
+        private string m_loadingMod;
+        private ConcurrentDictionary<string, string> m_meshMods = new ConcurrentDictionary<string, string>();
+        private List<KeyValuePair<string, string>> m_shadowRepairLog = new List<KeyValuePair<string, string>>();
+
+        private void NoteMeshMod(ResAssetEntry entry)
+        {
+            if (m_loadingMod != null && entry.ResType == (uint)ResourceType.MeshSet && IsDai)
+                m_meshMods[entry.Name] = m_loadingMod;
+        }
+
+        // [DAI fix] meshes imported with the Editor keep one shadow section for the whole outfit; split it when it has too many bones
+        private void RepairDaiShadowSections()
+        {
+            Dictionary<Sha1, List<KeyValuePair<byte[], byte[]>>> compressed = new Dictionary<Sha1, List<KeyValuePair<byte[], byte[]>>>();
+            HashSet<Guid> rewritten = new HashSet<Guid>();
+            HashSet<string> repairedMods = new HashSet<string>();
+            int repaired = 0, unrepaired = 0;
+            m_shadowRepairLog.Clear();
+
+            foreach (ResAssetEntry res in m_modifiedRes.Values.ToList())
+            {
+                if (res.ResType != (uint)ResourceType.MeshSet || res.ExtraData != null || res.ResMeta == null)
+                    continue;
+
+                try
+                {
+                    if (!m_archiveData.TryGetValue(res.Sha1, out ArchiveInfo resInfo))
+                        continue;
+
+                    DaiShadowRepair.Result result = DaiShadowRepair.Repair(DecompressArchiveData(resInfo.Data), res.ResMeta, id =>
+                    {
+                        // only whole chunks a mod supplies, and not one already rewritten for another mesh
+                        if (rewritten.Contains(id) || !m_modifiedChunks.TryGetValue(id, out ChunkAssetEntry chunk) || chunk.ExtraData != null || chunk.LogicalOffset != 0 || chunk.RangeStart != 0)
+                            return null;
+                        return m_archiveData.TryGetValue(chunk.Sha1, out ArchiveInfo chunkInfo) ? DecompressArchiveData(chunkInfo.Data) : null;
+                    }, out int unrepairedBones);
+
+                    if (!m_meshMods.TryGetValue(res.Name, out string modName))
+                        modName = "(unknown mod)";
+
+                    if (unrepairedBones > 0)
+                    {
+                        unrepaired++;
+                        m_shadowRepairLog.Add(new KeyValuePair<string, string>(modName, $"not repaired: {res.Name} ({unrepairedBones} bones in one shadow section, it may look stretched in game)"));
+                        DiagnosticLog.Log($"Shadow repair: {res.Name} from '{modName}' not repaired, {unrepairedBones} bones in one shadow section");
+                    }
+                    if (result == null)
+                        continue;
+
+                    foreach (KeyValuePair<Guid, byte[]> pair in result.Chunks)
+                    {
+                        ChunkAssetEntry chunk = m_modifiedChunks[pair.Key];
+                        rewritten.Add(pair.Key);
+
+                        // the LODs of an imported mesh usually share one set of data
+                        if (!compressed.TryGetValue(chunk.Sha1, out List<KeyValuePair<byte[], byte[]>> known))
+                            compressed.Add(chunk.Sha1, known = new List<KeyValuePair<byte[], byte[]>>());
+                        byte[] data = known.FirstOrDefault(k => k.Key.SequenceEqual(pair.Value)).Value;
+                        if (data == null)
+                        {
+                            data = Utils.CompressFile(pair.Value);
+                            known.Add(new KeyValuePair<byte[], byte[]>(pair.Value, data));
+                        }
+
+                        ReleaseArchiveRef(chunk.Sha1);
+                        chunk.Sha1 = Utils.GenerateSha1(data);
+                        chunk.Size = data.Length;
+                        AddArchiveRef(chunk.Sha1, data);
+                    }
+
+                    byte[] resData = Utils.CompressFile(result.Res);
+                    ReleaseArchiveRef(res.Sha1);
+                    res.Sha1 = Utils.GenerateSha1(resData);
+                    res.Size = resData.Length;
+                    res.OriginalSize = result.Res.Length;
+                    res.ResMeta = result.Meta;
+                    AddArchiveRef(res.Sha1, resData);
+
+                    repaired++;
+                    repairedMods.Add(modName);
+                    m_shadowRepairLog.Add(new KeyValuePair<string, string>(modName, $"repaired: {res.Name} ({result.BonesBefore} -> {result.BonesAfter} bones in one shadow section)"));
+                    DiagnosticLog.Log($"Shadow repair: {res.Name} from '{modName}', {result.Sections} shadow section(s) split, most bones in one section {result.BonesBefore} -> {result.BonesAfter}");
+                }
+                catch (Exception e)
+                {
+                    DiagnosticLog.Log($"Shadow repair skipped for {res.Name}: {e.Message}");
+                }
+            }
+
+            // one line here, the meshes are listed in the ModData Build Log
+            string where = Config.Get<bool>("PrintLog", false) ? "" : " (turn on ModData Build Log in Options to list them)";
+            if (repaired > 0 && unrepaired > 0)
+                App.Logger.Log("Repaired the shadows of {0} mesh(es) in {1} mod(s), {2} could not be repaired{3}", repaired, repairedMods.Count, unrepaired, where);
+            else if (repaired > 0)
+                App.Logger.Log("Repaired the shadows of {0} mesh(es) in {1} mod(s)", repaired, repairedMods.Count);
+            else if (unrepaired > 0)
+                App.Logger.Log("The shadows of {0} mesh(es) could not be repaired{1}", unrepaired, where);
+        }
+
+        private static byte[] DecompressArchiveData(byte[] data)
+        {
+            using (CasReader reader = new CasReader(new MemoryStream(data)))
+                return reader.Read();
         }
 
         // DAI texture header: chunk id at 28, name hash (the chunk meta's h32) at 108
