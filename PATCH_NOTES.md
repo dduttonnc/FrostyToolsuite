@@ -24,6 +24,7 @@ Improvements:
 - Editor: Diagnostic Logging and Automatic Log Cleanup work in the Editor too, with a Logs folder next to its exe
 - Editor: turn off the new 'Share Settings With Mod Manager' option (Options > Editor) to give the Editor its own settings again
 - Editor: on the Light and Frosty themes the small white icons are drawn dark so they can be seen
+- Editor (DAI): importing an outfit mesh splits its shadow over the mesh's shadow sections when it has too many bones for one, so it no longer casts long stretched shadows in game. The log warns when a section still has more than 63 bones
 
 v1.7.7.2 - 2026.12.01.1
 --------
