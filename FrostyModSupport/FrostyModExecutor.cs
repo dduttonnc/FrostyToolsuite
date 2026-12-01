@@ -549,6 +549,11 @@ namespace Frosty.ModSupport
         // [DAI fix] DAI uses the 1.0.6.4 "chunks" pseudo-bundle; the superbundle route marked replaced chunks as deltas
         private static bool IsDai => ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition);
 
+        private static bool DaiShadowRepairOn => Config.Get<bool>(Frosty.Core.Windows.DaiPatchVersionOptionsData.ShadowRepairKey, true, ConfigScope.Game);
+
+        // an option that changes what is written is part of the marker, so switching it rebuilds ModData once
+        private static string ModDataMarker => DataVersions.ModDataVersion.ToString() + ((IsDai && !DaiShadowRepairOn) ? " shadow repair off" : "");
+
         private void AddChunkSuperBundles(ChunkAssetEntry chunkEntry, HashSet<int> bundles, List<int> superBundles)
         {
             if (IsDai)
@@ -1525,9 +1530,10 @@ namespace Frosty.ModSupport
 
             // [DAI fix] ModData from a Frosty version that applied this game's mods differently is rebuilt
             string dataVersionPath = Path.Combine(modDataPath, m_patchPath, "moddata_version.txt");
-            if (!needsModding && (!File.Exists(dataVersionPath) || File.ReadAllText(dataVersionPath).Trim() != DataVersions.ModDataVersion.ToString()))
+            if (!needsModding && (!File.Exists(dataVersionPath) || File.ReadAllText(dataVersionPath).Trim() != ModDataMarker))
             {
-                App.Logger.Log("ModData was created by an older version of Frosty, rebuilding");
+                bool sameVersion = File.Exists(dataVersionPath) && File.ReadAllText(dataVersionPath).Trim().Split(' ')[0] == DataVersions.ModDataVersion.ToString();
+                App.Logger.Log(sameVersion ? "An option that changes ModData was changed, rebuilding" : "ModData was created by an older version of Frosty, rebuilding");
                 needsModding = true;
             }
 
@@ -1741,6 +1747,9 @@ namespace Frosty.ModSupport
                 // [DAI fix] texture mods that overlap, or old .daimod conversions without their remove steps, left extra chunks in bundles
                 if (IsDai)
                     ReconcileTextureChunks();
+
+                if (IsDai && DaiShadowRepairOn)
+                    RepairDaiShadowSections();
 
 #if FROSTY_DEVELOPER
                 PrintLog(modPackName);
@@ -2568,7 +2577,7 @@ namespace Frosty.ModSupport
 
                 // create the frosty mod list file
                 File.WriteAllText(Path.Combine(modDataPath, m_patchPath, "mods.json"), JsonConvert.SerializeObject(GenerateModInfoList(modPaths, rootPath), Formatting.Indented));
-                File.WriteAllText(dataVersionPath, DataVersions.ModDataVersion.ToString());
+                File.WriteAllText(dataVersionPath, ModDataMarker);
                 ModDataChanging = false;
                 ModDataBuilt = true;
                 logStepTime("Writing manifest");
@@ -4522,6 +4531,79 @@ namespace Frosty.ModSupport
                     hashes.Add(HashBundle(m_am.GetBundleEntry(bid)));
             }
             return hashes;
+        }
+
+        // [DAI fix] meshes imported with the Editor keep one shadow section for the whole outfit; split it when it has too many bones
+        private void RepairDaiShadowSections()
+        {
+            Dictionary<Sha1, List<KeyValuePair<byte[], byte[]>>> compressed = new Dictionary<Sha1, List<KeyValuePair<byte[], byte[]>>>();
+            int repaired = 0;
+
+            foreach (ResAssetEntry res in m_modifiedRes.Values.ToList())
+            {
+                if (res.ResType != (uint)ResourceType.MeshSet || res.ExtraData != null || res.ResMeta == null)
+                    continue;
+
+                try
+                {
+                    if (!m_archiveData.TryGetValue(res.Sha1, out ArchiveInfo resInfo))
+                        continue;
+
+                    DaiShadowRepair.Result result = DaiShadowRepair.Repair(DecompressArchiveData(resInfo.Data), res.ResMeta, id =>
+                    {
+                        // only whole chunks a mod supplies
+                        if (!m_modifiedChunks.TryGetValue(id, out ChunkAssetEntry chunk) || chunk.ExtraData != null || chunk.LogicalOffset != 0 || chunk.RangeStart != 0)
+                            return null;
+                        return m_archiveData.TryGetValue(chunk.Sha1, out ArchiveInfo chunkInfo) ? DecompressArchiveData(chunkInfo.Data) : null;
+                    });
+                    if (result == null)
+                        continue;
+
+                    foreach (KeyValuePair<Guid, byte[]> pair in result.Chunks)
+                    {
+                        ChunkAssetEntry chunk = m_modifiedChunks[pair.Key];
+
+                        // the LODs of an imported mesh usually share one set of data
+                        if (!compressed.TryGetValue(chunk.Sha1, out List<KeyValuePair<byte[], byte[]>> known))
+                            compressed.Add(chunk.Sha1, known = new List<KeyValuePair<byte[], byte[]>>());
+                        byte[] data = known.FirstOrDefault(k => k.Key.SequenceEqual(pair.Value)).Value;
+                        if (data == null)
+                        {
+                            data = Utils.CompressFile(pair.Value);
+                            known.Add(new KeyValuePair<byte[], byte[]>(pair.Value, data));
+                        }
+
+                        ReleaseArchiveRef(chunk.Sha1);
+                        chunk.Sha1 = Utils.GenerateSha1(data);
+                        chunk.Size = data.Length;
+                        AddArchiveRef(chunk.Sha1, data);
+                    }
+
+                    byte[] resData = Utils.CompressFile(result.Res);
+                    ReleaseArchiveRef(res.Sha1);
+                    res.Sha1 = Utils.GenerateSha1(resData);
+                    res.Size = resData.Length;
+                    res.OriginalSize = result.Res.Length;
+                    res.ResMeta = result.Meta;
+                    AddArchiveRef(res.Sha1, resData);
+
+                    repaired++;
+                    DiagnosticLog.Log($"Shadow repair: {res.Name}, {result.Sections} shadow section(s) split, most bones in one section {result.BonesBefore} -> {result.BonesAfter}");
+                }
+                catch (Exception e)
+                {
+                    DiagnosticLog.Log($"Shadow repair skipped for {res.Name}: {e.Message}");
+                }
+            }
+
+            if (repaired > 0)
+                App.Logger.Log("Repaired the shadows of {0} mesh(es)", repaired);
+        }
+
+        private static byte[] DecompressArchiveData(byte[] data)
+        {
+            using (CasReader reader = new CasReader(new MemoryStream(data)))
+                return reader.Read();
         }
 
         // DAI texture header: chunk id at 28, name hash (the chunk meta's h32) at 108
