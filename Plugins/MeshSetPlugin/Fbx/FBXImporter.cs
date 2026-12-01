@@ -226,7 +226,12 @@ namespace MeshSetPlugin
 
                         List<List<FbxNode>> depthGroups = new List<List<FbxNode>>();
 
-                        if (materialShaderMap.Count > 0 && !m_settings.SingleDepthSection)
+                        // [DAI fix] one depth section as in 1.0.6.x, split by bones when it has too many, since that stretches the shadow
+                        if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition) && !m_settings.SingleDepthSection)
+                        {
+                            depthGroups = SplitDepthGroupsByBones(new List<List<FbxNode>> { lodNodes[i] }, i);
+                        }
+                        else if (materialShaderMap.Count > 0 && !m_settings.SingleDepthSection)
                         {
                             Dictionary<Guid, List<FbxNode>> shaderGroups = new Dictionary<Guid, List<FbxNode>>();
                             
@@ -250,12 +255,6 @@ namespace MeshSetPlugin
                             }
                             
                             depthGroups.AddRange(shaderGroups.Values);
-
-                            // [DAI fix] a depth section with too many bones casts stretched shadows
-                            if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition))
-                            {
-                                depthGroups = SplitDepthGroupsByBones(depthGroups, i);
-                            }
                         }
                         else
                         {
