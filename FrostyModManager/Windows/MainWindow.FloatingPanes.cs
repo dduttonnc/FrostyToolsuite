@@ -3,6 +3,7 @@ using Frosty.Core;
 using System;
 using System.ComponentModel;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
@@ -22,8 +23,18 @@ namespace FrostyModManager
         private const string MoveTogetherKey = "FloatingPanesMoveTogether";
         private const int WM_SYSCOMMAND = 0x0112;
         private const int SC_MINIMIZE = 0xF020;
+        private const int SC_MAXIMIZE = 0xF030;
+        private const int WM_NCCALCSIZE = 0x0083;
+        private const int WM_NCHITTEST = 0x0084;
         private const int WM_SIZING = 0x0214;
         private const int WM_EXITSIZEMOVE = 0x0232;
+        private const int WVR_REDRAW = 0x0300;
+        private const int HTLEFT = 10;
+        private const int HTRIGHT = 11;
+        private const int GWL_STYLE = -16;
+        private const int WS_MAXIMIZEBOX = 0x10000;
+        private const uint SWP_REFRESHFRAME = 0x0037;
+        private const double BarGrip = 6;
         private const double PaneGap = 4;
         private const double TitleBarHeight = 32;
 
@@ -124,6 +135,7 @@ namespace FrostyModManager
             Top = bar.Top;
             Width = bar.Width;
             UpdateMaximizeButton();
+            UpdateBarFrame();
 
             DefaultPaneBounds(out Rect available, out Rect applied);
             PlacePane(availableWindow, LoadBounds(AvailableBoundsKey) ?? available);
@@ -162,6 +174,7 @@ namespace FrostyModManager
             Width = dockedBounds.Width;
             Height = dockedBounds.Height;
             UpdateMaximizeButton();
+            UpdateBarFrame();
         }
 
         private FrostyWindow CreatePane(string title, FrameworkElement panel, UIElement overlay)
@@ -339,15 +352,92 @@ namespace FrostyModManager
 
         private IntPtr BarWndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
         {
-            // a click on the taskbar button while a pane is minimized brings the pane back instead of minimizing the rest
-            if (msg == WM_SYSCOMMAND && ((int)(wParam.ToInt64() & 0xFFF0)) == SC_MINIMIZE && floating && !closingPanes)
-                handled = RestoreMinimizedPanes();
-            else if (msg == WM_SIZING)
-                sizingBar = true;
-            else if (msg == WM_EXITSIZEMOVE)
+            if (msg == WM_EXITSIZEMOVE)
                 sizingBar = false;
+            if (!floating || closingPanes)
+                return IntPtr.Zero;
+
+            if (msg == WM_SYSCOMMAND)
+            {
+                int command = (int)(wParam.ToInt64() & 0xFFF0);
+                // a click on the taskbar button while a pane is minimized brings the pane back instead of minimizing the rest
+                if (command == SC_MINIMIZE)
+                    handled = RestoreMinimizedPanes();
+                else if (command == SC_MAXIMIZE)
+                    handled = true;
+            }
+            else if (msg == WM_NCCALCSIZE)
+            {
+                // the bar fills its whole window, a strip of system frame showed at the right edge
+                handled = true;
+                return new IntPtr(wParam != IntPtr.Zero ? WVR_REDRAW : 0);
+            }
+            else if (msg == WM_NCHITTEST)
+            {
+                int side = BarSideAt(hwnd, lParam);
+                if (side != 0)
+                {
+                    handled = true;
+                    return new IntPtr(side);
+                }
+            }
+            else if (msg == WM_SIZING)
+            {
+                sizingBar = true;
+            }
             return IntPtr.Zero;
         }
+
+        // the left and right ends of the bar resize it, in every row
+        private int BarSideAt(IntPtr hwnd, IntPtr lParam)
+        {
+            if (WindowState != WindowState.Normal || !GetWindowRect(hwnd, out RECT rect))
+                return 0;
+            int x = unchecked((short)(lParam.ToInt64() & 0xFFFF));
+            int y = unchecked((short)((lParam.ToInt64() >> 16) & 0xFFFF));
+            if (y < rect.Top || y >= rect.Bottom)
+                return 0;
+            int grip = (int)Math.Round(BarGrip * ToDevice().M11);
+            if (x >= rect.Left && x < rect.Left + grip)
+                return HTLEFT;
+            if (x < rect.Right && x >= rect.Right - grip)
+                return HTRIGHT;
+            return 0;
+        }
+
+        // the bar has a fixed height, so it cannot be maximized or snapped to the top of the screen
+        private void UpdateBarFrame()
+        {
+            IntPtr hwnd = new WindowInteropHelper(this).Handle;
+            if (hwnd == IntPtr.Zero)
+                return;
+            int style = GetWindowLong(hwnd, GWL_STYLE);
+            int wanted = floating ? (style & ~WS_MAXIMIZEBOX) : (style | WS_MAXIMIZEBOX);
+            if (wanted != style)
+                SetWindowLong(hwnd, GWL_STYLE, wanted);
+            SetWindowPos(hwnd, IntPtr.Zero, 0, 0, 0, 0, SWP_REFRESHFRAME);
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct RECT
+        {
+            public int Left;
+            public int Top;
+            public int Right;
+            public int Bottom;
+        }
+
+        [DllImport("user32.dll")]
+        private static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
+
+        [DllImport("user32.dll")]
+        private static extern int GetWindowLong(IntPtr hWnd, int index);
+
+        [DllImport("user32.dll")]
+        private static extern int SetWindowLong(IntPtr hWnd, int index, int value);
+
+        [DllImport("user32.dll")]
+        private static extern bool SetWindowPos(IntPtr hWnd, IntPtr insertAfter, int x, int y, int cx, int cy, uint flags);
 
         // Move Panes Together option: the panes follow the top bar when it is dragged
         private void Bar_LocationChanged(object sender, EventArgs e)
@@ -377,10 +467,18 @@ namespace FrostyModManager
             if (!floating)
                 return;
 
-            // the bar has a fixed height
-            if (WindowState == WindowState.Maximized)
-                WindowState = WindowState.Normal;
             UpdateMaximizeButton();
+            if (WindowState == WindowState.Maximized)
+            {
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (floating && WindowState == WindowState.Maximized)
+                        WindowState = WindowState.Normal;
+                }));
+                return;
+            }
+            if (WindowState == WindowState.Normal)
+                Dispatcher.BeginInvoke(new Action(() => { if (floating && !closingPanes) UpdateBarFrame(); }));
 
             // restoring Frosty brings every pane back, minimized ones too
             if (WindowState == WindowState.Minimized)
