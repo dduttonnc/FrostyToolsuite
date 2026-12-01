@@ -31,6 +31,7 @@ Improvements:
 - Editor (DAI): a mesh exported by the Editor can be imported straight back (was 'Mesh must be exported with at least one UV channel')
 - Editor: the mesh import window shows a short description of the setting you click
 - Editor: projects made with the 1.0.6.x Editor that have meshes or textures in them can be opened. They loaded wrong or not at all before
+- Editor: a project that can't be read stops with an error in the log and a blank project, it no longer loads forever
 
 v1.7.7.2 - 2026.12.01.1
 --------

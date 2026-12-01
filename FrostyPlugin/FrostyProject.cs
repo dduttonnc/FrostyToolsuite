@@ -103,13 +103,32 @@ namespace Frosty.Core
             filename = inFilename;
 
             ulong magic = 0;
-            using (NativeReader reader = new NativeReader(new FileStream(inFilename, FileMode.Open, FileAccess.Read)))
+            using (NativeReader reader = new ProjectReader(new FileStream(inFilename, FileMode.Open, FileAccess.Read)))
             {
                 magic = reader.ReadULong();
                 if (magic == Magic)
                     return InternalLoad(reader);
             }
             return LegacyLoad(inFilename);
+        }
+
+        // [DAI fix] set when a project could not be read to the end
+        public string LoadError { get; private set; }
+
+        // [DAI fix] NativeReader hands back stale bytes past the end of the file, which made a bad project load forever
+        private class ProjectReader : NativeReader
+        {
+            public ProjectReader(Stream inStream)
+                : base(inStream)
+            {
+            }
+
+            protected override void FillBuffer(int numBytes)
+            {
+                if (stream.Position + numBytes > streamLength)
+                    throw new EndOfStreamException("the file ends too early");
+                base.FillBuffer(numBytes);
+            }
         }
 
         public bool saveFailed = false;
@@ -652,7 +671,8 @@ namespace Frosty.Core
                 App.AssetManager.Reset();
             }
 
-            FrostyTaskWindow.Show("Loading Project", "", (task) =>
+            bool assetsLoaded = false;
+            FrostyTaskCallback load = (task) =>
             {
                 task.Update(filename);
 
@@ -1090,6 +1110,7 @@ namespace Frosty.Core
                 }
 
                 // custom actions
+                assetsLoaded = true;
                 numItems = reader.ReadInt();
                 for (int i = 0; i < numItems; i++)
                 {
@@ -1108,7 +1129,28 @@ namespace Frosty.Core
                     if (version < 12)
                         break;
                 }
+            };
+
+            FrostyTaskWindow.Show("Loading Project", "", (task) =>
+            {
+                try
+                {
+                    load(task);
+                }
+                catch (Exception e)
+                {
+                    // a custom action list that ends early keeps the assets, as before
+                    if (!(assetsLoaded && e is EndOfStreamException))
+                        LoadError = e.Message;
+                }
             });
+
+            if (LoadError != null)
+            {
+                // [DAI fix] drop what was read so far
+                App.AssetManager.Reset();
+                return false;
+            }
 
             return true;
         }
