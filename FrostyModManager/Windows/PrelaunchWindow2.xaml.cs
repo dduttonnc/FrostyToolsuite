@@ -92,6 +92,7 @@ namespace FrostyModManager.Windows
             GameInfoStackPanel.Visibility = (configuration != null) ? Visibility.Visible : Visibility.Collapsed;
             SelectGameTextBlock.Visibility = (configuration != null) ? Visibility.Collapsed : Visibility.Visible;
             FillPatchComboBox(SimplePatchComboBox, configuration);
+            FillShadowPanel(SimpleShadowPanel, configuration);
         }
 
         // [DAI fix] the window is resizable and keeps its size between sessions (one size per view), like the Options window
@@ -260,7 +261,7 @@ namespace FrostyModManager.Windows
 
         #endregion
 
-        #region -- [DAI fix] DAI save patch dropdown --
+        #region -- [DAI fix] DAI save patch and shadow repair dropdowns --
 
         private const string DaiProfile = "DragonAgeInquisition";
         private ComboBox rowPatchComboBox;
@@ -344,6 +345,41 @@ namespace FrostyModManager.Windows
             }
 
             Config.Add(DaiPatchVersion.VersionKey, picked, ConfigScope.Game, DaiProfile);
+            Config.Save();
+        }
+
+        private bool fillingShadow;
+
+        private void ShadowPanel_Loaded(object sender, RoutedEventArgs e)
+        {
+            StackPanel panel = (StackPanel)sender;
+            FillShadowPanel(panel, panel.DataContext as FrostyConfiguration);
+        }
+
+        // Yes / No for the same setting as the Repair Stretched Shadows checkbox in Options
+        private void FillShadowPanel(StackPanel panel, FrostyConfiguration configuration)
+        {
+            if (configuration?.ProfileName != DaiProfile)
+            {
+                panel.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            fillingShadow = true;
+            panel.Children.OfType<ComboBox>().First().SelectedIndex = Config.Get<bool>(DaiPatchVersionOptionsData.ShadowRepairKey, true, ConfigScope.Game, DaiProfile) ? 0 : 1;
+            panel.Visibility = Visibility.Visible;
+            fillingShadow = false;
+        }
+
+        private void ShadowComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            e.Handled = true;
+
+            ComboBox combo = (ComboBox)sender;
+            if (fillingShadow || combo.SelectedIndex < 0)
+                return;
+
+            Config.Add(DaiPatchVersionOptionsData.ShadowRepairKey, combo.SelectedIndex == 0, ConfigScope.Game, DaiProfile);
             Config.Save();
         }
 
