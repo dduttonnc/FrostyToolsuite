@@ -4537,6 +4537,7 @@ namespace Frosty.ModSupport
         private void RepairDaiShadowSections()
         {
             Dictionary<Sha1, List<KeyValuePair<byte[], byte[]>>> compressed = new Dictionary<Sha1, List<KeyValuePair<byte[], byte[]>>>();
+            HashSet<Guid> rewritten = new HashSet<Guid>();
             int repaired = 0;
 
             foreach (ResAssetEntry res in m_modifiedRes.Values.ToList())
@@ -4551,17 +4552,21 @@ namespace Frosty.ModSupport
 
                     DaiShadowRepair.Result result = DaiShadowRepair.Repair(DecompressArchiveData(resInfo.Data), res.ResMeta, id =>
                     {
-                        // only whole chunks a mod supplies
-                        if (!m_modifiedChunks.TryGetValue(id, out ChunkAssetEntry chunk) || chunk.ExtraData != null || chunk.LogicalOffset != 0 || chunk.RangeStart != 0)
+                        // only whole chunks a mod supplies, and not one already rewritten for another mesh
+                        if (rewritten.Contains(id) || !m_modifiedChunks.TryGetValue(id, out ChunkAssetEntry chunk) || chunk.ExtraData != null || chunk.LogicalOffset != 0 || chunk.RangeStart != 0)
                             return null;
                         return m_archiveData.TryGetValue(chunk.Sha1, out ArchiveInfo chunkInfo) ? DecompressArchiveData(chunkInfo.Data) : null;
-                    });
+                    }, out int unrepairedBones);
+
+                    if (unrepairedBones > 0)
+                        App.Logger.LogWarning("Could not repair the shadow of {0} ({1} bones in one shadow section), it may look stretched in game", res.Name, unrepairedBones);
                     if (result == null)
                         continue;
 
                     foreach (KeyValuePair<Guid, byte[]> pair in result.Chunks)
                     {
                         ChunkAssetEntry chunk = m_modifiedChunks[pair.Key];
+                        rewritten.Add(pair.Key);
 
                         // the LODs of an imported mesh usually share one set of data
                         if (!compressed.TryGetValue(chunk.Sha1, out List<KeyValuePair<byte[], byte[]>> known))

@@ -17,7 +17,7 @@ Not released yet
 DAI: ModData is rebuilt once on the next launch, nothing to delete.
 
 Improvements:
-- DAI: outfit mods made with Frosty Editor that cast long, stretched shadows from flaps and other loose parts are repaired while applying mods. The mod files aren't changed. Turn off the new 'Repair Stretched Shadows' option (Options > Dragon Age Inquisition, or 'Repair shadows' on the Load Profile window) to apply them as they are
+- DAI: outfit mods made with Frosty Editor that cast long, stretched shadows from flaps and other loose parts are repaired while applying mods. The mod files aren't changed, and the log names any mesh it couldn't repair. Turn off the new 'Repair Stretched Shadows' option (Options > Dragon Age Inquisition, or 'Repair shadows' on the Load Profile window) to apply them as they are
 
 v1.7.7.2 - 2026.12.01.1
 --------

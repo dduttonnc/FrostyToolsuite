@@ -47,8 +47,10 @@ namespace Frosty.ModSupport
         }
 
         // null when the mesh needs no repair or can't be repaired safely; getChunk gives a chunk's whole uncompressed data or null
-        public static Result Repair(byte[] res, byte[] meta, Func<Guid, byte[]> getChunk)
+        // unrepairedBones: most bones in a shadow section that is over the limit and was left as it is
+        public static Result Repair(byte[] res, byte[] meta, Func<Guid, byte[]> getChunk, out int unrepairedBones)
         {
+            unrepairedBones = 0;
             if (res == null || meta == null || meta.Length < 12)
                 return null;
 
@@ -113,23 +115,35 @@ namespace Frosty.ModSupport
                         && s.Stride == section.Stride && s.PrimitiveType == section.PrimitiveType && s.BonesPerVertex == section.BonesPerVertex
                         && SameBytes(res, s.Offset + 48, section.Offset + 48, 76));
                     if (spare.Count == 0 || chunkId == Guid.Empty || (indexFormat != 0 && indexFormat != 1))
+                    {
+                        unrepairedBones = Math.Max(unrepairedBones, section.BoneCount);
                         continue;
+                    }
 
                     if (chunk == null)
                     {
-                        // one chunk used by two meshes is left alone the second time
+                        // two LODs on one chunk can't both be rewritten, so the mesh is left alone
                         if (result.Chunks.ContainsKey(chunkId))
-                            break;
+                        {
+                            unrepairedBones = Math.Max(unrepairedBones, section.BoneCount);
+                            return null;
+                        }
 
                         byte[] original = getChunk(chunkId);
                         if (original == null || original.Length < (long)vertexBufferSize + indexBufferSize)
+                        {
+                            unrepairedBones = Math.Max(unrepairedBones, section.BoneCount);
                             break;
+                        }
                         chunk = (byte[])original.Clone();
                     }
 
                     List<Bin> bins = Split(res, section, chunk, vertexBufferSize, indexBufferSize, indexFormat == 0 ? 2 : 4, spare.Count + 1);
                     if (bins == null)
+                    {
+                        unrepairedBones = Math.Max(unrepairedBones, section.BoneCount);
                         continue;
+                    }
 
                     // the biggest part stays in the section it was in
                     Bin biggest = bins[0];
