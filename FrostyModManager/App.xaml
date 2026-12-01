@@ -19,6 +19,8 @@
             <!-- [DAI fix] replaced at startup from the Wrap Log Text option -->
             <TextWrapping x:Key="LogTextWrapping">Wrap</TextWrapping>
             <ScrollBarVisibility x:Key="LogScrollBar">Disabled</ScrollBarVisibility>
+            <!-- [DAI fix] replaced at startup from the Column Dividers option -->
+            <sys:Double x:Key="ColumnDividerOpacity">1</sys:Double>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

@@ -23,7 +23,7 @@ namespace Frosty.Core
             "UseSteamProtocol", "DisableShaderCacheSymLink", "DisableLaunchProcessCheck", "TerminateStuckGame",
             "MaxCasFileSize", "UseAltSymLink",
             "PrintLog", "DiagnosticLogging", "AutoLogCleanup", "LogCleanupDays",
-            "Theme", "ProgressView",
+            "Theme", "ColumnDividers", "ProgressView",
             "WorkerThreads", "WorkerPriority",
             "UpdateCheck",
         };
