@@ -218,20 +218,20 @@ namespace MeshSetPlugin
                 
                 for (int i = 0; i < m_meshSet.Lods.Count; i++)
                 {
-                    List<FbxNode> depthNodes = new List<FbxNode>();
+                    List<FbxNode[]> depthNodes = new List<FbxNode[]>();
                     
-                    if (hasDepth)
+                    // [DAI fix] ProcessLod builds the depth sections from the nodes themselves, as 1.0.6.x did
+                    if (hasDepth && ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition))
+                    {
+                        depthNodes = null;
+                    }
+                    else if (hasDepth)
                     {
                         task.Update($"Creating depth section for LOD {i}", progress += 10);
 
                         List<List<FbxNode>> depthGroups = new List<List<FbxNode>>();
 
-                        // [DAI fix] one depth section as in 1.0.6.x, split by bones when it has too many, since that stretches the shadow
-                        if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition) && !m_settings.SingleDepthSection)
-                        {
-                            depthGroups = SplitDepthGroupsByBones(new List<List<FbxNode>> { lodNodes[i] }, i);
-                        }
-                        else if (materialShaderMap.Count > 0 && !m_settings.SingleDepthSection)
+                        if (materialShaderMap.Count > 0 && !m_settings.SingleDepthSection)
                         {
                             Dictionary<Guid, List<FbxNode>> shaderGroups = new Dictionary<Guid, List<FbxNode>>();
                             
@@ -263,7 +263,7 @@ namespace MeshSetPlugin
 
                         foreach (var group in depthGroups)
                         {
-                            depthNodes.Add(converter.MergeMeshes(group, scene));
+                            depthNodes.Add(new FbxNode[] { converter.MergeMeshes(group, scene) });
                         }
                     }
                     
@@ -402,7 +402,7 @@ namespace MeshSetPlugin
             return result.Count <= slots ? result : groups;
         }
 
-        private void ProcessLod(List<FbxNode> nodes, int lodIndex, List<FbxNode> depthNodes)
+        private void ProcessLod(List<FbxNode> nodes, int lodIndex, List<FbxNode[]> depthNodes)
         {
             MeshSetLod meshLod = m_meshSet.Lods[lodIndex];
             List<FbxNode> sectionNodes = new List<FbxNode>();
@@ -518,6 +518,17 @@ namespace MeshSetPlugin
                 allNodes.Add(node);
             }
 
+            // [DAI fix] merging the nodes first loses the UVs of a mesh the Editor exported, and one section with too many bones stretches the shadow
+            if (depthNodes == null)
+            {
+                List<List<FbxNode>> depthGroups = new List<List<FbxNode>> { allNodes };
+                if (!m_settings.SingleDepthSection)
+                {
+                    depthGroups = SplitDepthGroupsByBones(depthGroups, lodIndex);
+                }
+                depthNodes = depthGroups.Select(g => g.ToArray()).ToList();
+            }
+
             // depth sections
             for (int i = 0; i < depthSections.Count; i++)
             {
@@ -528,7 +539,7 @@ namespace MeshSetPlugin
                     MemoryStream vertices = new MemoryStream();
                     List<uint> indices = new List<uint>();
 
-                    ProcessSection(new FbxNode[] { depthNodes[i] }, meshLod, sectionIndex, vertices, indices, vertexBufferSize, ref totalIndices);
+                    ProcessSection(depthNodes[i], meshLod, sectionIndex, vertices, indices, vertexBufferSize, ref totalIndices);
 
                     sectionsVertices.Add(vertices.ToArray());
                     sectionsIndices.Add(indices);

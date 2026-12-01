@@ -21,7 +21,7 @@ Data numbers: DAI ModData 4 -> 5.
 - Editor and plugin XAML use `DynamicResource` for the theme colors, and the old fixed greys use theme keys, so a theme switch shows at once (`FrostyEditor/Windows/*.xaml`, `Plugins/*/Themes/Generic.xaml`, `Plugins/*/Windows/*.xaml`)
 - New `FrostyIconTint`: on themes with a dark `IconBrush`, small white icons in `Image` elements are redrawn in that color (`FrostyControls/FrostyIconTint.cs` (new), `FrostyControls/FrostyThemeManager.cs`, `FrostyControls/FrostyControls.csproj`)
 - Plain text in the Lua editor and Type Explorer uses `FontColor` (`Plugins/LuaPlugin/CodeEditor/LuaFormatter.cs`, `Plugins/LuaPlugin/CodeEditor/CodeEditor.cs`, `Plugins/TypeExplorerPlugin/FrostyTypeExplorer.cs`)
-- DAI mesh import: the depth mesh is one group as in 1.0.6.x (not grouped by shader) and is split over the lod's unnamed depth sections when it has more than 63 bones (`SplitDepthGroupsByBones`), and `ProcessSection` logs a warning for a section over 63 bones (`Plugins/MeshSetPlugin/Fbx/FBXImporter.cs`)
+- DAI mesh import: the depth sections are built from the section nodes themselves as in 1.0.6.x (no `MergeMeshes`, which lost the UVs of an FBX the Editor exported and stopped the import), and are split over the lod's unnamed depth sections when they have more than 63 bones (`SplitDepthGroupsByBones`), and `ProcessSection` logs a warning for a section over 63 bones (`Plugins/MeshSetPlugin/Fbx/FBXImporter.cs`)
 
 ## 1.7.7.2
 
