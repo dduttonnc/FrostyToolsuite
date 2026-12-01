@@ -140,6 +140,7 @@ namespace FrostyModManager
             DiagnosticLog.StartLogFile(DiagnosticLog.LogsFolder, (Logger as FrostyLogger)?.LogText);
             Frosty.Core.Windows.ModManagerOptionsData.ApplyDiagnosticSetting();
             Frosty.Core.Windows.ModManagerOptionsData.ApplyTheme();
+            Frosty.Core.Windows.ModManagerOptionsData.ApplyColumnDividers();
             Frosty.Core.Windows.ModManagerOptionsData.ApplyModTooltips();
             Frosty.Core.Windows.ModManagerOptionsData.ApplyToolbarTools();
             Frosty.Core.Windows.ModManagerOptionsData.ApplyShortcutButton();

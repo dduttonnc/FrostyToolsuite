@@ -133,6 +133,19 @@ namespace Frosty.Core.Windows
 
         public static void ApplyTheme() => FrostyThemeManager.Apply(Config.Get<string>("Theme", FrostyThemeManager.DefaultTheme));
 
+        // [DAI fix] off gives the old faint lines between list columns
+        [Category("Interface")]
+        [DisplayName("Column Dividers")]
+        [Description("Shows a clear line between the columns in list headers, such as Title, Version and Applied in Available Mods, so they are easy to find and drag to resize a column. When off, the lines are faint like earlier versions.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool ColumnDividers { get; set; } = true;
+
+        public static void ApplyColumnDividers()
+        {
+            if (Application.Current != null)
+                Application.Current.Resources["ColumnDividerOpacity"] = Config.Get<bool>("ColumnDividers", true) ? 1.0 : 0.0;
+        }
+
         // [DAI fix] for troubleshooting someone else's PC; off by default so normal logs stay the same
         [Category("Logging")]
         [DisplayName("Diagnostic Logging")]
@@ -222,6 +235,7 @@ namespace Frosty.Core.Windows
             ApplyPerformanceSettings();
             ApplyDiagnosticSetting();
             ApplyTheme();
+            ApplyColumnDividers();
         }
 
         public override void Load()
@@ -245,6 +259,7 @@ namespace Frosty.Core.Windows
             TerminateStuckGame = Config.Get<bool>("TerminateStuckGame", true);
             DiagnosticLogging = Config.Get<bool>("DiagnosticLogging", false);
             AutoLogCleanup = Config.Get<bool>("AutoLogCleanup", true);
+            ColumnDividers = Config.Get<bool>("ColumnDividers", true);
 
             List<string> threadValues = new List<string>();
             List<string> threadNames = new List<string>();
@@ -295,6 +310,7 @@ namespace Frosty.Core.Windows
             Config.Add("WorkerPriority", WorkerPriority.SelectedValue);
             Config.Add("ProgressView", ProgressView.SelectedValue);
             Config.Add("Theme", Theme.SelectedValue);
+            Config.Add("ColumnDividers", ColumnDividers);
             Config.Add("DiagnosticLogging", DiagnosticLogging);
             Config.Add("AutoLogCleanup", AutoLogCleanup);
             Config.Add("LogCleanupDays", LogCleanupDays.SelectedValue);
@@ -303,6 +319,7 @@ namespace Frosty.Core.Windows
             ApplyLogCleanup();
             ApplyDiagnosticSetting();
             ApplyTheme();
+            ApplyColumnDividers();
         }
     }
     
@@ -321,7 +338,7 @@ namespace Frosty.Core.Windows
             new[] { "Launch", nameof(UseSteamProtocol), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(CommandLineArgs) },
             new[] { "Mods & ModData", nameof(MaxCasFileSize), nameof(UseAltSymLink) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
-            new[] { "Interface", nameof(Theme), nameof(ProgressView) },
+            new[] { "Interface", nameof(Theme), nameof(ColumnDividers), nameof(ProgressView) },
             new[] { "Performance", nameof(WorkerPriority), nameof(WorkerThreads) },
             new[] { "Updates", nameof(UpdateCheck) },
         };
@@ -599,7 +616,7 @@ namespace Frosty.Core.Windows
             new[] { "Launch", nameof(UseSteamProtocol), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(PostLaunchBehavior), nameof(CommandLineArgs) },
             new[] { "Mods & ModData", nameof(UseCustomModsDirectory), nameof(CustomModsDirectory), nameof(MaxCasFileSize), nameof(UseAltSymLink) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
-            new[] { "Interface", nameof(Theme), nameof(ModTooltips), nameof(ToolbarTools), nameof(ShortcutButton), nameof(LogWrap), nameof(RememberChoice), nameof(SingleInstance), nameof(ProfileView), nameof(ProgressView) },
+            new[] { "Interface", nameof(Theme), nameof(ColumnDividers), nameof(ModTooltips), nameof(ToolbarTools), nameof(ShortcutButton), nameof(LogWrap), nameof(RememberChoice), nameof(SingleInstance), nameof(ProfileView), nameof(ProgressView) },
             new[] { "Performance", nameof(WorkerPriority), nameof(WorkerThreads) },
             new[] { "Updates", nameof(UpdateCheck) },
         };
