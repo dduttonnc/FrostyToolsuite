@@ -1910,8 +1910,14 @@ namespace FrostySdk.Managers
             WriteToLog("Loading data (" + m_fileSystem.CacheName + ".cache)");
             bool isPatched = false;
 
-            using (NativeReader reader = new NativeReader(new FileStream(m_fileSystem.CacheName + ".cache", FileMode.Open, FileAccess.Read)))
+            // [DAV fix] Veilguard's cache is several times the size of any other game's and is read in blocks
+            CacheReadStream blocks = ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard) ? new CacheReadStream(m_fileSystem.CacheName + ".cache") : null;
+
+            using (NativeReader reader = new NativeReader(blocks ?? (Stream)new FileStream(m_fileSystem.CacheName + ".cache", FileMode.Open, FileAccess.Read)))
             {
+                string ReadString() => (blocks != null) ? blocks.ReadNullTerminatedString() : reader.ReadNullTerminatedString();
+                string ReadCasPath() => (blocks != null) ? blocks.ReadSharedString() : reader.ReadNullTerminatedString();
+
                 ulong magic = reader.ReadULong();
                 if (magic != CacheMagic)
                     return false;
@@ -1946,7 +1952,7 @@ namespace FrostySdk.Managers
                 {
                     for (int i = 0; i < count; i++)
                     {
-                        SuperBundleEntry sbentry = new SuperBundleEntry { Name = reader.ReadNullTerminatedString() };
+                        SuperBundleEntry sbentry = new SuperBundleEntry { Name = ReadString() };
                         if (!isPatched)
                         {
                             m_superBundles.Add(sbentry);
@@ -1963,7 +1969,7 @@ namespace FrostySdk.Managers
                 {
                     BundleEntry bentry = new BundleEntry
                     {
-                        Name = reader.ReadNullTerminatedString(),
+                        Name = ReadString(),
                         SuperBundleId = reader.ReadInt()
                     };
 
@@ -1981,7 +1987,7 @@ namespace FrostySdk.Managers
                 {
                     EbxAssetEntry entry = new EbxAssetEntry
                     {
-                        Name = reader.ReadNullTerminatedString(),
+                        Name = ReadString(),
                         Sha1 = reader.ReadSha1()
                     };
                     entry.BaseSha1 = m_resourceManager.GetBaseSha1(entry.Sha1);
@@ -1990,7 +1996,7 @@ namespace FrostySdk.Managers
                     entry.Location = (AssetDataLocation)reader.ReadInt();
                     entry.IsInline = reader.ReadBoolean();
 
-                    entry.Type = reader.ReadNullTerminatedString();
+                    entry.Type = ReadString();
                     Guid ebxGuid = reader.ReadGuid();
 
                     bool hasExtraData = reader.ReadBoolean();
@@ -2003,11 +2009,13 @@ namespace FrostySdk.Managers
                             DataOffset = reader.ReadLong(),
                             SuperBundleId = reader.ReadInt(),
                             IsPatch = reader.ReadBoolean(),
-                            CasPath = reader.ReadNullTerminatedString()
+                            CasPath = ReadCasPath()
                         };
                     }
 
                     int subCount = reader.ReadInt();
+                    if (blocks != null && subCount > 0)
+                        entry.Bundles.Capacity = subCount;
                     for (int j = 0; j < subCount; j++)
                         entry.Bundles.Add(reader.ReadInt());
 
@@ -2039,7 +2047,7 @@ namespace FrostySdk.Managers
                 {
                     ResAssetEntry entry = new ResAssetEntry
                     {
-                        Name = reader.ReadNullTerminatedString(),
+                        Name = ReadString(),
                         Sha1 = reader.ReadSha1(),
                         //BaseSha1 = rm.GetBaseSha1(entry.Sha1);
                         Size = reader.ReadLong(),
@@ -2063,11 +2071,13 @@ namespace FrostySdk.Managers
                             DataOffset = reader.ReadLong(),
                             SuperBundleId = reader.ReadInt(),
                             IsPatch = reader.ReadBoolean(),
-                            CasPath = reader.ReadNullTerminatedString()
+                            CasPath = ReadCasPath()
                         };
                     }
 
                     int subCount = reader.ReadInt();
+                    if (blocks != null && subCount > 0)
+                        entry.Bundles.Capacity = subCount;
                     for (int j = 0; j < subCount; j++)
                         entry.Bundles.Add(reader.ReadInt());
 
@@ -2130,11 +2140,13 @@ namespace FrostySdk.Managers
                             DataOffset = reader.ReadLong(),
                             SuperBundleId = reader.ReadInt(),
                             IsPatch = reader.ReadBoolean(),
-                            CasPath = reader.ReadNullTerminatedString()
+                            CasPath = ReadCasPath()
                         };
                     }
 
                     int subCount = reader.ReadInt();
+                    if (blocks != null && subCount > 0)
+                        entry.Bundles.Capacity = subCount;
                     for (int j = 0; j < subCount; j++)
                         entry.Bundles.Add(reader.ReadInt());
 
@@ -2152,8 +2164,33 @@ namespace FrostySdk.Managers
             if (!Directory.Exists(fi.DirectoryName))
                 Directory.CreateDirectory(fi.DirectoryName);
 
-            using (NativeWriter writer = new NativeWriter(new FileStream(fi.FullName, FileMode.Create)))
+            // [DAV fix] Veilguard's cache is written in blocks, a string at a time instead of a letter at a time
+            byte[] text = ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard) ? new byte[1024] : null;
+
+            using (NativeWriter writer = new NativeWriter((text != null) ? new FileStream(fi.FullName, FileMode.Create, FileAccess.ReadWrite, FileShare.Read, 1 << 20) : new FileStream(fi.FullName, FileMode.Create)))
             {
+                void WriteString(string str)
+                {
+                    if (text != null && str.Length < text.Length)
+                    {
+                        int length = 0;
+                        while (length < str.Length && str[length] < 0x80)
+                        {
+                            text[length] = (byte)str[length];
+                            length++;
+                        }
+
+                        if (length == str.Length)
+                        {
+                            text[length] = 0;
+                            writer.Write(text, 0, length + 1);
+                            return;
+                        }
+                    }
+
+                    writer.WriteNullTerminatedString(str);
+                }
+
                 writer.Write(CacheMagic);
                 writer.Write(CacheVersion + DataVersions.CacheRevision);
                 writer.Write(Fnv1.HashString(ProfilesLibrary.ProfileName));
@@ -2167,27 +2204,27 @@ namespace FrostySdk.Managers
                 {
                     writer.Write(m_superBundles.Count);
                     foreach (SuperBundleEntry sbentry in m_superBundles)
-                        writer.WriteNullTerminatedString(sbentry.Name);
+                        WriteString(sbentry.Name);
                 }
 
                 writer.Write(m_bundles.Count);
                 foreach (BundleEntry bentry in m_bundles)
                 {
-                    writer.WriteNullTerminatedString(bentry.Name);
+                    WriteString(bentry.Name);
                     writer.Write(bentry.SuperBundleId);
                 }
 
                 writer.Write(m_ebxList.Values.Count);
                 foreach (EbxAssetEntry entry in m_ebxList.Values)
                 {
-                    writer.WriteNullTerminatedString(entry.Name);
+                    WriteString(entry.Name);
                     writer.Write(entry.Sha1);
                     writer.Write(entry.Size);
                     writer.Write(entry.OriginalSize);
                     writer.Write((int)entry.Location);
                     writer.Write(entry.IsInline);
 
-                    writer.WriteNullTerminatedString(entry.Type ?? "");
+                    WriteString(entry.Type ?? "");
                     writer.Write(entry.Guid);
 
                     writer.Write(entry.ExtraData != null);
@@ -2198,7 +2235,7 @@ namespace FrostySdk.Managers
                         writer.Write(entry.ExtraData.DataOffset);
                         writer.Write(entry.ExtraData.SuperBundleId);
                         writer.Write(entry.ExtraData.IsPatch);
-                        writer.WriteNullTerminatedString(entry.ExtraData.CasPath);
+                        WriteString(entry.ExtraData.CasPath);
                     }
 
                     writer.Write(entry.Bundles.Count);
@@ -2213,7 +2250,7 @@ namespace FrostySdk.Managers
                 writer.Write(m_resList.Values.Count);
                 foreach (ResAssetEntry entry in m_resList.Values)
                 {
-                    writer.WriteNullTerminatedString(entry.Name);
+                    WriteString(entry.Name);
                     writer.Write(entry.Sha1);
                     writer.Write(entry.Size);
                     writer.Write(entry.OriginalSize);
@@ -2233,7 +2270,7 @@ namespace FrostySdk.Managers
                         writer.Write(entry.ExtraData.DataOffset);
                         writer.Write(entry.ExtraData.SuperBundleId);
                         writer.Write(entry.ExtraData.IsPatch);
-                        writer.WriteNullTerminatedString(entry.ExtraData.CasPath);
+                        WriteString(entry.ExtraData.CasPath);
                     }
 
                     writer.Write(entry.Bundles.Count);
@@ -2271,7 +2308,7 @@ namespace FrostySdk.Managers
                         writer.Write(entry.ExtraData.DataOffset);
                         writer.Write(entry.ExtraData.SuperBundleId);
                         writer.Write(entry.ExtraData.IsPatch);
-                        writer.WriteNullTerminatedString(entry.ExtraData.CasPath);
+                        WriteString(entry.ExtraData.CasPath);
                     }
 
                     writer.Write(entry.Bundles.Count);
