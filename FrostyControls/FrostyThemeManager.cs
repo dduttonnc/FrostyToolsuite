@@ -39,6 +39,7 @@ namespace Frosty.Controls
 
             appliedTheme = theme;
             CurrentTheme = themeName;
+            FrostyIconTint.Refresh();
             ThemeChanged?.Invoke(null, EventArgs.Empty);
         }
     }

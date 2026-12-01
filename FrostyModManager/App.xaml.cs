@@ -145,6 +145,14 @@ namespace FrostyModManager
             Frosty.Core.Windows.ModManagerOptionsData.ApplyShortcutButton();
             Frosty.Core.Windows.ModManagerOptionsData.ApplyLogWrap();
 
+            // [DAI fix] Single Instance option; a desktop shortcut still launches while Frosty is open
+            bool shortcut = e.Args.Length > 2 && e.Args[0] == DesktopShortcut.Argument;
+            if (!shortcut && !SingleInstance.Check())
+            {
+                Current.Shutdown();
+                return;
+            }
+
             StringBuilder sb = new StringBuilder();
             if (e.Args.Length > 0)
             {

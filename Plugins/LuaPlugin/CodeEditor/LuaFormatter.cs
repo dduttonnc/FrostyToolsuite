@@ -40,7 +40,8 @@ namespace LuaPlugin.CodeEditor
 
         public override CodeSpanStyle FormatSpan(string text, int startchar, int length)
         {
-            Brush b = Brushes.White;
+            // [DAI fix] plain text follows the theme, so it can be read on the light ones
+            Brush b = (System.Windows.Application.Current?.TryFindResource("FontColor") as Brush) ?? Brushes.White;
             bool italics = false;
             bool bold = false;
             if (keywords.Contains(text))

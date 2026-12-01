@@ -189,6 +189,7 @@
     <Compile Include="Mod\RuntimeResources.cs" />
     <Compile Include="Mod\RuntimeResResource.cs" />
     <Compile Include="Sdk\FBTypes\Bf2042.cs" />
+    <Compile Include="SharedConfig.cs" />
     <Compile Include="TypeExtensions.cs" />
     <Compile Include="Utils\HalfUtils.cs" />
     <Compile Include="Utils\UpdateCheckerUtils.cs" />
@@ -230,6 +231,7 @@
     <Compile Include="Config.cs" />
     <Compile Include="DaiPatchVersion.cs" />
     <Compile Include="DeadSpaceOtherFrosty.cs" />
+    <Compile Include="InstanceMarks.cs" />
     <Compile Include="DiagnosticReport.cs" />
     <Compile Include="MirrorsEdgeOfflineFix.cs" />
     <Compile Include="Controls\Editors\FrostyArrayEditor.cs" />

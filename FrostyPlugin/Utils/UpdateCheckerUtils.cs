@@ -25,7 +25,9 @@ namespace Frosty.Core
         // [DAI fix] this fork's releases instead of J-Lyt's
         public const string Repository = "dduttonnc/FrostyToolsuite";
         public const string ReleasesUrl = "https://github.com/" + Repository + "/releases/latest";
+        // [DAI fix] the Mod Manager's notes stay at this path, published builds read them from here
         public const string ChangeLogUrl = "https://raw.githubusercontent.com/" + Repository + "/refs/heads/main/FrostyEditor/ChangeLog.txt";
+        public const string EditorChangeLogUrl = "https://raw.githubusercontent.com/" + Repository + "/refs/heads/main/FrostyEditor/EditorChangeLog.txt";
 
         // [DAI fix] no release yet, no connection or an unreadable answer all count as "no update"
         private static Release GetLatestRelease(string url, bool isArray = true)

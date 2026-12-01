@@ -1,10 +1,12 @@
-# Frosty Toolsuite: detailed changes
+# Frosty Mod Manager: detailed changes
 
 The detail behind [PATCH_NOTES.md](../PATCH_NOTES.md): what changed in the code and which files. Same three sections, newest first:
 
-1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.7.1, v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
+1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.7.2, v1.7.7.1, v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
 2. [J-Lyt's Frosty](#2-j-lyts-frosty): v1.0.7 builds
 3. [Original Frosty Toolsuite](#3-original-frosty-toolsuite): v1.0.0 to v1.0.6.4
+
+Frosty Editor changes are in [EDITOR_CHANGELOG.md](EDITOR_CHANGELOG.md).
 
 # 1. Frosty by dduttonnc
 
@@ -12,10 +14,25 @@ Code changes are marked with a `[DAI fix]` comment (`[MEA fix]`, `[DS fix]`, `[S
 
 ## Not released yet
 
+Data numbers: DAI ModData 4 -> 5.
+
+- DAI: new `DaiShadowRepair` runs after the mods are loaded. A mesh whose unnamed shadow section has more than 63 bones is cut where its triangles stop sharing vertices, and the parts go into the LOD's empty shadow sections with their own bone lists. Bone lists are added before the res pointer table, chunk sizes don't change. Option `DaiShadowRepair` (Options > Dragon Age Inquisition, per game, default on) is part of `moddata_version.txt`, so switching it rebuilds ModData. The log gets one summary line; the ModData Build Log lists each repaired mesh and each mesh left over the limit (no empty shadow section, chunk not in the mods) under its mod. The Load Profile window has the same setting as a Yes/No dropdown left of the patch dropdown (`FrostyModManager/Windows/PrelaunchWindow2.xaml`, `FrostyModManager/Windows/PrelaunchWindow2.xaml.cs`, `FrostyModSupport/DaiShadowRepair.cs` (new), `FrostyModSupport/FrostyModExecutor.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostySdk/DataVersions.cs`, `FrostyModSupport/FrostyModSupport.csproj`)
+- New `SharedConfig`: the settings both programs use are read and written through `shared_config.json` in `%LocalAppData%\Frosty`. The first run starts it from `manager_config.json`, each program keeps a copy in its own file, and a file watcher picks up the other program's saves while running (`FrostyPlugin/SharedConfig.cs` (new), `FrostyPlugin/Config.cs`, `FrostyPlugin/FrostyCore.csproj`)
+- The shared options moved from `ModManagerOptionsData` to `BaseOptionsData`. `EditorOptionsData` has a `categoryLayout` and the new 'Share Settings With Mod Manager' (`ShareSettings`, Editor only, default on). The Options window shows the game pages in the Editor and reloads when the other program saves (`FrostyPlugin/Windows/OptionsWindow.xaml.cs`)
+- Notes are split per program. The Editor has `EDITOR_PATCH_NOTES.md`, `EDITOR_QUICK_NOTES.md`, `docs/EDITOR_CHANGELOG.md` and `FrostyEditor/EditorChangeLog.txt`. `FrostyEditor/ChangeLog.txt` is now the Mod Manager's and keeps its path, because published Mod Managers read it there (`FrostyModManager/FrostyModManager.csproj`, `README.md`)
+
+## 1.7.7.2
+
+Tag `2026.12.01.1`. No data numbers changed.
+
 - New option 'Post Launch Behavior' (`PostLaunchBehavior`, Options > Launch, global, default Minimize). `PostLaunch.Apply` replaces the fixed minimize after Launch in the Mod Manager and on Load Profile. Shortcut launches are unchanged (`FrostyModManager/PostLaunch.cs` (new), `FrostyModManager/Windows/MainWindow.xaml.cs`, `FrostyModManager/Windows/PrelaunchWindow2.xaml.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyModManager/FrostyModManager.csproj`)
 - Terminate closes the window. With Launch Platform on, Diagnostic Logging on or Dead Space loaded it hides instead and `CloseAfterGame` (moved from `DesktopShortcut`) closes it once the game is gone (`FrostyModManager/PostLaunch.cs`, `FrostyModManager/DesktopShortcut.cs`)
 - Minimize to System Tray hides the window behind a WinForms `NotifyIcon` with Restore, Launch and Exit. The icon is removed on restore, exit and crash. New `System.Windows.Forms` reference (`FrostyModManager/TrayIcon.cs` (new), `FrostyModManager/App.xaml.cs`, `FrostyModManager/FrostyModManager.csproj`)
 - New `ChoiceDescriptions` attribute adds the picked choice's line to a dropdown setting's description in the property grid (`FrostyPlugin/Misc/CustomComboData.cs`, `FrostyPlugin/Controls/FrostyPropertyGrid.cs`, `FrostyPlugin/Themes/Generic.xaml`)
+- Shortcut launches exit right after the launch unless `PostLaunch.NeededWhileGameRuns` (now public). `CloseAfterGame` and the shortcut's exit also call `Application.Shutdown` (`FrostyModManager/DesktopShortcut.cs`, `FrostyModManager/PostLaunch.cs`)
+- `DeleteCache` checks for the running game before `OtherFrostyRunning` (`FrostyModManager/Windows/MainWindow.xaml.cs`)
+- New option 'Single Instance' (`SingleInstance`, Options > Interface, global, default on). `SingleInstance.Check` runs at startup and when a shortcut falls back to the full Mod Manager, waits for a parent Frosty that restarted itself, then asks to end the other copies (close first, then kill). `InstanceMarks` (named events per process) tell it when the other copy is applying mods or waiting for a game (`FrostyModManager/SingleInstance.cs` (new), `FrostyPlugin/InstanceMarks.cs` (new), `FrostyModManager/App.xaml.cs`, `FrostyModManager/DesktopShortcut.cs`, `FrostyModManager/PostLaunch.cs`, `FrostyModSupport/FrostyModExecutor.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyModManager/FrostyModManager.csproj`, `FrostyPlugin/FrostyCore.csproj`)
+- `FrostySpinner` starts its rotation in code and only while visible. The template's `Forever` storyboards kept running after the window closed. The Mod Manager's splash clears the managers' logger, which kept the closed window in memory (`FrostyControls/FrostySpinner.cs`, `FrostyControls/Themes/Generic.xaml`, `FrostyModManager/Windows/SplashWindow.xaml.cs`, `FrostyPlugin/Windows/FrostyTaskWindow.xaml.cs`)
 
 ## 1.7.7.1
 
@@ -63,8 +80,6 @@ Tag `2026.11.29.1`. Data numbers: Dead Space ModData 1 -> 2, DAV ModData 1 -> 2,
 - DAI, MEA, SWBF2 and other games using `EbxWriter`: lookups replace list searches. Same output, much faster handler step (SWBF2 about 1.4 s instead of 64 s). Marked `[SWBF2 fix]` (`FrostySdk/IO/EbxWriter.cs`, `FrostySdk/IO/EbxReader.cs`)
 - SWBF2: no "Untested Profile" message in the Mod Manager (`SelectConfiguration`). The Editor's list is unchanged, editing is untested. Marked `[SWBF2 fix]` (`FrostyModManager/Windows/PrelaunchWindow2.xaml.cs`)
 - New shared cache-loading pipeline (`LoadPipeline<TToc>`) and splash list (`LoadingList`), with read-ahead for SWBF2, MEA and similar games. Caches are byte-identical and DAI, DAV and Dead Space loading is unchanged (`FrostySdk/Managers/Loaders/LoadPipeline.cs` (new), `CasAssetLoader.cs`, `LegacyAssetLoader.cs`, `ManifestAssetLoader.cs`, `StandardAssetLoader.cs`, `FrostySdk/Managers/AssetManager.cs`, `FileSystemManager.cs`, `FrostySdk.csproj`)
-- Editor, DAI and MEA: projects keep their edits again. `CreateProjectReader` uses `new EbxReader(inStream)` as in 1.0.6.3 (the passthru constructor skipped the header), for other EbxVersion 2 games too (`FrostySdk/IO/EbxReader.cs`)
-- Editor, SWBF2: 1.0.6.3 projects open again. Project versions under 19 with type tables (`HasEmbeddedTypeDescriptors`) use `EbxReader` instead of `EbxReaderV2`, version 19 projects unchanged (`FrostySdk/IO/EbxReader.cs`)
 - New Build/Rebuild ModData button. `FrostyModExecutor.Run` gets `BuildOnly` (stops before the launch steps) and `ForceRebuild`. Launch plugins are skipped. The running game check always runs for a build, but a plain build only does it once it knows ModData needs rebuilding. Marked `[DAI fix]` (`FrostyModSupport/FrostyModExecutor.cs`, `FrostyModManager/Windows/MainWindow.xaml`, `FrostyModManager/Windows/MainWindow.xaml.cs`)
 - New Advanced button and Tools > Advanced: Build/Rebuild (same as the button), Delete ModData (`DeleteModData`, never follows links, reports what it couldn't delete), Open ModData Folder, Manage ModData (moved here from the Tools root), Delete Cache (`CacheTools`, only cache files). Line icons from Lucide (license in `FrostyModManager/ThirdParty/Lucide-LICENSE.txt`, credited in the README and About window) as `PathGeometry` resources in `FrostyModManager/Themes/Generic.xaml`. Marked `[DAI fix]` (`FrostyModSupport/FrostyModExecutor.cs`, `FrostyModManager/CacheTools.cs` (new), `FrostyModManager/FrostyModManager.csproj`, `FrostyModManager/Themes/Generic.xaml`, `FrostyModManager/Windows/MainWindow.xaml`, `FrostyModManager/Windows/MainWindow.xaml.cs`, `FrostyPlugin/CreditsFMM.txt`, `README.md`)
 - After a cache delete, or a Yes when Build ModData finds the game was updated since Frosty started, the Mod Manager restarts into the same game (`-profile` argument), without touching Remember Profile Choice. New option 'Build and Advanced Buttons' (`ToolbarTools`, Interface, on by default). Marked `[DAI fix]` (`FrostyModManager/App.xaml`, `FrostyModManager/App.xaml.cs`, `FrostyModManager/Windows/PrelaunchWindow2.xaml.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`)

@@ -316,16 +316,21 @@ namespace MeshSetPlugin
         }
     }
 
+    [DisplayName("Mesh Import Settings")]
+    [Description("Click a setting to see what it does. For Dragon Age Inquisition leave Single Depth Section unticked, so the shadow is split and doesn't stretch in game.")]
     public class FrostyMeshImportSettings
     {
         [DisplayName("Skeleton")]
+        [Description("The skeleton the mesh is weighted to. Use the same one as for the export.")]
         [Editor(typeof(FrostySkeletonEditor))]
         public string SkeletonAsset { get; set; } = "";
         
         [DisplayName("Single Depth Section")]
+        [Description("Unticked (default): the shadow is split over the mesh's depth sections. For Dragon Age Inquisition no piece gets more than 63 bones, so the shadow doesn't stretch in game. Ticked: one depth section for the whole mesh, as in older versions. The log warns if a piece still has more than 63 bones.")]
         public bool SingleDepthSection { get; set; }
         
         [DisplayName("Kill Depth Sections")]
+        [Description("Empties the mesh's depth sections instead of filling them.")]
         public bool KillDepthSections { get; set; }
     }
 

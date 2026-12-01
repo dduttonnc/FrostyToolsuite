@@ -47,16 +47,19 @@ namespace FrostyModManager
         }
 
         // once the game closes, Launch Platform closes the launchers, Dead Space saves its add-on files and Diagnostic Logging records how the game exited
-        private static bool NeededWhileGameRuns()
+        public static bool NeededWhileGameRuns()
         {
             return DiagnosticLog.Enabled
                 || Config.Get("PlatformLaunchingEnabled", false, ConfigScope.Game)
                 || ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace);
         }
 
+        private static IDisposable waitingMark;
+
         // closes the window, and Frosty with it, when the game has been gone for a while
         public static void CloseAfterGame(Window window, string profile)
         {
+            waitingMark = InstanceMarks.Set(InstanceMarks.WaitingForGame);
             Stopwatch sinceSeen = Stopwatch.StartNew();
             Stopwatch running = new Stopwatch();
             bool played = false;
@@ -78,6 +81,8 @@ namespace FrostyModManager
                     timer.Stop();
                     App.Logger.Log("{0} closed, Frosty is closing too", profile);
                     window.Close();
+                    // nothing left open or hidden may keep Frosty running
+                    Application.Current?.Shutdown();
                 }
             };
             timer.Start();

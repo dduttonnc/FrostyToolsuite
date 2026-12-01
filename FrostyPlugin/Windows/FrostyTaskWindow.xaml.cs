@@ -168,6 +168,9 @@ namespace Frosty.Core.Windows
 
             Application.Current.MainWindow.TaskbarItemInfo.ProgressState = TaskbarItemProgressState.None;
 
+            // [DAI fix] its animation would keep running after the window closes
+            taskProgressBar.IsIndeterminate = false;
+
             Close();
         }
 
