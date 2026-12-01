@@ -316,6 +316,8 @@ namespace MeshSetPlugin
         }
     }
 
+    [DisplayName("Mesh Import Settings")]
+    [Description("Click a setting to see what it does. For Dragon Age Inquisition leave Single Depth Section unticked, so the shadow is split and doesn't stretch in game.")]
     public class FrostyMeshImportSettings
     {
         [DisplayName("Skeleton")]
