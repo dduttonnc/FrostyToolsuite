@@ -25,6 +25,7 @@ Data numbers: DAI ModData 4 -> 5.
 - Mesh import window: `FrostyImportExportBox.ShowDescriptions` shows the property grid's description area when a setting has a `Description`; `FrostyMeshImportSettings` has them (`FrostyPlugin/Controls/FrostyImportExportBox.cs`, `Plugins/MeshSetPlugin/FrostyMeshSetEditor.cs`)
 - Project load: 1.0.6.x and the 1.0.7 line both wrote format 14 with different chunk records (1.0.6.x: firstMip and h32 before the modified flag, no superbundle list). `IsOldChunkLayout` test-reads the chunk list of a format 14 file and the loader follows the layout that fits (`FrostyPlugin/FrostyProject.cs`). Other format versions are read as before
 - Project load: `FrostyProject.ProjectReader` throws at the end of the file (`NativeReader` returns stale bytes there, so a bad string never ended). A failed read sets `FrostyProject.LoadError`, resets the asset manager and the Editor continues with a blank project (`FrostyEditor/Windows/MainWindow.xaml.cs`). A custom action list that ends early still keeps the assets
+- Mod export, DAI only: `FrostyModWriter.ChunkResource` adds a changed chunk to the "chunks" bundle again (flag 0x02 and the bundle hash, as 1.0.6.x wrote it) when `AddToChunkBundle` is set. The 1.0.7 writer dropped it, so the Mod Manager only modified the chunk in place and replaced textures were black in game (`FrostyPlugin/IO/FrostyModWriter.cs`)
 
 ## 1.7.7.2
 
