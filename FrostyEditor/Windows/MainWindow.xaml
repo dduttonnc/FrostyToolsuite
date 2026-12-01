@@ -495,7 +495,7 @@
                                     <StackPanel Orientation="Vertical">
                                         <TextBlock Text="Change Log" Foreground="{DynamicResource FontColor}" Margin="8" FontWeight="Bold"/>
                                         <StackPanel Orientation="Vertical" Margin="8,8,0,0">
-                                            <TextBlock x:Name="changeLogTextBlock" Foreground="{DynamicResource FontColor}" Text="{ext:Text 'ChangeLog.txt'}" FontFamily="Consolas" TextWrapping="Wrap" Margin="0,0,8,0"/>
+                                            <TextBlock x:Name="changeLogTextBlock" Foreground="{DynamicResource FontColor}" Text="{ext:Text 'EditorChangeLog.txt'}" FontFamily="Consolas" TextWrapping="Wrap" Margin="0,0,8,0"/>
                                         </StackPanel>
                                     </StackPanel>
                                 </ScrollViewer>

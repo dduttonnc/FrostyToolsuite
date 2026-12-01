@@ -397,6 +397,9 @@
       <Link>QUICK_NOTES.md</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <None Include="..\FrostyEditor\ChangeLog.txt">
+      <Link>ChangeLog.txt</Link>
+    </None>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <PropertyGroup>
