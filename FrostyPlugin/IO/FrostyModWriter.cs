@@ -205,6 +205,13 @@ namespace Frosty.Core.IO
                     userData = entry.ModifiedEntry.UserData;
 
                     flags |= (byte)((entry.IsInline) ? 1 : 0);
+
+                    // [DAI fix] as 1.0.6.x wrote it; without the "chunks" add, replaced textures are black in game
+                    if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition) && entry.ModifiedEntry.AddToChunkBundle)
+                    {
+                        flags |= 0x02;
+                        AddBundle("chunks");
+                    }
                 }
                 else
                 {

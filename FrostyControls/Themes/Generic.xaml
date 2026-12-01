@@ -6,11 +6,16 @@
                     xmlns:falpha="FrostyAlpha">
 
     <ResourceDictionary.MergedDictionaries>
-        <!-- Default colors; the Mod Manager adds the chosen theme on top at startup -->
+        <!-- Default colors; the chosen theme is added on top at startup -->
         <ResourceDictionary Source="/FrostyControls;component/Themes/Colors/Dark.xaml" />
     </ResourceDictionary.MergedDictionaries>
 
     <FontFamily x:Key="IconFontFamily">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+
+    <!-- [DAI fix] lets FrostyIconTint redraw the small white icons on the light themes -->
+    <Style TargetType="{x:Type Image}">
+        <Setter Property="ctrl:FrostyIconTint.Enabled" Value="True"/>
+    </Style>
 
     <!-- Frosty Logo -->
     <Path x:Key="Icon"

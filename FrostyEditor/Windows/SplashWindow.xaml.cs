@@ -259,6 +259,8 @@ namespace FrostyEditor.Windows
                 });
             }
 
+            DiagnosticReport.LogProfile();
+
             // show the main editor window
             MainWindow win = new MainWindow();
             Application.Current.MainWindow = win;
