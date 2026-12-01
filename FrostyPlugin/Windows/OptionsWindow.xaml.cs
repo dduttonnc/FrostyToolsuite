@@ -616,7 +616,7 @@ namespace Frosty.Core.Windows
             new[] { "Launch", nameof(UseSteamProtocol), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(PostLaunchBehavior), nameof(CommandLineArgs) },
             new[] { "Mods & ModData", nameof(UseCustomModsDirectory), nameof(CustomModsDirectory), nameof(MaxCasFileSize), nameof(UseAltSymLink) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
-            new[] { "Interface", nameof(Theme), nameof(ColumnDividers), nameof(ModTooltips), nameof(ToolbarTools), nameof(ShortcutButton), nameof(LogWrap), nameof(RememberChoice), nameof(SingleInstance), nameof(ProfileView), nameof(ProgressView) },
+            new[] { "Interface", nameof(Theme), nameof(ColumnDividers), nameof(ModTooltips), nameof(ToolbarTools), nameof(ShortcutButton), nameof(LogWrap), nameof(FloatingPanes), nameof(RememberChoice), nameof(SingleInstance), nameof(ProfileView), nameof(ProgressView) },
             new[] { "Performance", nameof(WorkerPriority), nameof(WorkerThreads) },
             new[] { "Updates", nameof(UpdateCheck) },
         };
@@ -744,6 +744,13 @@ namespace Frosty.Core.Windows
             Application.Current.Resources["LogScrollBar"] = wrap ? System.Windows.Controls.ScrollBarVisibility.Disabled : System.Windows.Controls.ScrollBarVisibility.Auto;
         }
 
+        // [DAI fix] off is the single window; the Mod Manager switches when Options closes
+        [Category("Interface")]
+        [DisplayName("Floating Panes")]
+        [Description("Splits the Mod Manager into three windows that can be moved and resized on their own: the top bar, Available Mods and Applied Mods. Their positions are remembered. The change shows when Options closes.\r\n\r\nTools > Floating Panes is the same switch, and closing one of the pane windows puts everything back in a single window.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool FloatingPanes { get; set; } = false;
+
         public override void Load()
         {
             base.Load();
@@ -756,6 +763,7 @@ namespace Frosty.Core.Windows
             ShortcutButton = Config.Get<bool>("ShortcutButton", true);
             SingleInstance = Config.Get<bool>("SingleInstance", true);
             LogWrap = Config.Get<bool>("LogWrap", true);
+            FloatingPanes = Config.Get<bool>("FloatingPanes", false);
 
             PostLaunchBehavior = new CustomComboData<string, string>(postLaunchValues, postLaunchNames);
             PostLaunchBehavior.SelectedIndex = postLaunchValues.IndexOf(GetPostLaunchBehavior());
@@ -780,6 +788,7 @@ namespace Frosty.Core.Windows
             Config.Add("ShortcutButton", ShortcutButton);
             Config.Add("SingleInstance", SingleInstance);
             Config.Add("LogWrap", LogWrap);
+            Config.Add("FloatingPanes", FloatingPanes);
             ApplyModTooltips();
             ApplyToolbarTools();
             ApplyShortcutButton();

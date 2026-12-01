@@ -163,7 +163,7 @@
 
     </ctrl:FrostyWindow.Resources>
 
-    <Grid Background="{DynamicResource WindowBackground}">
+    <Grid x:Name="rootGrid" Background="{DynamicResource WindowBackground}">
         <Grid.RowDefinitions>
             <RowDefinition Height="112*"/>
             <RowDefinition Height="557*"/>
@@ -226,6 +226,9 @@
                             <Viewbox Width="16" Height="16"><Path Style="{StaticResource LineIconStyle}" Data="{StaticResource LucideFolder}"/></Viewbox>
                         </MenuItem.Icon>
                     </MenuItem>
+                    <!-- [DAI fix] the same switch as the Floating Panes option -->
+                    <MenuItem x:Name="floatingPanesMenuItem" Header="Floating Panes" IsCheckable="True" Click="floatingPanesMenuItem_Click"/>
+                    <MenuItem x:Name="resetPanesMenuItem" Header="Reset Pane Positions" Visibility="Collapsed" Click="resetPanesMenuItem_Click"/>
                 </MenuItem>
                 <MenuItem Header="Help" Height="26">
                     <MenuItem x:Name="aboutMenuItem" Header="About Frosty Mod Manager" Click="aboutMenuItem_Click"/>
@@ -316,14 +319,15 @@
             </Grid>
 
             <!-- Main Content -->
-            <Grid Grid.Row="2" Margin="6">
+            <!-- [DAI fix] with the Floating Panes option the two panels move into windows of their own -->
+            <Grid x:Name="contentGrid" Grid.Row="2" Margin="6">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
 
                 <!-- Available Mods / Plugins -->
-                <ctrl:FrostyDockablePanel Title="Available Mods" Grid.Column="0" TitleBarVisible="False" Margin="0,0,3,0">
+                <ctrl:FrostyDockablePanel x:Name="availablePanel" Title="Available Mods" Grid.Column="0" TitleBarVisible="False" Margin="0,0,3,0">
                     <Grid Background="{DynamicResource ListBackground}">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
@@ -878,7 +882,7 @@
                 <GridSplitter Background="Transparent" VerticalAlignment="Stretch" Width="3" ResizeDirection="Columns"/>
 
                 <!-- Applied Mods / Mod Description / Conflicts -->
-                <ctrl:FrostyDockablePanel Grid.Column="1" TitleBarVisible="False" Margin="3,0,0,0">
+                <ctrl:FrostyDockablePanel x:Name="appliedPanel" Grid.Column="1" TitleBarVisible="False" Margin="3,0,0,0">
                     <Grid Background="{DynamicResource ListBackground}">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>

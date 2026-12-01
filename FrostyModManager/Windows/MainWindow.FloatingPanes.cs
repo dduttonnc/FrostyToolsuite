@@ -1,0 +1,378 @@
+using Frosty.Controls;
+using Frosty.Core;
+using System;
+using System.ComponentModel;
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Threading;
+using Forms = System.Windows.Forms;
+
+namespace FrostyModManager
+{
+    // [DAI fix] Floating Panes option: the top bar, Available Mods and Applied Mods become separate windows
+    public partial class MainWindow
+    {
+        private const string FloatKey = "FloatingPanes";
+        private const string BarBoundsKey = "FloatingBarBounds";
+        private const string AvailableBoundsKey = "FloatingAvailableBounds";
+        private const string AppliedBoundsKey = "FloatingAppliedBounds";
+        private const double PaneGap = 4;
+        private const double TitleBarHeight = 32;
+
+        private static MainWindow floatingHost;
+        private static bool dialogHandlerAdded;
+
+        private FrostyWindow availableWindow;
+        private FrostyWindow appliedWindow;
+        private bool floating;
+        private bool closingPanes;
+        private Rect dockedBounds;
+        private double barHeight;
+        private double paneSplit = 0.5;
+
+        private void InitFloatingPanes()
+        {
+            floatingHost = this;
+            Loaded += (s, e) => ApplyFloatingPanes();
+            IsVisibleChanged += (s, e) => ShowPanes(IsVisible);
+
+            if (!dialogHandlerAdded)
+            {
+                dialogHandlerAdded = true;
+                EventManager.RegisterClassHandler(typeof(Window), LoadedEvent, new RoutedEventHandler(AnyWindow_Loaded));
+            }
+        }
+
+        private void ApplyFloatingPanes()
+        {
+            bool wanted = Config.Get<bool>(FloatKey, false);
+            floatingPanesMenuItem.IsChecked = wanted;
+            resetPanesMenuItem.Visibility = wanted ? Visibility.Visible : Visibility.Collapsed;
+
+            if (wanted == floating)
+                return;
+
+            if (wanted)
+                FloatPanes();
+            else
+                DockPanes();
+        }
+
+        private void SetFloatingPanes(bool on)
+        {
+            Config.Add(FloatKey, on);
+            ApplyFloatingPanes();
+            Config.Save();
+        }
+
+        private void FloatPanes()
+        {
+            if (WindowState != WindowState.Normal)
+                WindowState = WindowState.Normal;
+            UpdateLayout();
+
+            Rect work = SystemParameters.WorkArea;
+            dockedBounds = new Rect(
+                double.IsNaN(Left) ? work.Left + 40 : Left,
+                double.IsNaN(Top) ? work.Top + 40 : Top,
+                ActualWidth, ActualHeight);
+
+            if (contentGrid.ActualWidth > 0)
+                paneSplit = Math.Min(0.8, Math.Max(0.2, contentGrid.ColumnDefinitions[0].ActualWidth / contentGrid.ActualWidth));
+
+            // what is left of the window without the two panels: title bar, menu and toolbar
+            barHeight = ActualHeight - contentGrid.ActualHeight - contentGrid.Margin.Top - contentGrid.Margin.Bottom;
+            if (double.IsNaN(barHeight) || barHeight < 60 || barHeight > 200)
+                barHeight = 98;
+
+            Rect bar = LoadBounds(BarBoundsKey) ?? new Rect(dockedBounds.Left, dockedBounds.Top, dockedBounds.Width, barHeight);
+
+            contentGrid.Children.Remove(availablePanel);
+            contentGrid.Children.Remove(appliedPanel);
+            contentGrid.Visibility = Visibility.Collapsed;
+            rootGrid.Children.Remove(imagePanel);
+
+            availableWindow = CreatePane("Available Mods", availablePanel, null);
+            // the large screenshot shows over the pane that has the Description tab
+            appliedWindow = CreatePane("Applied Mods", appliedPanel, imagePanel);
+
+            floating = true;
+            MinWidth = 400;
+            MinHeight = barHeight;
+            MaxHeight = barHeight;
+            Height = barHeight;
+            Left = bar.Left;
+            Top = bar.Top;
+            Width = bar.Width;
+            UpdateMaximizeButton();
+
+            DefaultPaneBounds(out Rect available, out Rect applied);
+            PlacePane(availableWindow, LoadBounds(AvailableBoundsKey) ?? available);
+            PlacePane(appliedWindow, LoadBounds(AppliedBoundsKey) ?? applied);
+            ShowPanes(IsVisible);
+        }
+
+        private void DockPanes()
+        {
+            StoreFloatingBounds();
+            floating = false;
+
+            closingPanes = true;
+            ClosePane(availableWindow);
+            ClosePane(appliedWindow);
+            closingPanes = false;
+            availableWindow = null;
+            appliedWindow = null;
+
+            availablePanel.Margin = new Thickness(0, 0, 3, 0);
+            appliedPanel.Margin = new Thickness(3, 0, 0, 0);
+            contentGrid.Children.Insert(0, availablePanel);
+            contentGrid.Children.Add(appliedPanel);
+            contentGrid.Visibility = Visibility.Visible;
+            rootGrid.Children.Add(imagePanel);
+
+            ClearValue(MinWidthProperty);
+            ClearValue(MinHeightProperty);
+            ClearValue(MaxHeightProperty);
+            Width = dockedBounds.Width;
+            Height = dockedBounds.Height;
+            UpdateMaximizeButton();
+        }
+
+        private FrostyWindow CreatePane(string title, FrameworkElement panel, UIElement overlay)
+        {
+            panel.Margin = new Thickness(0);
+
+            Grid inner = new Grid { Margin = new Thickness(6) };
+            inner.Children.Add(panel);
+
+            Grid host = new Grid();
+            host.SetResourceReference(Panel.BackgroundProperty, "WindowBackground");
+            host.Children.Add(inner);
+            if (overlay != null)
+                host.Children.Add(overlay);
+
+            FrostyWindow pane = new FrostyWindow
+            {
+                Title = title,
+                Icon = Icon,
+                Content = host,
+                Owner = this,
+                ShowInTaskbar = false,
+                ShowActivated = false,
+                AllowDrop = true,
+                MinWidth = 320,
+                MinHeight = 240,
+                WindowStartupLocation = WindowStartupLocation.Manual
+            };
+            // the panels use styles and converters kept in this window's resources
+            pane.Resources.MergedDictionaries.Add(Resources);
+            pane.Drop += FrostyWindow_Drop;
+            pane.Closing += Pane_Closing;
+            pane.StateChanged += Pane_StateChanged;
+            return pane;
+        }
+
+        private static void ClosePane(Window pane)
+        {
+            if (pane == null)
+                return;
+
+            Grid host = (Grid)pane.Content;
+            ((Grid)host.Children[0]).Children.Clear();
+            host.Children.Clear();
+            pane.Close();
+        }
+
+        private static void PlacePane(Window pane, Rect bounds)
+        {
+            if (pane.WindowState != WindowState.Normal)
+                pane.WindowState = WindowState.Normal;
+            pane.Left = bounds.Left;
+            pane.Top = bounds.Top;
+            pane.Width = Math.Max(pane.MinWidth, bounds.Width);
+            pane.Height = Math.Max(pane.MinHeight, bounds.Height);
+        }
+
+        // under the bar, side by side, the way the single window looks
+        private void DefaultPaneBounds(out Rect available, out Rect applied)
+        {
+            double top = Top + barHeight + PaneGap;
+            double height = dockedBounds.Height - barHeight - PaneGap;
+            double availableWidth = Math.Round((Width - PaneGap) * paneSplit);
+
+            available = new Rect(Left, top, availableWidth, height);
+            applied = new Rect(Left + availableWidth + PaneGap, top, Width - PaneGap - availableWidth, height);
+        }
+
+        private void ShowPanes(bool show)
+        {
+            if (!floating || closingPanes)
+                return;
+
+            foreach (Window pane in new Window[] { availableWindow, appliedWindow })
+            {
+                if (!show)
+                    pane.Hide();
+                else if (!pane.IsVisible)
+                    pane.Show();
+            }
+        }
+
+        // the close button on a pane puts both panes back in the main window
+        private void Pane_Closing(object sender, CancelEventArgs e)
+        {
+            if (closingPanes)
+                return;
+
+            e.Cancel = true;
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (closingPanes || !floating || PresentationSource.FromVisual((Window)sender) == null)
+                    return;
+
+                SetFloatingPanes(false);
+                App.Logger.Log("Floating Panes turned off. Turn it back on with Tools > Floating Panes.");
+            }));
+        }
+
+        // a minimized pane would sit as a stub above the taskbar, so all of Frosty minimizes instead
+        private void Pane_StateChanged(object sender, EventArgs e)
+        {
+            Window pane = (Window)sender;
+            if (pane.WindowState != WindowState.Minimized)
+                return;
+
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                pane.WindowState = WindowState.Normal;
+                WindowState = WindowState.Minimized;
+            }));
+        }
+
+        protected override void OnStateChanged(EventArgs e)
+        {
+            base.OnStateChanged(e);
+            if (!floating)
+                return;
+
+            // the bar has a fixed height
+            if (WindowState == WindowState.Maximized)
+                WindowState = WindowState.Normal;
+            UpdateMaximizeButton();
+        }
+
+        private void UpdateMaximizeButton()
+        {
+            if (Template?.FindName("maximizeButton", this) is Button button)
+                button.Visibility = (floating || WindowState == WindowState.Maximized) ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        private void FloatingPanesClosing()
+        {
+            StoreFloatingBounds();
+
+            // the panes close with this window
+            closingPanes = true;
+            Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() => closingPanes = false));
+        }
+
+        private void StoreFloatingBounds()
+        {
+            if (!floating)
+                return;
+
+            StoreBounds(BarBoundsKey, this);
+            StoreBounds(AvailableBoundsKey, availableWindow);
+            StoreBounds(AppliedBoundsKey, appliedWindow);
+        }
+
+        private static void StoreBounds(string key, Window window)
+        {
+            Rect bounds = (window.WindowState == WindowState.Normal)
+                ? new Rect(window.Left, window.Top, window.ActualWidth, window.ActualHeight)
+                : window.RestoreBounds;
+            if (bounds.IsEmpty || double.IsNaN(bounds.Left) || double.IsNaN(bounds.Top))
+                return;
+
+            Config.Add(key, string.Format(CultureInfo.InvariantCulture, "{0:0},{1:0},{2:0},{3:0}", bounds.Left, bounds.Top, bounds.Width, bounds.Height));
+        }
+
+        // null when nothing is saved or the saved spot is no longer on a screen
+        private Rect? LoadBounds(string key)
+        {
+            string[] parts = (Config.Get<string>(key, "") ?? "").Split(',');
+            double[] values = new double[4];
+            if (parts.Length != 4)
+                return null;
+            for (int i = 0; i < 4; i++)
+            {
+                if (!double.TryParse(parts[i], NumberStyles.Float, CultureInfo.InvariantCulture, out values[i]))
+                    return null;
+            }
+            if (values[2] < 100 || values[3] < 60)
+                return null;
+
+            Rect bounds = new Rect(values[0], values[1], values[2], values[3]);
+            return IsOnScreen(bounds) ? bounds : (Rect?)null;
+        }
+
+        // enough of the title bar must be on a screen to grab it
+        private bool IsOnScreen(Rect bounds)
+        {
+            Matrix toDevice = ToDevice();
+            System.Drawing.Rectangle titleBar = new System.Drawing.Rectangle(
+                (int)(bounds.Left * toDevice.M11), (int)(bounds.Top * toDevice.M22),
+                (int)(bounds.Width * toDevice.M11), (int)(TitleBarHeight * toDevice.M22));
+
+            foreach (Forms.Screen screen in Forms.Screen.AllScreens)
+            {
+                System.Drawing.Rectangle visible = System.Drawing.Rectangle.Intersect(screen.WorkingArea, titleBar);
+                if (visible.Width >= 100 && visible.Height >= titleBar.Height / 2)
+                    return true;
+            }
+            return false;
+        }
+
+        private Matrix ToDevice()
+        {
+            return PresentationSource.FromVisual(this)?.CompositionTarget?.TransformToDevice ?? Matrix.Identity;
+        }
+
+        private void floatingPanesMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            SetFloatingPanes(floatingPanesMenuItem.IsChecked);
+        }
+
+        private void resetPanesMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            if (!floating)
+                return;
+
+            Width = dockedBounds.Width;
+            DefaultPaneBounds(out Rect available, out Rect applied);
+            PlacePane(availableWindow, available);
+            PlacePane(appliedWindow, applied);
+        }
+
+        // a dialog centered on a bar at the top of the screen would open with its title bar off the screen
+        private static void AnyWindow_Loaded(object sender, RoutedEventArgs e)
+        {
+            MainWindow main = floatingHost;
+            if (main == null || !main.floating || !(sender is Window window))
+                return;
+            if (window == main || window == main.availableWindow || window == main.appliedWindow)
+                return;
+            if (!(window.Top < main.Top) || window.Left >= main.Left + main.ActualWidth || window.Left + window.ActualWidth <= main.Left)
+                return;
+
+            IntPtr handle = new WindowInteropHelper(main).Handle;
+            double screenTop = Forms.Screen.FromHandle(handle).WorkingArea.Top / main.ToDevice().M22;
+            if (window.Top < screenTop)
+                window.Top = screenTop;
+        }
+    }
+}
