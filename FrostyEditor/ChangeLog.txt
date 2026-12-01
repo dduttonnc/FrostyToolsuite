@@ -16,7 +16,11 @@ Improvements:
 - Editor: Diagnostic Logging and Automatic Log Cleanup work in the Editor too, with a Logs folder next to its exe
 - Editor: turn off the new 'Share Settings With Mod Manager' option (Options > Editor) to give the Editor its own settings again
 - Editor: on the Light and Frosty themes the small white icons are drawn dark so they can be seen
-- Editor (DAI): importing an outfit mesh splits its shadow over the mesh's shadow sections when it has too many bones for one, so it no longer casts long stretched shadows in game. The log warns when a section still has more than 63 bones
+- Editor (DAI): imported outfit meshes no longer cast long stretched shadows in game. The shadow is split on import so no piece has more than 63 bones
+- Editor (DAI) for modders: leave 'Single Depth Section' unticked (the default) in the import window to get the split. Tick it for the old one piece shadow
+- Editor (DAI): the log warns when a piece of the mesh or its shadow still has more than 63 bones. If it does, use fewer bones or more materials
+- Editor (DAI): a mesh exported by the Editor can be imported straight back (was 'Mesh must be exported with at least one UV channel')
+- Editor: the mesh import window shows a short description of the setting you click
 
 v1.7.7.2 - 2026.12.01.1
 --------
