@@ -248,7 +248,7 @@ namespace Frosty.Core
 
             IEnumerable<string> values = global.Select(k => $"{k}={Config.Get<object>(k, null) ?? "(default)"}")
                 .Concat(game.Select(k => $"{k}={Config.Get<object>(k, null, ConfigScope.Game) ?? "(default)"}"));
-            DiagnosticLog.Log($"Settings ({Path.GetFullPath(App.GlobalSettingsPath + "/manager_config.json")}): {string.Join(", ", values)}");
+            DiagnosticLog.Log($"Settings ({Path.GetFullPath(App.GlobalSettingsPath + (App.IsEditor ? "/editor_config.json" : "/manager_config.json"))}{(SharedConfig.Enabled ? ", shared_config.json" : "")}): {string.Join(", ", values)}");
         }
 
         private static void LogModDataFolders()
