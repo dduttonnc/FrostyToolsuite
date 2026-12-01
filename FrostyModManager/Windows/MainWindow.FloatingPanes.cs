@@ -20,6 +20,8 @@ namespace FrostyModManager
         private const string AvailableBoundsKey = "FloatingAvailableBounds";
         private const string AppliedBoundsKey = "FloatingAppliedBounds";
         private const string MoveTogetherKey = "FloatingPanesMoveTogether";
+        private const int WM_SYSCOMMAND = 0x0112;
+        private const int SC_MINIMIZE = 0xF020;
         private const int WM_SIZING = 0x0214;
         private const int WM_EXITSIZEMOVE = 0x0232;
         private const double PaneGap = 4;
@@ -39,6 +41,7 @@ namespace FrostyModManager
         private bool trackBar;
         private bool sizingBar;
         private Point lastBarPosition;
+        private bool barWasMinimized;
 
         private void InitFloatingPanes()
         {
@@ -267,6 +270,20 @@ namespace FrostyModManager
             }
         }
 
+        private bool RestoreMinimizedPanes()
+        {
+            bool restored = false;
+            foreach (Window pane in new Window[] { availableWindow, appliedWindow })
+            {
+                if (IsPaneMinimized(pane))
+                {
+                    SetPaneMinimized(pane, false);
+                    restored = true;
+                }
+            }
+            return restored;
+        }
+
         private void showPaneButton_Click(object sender, RoutedEventArgs e)
         {
             if (floating)
@@ -322,7 +339,10 @@ namespace FrostyModManager
 
         private IntPtr BarWndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
         {
-            if (msg == WM_SIZING)
+            // a click on the taskbar button while a pane is minimized brings the pane back instead of minimizing the rest
+            if (msg == WM_SYSCOMMAND && ((int)(wParam.ToInt64() & 0xFFF0)) == SC_MINIMIZE && floating && !closingPanes)
+                handled = RestoreMinimizedPanes();
+            else if (msg == WM_SIZING)
                 sizingBar = true;
             else if (msg == WM_EXITSIZEMOVE)
                 sizingBar = false;
@@ -361,6 +381,21 @@ namespace FrostyModManager
             if (WindowState == WindowState.Maximized)
                 WindowState = WindowState.Normal;
             UpdateMaximizeButton();
+
+            // restoring Frosty brings every pane back, minimized ones too
+            if (WindowState == WindowState.Minimized)
+            {
+                barWasMinimized = true;
+            }
+            else if (barWasMinimized)
+            {
+                barWasMinimized = false;
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (floating && !closingPanes)
+                        RestoreMinimizedPanes();
+                }));
+            }
         }
 
         private void UpdateMaximizeButton()
@@ -455,11 +490,7 @@ namespace FrostyModManager
             PlacePane(availableWindow, available);
             PlacePane(appliedWindow, applied);
 
-            foreach (Window pane in new Window[] { availableWindow, appliedWindow })
-            {
-                if (IsPaneMinimized(pane))
-                    SetPaneMinimized(pane, false);
-            }
+            RestoreMinimizedPanes();
         }
 
         // a dialog centered on a bar at the top of the screen would open with its title bar off the screen
