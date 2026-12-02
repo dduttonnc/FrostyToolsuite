@@ -264,31 +264,35 @@ namespace FrostySdk.Managers
             {
                 LoadTimings.CacheBuilt = true;
                 int cleanups = GC.CollectionCount(2);
-                BinarySbDataHelper helper = new BinarySbDataHelper(this);
-
-                // load in assets from specified loader
-                IAssetLoader loader = (IAssetLoader)Activator.CreateInstance(ProfilesLibrary.AssetLoader);
-                stepStart = LoadTimings.Now;
-                LoadAssets(loader, helper);
-                LoadTimings.Add(LoadTimings.Step.Load, stepStart);
-
-                // write any patched sb data to cache
-                WriteToLog("Saving cache");
-                stepStart = LoadTimings.Now;
-                helper.WriteToCache(this);
-                LoadTimings.Add(LoadTimings.Step.SavePatchedData, stepStart);
-
-                stepStart = LoadTimings.Now;
-                GC.Collect();
-                LoadTimings.Add(LoadTimings.Step.Cleanup, stepStart);
-
-                if (!additionalStartup)
+                using (MemoryPeak memory = new MemoryPeak())
                 {
+                    BinarySbDataHelper helper = new BinarySbDataHelper(this);
+
+                    // load in assets from specified loader
+                    IAssetLoader loader = (IAssetLoader)Activator.CreateInstance(ProfilesLibrary.AssetLoader);
                     stepStart = LoadTimings.Now;
-                    WriteToCache();
-                    LoadTimings.Add(LoadTimings.Step.WriteCache, stepStart);
+                    LoadAssets(loader, helper);
+                    LoadTimings.Add(LoadTimings.Step.Load, stepStart);
+
+                    // write any patched sb data to cache
+                    WriteToLog("Saving cache");
+                    stepStart = LoadTimings.Now;
+                    helper.WriteToCache(this);
+                    LoadTimings.Add(LoadTimings.Step.SavePatchedData, stepStart);
+
+                    stepStart = LoadTimings.Now;
+                    GC.Collect();
+                    LoadTimings.Add(LoadTimings.Step.Cleanup, stepStart);
+
+                    if (!additionalStartup)
+                    {
+                        stepStart = LoadTimings.Now;
+                        WriteToCache();
+                        LoadTimings.Add(LoadTimings.Step.WriteCache, stepStart);
+                    }
+                    LoadTimings.CountCleanups(cleanups);
+                    LoadTimings.MemoryLine = memory.Finish(false);
                 }
-                LoadTimings.CountCleanups(cleanups);
             }
 
             TimeSpan elapsedTime = DateTime.Now - startTime;
@@ -425,6 +429,8 @@ namespace FrostySdk.Managers
                 thread.Priority = oldPriority;
             }
         }
+
+        public FileSystemManager FileSystem => m_fileSystem;
 
         public void SetLogger(ILogger inLogger) => m_logger = inLogger;
 

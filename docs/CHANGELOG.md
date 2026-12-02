@@ -12,6 +12,13 @@ Frosty Editor changes are in [EDITOR_CHANGELOG.md](EDITOR_CHANGELOG.md).
 
 Code changes are marked with a `[DAI fix]` comment (`[MEA fix]`, `[DS fix]`, `[SWBF2 fix]` and `[MEC fix]` for those games' own changes).
 
+## Not released yet
+
+- DAI: the binary superbundle path of `SuperBundleAction.Run` reads patched bundles with `LegacyDeltaSbReader` and opens base bundles as a `FileWindowStream`. New `matchByName` mode unpacks data only for entries whose name hash or chunk id isn't in the base bundle with the same sha1, which are the entries apply writes. Falls back to `LegacyBinarySbReader`. Same output (`FrostyModSupport/Actions/StandardModExecutor.cs`, `FrostySdk/IO/LegacyDeltaSbReader.cs`, `FrostySdk/IO/FileWindowStream.cs`)
+- `FrostyModExecutor.ReleaseBuildData` clears the mod data and asset lists when a build ends, also on errors, and compacts the large object heap once (`FrostyModSupport/FrostyModExecutor.cs`)
+- In the Mod Manager the executor uses `App.AssetManager` and `App.ResourceManager` when they belong to the same game folder and game version, instead of loading the cache again. The Editor still loads its own (`FrostyModSupport/FrostyModExecutor.cs`, `FrostySdk/Managers/AssetManager.cs`)
+- New `MemoryPeak` samples the working set and private bytes every 100 ms. The ModData build logs a "Memory:" line with the peak, what is in use after the build's data is released and the number of full collections. The cache build adds the same line to its timing report (`FrostySdk/MemoryPeak.cs` (new), `FrostySdk/LoadTimings.cs`, `FrostySdk/Managers/AssetManager.cs`, `FrostyModSupport/FrostyModExecutor.cs`)
+
 ## 1.7.8
 
 Tag `2026.12.02.1`. Data numbers: DAI ModData 4 -> 6.
