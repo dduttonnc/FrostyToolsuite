@@ -2647,6 +2647,19 @@ namespace Frosty.ModSupport
                 if (DiagnosticLog.Enabled)
                     DiagnosticLog.Log("Frosty's CryptBase.dll in the game folder: " + DiagnosticLog.DescribeFile(m_fs.BasePath + "CryptBase.dll"));
             }
+
+            // [DAV fix] install the version.dll startup shim so the bypass loads early
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard))
+            {
+                string shimResult = StartupShim.Apply(m_fs.BasePath, "ThirdParty", Config.Get<bool>("EarlyModLoader", true));
+                if (!string.IsNullOrEmpty(shimResult))
+                {
+                    App.Logger.Log(shimResult);
+                    DiagnosticLog.Log(shimResult);
+                    if (DiagnosticLog.Enabled)
+                        DiagnosticLog.Log("Early mod loader version.dll in the game folder: " + DiagnosticLog.DescribeFile(m_fs.BasePath + "version.dll"));
+                }
+            }
             CopyFileIfRequired(m_fs.BasePath + "user.cfg", modDataPath + "user.cfg");
 
             // [MEC fix] gets the game past EA's shut down servers

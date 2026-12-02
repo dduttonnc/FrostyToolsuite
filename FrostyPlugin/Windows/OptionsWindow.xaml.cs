@@ -85,6 +85,12 @@ namespace Frosty.Core.Windows
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool UseSteamProtocol { get; set; } = false;
 
+        [Category("Launch")]
+        [DisplayName("Veilguard Early Mod Loader")]
+        [Description("Loads Frosty's mod support before Veilguard starts, so mods apply reliably. Some Windows 10 setups need this. Turn off to use the previous method.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool EarlyModLoader { get; set; } = true;
+
         [Category("Logging")]
         [DisplayName("ModData Build Log")]
         [Description("Each time ModData is built, saves a file to the Logs folder next to the exe (ModDataBuild_ with the date and time) listing the superbundles, bundles and chunks the mods added or changed, by name and ID.\r\n\r\nMeant for mod authors. Diagnostic Logging covers troubleshooting. Automatic Log Cleanup deletes old files.")]
@@ -282,6 +288,7 @@ namespace Frosty.Core.Windows
             DisableLaunchProcessCheck = Config.Get<bool>("DisableLaunchProcessCheck", false);
             DisableShaderCacheSymLink = Config.Get<bool>("DisableShaderCacheSymLink", false);
             UseSteamProtocol = Config.Get<bool>("UseSteamProtocol", false);
+            EarlyModLoader = Config.Get<bool>("EarlyModLoader", true);
             PrintLog = Config.Get<bool>("PrintLog", false);
             UseAltSymLink = Config.Get<bool>("UseAltSymLink", false);
 
@@ -338,6 +345,7 @@ namespace Frosty.Core.Windows
             Config.Add("DisableLaunchProcessCheck", DisableLaunchProcessCheck);
             Config.Add("DisableShaderCacheSymLink", DisableShaderCacheSymLink);
             Config.Add("UseSteamProtocol", UseSteamProtocol);
+            Config.Add("EarlyModLoader", EarlyModLoader);
             Config.Add("PrintLog", PrintLog);
             Config.Add("UseAltSymLink", UseAltSymLink);
 
@@ -376,7 +384,7 @@ namespace Frosty.Core.Windows
             new[] { "Text Editor", nameof(TextEditorTabSize), nameof(TextEditorIndentOnEnter) },
             new[] { "Export to XML", nameof(ExportTabSize), nameof(ExportWithOffsets) },
             new[] { "Discord RPC", nameof(DiscordEnabled), nameof(DiscordHideProject), nameof(DiscordHideAsset) },
-            new[] { "Launch", nameof(UseSteamProtocol), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(CommandLineArgs) },
+            new[] { "Launch", nameof(UseSteamProtocol), nameof(EarlyModLoader), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(CommandLineArgs) },
             new[] { "Mods & ModData", nameof(MaxCasFileSize), nameof(UseAltSymLink) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
             new[] { "Interface", nameof(Theme), nameof(DragonAgeDayTheme), nameof(ColumnDividers), nameof(SmoothResize), nameof(ProgressView) },
@@ -654,7 +662,7 @@ namespace Frosty.Core.Windows
         // [DAI fix] groups and order shown on this page; settings keep their config keys
         private static readonly string[][] categoryLayout =
         {
-            new[] { "Launch", nameof(UseSteamProtocol), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(PostLaunchBehavior), nameof(CommandLineArgs) },
+            new[] { "Launch", nameof(UseSteamProtocol), nameof(EarlyModLoader), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(PostLaunchBehavior), nameof(CommandLineArgs) },
             new[] { "Mods & ModData", nameof(UseCustomModsDirectory), nameof(CustomModsDirectory), nameof(MaxCasFileSize), nameof(UseAltSymLink) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
             new[] { "Theme", nameof(Theme), nameof(ColumnDividers), nameof(CenterPaneArt) },
