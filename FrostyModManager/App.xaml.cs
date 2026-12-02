@@ -144,6 +144,7 @@ namespace FrostyModManager
             Frosty.Core.Windows.ModManagerOptionsData.ApplyModTooltips();
             Frosty.Core.Windows.ModManagerOptionsData.ApplyToolbarTools();
             Frosty.Core.Windows.ModManagerOptionsData.ApplyShortcutButton();
+            Frosty.Core.Windows.ModManagerOptionsData.ApplyPaneArt();
             Frosty.Core.Windows.ModManagerOptionsData.ApplyLogWrap();
 
             // [DAI fix] Single Instance option; a desktop shortcut still launches while Frosty is open

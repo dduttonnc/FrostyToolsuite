@@ -641,7 +641,7 @@ namespace Frosty.Core.Windows
             new[] { "Launch", nameof(UseSteamProtocol), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(PostLaunchBehavior), nameof(CommandLineArgs) },
             new[] { "Mods & ModData", nameof(UseCustomModsDirectory), nameof(CustomModsDirectory), nameof(MaxCasFileSize), nameof(UseAltSymLink) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
-            new[] { "Interface", nameof(Theme), nameof(DragonAgeDayTheme), nameof(DragonAgeDaySplash), nameof(ColumnDividers), nameof(ModTooltips), nameof(ToolbarTools), nameof(ShortcutButton), nameof(LogWrap), nameof(FloatingPanes), nameof(MovePanesTogether), nameof(RememberChoice), nameof(SingleInstance), nameof(ProfileView), nameof(ProgressView) },
+            new[] { "Interface", nameof(Theme), nameof(DragonAgeDayTheme), nameof(DragonAgeDaySplash), nameof(CenterPaneArt), nameof(ColumnDividers), nameof(ModTooltips), nameof(ToolbarTools), nameof(ShortcutButton), nameof(LogWrap), nameof(FloatingPanes), nameof(MovePanesTogether), nameof(RememberChoice), nameof(SingleInstance), nameof(ProfileView), nameof(ProgressView) },
             new[] { "Performance", nameof(WorkerPriority), nameof(WorkerThreads) },
             new[] { "Updates", nameof(UpdateCheck) },
         };
@@ -759,6 +759,23 @@ namespace Frosty.Core.Windows
                 Application.Current.Resources["ShortcutButtonVisibility"] = Config.Get<bool>("ShortcutButton", true) ? Visibility.Visible : Visibility.Collapsed;
         }
 
+        // [DAI fix] experimental: the Dragon Age Day themes' pane art in the middle instead of the corner
+        [Category("Interface")]
+        [DisplayName("Center Pane Art (Experimental)")]
+        [Description("Shows the art of the Dragon Age themes in the middle of the Available Mods and Applied Mods panes instead of the bottom right corner. Changes as soon as the options are saved.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool CenterPaneArt { get; set; } = false;
+
+        public static void ApplyPaneArt()
+        {
+            if (Application.Current == null)
+                return;
+
+            bool center = Config.Get<bool>("CenterPaneArt", false);
+            Application.Current.Resources["PaneDecoCornerVisibility"] = center ? Visibility.Collapsed : Visibility.Visible;
+            Application.Current.Resources["PaneDecoCenterVisibility"] = center ? Visibility.Visible : Visibility.Collapsed;
+        }
+
         // [DAI fix] off gives the old Log tab: one line per entry with a scroll bar along the bottom
         [Category("Interface")]
         [DisplayName("Wrap Log Text")]
@@ -800,6 +817,7 @@ namespace Frosty.Core.Windows
             ModTooltips = Config.Get<bool>("ModTooltips", true);
             ToolbarTools = Config.Get<bool>("ToolbarTools", true);
             ShortcutButton = Config.Get<bool>("ShortcutButton", true);
+            CenterPaneArt = Config.Get<bool>("CenterPaneArt", false);
             SingleInstance = Config.Get<bool>("SingleInstance", true);
             DragonAgeDaySplash = Config.Get<bool>("DragonAgeDaySplash", true);
             LogWrap = Config.Get<bool>("LogWrap", true);
@@ -827,6 +845,7 @@ namespace Frosty.Core.Windows
             Config.Add("ModTooltips", ModTooltips);
             Config.Add("ToolbarTools", ToolbarTools);
             Config.Add("ShortcutButton", ShortcutButton);
+            Config.Add("CenterPaneArt", CenterPaneArt);
             Config.Add("SingleInstance", SingleInstance);
             Config.Add("DragonAgeDaySplash", DragonAgeDaySplash);
             Config.Add("LogWrap", LogWrap);
@@ -835,6 +854,7 @@ namespace Frosty.Core.Windows
             ApplyModTooltips();
             ApplyToolbarTools();
             ApplyShortcutButton();
+            ApplyPaneArt();
             ApplyLogWrap();
 
             if (RememberChoice)

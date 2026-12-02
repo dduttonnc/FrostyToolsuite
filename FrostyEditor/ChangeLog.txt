@@ -16,6 +16,7 @@ Improvements:
 - Four new themes for Dragon Age Day: 'Dragon Age 1' (crimson and gold), 'Dragon Age 2' (violet and teal), 'Dragon Age 3' (templar blue and mage green) and 'Dragon Age 4' (all of those colors together). They have dragons and class icons in the title bar and in the corner of the Available Mods and Applied Mods panes. Pick them under Options > Interface > Theme at any time
 - From December 1 to Dragon Age Day (December 4) Frosty shows the theme picked in the new 'Dragon Age Day Theme' option (Options > Interface, 'Dragon Age 4' unless you change it), then goes back to your own theme. Set it to Off to keep your own theme
 - From December 1 to December 4 the Mod Manager opens with a Dragon Age Day window that counts down the days and has a link to dragonageday.com. On the day itself it celebrates with a small animation. Tick 'Don't show this again' on it to hide it for good. Turn 'Dragon Age Day Window' back on under Options > Interface to see it again
+- New 'Center Pane Art (Experimental)' option (Options > Interface) puts the Dragon Age themes' art in the middle of the two panes instead of the bottom right corner
 - Frosty Editor changes moved to their own notes (EDITOR_PATCH_NOTES.md on GitHub). These notes and the update window now list Mod Manager changes only
 
 v1.7.7.2 - 2026.12.01.1
