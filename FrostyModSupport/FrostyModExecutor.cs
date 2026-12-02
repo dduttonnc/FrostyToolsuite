@@ -17,6 +17,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Media;
+using System.Runtime;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -195,6 +196,7 @@ namespace Frosty.ModSupport
         private ResourceManager m_rm;
         private AssetManager m_am;
         private ILogger m_logger;
+        private MemoryPeak m_memory;
 
         private List<string> m_addedSuperBundles = new List<string>();
 
@@ -1458,7 +1460,40 @@ namespace Frosty.ModSupport
         {
             // [DAI fix] a second Mod Manager warns before it ends this one part way through
             using (CheckOnly ? null : InstanceMarks.Set(InstanceMarks.ApplyingMods))
-                return RunMods(inFs, cancelToken, inLogger, rootPath, modPackName, additionalArgs, modPaths);
+            {
+                try
+                {
+                    return RunMods(inFs, cancelToken, inLogger, rootPath, modPackName, additionalArgs, modPaths);
+                }
+                finally
+                {
+                    ReleaseBuildData();
+                }
+            }
+        }
+
+        // [DAI fix] the mod data and the game's asset lists stayed in memory after a build until some later cleanup, which an idle Frosty may never run
+        private void ReleaseBuildData()
+        {
+            m_memory?.Dispose();
+            if (m_am == null && m_archiveData.IsEmpty)
+                return;
+
+            m_archiveData.Clear();
+            m_modifiedEbx.Clear();
+            m_modifiedRes.Clear();
+            m_modifiedChunks.Clear();
+            m_modifiedFs.Clear();
+            m_modifiedBundles.Clear();
+            m_modifiedSuperBundles.Clear();
+            m_addedBundles.Clear();
+            m_resources.Clear();
+            m_casData = new CasDataInfo();
+            m_am = null;
+            m_rm = null;
+
+            GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
+            GC.Collect();
         }
 
         private int RunMods(FileSystemManager inFs, CancellationToken cancelToken, ILogger inLogger, string rootPath, string modPackName, string additionalArgs, string[] modPaths)
@@ -1615,6 +1650,7 @@ namespace Frosty.ModSupport
                 cancelToken.ThrowIfCancellationRequested();
                 // [DAI fix] each step's time goes to the log, to see where applying mods spends its time
                 Stopwatch stepWatch = Stopwatch.StartNew();
+                m_memory = new MemoryPeak();
                 bool listsTasks = !ProfilesLibrary.IsLoaded(ProfileVersion.Fifa19, ProfileVersion.Fifa20, ProfileVersion.Madden20,
                     ProfileVersion.StarWarsBattlefrontII, ProfileVersion.Battlefield5, ProfileVersion.StarWarsSquadrons);
                 ProgressDetails progress = new ProgressDetails(m_logger, listsTasks);
@@ -1642,16 +1678,27 @@ namespace Frosty.ModSupport
                     }
                 }
 
-                m_rm = new ResourceManager(m_fs);
-                m_rm.SetLogger(m_logger);
-                m_rm.Initialize();
+                // [DAI fix] the Mod Manager already has this game's cache loaded, so it isn't loaded a second time
+                AssetManager loaded = App.IsEditor ? null : App.AssetManager;
+                if (loaded != null && App.ResourceManager != null && loaded.FileSystem != null && loaded.FileSystem.Head == m_fs.Head
+                    && string.Equals(loaded.FileSystem.BasePath, m_fs.BasePath, StringComparison.OrdinalIgnoreCase))
+                {
+                    m_rm = App.ResourceManager;
+                    m_am = loaded;
+                }
+                else
+                {
+                    m_rm = new ResourceManager(m_fs);
+                    m_rm.SetLogger(m_logger);
+                    m_rm.Initialize();
 
-                cancelToken.ThrowIfCancellationRequested();
-                Logger.Log("Loading " + ProfilesLibrary.CacheName + ".cache");
+                    cancelToken.ThrowIfCancellationRequested();
+                    Logger.Log("Loading " + ProfilesLibrary.CacheName + ".cache");
 
-                m_am = new AssetManager(m_fs, m_rm);
-                m_am.SetLogger(m_logger);
-                m_am.Initialize(additionalStartup: false);
+                    m_am = new AssetManager(m_fs, m_rm);
+                    m_am.SetLogger(m_logger);
+                    m_am.Initialize(additionalStartup: false);
+                }
                 logStepTime("Loading the cache");
 
                 cancelToken.ThrowIfCancellationRequested();
@@ -2627,6 +2674,13 @@ namespace Frosty.ModSupport
                 {
                     App.Logger.Log($"Applied Mods in {watch.Elapsed.TotalSeconds:0.0}s ({WorkerPool.MaxThreads} CPU threads)");
                 }
+
+                // [DAI fix] the most memory the build used and what is left once its data is let go, to see what a change does to memory
+                MemoryPeak memory = m_memory;
+                ReleaseBuildData();
+                string memoryLine = memory.Finish(true);
+                if (memoryLine != null)
+                    App.Logger.Log(memoryLine);
             }
             else
             {

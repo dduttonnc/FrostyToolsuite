@@ -4,9 +4,9 @@ using System.IO;
 
 namespace FrostySdk.IO
 {
-    // [DAI fix] a patched bundle for the cache build. Same entries as LegacyBinarySbReader gives, but only the entries
-    // that aren't in the base bundle get their data unpacked, the cache build throws the rest away
-    internal static class LegacyDeltaSbReader
+    // [DAI fix] a patched bundle for the cache build and for applying mods. Same entries as LegacyBinarySbReader gives,
+    // but only the entries that differ from the base bundle get their data unpacked, the rest is never used
+    public static class LegacyDeltaSbReader
     {
         private class Wanted
         {
@@ -59,7 +59,8 @@ namespace FrostySdk.IO
         }
 
         // null when the bundle isn't laid out as expected, the caller then unpacks all of it with LegacyBinarySbReader
-        public static DbObject Read(Stream baseStream, Stream deltaStream, DbObject baseSb)
+        // matchByName is for applying mods: an entry is left out only when the base bundle has the same data under the same name
+        public static DbObject Read(Stream baseStream, Stream deltaStream, DbObject baseSb, bool matchByName = false)
         {
             CasReader baseReader = (baseStream != null) ? new CasReader(baseStream) : null;
             CasReader delta = new CasReader(deltaStream);
@@ -103,7 +104,23 @@ namespace FrostySdk.IO
             foreach (string listName in new[] { "ebx", "res", "chunks" })
             {
                 HashSet<Sha1> inBase = null;
-                if (baseSb != null)
+                Dictionary<object, Sha1> baseByKey = null;
+                HashSet<object> mixedKeys = null;
+                if (baseSb != null && matchByName)
+                {
+                    baseByKey = new Dictionary<object, Sha1>();
+                    mixedKeys = new HashSet<object>();
+                    foreach (DbObject baseEntry in baseSb.GetValue<DbObject>(listName))
+                    {
+                        object key = EntryKey(baseEntry, listName);
+                        Sha1 baseSha1 = baseEntry.GetValue<Sha1>("sha1");
+                        if (!baseByKey.TryGetValue(key, out Sha1 known))
+                            baseByKey.Add(key, baseSha1);
+                        else if (known != baseSha1)
+                            mixedKeys.Add(key);
+                    }
+                }
+                else if (baseSb != null)
                 {
                     inBase = new HashSet<Sha1>();
                     foreach (DbObject baseEntry in baseSb.GetValue<DbObject>(listName))
@@ -115,7 +132,18 @@ namespace FrostySdk.IO
                     long originalSize = entry.GetValue<long>("originalSize");
                     entry.AddValue("offset", position);
 
-                    if (inBase == null || !inBase.Contains(entry.GetValue<Sha1>("sha1")))
+                    bool sameAsBase;
+                    if (baseByKey != null)
+                    {
+                        object key = EntryKey(entry, listName);
+                        sameAsBase = baseByKey.TryGetValue(key, out Sha1 baseSha1) && baseSha1 == entry.GetValue<Sha1>("sha1") && !mixedKeys.Contains(key);
+                    }
+                    else
+                    {
+                        sameAsBase = inBase != null && inBase.Contains(entry.GetValue<Sha1>("sha1"));
+                    }
+
+                    if (!sameAsBase)
                     {
                         byte[] data = new byte[(int)originalSize];
                         entry.AddValue("data", data);
@@ -133,6 +161,13 @@ namespace FrostySdk.IO
                 Unpack(baseReader, delta, new Sink(wanted));
 
             return bundle;
+        }
+
+        private static object EntryKey(DbObject entry, string listName)
+        {
+            if (listName == "chunks")
+                return entry.GetValue<Guid>("id");
+            return entry.GetValue<int>("nameHash");
         }
 
         // CasReader.Read's way through the base and patch blocks, stopping once every wanted entry is filled
