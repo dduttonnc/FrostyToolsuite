@@ -894,10 +894,20 @@
                                                      Foreground="{DynamicResource SecondaryFontBrush}"
                                                      Background="{DynamicResource SurfaceAltBrush}" />
 
-                        <!-- [DAI fix] faint theme tint and art in the corner, both empty outside the Dragon Age Day themes -->
+                        <!-- [DAI fix] faint theme tint and art in the corner, the art grows with the pane. Both empty outside the Dragon Age Day themes -->
                         <Rectangle Grid.RowSpan="3" Fill="{DynamicResource PaneTintLeftBrush}" IsHitTestVisible="False"/>
-                        <Path Grid.RowSpan="3" Data="{DynamicResource PaneDecoLeftGeometry}" Fill="{DynamicResource PaneDecoLeftBrush}" Opacity="{DynamicResource PaneDecoOpacity}" Stretch="Uniform" MaxWidth="400" MaxHeight="270"
-                              HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,8,6" IsHitTestVisible="False"/>
+                        <Grid Grid.RowSpan="3" IsHitTestVisible="False">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="3*"/>
+                                <ColumnDefinition Width="7*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="62*"/>
+                                <RowDefinition Height="38*"/>
+                            </Grid.RowDefinitions>
+                            <Path Grid.Row="1" Grid.Column="1" Data="{DynamicResource PaneDecoLeftGeometry}" Fill="{DynamicResource PaneDecoLeftBrush}" Opacity="{DynamicResource PaneDecoOpacity}" Stretch="Uniform" MaxWidth="760" MaxHeight="520"
+                                  HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,8,6"/>
+                        </Grid>
                     </Grid>
                 </ctrl:FrostyDockablePanel>
 
@@ -1241,14 +1251,24 @@
 
                         <ctrl:FrostyDetachedTabControl Grid.Row="2" x:Name="tabContent" Foreground="{DynamicResource FontColor}" Grid.ColumnSpan="2"/>
 
-                        <!-- [DAI fix] faint theme tint and art in the corner, both empty outside the Dragon Age Day themes -->
+                        <!-- [DAI fix] faint theme tint and art in the corner, the art grows with the pane. Both empty outside the Dragon Age Day themes -->
                         <Rectangle Grid.RowSpan="3" Fill="{DynamicResource PaneTintRightBrush}" IsHitTestVisible="False"/>
-                        <Path Grid.RowSpan="3" Data="{DynamicResource PaneDecoRightGeometry}" Fill="{DynamicResource PaneDecoRightBrush}" Opacity="{DynamicResource PaneDecoOpacity}" Stretch="Uniform" MaxWidth="400" MaxHeight="270"
-                              HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,8,6" IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5">
-                            <Path.RenderTransform>
-                                <ScaleTransform ScaleX="-1"/>
-                            </Path.RenderTransform>
-                        </Path>
+                        <Grid Grid.RowSpan="3" IsHitTestVisible="False">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="3*"/>
+                                <ColumnDefinition Width="7*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="62*"/>
+                                <RowDefinition Height="38*"/>
+                            </Grid.RowDefinitions>
+                            <Path Grid.Row="1" Grid.Column="1" Data="{DynamicResource PaneDecoRightGeometry}" Fill="{DynamicResource PaneDecoRightBrush}" Opacity="{DynamicResource PaneDecoOpacity}" Stretch="Uniform" MaxWidth="760" MaxHeight="520"
+                                  HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,8,6" RenderTransformOrigin="0.5,0.5">
+                                <Path.RenderTransform>
+                                    <ScaleTransform ScaleX="-1"/>
+                                </Path.RenderTransform>
+                            </Path>
+                        </Grid>
                     </Grid>
                 </ctrl:FrostyDockablePanel>
             </Grid>
