@@ -45,7 +45,8 @@ Improvements:
 - New Backup and Restore tools under Advanced (and Tools > Advanced). Back Up Settings saves everything the Mod Manager remembers for all games into one .frostybackup file: options, the game list, packs, load orders, categories and window layout. Back Up Settings and Mods also puts every mod for every game in it. You pick where the file is saved
 - Restore From Backup brings a backup back and restarts Frosty. It refuses files that aren't Frosty backups, asks before it replaces anything and saves your current settings first, in Documents\Frosty Backups, so you can undo it. Mods you have that aren't in the backup are kept. If mods from the backup are already in your Mods folder it asks whether to copy them again
 - The Load Profile window has a Restore Backup button, so a backup can be restored on a fresh install before any game is set up. The window is a little wider to fit it
-- Decryption keys (.key files, like DragonAgeTheVeilguard.key) are never put in a backup. Keep your own copy of those
+- Decryption keys (.key files, like DragonAgeTheVeilguard.key) are never put in those backups. They have their own: Back Up Keys (Advanced) saves the key files from the Frosty folder into one .frostykeys file, with the name and place you pick. Never share that file
+- Restore Keys (Advanced) puts the keys from a key backup back. It refuses other files and asks before it replaces a key you have. A replaced key is kept with .old added to its name. The Restore Backup button on the Load Profile window takes a key backup too
 - Frosty Editor changes moved to their own notes (EDITOR_PATCH_NOTES.md on GitHub). These notes and the update window now list Mod Manager changes only
 
 Bug Fixes:
