@@ -759,9 +759,9 @@ namespace Frosty.Core.Windows
                 Application.Current.Resources["ShortcutButtonVisibility"] = Config.Get<bool>("ShortcutButton", true) ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        // [DAI fix] experimental: the Dragon Age Day themes' pane art in the middle instead of the corner
+        // [DAI fix] the Dragon Age Day themes' pane art in the middle instead of the corner
         [Category("Interface")]
-        [DisplayName("Center Pane Art (Experimental)")]
+        [DisplayName("Center Pane Art")]
         [Description("Shows the art of the Dragon Age themes in the middle of the Available Mods and Applied Mods panes instead of the bottom right corner. Changes as soon as the options are saved.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool CenterPaneArt { get; set; } = false;
