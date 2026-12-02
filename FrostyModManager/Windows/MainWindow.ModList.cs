@@ -57,6 +57,7 @@ namespace FrostyModManager
         private const string ManualCategoriesKey = "ManualModCategories";
         private const string CategoryAssignmentsKey = "ModCategoryAssignments";
         private const string CategoryNamesKey = "ModCategoryNames";
+        private const string CategoryAliasesKey = "ModCategoryAliases";
         private const string CategoryMenuTag = "category";
 
         private bool manualCategoriesLoaded;
@@ -71,19 +72,31 @@ namespace FrostyModManager
                 return;
             manualCategoriesLoaded = true;
 
-            foreach (string entry in Config.Get<string>(CategoryAssignmentsKey, "", ConfigScope.Game).Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries))
+            ReadPairs(CategoryAssignmentsKey, modCategories.Assignments, false);
+            ReadPairs(CategoryAliasesKey, modCategories.Aliases, true);
+            modCategories.ManualNames.AddRange(Config.Get<string>(CategoryNamesKey, "", ConfigScope.Game).Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries).Select(UnescapeName));
+        }
+
+        // an author's category can hold any character, the entries are split on |
+        private static string EscapeName(string name) => name.Replace("%", "%25").Replace("|", "%7C");
+        private static string UnescapeName(string name) => name.Replace("%7C", "|").Replace("%25", "%");
+
+        // a file name has no colon, and neither has a name the player typed, so the colon to split on is the first or the last one
+        private static void ReadPairs(string key, Dictionary<string, string> pairs, bool splitAtLast)
+        {
+            foreach (string entry in Config.Get<string>(key, "", ConfigScope.Game).Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries))
             {
-                int split = entry.IndexOf(':');
+                int split = splitAtLast ? entry.LastIndexOf(':') : entry.IndexOf(':');
                 if (split > 0 && split < entry.Length - 1)
-                    modCategories.Assignments[entry.Substring(0, split)] = entry.Substring(split + 1);
+                    pairs[UnescapeName(entry.Substring(0, split))] = UnescapeName(entry.Substring(split + 1));
             }
-            modCategories.ManualNames.AddRange(Config.Get<string>(CategoryNamesKey, "", ConfigScope.Game).Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries));
         }
 
         private void SaveManualCategories()
         {
-            Config.Add(CategoryAssignmentsKey, string.Join("|", modCategories.Assignments.Select(pair => pair.Key + ":" + pair.Value)), ConfigScope.Game);
-            Config.Add(CategoryNamesKey, string.Join("|", modCategories.ManualNames), ConfigScope.Game);
+            Config.Add(CategoryAssignmentsKey, string.Join("|", modCategories.Assignments.Select(pair => EscapeName(pair.Key) + ":" + EscapeName(pair.Value))), ConfigScope.Game);
+            Config.Add(CategoryAliasesKey, string.Join("|", modCategories.Aliases.Select(pair => EscapeName(pair.Key) + ":" + EscapeName(pair.Value))), ConfigScope.Game);
+            Config.Add(CategoryNamesKey, string.Join("|", modCategories.ManualNames.Select(EscapeName)), ConfigScope.Game);
             Config.Save();
             GroupAvailableMods();
         }
@@ -109,8 +122,15 @@ namespace FrostyModManager
         private string AskCategoryName(string title, string current)
         {
             Windows.SeparatorWindow win = new Windows.SeparatorWindow { Title = title };
+            // the greyed out "Name" hint showed on top of a filled in name
+            if (!string.IsNullOrEmpty(current))
+                win.nameSeparatorTextBox.WatermarkText = "";
             win.nameSeparatorTextBox.Text = current ?? "";
-            win.nameSeparatorTextBox.SelectAll();
+            win.Loaded += (s, e) =>
+            {
+                win.nameSeparatorTextBox.Focus();
+                win.nameSeparatorTextBox.SelectAll();
+            };
             return win.ShowDialog() == true ? win.NameSeparator.Trim() : null;
         }
 
@@ -123,6 +143,7 @@ namespace FrostyModManager
             List<IFrostyMod> mods = moveSelectedMods ? availableModsList.SelectedItems.OfType<IFrostyMod>().ToList() : new List<IFrostyMod>();
             if (!modCategories.AllNames().Any(existing => SameCategory(existing, name)))
                 modCategories.ManualNames.Add(name);
+            modCategories.Aliases.Remove(name);
             foreach (IFrostyMod mod in mods.Where(mod => mod.Filename != null))
                 modCategories.Assignments[mod.Filename] = name;
             SaveManualCategories();
@@ -134,11 +155,12 @@ namespace FrostyModManager
             if (string.IsNullOrEmpty(newName) || newName == oldName)
                 return;
 
-            foreach (IFrostyMod mod in availableMods.Where(mod => mod.Filename != null && SameCategory(modCategories.CategoryOf(mod), oldName)).ToList())
-                modCategories.Assignments[mod.Filename] = newName;
-            // mods that are not installed right now keep following the category
             foreach (string file in modCategories.Assignments.Where(pair => SameCategory(pair.Value, oldName)).Select(pair => pair.Key).ToList())
                 modCategories.Assignments[file] = newName;
+            // mods whose author used the old name follow it, also ones installed later
+            modCategories.Aliases.Remove(newName);
+            if (!SameCategory(oldName, newName))
+                modCategories.Aliases[oldName] = newName;
 
             modCategories.ManualNames.RemoveAll(name => SameCategory(name, oldName) || SameCategory(name, newName));
             modCategories.ManualNames.Add(newName);
@@ -151,17 +173,25 @@ namespace FrostyModManager
             SaveManualCategories();
         }
 
-        // a category the player made, or moved mods into; an author's own category goes away by itself once it is empty
-        private bool IsOwnCategory(string name)
+        // the default category only holds mods without one, so it can go once the player's own mods are out of it
+        private bool CanDeleteCategory(string name)
         {
-            return modCategories.ManualNames.Any(own => SameCategory(own, name)) || modCategories.Assignments.Values.Any(own => SameCategory(own, name));
+            return !SameCategory(name, ModCategoryGrouping.DefaultCategory)
+                || modCategories.ManualNames.Any(own => SameCategory(own, name))
+                || modCategories.Assignments.Values.Any(own => SameCategory(own, name));
         }
 
+        // mods the player moved in go back to their author's category, mods the author put in it go to the default category
         private void DeleteCategory(string name)
         {
             foreach (string file in modCategories.Assignments.Where(pair => SameCategory(pair.Value, name)).Select(pair => pair.Key).ToList())
                 modCategories.Assignments.Remove(file);
             modCategories.ManualNames.RemoveAll(own => SameCategory(own, name));
+            if (!SameCategory(name, ModCategoryGrouping.DefaultCategory))
+                modCategories.Aliases[name] = ModCategoryGrouping.DefaultCategory;
+
+            if (foldedModGroups != null && foldedModGroups.Remove(name))
+                Config.Add(FoldedGroupsKey, string.Join("|", foldedModGroups), ConfigScope.Game);
             SaveManualCategories();
         }
 
@@ -204,8 +234,8 @@ namespace FrostyModManager
                 {
                     menu.Items.Add(CategoryMenuItem("Rename Category...", () => RenameCategory(header)));
                     MenuItem delete = CategoryMenuItem("Delete Category", () => DeleteCategory(header));
-                    delete.IsEnabled = IsOwnCategory(header);
-                    delete.ToolTip = "Removes a category you made. Its mods go back to the category their author gave them.";
+                    delete.IsEnabled = CanDeleteCategory(header);
+                    delete.ToolTip = "Removes this category. Mods you moved into it go back to the category their author gave them. Mods their author put in it go to " + ModCategoryGrouping.DefaultCategory + ".";
                     ToolTipService.SetShowOnDisabled(delete, true);
                     menu.Items.Add(delete);
                 }
@@ -303,6 +333,11 @@ namespace FrostyModManager
         public bool Manual { get; set; }
         public Dictionary<string, string> Assignments { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         public List<string> ManualNames { get; } = new List<string>();
+        // an author's category the player renamed or deleted, and where its mods are shown instead
+        public Dictionary<string, string> Aliases { get; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        // FrostyModDetails gives this to mods without a category
+        public const string DefaultCategory = "Misc";
 
         public void Update(IEnumerable<IFrostyMod> mods)
         {
@@ -322,9 +357,15 @@ namespace FrostyModManager
 
         private string RawCategory(IFrostyMod mod)
         {
-            if (Manual && mod?.Filename != null && Assignments.TryGetValue(mod.Filename, out string own))
+            if (!Manual)
+                return mod?.ModDetails?.Category;
+            if (mod?.Filename != null && Assignments.TryGetValue(mod.Filename, out string own))
                 return own;
-            return mod?.ModDetails?.Category;
+
+            string category = Clean(mod?.ModDetails?.Category);
+            for (int i = 0; i < 8 && Aliases.TryGetValue(category, out string shown); i++)
+                category = Clean(shown);
+            return category;
         }
 
         private string NameOf(string category)
