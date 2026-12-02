@@ -2,7 +2,7 @@
 
 The detail behind [EDITOR_PATCH_NOTES.md](../EDITOR_PATCH_NOTES.md): what changed in the code and which files. Same three sections, newest first:
 
-1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.7.1, v1.7.6, v1.7.5, v1.7.1 and v1.7
+1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.8, v1.7.7.1, v1.7.6, v1.7.5, v1.7.1 and v1.7
 2. [J-Lyt's Frosty](#2-j-lyts-frosty): v1.0.7 builds
 3. [Original Frosty Toolsuite](#3-original-frosty-toolsuite): v1.0.0 to v1.0.6.4
 
@@ -12,7 +12,9 @@ Mod Manager changes, and changes the two programs share, are in [CHANGELOG.md](C
 
 Code changes are marked with a `[DAI fix]` comment (`[MEA fix]`, `[DS fix]`, `[SWBF2 fix]` and `[MEC fix]` for those games' own changes).
 
-## Not released yet
+## 1.7.8
+
+Tag `2026.12.02.1`.
 
 - New `SharedConfig`: the settings both programs use are read and written through `shared_config.json` in `%LocalAppData%\Frosty`. The first run starts it from `manager_config.json`, each program keeps a copy in its own file, and a file watcher picks up the other program's saves while running (`FrostyPlugin/SharedConfig.cs` (new), `FrostyPlugin/Config.cs`, `FrostyPlugin/FrostyCore.csproj`)
 - The shared options moved from `ModManagerOptionsData` to `BaseOptionsData`. `EditorOptionsData` has a `categoryLayout` and the new 'Share Settings With Mod Manager' (`ShareSettings`, Editor only, default on). The Options window shows the game pages in the Editor and reloads when the other program saves (`FrostyPlugin/Windows/OptionsWindow.xaml.cs`)
