@@ -24,6 +24,7 @@ namespace FrostySdk
         private static long superBundleStart;
 
         public static bool CacheBuilt { get; set; }
+        public static string MemoryLine { get; set; }
 
         public static long Now => Stopwatch.GetTimestamp();
 
@@ -57,6 +58,7 @@ namespace FrostySdk
             superBundle = null;
             fullCleanups = 0;
             CacheBuilt = false;
+            MemoryLine = null;
         }
 
         private static double Seconds(Step step) => Interlocked.Read(ref ticks[(int)step]) / (double)Stopwatch.Frequency;
@@ -106,6 +108,8 @@ namespace FrostySdk
 
             lines.Add("  After loading: " + string.Join(", ", Part("saving patched data", Step.SavePatchedData), Part("memory cleanup", Step.Cleanup),
                 Part("writing the cache", Step.WriteCache)) + $" ({fullCleanups} full memory cleanups in all)");
+            if (MemoryLine != null)
+                lines.Add(MemoryLine);
 
             if (superBundles.Count > 0)
             {
