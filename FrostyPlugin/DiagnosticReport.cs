@@ -267,7 +267,7 @@ namespace Frosty.Core
                 string dataPath = candidates.FirstOrDefault(c => File.Exists(Path.Combine(c, "mods.json"))) ?? candidates[0];
                 string modsJson = Path.Combine(dataPath, "mods.json");
                 string version = Path.Combine(dataPath, "moddata_version.txt");
-                DiagnosticLog.Log($"ModData pack '{pack.Name}': {pack.FullName}, made {pack.LastWriteTime:yyyy-MM-dd HH:mm}, mods.json {(File.Exists(modsJson) ? "found" : "missing")}, moddata_version {(File.Exists(version) ? File.ReadAllText(version).Trim() : "missing")}");
+                DiagnosticLog.Log($"ModData pack '{pack.Name}': {pack.FullName}, made {pack.LastWriteTime:yyyy-MM-dd HH:mm}, mods.json {(File.Exists(modsJson) ? "found" : "missing")}, moddata_version {(File.Exists(version) ? string.Join(", ", File.ReadAllLines(version).Select(l => l.Trim()).Where(l => l.Length > 0)) : "missing")}");
             }
         }
 

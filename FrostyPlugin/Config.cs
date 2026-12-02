@@ -513,6 +513,7 @@ namespace Frosty.Core
             if (!Directory.Exists(App.GlobalSettingsPath))
                 Directory.CreateDirectory(App.GlobalSettingsPath);
 
+            SharedConfig.StampOwn(Current);
             using (StreamWriter writer = new StreamWriter(path))
             {
                 writer.WriteLine(JsonConvert.SerializeObject(Current, Formatting.Indented));
@@ -547,6 +548,8 @@ namespace Frosty.Core
 
             SharedConfig.Stop();
             SharedConfig.Refresh(false);
+            if (SharedConfig.TookOwnChanges)
+                Save(path);
         }
     }
 }

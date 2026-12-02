@@ -18,6 +18,8 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 - Available Mods: make your own categories with the new 'Manual Mod Categories' option (Options > Main Window, or right-click the list)
 - Manual categories can have subcategories, up to 5 levels deep, and their mods move right with them
 - Applied Mods: long mod names no longer run under 'High Priority'
+- Settings changed in an older Frosty Mod Manager are no longer undone when this one starts
+- ModData rebuilt by an older Frosty is rebuilt once, so this version's fixes apply
 - Expand All and Collapse All buttons in both mod lists and in Options
 - Available Mods: categories show how many mods they hold
 - Available Mods: Skyhold and skyhold are one group now, and column widths and folded groups are remembered
