@@ -39,11 +39,12 @@ Improvements:
 - Applied Mods: a category (separator) folds and unfolds the mods under it. Click its arrow or double-click it. Folded categories are remembered per game and pack and show how many mods they hold
 - Applied Mods: folding never changes the load order. A folded category moves together with its mods when you drag it or use the arrow buttons, and a mod dropped into a folded category opens it
 - New 'Manual Mod Categories' option (Options > Main Window, or right-click the Available Mods list): group Available Mods by categories you make yourself instead of the ones the mod authors set. It starts from the authors' categories. Right-click a mod to move it to a category or a new one, right-click a category to rename or delete it, or drag mods onto a category. Deleting a category sends the mods you moved into it back to their author's category, and the mods their author put in it to Misc. Saved per game. Off by default, and turning it off brings the authors' categories back and keeps yours for later
-- Manual Mod Categories: categories can have subcategories, up to 5 levels deep (Armor > Head > Hoods). Right-click a category for New Subcategory, and Move to Category lists them. Deleting a subcategory moves its mods up into the category it was in. Each one folds on its own and folding a category hides its subcategories
+- Manual Mod Categories: categories can have subcategories, up to 5 levels deep (Armor > Head > Hoods). Right-click a category for New Subcategory, and Move to Category lists them. Deleting a subcategory moves its mods up into the category it was in. Each one folds on its own and folding a category hides its subcategories. Mods in a subcategory move right with it, the other columns stay in line
 - Expand All and Collapse All buttons for the categories: in Available Mods at the right of the Filter box, in Applied Mods after the add category button, and for the groups in Options beside its Filter box. Also on the right-click menu of both mod lists. What they fold is remembered like a fold by hand
 - Frosty Editor changes moved to their own notes (EDITOR_PATCH_NOTES.md on GitHub). These notes and the update window now list Mod Manager changes only
 
 Bug Fixes:
+- Applied Mods: a long mod name no longer runs under 'High Priority' or 'Low Priority' and the number. It's cut short with ... instead
 - DAV: fixes the game closing a second or two after launch with mods on some Windows 10 PCs. Frosty now loads its mod support before the game checks the mod files. Turn off the new 'Veilguard Early Mod Loader' option (Options > Launch, or on the Load Profile window) to use the old method. Not tested on Windows 10 yet
 
 v1.7.7.2 - 2026.12.01.1

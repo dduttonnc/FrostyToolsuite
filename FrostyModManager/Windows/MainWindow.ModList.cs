@@ -32,6 +32,7 @@ namespace FrostyModManager
             LoadManualCategories();
             modCategories.Manual = ManualCategories;
             ModCategoryGrouping.Nested = modCategories.Manual;
+            ModCategoryGrouping.Current = modCategories;
             modCategories.Update(availableMods);
 
             // no property name: the converter gets the mod itself
@@ -540,6 +541,7 @@ namespace FrostyModManager
 
         // Manual categories: "Armor/Head" is the subcategory Head in Armor
         public static bool Nested { get; set; }
+        public static ModCategoryGrouping Current { get; set; }
 
         public static string Normalize(string path) => string.Join("/", (path ?? "").Split('/').Select(part => part.Trim()).Where(part => part != ""));
 
@@ -666,6 +668,12 @@ namespace FrostyModManager
     {
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
         {
+            if (parameter as string == "indent")
+            {
+                string category = (ModCategoryGrouping.Nested && value is IFrostyMod mod) ? ModCategoryGrouping.Current?.CategoryOf(mod) : null;
+                return new Thickness(18 * Math.Max(0, ModCategoryGrouping.Depth(category) - 1), 0, 16, 0);
+            }
+
             string path = value as string;
             bool nested = ModCategoryGrouping.Nested && path != null;
             if (parameter as string == "margin")
