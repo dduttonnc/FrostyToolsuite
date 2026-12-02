@@ -459,7 +459,7 @@ namespace FrostyModManager.Windows
                 return;
             }
 
-            // [DAI fix] Dragon Age Day greeting, December 4 only
+            // [DAI fix] Dragon Age Day countdown, December 1 to 4
             if (DragonAgeDayWindow.ShouldShow())
             {
                 await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);

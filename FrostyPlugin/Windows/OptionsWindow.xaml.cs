@@ -131,10 +131,10 @@ namespace Frosty.Core.Windows
         [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
         public CustomComboData<string, string> Theme { get; set; }
 
-        // [DAI fix] the theme for Dragon Age Day, the saved Theme is left alone and comes back the next day
+        // [DAI fix] the theme for the Dragon Age Day event, the saved Theme is left alone and comes back after it
         [Category("Interface")]
         [DisplayName("Dragon Age Day Theme")]
-        [Description("On Dragon Age Day (December 4) Frosty shows this theme for the day and goes back to your own theme the day after. Pick Off to keep your own theme on that day. Both themes can also be picked under Theme at any time.")]
+        [Description("From December 1 to Dragon Age Day (December 4) Frosty shows this theme, then goes back to your own theme. Pick Off to keep your own theme on those days. These themes can also be picked under Theme at any time.")]
         [EbxFieldMeta(EbxFieldType.Struct)]
         [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
         public CustomComboData<string, string> DragonAgeDayTheme { get; set; }
@@ -144,8 +144,8 @@ namespace Frosty.Core.Windows
         public static void ApplyTheme()
         {
             string theme = Config.Get<string>("Theme", FrostyThemeManager.DefaultTheme);
-            string dayTheme = Config.Get<string>("DragonAgeDayTheme", FrostyThemeManager.DragonAgeDayThemes[0]);
-            if (FrostyThemeManager.IsDragonAgeDay && Array.IndexOf(FrostyThemeManager.DragonAgeDayThemes, dayTheme) >= 0)
+            string dayTheme = Config.Get<string>("DragonAgeDayTheme", FrostyThemeManager.DragonAgeDayDefaultTheme);
+            if (FrostyThemeManager.IsDragonAgeDayEvent && Array.IndexOf(FrostyThemeManager.DragonAgeDayThemes, dayTheme) >= 0)
                 theme = dayTheme;
             FrostyThemeManager.Apply(theme);
         }
@@ -299,11 +299,11 @@ namespace Frosty.Core.Windows
             Theme.SelectedIndex = Math.Max(0, themeNames.IndexOf(Config.Get<string>("Theme", FrostyThemeManager.DefaultTheme)));
 
             List<string> dayThemes = FrostyThemeManager.DragonAgeDayThemes.ToList();
-            List<string> dayThemeNames = dayThemes.Select((t, i) => FrostyThemeManager.ThemeDisplayNames[themeNames.IndexOf(t)] + ((i == 0) ? " (default)" : "")).ToList();
+            List<string> dayThemeNames = dayThemes.Select((t, i) => FrostyThemeManager.ThemeDisplayNames[themeNames.IndexOf(t)] + ((t == FrostyThemeManager.DragonAgeDayDefaultTheme) ? " (default)" : "")).ToList();
             dayThemes.Add(DragonAgeDayOff);
             dayThemeNames.Add(DragonAgeDayOff);
             DragonAgeDayTheme = new CustomComboData<string, string>(dayThemes, dayThemeNames);
-            DragonAgeDayTheme.SelectedIndex = Math.Max(0, dayThemes.IndexOf(Config.Get<string>("DragonAgeDayTheme", dayThemes[0])));
+            DragonAgeDayTheme.SelectedIndex = Math.Max(0, dayThemes.IndexOf(Config.Get<string>("DragonAgeDayTheme", FrostyThemeManager.DragonAgeDayDefaultTheme)));
 
             LogCleanupDays = new CustomComboData<string, string>(logCleanupDayValues, logCleanupDayValues.Select(d => (d == DefaultLogCleanupDays) ? d + " days (default)" : d + " days").ToList());
             int dayIndex = logCleanupDayValues.IndexOf(Config.Get<string>("LogCleanupDays", DefaultLogCleanupDays));
@@ -641,7 +641,7 @@ namespace Frosty.Core.Windows
             new[] { "Launch", nameof(UseSteamProtocol), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(PostLaunchBehavior), nameof(CommandLineArgs) },
             new[] { "Mods & ModData", nameof(UseCustomModsDirectory), nameof(CustomModsDirectory), nameof(MaxCasFileSize), nameof(UseAltSymLink) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
-            new[] { "Interface", nameof(Theme), nameof(DragonAgeDayTheme), nameof(ColumnDividers), nameof(ModTooltips), nameof(ToolbarTools), nameof(ShortcutButton), nameof(LogWrap), nameof(FloatingPanes), nameof(MovePanesTogether), nameof(RememberChoice), nameof(SingleInstance), nameof(ProfileView), nameof(ProgressView) },
+            new[] { "Interface", nameof(Theme), nameof(DragonAgeDayTheme), nameof(DragonAgeDaySplash), nameof(ColumnDividers), nameof(ModTooltips), nameof(ToolbarTools), nameof(ShortcutButton), nameof(LogWrap), nameof(FloatingPanes), nameof(MovePanesTogether), nameof(RememberChoice), nameof(SingleInstance), nameof(ProfileView), nameof(ProgressView) },
             new[] { "Performance", nameof(WorkerPriority), nameof(WorkerThreads) },
             new[] { "Updates", nameof(UpdateCheck) },
         };
@@ -660,6 +660,13 @@ namespace Frosty.Core.Windows
         [Description("Only one Frosty Mod Manager runs at a time. Starting a second one asks whether to end the one already running. Desktop shortcuts still launch while Frosty is open. Turn off to run several at once.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool SingleInstance { get; set; } = true;
+
+        // [DAI fix] 'Don't show this again' on the window turns this off
+        [Category("Interface")]
+        [DisplayName("Dragon Age Day Window")]
+        [Description("From December 1 to Dragon Age Day (December 4) Frosty opens with a window that counts down to the day. Turn off to never show it.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool DragonAgeDaySplash { get; set; } = true;
 
         // [DAI fix] Minimize is what the Mod Manager always did after a launch
         [Category("Launch")]
@@ -794,6 +801,7 @@ namespace Frosty.Core.Windows
             ToolbarTools = Config.Get<bool>("ToolbarTools", true);
             ShortcutButton = Config.Get<bool>("ShortcutButton", true);
             SingleInstance = Config.Get<bool>("SingleInstance", true);
+            DragonAgeDaySplash = Config.Get<bool>("DragonAgeDaySplash", true);
             LogWrap = Config.Get<bool>("LogWrap", true);
             FloatingPanes = Config.Get<bool>("FloatingPanes", false);
             MovePanesTogether = Config.Get<bool>("FloatingPanesMoveTogether", false);
@@ -820,6 +828,7 @@ namespace Frosty.Core.Windows
             Config.Add("ToolbarTools", ToolbarTools);
             Config.Add("ShortcutButton", ShortcutButton);
             Config.Add("SingleInstance", SingleInstance);
+            Config.Add("DragonAgeDaySplash", DragonAgeDaySplash);
             Config.Add("LogWrap", LogWrap);
             Config.Add("FloatingPanes", FloatingPanes);
             Config.Add("FloatingPanesMoveTogether", MovePanesTogether);

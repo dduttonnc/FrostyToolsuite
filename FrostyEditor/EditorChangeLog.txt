@@ -25,7 +25,7 @@ Improvements:
 - Editor (DAI): textures in mods exported from the Editor, or launched from it, were black with rainbow patches in game. Fixed
 - Editor: its changes now have their own notes (EDITOR_PATCH_NOTES.md and EDITOR_QUICK_NOTES.md). The Change Log on the start page and the update window list Editor changes only
 - Editor: the lines between list columns are easy to see in every theme, and easier to grab to resize a column. Turn off the new 'Column Dividers' option (Options > Interface) for the old faint lines. Shared with the Mod Manager
-- Editor: four new themes for Dragon Age Day, 'Dragon Age 1' to 'Dragon Age 4', with dragons and class icons in the title bar. On December 4 the Editor shows the one picked in the new 'Dragon Age Day Theme' option (Options > Interface) for the day. Set it to Off to keep your own theme
+- Editor: four new themes for Dragon Age Day, 'Dragon Age 1' to 'Dragon Age 4', with dragons and class icons in the title bar. From December 1 to December 4 the Editor shows the one picked in the new 'Dragon Age Day Theme' option (Options > Interface). Set it to Off to keep your own theme
 
 v1.7.7.2 - 2026.12.01.1
 --------
