@@ -31,6 +31,7 @@ namespace FrostyModManager
 
             LoadManualCategories();
             modCategories.Manual = ManualCategories;
+            ModCategoryGrouping.Nested = modCategories.Manual;
             modCategories.Update(availableMods);
 
             // no property name: the converter gets the mod itself
@@ -151,49 +152,127 @@ namespace FrostyModManager
             SaveManualCategories();
         }
 
-        private void RenameCategory(string oldName)
+        // a subcategory is saved as its path, "Armor/Head/Hoods"; names the player types can't hold a /
+        private const int MaxCategoryDepth = 5;
+
+        private void NewSubcategory(string parent, bool moveSelectedMods)
         {
-            string newName = AskCategoryName("Rename Category", oldName);
+            if (ModCategoryGrouping.Depth(parent) >= MaxCategoryDepth)
+                return;
+
+            string name = AskCategoryName("New Subcategory in " + ModCategoryGrouping.LastPart(parent), null);
+            if (string.IsNullOrEmpty(name))
+                return;
+
+            string path = parent + "/" + name;
+            List<IFrostyMod> mods = moveSelectedMods ? availableModsList.SelectedItems.OfType<IFrostyMod>().ToList() : new List<IFrostyMod>();
+            if (!modCategories.ManualNames.Any(existing => SameCategory(existing, path)))
+                modCategories.ManualNames.Add(path);
+            modCategories.Aliases.Remove(path);
+            foreach (IFrostyMod mod in mods.Where(mod => mod.Filename != null))
+                modCategories.Assignments[mod.Filename] = path;
+
+            // the new subcategory is shown, so its parents are opened
+            if (foldedModGroups != null && foldedModGroups.RemoveWhere(folded => ModCategoryGrouping.IsSameOrInside(path, folded)) > 0)
+                Config.Add(FoldedGroupsKey, string.Join("|", foldedModGroups), ConfigScope.Game);
+            SaveManualCategories();
+        }
+
+        private static bool InTree(string path, string root) => ModCategoryGrouping.IsSameOrInside(path, root);
+
+        // path moved from under root to under newRoot; flattened, everything lands in newRoot itself
+        private static string MoveTree(string path, string root, string newRoot, bool flatten)
+        {
+            return (flatten || path.Length == root.Length) ? newRoot : newRoot + path.Substring(root.Length);
+        }
+
+        private void RenameCategory(string oldPath)
+        {
+            string parent = ModCategoryGrouping.ParentOf(oldPath);
+            string oldName = ModCategoryGrouping.LastPart(oldPath);
+            string newName = AskCategoryName(parent != null ? "Rename Subcategory" : "Rename Category", oldName);
             if (string.IsNullOrEmpty(newName) || newName == oldName)
                 return;
 
-            foreach (string file in modCategories.Assignments.Where(pair => SameCategory(pair.Value, oldName)).Select(pair => pair.Key).ToList())
-                modCategories.Assignments[file] = newName;
-            // mods whose author used the old name follow it, also ones installed later
-            modCategories.Aliases.Remove(newName);
-            if (!SameCategory(oldName, newName))
-                modCategories.Aliases[oldName] = newName;
+            string newPath = parent != null ? parent + "/" + newName : newName;
+            MoveCategoryTree(oldPath, newPath, false);
+            if (!modCategories.ManualNames.Any(name => SameCategory(name, newPath)))
+                modCategories.ManualNames.Add(newPath);
+            SaveManualCategories();
+        }
 
-            modCategories.ManualNames.RemoveAll(name => SameCategory(name, oldName) || SameCategory(name, newName));
-            modCategories.ManualNames.Add(newName);
-
-            if (foldedModGroups != null && foldedModGroups.Remove(oldName))
+        // everything saved under oldRoot moves to newRoot (renamed, or flattened into a parent); null newRoot removes it
+        private void MoveCategoryTree(string oldRoot, string newRoot, bool flatten)
+        {
+            foreach (KeyValuePair<string, string> pair in modCategories.Assignments.Where(pair => InTree(pair.Value, oldRoot)).ToList())
             {
-                foldedModGroups.Add(newName);
+                if (newRoot == null)
+                    modCategories.Assignments.Remove(pair.Key);
+                else
+                    modCategories.Assignments[pair.Key] = MoveTree(pair.Value, oldRoot, newRoot, flatten);
+            }
+
+            // mods whose author used the old name follow it, also ones installed later
+            string target = newRoot ?? ModCategoryGrouping.DefaultCategory;
+            bool flat = flatten || newRoot == null;
+            foreach (KeyValuePair<string, string> pair in modCategories.Aliases.Where(pair => InTree(pair.Value, oldRoot)).ToList())
+                modCategories.Aliases[pair.Key] = MoveTree(pair.Value, oldRoot, target, flat);
+            if (!flat)
+                modCategories.Aliases.Remove(target);
+            if (!SameCategory(oldRoot, target))
+                modCategories.Aliases[oldRoot] = target;
+            if (flatten)
+            {
+                // an author's deeper subcategory would otherwise come back one level up
+                foreach (string path in availableMods.Select(mod => ModCategoryGrouping.Normalize(mod?.ModDetails?.Category)).Where(path => InTree(path, oldRoot) && !SameCategory(path, oldRoot)).Distinct(StringComparer.OrdinalIgnoreCase).ToList())
+                    modCategories.Aliases[path] = target;
+            }
+
+            List<string> names = modCategories.ManualNames.Where(name => InTree(name, oldRoot)).ToList();
+            modCategories.ManualNames.RemoveAll(name => InTree(name, oldRoot));
+            if (newRoot != null && !flatten)
+                modCategories.ManualNames.AddRange(names.Select(name => MoveTree(name, oldRoot, newRoot, false)).Where(name => !modCategories.ManualNames.Any(own => SameCategory(own, name))));
+
+            if (foldedModGroups != null)
+            {
+                List<string> folded = foldedModGroups.Where(name => InTree(name, oldRoot)).ToList();
+                foldedModGroups.RemoveWhere(name => InTree(name, oldRoot));
+                if (newRoot != null && !flatten)
+                    foldedModGroups.UnionWith(folded.Select(name => MoveTree(name, oldRoot, newRoot, false)));
                 Config.Add(FoldedGroupsKey, string.Join("|", foldedModGroups), ConfigScope.Game);
             }
-            SaveManualCategories();
         }
 
         // the default category only holds mods without one, so it can go once the player's own mods are out of it
         private bool CanDeleteCategory(string name)
         {
             return !SameCategory(name, ModCategoryGrouping.DefaultCategory)
-                || modCategories.ManualNames.Any(own => SameCategory(own, name))
-                || modCategories.Assignments.Values.Any(own => SameCategory(own, name));
+                || modCategories.ManualNames.Any(own => InTree(own, name) && !SameCategory(own, name))
+                || modCategories.Assignments.Values.Any(own => InTree(own, name));
         }
 
-        // mods the player moved in go back to their author's category, mods the author put in it go to the default category
-        private void DeleteCategory(string name)
+        // a subcategory's mods go up to its parent. For a whole category, mods the player moved in go back to
+        // their author's category and mods the author put in it go to the default category
+        private void DeleteCategory(string path)
         {
-            foreach (string file in modCategories.Assignments.Where(pair => SameCategory(pair.Value, name)).Select(pair => pair.Key).ToList())
-                modCategories.Assignments.Remove(file);
-            modCategories.ManualNames.RemoveAll(own => SameCategory(own, name));
-            if (!SameCategory(name, ModCategoryGrouping.DefaultCategory))
-                modCategories.Aliases[name] = ModCategoryGrouping.DefaultCategory;
-
-            if (foldedModGroups != null && foldedModGroups.Remove(name))
-                Config.Add(FoldedGroupsKey, string.Join("|", foldedModGroups), ConfigScope.Game);
+            string parent = ModCategoryGrouping.ParentOf(path);
+            if (parent != null)
+            {
+                MoveCategoryTree(path, parent, true);
+                // the parent keeps showing even when nothing else is in it
+                if (!modCategories.ManualNames.Any(name => SameCategory(name, parent)))
+                    modCategories.ManualNames.Add(parent);
+            }
+            else if (SameCategory(path, ModCategoryGrouping.DefaultCategory))
+            {
+                foreach (string file in modCategories.Assignments.Where(pair => InTree(pair.Value, path)).Select(pair => pair.Key).ToList())
+                    modCategories.Assignments.Remove(file);
+                modCategories.ManualNames.RemoveAll(name => InTree(name, path));
+            }
+            else
+            {
+                MoveCategoryTree(path, null, true);
+            }
             SaveManualCategories();
         }
 
@@ -223,21 +302,28 @@ namespace FrostyModManager
                 if (container is ListViewItem && availableModsList.SelectedItems.Count > 0)
                 {
                     MenuItem move = CategoryMenuItem("Move to Category", null);
-                    foreach (string name in modCategories.AllNames())
-                    {
-                        string target = name;
-                        move.Items.Add(CategoryMenuItem(name, () => AssignModsToCategory(availableModsList.SelectedItems.OfType<IFrostyMod>().ToList(), target)));
-                    }
+                    AddMoveItems(move, null, modCategories.AllNames());
                     move.Items.Add(new Separator());
                     move.Items.Add(CategoryMenuItem("New Category...", () => NewCategory(true)));
                     menu.Items.Add(move);
                 }
                 else if (header != null)
                 {
-                    menu.Items.Add(CategoryMenuItem("Rename Category...", () => RenameCategory(header)));
-                    MenuItem delete = CategoryMenuItem("Delete Category", () => DeleteCategory(header));
-                    delete.IsEnabled = CanDeleteCategory(header);
-                    delete.ToolTip = "Removes this category. Mods you moved into it go back to the category their author gave them. Mods their author put in it go to " + ModCategoryGrouping.DefaultCategory + ".";
+                    bool sub = header.Contains("/");
+                    MenuItem newSub = CategoryMenuItem("New Subcategory...", () => NewSubcategory(header, false));
+                    newSub.IsEnabled = ModCategoryGrouping.Depth(header) < MaxCategoryDepth;
+                    if (!newSub.IsEnabled)
+                    {
+                        newSub.ToolTip = "Subcategories can go " + MaxCategoryDepth + " levels deep.";
+                        ToolTipService.SetShowOnDisabled(newSub, true);
+                    }
+                    menu.Items.Add(newSub);
+                    menu.Items.Add(CategoryMenuItem(sub ? "Rename Subcategory..." : "Rename Category...", () => RenameCategory(header)));
+                    MenuItem delete = CategoryMenuItem(sub ? "Delete Subcategory" : "Delete Category", () => DeleteCategory(header));
+                    delete.IsEnabled = sub || CanDeleteCategory(header);
+                    delete.ToolTip = sub
+                        ? "Removes this subcategory and the ones in it. Their mods go up to " + ModCategoryGrouping.LastPart(ModCategoryGrouping.ParentOf(header)) + "."
+                        : "Removes this category and its subcategories. Mods you moved into them go back to the category their author gave them. Mods their author put in them go to " + ModCategoryGrouping.DefaultCategory + ".";
                     ToolTipService.SetShowOnDisabled(delete, true);
                     menu.Items.Add(delete);
                 }
@@ -256,6 +342,38 @@ namespace FrostyModManager
             menu.Items.Add(mode);
         }
 
+        // one entry per category; a category with subcategories, or room for one, gets a submenu
+        private void AddMoveItems(MenuItem parentItem, string parent, List<string> all)
+        {
+            foreach (string path in all.Where(path => SameCategory(ModCategoryGrouping.ParentOf(path), parent)))
+            {
+                string target = path;
+                Action move = () => AssignModsToCategory(availableModsList.SelectedItems.OfType<IFrostyMod>().ToList(), target);
+                MenuItem item = CategoryMenuItem(ModCategoryGrouping.LastPart(path), null);
+                bool hasSubs = all.Any(other => SameCategory(ModCategoryGrouping.ParentOf(other), path));
+                bool canAdd = ModCategoryGrouping.Depth(path) < MaxCategoryDepth;
+                if (!hasSubs && !canAdd)
+                {
+                    item.Click += (s, e) => move();
+                }
+                else
+                {
+                    item.Items.Add(CategoryMenuItem(ModCategoryGrouping.LastPart(path), move));
+                    if (hasSubs)
+                    {
+                        item.Items.Add(new Separator());
+                        AddMoveItems(item, path, all);
+                    }
+                    if (canAdd)
+                    {
+                        item.Items.Add(new Separator());
+                        item.Items.Add(CategoryMenuItem("New Subcategory...", () => NewSubcategory(target, true)));
+                    }
+                }
+                parentItem.Items.Add(item);
+            }
+        }
+
         private static MenuItem CategoryMenuItem(string header, Action click)
         {
             MenuItem item = new MenuItem { Header = header, Tag = CategoryMenuTag };
@@ -269,20 +387,50 @@ namespace FrostyModManager
         private void ModGroup_Loaded(object sender, RoutedEventArgs e)
         {
             Expander expander = (Expander)sender;
-            if (IsAvailableModsGroup(expander, out string name) && availableModsFilterTextBox.Text == "" && foldedModGroups.Contains(name))
+            if (!IsAvailableModsGroup(expander, out string name))
+                return;
+            if (availableModsFilterTextBox.Text == "" && foldedModGroups.Contains(name))
                 expander.IsExpanded = false;
+            UpdateSubcategoryVisibility();
         }
 
         private void ModGroup_Toggled(object sender, RoutedEventArgs e)
         {
             Expander expander = (Expander)sender;
 
-            // not a mod collection's own expander, and not while a search shows every group open
-            if (e.OriginalSource != sender || !expander.IsLoaded || availableModsFilterTextBox.Text != "" || !IsAvailableModsGroup(expander, out string name))
+            // not a mod collection's own expander
+            if (e.OriginalSource != sender || !expander.IsLoaded || !IsAvailableModsGroup(expander, out string name))
                 return;
+            UpdateSubcategoryVisibility();
 
+            // not while a search shows every group open
+            if (availableModsFilterTextBox.Text != "")
+                return;
             if (expander.IsExpanded ? foldedModGroups.Remove(name) : foldedModGroups.Add(name))
                 Config.Add(FoldedGroupsKey, string.Join("|", foldedModGroups), ConfigScope.Game);
+        }
+
+        // subcategories are groups of their own, shown under their parent; a folded parent hides them
+        private void UpdateSubcategoryVisibility()
+        {
+            ICollectionView view = CollectionViewSource.GetDefaultView(availableModsList.ItemsSource);
+            if (view?.Groups == null)
+                return;
+
+            List<string> folded = new List<string>();
+            foreach (CollectionViewGroup group in view.Groups.OfType<CollectionViewGroup>())
+            {
+                if (!(group.Name is string path) || !(availableModsList.ItemContainerGenerator.ContainerFromItem(group) is GroupItem item))
+                    continue;
+
+                bool hidden = ModCategoryGrouping.Nested && folded.Any(parent => ModCategoryGrouping.IsSameOrInside(path, parent) && !SameCategory(path, parent));
+                item.Visibility = hidden ? Visibility.Collapsed : Visibility.Visible;
+
+                Expander expander = FindExpander(item);
+                bool isFolded = expander != null ? !expander.IsExpanded : foldedModGroups != null && availableModsFilterTextBox.Text == "" && foldedModGroups.Contains(path);
+                if (isFolded)
+                    folded.Add(path);
+            }
         }
 
         // Expand All and Collapse All; each group's Expanded or Collapsed event remembers it, except while searching
@@ -292,11 +440,25 @@ namespace FrostyModManager
             if (view?.Groups == null)
                 return;
 
+            // hidden subcategories have no expander yet, so they are remembered here and folded when they show
+            if (availableModsFilterTextBox.Text == "" && foldedModGroups != null)
+            {
+                foreach (string path in view.Groups.OfType<CollectionViewGroup>().Select(group => group.Name).OfType<string>())
+                {
+                    if (expanded)
+                        foldedModGroups.Remove(path);
+                    else
+                        foldedModGroups.Add(path);
+                }
+                Config.Add(FoldedGroupsKey, string.Join("|", foldedModGroups), ConfigScope.Game);
+            }
+
             foreach (object group in view.Groups)
             {
                 if (availableModsList.ItemContainerGenerator.ContainerFromItem(group) is GroupItem item && FindExpander(item) is Expander expander)
                     expander.IsExpanded = expanded;
             }
+            UpdateSubcategoryVisibility();
         }
 
         private static Expander FindExpander(DependencyObject parent)
@@ -376,6 +538,45 @@ namespace FrostyModManager
         // FrostyModDetails gives this to mods without a category
         public const string DefaultCategory = "Misc";
 
+        // Manual categories: "Armor/Head" is the subcategory Head in Armor
+        public static bool Nested { get; set; }
+
+        public static string Normalize(string path) => string.Join("/", (path ?? "").Split('/').Select(part => part.Trim()).Where(part => part != ""));
+
+        public static int Depth(string path) => string.IsNullOrEmpty(path) ? 0 : path.Count(c => c == '/') + 1;
+
+        public static string ParentOf(string path)
+        {
+            int split = path?.LastIndexOf('/') ?? -1;
+            return split > 0 ? path.Substring(0, split) : null;
+        }
+
+        public static string LastPart(string path)
+        {
+            int split = path?.LastIndexOf('/') ?? -1;
+            return split >= 0 ? path.Substring(split + 1) : path;
+        }
+
+        public static bool IsSameOrInside(string path, string root)
+        {
+            return path != null && root != null && (string.Equals(path, root, StringComparison.OrdinalIgnoreCase)
+                || path.StartsWith(root + "/", StringComparison.OrdinalIgnoreCase));
+        }
+
+        // part by part, so a category sorts right before its own subcategories
+        public static int ComparePaths(string a, string b)
+        {
+            string[] x = (a ?? "").Split('/');
+            string[] y = (b ?? "").Split('/');
+            for (int i = 0; i < Math.Min(x.Length, y.Length); i++)
+            {
+                int result = string.Compare(x[i], y[i], StringComparison.CurrentCultureIgnoreCase);
+                if (result != 0)
+                    return result;
+            }
+            return x.Length.CompareTo(y.Length);
+        }
+
         public void Update(IEnumerable<IFrostyMod> mods)
         {
             names.Clear();
@@ -387,22 +588,48 @@ namespace FrostyModManager
                 // the player's own spelling wins
                 foreach (string name in ManualNames.Select(Clean).Where(name => name != ""))
                     names[name] = name;
+
+                // a subcategory's parents are shown even when nothing else is in them
+                foreach (string path in names.Values.ToList())
+                {
+                    for (string parent = ParentOf(path); parent != null; parent = ParentOf(parent))
+                    {
+                        if (!names.ContainsKey(parent))
+                            names[parent] = parent;
+                    }
+                }
             }
         }
 
-        private static string Clean(string category) => (category ?? "").Trim();
+        private string Clean(string category) => Manual ? Normalize(category) : (category ?? "").Trim();
 
         private string RawCategory(IFrostyMod mod)
         {
             if (!Manual)
                 return mod?.ModDetails?.Category;
             if (mod?.Filename != null && Assignments.TryGetValue(mod.Filename, out string own))
-                return own;
+                return Normalize(own);
 
-            string category = Clean(mod?.ModDetails?.Category);
-            for (int i = 0; i < 8 && Aliases.TryGetValue(category, out string shown); i++)
-                category = Clean(shown);
-            return category;
+            string category = Normalize(mod?.ModDetails?.Category);
+            for (int i = 0; i < 8; i++)
+            {
+                if (Aliases.TryGetValue(category, out string shown))
+                {
+                    category = Normalize(shown);
+                    continue;
+                }
+
+                // a renamed or deleted parent takes the author's subcategories with it
+                string parent = ParentOf(category);
+                while (parent != null && !Aliases.ContainsKey(parent))
+                    parent = ParentOf(parent);
+                if (parent == null)
+                    break;
+
+                string target = Normalize(Aliases[parent]);
+                category = string.Equals(target, DefaultCategory, StringComparison.OrdinalIgnoreCase) ? target : target + category.Substring(parent.Length);
+            }
+            return category == "" ? DefaultCategory : category;
         }
 
         private string NameOf(string category)
@@ -413,7 +640,12 @@ namespace FrostyModManager
 
         public string CategoryOf(IFrostyMod mod) => NameOf(RawCategory(mod));
 
-        public List<string> AllNames() => names.Values.Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        public List<string> AllNames()
+        {
+            List<string> all = names.Values.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            all.Sort(ComparePaths);
+            return all;
+        }
 
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => CategoryOf(value as IFrostyMod);
 
@@ -424,9 +656,24 @@ namespace FrostyModManager
             IFrostyMod a = x as IFrostyMod;
             IFrostyMod b = y as IFrostyMod;
 
-            int result = string.Compare(CategoryOf(a), CategoryOf(b), StringComparison.CurrentCultureIgnoreCase);
+            int result = Manual ? ComparePaths(CategoryOf(a), CategoryOf(b)) : string.Compare(CategoryOf(a), CategoryOf(b), StringComparison.CurrentCultureIgnoreCase);
             return (result != 0) ? result : string.Compare(a?.ModDetails?.Title, b?.ModDetails?.Title, StringComparison.CurrentCulture);
         }
+    }
+
+    // [DAI fix] a subcategory's header shows its own name, moved in one step per level
+    public class ModGroupHeaderConverter : IValueConverter
+    {
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            string path = value as string;
+            bool nested = ModCategoryGrouping.Nested && path != null;
+            if (parameter as string == "margin")
+                return new Thickness(6 + (nested ? 18 * (ModCategoryGrouping.Depth(path) - 1) : 0), 5, 0, 3);
+            return nested ? ModCategoryGrouping.LastPart(path) : value;
+        }
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
     }
 
     // [DAI fix] Manual categories: mods dropped on a category, or on a mod in it, move to that category

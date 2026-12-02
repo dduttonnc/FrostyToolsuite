@@ -17,6 +17,7 @@
         <local:ModAppliedConverter x:Key="ModAppliedConverter"/>
         <local:AppliedModsDropHandler x:Key="AppliedModsDropHandler"/>
         <local:AvailableModsDropHandler x:Key="AvailableModsDropHandler"/>
+        <local:ModGroupHeaderConverter x:Key="ModGroupHeaderConverter"/>
         <!-- [DAI fix] description tooltips; ModTooltipsEnabled is set from the Mod Description Tooltips option -->
         <local:ModTooltipConverter x:Key="ModTooltipConverter"/>
         <Style x:Key="ModTooltipListViewItemStyle" TargetType="{x:Type ListViewItem}" BasedOn="{StaticResource {x:Type ListViewItem}}">
@@ -39,11 +40,11 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate>
-                        <Expander Header="{Binding Name}" IsExpanded="True" Foreground="{DynamicResource FontColor}" Loaded="ModGroup_Loaded" Expanded="ModGroup_Toggled" Collapsed="ModGroup_Toggled">
+                        <Expander Header="{Binding Name, Converter={StaticResource ModGroupHeaderConverter}}" IsExpanded="True" Foreground="{DynamicResource FontColor}" Loaded="ModGroup_Loaded" Expanded="ModGroup_Toggled" Collapsed="ModGroup_Toggled">
                             <Expander.Template>
                                 <ControlTemplate TargetType="{x:Type Expander}">
                                     <DockPanel>
-                                        <ToggleButton x:Name="HeaderSite" HorizontalAlignment="Left" ContentTemplate="{TemplateBinding HeaderTemplate}" Content="{TemplateBinding Header}" DockPanel.Dock="Top" Foreground="{TemplateBinding Foreground}" FontWeight="SemiBold" FontStyle="{TemplateBinding FontStyle}" FontStretch="{TemplateBinding FontStretch}" FontSize="{TemplateBinding FontSize}" FontFamily="{TemplateBinding FontFamily}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" Margin="6,5,0,3" MinWidth="0" MinHeight="0" Padding="{TemplateBinding Padding}" VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}">
+                                        <ToggleButton x:Name="HeaderSite" HorizontalAlignment="Left" ContentTemplate="{TemplateBinding HeaderTemplate}" Content="{TemplateBinding Header}" DockPanel.Dock="Top" Foreground="{TemplateBinding Foreground}" FontWeight="SemiBold" FontStyle="{TemplateBinding FontStyle}" FontStretch="{TemplateBinding FontStretch}" FontSize="{TemplateBinding FontSize}" FontFamily="{TemplateBinding FontFamily}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" Margin="{Binding Name, Converter={StaticResource ModGroupHeaderConverter}, ConverterParameter=margin}" MinWidth="0" MinHeight="0" Padding="{TemplateBinding Padding}" VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}">
                                             <ToggleButton.Template>
                                                 <ControlTemplate TargetType="{x:Type ToggleButton}">
                                                     <StackPanel Orientation="Horizontal" Background="Transparent">

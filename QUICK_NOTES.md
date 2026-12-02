@@ -16,6 +16,7 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 - DAV: fixes the game closing right after launch with mods on some Windows 10 PCs. Turn off 'Veilguard Early Mod Loader' (Options > Launch) to go back. Not tested on Windows 10 yet
 - Applied Mods: categories (separators) fold and unfold and are remembered. Folding never changes the load order
 - Available Mods: make your own categories with the new 'Manual Mod Categories' option (Options > Main Window, or right-click the list)
+- Manual categories can have subcategories, up to 5 levels deep
 - Expand All and Collapse All buttons in both mod lists and in Options
 - Available Mods: Skyhold and skyhold are one group now, and column widths and folded groups are remembered
 - New 'Floating Panes' option splits the Mod Manager into three windows (Options > Main Window, or the Tools menu)
