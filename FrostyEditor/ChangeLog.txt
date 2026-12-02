@@ -8,7 +8,7 @@ v1.7.8 - 2026.12.02.1
 DAI: ModData is rebuilt once on the next launch, nothing to delete.
 
 Improvements:
-- DAI: outfit mods made with Frosty Editor that cast long, stretched shadows from flaps and other loose parts are repaired while applying mods. The mod files aren't changed. The log says how many were repaired, and the ModData Build Log lists them by mod. Turn off the new 'Fix Stretched Mod Shadows' option (Options > Dragon Age Inquisition, or 'Fix Mod Shadows' on the Load Profile window) to apply them as they are
+- DAI: outfit mods made with Frosty Editor that cast long, stretched shadows, or whose coat tails and other loose parts shoot out into long spikes, are repaired while applying mods. The mod files aren't changed. The log says how many were repaired, and the ModData Build Log lists them by mod. Turn off the new 'Fix Stretched Mod Outfits' option (Options > Dragon Age Inquisition, or 'Fix Mod Outfits' on the Load Profile window) to apply them as they are
 - DAV: building the cache is about 4 times faster (about 6 s instead of 24 s), and loading it each time Frosty starts is faster too (about 2 s instead of 6 s). The cache file comes out the same, nothing to delete
 - The lines between list columns (Title, Version, Applied and so on in Available Mods) are easy to see in every theme, and easier to grab to resize a column. Turn off the new 'Column Dividers' option (Options > Theme) for the old faint lines
 - New 'Floating Panes' option (Options > Main Window, or Tools > Floating Panes) splits the Mod Manager into three windows: the top bar, Available Mods and Applied Mods. Each can be moved and resized on its own and their positions are remembered. Off by default. Closing a pane window puts everything back in one window. Minimizing a pane hides only that pane, and its button on the top bar or a click on Frosty's taskbar button brings it back
@@ -29,6 +29,9 @@ Improvements:
 - Applied Mods: folding never changes the load order. A folded category moves together with its mods when you drag it or use the arrow buttons, and a mod dropped into a folded category opens it
 - New 'Manual Mod Categories' option (Options > Main Window, or right-click the Available Mods list): group Available Mods by categories you make yourself instead of the ones the mod authors set. It starts from the authors' categories. Right-click a mod to move it to a category or a new one, right-click a category to rename or delete it, or drag mods onto a category. Deleting a category sends the mods you moved into it back to their author's category, and the mods their author put in it to Misc. Saved per game. Off by default, and turning it off brings the authors' categories back and keeps yours for later
 - Frosty Editor changes moved to their own notes (EDITOR_PATCH_NOTES.md on GitHub). These notes and the update window now list Mod Manager changes only
+
+Bug Fixes:
+- DAV: fixes the game closing a second or two after launch with mods on some Windows 10 PCs. Frosty now loads its mod support before the game checks the mod files. Turn off the new 'Veilguard Early Mod Loader' option (Options > Launch, or on the Load Profile window) to use the old method. Not tested on Windows 10 yet
 
 v1.7.7.2 - 2026.12.01.1
 --------

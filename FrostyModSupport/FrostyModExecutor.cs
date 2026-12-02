@@ -260,10 +260,10 @@ namespace Frosty.ModSupport
                     writer.WriteLine($"{ProfilesLibrary.DisplayName}, pack '{modPackName}', {DateTime.Now}");
                     writer.WriteLine(string.Empty);
 
-                    // [DAI fix] which meshes Fix Stretched Mod Shadows changed or had to leave
+                    // [DAI fix] which meshes Fix Stretched Mod Outfits changed or had to leave
                     if (m_shadowRepairLog.Count > 0)
                     {
-                        writer.WriteLine("Fix Stretched Mod Shadows:");
+                        writer.WriteLine("Fix Stretched Mod Outfits:");
                         foreach (IGrouping<string, KeyValuePair<string, string>> mod in m_shadowRepairLog.GroupBy(l => l.Key).OrderBy(g => g.Key))
                         {
                             writer.WriteLine($"  {mod.Key}:");
@@ -2647,6 +2647,19 @@ namespace Frosty.ModSupport
                 if (DiagnosticLog.Enabled)
                     DiagnosticLog.Log("Frosty's CryptBase.dll in the game folder: " + DiagnosticLog.DescribeFile(m_fs.BasePath + "CryptBase.dll"));
             }
+
+            // [DAV fix] install the version.dll startup shim so the bypass loads early
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard))
+            {
+                string shimResult = StartupShim.Apply(m_fs.BasePath, "ThirdParty", Config.Get<bool>("EarlyModLoader", true));
+                if (!string.IsNullOrEmpty(shimResult))
+                {
+                    App.Logger.Log(shimResult);
+                    DiagnosticLog.Log(shimResult);
+                    if (DiagnosticLog.Enabled)
+                        DiagnosticLog.Log("Early mod loader version.dll in the game folder: " + DiagnosticLog.DescribeFile(m_fs.BasePath + "version.dll"));
+                }
+            }
             CopyFileIfRequired(m_fs.BasePath + "user.cfg", modDataPath + "user.cfg");
 
             // [MEC fix] gets the game past EA's shut down servers
@@ -4552,7 +4565,7 @@ namespace Frosty.ModSupport
             return hashes;
         }
 
-        // [DAI fix] the mod each mesh came from and one line per mesh, for the Fix Stretched Mod Shadows list in the ModData Build Log
+        // [DAI fix] the mod each mesh came from and one line per mesh, for the Fix Stretched Mod Outfits list in the ModData Build Log
         private string m_loadingMod;
         private ConcurrentDictionary<string, string> m_meshMods = new ConcurrentDictionary<string, string>();
         private List<KeyValuePair<string, string>> m_shadowRepairLog = new List<KeyValuePair<string, string>>();
@@ -4563,7 +4576,7 @@ namespace Frosty.ModSupport
                 m_meshMods[entry.Name] = m_loadingMod;
         }
 
-        // [DAI fix] meshes imported with the Editor keep one shadow section for the whole outfit; split it when it has too many bones
+        // [DAI fix] meshes imported with the Editor can have the whole outfit or its shadow in one section; split it when it has too many bones
         private void RepairDaiShadowSections()
         {
             Dictionary<Sha1, List<KeyValuePair<byte[], byte[]>>> compressed = new Dictionary<Sha1, List<KeyValuePair<byte[], byte[]>>>();
@@ -4596,8 +4609,8 @@ namespace Frosty.ModSupport
                     if (unrepairedBones > 0)
                     {
                         unrepaired++;
-                        m_shadowRepairLog.Add(new KeyValuePair<string, string>(modName, $"not repaired: {res.Name} ({unrepairedBones} bones in one shadow section, it may look stretched in game)"));
-                        DiagnosticLog.Log($"Shadow repair: {res.Name} from '{modName}' not repaired, {unrepairedBones} bones in one shadow section");
+                        m_shadowRepairLog.Add(new KeyValuePair<string, string>(modName, $"not repaired: {res.Name} ({unrepairedBones} bones in one section, it may look stretched in game)"));
+                        DiagnosticLog.Log($"Outfit repair: {res.Name} from '{modName}' not repaired, {unrepairedBones} bones in one section");
                     }
                     if (result == null)
                         continue;
@@ -4633,23 +4646,28 @@ namespace Frosty.ModSupport
 
                     repaired++;
                     repairedMods.Add(modName);
-                    m_shadowRepairLog.Add(new KeyValuePair<string, string>(modName, $"repaired: {res.Name} ({result.BonesBefore} -> {result.BonesAfter} bones in one shadow section)"));
-                    DiagnosticLog.Log($"Shadow repair: {res.Name} from '{modName}', {result.Sections} shadow section(s) split, most bones in one section {result.BonesBefore} -> {result.BonesAfter}");
+                    string bones = string.Join(", ", new[]
+                    {
+                        result.BonesBefore > 0 ? $"outfit {result.BonesBefore} -> {result.BonesAfter}" : null,
+                        result.ShadowBonesBefore > 0 ? $"shadow {result.ShadowBonesBefore} -> {result.ShadowBonesAfter}" : null
+                    }.Where(b => b != null));
+                    m_shadowRepairLog.Add(new KeyValuePair<string, string>(modName, $"repaired: {res.Name} ({bones} bones in one section)"));
+                    DiagnosticLog.Log($"Outfit repair: {res.Name} from '{modName}', {result.Sections} section(s) split, {result.Folded} with the least used bones merged, {bones}");
                 }
                 catch (Exception e)
                 {
-                    DiagnosticLog.Log($"Shadow repair skipped for {res.Name}: {e.Message}");
+                    DiagnosticLog.Log($"Outfit repair skipped for {res.Name}: {e.Message}");
                 }
             }
 
             // one line here, the meshes are listed in the ModData Build Log
             string where = Config.Get<bool>("PrintLog", false) ? "" : " (turn on ModData Build Log in Options to list them)";
             if (repaired > 0 && unrepaired > 0)
-                App.Logger.Log("Repaired the shadows of {0} mesh(es) in {1} mod(s), {2} could not be repaired{3}", repaired, repairedMods.Count, unrepaired, where);
+                App.Logger.Log("Repaired {0} outfit mesh(es) in {1} mod(s), {2} could not be repaired{3}", repaired, repairedMods.Count, unrepaired, where);
             else if (repaired > 0)
-                App.Logger.Log("Repaired the shadows of {0} mesh(es) in {1} mod(s)", repaired, repairedMods.Count);
+                App.Logger.Log("Repaired {0} outfit mesh(es) in {1} mod(s)", repaired, repairedMods.Count);
             else if (unrepaired > 0)
-                App.Logger.Log("The shadows of {0} mesh(es) could not be repaired{1}", unrepaired, where);
+                App.Logger.Log("{0} outfit mesh(es) could not be repaired{1}", unrepaired, where);
         }
 
         private static byte[] DecompressArchiveData(byte[] data)
