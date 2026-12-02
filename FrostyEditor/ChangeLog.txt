@@ -36,6 +36,8 @@ Improvements:
 - The Load Profile window has a Restore Backup button, so a backup can be restored on a fresh install before any game is set up. The window is a little wider to fit it
 - Decryption keys (.key files, like DragonAgeTheVeilguard.key) are never put in those backups. They have their own: Back Up Keys (Advanced) saves the key files from the Frosty folder into one .frostykeys file, with the name and place you pick. Never share that file
 - Restore Keys (Advanced) puts the keys from a key backup back. It refuses other files and asks before it replaces a key you have. A replaced key is kept with .old added to its name. The Restore Backup button on the Load Profile window takes a key backup too
+- New 'Font Size' option (Options > Theme) makes the text in every Mod Manager window larger or smaller, from 90% to 200%. Buttons, lists and icons grow with it so nothing gets cut off. 100% is the size it always was. Changes as soon as the options are saved
+- New 'Icons' option (Options > Theme): Original keeps the icons as they were, Lucide swaps every icon for line icons from the Lucide set (https://lucide.dev), the style the Build ModData and Advanced buttons already use. Original is the default
 - Frosty Editor changes moved to their own notes (EDITOR_PATCH_NOTES.md on GitHub). These notes and the update window now list Mod Manager changes only
 
 Bug Fixes:
