@@ -71,7 +71,24 @@
     <sys:Double x:Key="TitlebarDecoOpacity">0</sys:Double>
     <sys:Double x:Key="EventDecoOpacity">0</sys:Double>
     <sys:Double x:Key="PaneDecoOpacity">0</sys:Double>
+
+    <!-- art in the title bar (five spots) and in the corner of the two main panes, empty outside the Dragon Age Day themes -->
+    <SolidColorBrush x:Key="EventDecoBrush" Color="Transparent" />
     <PathGeometry x:Key="EventDecoGeometry" />
+    <SolidColorBrush x:Key="EventDeco2Brush" Color="Transparent" />
+    <PathGeometry x:Key="EventDeco2Geometry" />
+    <SolidColorBrush x:Key="EventDeco3Brush" Color="Transparent" />
+    <PathGeometry x:Key="EventDeco3Geometry" />
+    <SolidColorBrush x:Key="EventDeco4Brush" Color="Transparent" />
+    <PathGeometry x:Key="EventDeco4Geometry" />
+    <SolidColorBrush x:Key="EventDeco5Brush" Color="Transparent" />
+    <PathGeometry x:Key="EventDeco5Geometry" />
+    <SolidColorBrush x:Key="PaneDecoLeftBrush" Color="Transparent" />
+    <PathGeometry x:Key="PaneDecoLeftGeometry" />
+    <SolidColorBrush x:Key="PaneDecoRightBrush" Color="Transparent" />
+    <PathGeometry x:Key="PaneDecoRightGeometry" />
+    <SolidColorBrush x:Key="PaneTintLeftBrush" Color="Transparent" />
+    <SolidColorBrush x:Key="PaneTintRightBrush" Color="Transparent" />
 
     <LinearGradientBrush x:Key="AccentGradientBrush" StartPoint="0,0" EndPoint="1,0">
         <GradientStop Color="#454545" Offset="0" />

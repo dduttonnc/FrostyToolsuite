@@ -126,7 +126,7 @@ namespace Frosty.Core.Windows
         // [DAI fix] color theme for Frosty's windows, applied as soon as the options are saved
         [Category("Interface")]
         [DisplayName("Theme")]
-        [Description("Colors of Frosty's windows: Dark (the default), Light, Frosty, Dark Frosty, Original (the classic Frosty greys), Dragon Age 1 or Dragon Age 2. The new theme shows as soon as the options are saved.")]
+        [Description("Colors of Frosty's windows: Dark (the default), Light, Frosty, Dark Frosty, Original (the classic Frosty greys) or Dragon Age 1 to 4. The new theme shows as soon as the options are saved.")]
         [EbxFieldMeta(EbxFieldType.Struct)]
         [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
         public CustomComboData<string, string> Theme { get; set; }

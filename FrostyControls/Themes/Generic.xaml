@@ -3046,52 +3046,24 @@
                                         </Path.RenderTransform>
                                     </Path>
                                 </Grid>
-                                <!-- [DAI fix] Event art: EventDecoOpacity is 0 outside the Dragon Age Day themes -->
+                                <!-- [DAI fix] Event art, placed by the theme file. Empty outside the Dragon Age Day themes -->
                                 <Grid x:Name="titlebarEventDeco"
                                       ClipToBounds="True"
                                       IsHitTestVisible="False"
                                       Opacity="{DynamicResource EventDecoOpacity}">
-                                    <Path Data="{DynamicResource EventDecoGeometry}"
-                                          Fill="{DynamicResource AccentBrush}"
-                                          Stretch="Uniform"
-                                          Width="92"
-                                          Height="68"
-                                          HorizontalAlignment="Right"
-                                          VerticalAlignment="Top"
-                                          Margin="0,-10,150,0"
-                                          RenderTransformOrigin="0.5,0.5">
-                                        <Path.RenderTransform>
-                                            <RotateTransform Angle="8" />
-                                        </Path.RenderTransform>
-                                    </Path>
-                                    <Path Data="{DynamicResource EventDecoGeometry}"
-                                          Fill="{DynamicResource Accent2Brush}"
-                                          Stretch="Uniform"
-                                          Width="58"
-                                          Height="43"
-                                          HorizontalAlignment="Right"
-                                          VerticalAlignment="Top"
-                                          Margin="0,-2,262,0"
-                                          Opacity="0.76"
-                                          RenderTransformOrigin="0.5,0.5">
-                                        <Path.RenderTransform>
-                                            <RotateTransform Angle="-12" />
-                                        </Path.RenderTransform>
-                                    </Path>
-                                    <Path Data="{DynamicResource EventDecoGeometry}"
-                                          Fill="{DynamicResource AccentBrush}"
-                                          Stretch="Uniform"
-                                          Width="40"
-                                          Height="30"
-                                          HorizontalAlignment="Right"
-                                          VerticalAlignment="Top"
-                                          Margin="0,2,340,0"
-                                          Opacity="0.6"
-                                          RenderTransformOrigin="0.5,0.5">
-                                        <Path.RenderTransform>
-                                            <RotateTransform Angle="18" />
-                                        </Path.RenderTransform>
-                                    </Path>
+                                    <Canvas Width="520"
+                                            HorizontalAlignment="Right">
+                                        <Path Data="{DynamicResource EventDecoGeometry}"
+                                              Fill="{DynamicResource EventDecoBrush}" />
+                                        <Path Data="{DynamicResource EventDeco2Geometry}"
+                                              Fill="{DynamicResource EventDeco2Brush}" />
+                                        <Path Data="{DynamicResource EventDeco3Geometry}"
+                                              Fill="{DynamicResource EventDeco3Brush}" />
+                                        <Path Data="{DynamicResource EventDeco4Geometry}"
+                                              Fill="{DynamicResource EventDeco4Brush}" />
+                                        <Path Data="{DynamicResource EventDeco5Geometry}"
+                                              Fill="{DynamicResource EventDeco5Brush}" />
+                                    </Canvas>
                                 </Grid>
                                 <StackPanel Orientation="Horizontal"
                                             HorizontalAlignment="Left">
