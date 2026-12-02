@@ -2,7 +2,7 @@
 
 The detail behind [PATCH_NOTES.md](../PATCH_NOTES.md): what changed in the code and which files. Same three sections, newest first:
 
-1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.7.2, v1.7.7.1, v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
+1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.8, v1.7.7.2, v1.7.7.1, v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
 2. [J-Lyt's Frosty](#2-j-lyts-frosty): v1.0.7 builds
 3. [Original Frosty Toolsuite](#3-original-frosty-toolsuite): v1.0.0 to v1.0.6.4
 
@@ -12,9 +12,9 @@ Frosty Editor changes are in [EDITOR_CHANGELOG.md](EDITOR_CHANGELOG.md).
 
 Code changes are marked with a `[DAI fix]` comment (`[MEA fix]`, `[DS fix]`, `[SWBF2 fix]` and `[MEC fix]` for those games' own changes).
 
-## Not released yet
+## 1.7.8
 
-Data numbers: DAI ModData 4 -> 5.
+Tag `2026.12.02.1`. Data numbers: DAI ModData 4 -> 5.
 
 - DAI: new `DaiShadowRepair` runs after the mods are loaded. A mesh whose unnamed shadow section has more than 63 bones is cut where its triangles stop sharing vertices, and the parts go into the LOD's empty shadow sections with their own bone lists. Bone lists are added before the res pointer table, chunk sizes don't change. Option `DaiShadowRepair` (Options > Dragon Age Inquisition, per game, default on) is part of `moddata_version.txt`, so switching it rebuilds ModData. The log gets one summary line; the ModData Build Log lists each repaired mesh and each mesh left over the limit (no empty shadow section, chunk not in the mods) under its mod. The Load Profile window has the same setting as a Yes/No dropdown left of the patch dropdown (`FrostyModManager/Windows/PrelaunchWindow2.xaml`, `FrostyModManager/Windows/PrelaunchWindow2.xaml.cs`, `FrostyModSupport/DaiShadowRepair.cs` (new), `FrostyModSupport/FrostyModExecutor.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostySdk/DataVersions.cs`, `FrostyModSupport/FrostyModSupport.csproj`)
 - DAV: the cache build reads each bundle's asset lists straight from its bytes on the worker threads (`LoadVeilguard`), and the cache file is read and written in blocks. Other games are unchanged, caches are byte-identical. Marked `[DAV fix]` (`FrostySdk/Managers/Loaders/CasAssetLoader.Veilguard.cs` (new), `FrostySdk/IO/CacheReadStream.cs` (new), `FrostySdk/Managers/Loaders/CasAssetLoader.cs`, `FrostySdk/Managers/Loaders/LoadPipeline.cs`, `FrostySdk/Managers/AssetManager.cs`, `FrostySdk/FrostySdk.csproj`)
