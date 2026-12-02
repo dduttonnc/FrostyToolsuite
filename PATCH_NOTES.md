@@ -34,6 +34,8 @@ Improvements:
 - Available Mods: categories that differ only in upper and lower case (Skyhold and skyhold) are one group now, named the way most of its mods spell it
 - Available Mods: your column widths are remembered between starts. Tools > Reset Column Widths puts the default widths back
 - Available Mods: the groups you fold stay folded the next time you start Frosty, remembered per game. A search still shows every group open
+- Fixed ghosting (text and art shown twice or jumping) while dragging a window's left or top edge to resize it. If a window flashes black or lags while you resize it, turn off the new 'Smooth Window Resize' option (Options > Main Window)
+- The top right corner of a window can be grabbed to resize it. The close button used to cover it
 - Frosty Editor changes moved to their own notes (EDITOR_PATCH_NOTES.md on GitHub). These notes and the update window now list Mod Manager changes only
 
 v1.7.7.2 - 2026.12.01.1

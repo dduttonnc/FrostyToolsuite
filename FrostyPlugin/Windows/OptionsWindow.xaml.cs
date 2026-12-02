@@ -163,6 +163,18 @@ namespace Frosty.Core.Windows
                 Application.Current.Resources["ColumnDividerOpacity"] = Config.Get<bool>("ColumnDividers", true) ? 1.0 : 0.0;
         }
 
+        // [DAI fix] off resizes windows the way earlier versions did
+        [Category("Interface")]
+        [DisplayName("Smooth Window Resize")]
+        [Description("Stops the ghosting (text and art shown twice or jumping) while you drag a window's left or top edge. Turn this off if a window flashes black or lags while you resize it. Dragging the right or bottom edge is not changed.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool SmoothResize { get; set; } = true;
+
+        public static void ApplySmoothResize()
+        {
+            FrostyWindow.SmoothResize = Config.Get<bool>("SmoothResize", true);
+        }
+
         // [DAI fix] for troubleshooting someone else's PC; off by default so normal logs stay the same
         [Category("Logging")]
         [DisplayName("Diagnostic Logging")]
@@ -253,6 +265,7 @@ namespace Frosty.Core.Windows
             ApplyDiagnosticSetting();
             ApplyTheme();
             ApplyColumnDividers();
+            ApplySmoothResize();
         }
 
         public override void Load()
@@ -277,6 +290,7 @@ namespace Frosty.Core.Windows
             DiagnosticLogging = Config.Get<bool>("DiagnosticLogging", false);
             AutoLogCleanup = Config.Get<bool>("AutoLogCleanup", true);
             ColumnDividers = Config.Get<bool>("ColumnDividers", true);
+            SmoothResize = Config.Get<bool>("SmoothResize", true);
 
             List<string> threadValues = new List<string>();
             List<string> threadNames = new List<string>();
@@ -336,6 +350,7 @@ namespace Frosty.Core.Windows
             Config.Add("Theme", Theme.SelectedValue);
             Config.Add("DragonAgeDayTheme", DragonAgeDayTheme.SelectedValue);
             Config.Add("ColumnDividers", ColumnDividers);
+            Config.Add("SmoothResize", SmoothResize);
             Config.Add("DiagnosticLogging", DiagnosticLogging);
             Config.Add("AutoLogCleanup", AutoLogCleanup);
             Config.Add("LogCleanupDays", LogCleanupDays.SelectedValue);
@@ -345,6 +360,7 @@ namespace Frosty.Core.Windows
             ApplyDiagnosticSetting();
             ApplyTheme();
             ApplyColumnDividers();
+            ApplySmoothResize();
         }
     }
     
@@ -363,7 +379,7 @@ namespace Frosty.Core.Windows
             new[] { "Launch", nameof(UseSteamProtocol), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(CommandLineArgs) },
             new[] { "Mods & ModData", nameof(MaxCasFileSize), nameof(UseAltSymLink) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
-            new[] { "Interface", nameof(Theme), nameof(DragonAgeDayTheme), nameof(ColumnDividers), nameof(ProgressView) },
+            new[] { "Interface", nameof(Theme), nameof(DragonAgeDayTheme), nameof(ColumnDividers), nameof(SmoothResize), nameof(ProgressView) },
             new[] { "Performance", nameof(WorkerPriority), nameof(WorkerThreads) },
             new[] { "Updates", nameof(UpdateCheck) },
         };
@@ -643,7 +659,7 @@ namespace Frosty.Core.Windows
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
             new[] { "Theme", nameof(Theme), nameof(ColumnDividers), nameof(CenterPaneArt) },
             new[] { "Dragon Age Day", nameof(DragonAgeDayTheme), nameof(DragonAgeDaySplash) },
-            new[] { "Main Window", nameof(FloatingPanes), nameof(MovePanesTogether), nameof(ToolbarTools), nameof(ShortcutButton), nameof(ModTooltips), nameof(LogWrap) },
+            new[] { "Main Window", nameof(FloatingPanes), nameof(MovePanesTogether), nameof(ToolbarTools), nameof(ShortcutButton), nameof(ModTooltips), nameof(LogWrap), nameof(SmoothResize) },
             new[] { "Startup and Loading", nameof(RememberChoice), nameof(SingleInstance), nameof(ProfileView), nameof(ProgressView) },
             new[] { "Performance", nameof(WorkerPriority), nameof(WorkerThreads) },
             new[] { "Updates", nameof(UpdateCheck) },
