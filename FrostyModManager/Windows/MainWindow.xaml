@@ -17,6 +17,8 @@
         <local:ModAppliedConverter x:Key="ModAppliedConverter"/>
         <local:AppliedModsDropHandler x:Key="AppliedModsDropHandler"/>
         <local:AvailableModsDropHandler x:Key="AvailableModsDropHandler"/>
+        <local:ModGroupHeaderConverter x:Key="ModGroupHeaderConverter"/>
+        <local:ModGroupCountConverter x:Key="ModGroupCountConverter"/>
         <!-- [DAI fix] description tooltips; ModTooltipsEnabled is set from the Mod Description Tooltips option -->
         <local:ModTooltipConverter x:Key="ModTooltipConverter"/>
         <Style x:Key="ModTooltipListViewItemStyle" TargetType="{x:Type ListViewItem}" BasedOn="{StaticResource {x:Type ListViewItem}}">
@@ -39,11 +41,20 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate>
-                        <Expander Header="{Binding Name}" IsExpanded="True" Foreground="{DynamicResource FontColor}" Loaded="ModGroup_Loaded" Expanded="ModGroup_Toggled" Collapsed="ModGroup_Toggled">
+                        <Expander IsExpanded="True" Foreground="{DynamicResource FontColor}" Loaded="ModGroup_Loaded" Expanded="ModGroup_Toggled" Collapsed="ModGroup_Toggled">
+                            <Expander.Header>
+                                <!-- the list's Count changes with any add, remove or filter, so a parent's total updates too -->
+                                <MultiBinding Converter="{StaticResource ModGroupCountConverter}">
+                                    <Binding/>
+                                    <Binding Path="ItemCount"/>
+                                    <Binding Path="Items" RelativeSource="{RelativeSource AncestorType=ListView}"/>
+                                    <Binding Path="Items.Count" RelativeSource="{RelativeSource AncestorType=ListView}"/>
+                                </MultiBinding>
+                            </Expander.Header>
                             <Expander.Template>
                                 <ControlTemplate TargetType="{x:Type Expander}">
                                     <DockPanel>
-                                        <ToggleButton x:Name="HeaderSite" HorizontalAlignment="Left" ContentTemplate="{TemplateBinding HeaderTemplate}" Content="{TemplateBinding Header}" DockPanel.Dock="Top" Foreground="{TemplateBinding Foreground}" FontWeight="SemiBold" FontStyle="{TemplateBinding FontStyle}" FontStretch="{TemplateBinding FontStretch}" FontSize="{TemplateBinding FontSize}" FontFamily="{TemplateBinding FontFamily}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" Margin="6,5,0,3" MinWidth="0" MinHeight="0" Padding="{TemplateBinding Padding}" VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}">
+                                        <ToggleButton x:Name="HeaderSite" HorizontalAlignment="Left" ContentTemplate="{TemplateBinding HeaderTemplate}" Content="{TemplateBinding Header}" DockPanel.Dock="Top" Foreground="{TemplateBinding Foreground}" FontWeight="SemiBold" FontStyle="{TemplateBinding FontStyle}" FontStretch="{TemplateBinding FontStretch}" FontSize="{TemplateBinding FontSize}" FontFamily="{TemplateBinding FontFamily}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" Margin="{Binding Name, Converter={StaticResource ModGroupHeaderConverter}, ConverterParameter=margin}" MinWidth="0" MinHeight="0" Padding="{TemplateBinding Padding}" VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}">
                                             <ToggleButton.Template>
                                                 <ControlTemplate TargetType="{x:Type ToggleButton}">
                                                     <StackPanel Orientation="Horizontal" Background="Transparent">
@@ -568,6 +579,9 @@
                                             <TextBlock Text="&#xE711;"
                                                        Style="{StaticResource FilterGlyphStyle}" />
                                         </ToggleButton>
+                                        <!-- [DAI fix] Expand All and Collapse All for the categories -->
+                                        <Button Width="28" Height="26" Margin="4,0,0,0" DockPanel.Dock="Right" Click="availableCollapseAll_Click" ToolTip="Collapse all categories"><Path Data="M1,5 L5,1 L9,5 M1,10 L5,6 L9,10" Stroke="{DynamicResource IconBrush}" StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="11" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"/></Button>
+                                        <Button Width="28" Height="26" Margin="6,0,0,0" DockPanel.Dock="Right" Click="availableExpandAll_Click" ToolTip="Expand all categories"><Path Data="M1,1 L5,5 L9,1 M1,6 L5,10 L9,6" Stroke="{DynamicResource IconBrush}" StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="11" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"/></Button>
                                         <ctrl:FrostyWatermarkTextBox x:Name="availableModsFilterTextBox"
                                                                      WatermarkText="Filter"
                                                                      BorderThickness="1"
@@ -593,7 +607,8 @@
                                                     <GridViewColumn Header="Title" Width="410">
                                                         <GridViewColumn.CellTemplate>
                                                             <DataTemplate>
-                                                                <Grid Margin="0,0,16,0">
+                                                                <!-- [DAI fix] a mod in a subcategory moves right with its header; the other columns stay put -->
+                                                                <Grid Margin="{Binding Converter={StaticResource ModGroupHeaderConverter}, ConverterParameter=indent}">
                                                                     <Expander x:Name="modsExpander" IsExpanded="False">
                                                                         <Border BorderThickness="1" BorderBrush="{DynamicResource DividerBrush}" Margin="16, 0, -97, 2">
                                                                             <ListView x:Name="collectionModsList" ItemsSource="{Binding Path=Mods}" ItemContainerStyle="{StaticResource ModTooltipListViewItemStyle}" MouseDoubleClick="collectionModsList_MouseDoubleClick" ScrollViewer.HorizontalScrollBarVisibility="Disabled" PreviewMouseWheel="ScrollViewer_PreviewMouseWheel" LostFocus="collectionModsList_LostFocus">
@@ -625,7 +640,7 @@
                                                                                                                     <RowDefinition Height="16"/>
                                                                                                                 </Grid.RowDefinitions>
 
-                                                                                                                <TextBlock Grid.Row="0" Text="{Binding Path=ModDetails.Title}" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}" FontWeight="SemiBold" Margin="8,0,0,0"/>
+                                                                                                                <TextBlock Grid.Row="0" Text="{Binding Path=ModDetails.Title}" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}" FontWeight="SemiBold" Margin="8,0,0,0" TextTrimming="CharacterEllipsis"/>
                                                                                                                 <TextBlock Grid.Row="1" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource SecondaryFontBrush}">
                                                                                                                     <TextBlock.Text>
                                                                                                                         <Binding Path="ModDetails.Author" StringFormat="by {0}"/>
@@ -678,7 +693,7 @@
                                                                                 <RowDefinition Height="16"/>
                                                                             </Grid.RowDefinitions>
 
-                                                                            <TextBlock Grid.Row="0" Text="{Binding Path=ModDetails.Title}" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}" FontWeight="SemiBold" Margin="8,0,0,0"/>
+                                                                            <TextBlock Grid.Row="0" Text="{Binding Path=ModDetails.Title}" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}" FontWeight="SemiBold" Margin="8,0,0,0" TextTrimming="CharacterEllipsis"/>
                                                                             <TextBlock Grid.Row="1" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource SecondaryFontBrush}">
                                                                                 <TextBlock.Text>
                                                                                     <Binding Path="ModDetails.Author" StringFormat="by {0}"/>
@@ -1104,6 +1119,9 @@
                                                     <Button x:Name="separatorButton" Width="28" Height="26" Margin="4,0,0,0" IsEnabled="True" Click="separatorButton_Click" ToolTip="Add a category (separator) to the list. Click its arrow or double-click it to fold the mods under it.">
                                                         <TextBlock Text="&#xE70F;" Style="{StaticResource GlyphTextStyle}" Foreground="{DynamicResource IconBrush}"/>
                                                     </Button>
+                                                    <!-- [DAI fix] Expand All and Collapse All for the categories -->
+                                                    <Button x:Name="appliedExpandAllButton" Width="28" Height="26" Margin="12,0,0,0" Click="appliedExpandAll_Click" ToolTip="Expand all categories"><Path Data="M1,1 L5,5 L9,1 M1,6 L5,10 L9,6" Stroke="{DynamicResource IconBrush}" StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="11" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"/></Button>
+                                                    <Button x:Name="appliedCollapseAllButton" Width="28" Height="26" Margin="4,0,0,0" Click="appliedCollapseAll_Click" ToolTip="Collapse all categories"><Path Data="M1,5 L5,1 L9,5 M1,10 L5,6 L9,10" Stroke="{DynamicResource IconBrush}" StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="11" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"/></Button>
                                                 </StackPanel>
                                             </Border>
 
@@ -1128,18 +1146,24 @@
                                         <!-- [DAI fix] Reconfigure... -->
                                         <ListBox.ContextMenu>
                                             <ContextMenu>
-                                                <MenuItem Header="Reconfigure..."
+                                                <MenuItem x:Name="appliedModsReconfigureMenuItem" Header="Reconfigure..."
                                                           ToolTip="Change this mod's settings. It keeps its place in the load order."
                                                           Click="appliedModsReconfigureMenuItem_Click" />
+                                                <Separator x:Name="appliedModsFoldSeparator"/>
+                                                <MenuItem Header="Expand All Categories" Click="appliedExpandAll_Click"/>
+                                                <MenuItem Header="Collapse All Categories" Click="appliedCollapseAll_Click"/>
                                             </ContextMenu>
                                         </ListBox.ContextMenu>
                                         <ListBox.ItemTemplate>
                                             <DataTemplate>
                                                 <Grid>
+                                                    <!-- [DAI fix] the priority text and number had no columns of their own and were drawn over long names -->
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="16"/>
                                                         <ColumnDefinition Width="24"/>
                                                         <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="Auto"/>
                                                     </Grid.ColumnDefinitions>
 
                                                     <CheckBox x:Name="enabledCheckBox" Grid.Column="0" VerticalAlignment="Center" IsChecked="{Binding Path=IsEnabled}" IsEnabled="{Binding Path=IsFound}" Checked="enabledCheckBox_Checked" Unchecked="enabledCheckBox_Checked" Visibility="{Binding Path=ModVisibility}"/>
@@ -1154,8 +1178,8 @@
                                                         </Button.Template>
                                                     </Button>
                                                     <Image Grid.Column="1" Source="{Binding Path=ModIcon}" Margin="8,0,0,0" Width="16" RenderOptions.BitmapScalingMode="Fant" ToolTip="{Binding Path=ModTooltip}"/>
-                                                    <TextBlock x:Name="modNameText" Grid.Column="2" FontWeight="{Binding Path=ModFontWeight}" Text="{Binding Path=ModDisplayName}" Margin="8,0,0,0" VerticalAlignment="Center" HorizontalAlignment="{Binding Path=ModHorizontalAlignment}" ToolTip="{Binding Path=ModTooltip}"/>
-                                                    <TextBlock Grid.Column="3" Text="{Binding Path=ModPriority}" Margin="8,0,40,0" VerticalAlignment="Center" HorizontalAlignment="Right" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                                                    <TextBlock x:Name="modNameText" Grid.Column="2" FontWeight="{Binding Path=ModFontWeight}" Text="{Binding Path=ModDisplayName}" TextTrimming="CharacterEllipsis" Margin="8,0,0,0" VerticalAlignment="Center" HorizontalAlignment="{Binding Path=ModHorizontalAlignment}" ToolTip="{Binding Path=ModTooltip}"/>
+                                                    <TextBlock Grid.Column="3" Text="{Binding Path=ModPriority}" Margin="8,0,8,0" VerticalAlignment="Center" HorizontalAlignment="Right" Foreground="{DynamicResource SecondaryFontBrush}"/>
                                                     <Border Grid.Column="4" BorderThickness="0" Padding="0,1,0,1" CornerRadius="3" Background="{DynamicResource BadgeBackgroundBrush}" VerticalAlignment="Center" HorizontalAlignment="Right" Width="30">
                                                         <TextBlock Text="{Binding Path=ModIndex}" HorizontalAlignment="Center" Foreground="{DynamicResource BadgeForegroundBrush}" />
                                                     </Border>

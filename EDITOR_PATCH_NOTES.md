@@ -41,6 +41,7 @@ Improvements:
 - Editor: the top right corner of a window can be grabbed to resize it. The close button used to cover it
 - Editor: a group you fold in Options stays folded the next time you open Options
 - Editor: the Filter box in Options also searches the names and descriptions you see
+- Editor: Expand All and Collapse All buttons beside the Filter box in Options
 
 v1.7.7.2 - 2026.12.01.1
 --------
