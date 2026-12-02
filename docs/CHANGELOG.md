@@ -1,4 +1,4 @@
-# Frosty Mod Manager: detailed changes
+﻿# Frosty Mod Manager: detailed changes
 
 The detail behind [PATCH_NOTES.md](../PATCH_NOTES.md): what changed in the code and which files. Same three sections, newest first:
 
@@ -26,6 +26,8 @@ Data numbers: DAI ModData 4 -> 5.
 - New themes `DragonAge1` to `DragonAge4` (FrostyControls/Themes/Colors). Every theme file has new keys for the art, empty in the other themes: `EventDecoGeometry` to `EventDeco5Geometry` with a brush each and `EventDecoOpacity` (five spots in the title bar, FrostyWindow template), `PaneDecoLeftGeometry` and `PaneDecoRightGeometry` with a brush each, `PaneDecoOpacity`, `PaneTintLeftBrush` and `PaneTintRightBrush` (art and a tint in the Mod Manager's two panes). New shared option `DragonAgeDayTheme` (default `DragonAge4`, or Off): from December 1 to 4 (`FrostyThemeManager.IsDragonAgeDayEvent`) `BaseOptionsData.ApplyTheme` applies it without changing the saved `Theme`. For testing, the launch argument `-dragonageday` acts as December 4 and `-dragonageday1` to `-dragonageday3` as those days.
 - New `DragonAgeDayWindow` (FrostyModManager/Windows): counts down with `FrostyThemeManager.DaysToDragonAgeDay`, has a link to dragonageday.com and runs its animations from code on December 4. The Load Profile window shows it once it has loaded while `IsDragonAgeDayEvent` is true and the new Mod Manager option `DragonAgeDaySplash` ('Dragon Age Day Window', default on) is on. Its checkbox turns that option off.
 - The pane art scales with the pane (a star-sized grid over each pane in MainWindow.xaml). Mod Manager option `CenterPaneArt` ('Center Pane Art', default off) switches between the corner and the centered grid through the app resources `PaneDecoCornerVisibility` and `PaneDecoCenterVisibility`.
+- Mod Manager Options: the Interface group is split into Theme, Dragon Age Day, Main Window and Startup and Loading in `ModManagerOptionsData.categoryLayout`. Config keys are unchanged. The Editor keeps its Interface group.
+- Options window: folded groups are remembered in `OptionsFoldedGroups` as "page/group" entries (`FrostyPropertyGrid.GetCollapsedCategories` and `SetCollapsedCategories`, `OptionsWindow`).
 
 ## 1.7.7.2
 

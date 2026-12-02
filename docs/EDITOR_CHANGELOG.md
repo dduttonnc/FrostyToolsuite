@@ -1,4 +1,4 @@
-# Frosty Editor: detailed changes
+﻿# Frosty Editor: detailed changes
 
 The detail behind [EDITOR_PATCH_NOTES.md](../EDITOR_PATCH_NOTES.md): what changed in the code and which files. Same three sections, newest first:
 
@@ -28,6 +28,7 @@ Code changes are marked with a `[DAI fix]` comment (`[MEA fix]`, `[DS fix]`, `[S
 - The start page and the update window show `EditorChangeLog.txt` (`UpdateCheckerUtils.EditorChangeLogUrl`). `ChangeLog.txt` is the Mod Manager's now. The build copies `EDITOR_PATCH_NOTES.md` and `EDITOR_QUICK_NOTES.md` next to the exe (`FrostyPlugin/Utils/UpdateCheckerUtils.cs`, `FrostyPlugin/Windows/UpdateCheckerWindow.xaml.cs`, `FrostyEditor/Windows/MainWindow.xaml`, `FrostyEditor/FrostyEditor.csproj`)
 - List column headers: the resize grip is 9 px wide across the column edge (was 4 px inside it) and draws a `SecondaryFontBrush` line that brightens on hover. New shared option `ColumnDividers` (Options > Interface, default on) sets `ColumnDividerOpacity` (`FrostyControls/Themes/Generic.xaml`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyPlugin/SharedConfig.cs`, `FrostyModManager/App.xaml`, `FrostyModManager/App.xaml.cs`, `FrostyEditor/App.xaml`, `FrostyEditor/App.xaml.cs`)
 - New themes `DragonAge1` to `DragonAge4` (FrostyControls/Themes/Colors). Every theme file has new keys for the art, empty in the other themes: `EventDecoGeometry` to `EventDeco5Geometry` with a brush each and `EventDecoOpacity` (five spots in the title bar, FrostyWindow template), `PaneDecoLeftGeometry` and `PaneDecoRightGeometry` with a brush each, `PaneDecoOpacity`, `PaneTintLeftBrush` and `PaneTintRightBrush` (art and a tint in the Mod Manager's two panes). New shared option `DragonAgeDayTheme` (default `DragonAge4`, or Off): from December 1 to 4 (`FrostyThemeManager.IsDragonAgeDayEvent`) `BaseOptionsData.ApplyTheme` applies it without changing the saved `Theme`. For testing, the launch argument `-dragonageday` acts as December 4 and `-dragonageday1` to `-dragonageday3` as those days.
+- Options window: folded groups are remembered in `OptionsFoldedGroups` as "page/group" entries (`FrostyPropertyGrid.GetCollapsedCategories` and `SetCollapsedCategories`, `OptionsWindow`).
 
 ## 1.7.7.1
 

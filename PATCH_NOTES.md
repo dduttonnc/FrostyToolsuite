@@ -1,4 +1,4 @@
-# Frosty Mod Manager patch notes
+﻿# Frosty Mod Manager patch notes
 
 Notes for three Frosty programs, each with its own version numbers, newest first:
 
@@ -21,13 +21,15 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 Improvements:
 - DAI: outfit mods made with Frosty Editor that cast long, stretched shadows from flaps and other loose parts are repaired while applying mods. The mod files aren't changed. The log says how many were repaired, and the ModData Build Log lists them by mod. Turn off the new 'Repair Stretched Shadows' option (Options > Dragon Age Inquisition, or 'Repair shadows' on the Load Profile window) to apply them as they are
 - DAV: building the cache is about 4 times faster (about 6 s instead of 24 s), and loading it each time Frosty starts is faster too (about 2 s instead of 6 s). The cache file comes out the same, nothing to delete
-- The lines between list columns (Title, Version, Applied and so on in Available Mods) are easy to see in every theme, and easier to grab to resize a column. Turn off the new 'Column Dividers' option (Options > Interface) for the old faint lines
-- New 'Floating Panes' option (Options > Interface, or Tools > Floating Panes) splits the Mod Manager into three windows: the top bar, Available Mods and Applied Mods. Each can be moved and resized on its own and their positions are remembered. Off by default. Closing a pane window puts everything back in one window. Minimizing a pane hides only that pane, and its button on the top bar or a click on Frosty's taskbar button brings it back
-- New 'Move Panes Together' option (Options > Interface): with Floating Panes on, dragging the top bar moves the other two windows with it. Off by default
-- Four new themes for Dragon Age Day: 'Dragon Age 1' (crimson and gold), 'Dragon Age 2' (violet and teal), 'Dragon Age 3' (templar blue and mage green) and 'Dragon Age 4' (all of those colors together). They have dragons and class icons in the title bar and in the corner of the Available Mods and Applied Mods panes. Pick them under Options > Interface > Theme at any time
-- From December 1 to Dragon Age Day (December 4) Frosty shows the theme picked in the new 'Dragon Age Day Theme' option (Options > Interface, 'Dragon Age 4' unless you change it), then goes back to your own theme. Set it to Off to keep your own theme
-- From December 1 to December 4 the Mod Manager opens with a Dragon Age Day window that counts down the days and has a link to dragonageday.com. On the day itself it celebrates with a small animation. Tick 'Don't show this again' on it to hide it for good. Turn 'Dragon Age Day Window' back on under Options > Interface to see it again
-- New 'Center Pane Art' option (Options > Interface) puts the Dragon Age themes' art in the middle of the two panes instead of the bottom right corner
+- The lines between list columns (Title, Version, Applied and so on in Available Mods) are easy to see in every theme, and easier to grab to resize a column. Turn off the new 'Column Dividers' option (Options > Theme) for the old faint lines
+- New 'Floating Panes' option (Options > Main Window, or Tools > Floating Panes) splits the Mod Manager into three windows: the top bar, Available Mods and Applied Mods. Each can be moved and resized on its own and their positions are remembered. Off by default. Closing a pane window puts everything back in one window. Minimizing a pane hides only that pane, and its button on the top bar or a click on Frosty's taskbar button brings it back
+- New 'Move Panes Together' option (Options > Main Window): with Floating Panes on, dragging the top bar moves the other two windows with it. Off by default
+- Four new themes for Dragon Age Day: 'Dragon Age 1' (crimson and gold), 'Dragon Age 2' (violet and teal), 'Dragon Age 3' (templar blue and mage green) and 'Dragon Age 4' (all of those colors together). They have dragons and class icons in the title bar and in the corner of the Available Mods and Applied Mods panes. Pick them under Options > Theme at any time
+- From December 1 to Dragon Age Day (December 4) Frosty shows the theme picked in the new 'Dragon Age Day Theme' option (Options > Dragon Age Day, 'Dragon Age 4' unless you change it), then goes back to your own theme. Set it to Off to keep your own theme
+- From December 1 to December 4 the Mod Manager opens with a Dragon Age Day window that counts down the days and has a link to dragonageday.com. On the day itself it celebrates with a small animation. Tick 'Don't show this again' on it to hide it for good. Turn 'Dragon Age Day Window' back on under Options > Dragon Age Day to see it again
+- New 'Center Pane Art' option (Options > Theme) puts the Dragon Age themes' art in the middle of the two panes instead of the bottom right corner
+- Options: the long Interface group is split into Theme, Dragon Age Day, Main Window and Startup and Loading. No setting was renamed or removed
+- Options: a group you fold stays folded the next time you open Options
 - Frosty Editor changes moved to their own notes (EDITOR_PATCH_NOTES.md on GitHub). These notes and the update window now list Mod Manager changes only
 
 v1.7.7.2 - 2026.12.01.1

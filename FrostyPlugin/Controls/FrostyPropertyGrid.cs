@@ -1761,6 +1761,38 @@ namespace Frosty.Core.Controls
                 item.MarkSaved();
         }
 
+        // [DAI fix] folded groups, so the Options window can remember them
+        public List<string> GetCollapsedCategories()
+        {
+            List<string> collapsed = new List<string>();
+            if (items == null)
+                return collapsed;
+
+            foreach (FrostyPropertyGridItemData item in items)
+            {
+                if (!item.IsCategory)
+                    continue;
+
+                // the row knows what the user clicked, the item only how it started
+                TreeViewItem row = tv?.ItemContainerGenerator.ContainerFromItem(item) as TreeViewItem;
+                if (!(row?.IsExpanded ?? item.IsExpanded))
+                    collapsed.Add(item.DisplayName);
+            }
+            return collapsed;
+        }
+
+        public void SetCollapsedCategories(ICollection<string> names)
+        {
+            if (items == null)
+                return;
+
+            foreach (FrostyPropertyGridItemData item in items)
+            {
+                if (item.IsCategory && names.Contains(item.DisplayName))
+                    item.IsExpanded = false;
+            }
+        }
+
         protected void SetItems(FrostyPropertyGridItemData[] inItems)
         {
             if (items == null)

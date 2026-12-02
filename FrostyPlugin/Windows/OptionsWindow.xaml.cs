@@ -641,7 +641,10 @@ namespace Frosty.Core.Windows
             new[] { "Launch", nameof(UseSteamProtocol), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(PostLaunchBehavior), nameof(CommandLineArgs) },
             new[] { "Mods & ModData", nameof(UseCustomModsDirectory), nameof(CustomModsDirectory), nameof(MaxCasFileSize), nameof(UseAltSymLink) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
-            new[] { "Interface", nameof(Theme), nameof(DragonAgeDayTheme), nameof(DragonAgeDaySplash), nameof(CenterPaneArt), nameof(ColumnDividers), nameof(ModTooltips), nameof(ToolbarTools), nameof(ShortcutButton), nameof(LogWrap), nameof(FloatingPanes), nameof(MovePanesTogether), nameof(RememberChoice), nameof(SingleInstance), nameof(ProfileView), nameof(ProgressView) },
+            new[] { "Theme", nameof(Theme), nameof(ColumnDividers), nameof(CenterPaneArt) },
+            new[] { "Dragon Age Day", nameof(DragonAgeDayTheme), nameof(DragonAgeDaySplash) },
+            new[] { "Main Window", nameof(FloatingPanes), nameof(MovePanesTogether), nameof(ToolbarTools), nameof(ShortcutButton), nameof(ModTooltips), nameof(LogWrap) },
+            new[] { "Startup and Loading", nameof(RememberChoice), nameof(SingleInstance), nameof(ProfileView), nameof(ProgressView) },
             new[] { "Performance", nameof(WorkerPriority), nameof(WorkerThreads) },
             new[] { "Updates", nameof(UpdateCheck) },
         };
@@ -1104,6 +1107,13 @@ namespace Frosty.Core.Windows
                 changed = true;
             }
 
+            string foldedGroups = GetFoldedGroups();
+            if (foldedGroups != Config.Get<string>(FoldedGroupsKey, ""))
+            {
+                Config.Add(FoldedGroupsKey, foldedGroups);
+                changed = true;
+            }
+
             if (changed)
                 Config.Save();
 
@@ -1120,14 +1130,31 @@ namespace Frosty.Core.Windows
         private void SharedConfig_Changed(object sender, EventArgs e)
         {
             int selected = optionsTabControl.SelectedIndex;
+            Config.Add(FoldedGroupsKey, GetFoldedGroups());
             optionDataList.Clear();
             optionsTabControl.Items.Clear();
             LoadPages();
             optionsTabControl.SelectedIndex = Math.Max(0, Math.Min(selected, optionsTabControl.Items.Count - 1));
         }
 
+        // [DAI fix] folded groups are remembered, as "page/group" entries
+        private const string FoldedGroupsKey = "OptionsFoldedGroups";
+
+        private string GetFoldedGroups()
+        {
+            List<string> folded = new List<string>();
+            foreach (FrostyTabItem ti in optionsTabControl.Items)
+            {
+                if (ti.Content is FrostyPropertyGrid pg)
+                    folded.AddRange(pg.GetCollapsedCategories().Select(group => ti.Header + "/" + group));
+            }
+            return string.Join("|", folded);
+        }
+
         private void LoadPages()
         {
+            string[] foldedGroups = Config.Get<string>(FoldedGroupsKey, "").Split('|');
+
             // Add default settings
             if (App.PluginManager.IsManagerType(PluginManagerType.Editor))
                 optionDataList.Add(new EditorOptionsData());
@@ -1159,6 +1186,8 @@ namespace Frosty.Core.Windows
                     Header = new OptionsDisplayNameToStringConverter().Convert(optionData, null, null, null),
                     Content = pg
                 };
+                string page = ti.Header + "/";
+                pg.SetCollapsedCategories(foldedGroups.Where(group => group.StartsWith(page)).Select(group => group.Substring(page.Length)).ToList());
                 optionsTabControl.Items.Add(ti);
             }
 
