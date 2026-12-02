@@ -59,9 +59,14 @@ namespace FrostyModManager
     {
         public override void Drop(IDropInfo dropInfo)
         {
-            base.Drop(dropInfo);
-            
             Window mainWindow = Application.Current.MainWindow;
+            // [DAI fix] a folded category keeps its mods when rows are dragged
+            List<List<FrostyAppliedMod>> blocks = (mainWindow as MainWindow)?.AppliedBlocksForDrop();
+
+            base.Drop(dropInfo);
+
+            if (blocks != null)
+                (mainWindow as MainWindow)?.AppliedModsDropped(blocks, dropInfo.Data);
             (mainWindow as MainWindow)?.selectedPack.Refresh();
             (mainWindow as MainWindow)?.appliedModsList.Items.Refresh();
         }
@@ -417,6 +422,9 @@ namespace FrostyModManager
 
             tabContent.HeaderControl = tabControl;
             availableModsTabContent.HeaderControl = availableModsTabControl;
+
+            InitFloatingPanes();
+            LoadColumnWidths();
         }
 
         private void FrostyWindow_FrostyLoaded(object sender, EventArgs e)
@@ -510,11 +518,7 @@ namespace FrostyModManager
             // Re-run filter to update the status bar text.
             RefreshFilter();
 
-            CollectionView view = (CollectionView)CollectionViewSource.GetDefaultView(availableModsList.ItemsSource);
-            PropertyGroupDescription groupDescription = new PropertyGroupDescription("ModDetails.Category", null, StringComparison.OrdinalIgnoreCase);
-            view.GroupDescriptions.Add(groupDescription);
-            view.SortDescriptions.Add(new SortDescription("ModDetails.Category", ListSortDirection.Ascending));
-            view.SortDescriptions.Add(new SortDescription("ModDetails.Title", ListSortDirection.Ascending));
+            GroupAvailableMods();
 
             foreach (string packName in Config.EnumerateKeys(ConfigScope.Pack))
             {
@@ -838,7 +842,11 @@ namespace FrostyModManager
 
         private void upButton_Click(object sender, RoutedEventArgs e)
         {
-            if (orderComboBox.SelectedIndex == 0)
+            // [DAI fix] with a folded category the rows move as shown
+            if (MoveAppliedRows(true))
+            {
+            }
+            else if (orderComboBox.SelectedIndex == 0)
             {
                 for (int i = 0; i < (Keyboard.IsKeyDown(Key.LeftShift) ? 4 : 1); i++)
                 {
@@ -870,7 +878,10 @@ namespace FrostyModManager
 
         private void downButton_Click(object sender, RoutedEventArgs e)
         {
-            if (orderComboBox.SelectedIndex == 0)
+            if (MoveAppliedRows(false))
+            {
+            }
+            else if (orderComboBox.SelectedIndex == 0)
             {
                 for (int i = 0; i < (Keyboard.IsKeyDown(Key.LeftShift) ? 4 : 1); i++)
                 {
@@ -1229,6 +1240,7 @@ namespace FrostyModManager
         // straight back into this game, without the Load Profile window and without changing Remember Profile Choice
         private void RestartIntoThisGame()
         {
+            SaveColumnWidths();
             Config.Save();
             Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location, $"-profile \"{ProfilesLibrary.ProfileName}\"") { WorkingDirectory = Environment.CurrentDirectory });
             restarting = true;
@@ -1294,6 +1306,9 @@ namespace FrostyModManager
 
         private void FrostyWindow_Closing(object sender, CancelEventArgs e)
         {
+            FloatingPanesClosing();
+            SaveColumnWidths();
+
             // [DAI fix] already saved; saving again could clash with the restarted Mod Manager reading it
             if (!restarting)
                 Config.Save();
@@ -2401,16 +2416,23 @@ namespace FrostyModManager
 
         private void availableModsList_ContextMenuOpening(object sender, ContextMenuEventArgs e)
         {
-            // the menu only has Reconfigure..., so only open it for mods with settings
             IFrostyMod mod = availableModsList.SelectedItems.Count == 1 ? availableModsList.SelectedItem as IFrostyMod : null;
-            if (mod == null || !DaiCanReconfigure(mod))
-                e.Handled = true;
+            availableModsReconfigureMenuItem.Visibility = (mod != null && DaiCanReconfigure(mod)) ? Visibility.Visible : Visibility.Collapsed;
+            // [DAI fix] Manual categories
+            BuildCategoryMenu(e.OriginalSource as DependencyObject);
         }
 
         private void appliedModsList_ContextMenuOpening(object sender, ContextMenuEventArgs e)
         {
             IFrostyMod mod = appliedModsList.SelectedItems.Count == 1 ? (appliedModsList.SelectedItem as FrostyAppliedMod)?.Mod : null;
-            if (mod == null || !DaiCanReconfigure(mod))
+            bool reconfigure = mod != null && DaiCanReconfigure(mod);
+            // [DAI fix] Expand All and Collapse All show when the pack has categories
+            bool categories = selectedPack != null && selectedPack.AppliedMods.Any(applied => applied.IsSeparator);
+            appliedModsReconfigureMenuItem.Visibility = reconfigure ? Visibility.Visible : Visibility.Collapsed;
+            appliedModsFoldSeparator.Visibility = (reconfigure && categories) ? Visibility.Visible : Visibility.Collapsed;
+            foreach (MenuItem item in appliedModsList.ContextMenu.Items.OfType<MenuItem>().Where(item => item != appliedModsReconfigureMenuItem))
+                item.Visibility = categories ? Visibility.Visible : Visibility.Collapsed;
+            if (!reconfigure && !categories)
                 e.Handled = true;
         }
 
@@ -3193,15 +3215,7 @@ namespace FrostyModManager
                 DaiReleaseAssetManager();
             });
 
-            ICollectionView view = CollectionViewSource.GetDefaultView(availableModsList.ItemsSource);
-
-            view.Refresh();
-            view.GroupDescriptions.Clear();
-
-            PropertyGroupDescription groupDescription = new PropertyGroupDescription("ModDetails.Category");
-            view.GroupDescriptions.Add(groupDescription);
-            view.SortDescriptions.Add(new SortDescription("ModDetails.Category", ListSortDirection.Ascending));
-            view.SortDescriptions.Add(new SortDescription("ModDetails.Title", ListSortDirection.Ascending));
+            GroupAvailableMods();
 
             if (lastInstalledMod != null)
             {
@@ -3344,6 +3358,7 @@ namespace FrostyModManager
 
         private void appliedModsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+            DeselectHiddenAppliedMods();
             updateAppliedModButtons();
             updateAppliedModDescription();
         }
@@ -3451,6 +3466,7 @@ namespace FrostyModManager
 
         private void SelectedProfile_AppliedModsUpdated(object sender, RoutedEventArgs e)
         {
+            UpdateAppliedCategories();
             if (tabControl.SelectedItem.Equals(conflictsTabItem))
                 UpdateConflicts();
 
@@ -3855,6 +3871,8 @@ namespace FrostyModManager
         {
             OptionsWindow win = new OptionsWindow();
             win.ShowDialog();
+            ApplyFloatingPanes();
+            GroupAvailableMods();
         }
 
         private void ZipPack(string filename)
@@ -4013,6 +4031,7 @@ namespace FrostyModManager
             style.Setters.Add(setter);
             appliedModsList.ItemContainerStyle = style;
 
+            UpdateAppliedCategories();
             updateAppliedModButtons();
         }
 

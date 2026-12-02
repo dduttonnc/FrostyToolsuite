@@ -703,7 +703,12 @@
 
                             <DockPanel Grid.Row="0" LastChildFill="True">
                                 <Border Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1" Padding="4,3,4,4">
+                                    <DockPanel LastChildFill="True">
+                                    <!-- [DAI fix] Expand All and Collapse All, shown when FoldButtons is set -->
+                                    <Button x:Name="PART_CollapseAllButton" Width="26" Height="24" Margin="4,0,0,0" DockPanel.Dock="Right" ToolTip="Collapse all groups" Visibility="Collapsed"><Path Data="M1,5 L5,1 L9,5 M1,10 L5,6 L9,10" Stroke="{DynamicResource IconBrush}" StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="11" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"/></Button>
+                                    <Button x:Name="PART_ExpandAllButton" Width="26" Height="24" Margin="4,0,0,0" DockPanel.Dock="Right" ToolTip="Expand all groups" Visibility="Collapsed"><Path Data="M1,1 L5,5 L9,1 M1,6 L5,10 L9,6" Stroke="{DynamicResource IconBrush}" StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="11" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"/></Button>
                                     <ctrl:FrostyWatermarkTextBox x:Name="PART_FilterTextBox" WatermarkText="Filter" BorderThickness="1" Height="24" HorizontalAlignment="Stretch" VerticalContentAlignment="Center" Padding="4,0,0,0"/>
+                                    </DockPanel>
                                 </Border>
                             </DockPanel>
 

@@ -1,6 +1,7 @@
 ﻿<Application x:Class="FrostyEditor.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sys="clr-namespace:System;assembly=mscorlib"
              ShutdownMode="OnMainWindowClose"
              Startup="Application_Startup"
              StartupUri="/FrostyEditor;component/Windows/PrelaunchWindow2.xaml">
@@ -11,6 +12,8 @@
                 <ResourceDictionary Source="/FrostyControls;component/Themes/Generic.xaml"/>
                 <ResourceDictionary Source="/FrostyEditor;component/Themes/Generic.xaml"/>
             </ResourceDictionary.MergedDictionaries>
+            <!-- [DAI fix] replaced at startup from the Column Dividers option -->
+            <sys:Double x:Key="ColumnDividerOpacity">1</sys:Double>
         </ResourceDictionary>
     </Application.Resources>
 </Application>
