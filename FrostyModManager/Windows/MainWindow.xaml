@@ -36,7 +36,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate>
-                        <Expander Header="{Binding Name}" IsExpanded="True" Foreground="{DynamicResource FontColor}">
+                        <Expander Header="{Binding Name}" IsExpanded="True" Foreground="{DynamicResource FontColor}" Loaded="ModGroup_Loaded" Expanded="ModGroup_Toggled" Collapsed="ModGroup_Toggled">
                             <Expander.Template>
                                 <ControlTemplate TargetType="{x:Type Expander}">
                                     <DockPanel>
@@ -229,6 +229,8 @@
                     <!-- [DAI fix] the same switch as the Floating Panes option -->
                     <MenuItem x:Name="floatingPanesMenuItem" Header="Floating Panes" IsCheckable="True" Click="floatingPanesMenuItem_Click"/>
                     <MenuItem x:Name="resetPanesMenuItem" Header="Reset Pane Positions" Visibility="Collapsed" Click="resetPanesMenuItem_Click"/>
+                    <!-- [DAI fix] the Available Mods columns go back to their default widths -->
+                    <MenuItem x:Name="resetColumnsMenuItem" Header="Reset Column Widths" Click="resetColumnsMenuItem_Click"/>
                 </MenuItem>
                 <MenuItem Header="Help" Height="26">
                     <MenuItem x:Name="aboutMenuItem" Header="About Frosty Mod Manager" Click="aboutMenuItem_Click"/>
@@ -893,6 +895,35 @@
                                                      VerticalContentAlignment="Center"
                                                      Foreground="{DynamicResource SecondaryFontBrush}"
                                                      Background="{DynamicResource SurfaceAltBrush}" />
+
+                        <!-- [DAI fix] faint theme tint and art in the corner, the art grows with the pane. Both empty outside the Dragon Age Day themes -->
+                        <Rectangle Grid.RowSpan="3" Fill="{DynamicResource PaneTintLeftBrush}" IsHitTestVisible="False"/>
+                        <Grid Grid.RowSpan="3" IsHitTestVisible="False" Visibility="{DynamicResource PaneDecoCornerVisibility}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="3*"/>
+                                <ColumnDefinition Width="7*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="62*"/>
+                                <RowDefinition Height="38*"/>
+                            </Grid.RowDefinitions>
+                            <Path Grid.Row="1" Grid.Column="1" Data="{DynamicResource PaneDecoLeftGeometry}" Fill="{DynamicResource PaneDecoLeftBrush}" Opacity="{DynamicResource PaneDecoOpacity}" Stretch="Uniform" MaxWidth="760" MaxHeight="520"
+                                  HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,8,6"/>
+                        </Grid>
+                        <Grid Grid.RowSpan="3" IsHitTestVisible="False" Visibility="{DynamicResource PaneDecoCenterVisibility}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="15*"/>
+                                <ColumnDefinition Width="70*"/>
+                                <ColumnDefinition Width="15*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="25*"/>
+                                <RowDefinition Height="50*"/>
+                                <RowDefinition Height="25*"/>
+                            </Grid.RowDefinitions>
+                            <Path Grid.Row="1" Grid.Column="1" Data="{DynamicResource PaneDecoLeftGeometry}" Fill="{DynamicResource PaneDecoLeftBrush}" Opacity="{DynamicResource PaneDecoOpacity}" Stretch="Uniform" MaxWidth="760" MaxHeight="520"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Grid>
                     </Grid>
                 </ctrl:FrostyDockablePanel>
 
@@ -1235,6 +1266,43 @@
                         <Grid Grid.Row="1" Height="1" Background="{DynamicResource DividerBrush}"/>
 
                         <ctrl:FrostyDetachedTabControl Grid.Row="2" x:Name="tabContent" Foreground="{DynamicResource FontColor}" Grid.ColumnSpan="2"/>
+
+                        <!-- [DAI fix] faint theme tint and art in the corner, the art grows with the pane. Both empty outside the Dragon Age Day themes -->
+                        <Rectangle Grid.RowSpan="3" Fill="{DynamicResource PaneTintRightBrush}" IsHitTestVisible="False"/>
+                        <Grid Grid.RowSpan="3" IsHitTestVisible="False" Visibility="{DynamicResource PaneDecoCornerVisibility}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="3*"/>
+                                <ColumnDefinition Width="7*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="62*"/>
+                                <RowDefinition Height="38*"/>
+                            </Grid.RowDefinitions>
+                            <Path Grid.Row="1" Grid.Column="1" Data="{DynamicResource PaneDecoRightGeometry}" Fill="{DynamicResource PaneDecoRightBrush}" Opacity="{DynamicResource PaneDecoOpacity}" Stretch="Uniform" MaxWidth="760" MaxHeight="520"
+                                  HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,8,6" RenderTransformOrigin="0.5,0.5">
+                                <Path.RenderTransform>
+                                    <ScaleTransform ScaleX="-1"/>
+                                </Path.RenderTransform>
+                            </Path>
+                        </Grid>
+                        <Grid Grid.RowSpan="3" IsHitTestVisible="False" Visibility="{DynamicResource PaneDecoCenterVisibility}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="15*"/>
+                                <ColumnDefinition Width="70*"/>
+                                <ColumnDefinition Width="15*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="25*"/>
+                                <RowDefinition Height="50*"/>
+                                <RowDefinition Height="25*"/>
+                            </Grid.RowDefinitions>
+                            <Path Grid.Row="1" Grid.Column="1" Data="{DynamicResource PaneDecoRightGeometry}" Fill="{DynamicResource PaneDecoRightBrush}" Opacity="{DynamicResource PaneDecoOpacity}" Stretch="Uniform" MaxWidth="760" MaxHeight="520"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                                <Path.RenderTransform>
+                                    <ScaleTransform ScaleX="-1"/>
+                                </Path.RenderTransform>
+                            </Path>
+                        </Grid>
                     </Grid>
                 </ctrl:FrostyDockablePanel>
             </Grid>

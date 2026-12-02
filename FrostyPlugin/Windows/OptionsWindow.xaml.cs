@@ -126,12 +126,29 @@ namespace Frosty.Core.Windows
         // [DAI fix] color theme for Frosty's windows, applied as soon as the options are saved
         [Category("Interface")]
         [DisplayName("Theme")]
-        [Description("Colors of Frosty's windows: Dark (the default), Light, Frosty, Dark Frosty or Original (the classic Frosty greys). The new theme shows as soon as the options are saved.")]
+        [Description("Colors of Frosty's windows: Dark (the default), Light, Frosty, Dark Frosty, Original (the classic Frosty greys) or Dragon Age 1 to 4. The new theme shows as soon as the options are saved.")]
         [EbxFieldMeta(EbxFieldType.Struct)]
         [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
         public CustomComboData<string, string> Theme { get; set; }
 
-        public static void ApplyTheme() => FrostyThemeManager.Apply(Config.Get<string>("Theme", FrostyThemeManager.DefaultTheme));
+        // [DAI fix] the theme for the Dragon Age Day event, the saved Theme is left alone and comes back after it
+        [Category("Interface")]
+        [DisplayName("Dragon Age Day Theme")]
+        [Description("From December 1 to Dragon Age Day (December 4) Frosty shows this theme, then goes back to your own theme. Pick Off to keep your own theme on those days. These themes can also be picked under Theme at any time.")]
+        [EbxFieldMeta(EbxFieldType.Struct)]
+        [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
+        public CustomComboData<string, string> DragonAgeDayTheme { get; set; }
+
+        private const string DragonAgeDayOff = "Off";
+
+        public static void ApplyTheme()
+        {
+            string theme = Config.Get<string>("Theme", FrostyThemeManager.DefaultTheme);
+            string dayTheme = Config.Get<string>("DragonAgeDayTheme", FrostyThemeManager.DragonAgeDayDefaultTheme);
+            if (FrostyThemeManager.IsDragonAgeDayEvent && Array.IndexOf(FrostyThemeManager.DragonAgeDayThemes, dayTheme) >= 0)
+                theme = dayTheme;
+            FrostyThemeManager.Apply(theme);
+        }
 
         // [DAI fix] off gives the old faint lines between list columns
         [Category("Interface")]
@@ -144,6 +161,18 @@ namespace Frosty.Core.Windows
         {
             if (Application.Current != null)
                 Application.Current.Resources["ColumnDividerOpacity"] = Config.Get<bool>("ColumnDividers", true) ? 1.0 : 0.0;
+        }
+
+        // [DAI fix] off resizes windows the way earlier versions did
+        [Category("Interface")]
+        [DisplayName("Smooth Window Resize")]
+        [Description("Stops the ghosting (text and art shown twice or jumping) while you drag a window's left or top edge. Turn this off if a window flashes black or lags while you resize it. Dragging the right or bottom edge is not changed.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool SmoothResize { get; set; } = true;
+
+        public static void ApplySmoothResize()
+        {
+            FrostyWindow.SmoothResize = Config.Get<bool>("SmoothResize", true);
         }
 
         // [DAI fix] for troubleshooting someone else's PC; off by default so normal logs stay the same
@@ -236,6 +265,7 @@ namespace Frosty.Core.Windows
             ApplyDiagnosticSetting();
             ApplyTheme();
             ApplyColumnDividers();
+            ApplySmoothResize();
         }
 
         public override void Load()
@@ -260,6 +290,7 @@ namespace Frosty.Core.Windows
             DiagnosticLogging = Config.Get<bool>("DiagnosticLogging", false);
             AutoLogCleanup = Config.Get<bool>("AutoLogCleanup", true);
             ColumnDividers = Config.Get<bool>("ColumnDividers", true);
+            SmoothResize = Config.Get<bool>("SmoothResize", true);
 
             List<string> threadValues = new List<string>();
             List<string> threadNames = new List<string>();
@@ -280,6 +311,13 @@ namespace Frosty.Core.Windows
             List<string> themeNames = FrostyThemeManager.ThemeNames.ToList();
             Theme = new CustomComboData<string, string>(themeNames, themeNames.Select((t, i) => FrostyThemeManager.ThemeDisplayNames[i] + ((t == FrostyThemeManager.DefaultTheme) ? " (default)" : "")).ToList());
             Theme.SelectedIndex = Math.Max(0, themeNames.IndexOf(Config.Get<string>("Theme", FrostyThemeManager.DefaultTheme)));
+
+            List<string> dayThemes = FrostyThemeManager.DragonAgeDayThemes.ToList();
+            List<string> dayThemeNames = dayThemes.Select((t, i) => FrostyThemeManager.ThemeDisplayNames[themeNames.IndexOf(t)] + ((t == FrostyThemeManager.DragonAgeDayDefaultTheme) ? " (default)" : "")).ToList();
+            dayThemes.Add(DragonAgeDayOff);
+            dayThemeNames.Add(DragonAgeDayOff);
+            DragonAgeDayTheme = new CustomComboData<string, string>(dayThemes, dayThemeNames);
+            DragonAgeDayTheme.SelectedIndex = Math.Max(0, dayThemes.IndexOf(Config.Get<string>("DragonAgeDayTheme", FrostyThemeManager.DragonAgeDayDefaultTheme)));
 
             LogCleanupDays = new CustomComboData<string, string>(logCleanupDayValues, logCleanupDayValues.Select(d => (d == DefaultLogCleanupDays) ? d + " days (default)" : d + " days").ToList());
             int dayIndex = logCleanupDayValues.IndexOf(Config.Get<string>("LogCleanupDays", DefaultLogCleanupDays));
@@ -310,7 +348,9 @@ namespace Frosty.Core.Windows
             Config.Add("WorkerPriority", WorkerPriority.SelectedValue);
             Config.Add("ProgressView", ProgressView.SelectedValue);
             Config.Add("Theme", Theme.SelectedValue);
+            Config.Add("DragonAgeDayTheme", DragonAgeDayTheme.SelectedValue);
             Config.Add("ColumnDividers", ColumnDividers);
+            Config.Add("SmoothResize", SmoothResize);
             Config.Add("DiagnosticLogging", DiagnosticLogging);
             Config.Add("AutoLogCleanup", AutoLogCleanup);
             Config.Add("LogCleanupDays", LogCleanupDays.SelectedValue);
@@ -320,6 +360,7 @@ namespace Frosty.Core.Windows
             ApplyDiagnosticSetting();
             ApplyTheme();
             ApplyColumnDividers();
+            ApplySmoothResize();
         }
     }
     
@@ -338,7 +379,7 @@ namespace Frosty.Core.Windows
             new[] { "Launch", nameof(UseSteamProtocol), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(CommandLineArgs) },
             new[] { "Mods & ModData", nameof(MaxCasFileSize), nameof(UseAltSymLink) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
-            new[] { "Interface", nameof(Theme), nameof(ColumnDividers), nameof(ProgressView) },
+            new[] { "Interface", nameof(Theme), nameof(DragonAgeDayTheme), nameof(ColumnDividers), nameof(SmoothResize), nameof(ProgressView) },
             new[] { "Performance", nameof(WorkerPriority), nameof(WorkerThreads) },
             new[] { "Updates", nameof(UpdateCheck) },
         };
@@ -616,7 +657,10 @@ namespace Frosty.Core.Windows
             new[] { "Launch", nameof(UseSteamProtocol), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(PostLaunchBehavior), nameof(CommandLineArgs) },
             new[] { "Mods & ModData", nameof(UseCustomModsDirectory), nameof(CustomModsDirectory), nameof(MaxCasFileSize), nameof(UseAltSymLink) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
-            new[] { "Interface", nameof(Theme), nameof(ColumnDividers), nameof(ModTooltips), nameof(ToolbarTools), nameof(ShortcutButton), nameof(LogWrap), nameof(FloatingPanes), nameof(MovePanesTogether), nameof(RememberChoice), nameof(SingleInstance), nameof(ProfileView), nameof(ProgressView) },
+            new[] { "Theme", nameof(Theme), nameof(ColumnDividers), nameof(CenterPaneArt) },
+            new[] { "Dragon Age Day", nameof(DragonAgeDayTheme), nameof(DragonAgeDaySplash) },
+            new[] { "Main Window", nameof(FloatingPanes), nameof(MovePanesTogether), nameof(ToolbarTools), nameof(ShortcutButton), nameof(ModTooltips), nameof(LogWrap), nameof(SmoothResize) },
+            new[] { "Startup and Loading", nameof(RememberChoice), nameof(SingleInstance), nameof(ProfileView), nameof(ProgressView) },
             new[] { "Performance", nameof(WorkerPriority), nameof(WorkerThreads) },
             new[] { "Updates", nameof(UpdateCheck) },
         };
@@ -635,6 +679,13 @@ namespace Frosty.Core.Windows
         [Description("Only one Frosty Mod Manager runs at a time. Starting a second one asks whether to end the one already running. Desktop shortcuts still launch while Frosty is open. Turn off to run several at once.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool SingleInstance { get; set; } = true;
+
+        // [DAI fix] 'Don't show this again' on the window turns this off
+        [Category("Interface")]
+        [DisplayName("Dragon Age Day Window")]
+        [Description("From December 1 to Dragon Age Day (December 4) Frosty opens with a window that counts down to the day. Turn off to never show it.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool DragonAgeDaySplash { get; set; } = true;
 
         // [DAI fix] Minimize is what the Mod Manager always did after a launch
         [Category("Launch")]
@@ -727,6 +778,23 @@ namespace Frosty.Core.Windows
                 Application.Current.Resources["ShortcutButtonVisibility"] = Config.Get<bool>("ShortcutButton", true) ? Visibility.Visible : Visibility.Collapsed;
         }
 
+        // [DAI fix] the Dragon Age Day themes' pane art in the middle instead of the corner
+        [Category("Interface")]
+        [DisplayName("Center Pane Art")]
+        [Description("Shows the art of the Dragon Age themes in the middle of the Available Mods and Applied Mods panes instead of the bottom right corner. Changes as soon as the options are saved.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool CenterPaneArt { get; set; } = false;
+
+        public static void ApplyPaneArt()
+        {
+            if (Application.Current == null)
+                return;
+
+            bool center = Config.Get<bool>("CenterPaneArt", false);
+            Application.Current.Resources["PaneDecoCornerVisibility"] = center ? Visibility.Collapsed : Visibility.Visible;
+            Application.Current.Resources["PaneDecoCenterVisibility"] = center ? Visibility.Visible : Visibility.Collapsed;
+        }
+
         // [DAI fix] off gives the old Log tab: one line per entry with a scroll bar along the bottom
         [Category("Interface")]
         [DisplayName("Wrap Log Text")]
@@ -768,7 +836,9 @@ namespace Frosty.Core.Windows
             ModTooltips = Config.Get<bool>("ModTooltips", true);
             ToolbarTools = Config.Get<bool>("ToolbarTools", true);
             ShortcutButton = Config.Get<bool>("ShortcutButton", true);
+            CenterPaneArt = Config.Get<bool>("CenterPaneArt", false);
             SingleInstance = Config.Get<bool>("SingleInstance", true);
+            DragonAgeDaySplash = Config.Get<bool>("DragonAgeDaySplash", true);
             LogWrap = Config.Get<bool>("LogWrap", true);
             FloatingPanes = Config.Get<bool>("FloatingPanes", false);
             MovePanesTogether = Config.Get<bool>("FloatingPanesMoveTogether", false);
@@ -794,13 +864,16 @@ namespace Frosty.Core.Windows
             Config.Add("ModTooltips", ModTooltips);
             Config.Add("ToolbarTools", ToolbarTools);
             Config.Add("ShortcutButton", ShortcutButton);
+            Config.Add("CenterPaneArt", CenterPaneArt);
             Config.Add("SingleInstance", SingleInstance);
+            Config.Add("DragonAgeDaySplash", DragonAgeDaySplash);
             Config.Add("LogWrap", LogWrap);
             Config.Add("FloatingPanes", FloatingPanes);
             Config.Add("FloatingPanesMoveTogether", MovePanesTogether);
             ApplyModTooltips();
             ApplyToolbarTools();
             ApplyShortcutButton();
+            ApplyPaneArt();
             ApplyLogWrap();
 
             if (RememberChoice)
@@ -1050,6 +1123,13 @@ namespace Frosty.Core.Windows
                 changed = true;
             }
 
+            string foldedGroups = GetFoldedGroups();
+            if (foldedGroups != Config.Get<string>(FoldedGroupsKey, ""))
+            {
+                Config.Add(FoldedGroupsKey, foldedGroups);
+                changed = true;
+            }
+
             if (changed)
                 Config.Save();
 
@@ -1066,14 +1146,31 @@ namespace Frosty.Core.Windows
         private void SharedConfig_Changed(object sender, EventArgs e)
         {
             int selected = optionsTabControl.SelectedIndex;
+            Config.Add(FoldedGroupsKey, GetFoldedGroups());
             optionDataList.Clear();
             optionsTabControl.Items.Clear();
             LoadPages();
             optionsTabControl.SelectedIndex = Math.Max(0, Math.Min(selected, optionsTabControl.Items.Count - 1));
         }
 
+        // [DAI fix] folded groups are remembered, as "page/group" entries
+        private const string FoldedGroupsKey = "OptionsFoldedGroups";
+
+        private string GetFoldedGroups()
+        {
+            List<string> folded = new List<string>();
+            foreach (FrostyTabItem ti in optionsTabControl.Items)
+            {
+                if (ti.Content is FrostyPropertyGrid pg)
+                    folded.AddRange(pg.GetCollapsedCategories().Select(group => ti.Header + "/" + group));
+            }
+            return string.Join("|", folded);
+        }
+
         private void LoadPages()
         {
+            string[] foldedGroups = Config.Get<string>(FoldedGroupsKey, "").Split('|');
+
             // Add default settings
             if (App.PluginManager.IsManagerType(PluginManagerType.Editor))
                 optionDataList.Add(new EditorOptionsData());
@@ -1096,7 +1193,7 @@ namespace Frosty.Core.Windows
             {
                 optionData.Load();
 
-                FrostyPropertyGrid pg = new FrostyPropertyGrid() { Object = optionData, DescriptionResizable = true };
+                FrostyPropertyGrid pg = new FrostyPropertyGrid() { Object = optionData, DescriptionResizable = true, FilterDisplayText = true };
                 pg.MarkSaved();
                 pg.SetBinding(FrostyPropertyGrid.DescriptionHeightProperty, new Binding(nameof(DescriptionHeight)) { Source = this, Mode = BindingMode.TwoWay });
 
@@ -1105,6 +1202,8 @@ namespace Frosty.Core.Windows
                     Header = new OptionsDisplayNameToStringConverter().Convert(optionData, null, null, null),
                     Content = pg
                 };
+                string page = ti.Header + "/";
+                pg.SetCollapsedCategories(foldedGroups.Where(group => group.StartsWith(page)).Select(group => group.Substring(page.Length)).ToList());
                 optionsTabControl.Items.Add(ti);
             }
 

@@ -16,6 +16,9 @@
             <Visibility x:Key="ToolbarToolsVisibility">Visible</Visibility>
             <!-- [DAI fix] replaced at startup from the Desktop Shortcut Button option -->
             <Visibility x:Key="ShortcutButtonVisibility">Visible</Visibility>
+            <!-- [DAI fix] replaced at startup from the Center Pane Art option -->
+            <Visibility x:Key="PaneDecoCornerVisibility">Visible</Visibility>
+            <Visibility x:Key="PaneDecoCenterVisibility">Collapsed</Visibility>
             <!-- [DAI fix] replaced at startup from the Wrap Log Text option -->
             <TextWrapping x:Key="LogTextWrapping">Wrap</TextWrapping>
             <ScrollBarVisibility x:Key="LogScrollBar">Disabled</ScrollBarVisibility>

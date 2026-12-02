@@ -3046,6 +3046,25 @@
                                         </Path.RenderTransform>
                                     </Path>
                                 </Grid>
+                                <!-- [DAI fix] Event art, placed by the theme file. Empty outside the Dragon Age Day themes -->
+                                <Grid x:Name="titlebarEventDeco"
+                                      ClipToBounds="True"
+                                      IsHitTestVisible="False"
+                                      Opacity="{DynamicResource EventDecoOpacity}">
+                                    <Canvas Width="520"
+                                            HorizontalAlignment="Right">
+                                        <Path Data="{DynamicResource EventDecoGeometry}"
+                                              Fill="{DynamicResource EventDecoBrush}" />
+                                        <Path Data="{DynamicResource EventDeco2Geometry}"
+                                              Fill="{DynamicResource EventDeco2Brush}" />
+                                        <Path Data="{DynamicResource EventDeco3Geometry}"
+                                              Fill="{DynamicResource EventDeco3Brush}" />
+                                        <Path Data="{DynamicResource EventDeco4Geometry}"
+                                              Fill="{DynamicResource EventDeco4Brush}" />
+                                        <Path Data="{DynamicResource EventDeco5Geometry}"
+                                              Fill="{DynamicResource EventDeco5Brush}" />
+                                    </Canvas>
+                                </Grid>
                                 <StackPanel Orientation="Horizontal"
                                             HorizontalAlignment="Left">
                                     <Path x:Name="windowIcon"

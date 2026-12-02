@@ -206,6 +206,7 @@ namespace FrostyEditor
             EditorOptionsData.ApplyDiagnosticSetting();
             EditorOptionsData.ApplyTheme();
             EditorOptionsData.ApplyColumnDividers();
+            EditorOptionsData.ApplySmoothResize();
 
             //check args to see if it is loading a project
             if (e.Args.Length > 0) {
