@@ -8,7 +8,7 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 ## 1.7.8
 
-- Dragon Age Day: from December 1 to 4 Frosty wears a Dragon Age theme and opens with a countdown window. Turn either off in Options > Dragon Age Day
+- Dragon Age Day: from December 1 to 4 Frosty wears a Dragon Age theme and opens with a countdown window. Turn either off in Options > Dragon Age Day, or tick 'Disable Dragon Age Day Theme' on the countdown window
 - Four new Dragon Age themes to use any time (Options > Theme)
 - DAI: outfit mods with stretched shadows, or parts that shoot out into long spikes, are fixed while mods are applied. Turn off 'Fix Stretched Mod Outfits' (Options > Dragon Age Inquisition) to go back
 - DAI: ModData is rebuilt once on the next launch, nothing to delete
