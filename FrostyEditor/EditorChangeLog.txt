@@ -17,6 +17,8 @@ Improvements:
 - Editor: on the Light and Frosty themes the small white icons are drawn dark so they can be seen
 - Editor (DAI): imported outfit meshes no longer cast long stretched shadows in game. The shadow is split on import so no piece has more than 63 bones
 - Editor (DAI) for modders: leave 'Single Depth Section' unticked (the default) in the import window to get the split. Tick it for the old one piece shadow
+- Editor (DAI): an outfit section with more than 63 bones is split on import into the game's empty section of the same name, so coat tails and other parts don't shoot out into spikes in game
+- Editor (DAI) for modders: leave the new 'Keep Sections Whole' unticked (the default) in the import window to get the split. Tick it to keep each section in one piece as before
 - Editor (DAI): the log warns when a piece of the mesh or its shadow still has more than 63 bones. If it does, use fewer bones or more materials
 - Editor (DAI): a mesh exported by the Editor can be imported straight back (was 'Mesh must be exported with at least one UV channel')
 - Editor: the mesh import window shows a short description of the setting you click

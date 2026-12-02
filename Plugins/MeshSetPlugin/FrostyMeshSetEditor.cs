@@ -317,7 +317,7 @@ namespace MeshSetPlugin
     }
 
     [DisplayName("Mesh Import Settings")]
-    [Description("Click a setting to see what it does. For Dragon Age Inquisition leave Single Depth Section unticked, so the shadow is split and doesn't stretch in game.")]
+    [Description("Click a setting to see what it does. For Dragon Age Inquisition leave Single Depth Section and Keep Sections Whole unticked, so big outfits are split and don't stretch in game.")]
     public class FrostyMeshImportSettings
     {
         [DisplayName("Skeleton")]
@@ -329,6 +329,10 @@ namespace MeshSetPlugin
         [Description("Unticked (default): the shadow is split over the mesh's depth sections. For Dragon Age Inquisition no piece gets more than 63 bones, so the shadow doesn't stretch in game. Ticked: one depth section for the whole mesh, as in older versions. The log warns if a piece still has more than 63 bones.")]
         public bool SingleDepthSection { get; set; }
         
+        [DisplayName("Keep Sections Whole")]
+        [Description("Unticked (default): for Dragon Age Inquisition a section with more than 63 bones is split into the mesh's empty section of the same name, so coat tails and other parts don't shoot out into spikes in game. Ticked: each section stays in one piece, as in older versions. The log warns if a section still has more than 63 bones.")]
+        public bool KeepSectionsWhole { get; set; }
+
         [DisplayName("Kill Depth Sections")]
         [Description("Empties the mesh's depth sections instead of filling them.")]
         public bool KillDepthSections { get; set; }
@@ -1572,10 +1576,12 @@ namespace MeshSetPlugin
             
             bool singleDepthSection = Config.Get<bool>("MeshSetImportSingleDepthSection", false, ConfigScope.Game);
             bool killDepthSections = Config.Get<bool>("MeshSetImportKillDepthSections", false, ConfigScope.Game);
+            bool keepSectionsWhole = Config.Get<bool>("MeshSetImportKeepSectionsWhole", false, ConfigScope.Game);
             string skeleton = Config.Get<string>("MeshSetImportSkeleton", "", ConfigScope.Game);
             
             settings.SingleDepthSection = singleDepthSection;
             settings.KillDepthSections = killDepthSections;
+            settings.KeepSectionsWhole = keepSectionsWhole;
             settings.SkeletonAsset = skeleton;
 
             FrostyOpenFileDialog ofd = new FrostyOpenFileDialog("Import MeshSet", "*.fbx (FBX Files)|*.fbx", "Mesh");
@@ -1590,6 +1596,7 @@ namespace MeshSetPlugin
                         bOk = true;
                         Config.Add("MeshSetImportSingleDepthSection", settings.SingleDepthSection, ConfigScope.Game);
                         Config.Add("MeshSetImportKillDepthSections", settings.KillDepthSections, ConfigScope.Game);
+                        Config.Add("MeshSetImportKeepSectionsWhole", settings.KeepSectionsWhole, ConfigScope.Game);
                         Config.Add("MeshSetImportSkeleton", settings.SkeletonAsset, ConfigScope.Game);
                     }
                 }

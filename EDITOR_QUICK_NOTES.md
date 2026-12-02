@@ -11,6 +11,7 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 - The Editor shares its settings with the Mod Manager: Launch, Mods & ModData, Logging, Interface, Performance, Updates and the game pages. Turn off 'Share Settings With Mod Manager' (Options > Editor) to go back
 - The Editor follows the Theme option and gets the four Dragon Age themes
 - DAI: imported outfit meshes no longer cast long, stretched shadows in game. Tick 'Single Depth Section' in the import window for the old way
+- DAI: imported outfits with too many bones no longer shoot out into spikes in game. Tick 'Keep Sections Whole' in the import window for the old way
 - DAI: textures in mods exported from the Editor were black with rainbow patches in game. Fixed
 - DAI: a mesh exported by the Editor can be imported straight back
 - Projects made with the 1.0.6.x Editor that have meshes or textures in them open again
