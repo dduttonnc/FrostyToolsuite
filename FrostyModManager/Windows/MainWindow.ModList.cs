@@ -9,6 +9,8 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Media;
+using System.ComponentModel;
 
 namespace FrostyModManager
 {
@@ -244,6 +246,10 @@ namespace FrostyModManager
                 menu.Items.Add(new Separator { Tag = CategoryMenuTag });
             }
 
+            menu.Items.Add(CategoryMenuItem("Expand All Categories", () => SetAllModGroupsExpanded(true)));
+            menu.Items.Add(CategoryMenuItem("Collapse All Categories", () => SetAllModGroupsExpanded(false)));
+            menu.Items.Add(new Separator { Tag = CategoryMenuTag });
+
             MenuItem mode = CategoryMenuItem("Manual Categories", () => SetManualCategories(!manual));
             mode.IsChecked = manual;
             mode.ToolTip = "Group this list by categories you make yourself instead of the ones the mod authors set. Also under Options > Main Window.";
@@ -278,6 +284,37 @@ namespace FrostyModManager
             if (expander.IsExpanded ? foldedModGroups.Remove(name) : foldedModGroups.Add(name))
                 Config.Add(FoldedGroupsKey, string.Join("|", foldedModGroups), ConfigScope.Game);
         }
+
+        // Expand All and Collapse All; each group's Expanded or Collapsed event remembers it, except while searching
+        private void SetAllModGroupsExpanded(bool expanded)
+        {
+            ICollectionView view = CollectionViewSource.GetDefaultView(availableModsList.ItemsSource);
+            if (view?.Groups == null)
+                return;
+
+            foreach (object group in view.Groups)
+            {
+                if (availableModsList.ItemContainerGenerator.ContainerFromItem(group) is GroupItem item && FindExpander(item) is Expander expander)
+                    expander.IsExpanded = expanded;
+            }
+        }
+
+        private static Expander FindExpander(DependencyObject parent)
+        {
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            {
+                DependencyObject child = VisualTreeHelper.GetChild(parent, i);
+                if (child is Expander expander)
+                    return expander;
+                if (FindExpander(child) is Expander found)
+                    return found;
+            }
+            return null;
+        }
+
+        private void availableExpandAll_Click(object sender, RoutedEventArgs e) => SetAllModGroupsExpanded(true);
+
+        private void availableCollapseAll_Click(object sender, RoutedEventArgs e) => SetAllModGroupsExpanded(false);
 
         private bool IsAvailableModsGroup(Expander expander, out string name)
         {

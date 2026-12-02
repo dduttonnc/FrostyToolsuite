@@ -16,6 +16,7 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 - Projects made with the 1.0.6.x Editor that have meshes or textures in them open again
 - A project that can't be read stops with an error instead of loading forever
 - The mesh import window describes the setting you click
+- Expand All and Collapse All buttons in Options
 - Much less ghosting when resizing a window from the left or top. Turn off 'Smooth Window Resize' (Options > Interface) to go back
 - Editor changes now have their own notes
 

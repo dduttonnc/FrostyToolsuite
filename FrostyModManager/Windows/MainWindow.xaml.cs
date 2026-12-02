@@ -2425,7 +2425,14 @@ namespace FrostyModManager
         private void appliedModsList_ContextMenuOpening(object sender, ContextMenuEventArgs e)
         {
             IFrostyMod mod = appliedModsList.SelectedItems.Count == 1 ? (appliedModsList.SelectedItem as FrostyAppliedMod)?.Mod : null;
-            if (mod == null || !DaiCanReconfigure(mod))
+            bool reconfigure = mod != null && DaiCanReconfigure(mod);
+            // [DAI fix] Expand All and Collapse All show when the pack has categories
+            bool categories = selectedPack != null && selectedPack.AppliedMods.Any(applied => applied.IsSeparator);
+            appliedModsReconfigureMenuItem.Visibility = reconfigure ? Visibility.Visible : Visibility.Collapsed;
+            appliedModsFoldSeparator.Visibility = (reconfigure && categories) ? Visibility.Visible : Visibility.Collapsed;
+            foreach (MenuItem item in appliedModsList.ContextMenu.Items.OfType<MenuItem>().Where(item => item != appliedModsReconfigureMenuItem))
+                item.Visibility = categories ? Visibility.Visible : Visibility.Collapsed;
+            if (!reconfigure && !categories)
                 e.Handled = true;
         }
 

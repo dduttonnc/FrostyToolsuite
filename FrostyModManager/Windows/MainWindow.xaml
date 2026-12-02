@@ -568,6 +568,9 @@
                                             <TextBlock Text="&#xE711;"
                                                        Style="{StaticResource FilterGlyphStyle}" />
                                         </ToggleButton>
+                                        <!-- [DAI fix] Expand All and Collapse All for the categories -->
+                                        <Button Width="28" Height="26" Margin="4,0,0,0" DockPanel.Dock="Right" Click="availableCollapseAll_Click" ToolTip="Collapse all categories"><Path Data="M1,5 L5,1 L9,5 M1,10 L5,6 L9,10" Stroke="{DynamicResource IconBrush}" StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="11" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"/></Button>
+                                        <Button Width="28" Height="26" Margin="6,0,0,0" DockPanel.Dock="Right" Click="availableExpandAll_Click" ToolTip="Expand all categories"><Path Data="M1,1 L5,5 L9,1 M1,6 L5,10 L9,6" Stroke="{DynamicResource IconBrush}" StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="11" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"/></Button>
                                         <ctrl:FrostyWatermarkTextBox x:Name="availableModsFilterTextBox"
                                                                      WatermarkText="Filter"
                                                                      BorderThickness="1"
@@ -1104,6 +1107,9 @@
                                                     <Button x:Name="separatorButton" Width="28" Height="26" Margin="4,0,0,0" IsEnabled="True" Click="separatorButton_Click" ToolTip="Add a category (separator) to the list. Click its arrow or double-click it to fold the mods under it.">
                                                         <TextBlock Text="&#xE70F;" Style="{StaticResource GlyphTextStyle}" Foreground="{DynamicResource IconBrush}"/>
                                                     </Button>
+                                                    <!-- [DAI fix] Expand All and Collapse All for the categories -->
+                                                    <Button x:Name="appliedExpandAllButton" Width="28" Height="26" Margin="12,0,0,0" Click="appliedExpandAll_Click" ToolTip="Expand all categories"><Path Data="M1,1 L5,5 L9,1 M1,6 L5,10 L9,6" Stroke="{DynamicResource IconBrush}" StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="11" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"/></Button>
+                                                    <Button x:Name="appliedCollapseAllButton" Width="28" Height="26" Margin="4,0,0,0" Click="appliedCollapseAll_Click" ToolTip="Collapse all categories"><Path Data="M1,5 L5,1 L9,5 M1,10 L5,6 L9,10" Stroke="{DynamicResource IconBrush}" StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="11" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"/></Button>
                                                 </StackPanel>
                                             </Border>
 
@@ -1128,9 +1134,12 @@
                                         <!-- [DAI fix] Reconfigure... -->
                                         <ListBox.ContextMenu>
                                             <ContextMenu>
-                                                <MenuItem Header="Reconfigure..."
+                                                <MenuItem x:Name="appliedModsReconfigureMenuItem" Header="Reconfigure..."
                                                           ToolTip="Change this mod's settings. It keeps its place in the load order."
                                                           Click="appliedModsReconfigureMenuItem_Click" />
+                                                <Separator x:Name="appliedModsFoldSeparator"/>
+                                                <MenuItem Header="Expand All Categories" Click="appliedExpandAll_Click"/>
+                                                <MenuItem Header="Collapse All Categories" Click="appliedCollapseAll_Click"/>
                                             </ContextMenu>
                                         </ListBox.ContextMenu>
                                         <ListBox.ItemTemplate>
