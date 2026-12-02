@@ -27,7 +27,7 @@ Data numbers: DAI ModData 4 -> 5.
 - New `DragonAgeDayWindow` (FrostyModManager/Windows): counts down with `FrostyThemeManager.DaysToDragonAgeDay`, has a link to dragonageday.com and runs its animations from code on December 4. The Load Profile window shows it once it has loaded while `IsDragonAgeDayEvent` is true and the new Mod Manager option `DragonAgeDaySplash` ('Dragon Age Day Window', default on) is on. Its checkbox turns that option off.
 - The pane art scales with the pane (a star-sized grid over each pane in MainWindow.xaml). Mod Manager option `CenterPaneArt` ('Center Pane Art', default off) switches between the corner and the centered grid through the app resources `PaneDecoCornerVisibility` and `PaneDecoCenterVisibility`.
 - Mod Manager Options: the Interface group is split into Theme, Dragon Age Day, Main Window and Startup and Loading in `ModManagerOptionsData.categoryLayout`. Config keys are unchanged. The Editor keeps its Interface group.
-- Options window: folded groups are remembered in `OptionsFoldedGroups` as "page/group" entries (`FrostyPropertyGrid.GetCollapsedCategories` and `SetCollapsedCategories`, `OptionsWindow`).
+- Options window: folded groups are remembered in `OptionsFoldedGroups` as "page/group" entries (`FrostyPropertyGrid.GetCollapsedCategories` and `SetCollapsedCategories`, `OptionsWindow`). The grid's filter only matched the property name (`WorkerThreads`), never the display name ('CPU Threads'). With the new `FrostyPropertyGrid.FilterDisplayText`, set by the Options window, it also matches display names, descriptions and group names. Other property grids filter as before.
 
 ## 1.7.7.2
 
