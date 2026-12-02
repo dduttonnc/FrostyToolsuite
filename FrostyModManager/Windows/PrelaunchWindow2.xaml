@@ -6,7 +6,7 @@
                            xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
                            Icon="/FrostyCore;component/AppIcon.ico"
                            mc:Ignorable="d"
-                           Title="Load Profile" Height="400" Width="660" MinHeight="250" MinWidth="660" Loaded="Window_Loaded" Closing="Window_Closing"
+                           Title="Load Profile" Height="400" Width="740" MinHeight="250" MinWidth="740" Loaded="Window_Loaded" Closing="Window_Closing"
                            ResizeMode="CanResize" WindowStartupLocation="CenterScreen" SnapsToDevicePixels="True">
 
     <ctrl:FrostyDockableWindow.Resources>
@@ -211,6 +211,8 @@
             <StackPanel HorizontalAlignment="Left" Orientation="Horizontal">
                 <Button x:Name="CancelButton" Content="Cancel" Padding="12,0" Margin="6,6,0,6" Click="CancelButton_OnClick"/>
                 <Button x:Name="ScanButton" Content="Scan" Padding="12,0" Margin="6,6,0,6" Click="ScanButton_OnClick"/>
+                <!-- [DAI fix] a backup can be restored before any game is set up -->
+                <Button x:Name="RestoreBackupButton" Content="Restore Backup" ToolTip="Bring back your settings and mods from a Frosty backup file.&#x0a;Backups are made in the Mod Manager, under Advanced." Padding="12,0" Margin="6,6,0,6" Click="RestoreBackupButton_OnClick"/>
             </StackPanel>
         </Grid>
     </Grid>

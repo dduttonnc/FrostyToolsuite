@@ -182,6 +182,7 @@
     <Compile Include="Compression\SharpSevenZip\ZipEncryptionMethod.cs" />
     <Compile Include="DEXManifest.cs" />
     <Compile Include="FrostyAppliedMod.cs" />
+    <Compile Include="BackupTools.cs" />
     <Compile Include="CacheTools.cs" />
     <Compile Include="PackHelper.cs" />
     <Compile Include="DesktopShortcut.cs" />
