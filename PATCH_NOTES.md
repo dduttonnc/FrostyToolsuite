@@ -14,16 +14,6 @@ Frosty Editor changes have their own notes: [EDITOR_PATCH_NOTES.md](https://gith
 
 One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilguard (DAV) and Mass Effect: Andromeda (MEA), also tested with Dead Space (2023), Star Wars Battlefront II (SWBF2) and Mirror's Edge Catalyst. https://github.com/dduttonnc/FrostyToolsuite
 
-Not released yet
---------
-Nothing to delete or rebuild.
-
-Improvements:
-- DAI: applying mods to DLC areas unpacks only the game data it rewrites, not every whole bundle a mod touches. That takes less memory and less time. ModData comes out the same
-- Frosty lets go of the memory a ModData build used as soon as the build ends. It used to hold it while sitting idle
-- Applying mods uses the game data the Mod Manager loaded at startup instead of loading the cache a second time
-- The log has a new Memory line after a ModData build and after a cache build: the most memory used and how much is in use afterwards
-
 v1.7.8 - 2026.12.02.1
 --------
 DAI: ModData is rebuilt once on the next launch, nothing to delete.
@@ -31,6 +21,10 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 Improvements:
 - DAI: outfit mods made with Frosty Editor that cast long, stretched shadows, or whose coat tails and other loose parts shoot out into long spikes, are repaired while applying mods. The mod files aren't changed. The log says how many were repaired, and the ModData Build Log lists them by mod. Turn off the new 'Fix Stretched Mod Outfits' option (Options > Dragon Age Inquisition, or 'Fix Mod Outfits' on the Load Profile window) to apply them as they are
 - DAV: building the cache is about 4 times faster (about 6 s instead of 24 s), and loading it each time Frosty starts is faster too (about 2 s instead of 6 s). The cache file comes out the same, nothing to delete
+- DAI: applying mods to DLC areas unpacks only the game data it rewrites, not every whole bundle a mod touches. That takes less memory and less time. ModData comes out the same
+- Frosty lets go of the memory a ModData build used as soon as the build ends. It used to hold it while sitting idle
+- Applying mods uses the game data the Mod Manager loaded at startup instead of loading the cache a second time
+- The log has a new Memory line after a ModData build and after a cache build: the most memory used and how much is in use afterwards
 - The lines between list columns (Title, Version, Applied and so on in Available Mods) are easy to see in every theme, and easier to grab to resize a column. Turn off the new 'Column Dividers' option (Options > Theme) for the old faint lines
 - New 'Floating Panes' option (Options > Main Window, or Tools > Floating Panes) splits the Mod Manager into three windows: the top bar, Available Mods and Applied Mods. Each can be moved and resized on its own and their positions are remembered. Off by default. Closing a pane window puts everything back in one window. Minimizing a pane hides only that pane, and its button on the top bar or a click on Frosty's taskbar button brings it back
 - New 'Move Panes Together' option (Options > Main Window): with Floating Panes on, dragging the top bar moves the other two windows with it. Off by default
