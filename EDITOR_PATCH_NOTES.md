@@ -1,8 +1,8 @@
-# Frosty Editor patch notes
+﻿# Frosty Editor patch notes
 
 Editor notes for three Frosty programs, each with its own version numbers, newest first:
 
-1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.7.2, v1.7.7.1, v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
+1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.8, v1.7.7.2, v1.7.7.1, v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
 2. [J-Lyt's Frosty](#2-j-lyts-frosty): v1.0.7 builds
 3. [Original Frosty Toolsuite](#3-original-frosty-toolsuite): v1.0.0 to v1.0.6.4
 
@@ -14,7 +14,7 @@ Mod Manager changes, and changes the two programs share, are in [PATCH_NOTES.md]
 
 Frosty Editor changes. Changes it shares with the Mod Manager (game support, cache, applying mods, launching) are in PATCH_NOTES.md. https://github.com/dduttonnc/FrostyToolsuite
 
-Not released yet
+v1.7.8 - 2026.12.02.1
 --------
 The Editor now uses the settings saved in the Mod Manager for everything the two share.
 
@@ -35,6 +35,12 @@ Improvements:
 - Editor: a project that can't be read stops with an error in the log and a blank project, it no longer loads forever
 - Editor (DAI): textures in mods exported from the Editor, or launched from it, were black with rainbow patches in game. Fixed
 - Editor: its changes now have their own notes (EDITOR_PATCH_NOTES.md and EDITOR_QUICK_NOTES.md). The Change Log on the start page and the update window list Editor changes only
+- Editor: the lines between list columns are easy to see in every theme, and easier to grab to resize a column. Turn off the new 'Column Dividers' option (Options > Interface) for the old faint lines. Shared with the Mod Manager
+- Editor: four new themes for Dragon Age Day, 'Dragon Age 1' to 'Dragon Age 4', with dragons and class icons in the title bar. From December 1 to December 4 the Editor shows the one picked in the new 'Dragon Age Day Theme' option (Options > Interface). Set it to Off to keep your own theme
+- Editor: much less ghosting (text shown twice or jumping) while dragging a window's left or top edge to resize it. If a window flashes black or lags while you resize it, turn off the new 'Smooth Window Resize' option (Options > Interface). Shared with the Mod Manager
+- Editor: the top right corner of a window can be grabbed to resize it. The close button used to cover it
+- Editor: a group you fold in Options stays folded the next time you open Options
+- Editor: the Filter box in Options also searches the names and descriptions you see
 
 v1.7.7.2 - 2026.12.01.1
 --------

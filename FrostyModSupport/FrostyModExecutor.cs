@@ -260,10 +260,10 @@ namespace Frosty.ModSupport
                     writer.WriteLine($"{ProfilesLibrary.DisplayName}, pack '{modPackName}', {DateTime.Now}");
                     writer.WriteLine(string.Empty);
 
-                    // [DAI fix] which meshes Repair Stretched Shadows changed or had to leave
+                    // [DAI fix] which meshes Fix Stretched Mod Shadows changed or had to leave
                     if (m_shadowRepairLog.Count > 0)
                     {
-                        writer.WriteLine("Repair Stretched Shadows:");
+                        writer.WriteLine("Fix Stretched Mod Shadows:");
                         foreach (IGrouping<string, KeyValuePair<string, string>> mod in m_shadowRepairLog.GroupBy(l => l.Key).OrderBy(g => g.Key))
                         {
                             writer.WriteLine($"  {mod.Key}:");
@@ -4552,7 +4552,7 @@ namespace Frosty.ModSupport
             return hashes;
         }
 
-        // [DAI fix] the mod each mesh came from and one line per mesh, for the Repair Stretched Shadows list in the ModData Build Log
+        // [DAI fix] the mod each mesh came from and one line per mesh, for the Fix Stretched Mod Shadows list in the ModData Build Log
         private string m_loadingMod;
         private ConcurrentDictionary<string, string> m_meshMods = new ConcurrentDictionary<string, string>();
         private List<KeyValuePair<string, string>> m_shadowRepairLog = new List<KeyValuePair<string, string>>();

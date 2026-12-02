@@ -1,8 +1,8 @@
-# Frosty Editor: detailed changes
+﻿# Frosty Editor: detailed changes
 
 The detail behind [EDITOR_PATCH_NOTES.md](../EDITOR_PATCH_NOTES.md): what changed in the code and which files. Same three sections, newest first:
 
-1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.7.1, v1.7.6, v1.7.5, v1.7.1 and v1.7
+1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.8, v1.7.7.1, v1.7.6, v1.7.5, v1.7.1 and v1.7
 2. [J-Lyt's Frosty](#2-j-lyts-frosty): v1.0.7 builds
 3. [Original Frosty Toolsuite](#3-original-frosty-toolsuite): v1.0.0 to v1.0.6.4
 
@@ -12,7 +12,9 @@ Mod Manager changes, and changes the two programs share, are in [CHANGELOG.md](C
 
 Code changes are marked with a `[DAI fix]` comment (`[MEA fix]`, `[DS fix]`, `[SWBF2 fix]` and `[MEC fix]` for those games' own changes).
 
-## Not released yet
+## 1.7.8
+
+Tag `2026.12.02.1`.
 
 - New `SharedConfig`: the settings both programs use are read and written through `shared_config.json` in `%LocalAppData%\Frosty`. The first run starts it from `manager_config.json`, each program keeps a copy in its own file, and a file watcher picks up the other program's saves while running (`FrostyPlugin/SharedConfig.cs` (new), `FrostyPlugin/Config.cs`, `FrostyPlugin/FrostyCore.csproj`)
 - The shared options moved from `ModManagerOptionsData` to `BaseOptionsData`. `EditorOptionsData` has a `categoryLayout` and the new 'Share Settings With Mod Manager' (`ShareSettings`, Editor only, default on). The Options window shows the game pages in the Editor and reloads when the other program saves (`FrostyPlugin/Windows/OptionsWindow.xaml.cs`)
@@ -26,6 +28,10 @@ Code changes are marked with a `[DAI fix]` comment (`[MEA fix]`, `[DS fix]`, `[S
 - Project load: `FrostyProject.ProjectReader` throws at the end of the file (`NativeReader` returns stale bytes there, so a bad string never ended). A failed read sets `FrostyProject.LoadError`, resets the asset manager and the Editor continues with a blank project (`FrostyEditor/Windows/MainWindow.xaml.cs`). A custom action list that ends early still keeps the assets
 - Mod export, DAI only: `FrostyModWriter.ChunkResource` adds a changed chunk to the "chunks" bundle again (flag 0x02 and the bundle hash, as 1.0.6.x wrote it) when `AddToChunkBundle` is set. The 1.0.7 writer dropped it, so the Mod Manager only modified the chunk in place and replaced textures were black in game (`FrostyPlugin/IO/FrostyModWriter.cs`)
 - The start page and the update window show `EditorChangeLog.txt` (`UpdateCheckerUtils.EditorChangeLogUrl`). `ChangeLog.txt` is the Mod Manager's now. The build copies `EDITOR_PATCH_NOTES.md` and `EDITOR_QUICK_NOTES.md` next to the exe (`FrostyPlugin/Utils/UpdateCheckerUtils.cs`, `FrostyPlugin/Windows/UpdateCheckerWindow.xaml.cs`, `FrostyEditor/Windows/MainWindow.xaml`, `FrostyEditor/FrostyEditor.csproj`)
+- List column headers: the resize grip is 9 px wide across the column edge (was 4 px inside it) and draws a `SecondaryFontBrush` line that brightens on hover. New shared option `ColumnDividers` (Options > Interface, default on) sets `ColumnDividerOpacity` (`FrostyControls/Themes/Generic.xaml`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyPlugin/SharedConfig.cs`, `FrostyModManager/App.xaml`, `FrostyModManager/App.xaml.cs`, `FrostyEditor/App.xaml`, `FrostyEditor/App.xaml.cs`)
+- New themes `DragonAge1` to `DragonAge4` (FrostyControls/Themes/Colors). Every theme file has new keys for the art, empty in the other themes: `EventDecoGeometry` to `EventDeco5Geometry` with a brush each and `EventDecoOpacity` (five spots in the title bar, FrostyWindow template), `PaneDecoLeftGeometry` and `PaneDecoRightGeometry` with a brush each, `PaneDecoOpacity`, `PaneTintLeftBrush` and `PaneTintRightBrush` (art and a tint in the Mod Manager's two panes). New shared option `DragonAgeDayTheme` (default `DragonAge4`, or Off): from December 1 to 4 (`FrostyThemeManager.IsDragonAgeDayEvent`) `BaseOptionsData.ApplyTheme` applies it without changing the saved `Theme`. For testing, the launch argument `-dragonageday` acts as December 4 and `-dragonageday1` to `-dragonageday3` as those days.
+- Options window: folded groups are remembered in `OptionsFoldedGroups` as "page/group" entries (`FrostyPropertyGrid.GetCollapsedCategories` and `SetCollapsedCategories`, `OptionsWindow`). The grid's filter only matched the property name (`WorkerThreads`), never the display name ('CPU Threads'). With the new `FrostyPropertyGrid.FilterDisplayText`, set by the Options window, it also matches display names, descriptions and group names. Other property grids filter as before.
+- `FrostyWindow` hooks its own window messages (`ResizeWndProc`). While the left or top edge is dragged it answers `WM_NCCALCSIZE` after a `DwmFlush` with a client area one pixel taller than the window, which stops the old frame from being shown at the new position. Shared option `SmoothResize` ('Smooth Window Resize', Options > Interface, default on) turns that off. `WM_NCHITTEST` returns the top edge and top right corner over the caption buttons while the window is not maximized.
 
 ## 1.7.7.1
 

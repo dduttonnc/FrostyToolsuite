@@ -356,7 +356,7 @@ namespace FrostyModManager.Windows
             FillShadowPanel(panel, panel.DataContext as FrostyConfiguration);
         }
 
-        // Yes / No for the same setting as the Repair Stretched Shadows checkbox in Options
+        // Yes / No for the same setting as the Fix Stretched Mod Shadows checkbox in Options
         private void FillShadowPanel(StackPanel panel, FrostyConfiguration configuration)
         {
             if (configuration?.ProfileName != DaiProfile)
@@ -457,6 +457,13 @@ namespace FrostyModManager.Windows
                 LaunchConfiguration(restartGame.ProfileName);
                 Close();
                 return;
+            }
+
+            // [DAI fix] Dragon Age Day countdown, December 1 to 4
+            if (DragonAgeDayWindow.ShouldShow())
+            {
+                await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                new DragonAgeDayWindow { Owner = this }.ShowDialog();
             }
 
             if (Config.Get<bool>("UseDefaultProfile2", false))
