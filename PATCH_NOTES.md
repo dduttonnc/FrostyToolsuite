@@ -42,7 +42,7 @@ Improvements:
 - Frosty Editor changes moved to their own notes (EDITOR_PATCH_NOTES.md on GitHub). These notes and the update window now list Mod Manager changes only
 
 Bug Fixes:
-- DAV: fixes the game closing a second or two after launch with mods on some Windows 10 PCs. Frosty now loads its mod support before the game checks the mod files. Turn off the new 'Veilguard Early Mod Loader' option (Options > Launch) to use the old method. Not tested on Windows 10 yet
+- DAV: fixes the game closing a second or two after launch with mods on some Windows 10 PCs. Frosty now loads its mod support before the game checks the mod files. Turn off the new 'Veilguard Early Mod Loader' option (Options > Launch, or on the Load Profile window) to use the old method. Not tested on Windows 10 yet
 
 v1.7.7.2 - 2026.12.01.1
 --------
