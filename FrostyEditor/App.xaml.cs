@@ -200,6 +200,14 @@ namespace FrostyEditor
 
             Config.Load();
 
+            // [DAI fix] the settings the Editor shares with the Mod Manager
+            EditorOptionsData.ApplyPerformanceSettings();
+            EditorOptionsData.ApplyLogCleanup();
+            EditorOptionsData.ApplyDiagnosticSetting();
+            EditorOptionsData.ApplyTheme();
+            EditorOptionsData.ApplyColumnDividers();
+            EditorOptionsData.ApplySmoothResize();
+
             //check args to see if it is loading a project
             if (e.Args.Length > 0) {
                 string arg = e.Args[0];

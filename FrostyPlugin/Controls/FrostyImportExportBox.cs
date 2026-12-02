@@ -1,5 +1,7 @@
 ﻿using Frosty.Controls;
 using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
 using System.Windows;
 
 namespace Frosty.Core.Controls
@@ -15,6 +17,9 @@ namespace Frosty.Core.Controls
         public MessageBoxResult Result { get; set; }
         public IEnumerable<object> OptionsData { get; private set; }
         public bool IsImport { get; private set; }
+
+        // [DAI fix] the description area is only shown when a setting has a description
+        public bool ShowDescriptions { get; private set; }
 
         public FrostyImportExportBox()
         {
@@ -49,7 +54,8 @@ namespace Frosty.Core.Controls
             {
                 Title = title,
                 OptionsData = new object[] {data},
-                IsImport = (type == FrostyImportExportType.Import)
+                IsImport = (type == FrostyImportExportType.Import),
+                ShowDescriptions = data != null && data.GetType().GetProperties().Any(p => p.GetCustomAttribute<FrostySdk.Attributes.DescriptionAttribute>() != null)
             };
 
             window.ShowDialog();

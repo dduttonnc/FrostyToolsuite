@@ -90,7 +90,7 @@ namespace FrostyModManager
             text += one
                 ? "\r\n\r\nEnd it and continue?\r\n\r\nYes ends the other copy and opens this one. No keeps it and closes this one."
                 : "\r\n\r\nEnd them and continue?\r\n\r\nYes ends the other copies and opens this one. No keeps them and closes this one.";
-            text += "\r\n\r\nThis check can be turned off in Options > Interface (Single Instance).";
+            text += "\r\n\r\nThis check can be turned off in Options > Startup and Loading (Single Instance).";
             return text;
         }
 

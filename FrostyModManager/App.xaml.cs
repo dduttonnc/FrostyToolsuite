@@ -140,9 +140,12 @@ namespace FrostyModManager
             DiagnosticLog.StartLogFile(DiagnosticLog.LogsFolder, (Logger as FrostyLogger)?.LogText);
             Frosty.Core.Windows.ModManagerOptionsData.ApplyDiagnosticSetting();
             Frosty.Core.Windows.ModManagerOptionsData.ApplyTheme();
+            Frosty.Core.Windows.ModManagerOptionsData.ApplyColumnDividers();
+            Frosty.Core.Windows.ModManagerOptionsData.ApplySmoothResize();
             Frosty.Core.Windows.ModManagerOptionsData.ApplyModTooltips();
             Frosty.Core.Windows.ModManagerOptionsData.ApplyToolbarTools();
             Frosty.Core.Windows.ModManagerOptionsData.ApplyShortcutButton();
+            Frosty.Core.Windows.ModManagerOptionsData.ApplyPaneArt();
             Frosty.Core.Windows.ModManagerOptionsData.ApplyLogWrap();
 
             // [DAI fix] Single Instance option; a desktop shortcut still launches while Frosty is open

@@ -93,6 +93,7 @@ namespace FrostyModManager.Windows
             SelectGameTextBlock.Visibility = (configuration != null) ? Visibility.Collapsed : Visibility.Visible;
             FillPatchComboBox(SimplePatchComboBox, configuration);
             FillShadowPanel(SimpleShadowPanel, configuration);
+            FillEarlyLoaderPanel(SimpleEarlyLoaderPanel, configuration);
         }
 
         // [DAI fix] the window is resizable and keeps its size between sessions (one size per view), like the Options window
@@ -264,6 +265,7 @@ namespace FrostyModManager.Windows
         #region -- [DAI fix] DAI save patch and shadow repair dropdowns --
 
         private const string DaiProfile = "DragonAgeInquisition";
+        private const string DavProfile = "Dragon Age The Veilguard";
         private ComboBox rowPatchComboBox;
         private SortedDictionary<int, int> daiSaves;
         private bool fillingPatch;
@@ -356,7 +358,7 @@ namespace FrostyModManager.Windows
             FillShadowPanel(panel, panel.DataContext as FrostyConfiguration);
         }
 
-        // Yes / No for the same setting as the Repair Stretched Shadows checkbox in Options
+        // Yes / No for the same setting as the Fix Stretched Mod Shadows checkbox in Options
         private void FillShadowPanel(StackPanel panel, FrostyConfiguration configuration)
         {
             if (configuration?.ProfileName != DaiProfile)
@@ -380,6 +382,41 @@ namespace FrostyModManager.Windows
                 return;
 
             Config.Add(DaiPatchVersionOptionsData.ShadowRepairKey, combo.SelectedIndex == 0, ConfigScope.Game, DaiProfile);
+            Config.Save();
+        }
+
+        private bool fillingEarlyLoader;
+
+        private void EarlyLoaderPanel_Loaded(object sender, RoutedEventArgs e)
+        {
+            StackPanel panel = (StackPanel)sender;
+            FillEarlyLoaderPanel(panel, panel.DataContext as FrostyConfiguration);
+        }
+
+        // [DAV fix] Yes / No for the same setting as Veilguard Early Mod Loader in Options
+        private void FillEarlyLoaderPanel(StackPanel panel, FrostyConfiguration configuration)
+        {
+            if (configuration?.ProfileName != DavProfile)
+            {
+                panel.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            fillingEarlyLoader = true;
+            panel.Children.OfType<ComboBox>().First().SelectedIndex = Config.Get<bool>("EarlyModLoader", true) ? 0 : 1;
+            panel.Visibility = Visibility.Visible;
+            fillingEarlyLoader = false;
+        }
+
+        private void EarlyLoaderComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            e.Handled = true;
+
+            ComboBox combo = (ComboBox)sender;
+            if (fillingEarlyLoader || combo.SelectedIndex < 0)
+                return;
+
+            Config.Add("EarlyModLoader", combo.SelectedIndex == 0);
             Config.Save();
         }
 
@@ -457,6 +494,13 @@ namespace FrostyModManager.Windows
                 LaunchConfiguration(restartGame.ProfileName);
                 Close();
                 return;
+            }
+
+            // [DAI fix] Dragon Age Day countdown, December 1 to 4
+            if (DragonAgeDayWindow.ShouldShow())
+            {
+                await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                new DragonAgeDayWindow { Owner = this }.ShowDialog();
             }
 
             if (Config.Get<bool>("UseDefaultProfile2", false))

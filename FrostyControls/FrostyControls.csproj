@@ -97,6 +97,22 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
+    <Page Include="Themes\Colors\DragonAge1.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Themes\Colors\DragonAge2.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Themes\Colors\DragonAge3.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Themes\Colors\DragonAge4.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
     <Page Include="Themes\Colors\Frosty.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
@@ -117,6 +133,7 @@
     <Compile Include="FrostyDockableWindow.cs" />
     <Compile Include="FrostyEditableLabel.cs" />
     <Compile Include="FrostyEllipsedTextBox.cs" />
+    <Compile Include="FrostyIconTint.cs" />
     <Compile Include="FrostyImageButton.cs" />
     <Compile Include="FrostyMessageBox.cs" />
     <Compile Include="FrostySpinner.cs" />
