@@ -918,5 +918,15 @@ namespace FrostyModManager.Windows
         {
             Close();
         }
+
+        private void RestoreBackupButton_OnClick(object sender, RoutedEventArgs e)
+        {
+            if (BackupTools.Restore() == null)
+                return;
+
+            BackupTools.Restart(null);
+            restarting = true;
+            Close();
+        }
     }
 }

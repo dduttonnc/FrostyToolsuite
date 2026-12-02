@@ -1117,6 +1117,11 @@ namespace FrostyModManager
             items.Add(HeaderItem("Cache"));
             items.Add(CreateToolItem("Delete Cache for This Game...", "LucideDatabase", deleteGameCache_Click, "restarts Frosty"));
             items.Add(CreateToolItem("Delete Cache for All Games...", "LucideDatabase", deleteAllCaches_Click, "restarts Frosty"));
+            items.Add(new Separator());
+            items.Add(HeaderItem("Backup and Restore"));
+            items.Add(CreateToolItem("Back Up Settings...", "LucideArchive", backUpSettings_Click, "all games"));
+            items.Add(CreateToolItem("Back Up Settings and Mods...", "LucideArchive", backUpEverything_Click, "all games"));
+            items.Add(CreateToolItem("Restore From Backup...", "LucideArchiveRestore", restoreBackup_Click, "restarts Frosty"));
         }
 
         private static MenuItem CreateToolItem(string header, string iconKey, RoutedEventHandler click, string hint = null)
@@ -1243,6 +1248,37 @@ namespace FrostyModManager
             SaveColumnWidths();
             Config.Save();
             Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location, $"-profile \"{ProfilesLibrary.ProfileName}\"") { WorkingDirectory = Environment.CurrentDirectory });
+            restarting = true;
+            Close();
+        }
+
+        private void backUpSettings_Click(object sender, RoutedEventArgs e) => BackUp(false);
+
+        private void backUpEverything_Click(object sender, RoutedEventArgs e) => BackUp(true);
+
+        private void BackUp(bool withMods)
+        {
+            SaveColumnWidths();
+            Config.Save();
+            BackupTools.BackUp(withMods);
+        }
+
+        private void restoreBackup_Click(object sender, RoutedEventArgs e)
+        {
+            if (FrostyModExecutor.IsGameRunning())
+            {
+                FrostyMessageBox.Show($"Close {ProfilesLibrary.DisplayName} first. Frosty restarts after restoring a backup.", "Restore From Backup");
+                return;
+            }
+            if (!ConfirmIfGameStarting())
+                return;
+
+            List<string> games = BackupTools.Restore();
+            if (games == null)
+                return;
+
+            // back into this game if the backup has it, else the Load Profile window
+            BackupTools.Restart(games.Contains(ProfilesLibrary.ProfileName) ? ProfilesLibrary.ProfileName : null);
             restarting = true;
             Close();
         }

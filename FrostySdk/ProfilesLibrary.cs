@@ -240,6 +240,13 @@ namespace FrostySdk
             return m_effectiveProfile.DisplayName;
         }
 
+        // [DAI fix] GetProfileDisplayName also switches the loaded profile, this one only looks the name up
+        public static string FindDisplayName(string profileKey)
+        {
+            int index = m_profiles.FindIndex((Profile a) => a.Name.Equals(profileKey, StringComparison.OrdinalIgnoreCase));
+            return (index != -1) ? m_profiles[index].DisplayName : profileKey;
+        }
+
         public static bool SelectProfile(ProfileVersion version)
         {
             Profile? profile = m_profiles.Find((Profile a) => (ProfileVersion)a.DataVersion == version);

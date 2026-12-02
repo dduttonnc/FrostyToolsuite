@@ -501,12 +501,18 @@ namespace Frosty.Core
             }
         }
 
+        // [DAI fix] set once a backup is restored, so the closing Mod Manager can't write its old settings over it
+        public static bool SkipSaves { get; set; }
+
         /// <summary>
         /// Serializes the configurable options to a json file.
         /// </summary>
         /// <param name="path">The output path of the configuration file.</param>
         public static void Save(string path = "")
         {
+            if (SkipSaves)
+                return;
+
             if (path == "")
                 path = App.PluginManager.ManagerType == PluginManagerType.Editor ? $"{App.GlobalSettingsPath}/editor_config.json" : $"{App.GlobalSettingsPath}/manager_config.json";
 
