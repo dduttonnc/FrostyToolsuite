@@ -47,6 +47,8 @@ Improvements:
 Bug Fixes:
 - Applied Mods: a long mod name no longer runs under 'High Priority' or 'Low Priority' and the number. It's cut short with ... instead
 - DAV: fixes the game closing a second or two after launch with mods on some Windows 10 PCs. Frosty now loads its mod support before the game checks the mod files. Turn off the new 'Veilguard Early Mod Loader' option (Options > Launch, or on the Load Profile window) to use the old method. Not tested on Windows 10 yet
+- Settings shared with the Editor (Launch Game Using Steam Protocol, Command Line Arguments, Launch Platform and so on) that you change in an older Frosty Mod Manager are no longer put back when this version starts
+- ModData that an older Frosty rebuilt is rebuilt once on the next launch, so this version's fixes are in it. It could be used as it was before
 
 v1.7.7.2 - 2026.12.01.1
 --------

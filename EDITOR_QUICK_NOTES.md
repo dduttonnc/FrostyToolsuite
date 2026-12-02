@@ -19,6 +19,7 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 - Expand All and Collapse All buttons in Options
 - Much less ghosting when resizing a window from the left or top. Turn off 'Smooth Window Resize' (Options > Interface) to go back
 - Editor changes now have their own notes
+- Settings changed in an older Frosty Editor are no longer undone
 
 ## 1.7.7.1
 
