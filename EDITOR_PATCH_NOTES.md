@@ -43,6 +43,9 @@ Improvements:
 - Editor: the Filter box in Options also searches the names and descriptions you see
 - Editor: Expand All and Collapse All buttons beside the Filter box in Options
 
+Bug Fixes:
+- Editor: settings shared with the Mod Manager that you change in an older Frosty Editor are no longer put back when this Editor starts
+
 v1.7.7.2 - 2026.12.01.1
 --------
 Nothing Editor-specific in this version.
