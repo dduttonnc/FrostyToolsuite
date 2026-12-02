@@ -59,9 +59,14 @@ namespace FrostyModManager
     {
         public override void Drop(IDropInfo dropInfo)
         {
-            base.Drop(dropInfo);
-            
             Window mainWindow = Application.Current.MainWindow;
+            // [DAI fix] a folded category keeps its mods when rows are dragged
+            List<List<FrostyAppliedMod>> blocks = (mainWindow as MainWindow)?.AppliedBlocksForDrop();
+
+            base.Drop(dropInfo);
+
+            if (blocks != null)
+                (mainWindow as MainWindow)?.AppliedModsDropped(blocks, dropInfo.Data);
             (mainWindow as MainWindow)?.selectedPack.Refresh();
             (mainWindow as MainWindow)?.appliedModsList.Items.Refresh();
         }
@@ -837,7 +842,11 @@ namespace FrostyModManager
 
         private void upButton_Click(object sender, RoutedEventArgs e)
         {
-            if (orderComboBox.SelectedIndex == 0)
+            // [DAI fix] with a folded category the rows move as shown
+            if (MoveAppliedRows(true))
+            {
+            }
+            else if (orderComboBox.SelectedIndex == 0)
             {
                 for (int i = 0; i < (Keyboard.IsKeyDown(Key.LeftShift) ? 4 : 1); i++)
                 {
@@ -869,7 +878,10 @@ namespace FrostyModManager
 
         private void downButton_Click(object sender, RoutedEventArgs e)
         {
-            if (orderComboBox.SelectedIndex == 0)
+            if (MoveAppliedRows(false))
+            {
+            }
+            else if (orderComboBox.SelectedIndex == 0)
             {
                 for (int i = 0; i < (Keyboard.IsKeyDown(Key.LeftShift) ? 4 : 1); i++)
                 {
@@ -2404,10 +2416,10 @@ namespace FrostyModManager
 
         private void availableModsList_ContextMenuOpening(object sender, ContextMenuEventArgs e)
         {
-            // the menu only has Reconfigure..., so only open it for mods with settings
             IFrostyMod mod = availableModsList.SelectedItems.Count == 1 ? availableModsList.SelectedItem as IFrostyMod : null;
-            if (mod == null || !DaiCanReconfigure(mod))
-                e.Handled = true;
+            availableModsReconfigureMenuItem.Visibility = (mod != null && DaiCanReconfigure(mod)) ? Visibility.Visible : Visibility.Collapsed;
+            // [DAI fix] Manual categories
+            BuildCategoryMenu(e.OriginalSource as DependencyObject);
         }
 
         private void appliedModsList_ContextMenuOpening(object sender, ContextMenuEventArgs e)
@@ -3339,6 +3351,7 @@ namespace FrostyModManager
 
         private void appliedModsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+            DeselectHiddenAppliedMods();
             updateAppliedModButtons();
             updateAppliedModDescription();
         }
@@ -3446,6 +3459,7 @@ namespace FrostyModManager
 
         private void SelectedProfile_AppliedModsUpdated(object sender, RoutedEventArgs e)
         {
+            UpdateAppliedCategories();
             if (tabControl.SelectedItem.Equals(conflictsTabItem))
                 UpdateConflicts();
 
@@ -3851,6 +3865,7 @@ namespace FrostyModManager
             OptionsWindow win = new OptionsWindow();
             win.ShowDialog();
             ApplyFloatingPanes();
+            GroupAvailableMods();
         }
 
         private void ZipPack(string filename)
@@ -4009,6 +4024,7 @@ namespace FrostyModManager
             style.Setters.Add(setter);
             appliedModsList.ItemContainerStyle = style;
 
+            UpdateAppliedCategories();
             updateAppliedModButtons();
         }
 

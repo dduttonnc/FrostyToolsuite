@@ -659,7 +659,7 @@ namespace Frosty.Core.Windows
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
             new[] { "Theme", nameof(Theme), nameof(ColumnDividers), nameof(CenterPaneArt) },
             new[] { "Dragon Age Day", nameof(DragonAgeDayTheme), nameof(DragonAgeDaySplash) },
-            new[] { "Main Window", nameof(FloatingPanes), nameof(MovePanesTogether), nameof(ToolbarTools), nameof(ShortcutButton), nameof(ModTooltips), nameof(LogWrap), nameof(SmoothResize) },
+            new[] { "Main Window", nameof(FloatingPanes), nameof(MovePanesTogether), nameof(ToolbarTools), nameof(ShortcutButton), nameof(ModTooltips), nameof(ManualCategories), nameof(LogWrap), nameof(SmoothResize) },
             new[] { "Startup and Loading", nameof(RememberChoice), nameof(SingleInstance), nameof(ProfileView), nameof(ProgressView) },
             new[] { "Performance", nameof(WorkerPriority), nameof(WorkerThreads) },
             new[] { "Updates", nameof(UpdateCheck) },
@@ -752,6 +752,13 @@ namespace Frosty.Core.Windows
                 Application.Current.Resources["ModTooltipsEnabled"] = Config.Get<bool>("ModTooltips", true);
         }
 
+        // [DAI fix] the player's own groups in Available Mods; read by the Mod Manager's list
+        [Category("Interface")]
+        [DisplayName("Manual Mod Categories")]
+        [Description("Groups the Available Mods list by categories you make yourself instead of the ones the mod authors set. It starts from the authors' categories. Right-click a mod to move it, right-click a category to rename or delete it, or drag mods onto a category. Saved per game. When off, the authors' categories are used and yours are kept for later.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool ManualCategories { get; set; } = false;
+
         // [DAI fix] off gives the old toolbar; the same tools stay in the Tools menu
         [Category("Interface")]
         [DisplayName("Build and Advanced Buttons")]
@@ -834,6 +841,7 @@ namespace Frosty.Core.Windows
             UseCustomModsDirectory = Config.Get<bool>("UseCustomModsDirectory", false);
             CustomModsDirectory = Config.Get<string>("CustomModsDirectory", "");
             ModTooltips = Config.Get<bool>("ModTooltips", true);
+            ManualCategories = Config.Get<bool>("ManualModCategories", false);
             ToolbarTools = Config.Get<bool>("ToolbarTools", true);
             ShortcutButton = Config.Get<bool>("ShortcutButton", true);
             CenterPaneArt = Config.Get<bool>("CenterPaneArt", false);
@@ -862,6 +870,7 @@ namespace Frosty.Core.Windows
 
             Config.Add("ProfileView", ProfileView.SelectedValue);
             Config.Add("ModTooltips", ModTooltips);
+            Config.Add("ManualModCategories", ManualCategories);
             Config.Add("ToolbarTools", ToolbarTools);
             Config.Add("ShortcutButton", ShortcutButton);
             Config.Add("CenterPaneArt", CenterPaneArt);
@@ -925,8 +934,8 @@ namespace Frosty.Core.Windows
         public bool AskForHigherPatch { get; set; } = true;
 
         [Category("Mods")]
-        [DisplayName("Repair Stretched Shadows")]
-        [Description("Some outfit mods made with Frosty Editor cast long, stretched shadows from flaps and other loose parts. When on, Frosty repairs those meshes while applying mods. The mod files are not changed.\r\n\r\nWhen off, meshes are applied as the mod has them, as before. Changing this rebuilds ModData on the next launch.")]
+        [DisplayName("Fix Stretched Mod Shadows")]
+        [Description("Some outfit mods made with Frosty Editor cast long, stretched shadows from flaps and other loose parts. When on, Frosty fixes those meshes while applying mods. The mod files are not changed.\r\n\r\nWhen off, meshes are applied as the mod has them, as before. Changing this rebuilds ModData on the next launch.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool ShadowRepair { get; set; } = true;
 
