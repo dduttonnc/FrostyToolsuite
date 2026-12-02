@@ -1,0 +1,698 @@
+using Frosty.Controls;
+using Frosty.Core;
+using Frosty.Core.Windows;
+using FrostySdk;
+using Microsoft.Win32;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using System.Threading;
+using System.Windows;
+
+namespace FrostyModManager
+{
+    // [DAI fix] Backup and Restore in the Advanced tools
+    public static class BackupTools
+    {
+        public const string Extension = ".frostybackup";
+
+        private const string ManifestName = "frosty_backup.json";
+        private const string BackupType = "FrostyBackup";
+        private const int FormatVersion = 1;
+        private const string SettingsFolder = "Settings/";
+        private const string ModsFolder = "Mods/";
+        private const string ManagerConfig = "manager_config.json";
+        private const string SharedConfigFile = "shared_config.json";
+        private const string PartEnding = ".part";
+        private const string Filter = "Frosty backup (*" + Extension + ")|*" + Extension;
+        private const string RestoreTitle = "Restore From Backup";
+        private const string KeyWarning = "Decryption keys are NOT included. If a game needed a key file (like DragonAgeTheVeilguard.key), keep your own copy of it.";
+        private const string SaveTip = "Next you pick where to save it. Another drive, a USB stick or a cloud folder (like OneDrive) is safest.";
+        private const long Fat32Limit = 4L * 1024 * 1024 * 1024 - 1;
+        private const int SafetyCopiesKept = 10;
+
+        private static readonly string[] settingsFiles = { ManagerConfig, SharedConfigFile, "editor_config.json" };
+        // never backed up or restored: key files, and backups saved inside a Mods folder
+        private static readonly string[] skippedEndings = { ".key", Extension, PartEnding };
+        // already compressed, so they are stored as they are
+        private static readonly string[] storedEndings = { ".fbmod", ".archive", ".daimod", ".zip", ".7z", ".rar" };
+
+        private class Manifest
+        {
+            public string Type { get; set; }
+            public int Format { get; set; }
+            public bool Mods { get; set; }
+            public DateTime Created { get; set; }
+            public string Frosty { get; set; }
+            public int ModFiles { get; set; }
+            public long ModBytes { get; set; }
+        }
+
+        private class ModFile
+        {
+            public string Path;
+            public string Entry;
+            public long Size;
+        }
+
+        private static string SettingsPath => Path.GetFullPath(Frosty.Core.App.GlobalSettingsPath);
+        private static string DefaultModsRoot => Path.GetFullPath("Mods");
+
+        private static string ModsRoot()
+        {
+            string custom = Config.Get<string>("CustomModsDirectory", "");
+            return (Config.Get<bool>("UseCustomModsDirectory", false) && Directory.Exists(custom)) ? Path.GetFullPath(custom) : DefaultModsRoot;
+        }
+
+        #region -- Backup --
+
+        // the caller saves the settings first
+        public static void BackUp(bool withMods)
+        {
+            string title = withMods ? "Back Up Settings and Mods" : "Back Up Settings";
+            string root = ModsRoot();
+            List<ModFile> mods = new List<ModFile>();
+            List<string> skipped = new List<string>();
+
+            string intro;
+            if (withMods)
+            {
+                FrostyTaskWindow.Show(title, "Looking for mods", (task) => mods = FindMods(root, skipped));
+                intro = (mods.Count > 0)
+                    ? $"A full backup holds all your settings plus every mod for every game: {Count(mods.Count, "file")}, {SizeText(mods.Sum(m => m.Size))}, from\r\n{root}"
+                    : $"No mods were found in\r\n{root}\r\nso this backup will only hold your settings.";
+            }
+            else
+            {
+                intro = "A settings backup holds everything the Mod Manager remembers, for all games: options, the game list, packs, load orders, categories and window layout.\r\n\r\nMods are not included. Use Back Up Settings and Mods for those.";
+            }
+
+            if (FrostyMessageBox.Show($"{intro}\r\n\r\n{KeyWarning}\r\n\r\n{SaveTip}\r\n\r\nContinue?", title, MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+                return;
+
+            SaveFileDialog dialog = new SaveFileDialog
+            {
+                Title = title,
+                Filter = Filter,
+                DefaultExt = Extension,
+                AddExtension = true,
+                FileName = $"Frosty {(withMods ? "Full" : "Settings")} Backup {DateTime.Now:yyyy-MM-dd}"
+            };
+            if (dialog.ShowDialog() != true)
+                return;
+
+            string path = dialog.FileName;
+            if (IsInside(path, root))
+            {
+                FrostyMessageBox.Show($"Pick a folder outside the Mods folder:\r\n{root}", title);
+                return;
+            }
+            if (!HasRoom(path, mods.Sum(m => m.Size), true, title))
+                return;
+
+            Exception error = null;
+            bool cancelled = false;
+            using (CancellationTokenSource cancel = new CancellationTokenSource())
+            {
+                FrostyTaskWindow.Show(title, "", (task) =>
+                {
+                    try
+                    {
+                        Write(path, withMods, mods, skipped, task, cancel.Token);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        cancelled = true;
+                    }
+                    catch (Exception e) when (IsFileError(e))
+                    {
+                        error = e;
+                    }
+                }, true, (task) => cancel.Cancel());
+            }
+
+            if (cancelled)
+            {
+                FrostyMessageBox.Show("Backup cancelled. No file was saved.", title);
+                return;
+            }
+            if (error != null)
+            {
+                App.Logger.Log("Backup failed: {0}", error.Message);
+                FrostyMessageBox.Show($"The backup couldn't be saved:\r\n{error.Message}\r\n\r\nNo file was saved.", title);
+                return;
+            }
+
+            App.Logger.Log("{0} saved to {1}", withMods ? "Full backup" : "Settings backup", path);
+            string text = $"Backup saved ({SizeText(new FileInfo(path).Length)}):\r\n{path}\r\n\r\nRemember: decryption keys are not in it.";
+            if (skipped.Count > 0)
+                text += $"\r\n\r\nThese couldn't be read and were left out:\r\n{Shown(skipped)}";
+            FrostyMessageBox.Show(text, title);
+        }
+
+        // only folders named after a game: a custom mods folder can hold anything else
+        private static List<ModFile> FindMods(string root, List<string> skipped)
+        {
+            List<ModFile> files = new List<ModFile>();
+            if (!Directory.Exists(root))
+                return files;
+
+            foreach (string folder in Directory.GetDirectories(root))
+            {
+                string game = Path.GetFileName(folder);
+                if (!ProfilesLibrary.HasProfile(game) && !Config.GameProfiles.Contains(game, StringComparer.OrdinalIgnoreCase))
+                    continue;
+
+                try
+                {
+                    foreach (string file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+                    {
+                        if (IsSkipped(file))
+                            continue;
+                        string entry = ModsFolder + game + "/" + file.Substring(folder.Length + 1).Replace('\\', '/');
+                        files.Add(new ModFile { Path = file, Entry = entry, Size = new FileInfo(file).Length });
+                    }
+                }
+                catch (Exception e) when (IsFileError(e))
+                {
+                    skipped.Add($"{folder} ({e.Message})");
+                }
+            }
+            return files;
+        }
+
+        private static void Write(string path, bool withMods, List<ModFile> mods, List<string> skipped, FrostyTaskWindow task, CancellationToken cancel)
+        {
+            string part = path + PartEnding;
+            try
+            {
+                using (FileStream file = new FileStream(part, FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+                using (ZipArchive zip = new ZipArchive(file, ZipArchiveMode.Create))
+                {
+                    task?.Update("Settings", 0);
+                    bool any = false;
+                    foreach (string name in settingsFiles)
+                    {
+                        string source = Path.Combine(SettingsPath, name);
+                        if (!File.Exists(source))
+                            continue;
+                        using (FileStream stream = OpenShared(source))
+                            Add(zip, SettingsFolder + name, stream, File.GetLastWriteTime(source), null, cancel);
+                        any |= name == ManagerConfig;
+                    }
+                    if (!any)
+                        throw new IOException("The Mod Manager's settings file is missing.");
+
+                    Manifest manifest = new Manifest { Type = BackupType, Format = FormatVersion, Mods = withMods, Created = DateTime.Now, Frosty = Frosty.Core.App.Version };
+                    long total = Math.Max(1, mods.Sum(m => m.Size));
+                    long done = 0;
+                    foreach (ModFile mod in mods)
+                    {
+                        cancel.ThrowIfCancellationRequested();
+                        task?.Update(mod.Entry.Substring(ModsFolder.Length), done * 100.0 / total);
+
+                        FileStream stream;
+                        try
+                        {
+                            stream = OpenShared(mod.Path);
+                        }
+                        catch (Exception e) when (IsFileError(e))
+                        {
+                            skipped.Add(mod.Path);
+                            done += mod.Size;
+                            continue;
+                        }
+
+                        using (stream)
+                        {
+                            long start = done;
+                            long copied = Add(zip, mod.Entry, stream, File.GetLastWriteTime(mod.Path), (bytes) => task?.Update(null, (start + bytes) * 100.0 / total), cancel);
+                            done = start + Math.Max(copied, mod.Size);
+                            manifest.ModFiles++;
+                            manifest.ModBytes += copied;
+                        }
+                    }
+
+                    using (Stream stream = zip.CreateEntry(ManifestName, CompressionLevel.Optimal).Open())
+                    {
+                        byte[] json = Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(manifest, Formatting.Indented));
+                        stream.Write(json, 0, json.Length);
+                    }
+                }
+
+                if (File.Exists(path))
+                    File.Delete(path);
+                File.Move(part, path);
+            }
+            catch
+            {
+                TryDelete(part);
+                throw;
+            }
+        }
+
+        private static long Add(ZipArchive zip, string name, Stream source, DateTime written, Action<long> progress, CancellationToken cancel)
+        {
+            bool stored = storedEndings.Any(e => name.EndsWith(e, StringComparison.OrdinalIgnoreCase));
+            ZipArchiveEntry entry = zip.CreateEntry(name, stored ? CompressionLevel.NoCompression : CompressionLevel.Optimal);
+            // zip dates only go from 1980 to 2107
+            if (written.Year >= 1980 && written.Year <= 2107)
+                entry.LastWriteTime = written;
+            using (Stream target = entry.Open())
+                return Copy(source, target, progress, cancel);
+        }
+
+        private static long Copy(Stream source, Stream target, Action<long> progress, CancellationToken cancel)
+        {
+            byte[] buffer = new byte[1024 * 1024];
+            long copied = 0;
+            int read;
+            while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                cancel.ThrowIfCancellationRequested();
+                target.Write(buffer, 0, read);
+                copied += read;
+                progress?.Invoke(copied);
+            }
+            return copied;
+        }
+
+        #endregion
+
+        #region -- Restore --
+
+        // the game profiles in the restored settings; null when no settings were changed
+        // afterwards the caller restarts Frosty without saving anything
+        public static List<string> Restore()
+        {
+            string other = OtherFrostyRunning();
+            if (other != null)
+            {
+                FrostyMessageBox.Show($"Close {other} first. It would save its own settings over the restored ones.", RestoreTitle);
+                return null;
+            }
+
+            OpenFileDialog dialog = new OpenFileDialog { Title = RestoreTitle, Filter = Filter + "|All files (*.*)|*.*" };
+            if (dialog.ShowDialog() != true)
+                return null;
+
+            string path = dialog.FileName;
+            string fileName = Path.GetFileName(path);
+            ZipArchive zip;
+            FileStream backup = null;
+            try
+            {
+                backup = OpenShared(path);
+                zip = new ZipArchive(backup, ZipArchiveMode.Read);
+            }
+            catch (Exception e) when (IsFileError(e))
+            {
+                backup?.Dispose();
+                FrostyMessageBox.Show($"{fileName} is not a Frosty backup, or the file is damaged.\r\n\r\nNothing was changed.", RestoreTitle);
+                return null;
+            }
+
+            using (zip)
+            {
+                Manifest manifest = null;
+                JObject settings = null;
+                try
+                {
+                    string json = ReadText(zip.GetEntry(ManifestName));
+                    if (json != null)
+                        manifest = JsonConvert.DeserializeObject<Manifest>(json);
+                    if (manifest != null && manifest.Type == BackupType && manifest.Format <= FormatVersion)
+                        settings = JObject.Parse(ReadText(zip.GetEntry(SettingsFolder + ManagerConfig)) ?? "");
+                }
+                catch (Exception e) when (IsFileError(e) || e is JsonException)
+                {
+                    settings = null;
+                }
+
+                if (manifest == null || manifest.Type != BackupType)
+                {
+                    FrostyMessageBox.Show($"{fileName} is not a Frosty backup.\r\n\r\nNothing was changed.", RestoreTitle);
+                    return null;
+                }
+                if (manifest.Format > FormatVersion)
+                {
+                    FrostyMessageBox.Show($"{fileName} was made by a newer Frosty ({manifest.Frosty}). Update Frosty to restore it.\r\n\r\nNothing was changed.", RestoreTitle);
+                    return null;
+                }
+                if (settings == null || !(settings["Games"] is JObject))
+                {
+                    FrostyMessageBox.Show($"{fileName} is damaged: the settings in it can't be read.\r\n\r\nNothing was changed.", RestoreTitle);
+                    return null;
+                }
+
+                List<string> games = ((JObject)settings["Games"]).Properties().Select(p => p.Name).ToList();
+                string root = RestoreModsRoot(settings);
+                List<ZipArchiveEntry> mods = zip.Entries.Where(e => e.FullName.StartsWith(ModsFolder, StringComparison.OrdinalIgnoreCase) && ModTarget(root, e.FullName) != null).ToList();
+                long modBytes = mods.Sum(e => e.Length);
+                if (mods.Count > 0 && !HasRoom(Path.Combine(root, "x"), modBytes, false, RestoreTitle))
+                    return null;
+
+                string safety = Path.Combine(SettingsPath, "Backups", $"Settings before restore {DateTime.Now:yyyy-MM-dd HH.mm.ss}{Extension}");
+                bool hasSettings = File.Exists(Path.Combine(SettingsPath, ManagerConfig));
+
+                StringBuilder text = new StringBuilder("Restore this backup?\r\n\r\n");
+                text.Append($"{(manifest.Mods ? "Settings and mods" : "Settings")} backup from {manifest.Created:f}, made with Frosty {manifest.Frosty}.\r\n");
+                text.Append($"Games: {((games.Count > 0) ? string.Join(", ", games.Select(g => ProfilesLibrary.FindDisplayName(g))) : "none")}\r\n");
+                if (mods.Count > 0)
+                    text.Append($"Mods: {Count(mods.Count, "file")}, {SizeText(modBytes)}\r\n");
+                text.Append("\r\nThis replaces ALL current Mod Manager settings, for every game: options, the game list, packs, load orders, categories and window layout.");
+                if (zip.GetEntry(SettingsFolder + "editor_config.json") != null)
+                    text.Append(" The Editor's settings are replaced too.");
+                text.Append((mods.Count > 0)
+                    ? $"\r\n\r\nThe mods are copied back into:\r\n{root}\r\nMods there with the same file name are replaced. Other mods you have now stay."
+                    : "\r\n\r\nThere are no mods in this backup, so your Mods folder is not touched.");
+                if (hasSettings)
+                    text.Append($"\r\n\r\nYour current settings are saved first, so you can undo this by restoring:\r\n{safety}");
+                text.Append("\r\n\r\nDecryption keys are not part of a backup, so none are restored. Key files you already have are left alone.");
+                text.Append("\r\n\r\nFrosty restarts when it's done.");
+                if (FrostyMessageBox.Show(text.ToString(), RestoreTitle, MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+                    return null;
+
+                if (hasSettings)
+                {
+                    try
+                    {
+                        Directory.CreateDirectory(Path.GetDirectoryName(safety));
+                        Write(safety, false, new List<ModFile>(), new List<string>(), null, CancellationToken.None);
+                        TrimSafetyCopies(Path.GetDirectoryName(safety));
+                    }
+                    catch (Exception e) when (IsFileError(e))
+                    {
+                        if (FrostyMessageBox.Show($"Your current settings couldn't be saved first:\r\n{e.Message}\r\n\r\nRestore anyway? There will be no way to undo it.", RestoreTitle, MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+                            return null;
+                    }
+                }
+
+                Exception error = null;
+                bool cancelled = false;
+                int copied = 0;
+                int same = 0;
+                List<string> failed = new List<string>();
+                using (CancellationTokenSource cancel = new CancellationTokenSource())
+                {
+                    FrostyTaskWindow.Show(RestoreTitle, "", (task) =>
+                    {
+                        try
+                        {
+                            if (mods.Count > 0)
+                                ExtractMods(mods, ref root, modBytes, failed, ref copied, ref same, task, cancel.Token);
+
+                            // from here the settings on disk are the restored ones
+                            task.Update("Settings", 100);
+                            SharedConfig.Stop();
+                            Config.SkipSaves = true;
+                            ExtractSettings(zip);
+                        }
+                        catch (OperationCanceledException)
+                        {
+                            cancelled = true;
+                        }
+                        catch (Exception e) when (IsFileError(e))
+                        {
+                            error = e;
+                        }
+                    }, true, (task) => cancel.Cancel());
+                }
+
+                if (cancelled)
+                {
+                    FrostyMessageBox.Show("Restore cancelled. Your settings were not changed." + ((copied > 0) ? $"\r\n\r\n{Count(copied, "mod file")} copied so far, left in:\r\n{root}" : ""), RestoreTitle);
+                    return null;
+                }
+                if (error != null)
+                {
+                    App.Logger.Log("Restore failed: {0}", error.Message);
+                    if (!Config.SkipSaves)
+                    {
+                        FrostyMessageBox.Show($"The backup couldn't be restored:\r\n{error.Message}\r\n\r\nYour settings were not changed.", RestoreTitle);
+                        return null;
+                    }
+                    FrostyMessageBox.Show($"The settings couldn't all be restored:\r\n{error.Message}\r\n\r\nFrosty restarts now. To go back to the settings you had, restore:\r\n{safety}", RestoreTitle);
+                    return games;
+                }
+
+                App.Logger.Log("Backup {0} restored", path);
+                StringBuilder result = new StringBuilder("Backup restored.");
+                if (mods.Count > 0)
+                    result.Append($"\r\n\r\n{Count(copied, "mod file")} copied" + ((same > 0) ? $", {same:N0} already there." : ".") + $"\r\n{root}");
+                if (failed.Count > 0)
+                    result.Append($"\r\n\r\nThese mods couldn't be copied. Close anything using them and restore again:\r\n{Shown(failed)}");
+
+                List<string> moved = MissingGames(settings);
+                if (moved.Count > 0)
+                    result.Append((moved.Count == 1)
+                        ? $"\r\n\r\n{moved[0]} isn't in the folder the backup remembers. Frosty asks about it when it starts. Pick No there to choose its new folder."
+                        : $"\r\n\r\nThese games aren't in the folders the backup remembers: {string.Join(", ", moved)}. Frosty asks about each one when it starts. Pick No there to choose its new folder.");
+                result.Append("\r\n\r\nFrosty restarts now.");
+                FrostyMessageBox.Show(result.ToString(), RestoreTitle);
+                return games;
+            }
+        }
+
+        public static void Restart(string profile)
+        {
+            string args = (profile != null) ? $"-profile \"{profile}\"" : "";
+            Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location, args) { WorkingDirectory = Environment.CurrentDirectory });
+        }
+
+        private static void ExtractMods(List<ZipArchiveEntry> mods, ref string root, long total, List<string> failed, ref int copied, ref int same, FrostyTaskWindow task, CancellationToken cancel)
+        {
+            // a custom mods folder that can't be made again (its drive is gone): Frosty falls back to its own Mods folder too
+            try
+            {
+                Directory.CreateDirectory(root);
+            }
+            catch (Exception e) when (IsFileError(e))
+            {
+                root = DefaultModsRoot;
+                Directory.CreateDirectory(root);
+            }
+
+            total = Math.Max(1, total);
+            long done = 0;
+            foreach (ZipArchiveEntry entry in mods)
+            {
+                cancel.ThrowIfCancellationRequested();
+                string target = ModTarget(root, entry.FullName);
+                task?.Update(entry.FullName.Substring(ModsFolder.Length), done * 100.0 / total);
+
+                string temp = target + ".restoring";
+                try
+                {
+                    DateTime written = entry.LastWriteTime.LocalDateTime;
+                    FileInfo existing = new FileInfo(target);
+                    // zip dates are kept to 2 seconds
+                    if (existing.Exists && existing.Length == entry.Length && Math.Abs((existing.LastWriteTime - written).TotalSeconds) <= 2)
+                    {
+                        same++;
+                    }
+                    else
+                    {
+                        Directory.CreateDirectory(Path.GetDirectoryName(target));
+                        long start = done;
+                        using (Stream source = entry.Open())
+                        using (FileStream file = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
+                            Copy(source, file, (bytes) => task?.Update(null, (start + bytes) * 100.0 / total), cancel);
+                        File.SetLastWriteTime(temp, written);
+                        if (existing.Exists)
+                        {
+                            existing.IsReadOnly = false;
+                            existing.Delete();
+                        }
+                        File.Move(temp, target);
+                        copied++;
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    TryDelete(temp);
+                    throw;
+                }
+                catch (Exception e) when (IsFileError(e))
+                {
+                    TryDelete(temp);
+                    failed.Add(target);
+                }
+                done += entry.Length;
+            }
+        }
+
+        private static void ExtractSettings(ZipArchive zip)
+        {
+            Directory.CreateDirectory(SettingsPath);
+            foreach (string name in settingsFiles)
+            {
+                string target = Path.Combine(SettingsPath, name);
+                ZipArchiveEntry entry = zip.GetEntry(SettingsFolder + name);
+                if (entry == null)
+                {
+                    // made again from the restored settings
+                    if (name == SharedConfigFile)
+                        File.Delete(target);
+                    continue;
+                }
+
+                string temp = target + ".restoring";
+                using (Stream source = entry.Open())
+                using (FileStream file = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
+                    source.CopyTo(file);
+                File.Delete(target);
+                File.Move(temp, target);
+            }
+        }
+
+        // where the restored settings will look for mods
+        private static string RestoreModsRoot(JObject settings)
+        {
+            try
+            {
+                JToken options = settings["GlobalOptions"];
+                string custom = (string)options?["CustomModsDirectory"];
+                if ((bool?)options?["UseCustomModsDirectory"] == true && !string.IsNullOrWhiteSpace(custom) && Path.IsPathRooted(custom) && Directory.Exists(Path.GetPathRoot(custom)))
+                    return Path.GetFullPath(custom);
+            }
+            catch (Exception e) when (IsFileError(e) || e is FormatException || e is InvalidCastException)
+            {
+                // an unreadable setting means the default folder
+            }
+            return DefaultModsRoot;
+        }
+
+        // null for anything that is not a plain file below a game's folder, so nothing can be written outside the Mods folder
+        private static string ModTarget(string root, string entryName)
+        {
+            string[] parts = entryName.Substring(ModsFolder.Length).Split('/');
+            char[] invalid = Path.GetInvalidFileNameChars();
+            if (parts.Length < 2 || IsSkipped(entryName) || parts.Any(p => p.Trim(' ', '.').Length == 0 || p.IndexOfAny(invalid) >= 0))
+                return null;
+            return Path.Combine(root, Path.Combine(parts));
+        }
+
+        private static List<string> MissingGames(JObject settings)
+        {
+            List<string> missing = new List<string>();
+            foreach (JProperty game in ((JObject)settings["Games"]).Properties())
+            {
+                string folder = (game.Value as JObject)?["GamePath"]?.ToString();
+                bool found = false;
+                try
+                {
+                    found = !string.IsNullOrEmpty(folder) && File.Exists(Path.Combine(folder, game.Name + ".exe"));
+                }
+                catch (ArgumentException)
+                {
+                }
+                if (!found)
+                    missing.Add(ProfilesLibrary.FindDisplayName(game.Name));
+            }
+            return missing;
+        }
+
+        private static void TrimSafetyCopies(string folder)
+        {
+            foreach (FileInfo old in new DirectoryInfo(folder).GetFiles("*" + Extension).OrderByDescending(f => f.LastWriteTimeUtc).Skip(SafetyCopiesKept))
+                TryDelete(old.FullName);
+        }
+
+        // any other Mod Manager or Editor shares the settings folder, whichever folder it runs from
+        private static string OtherFrostyRunning()
+        {
+            int self = Process.GetCurrentProcess().Id;
+            foreach (string name in new[] { "FrostyEditor", "FrostyModManager" })
+            {
+                foreach (Process process in Process.GetProcessesByName(name))
+                {
+                    using (process)
+                    {
+                        if (process.Id != self)
+                            return (name == "FrostyEditor") ? "the Editor" : "the other Frosty Mod Manager (it may be waiting in the background for a game to close)";
+                    }
+                }
+            }
+            return null;
+        }
+
+        #endregion
+
+        private static bool IsSkipped(string name) => skippedEndings.Any(e => name.EndsWith(e, StringComparison.OrdinalIgnoreCase));
+
+        private static bool IsFileError(Exception e) => e is IOException || e is UnauthorizedAccessException || e is NotSupportedException || e is InvalidDataException || e is ArgumentException || e is System.Security.SecurityException;
+
+        private static FileStream OpenShared(string path) => new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+
+        private static string ReadText(ZipArchiveEntry entry)
+        {
+            if (entry == null)
+                return null;
+            using (StreamReader reader = new StreamReader(entry.Open(), Encoding.UTF8))
+                return reader.ReadToEnd();
+        }
+
+        private static bool IsInside(string path, string folder)
+        {
+            string full = Path.GetFullPath(path);
+            string start = folder.TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
+            return full.StartsWith(start, StringComparison.OrdinalIgnoreCase);
+        }
+
+        // false after telling the player the drive can't take it; network paths aren't checked
+        private static bool HasRoom(string path, long bytes, bool oneFile, string title)
+        {
+            try
+            {
+                DriveInfo drive = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(path)));
+                if (oneFile && bytes > Fat32Limit && string.Equals(drive.DriveFormat, "FAT32", StringComparison.OrdinalIgnoreCase))
+                {
+                    FrostyMessageBox.Show($"Drive {drive.Name} is formatted as FAT32, which can't hold a file over 4 GB, and this backup is about {SizeText(bytes)}.\r\n\r\nPick another drive, or reformat that one as exFAT or NTFS (reformatting erases it).", title);
+                    return false;
+                }
+                if (drive.AvailableFreeSpace < bytes + 16 * 1024 * 1024)
+                {
+                    FrostyMessageBox.Show($"Drive {drive.Name} has {SizeText(drive.AvailableFreeSpace)} free, and this needs about {SizeText(bytes)}.\r\n\r\nFree up some space or pick another drive.", title);
+                    return false;
+                }
+            }
+            catch (Exception e) when (IsFileError(e))
+            {
+            }
+            return true;
+        }
+
+        private static void TryDelete(string path)
+        {
+            try
+            {
+                if (File.Exists(path))
+                    File.Delete(path);
+            }
+            catch (Exception e) when (IsFileError(e))
+            {
+            }
+        }
+
+        private static string Shown(List<string> files) => string.Join("\r\n", files.Take(5)) + ((files.Count > 5) ? $"\r\n...and {files.Count - 5} more" : "");
+
+        private static string Count(int number, string what) => $"{number:N0} {what}{((number == 1) ? "" : "s")}";
+
+        private static string SizeText(long bytes)
+        {
+            if (bytes >= 1024L * 1024 * 1024)
+                return $"{bytes / (1024.0 * 1024 * 1024):0.0} GB";
+            if (bytes >= 1024 * 1024)
+                return $"{bytes / (1024.0 * 1024):0.0} MB";
+            return $"{Math.Max(1, bytes / 1024)} KB";
+        }
+    }
+}

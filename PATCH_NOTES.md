@@ -42,6 +42,10 @@ Improvements:
 - Manual Mod Categories: categories can have subcategories, up to 5 levels deep (Armor > Head > Hoods). Right-click a category for New Subcategory, and Move to Category lists them. Deleting a subcategory moves its mods up into the category it was in. Each one folds on its own and folding a category hides its subcategories. Mods in a subcategory move right with it, the other columns stay in line
 - Expand All and Collapse All buttons for the categories: in Available Mods at the right of the Filter box, in Applied Mods after the add category button, and for the groups in Options beside its Filter box. Also on the right-click menu of both mod lists. What they fold is remembered like a fold by hand
 - Available Mods: each category shows how many mods it holds, like Armor (52). A category's number includes the mods in its subcategories. While searching it counts only the mods found
+- New Backup and Restore tools under Advanced (and Tools > Advanced). Back Up Settings saves everything the Mod Manager remembers for all games into one .frostybackup file: options, the game list, packs, load orders, categories and window layout. Back Up Settings and Mods also puts every mod for every game in it. You pick where the file is saved
+- Restore From Backup brings a backup back and restarts Frosty. It refuses files that aren't Frosty backups, asks before it replaces anything and saves your current settings first so you can undo it. Mods you have that aren't in the backup are kept
+- The Load Profile window has a Restore Backup button, so a backup can be restored on a fresh install before any game is set up. The window is a little wider to fit it
+- Decryption keys (.key files, like DragonAgeTheVeilguard.key) are never put in a backup. Keep your own copy of those
 - Frosty Editor changes moved to their own notes (EDITOR_PATCH_NOTES.md on GitHub). These notes and the update window now list Mod Manager changes only
 
 Bug Fixes:
