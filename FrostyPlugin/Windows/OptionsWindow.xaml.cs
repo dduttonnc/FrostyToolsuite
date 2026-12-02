@@ -126,12 +126,29 @@ namespace Frosty.Core.Windows
         // [DAI fix] color theme for Frosty's windows, applied as soon as the options are saved
         [Category("Interface")]
         [DisplayName("Theme")]
-        [Description("Colors of Frosty's windows: Dark (the default), Light, Frosty, Dark Frosty or Original (the classic Frosty greys). The new theme shows as soon as the options are saved.")]
+        [Description("Colors of Frosty's windows: Dark (the default), Light, Frosty, Dark Frosty, Original (the classic Frosty greys), Dragon Age 1 or Dragon Age 2. The new theme shows as soon as the options are saved.")]
         [EbxFieldMeta(EbxFieldType.Struct)]
         [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
         public CustomComboData<string, string> Theme { get; set; }
 
-        public static void ApplyTheme() => FrostyThemeManager.Apply(Config.Get<string>("Theme", FrostyThemeManager.DefaultTheme));
+        // [DAI fix] the theme for Dragon Age Day, the saved Theme is left alone and comes back the next day
+        [Category("Interface")]
+        [DisplayName("Dragon Age Day Theme")]
+        [Description("On Dragon Age Day (December 4) Frosty shows this theme for the day and goes back to your own theme the day after. Pick Off to keep your own theme on that day. Both themes can also be picked under Theme at any time.")]
+        [EbxFieldMeta(EbxFieldType.Struct)]
+        [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
+        public CustomComboData<string, string> DragonAgeDayTheme { get; set; }
+
+        private const string DragonAgeDayOff = "Off";
+
+        public static void ApplyTheme()
+        {
+            string theme = Config.Get<string>("Theme", FrostyThemeManager.DefaultTheme);
+            string dayTheme = Config.Get<string>("DragonAgeDayTheme", FrostyThemeManager.DragonAgeDayThemes[0]);
+            if (FrostyThemeManager.IsDragonAgeDay && Array.IndexOf(FrostyThemeManager.DragonAgeDayThemes, dayTheme) >= 0)
+                theme = dayTheme;
+            FrostyThemeManager.Apply(theme);
+        }
 
         // [DAI fix] off gives the old faint lines between list columns
         [Category("Interface")]
@@ -281,6 +298,13 @@ namespace Frosty.Core.Windows
             Theme = new CustomComboData<string, string>(themeNames, themeNames.Select((t, i) => FrostyThemeManager.ThemeDisplayNames[i] + ((t == FrostyThemeManager.DefaultTheme) ? " (default)" : "")).ToList());
             Theme.SelectedIndex = Math.Max(0, themeNames.IndexOf(Config.Get<string>("Theme", FrostyThemeManager.DefaultTheme)));
 
+            List<string> dayThemes = FrostyThemeManager.DragonAgeDayThemes.ToList();
+            List<string> dayThemeNames = dayThemes.Select((t, i) => FrostyThemeManager.ThemeDisplayNames[themeNames.IndexOf(t)] + ((i == 0) ? " (default)" : "")).ToList();
+            dayThemes.Add(DragonAgeDayOff);
+            dayThemeNames.Add(DragonAgeDayOff);
+            DragonAgeDayTheme = new CustomComboData<string, string>(dayThemes, dayThemeNames);
+            DragonAgeDayTheme.SelectedIndex = Math.Max(0, dayThemes.IndexOf(Config.Get<string>("DragonAgeDayTheme", dayThemes[0])));
+
             LogCleanupDays = new CustomComboData<string, string>(logCleanupDayValues, logCleanupDayValues.Select(d => (d == DefaultLogCleanupDays) ? d + " days (default)" : d + " days").ToList());
             int dayIndex = logCleanupDayValues.IndexOf(Config.Get<string>("LogCleanupDays", DefaultLogCleanupDays));
             LogCleanupDays.SelectedIndex = (dayIndex < 0) ? logCleanupDayValues.IndexOf(DefaultLogCleanupDays) : dayIndex;
@@ -310,6 +334,7 @@ namespace Frosty.Core.Windows
             Config.Add("WorkerPriority", WorkerPriority.SelectedValue);
             Config.Add("ProgressView", ProgressView.SelectedValue);
             Config.Add("Theme", Theme.SelectedValue);
+            Config.Add("DragonAgeDayTheme", DragonAgeDayTheme.SelectedValue);
             Config.Add("ColumnDividers", ColumnDividers);
             Config.Add("DiagnosticLogging", DiagnosticLogging);
             Config.Add("AutoLogCleanup", AutoLogCleanup);
@@ -338,7 +363,7 @@ namespace Frosty.Core.Windows
             new[] { "Launch", nameof(UseSteamProtocol), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(CommandLineArgs) },
             new[] { "Mods & ModData", nameof(MaxCasFileSize), nameof(UseAltSymLink) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
-            new[] { "Interface", nameof(Theme), nameof(ColumnDividers), nameof(ProgressView) },
+            new[] { "Interface", nameof(Theme), nameof(DragonAgeDayTheme), nameof(ColumnDividers), nameof(ProgressView) },
             new[] { "Performance", nameof(WorkerPriority), nameof(WorkerThreads) },
             new[] { "Updates", nameof(UpdateCheck) },
         };
@@ -616,7 +641,7 @@ namespace Frosty.Core.Windows
             new[] { "Launch", nameof(UseSteamProtocol), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(PostLaunchBehavior), nameof(CommandLineArgs) },
             new[] { "Mods & ModData", nameof(UseCustomModsDirectory), nameof(CustomModsDirectory), nameof(MaxCasFileSize), nameof(UseAltSymLink) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
-            new[] { "Interface", nameof(Theme), nameof(ColumnDividers), nameof(ModTooltips), nameof(ToolbarTools), nameof(ShortcutButton), nameof(LogWrap), nameof(FloatingPanes), nameof(MovePanesTogether), nameof(RememberChoice), nameof(SingleInstance), nameof(ProfileView), nameof(ProgressView) },
+            new[] { "Interface", nameof(Theme), nameof(DragonAgeDayTheme), nameof(ColumnDividers), nameof(ModTooltips), nameof(ToolbarTools), nameof(ShortcutButton), nameof(LogWrap), nameof(FloatingPanes), nameof(MovePanesTogether), nameof(RememberChoice), nameof(SingleInstance), nameof(ProfileView), nameof(ProgressView) },
             new[] { "Performance", nameof(WorkerPriority), nameof(WorkerThreads) },
             new[] { "Updates", nameof(UpdateCheck) },
         };

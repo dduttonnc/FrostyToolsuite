@@ -69,6 +69,9 @@
     <Color x:Key="ShadowColor">#000000</Color>
     <sys:Double x:Key="ShadowOpacity">0.55</sys:Double>
     <sys:Double x:Key="TitlebarDecoOpacity">0</sys:Double>
+    <sys:Double x:Key="EventDecoOpacity">0</sys:Double>
+    <sys:Double x:Key="PaneDecoOpacity">0</sys:Double>
+    <PathGeometry x:Key="EventDecoGeometry" />
 
     <LinearGradientBrush x:Key="AccentGradientBrush" StartPoint="0,0" EndPoint="1,0">
         <GradientStop Color="#22D3EE" Offset="0" />

@@ -6,8 +6,22 @@ namespace Frosty.Controls
     public static class FrostyThemeManager
     {
         public const string DefaultTheme = "Dark";
-        public static readonly string[] ThemeNames = { "Dark", "Light", "Frosty", "DarkFrosty", "Original" };
-        public static readonly string[] ThemeDisplayNames = { "Dark", "Light", "Frosty", "Dark Frosty", "Original" };
+        public static readonly string[] ThemeNames = { "Dark", "Light", "Frosty", "DarkFrosty", "Original", "DragonAge1", "DragonAge2" };
+        public static readonly string[] ThemeDisplayNames = { "Dark", "Light", "Frosty", "Dark Frosty", "Original", "Dragon Age 1", "Dragon Age 2" };
+
+        // [DAI fix] themes offered for Dragon Age Day, December 4
+        public static readonly string[] DragonAgeDayThemes = { "DragonAge1", "DragonAge2" };
+        public const string DragonAgeDayArgument = "-dragonageday";
+
+        // the launch argument shows the day's theme on any date, for testing
+        public static bool IsDragonAgeDay
+        {
+            get
+            {
+                DateTime today = DateTime.Now;
+                return (today.Month == 12 && today.Day == 4) || Array.IndexOf(Environment.GetCommandLineArgs(), DragonAgeDayArgument) >= 0;
+            }
+        }
 
         public static string CurrentTheme { get; private set; } = DefaultTheme;
 
