@@ -41,6 +41,9 @@ Improvements:
 - New 'Manual Mod Categories' option (Options > Main Window, or right-click the Available Mods list): group Available Mods by categories you make yourself instead of the ones the mod authors set. It starts from the authors' categories. Right-click a mod to move it to a category or a new one, right-click a category to rename or delete it, or drag mods onto a category. Deleting a category sends the mods you moved into it back to their author's category, and the mods their author put in it to Misc. Saved per game. Off by default, and turning it off brings the authors' categories back and keeps yours for later
 - Frosty Editor changes moved to their own notes (EDITOR_PATCH_NOTES.md on GitHub). These notes and the update window now list Mod Manager changes only
 
+Bug Fixes:
+- DAV: fixes the game closing a second or two after launch with mods on some Windows 10 PCs. Frosty now loads its mod support before the game checks the mod files. Turn off the new 'Veilguard Early Mod Loader' option (Options > Launch, or on the Load Profile window) to use the old method. Not tested on Windows 10 yet
+
 v1.7.7.2 - 2026.12.01.1
 --------
 Small update. Frosty no longer stays running hidden after a desktop shortcut launch, which blocked Delete Cache and other tools. If a hidden copy from 1.7.7.1 is still running, this version asks to end it when it starts. No need to delete Caches or ModData after updating.
