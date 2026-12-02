@@ -64,6 +64,8 @@ namespace FrostyModManager
             };
             IsVisibleChanged += (s, e) => ShowPanes(IsVisible);
             LocationChanged += Bar_LocationChanged;
+            FrostyFontScale.ScaleChanged += FontScale_Changed;
+            Closed += (s, e) => FrostyFontScale.ScaleChanged -= FontScale_Changed;
 
             if (!dialogHandlerAdded)
             {
@@ -86,6 +88,19 @@ namespace FrostyModManager
                 FloatPanes();
             else
                 DockPanes();
+        }
+
+        // [DAI fix] the top bar has a fixed height, which follows the Font Size option
+        private void FontScale_Changed(double oldScale, double newScale)
+        {
+            if (!floating || closingPanes || oldScale <= 0)
+                return;
+
+            barHeight = Math.Round(barHeight * newScale / oldScale);
+            MaxHeight = double.PositiveInfinity;
+            MinHeight = barHeight;
+            MaxHeight = barHeight;
+            Height = barHeight;
         }
 
         private void SetFloatingPanes(bool on)
@@ -111,9 +126,11 @@ namespace FrostyModManager
                 paneSplit = Math.Min(0.8, Math.Max(0.2, contentGrid.ColumnDefinitions[0].ActualWidth / contentGrid.ActualWidth));
 
             // what is left of the window without the two panels: title bar, menu and toolbar
-            barHeight = ActualHeight - contentGrid.ActualHeight - contentGrid.Margin.Top - contentGrid.Margin.Bottom;
-            if (double.IsNaN(barHeight) || barHeight < 60 || barHeight > 200)
-                barHeight = 98;
+            // [DAI fix] the panels are measured before the Font Size scale
+            double scale = FrostyFontScale.Scale;
+            barHeight = ActualHeight - (contentGrid.ActualHeight + contentGrid.Margin.Top + contentGrid.Margin.Bottom) * scale;
+            if (double.IsNaN(barHeight) || barHeight < 60 * scale || barHeight > 200 * scale)
+                barHeight = 98 * scale;
 
             Rect bar = LoadBounds(BarBoundsKey) ?? new Rect(dockedBounds.Left, dockedBounds.Top, dockedBounds.Width, barHeight);
 
@@ -127,6 +144,7 @@ namespace FrostyModManager
             appliedWindow = CreatePane("Applied Mods", appliedPanel, imagePanel);
 
             floating = true;
+            FrostyFontScale.SetKeepSize(this, true);
             MinWidth = 400;
             MinHeight = barHeight;
             MaxHeight = barHeight;
@@ -168,6 +186,7 @@ namespace FrostyModManager
             contentGrid.Visibility = Visibility.Visible;
             rootGrid.Children.Add(imagePanel);
 
+            FrostyFontScale.SetKeepSize(this, false);
             ClearValue(MinWidthProperty);
             ClearValue(MinHeightProperty);
             ClearValue(MaxHeightProperty);
@@ -203,6 +222,7 @@ namespace FrostyModManager
                 MinHeight = 240,
                 WindowStartupLocation = WindowStartupLocation.Manual
             };
+            FrostyFontScale.SetKeepSize(pane, true);
             // the panels use styles and converters kept in this window's resources
             pane.Resources.MergedDictionaries.Add(Resources);
             pane.Drop += FrostyWindow_Drop;

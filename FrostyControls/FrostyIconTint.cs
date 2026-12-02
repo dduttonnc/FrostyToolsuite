@@ -103,7 +103,11 @@ namespace Frosty.Controls
                     return;
 
                 ImageSource original = originals.TryGetValue(current, out ImageSource found) ? found : current;
-                ImageSource wanted = (tintColor == null) ? original : (GetTint(original, tintColor.Value) ?? original);
+                // [DAI fix] the Icons option swaps some pictures for line icons
+                ImageSource replaced = FrostyIconSet.Replace(original);
+                if (replaced != null && !originals.TryGetValue(replaced, out _))
+                    originals.Add(replaced, original);
+                ImageSource wanted = replaced ?? ((tintColor == null) ? original : (GetTint(original, tintColor.Value) ?? original));
                 if (!ReferenceEquals(wanted, current))
                     image.SetCurrentValue(Image.SourceProperty, wanted);
             }
