@@ -20,7 +20,7 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 - Applied Mods: long mod names no longer run under 'High Priority'
 - Settings changed in an older Frosty Mod Manager are no longer undone when this one starts
 - ModData rebuilt by an older Frosty is rebuilt once, so this version's fixes apply
-- New Backup and Restore tools under Advanced: save all your settings, or your settings and every mod, to one file and restore it later, even on a fresh install. Decryption keys are not included
+- New Backup and Restore tools under Advanced: save all your settings, or your settings and every mod, to one file and restore it later, even on a fresh install. Decryption keys are not included. They have their own Back Up Keys and Restore Keys
 - Expand All and Collapse All buttons in both mod lists and in Options
 - Available Mods: categories show how many mods they hold
 - Available Mods: Skyhold and skyhold are one group now, and column widths and folded groups are remembered

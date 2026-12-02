@@ -1122,6 +1122,9 @@ namespace FrostyModManager
             items.Add(CreateToolItem("Back Up Settings...", "LucideArchive", backUpSettings_Click, "all games"));
             items.Add(CreateToolItem("Back Up Settings and Mods...", "LucideArchive", backUpEverything_Click, "all games"));
             items.Add(CreateToolItem("Restore From Backup...", "LucideArchiveRestore", restoreBackup_Click, "restarts Frosty"));
+            items.Add(new Separator());
+            items.Add(CreateToolItem("Back Up Keys...", "LucideKey", (s, e) => BackupTools.BackUpKeys(), "decryption keys"));
+            items.Add(CreateToolItem("Restore Keys...", "LucideKey", (s, e) => BackupTools.RestoreKeys(), "decryption keys"));
         }
 
         private static MenuItem CreateToolItem(string header, string iconKey, RoutedEventHandler click, string hint = null)

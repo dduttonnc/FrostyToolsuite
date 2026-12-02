@@ -33,7 +33,7 @@ namespace FrostyModManager
         private const string PartEnding = ".part";
         private const string Filter = "Frosty backup (*" + Extension + ")|*" + Extension;
         private const string RestoreTitle = "Restore From Backup";
-        private const string KeyWarning = "Decryption keys are NOT included. If a game needed a key file (like DragonAgeTheVeilguard.key), keep your own copy of it.";
+        private const string KeyWarning = "Decryption keys are NOT included. If a game needed a key file (like DragonAgeTheVeilguard.key), back it up separately with Back Up Keys.";
         private const string SaveTip = "Next you pick where to save it. Another drive, a USB stick or a cloud folder (like OneDrive) is safest.";
         private const long Fat32Limit = 4L * 1024 * 1024 * 1024 - 1;
         private const int SafetyCopiesKept = 10;
@@ -41,7 +41,7 @@ namespace FrostyModManager
 
         private static readonly string[] settingsFiles = { ManagerConfig, SharedConfigFile, "editor_config.json" };
         // never backed up or restored: key files, and backups saved inside a Mods folder
-        private static readonly string[] skippedEndings = { ".key", Extension, PartEnding };
+        private static readonly string[] skippedEndings = { ".key", Extension, KeyExtension, PartEnding };
         // already compressed, so they are stored as they are
         private static readonly string[] storedEndings = { ".fbmod", ".archive", ".daimod", ".zip", ".7z", ".rar" };
 
@@ -291,7 +291,8 @@ namespace FrostyModManager
 
         // the game profiles in the restored settings; null when no settings were changed
         // afterwards the caller restarts Frosty without saving anything
-        public static List<string> Restore()
+        // keysToo: a key backup can be picked as well, and is restored by RestoreKeys
+        public static List<string> Restore(bool keysToo = false)
         {
             string other = OtherFrostyRunning();
             if (other != null)
@@ -300,7 +301,8 @@ namespace FrostyModManager
                 return null;
             }
 
-            OpenFileDialog dialog = new OpenFileDialog { Title = RestoreTitle, Filter = Filter + "|All files (*.*)|*.*" };
+            string filter = keysToo ? $"Frosty backups (*{Extension}, *{KeyExtension})|*{Extension};*{KeyExtension}" : Filter;
+            OpenFileDialog dialog = new OpenFileDialog { Title = RestoreTitle, Filter = filter + "|All files (*.*)|*.*" };
             if (dialog.ShowDialog() != true)
                 return null;
 
@@ -317,6 +319,16 @@ namespace FrostyModManager
             {
                 backup?.Dispose();
                 FrostyMessageBox.Show($"{fileName} is not a Frosty backup, or the file is damaged.\r\n\r\nNothing was changed.", RestoreTitle);
+                return null;
+            }
+
+            if (zip.GetEntry(KeyManifestName) != null && zip.GetEntry(ManifestName) == null)
+            {
+                zip.Dispose();
+                if (keysToo)
+                    RestoreKeys(path);
+                else
+                    FrostyMessageBox.Show($"{fileName} is a key backup. Use Restore Keys for it.\r\n\r\nNothing was changed.", RestoreTitle);
                 return null;
             }
 
@@ -673,6 +685,264 @@ namespace FrostyModManager
                 }
             }
             return null;
+        }
+
+        #endregion
+
+        #region -- Keys --
+
+        public const string KeyExtension = ".frostykeys";
+
+        private const string KeyManifestName = "frosty_keys.json";
+        private const string KeyBackupType = "FrostyKeyBackup";
+        private const string KeysFolder = "Keys/";
+        private const string KeyEnding = ".key";
+        private const string KeyFilter = "Frosty key backup (*" + KeyExtension + ")|*" + KeyExtension;
+        private const string KeyBackupTitle = "Back Up Keys";
+        private const string KeyRestoreTitle = "Restore Keys";
+        private const int MaxKeySize = 1024 * 1024;
+
+        private class KeyManifest
+        {
+            public string Type { get; set; }
+            public int Format { get; set; }
+            public DateTime Created { get; set; }
+            public string Frosty { get; set; }
+            public List<string> Keys { get; set; } = new List<string>();
+        }
+
+        // a game's key is read from the folder Frosty runs in
+        private static string KeyFolder => Path.GetFullPath(".");
+
+        public static void BackUpKeys()
+        {
+            string folder = KeyFolder;
+            List<string> keys;
+            try
+            {
+                keys = Directory.GetFiles(folder, "*" + KeyEnding).Where(f => f.EndsWith(KeyEnding, StringComparison.OrdinalIgnoreCase)).OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
+            }
+            catch (Exception e) when (IsFileError(e))
+            {
+                FrostyMessageBox.Show($"The Frosty folder couldn't be read:\r\n{e.Message}", KeyBackupTitle);
+                return;
+            }
+
+            if (keys.Count == 0)
+            {
+                FrostyMessageBox.Show($"There are no key files to back up in\r\n{folder}\r\n\r\nOnly some games need one, like Dragon Age: The Veilguard.", KeyBackupTitle);
+                return;
+            }
+
+            string text = $"A key backup holds the decryption key files from your Frosty folder:\r\n{string.Join("\r\n", keys.Select(Path.GetFileName))}\r\n\r\n"
+                + "Read this first:\r\n"
+                + "- Never share this file or upload it anywhere. Anyone who gets it has your keys.\r\n"
+                + "- Keeping a copy of these keys is your own responsibility, and so is whether it's legal where you live.\r\n"
+                + "- Keep it somewhere private that only you can get to, like a USB stick.\r\n\r\n"
+                + "Next you pick its name and where to save it.\r\n\r\nContinue?";
+            if (FrostyMessageBox.Show(text, KeyBackupTitle, MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+                return;
+
+            SaveFileDialog dialog = new SaveFileDialog
+            {
+                Title = KeyBackupTitle,
+                Filter = KeyFilter,
+                DefaultExt = KeyExtension,
+                AddExtension = true,
+                FileName = $"Frosty Key Backup {DateTime.Now:yyyy-MM-dd}"
+            };
+            if (dialog.ShowDialog() != true)
+                return;
+
+            string path = dialog.FileName;
+            string part = path + PartEnding;
+            try
+            {
+                using (FileStream file = new FileStream(part, FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+                using (ZipArchive zip = new ZipArchive(file, ZipArchiveMode.Create))
+                {
+                    KeyManifest manifest = new KeyManifest { Type = KeyBackupType, Format = FormatVersion, Created = DateTime.Now, Frosty = Frosty.Core.App.Version };
+                    foreach (string key in keys)
+                    {
+                        using (FileStream stream = OpenShared(key))
+                            Add(zip, KeysFolder + Path.GetFileName(key), stream, File.GetLastWriteTime(key), null, CancellationToken.None);
+                        manifest.Keys.Add(Path.GetFileName(key));
+                    }
+
+                    using (Stream stream = zip.CreateEntry(KeyManifestName, CompressionLevel.Optimal).Open())
+                    {
+                        byte[] json = Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(manifest, Formatting.Indented));
+                        stream.Write(json, 0, json.Length);
+                    }
+                }
+
+                if (File.Exists(path))
+                    File.Delete(path);
+                File.Move(part, path);
+            }
+            catch (Exception e) when (IsFileError(e))
+            {
+                TryDelete(part);
+                FrostyMessageBox.Show($"The key backup couldn't be saved:\r\n{e.Message}\r\n\r\nNo file was saved.", KeyBackupTitle);
+                return;
+            }
+
+            // the path and the key names stay out of the log, which people post when asking for help
+            App.Logger.Log("Key backup saved");
+            FrostyMessageBox.Show($"Key backup saved, {Count(keys.Count, "key")}:\r\n{path}\r\n\r\nDon't share this file with anyone.", KeyBackupTitle);
+        }
+
+        public static void RestoreKeys()
+        {
+            OpenFileDialog dialog = new OpenFileDialog { Title = KeyRestoreTitle, Filter = KeyFilter + "|All files (*.*)|*.*" };
+            if (dialog.ShowDialog() == true)
+                RestoreKeys(dialog.FileName);
+        }
+
+        private static void RestoreKeys(string path)
+        {
+            string fileName = Path.GetFileName(path);
+            string folder = KeyFolder;
+            Dictionary<string, byte[]> keys = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+            KeyManifest manifest = null;
+            bool otherBackup = false;
+            try
+            {
+                using (FileStream file = OpenShared(path))
+                using (ZipArchive zip = new ZipArchive(file, ZipArchiveMode.Read))
+                {
+                    string json = ReadText(zip.GetEntry(KeyManifestName));
+                    otherBackup = json == null && zip.GetEntry(ManifestName) != null;
+                    if (json != null)
+                        manifest = JsonConvert.DeserializeObject<KeyManifest>(json);
+
+                    if (manifest != null && manifest.Type == KeyBackupType && manifest.Format <= FormatVersion)
+                    {
+                        foreach (ZipArchiveEntry entry in zip.Entries)
+                        {
+                            string name = KeyName(entry);
+                            if (name == null)
+                                continue;
+                            using (MemoryStream bytes = new MemoryStream())
+                            using (Stream source = entry.Open())
+                            {
+                                source.CopyTo(bytes);
+                                keys[name] = bytes.ToArray();
+                            }
+                        }
+                    }
+                }
+            }
+            catch (Exception e) when (IsFileError(e) || e is JsonException)
+            {
+                FrostyMessageBox.Show($"{fileName} is not a Frosty key backup, or the file is damaged.\r\n\r\nNothing was changed.", KeyRestoreTitle);
+                return;
+            }
+
+            if (otherBackup)
+            {
+                FrostyMessageBox.Show($"{fileName} is a settings backup, with no keys in it. Use Restore From Backup for it.\r\n\r\nNothing was changed.", KeyRestoreTitle);
+                return;
+            }
+            if (manifest == null || manifest.Type != KeyBackupType)
+            {
+                FrostyMessageBox.Show($"{fileName} is not a Frosty key backup.\r\n\r\nNothing was changed.", KeyRestoreTitle);
+                return;
+            }
+            if (manifest.Format > FormatVersion)
+            {
+                FrostyMessageBox.Show($"{fileName} was made by a newer Frosty ({manifest.Frosty}). Update Frosty to restore it.\r\n\r\nNothing was changed.", KeyRestoreTitle);
+                return;
+            }
+            if (keys.Count == 0)
+            {
+                FrostyMessageBox.Show($"{fileName} has no keys in it.\r\n\r\nNothing was changed.", KeyRestoreTitle);
+                return;
+            }
+
+            List<string> added = new List<string>();
+            List<string> replaced = new List<string>();
+            List<string> same = new List<string>();
+            foreach (string name in keys.Keys.OrderBy(k => k, StringComparer.OrdinalIgnoreCase))
+            {
+                byte[] current = null;
+                try
+                {
+                    string target = Path.Combine(folder, name);
+                    if (File.Exists(target))
+                        current = File.ReadAllBytes(target);
+                }
+                catch (Exception e) when (IsFileError(e))
+                {
+                    current = new byte[0];
+                }
+
+                if (current == null)
+                    added.Add(name);
+                else if (current.SequenceEqual(keys[name]))
+                    same.Add(name);
+                else
+                    replaced.Add(name);
+            }
+
+            if (added.Count == 0 && replaced.Count == 0)
+            {
+                FrostyMessageBox.Show($"You already have the same {((same.Count == 1) ? "key" : "keys")} as this backup:\r\n{string.Join("\r\n", same)}\r\n\r\nNothing was changed.", KeyRestoreTitle);
+                return;
+            }
+
+            StringBuilder text = new StringBuilder($"Restore the keys from this backup?\r\n\r\nKey backup from {manifest.Created:f}, made with Frosty {manifest.Frosty}.\r\n\r\nThey go into your Frosty folder:\r\n{folder}\r\n");
+            foreach (string name in added)
+                text.Append($"\r\n{name}");
+            foreach (string name in replaced)
+                text.Append($"\r\n{name} (REPLACES the key you have now)");
+            foreach (string name in same)
+                text.Append($"\r\n{name} (you have the same one, left alone)");
+            if (replaced.Count > 0)
+                text.Append("\r\n\r\nA key that is replaced is kept next to it with .old added to its name, so you can put it back by hand. If a game stops loading after this, the key in the backup was wrong for it.");
+            if (FrostyMessageBox.Show(text.ToString(), KeyRestoreTitle, MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+                return;
+
+            int restored = 0;
+            List<string> failed = new List<string>();
+            foreach (string name in added.Concat(replaced))
+            {
+                string target = Path.Combine(folder, name);
+                string temp = target + ".restoring";
+                try
+                {
+                    File.WriteAllBytes(temp, keys[name]);
+                    if (File.Exists(target))
+                    {
+                        File.Copy(target, target + ".old", true);
+                        File.Delete(target);
+                    }
+                    File.Move(temp, target);
+                    restored++;
+                }
+                catch (Exception e) when (IsFileError(e))
+                {
+                    TryDelete(temp);
+                    failed.Add($"{name} ({e.Message})");
+                }
+            }
+
+            App.Logger.Log("Keys restored from a key backup: {0}", restored);
+            string result = (restored > 0) ? $"{Count(restored, "key")} restored. Frosty uses {((restored == 1) ? "it" : "them")} the next time the game is loaded." : "No keys were restored.";
+            if (failed.Count > 0)
+                result += $"\r\n\r\nThese couldn't be written:\r\n{Shown(failed)}";
+            FrostyMessageBox.Show(result, KeyRestoreTitle);
+        }
+
+        // null for anything that is not a plain .key file in the Keys folder
+        private static string KeyName(ZipArchiveEntry entry)
+        {
+            if (!entry.FullName.StartsWith(KeysFolder, StringComparison.OrdinalIgnoreCase) || entry.Length == 0 || entry.Length > MaxKeySize)
+                return null;
+
+            string name = entry.FullName.Substring(KeysFolder.Length);
+            bool plain = name.Length > KeyEnding.Length && name.EndsWith(KeyEnding, StringComparison.OrdinalIgnoreCase) && name.IndexOf('/') < 0 && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 && name.Trim(' ', '.').Length > 0;
+            return plain ? name : null;
         }
 
         #endregion
