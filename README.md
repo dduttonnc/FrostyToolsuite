@@ -31,7 +31,7 @@ This is a fork of a fork. Thanks to everyone whose work it is built on:
 * **Contributors along the way**: Mophead, Wannkunstbeikor, Brawltendo, Dyvinia, Zhpete, NoOneOfSignificance, AllyJaxx, MrJTGaming, Wavebend, CosmicDreamsofCode
 * **This version** (DAI, Veilguard and Mass Effect: Andromeda in one build, DAI and MEA mod fixes, multithreading): dduttonnc
 * **Frosty Toolsuite v2**, the next generation, is at https://github.com/FrostyToolsuite/FrostyToolsuite
-* **Icons** on the Build ModData and Advanced tools, and the Lucide choice of the Icons option: Lucide, https://lucide.dev
+* **Icons** on the Build ModData and Advanced tools, and the Mod Manager's Lucide icon set: Lucide, https://lucide.dev
 
 The full list is in the About window of the Mod Manager and Editor.
 

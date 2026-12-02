@@ -7,13 +7,13 @@ using System.Windows.Media.Imaging;
 
 namespace Frosty.Controls
 {
-    // [DAI fix] Icons option: Original is the Windows icon font, Lucide swaps in ThirdParty\FrostyLucide.ttf (license in ThirdParty\Lucide-LICENSE.txt)
+    // [DAI fix] Icons option: Lucide swaps in ThirdParty\FrostyLucide.ttf (license in ThirdParty\Lucide-LICENSE.txt), Original is the Windows icon font
     public static class FrostyIconSet
     {
         public const string Original = "Original";
         public const string Lucide = "Lucide";
-        public const string Default = Original;
-        public static readonly string[] Names = { Original, Lucide };
+        public const string Default = Lucide;
+        public static readonly string[] Names = { Lucide, Original };
 
         private const string FontFile = "FrostyLucide.ttf";
         private const string FontResourceKey = "IconFontFamily";

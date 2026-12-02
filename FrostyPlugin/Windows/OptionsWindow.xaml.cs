@@ -810,13 +810,13 @@ namespace Frosty.Core.Windows
             Application.Current.Resources["PaneDecoCenterVisibility"] = center ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        // [DAI fix] Original keeps the icons as they were
+        // [DAI fix] Original gives the icons Frosty had before
         [Category("Interface")]
         [DisplayName("Icons")]
         [Description("The icons on the Mod Manager's buttons, menus and title bars. Changes as soon as the options are saved.")]
         [ChoiceDescriptions(
-            "Original: the Windows icons Frosty has always used.",
-            "Lucide: line icons from the Lucide set, the same style as the Build ModData and Advanced buttons.")]
+            "Lucide: line icons from the Lucide set, the same style as the Build ModData and Advanced buttons.",
+            "Original: the Windows icons Frosty used before.")]
         [EbxFieldMeta(EbxFieldType.Struct)]
         [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
         public CustomComboData<string, string> IconSet { get; set; }
@@ -835,7 +835,7 @@ namespace Frosty.Core.Windows
         public CustomComboData<string, string> FontSize { get; set; }
 
         private const string DefaultFontSize = "100";
-        private static readonly List<string> fontSizeValues = new List<string>() { "90", "100", "110", "125", "150", "175", "200" };
+        private static readonly List<string> fontSizeValues = new List<string>() { "50", "60", "70", "80", "90", "100", "110", "125", "150", "175", "200" };
 
         public static void ApplyFontSize()
         {
