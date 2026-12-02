@@ -748,14 +748,14 @@
                                                                     <Grid Grid.Column="0" Margin="0,6,0,0" Visibility="{Binding Path=ModDetails.HasDexResource, Converter={StaticResource booleanToVisibilityConverter}}">
                                                                         <Rectangle Width="14" Height="14" HorizontalAlignment="Left" VerticalAlignment="Top" Opacity="0.75" Fill="{DynamicResource IconBrush}" ToolTip="Has DAVExtender(Dex) Archive">
                                                                             <Rectangle.OpacityMask>
-                                                                                <ImageBrush ImageSource="/FrostyCore;component/Images/Assets/ArchiveFileType.png" Stretch="Uniform"/>
+                                                                                <ImageBrush ImageSource="{DynamicResource ArchiveFileTypeIcon}" Stretch="Uniform"/>
                                                                             </Rectangle.OpacityMask>
                                                                         </Rectangle>
                                                                     </Grid>
                                                                     <Grid Grid.Column="{Binding Path=ModDetails.GridColumn}" Margin="0,6,0,0" Visibility="{Binding Path=ModDetails.HasRootResource, Converter={StaticResource booleanToVisibilityConverter}}">
                                                                         <Rectangle Width="14" Height="14" HorizontalAlignment="Left" VerticalAlignment="Top" Opacity="0.75" Fill="{DynamicResource IconBrush}" ToolTip="Has Root Description File">
                                                                             <Rectangle.OpacityMask>
-                                                                                <ImageBrush ImageSource="/FrostyCore;component/Images/Assets/BlankFileType.png" Stretch="Uniform"/>
+                                                                                <ImageBrush ImageSource="{DynamicResource BlankFileTypeIcon}" Stretch="Uniform"/>
                                                                             </Rectangle.OpacityMask>
                                                                         </Rectangle>
                                                                     </Grid>

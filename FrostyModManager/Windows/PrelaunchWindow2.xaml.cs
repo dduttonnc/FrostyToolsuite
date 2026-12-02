@@ -64,7 +64,7 @@ namespace FrostyModManager.Windows
 
             // each view has its own size
             Width = MinWidth;
-            Height = simple ? 250 : 400;
+            Height = (simple ? 250 : 400) * SizeScale;
             RestoreSize();
         }
 
@@ -100,18 +100,22 @@ namespace FrostyModManager.Windows
         private Size openedSize;
         private string SizeKey => simpleView ? "ProfileWindowSimple" : "ProfileWindow";
 
+        // [DAI fix] sizes are saved as they are at 100% Font Size; the window is scaled as it loads, so only a loaded one scales here
+        private double SizeScale => IsLoaded ? FrostyFontScale.Scale : 1.0;
+
         private void RestoreSize()
         {
             Rect workArea = SystemParameters.WorkArea;
+            double scale = SizeScale;
             int width = Config.Get<int>(SizeKey + "Width", 0);
             int height = Config.Get<int>(SizeKey + "Height", 0);
 
             if (width > 0)
-                Width = Math.Max(MinWidth, Math.Min(width, workArea.Width));
+                Width = Math.Max(MinWidth, Math.Min(width * scale, workArea.Width));
             if (height > 0)
-                Height = Math.Max(MinHeight, Math.Min(height, workArea.Height));
+                Height = Math.Max(MinHeight, Math.Min(height * scale, workArea.Height));
 
-            openedSize = new Size(Math.Round(Width), Math.Round(Height));
+            openedSize = new Size(Math.Round(Width / scale), Math.Round(Height / scale));
         }
 
         private void Window_Closing(object sender, CancelEventArgs e)
@@ -126,10 +130,12 @@ namespace FrostyModManager.Windows
             if (WindowState != WindowState.Normal)
                 return;
 
-            int width = (int)Math.Round(ActualWidth);
-            int height = (int)Math.Round(ActualHeight);
+            double scale = FrostyFontScale.Scale;
+            int width = (int)Math.Round(ActualWidth / scale);
+            int height = (int)Math.Round(ActualHeight / scale);
+            int slack = (scale == 1.0) ? 0 : 1;
 
-            if (width != openedSize.Width || height != openedSize.Height)
+            if (Math.Abs(width - openedSize.Width) > slack || Math.Abs(height - openedSize.Height) > slack)
             {
                 Config.Add(SizeKey + "Width", width);
                 Config.Add(SizeKey + "Height", height);

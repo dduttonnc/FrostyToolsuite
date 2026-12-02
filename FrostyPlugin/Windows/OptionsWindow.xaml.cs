@@ -665,7 +665,7 @@ namespace Frosty.Core.Windows
             new[] { "Launch", nameof(UseSteamProtocol), nameof(EarlyModLoader), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(PostLaunchBehavior), nameof(CommandLineArgs) },
             new[] { "Mods & ModData", nameof(UseCustomModsDirectory), nameof(CustomModsDirectory), nameof(MaxCasFileSize), nameof(UseAltSymLink) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
-            new[] { "Theme", nameof(Theme), nameof(ColumnDividers), nameof(CenterPaneArt) },
+            new[] { "Theme", nameof(Theme), nameof(IconSet), nameof(FontSize), nameof(ColumnDividers), nameof(CenterPaneArt) },
             new[] { "Dragon Age Day", nameof(DragonAgeDayTheme), nameof(DragonAgeDaySplash) },
             new[] { "Main Window", nameof(FloatingPanes), nameof(MovePanesTogether), nameof(ToolbarTools), nameof(ShortcutButton), nameof(ModTooltips), nameof(ManualCategories), nameof(LogWrap), nameof(SmoothResize) },
             new[] { "Startup and Loading", nameof(RememberChoice), nameof(SingleInstance), nameof(ProfileView), nameof(ProgressView) },
@@ -810,6 +810,45 @@ namespace Frosty.Core.Windows
             Application.Current.Resources["PaneDecoCenterVisibility"] = center ? Visibility.Visible : Visibility.Collapsed;
         }
 
+        // [DAI fix] Original gives the icons Frosty had before
+        [Category("Interface")]
+        [DisplayName("Icons")]
+        [Description("The icons on the Mod Manager's buttons, menus and title bars. Changes as soon as the options are saved.")]
+        [ChoiceDescriptions(
+            "Lucide: line icons from the Lucide set, the same style as the Build ModData and Advanced buttons.",
+            "Tabler: thinner line icons from the Tabler set.",
+            "Phosphor: bold line icons from the Phosphor set.",
+            "Material: solid, rounded icons from Google's Material set.",
+            "Ionicons: solid icons with sharp corners from the Ionicons set.",
+            "Original: the Windows icons Frosty used before.")]
+        [EbxFieldMeta(EbxFieldType.Struct)]
+        [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
+        public CustomComboData<string, string> IconSet { get; set; }
+
+        public static void ApplyIconSet()
+        {
+            FrostyIconSet.Apply(Config.Get<string>("IconSet", FrostyIconSet.Default));
+        }
+
+        // [DAI fix] 100% is the size Frosty always had
+        [Category("Interface")]
+        [DisplayName("Font Size")]
+        [Description("Makes the text in every Mod Manager window larger or smaller. Buttons, lists and icons grow with it so nothing gets cut off. 100% is the normal size. Changes as soon as the options are saved.")]
+        [EbxFieldMeta(EbxFieldType.Struct)]
+        [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
+        public CustomComboData<string, string> FontSize { get; set; }
+
+        private const string DefaultFontSize = "100";
+        private static readonly List<string> fontSizeValues = new List<string>() { "70", "80", "90", "100", "110", "125", "150", "175", "200" };
+
+        public static void ApplyFontSize()
+        {
+            string value = Config.Get<string>("FontSize", DefaultFontSize);
+            if (!fontSizeValues.Contains(value))
+                value = DefaultFontSize;
+            FrostyFontScale.Apply(int.Parse(value) / 100.0);
+        }
+
         // [DAI fix] off gives the old Log tab: one line per entry with a scroll bar along the bottom
         [Category("Interface")]
         [DisplayName("Wrap Log Text")]
@@ -864,6 +903,14 @@ namespace Frosty.Core.Windows
 
             ProfileView = new CustomComboData<string, string>(profileViewNames, profileViewNames);
             ProfileView.SelectedIndex = IsDetailedProfileView() ? 0 : 1;
+
+            List<string> iconSets = FrostyIconSet.Names.ToList();
+            IconSet = new CustomComboData<string, string>(iconSets, iconSets.Select(n => (n == FrostyIconSet.Default) ? n + " (default)" : n).ToList());
+            IconSet.SelectedIndex = Math.Max(0, iconSets.IndexOf(Config.Get<string>("IconSet", FrostyIconSet.Default)));
+
+            FontSize = new CustomComboData<string, string>(fontSizeValues, fontSizeValues.Select(v => (v == DefaultFontSize) ? v + "% (default)" : v + "%").ToList());
+            int sizeIndex = fontSizeValues.IndexOf(Config.Get<string>("FontSize", DefaultFontSize));
+            FontSize.SelectedIndex = (sizeIndex < 0) ? fontSizeValues.IndexOf(DefaultFontSize) : sizeIndex;
         }
 
         public override void Save()
@@ -887,6 +934,10 @@ namespace Frosty.Core.Windows
             Config.Add("LogWrap", LogWrap);
             Config.Add("FloatingPanes", FloatingPanes);
             Config.Add("FloatingPanesMoveTogether", MovePanesTogether);
+            Config.Add("IconSet", IconSet.SelectedValue);
+            Config.Add("FontSize", FontSize.SelectedValue);
+            ApplyIconSet();
+            ApplyFontSize();
             ApplyModTooltips();
             ApplyToolbarTools();
             ApplyShortcutButton();
@@ -1123,10 +1174,13 @@ namespace Frosty.Core.Windows
         {
             bool changed = false;
 
-            int width = (int)Math.Round(ActualWidth);
-            int height = (int)Math.Round(ActualHeight);
+            // [DAI fix] saved as it is at 100% Font Size, since the window is scaled when it opens
+            double scale = FrostyFontScale.Scale;
+            int width = (int)Math.Round(ActualWidth / scale);
+            int height = (int)Math.Round(ActualHeight / scale);
+            int slack = (scale == 1.0) ? 0 : 1;
 
-            if (WindowState == WindowState.Normal && (width != openedSize.Width || height != openedSize.Height))
+            if (WindowState == WindowState.Normal && (Math.Abs(width - openedSize.Width) > slack || Math.Abs(height - openedSize.Height) > slack))
             {
                 Config.Add("OptionsWindowWidth", width);
                 Config.Add("OptionsWindowHeight", height);

@@ -140,6 +140,9 @@ namespace FrostyModManager
             DiagnosticLog.StartLogFile(DiagnosticLog.LogsFolder, (Logger as FrostyLogger)?.LogText);
             Frosty.Core.Windows.ModManagerOptionsData.ApplyDiagnosticSetting();
             Frosty.Core.Windows.ModManagerOptionsData.ApplyTheme();
+            // [DAI fix] Icons and Font Size options
+            Frosty.Core.Windows.ModManagerOptionsData.ApplyIconSet();
+            Frosty.Core.Windows.ModManagerOptionsData.ApplyFontSize();
             Frosty.Core.Windows.ModManagerOptionsData.ApplyColumnDividers();
             Frosty.Core.Windows.ModManagerOptionsData.ApplySmoothResize();
             Frosty.Core.Windows.ModManagerOptionsData.ApplyModTooltips();

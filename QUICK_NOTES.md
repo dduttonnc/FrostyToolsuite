@@ -28,6 +28,8 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 - Options: Interface is now four groups (Theme, Dragon Age Day, Main Window, Startup and Loading). Folded groups are remembered and the Filter box finds settings by the names you see
 - Much less ghosting when resizing a window from the left or top, and the top right corner can be grabbed. Turn off 'Smooth Window Resize' (Options > Main Window) to go back
 - Column lines in lists are easier to see and grab. Turn off 'Column Dividers' (Options > Theme) to go back
+- New 'Font Size' option makes the Mod Manager's text larger or smaller, 70% to 200% (Options > Theme)
+- New line icons from the Lucide set. The 'Icons' option (Options > Theme) has four more sets (Tabler, Phosphor, Material, Ionicons) and Original to go back
 - Frosty Editor changes now have their own notes
 
 ## 1.7.7.2

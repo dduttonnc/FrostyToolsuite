@@ -11,6 +11,8 @@
     </ResourceDictionary.MergedDictionaries>
 
     <FontFamily x:Key="IconFontFamily">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+    <!-- [DAI fix] the Icons option replaces both: the Lucide font has no pixel hints, so it is drawn smooth -->
+    <TextRenderingMode x:Key="IconTextRenderingMode">Aliased</TextRenderingMode>
 
     <!-- [DAI fix] lets FrostyIconTint redraw the small white icons on the light themes -->
     <Style TargetType="{x:Type Image}">
@@ -3100,7 +3102,7 @@
                                             <TextBlock Text="&#xE921;"
                                                        FontFamily="{DynamicResource IconFontFamily}" FontSize="10px"
                                                        RenderOptions.ClearTypeHint="Auto"
-                                                       TextOptions.TextRenderingMode="Aliased"
+                                                       TextOptions.TextRenderingMode="{DynamicResource IconTextRenderingMode}"
                                                        TextOptions.TextFormattingMode="Display"/>
                                         </Button.Content>
                                     </Button>
@@ -3115,7 +3117,7 @@
                                             <TextBlock Text="&#xE922;"
                                                        FontFamily="{DynamicResource IconFontFamily}" FontSize="10px"
                                                        RenderOptions.ClearTypeHint="Auto"
-                                                       TextOptions.TextRenderingMode="Aliased"
+                                                       TextOptions.TextRenderingMode="{DynamicResource IconTextRenderingMode}"
                                                        TextOptions.TextFormattingMode="Display"/>
                                         </Button.Content>
                                     </Button>
@@ -3131,7 +3133,7 @@
                                             <TextBlock Text="&#xE923;"
                                                        FontFamily="{DynamicResource IconFontFamily}" FontSize="10px"
                                                        RenderOptions.ClearTypeHint="Auto"
-                                                       TextOptions.TextRenderingMode="Aliased"
+                                                       TextOptions.TextRenderingMode="{DynamicResource IconTextRenderingMode}"
                                                        TextOptions.TextFormattingMode="Display"/>
                                         </Button.Content>
                                     </Button>
@@ -3146,7 +3148,7 @@
                                             <TextBlock Text="&#xE8BB;"
                                                        FontFamily="{DynamicResource IconFontFamily}" FontSize="10px"
                                                        RenderOptions.ClearTypeHint="Auto"
-                                                       TextOptions.TextRenderingMode="Aliased"
+                                                       TextOptions.TextRenderingMode="{DynamicResource IconTextRenderingMode}"
                                                        TextOptions.TextFormattingMode="Display"/>
                                         </Button.Content>
                                     </Button>
@@ -3253,7 +3255,7 @@
                                                                FontFamily="{DynamicResource IconFontFamily}"
                                                                FontSize="9"
                                                                Margin="0,0,0,1"
-                                                               TextOptions.TextRenderingMode="Aliased"
+                                                               TextOptions.TextRenderingMode="{DynamicResource IconTextRenderingMode}"
                                                                TextOptions.TextFormattingMode="Display" />
                                                 </Button>
                                                 <Button x:Name="maximizeButton"
