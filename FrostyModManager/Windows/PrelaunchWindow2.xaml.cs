@@ -358,7 +358,7 @@ namespace FrostyModManager.Windows
             FillShadowPanel(panel, panel.DataContext as FrostyConfiguration);
         }
 
-        // Yes / No for the same setting as the Fix Stretched Mod Shadows checkbox in Options
+        // Yes / No for the same setting as the Fix Stretched Mod Outfits checkbox in Options
         private void FillShadowPanel(StackPanel panel, FrostyConfiguration configuration)
         {
             if (configuration?.ProfileName != DaiProfile)

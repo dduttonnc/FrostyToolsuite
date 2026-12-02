@@ -942,8 +942,8 @@ namespace Frosty.Core.Windows
         public bool AskForHigherPatch { get; set; } = true;
 
         [Category("Mods")]
-        [DisplayName("Fix Stretched Mod Shadows")]
-        [Description("Some outfit mods made with Frosty Editor cast long, stretched shadows from flaps and other loose parts. When on, Frosty fixes those meshes while applying mods. The mod files are not changed.\r\n\r\nWhen off, meshes are applied as the mod has them, as before. Changing this rebuilds ModData on the next launch.")]
+        [DisplayName("Fix Stretched Mod Outfits")]
+        [Description("Some outfit mods made with Frosty Editor cast long, stretched shadows, or their coat tails and other loose parts shoot out into long spikes. When on, Frosty fixes those meshes while applying mods. The mod files are not changed.\r\n\r\nWhen off, meshes are applied as the mod has them, as before. Changing this rebuilds ModData on the next launch.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool ShadowRepair { get; set; } = true;
 
