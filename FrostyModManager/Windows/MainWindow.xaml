@@ -18,6 +18,7 @@
         <local:AppliedModsDropHandler x:Key="AppliedModsDropHandler"/>
         <local:AvailableModsDropHandler x:Key="AvailableModsDropHandler"/>
         <local:ModGroupHeaderConverter x:Key="ModGroupHeaderConverter"/>
+        <local:ModGroupCountConverter x:Key="ModGroupCountConverter"/>
         <!-- [DAI fix] description tooltips; ModTooltipsEnabled is set from the Mod Description Tooltips option -->
         <local:ModTooltipConverter x:Key="ModTooltipConverter"/>
         <Style x:Key="ModTooltipListViewItemStyle" TargetType="{x:Type ListViewItem}" BasedOn="{StaticResource {x:Type ListViewItem}}">
@@ -40,7 +41,16 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate>
-                        <Expander Header="{Binding Name, Converter={StaticResource ModGroupHeaderConverter}}" IsExpanded="True" Foreground="{DynamicResource FontColor}" Loaded="ModGroup_Loaded" Expanded="ModGroup_Toggled" Collapsed="ModGroup_Toggled">
+                        <Expander IsExpanded="True" Foreground="{DynamicResource FontColor}" Loaded="ModGroup_Loaded" Expanded="ModGroup_Toggled" Collapsed="ModGroup_Toggled">
+                            <Expander.Header>
+                                <!-- the list's Count changes with any add, remove or filter, so a parent's total updates too -->
+                                <MultiBinding Converter="{StaticResource ModGroupCountConverter}">
+                                    <Binding/>
+                                    <Binding Path="ItemCount"/>
+                                    <Binding Path="Items" RelativeSource="{RelativeSource AncestorType=ListView}"/>
+                                    <Binding Path="Items.Count" RelativeSource="{RelativeSource AncestorType=ListView}"/>
+                                </MultiBinding>
+                            </Expander.Header>
                             <Expander.Template>
                                 <ControlTemplate TargetType="{x:Type Expander}">
                                     <DockPanel>

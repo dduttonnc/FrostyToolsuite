@@ -684,6 +684,27 @@ namespace FrostyModManager
         public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
     }
 
+    // [DAI fix] Category header with its mod count; a category counts the mods in its subcategories too
+    public class ModGroupCountConverter : IMultiValueConverter
+    {
+        public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
+        {
+            if (!(values[0] is CollectionViewGroup group))
+                return null;
+
+            string path = group.Name as string;
+            if (!ModCategoryGrouping.Nested || path == null)
+                return $"{group.Name} ({group.ItemCount})";
+
+            int count = group.ItemCount;
+            if (values.Length > 2 && values[2] is ItemCollection items && items.Groups != null)
+                count = items.Groups.OfType<CollectionViewGroup>().Where(other => ModCategoryGrouping.IsSameOrInside(other.Name as string, path)).Sum(other => other.ItemCount);
+            return $"{ModCategoryGrouping.LastPart(path)} ({count})";
+        }
+
+        public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) => null;
+    }
+
     // [DAI fix] Manual categories: mods dropped on a category, or on a mod in it, move to that category
     public class AvailableModsDropHandler : DefaultDropHandler
     {
