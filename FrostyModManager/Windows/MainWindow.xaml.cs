@@ -2416,10 +2416,10 @@ namespace FrostyModManager
 
         private void availableModsList_ContextMenuOpening(object sender, ContextMenuEventArgs e)
         {
-            // the menu only has Reconfigure..., so only open it for mods with settings
             IFrostyMod mod = availableModsList.SelectedItems.Count == 1 ? availableModsList.SelectedItem as IFrostyMod : null;
-            if (mod == null || !DaiCanReconfigure(mod))
-                e.Handled = true;
+            availableModsReconfigureMenuItem.Visibility = (mod != null && DaiCanReconfigure(mod)) ? Visibility.Visible : Visibility.Collapsed;
+            // [DAI fix] Manual categories
+            BuildCategoryMenu(e.OriginalSource as DependencyObject);
         }
 
         private void appliedModsList_ContextMenuOpening(object sender, ContextMenuEventArgs e)
@@ -3865,6 +3865,7 @@ namespace FrostyModManager
             OptionsWindow win = new OptionsWindow();
             win.ShowDialog();
             ApplyFloatingPanes();
+            GroupAvailableMods();
         }
 
         private void ZipPack(string filename)

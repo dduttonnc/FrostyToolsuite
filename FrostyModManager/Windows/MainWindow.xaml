@@ -16,6 +16,7 @@
         <conv:BooleanToVisibilityConverter x:Key="booleanToVisibilityConverter"/>
         <local:ModAppliedConverter x:Key="ModAppliedConverter"/>
         <local:AppliedModsDropHandler x:Key="AppliedModsDropHandler"/>
+        <local:AvailableModsDropHandler x:Key="AvailableModsDropHandler"/>
         <!-- [DAI fix] description tooltips; ModTooltipsEnabled is set from the Mod Description Tooltips option -->
         <local:ModTooltipConverter x:Key="ModTooltipConverter"/>
         <Style x:Key="ModTooltipListViewItemStyle" TargetType="{x:Type ListViewItem}" BasedOn="{StaticResource {x:Type ListViewItem}}">
@@ -577,11 +578,11 @@
                                                                      LostFocus="availableModsFilter_LostFocus"/>
                                     </DockPanel>
 
-                                    <ListView x:Name="availableModsList" Grid.Row="2" ItemContainerStyle="{StaticResource ModTooltipListViewItemStyle}" MouseDoubleClick="availableModsList_MouseDoubleClick" SelectionChanged="availableModsList_SelectionChanged" ContextMenuOpening="availableModsList_ContextMenuOpening" FocusManager.IsFocusScope="True">
+                                    <ListView x:Name="availableModsList" Grid.Row="2" ItemContainerStyle="{StaticResource ModTooltipListViewItemStyle}" MouseDoubleClick="availableModsList_MouseDoubleClick" SelectionChanged="availableModsList_SelectionChanged" ContextMenuOpening="availableModsList_ContextMenuOpening" FocusManager.IsFocusScope="True" dd:DragDrop.UseDefaultDragAdorner="True" dd:DragDrop.DropHandler="{StaticResource AvailableModsDropHandler}">
                                         <!-- [DAI fix] Reconfigure... -->
                                         <ListView.ContextMenu>
                                             <ContextMenu>
-                                                <MenuItem Header="Reconfigure..."
+                                                <MenuItem x:Name="availableModsReconfigureMenuItem" Header="Reconfigure..."
                                                           ToolTip="Change this mod's settings. It keeps its place in the load order."
                                                           Click="availableModsReconfigureMenuItem_Click" />
                                             </ContextMenu>
