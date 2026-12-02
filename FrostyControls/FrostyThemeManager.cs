@@ -13,13 +13,15 @@ namespace Frosty.Controls
         public static readonly string[] DragonAgeDayThemes = { "DragonAge1", "DragonAge2", "DragonAge3", "DragonAge4" };
         public const string DragonAgeDayArgument = "-dragonageday";
 
-        // the launch argument shows the day's theme on any date, for testing
+        // the launch argument acts as if it were Dragon Age Day, for testing
+        public static bool IsDragonAgeDayTest => Array.IndexOf(Environment.GetCommandLineArgs(), DragonAgeDayArgument) >= 0;
+
         public static bool IsDragonAgeDay
         {
             get
             {
                 DateTime today = DateTime.Now;
-                return (today.Month == 12 && today.Day == 4) || Array.IndexOf(Environment.GetCommandLineArgs(), DragonAgeDayArgument) >= 0;
+                return (today.Month == 12 && today.Day == 4) || IsDragonAgeDayTest;
             }
         }
 

@@ -459,6 +459,13 @@ namespace FrostyModManager.Windows
                 return;
             }
 
+            // [DAI fix] Dragon Age Day greeting, December 4 only
+            if (DragonAgeDayWindow.ShouldShow())
+            {
+                await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                new DragonAgeDayWindow { Owner = this }.ShowDialog();
+            }
+
             if (Config.Get<bool>("UseDefaultProfile2", false))
             {
                 string defaultConfigurationName = Config.Get<string>("DefaultProfile2", null);
