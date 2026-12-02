@@ -567,6 +567,13 @@ namespace Frosty.ModSupport
         private static bool DaiShadowRepairOn => Config.Get<bool>(Frosty.Core.Windows.DaiPatchVersionOptionsData.ShadowRepairKey, true, ConfigScope.Game);
 
         // an option that changes what is written is part of the marker, so switching it rebuilds ModData once
+        // [DAI fix] the marker also notes when mods.json was written, so ModData another Frosty version rebuilt is noticed
+        private string ModsJsonStamp(string modDataPath)
+        {
+            FileInfo modsJson = new FileInfo(Path.Combine(modDataPath, m_patchPath, "mods.json"));
+            return modsJson.Exists ? "mods.json " + modsJson.LastWriteTimeUtc.Ticks + " " + modsJson.Length : "";
+        }
+
         private static string ModDataMarker => DataVersions.ModDataVersion.ToString() + ((IsDai && !DaiShadowRepairOn) ? " shadow repair off" : "");
 
         private void AddChunkSuperBundles(ChunkAssetEntry chunkEntry, HashSet<int> bundles, List<int> superBundles)
@@ -1547,10 +1554,17 @@ namespace Frosty.ModSupport
 
             // [DAI fix] ModData from a Frosty version that applied this game's mods differently is rebuilt
             string dataVersionPath = Path.Combine(modDataPath, m_patchPath, "moddata_version.txt");
-            if (!needsModding && (!File.Exists(dataVersionPath) || File.ReadAllText(dataVersionPath).Trim() != ModDataMarker))
+            string[] marker = File.Exists(dataVersionPath) ? File.ReadAllLines(dataVersionPath) : new string[0];
+            if (!needsModding && (marker.Length == 0 || marker[0].Trim() != ModDataMarker))
             {
-                bool sameVersion = File.Exists(dataVersionPath) && File.ReadAllText(dataVersionPath).Trim().Split(' ')[0] == DataVersions.ModDataVersion.ToString();
+                bool sameVersion = marker.Length > 0 && marker[0].Trim().Split(' ')[0] == DataVersions.ModDataVersion.ToString();
                 App.Logger.Log(sameVersion ? "An option that changes ModData was changed, rebuilding" : "ModData was created by an older version of Frosty, rebuilding");
+                needsModding = true;
+            }
+            else if (!needsModding && marker.Length > 1 && !string.IsNullOrWhiteSpace(marker[1]) && marker[1].Trim() != ModsJsonStamp(modDataPath))
+            {
+                // older Frosty versions rebuild ModData without removing this marker
+                App.Logger.Log("ModData was rebuilt by another version of Frosty, rebuilding");
                 needsModding = true;
             }
 
@@ -2596,7 +2610,7 @@ namespace Frosty.ModSupport
 
                 // create the frosty mod list file
                 File.WriteAllText(Path.Combine(modDataPath, m_patchPath, "mods.json"), JsonConvert.SerializeObject(GenerateModInfoList(modPaths, rootPath), Formatting.Indented));
-                File.WriteAllText(dataVersionPath, ModDataMarker);
+                File.WriteAllText(dataVersionPath, ModDataMarker + Environment.NewLine + ModsJsonStamp(modDataPath));
                 ModDataChanging = false;
                 ModDataBuilt = true;
                 logStepTime("Writing manifest");

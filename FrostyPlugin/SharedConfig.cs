@@ -3,10 +3,13 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading;
 using System.Windows;
 using FrostySdk;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace Frosty.Core
 {
@@ -17,6 +20,9 @@ namespace Frosty.Core
         public const string ShareKey = "ShareSettings";
 
         private const string FileName = "shared_config.json";
+
+        // what the shared settings were when the tool last saved its own file
+        private const string CheckKey = "SharedSettingsCheck";
 
         private static readonly HashSet<string> s_globalKeys = new HashSet<string>()
         {
@@ -50,6 +56,9 @@ namespace Frosty.Core
 
         public static bool Enabled { get; private set; }
 
+        // the last Refresh kept settings another Frosty version changed in the tool's own file
+        public static bool TookOwnChanges { get; private set; }
+
         // the other tool saved a shared setting, or the Editor started sharing; raised on the UI thread
         public static event EventHandler Changed;
 
@@ -77,6 +86,7 @@ namespace Frosty.Core
                 return;
             }
 
+            TookOwnChanges = false;
             try
             {
                 lock (s_lock)
@@ -86,6 +96,11 @@ namespace Frosty.Core
                     {
                         data = Seed();
                         Write(data);
+                    }
+                    else if (TakeOwnChanges(data))
+                    {
+                        Write(data);
+                        TookOwnChanges = true;
                     }
                     s_data = data;
                     s_unsaved.Clear();
@@ -270,6 +285,77 @@ namespace Frosty.Core
                 }
             }
             return data;
+        }
+
+        internal static void StampOwn(Config config)
+        {
+            if (config != null)
+                config.GlobalOptions[CheckKey] = JObject.FromObject(Fingerprints(config));
+        }
+
+        // an older Frosty only changes the tool's own file, so what differs from the last save there is kept instead of put back
+        private static bool TakeOwnChanges(Data data)
+        {
+            Config own = Config.Current;
+            if (!own.GlobalOptions.TryGetValue(CheckKey, out object stored) || !(stored is JObject check))
+                return false;
+
+            Dictionary<string, string> saved = check.ToObject<Dictionary<string, string>>();
+            bool took = false;
+            foreach (string key in s_globalKeys)
+                took |= TakeOwn(data.Global, own.GlobalOptions, key, key, saved);
+
+            foreach (KeyValuePair<string, Config.GameOptions> game in own.Games)
+            {
+                Dictionary<string, object> values = GetValues(data, game.Key, false) ?? new Dictionary<string, object>();
+                bool tookGame = false;
+                foreach (string key in s_gameKeys)
+                    tookGame |= TakeOwn(values, game.Value.Options, key, game.Key + "/" + key, saved);
+
+                if (tookGame && !data.Games.ContainsKey(game.Key))
+                    data.Games.Add(game.Key, values);
+                took |= tookGame;
+            }
+            return took;
+        }
+
+        private static bool TakeOwn(Dictionary<string, object> shared, Dictionary<string, object> own, string key, string checkKey, Dictionary<string, string> saved)
+        {
+            if (!own.TryGetValue(key, out object value) || value == null)
+                return false;
+            if (saved.TryGetValue(checkKey, out string print) && print == Fingerprint(value))
+                return false;
+            if (shared.TryGetValue(key, out object current) && Same(current, value))
+                return false;
+
+            shared[key] = value;
+            return true;
+        }
+
+        private static Dictionary<string, string> Fingerprints(Config config)
+        {
+            Dictionary<string, string> prints = new Dictionary<string, string>();
+            foreach (string key in s_globalKeys)
+            {
+                if (config.GlobalOptions.TryGetValue(key, out object value) && value != null)
+                    prints[key] = Fingerprint(value);
+            }
+
+            foreach (KeyValuePair<string, Config.GameOptions> game in config.Games)
+            {
+                foreach (string key in s_gameKeys)
+                {
+                    if (game.Value.Options.TryGetValue(key, out object value) && value != null)
+                        prints[game.Key + "/" + key] = Fingerprint(value);
+                }
+            }
+            return prints;
+        }
+
+        private static string Fingerprint(object value)
+        {
+            using (SHA1 sha = SHA1.Create())
+                return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(value))), 0, 6).Replace("-", "");
         }
 
         // the tool's own file keeps a copy, so turning sharing off (or an older version) carries on from the same values
