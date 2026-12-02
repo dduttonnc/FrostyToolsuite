@@ -1,9 +1,10 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Frosty.ModSupport
 {
-    // [DAI fix] the Editor's mesh import puts the whole outfit into one shadow section; with too many bones in it the game stretches the shadow
+    // [DAI fix] the Editor's mesh import can put a whole outfit into one section; with too many bones in it the game stretches the shadow or shoots parts out into spikes
     internal static class DaiShadowRepair
     {
         // most bones seen working in one section in game
@@ -11,7 +12,7 @@ namespace Frosty.ModSupport
 
         private const int LodHeaderSize = 0x70;
         private const int SectionSize = 0xC0;
-        private const int ShadowCategory = 3;
+        private const int CategoryCount = 4;
 
         public class Result
         {
@@ -19,8 +20,11 @@ namespace Frosty.ModSupport
             public byte[] Meta;
             public Dictionary<Guid, byte[]> Chunks = new Dictionary<Guid, byte[]>();
             public int Sections;
+            public int Folded;
             public int BonesBefore;
             public int BonesAfter;
+            public int ShadowBonesBefore;
+            public int ShadowBonesAfter;
         }
 
         private class Section
@@ -28,8 +32,14 @@ namespace Frosty.ModSupport
             public long Offset;
             public uint Primitives, StartIndex, VertexOffset, VertexCount;
             public int Stride, PrimitiveType, BonesPerVertex, BoneCount;
-            public long BoneListOffset;
+            public long BoneListOffset, NameOffset;
+            public int MaterialId, Categories;
             public bool Unnamed;
+        }
+
+        private class Layout
+        {
+            public int Indices = -1, Weights = -1, Indices2 = -1, Weights2 = -1;
         }
 
         private class Patch
@@ -47,7 +57,7 @@ namespace Frosty.ModSupport
         }
 
         // null when the mesh needs no repair or can't be repaired safely; getChunk gives a chunk's whole uncompressed data or null
-        // unrepairedBones: most bones in a shadow section that is over the limit and was left as it is
+        // unrepairedBones: most bones in a section that is over the limit and was left as it is
         public static Result Repair(byte[] res, byte[] meta, Func<Guid, byte[]> getChunk, out int unrepairedBones)
         {
             unrepairedBones = 0;
@@ -75,25 +85,34 @@ namespace Frosty.ModSupport
 
                 uint sectionCount = BitConverter.ToUInt32(res, (int)lod + 8);
                 long sectionsOffset = BitConverter.ToInt64(res, (int)lod + 12);
-                int shadowCount = BitConverter.ToInt32(res, (int)lod + 20 + ShadowCategory * 12);
-                long shadowOffset = BitConverter.ToInt64(res, (int)lod + 24 + ShadowCategory * 12);
                 if (sectionCount == 0 || sectionCount > 255 || sectionsOffset <= 0 || sectionsOffset + sectionCount * SectionSize > dataEnd)
                     return null;
-                if (shadowCount <= 0 || shadowOffset <= 0 || shadowOffset + shadowCount > dataEnd)
-                    continue;
 
-                List<Section> shadows = new List<Section>();
-                for (int i = 0; i < shadowCount; i++)
+                List<Section> sections = new List<Section>();
+                for (int i = 0; i < sectionCount; i++)
                 {
-                    int index = res[shadowOffset + i];
-                    if (index >= sectionCount)
-                        return null;
-
-                    Section section = ReadSection(res, sectionsOffset + index * SectionSize, dataEnd);
+                    Section section = ReadSection(res, sectionsOffset + i * SectionSize, dataEnd);
                     if (section == null)
                         return null;
-                    if (section.Unnamed)
-                        shadows.Add(section);
+                    sections.Add(section);
+                }
+
+                // the categories each section is drawn in; a split part must be drawn in the same ones
+                for (int category = 0; category < CategoryCount; category++)
+                {
+                    int count = BitConverter.ToInt32(res, (int)lod + 20 + category * 12);
+                    long offset = BitConverter.ToInt64(res, (int)lod + 24 + category * 12);
+                    if (count <= 0)
+                        continue;
+                    if (offset <= 0 || offset + count > dataEnd)
+                        return null;
+                    for (int i = 0; i < count; i++)
+                    {
+                        int index = res[offset + i];
+                        if (index >= sectionCount)
+                            return null;
+                        sections[index].Categories |= 1 << category;
+                    }
                 }
 
                 int indexFormat = BitConverter.ToInt32(res, (int)lod + 72);
@@ -106,15 +125,23 @@ namespace Frosty.ModSupport
                 byte[] chunk = null;
                 bool changed = false;
 
-                foreach (Section section in shadows)
+                foreach (Section section in sections.ToList())
                 {
-                    if (section.Primitives == 0 || section.VertexCount == 0 || section.BoneCount <= MaxBones)
+                    if (section.Primitives == 0 || section.VertexCount == 0 || section.BoneCount <= MaxBones || section.Categories == 0)
                         continue;
 
-                    List<Section> spare = shadows.FindAll(s => s != section && s.Primitives == 0 && s.VertexCount == 0
-                        && s.Stride == section.Stride && s.PrimitiveType == section.PrimitiveType && s.BonesPerVertex == section.BonesPerVertex
-                        && SameBytes(res, s.Offset + 48, section.Offset + 48, 76));
-                    if (spare.Count == 0 || chunkId == Guid.Empty || (indexFormat != 0 && indexFormat != 1))
+                    bool shadow = section.Unnamed;
+                    if (shadow)
+                        result.ShadowBonesBefore = Math.Max(result.ShadowBonesBefore, section.BoneCount);
+                    else
+                        result.BonesBefore = Math.Max(result.BonesBefore, section.BoneCount);
+
+                    // vertices another section also draws can't be changed for this one alone
+                    long start = section.VertexOffset, end = start + (long)section.VertexCount * section.Stride;
+                    bool shared = sections.Exists(s => s != section && s.VertexCount != 0 && s.Primitives != 0 && s.Primitives != uint.MaxValue
+                        && s.VertexOffset < end && s.VertexOffset + (long)s.VertexCount * s.Stride > start);
+
+                    if (shared || chunkId == Guid.Empty || (indexFormat != 0 && indexFormat != 1) || !ReadLayout(res, section, out Layout layout))
                     {
                         unrepairedBones = Math.Max(unrepairedBones, section.BoneCount);
                         continue;
@@ -138,51 +165,103 @@ namespace Frosty.ModSupport
                         chunk = (byte[])original.Clone();
                     }
 
-                    List<Bin> bins = Split(res, section, chunk, vertexBufferSize, indexBufferSize, indexFormat == 0 ? 2 : 4, spare.Count + 1);
-                    if (bins == null)
-                    {
-                        unrepairedBones = Math.Max(unrepairedBones, section.BoneCount);
-                        continue;
-                    }
+                    // the game's own spare: an empty section with the same name, material and vertex layout, drawn in the same places
+                    List<Section> spare = sections.FindAll(s => s != section && s.Primitives == 0 && s.VertexCount == 0
+                        && s.Unnamed == section.Unnamed && s.Categories == section.Categories && s.MaterialId == section.MaterialId
+                        && s.Stride == section.Stride && s.PrimitiveType == section.PrimitiveType && s.BonesPerVertex == section.BonesPerVertex
+                        && SameBytes(res, s.Offset + 48, section.Offset + 48, 76) && SameName(res, s, section));
 
-                    // the biggest part stays in the section it was in
-                    Bin biggest = bins[0];
-                    foreach (Bin bin in bins)
+                    List<Bin> bins = spare.Count == 0 ? null : Split(res, section, layout, chunk, vertexBufferSize, indexBufferSize, indexFormat == 0 ? 2 : 4, spare.Count + 1);
+                    List<Patch> parts = new List<Patch>();
+                    Patch[] pair = null;
+                    if (bins != null)
                     {
-                        if (bin.EndTriangle - bin.FirstTriangle > biggest.EndTriangle - biggest.FirstTriangle)
-                            biggest = bin;
-                    }
-                    bins.Remove(biggest);
-                    bins.Insert(0, biggest);
-
-                    result.BonesBefore = Math.Max(result.BonesBefore, section.BoneCount);
-                    for (int i = 0; i < bins.Count; i++)
-                    {
-                        Section target = (i == 0) ? section : spare[i - 1];
-                        Bin bin = bins[i];
-                        List<ushort> bones = new List<ushort>();
-                        for (int b = 0; b < section.BoneCount; b++)
+                        // the biggest part stays in the section it was in
+                        Bin biggest = bins[0];
+                        foreach (Bin bin in bins)
                         {
-                            if (Has(bin.Bones, b))
-                                bones.Add(BitConverter.ToUInt16(res, (int)section.BoneListOffset + b * 2));
+                            if (bin.EndTriangle - bin.FirstTriangle > biggest.EndTriangle - biggest.FirstTriangle)
+                                biggest = bin;
+                        }
+                        bins.Remove(biggest);
+                        bins.Insert(0, biggest);
+
+                        for (int i = 0; i < bins.Count; i++)
+                        {
+                            Section target = (i == 0) ? section : spare[i - 1];
+                            Bin bin = bins[i];
+                            List<ushort> bones = new List<ushort>();
+                            for (int b = 0; b < section.BoneCount; b++)
+                            {
+                                if (Has(bin.Bones, b))
+                                    bones.Add(BitConverter.ToUInt16(res, (int)section.BoneListOffset + b * 2));
+                            }
+
+                            parts.Add(new Patch
+                            {
+                                SectionOffset = target.Offset,
+                                Primitives = (uint)(bin.EndTriangle - bin.FirstTriangle),
+                                StartIndex = section.StartIndex + (uint)bin.FirstTriangle * 3,
+                                VertexOffset = section.VertexOffset + bin.FirstVertex * (uint)section.Stride,
+                                VertexCount = bin.EndVertex - bin.FirstVertex,
+                                Bones = bones.ToArray()
+                            });
+
+                            // a slot used here can't be offered to the next section
+                            target.Primitives = uint.MaxValue;
+                        }
+                        result.Sections++;
+                    }
+                    else if (spare.Count != 0 && (pair = SplitSameVertices(res, section, spare[0], layout, chunk, vertexBufferSize, indexBufferSize, indexFormat == 0 ? 2 : 4)) != null)
+                    {
+                        parts.AddRange(pair);
+                        spare[0].Primitives = uint.MaxValue;
+                        section.Primitives = uint.MaxValue;
+                        result.Sections++;
+                    }
+                    else
+                    {
+                        ushort[] bones = new ushort[section.BoneCount];
+                        for (int b = 0; b < bones.Length; b++)
+                            bones[b] = BitConverter.ToUInt16(res, (int)section.BoneListOffset + b * 2);
+
+                        parts.Add(new Patch
+                        {
+                            SectionOffset = section.Offset,
+                            Primitives = section.Primitives,
+                            StartIndex = section.StartIndex,
+                            VertexOffset = section.VertexOffset,
+                            VertexCount = section.VertexCount,
+                            Bones = bones
+                        });
+                    }
+
+                    // no spare section, or a part still over the limit: the least used bones go to bones the vertices already have
+                    bool repaired = bins != null || pair != null;
+                    foreach (Patch part in parts)
+                    {
+                        if (part.Bones.Length > MaxBones)
+                        {
+                            ushort[] kept = Fold(chunk, part, section.Stride, layout);
+                            if (kept == null)
+                                unrepairedBones = Math.Max(unrepairedBones, part.Bones.Length);
+                            else
+                            {
+                                part.Bones = kept;
+                                result.Folded++;
+                                repaired = true;
+                            }
                         }
 
-                        patches.Add(new Patch
-                        {
-                            SectionOffset = target.Offset,
-                            Primitives = (uint)(bin.EndTriangle - bin.FirstTriangle),
-                            StartIndex = section.StartIndex + (uint)bin.FirstTriangle * 3,
-                            VertexOffset = section.VertexOffset + bin.FirstVertex * (uint)section.Stride,
-                            VertexCount = bin.EndVertex - bin.FirstVertex,
-                            Bones = bones.ToArray()
-                        });
-                        result.BonesAfter = Math.Max(result.BonesAfter, bones.Count);
-
-                        // a slot used here can't be offered to the next section
-                        target.Primitives = uint.MaxValue;
+                        if (shadow)
+                            result.ShadowBonesAfter = Math.Max(result.ShadowBonesAfter, part.Bones.Length);
+                        else
+                            result.BonesAfter = Math.Max(result.BonesAfter, part.Bones.Length);
                     }
 
-                    result.Sections++;
+                    if (!repaired)
+                        continue;
+                    patches.AddRange(parts);
                     changed = true;
                 }
 
@@ -210,10 +289,12 @@ namespace Frosty.ModSupport
                 PrimitiveType = res[offset + 37],
                 BonesPerVertex = res[offset + 38],
                 BoneCount = res[offset + 39],
-                BoneListOffset = BitConverter.ToInt64(res, (int)offset + 40)
+                BoneListOffset = BitConverter.ToInt64(res, (int)offset + 40),
+                NameOffset = BitConverter.ToInt64(res, (int)offset + 8),
+                MaterialId = BitConverter.ToInt32(res, (int)offset + 16)
             };
 
-            long nameOffset = BitConverter.ToInt64(res, (int)offset + 8);
+            long nameOffset = section.NameOffset;
             if (nameOffset < 0 || nameOffset >= dataEnd)
                 return null;
             if (section.BoneCount > 0 && (section.BoneListOffset <= 0 || section.BoneListOffset + section.BoneCount * 2 > dataEnd))
@@ -223,10 +304,10 @@ namespace Frosty.ModSupport
             return section;
         }
 
-        // Cuts the section where its triangles stop sharing vertices, then groups the pieces so that the largest bone list is as small as it can be.
-        private static List<Bin> Split(byte[] res, Section section, byte[] chunk, uint vertexBufferSize, uint indexBufferSize, int indexSize, int maxBins)
+        // bone indices are four bytes, weights four normalized bytes, all in the first stream
+        private static bool ReadLayout(byte[] res, Section section, out Layout layout)
         {
-            int indices = -1, weights = -1, indices2 = -1, weights2 = -1;
+            layout = new Layout();
             for (int i = 0; i < 16; i++)
             {
                 long element = section.Offset + 48 + i * 4;
@@ -234,20 +315,38 @@ namespace Frosty.ModSupport
                 if (usage < 2 || usage > 5)
                     continue;
                 if (stream != 0 || offset + 4 > section.Stride)
-                    return null;
+                    return false;
 
-                // bone indices are four bytes, weights four normalized bytes
                 bool isIndex = usage == 2 || usage == 3;
                 if (isIndex ? (format != 0x0A && format != 0x0C) : (format != 0x0B && format != 0x0D))
-                    return null;
+                    return false;
 
-                if (usage == 2) indices = offset;
-                else if (usage == 3) indices2 = offset;
-                else if (usage == 4) weights = offset;
-                else weights2 = offset;
+                if (usage == 2) layout.Indices = offset;
+                else if (usage == 3) layout.Indices2 = offset;
+                else if (usage == 4) layout.Weights = offset;
+                else layout.Weights2 = offset;
             }
-            if (indices < 0 || weights < 0 || (indices2 < 0) != (weights2 < 0) || section.PrimitiveType != 3)
-                return null;
+            return layout.Indices >= 0 && layout.Weights >= 0 && (layout.Indices2 < 0) == (layout.Weights2 < 0) && section.PrimitiveType == 3;
+        }
+
+        private static bool SameName(byte[] res, Section a, Section b)
+        {
+            if (a.Unnamed || b.Unnamed)
+                return a.Unnamed == b.Unnamed;
+            for (long i = 0; a.NameOffset + i < res.Length && b.NameOffset + i < res.Length; i++)
+            {
+                if (res[a.NameOffset + i] != res[b.NameOffset + i])
+                    return false;
+                if (res[a.NameOffset + i] == 0)
+                    return true;
+            }
+            return false;
+        }
+
+        // Cuts the section where its triangles stop sharing vertices, then groups the pieces so that the largest bone list is as small as it can be.
+        private static List<Bin> Split(byte[] res, Section section, Layout layout, byte[] chunk, uint vertexBufferSize, uint indexBufferSize, int indexSize, int maxBins)
+        {
+            int indices = layout.Indices, weights = layout.Weights, indices2 = layout.Indices2, weights2 = layout.Weights2;
 
             long vertexStart = section.VertexOffset;
             long indexStart = (long)vertexBufferSize + (long)section.StartIndex * indexSize;
@@ -356,6 +455,285 @@ namespace Frosty.ModSupport
             }
 
             return bins;
+        }
+
+        // No clean cut: the triangles that touch the dropped bones go to the spare section, which draws from the same vertices.
+        // Bones both parts use get the same slot in both bone lists, so the shared vertices are right in either.
+        private static Patch[] SplitSameVertices(byte[] res, Section section, Section spare, Layout layout, byte[] chunk, uint vertexBufferSize, uint indexBufferSize, int indexSize)
+        {
+            int count = section.BoneCount;
+            long vertexStart = section.VertexOffset;
+            long indexStart = (long)vertexBufferSize + (long)section.StartIndex * indexSize;
+            long triangles = section.Primitives;
+            if (vertexStart + (long)section.VertexCount * section.Stride > vertexBufferSize
+                || indexStart + triangles * 3 * indexSize > (long)vertexBufferSize + indexBufferSize
+                || triangles > int.MaxValue / 3)
+                return null;
+
+            int[] slots = layout.Indices2 >= 0 ? new[] { layout.Indices, layout.Indices + 1, layout.Indices + 2, layout.Indices + 3, layout.Indices2, layout.Indices2 + 1, layout.Indices2 + 2, layout.Indices2 + 3 }
+                : new[] { layout.Indices, layout.Indices + 1, layout.Indices + 2, layout.Indices + 3 };
+            int[] weightOf = layout.Indices2 >= 0 ? new[] { layout.Weights, layout.Weights + 1, layout.Weights + 2, layout.Weights + 3, layout.Weights2, layout.Weights2 + 1, layout.Weights2 + 2, layout.Weights2 + 3 }
+                : new[] { layout.Weights, layout.Weights + 1, layout.Weights + 2, layout.Weights + 3 };
+
+            ulong[][] vertexBones = new ulong[section.VertexCount][];
+            for (uint v = 0; v < section.VertexCount; v++)
+            {
+                long vertex = vertexStart + (long)v * section.Stride;
+                vertexBones[v] = new ulong[4];
+                for (int k = 0; k < slots.Length; k++)
+                {
+                    if (chunk[vertex + weightOf[k]] != 0 && !Mark(vertexBones[v], chunk[vertex + slots[k]], count))
+                        return null;
+                }
+            }
+
+            uint[] index = new uint[triangles * 3];
+            ulong[][] triangleBones = new ulong[triangles][];
+            ulong[][] near = new ulong[count][];
+            int[] touching = new int[count];
+            for (int b = 0; b < count; b++)
+                near[b] = new ulong[4];
+            for (int t = 0; t < triangles; t++)
+            {
+                ulong[] bones = new ulong[4];
+                for (int k = 0; k < 3; k++)
+                {
+                    uint i = ReadIndex(chunk, indexStart + (t * 3 + k) * indexSize, indexSize);
+                    if (i >= section.VertexCount)
+                        return null;
+                    index[t * 3 + k] = i;
+                    for (int w = 0; w < 4; w++)
+                        bones[w] |= vertexBones[i][w];
+                }
+                triangleBones[t] = bones;
+                for (int b = 0; b < count; b++)
+                {
+                    if (Has(bones, b))
+                    {
+                        touching[b]++;
+                        for (int w = 0; w < 4; w++)
+                            near[b][w] |= bones[w];
+                    }
+                }
+            }
+
+            // drop bones from the main part one at a time, each time the one that adds the fewest bones to the other part
+            ulong[] dropped = new ulong[4], other = new ulong[4];
+            for (int n = 0; n < count - MaxBones; n++)
+            {
+                int best = -1, bestCount = int.MaxValue;
+                for (int b = 0; b < count; b++)
+                {
+                    if (Has(dropped, b) || touching[b] == 0)
+                        continue;
+                    ulong[] joined = new ulong[4];
+                    for (int w = 0; w < 4; w++)
+                        joined[w] = other[w] | near[b][w];
+                    int c = Count(joined);
+                    if (c < bestCount || (c == bestCount && touching[b] < touching[best]))
+                    {
+                        best = b;
+                        bestCount = c;
+                    }
+                }
+                if (best < 0 || bestCount > MaxBones)
+                    return null;
+                Mark(dropped, best, count);
+                for (int w = 0; w < 4; w++)
+                    other[w] |= near[best][w];
+            }
+
+            ulong[] mainBones = new ulong[4], spareBones = new ulong[4];
+            bool[] toSpare = new bool[triangles];
+            int spareTriangles = 0;
+            for (int t = 0; t < triangles; t++)
+            {
+                bool hit = false;
+                for (int w = 0; w < 4; w++)
+                    hit |= (triangleBones[t][w] & dropped[w]) != 0;
+                toSpare[t] = hit;
+                ulong[] target = hit ? spareBones : mainBones;
+                for (int w = 0; w < 4; w++)
+                    target[w] |= triangleBones[t][w];
+                if (hit)
+                    spareTriangles++;
+            }
+            if (spareTriangles == 0 || spareTriangles == triangles || Count(mainBones) > MaxBones || Count(spareBones) > MaxBones)
+                return null;
+
+            // shared bones first, then each part's own bones from the same slot on
+            byte[] map = new byte[256];
+            List<ushort> mainList = new List<ushort>(), spareList = new List<ushort>();
+            for (int b = 0; b < count; b++)
+            {
+                if (Has(mainBones, b) && Has(spareBones, b))
+                {
+                    map[b] = (byte)mainList.Count;
+                    mainList.Add(BitConverter.ToUInt16(res, (int)section.BoneListOffset + b * 2));
+                    spareList.Add(mainList[mainList.Count - 1]);
+                }
+            }
+            for (int b = 0; b < count; b++)
+            {
+                ushort bone = BitConverter.ToUInt16(res, (int)section.BoneListOffset + b * 2);
+                if (Has(mainBones, b) && !Has(spareBones, b))
+                {
+                    map[b] = (byte)mainList.Count;
+                    mainList.Add(bone);
+                }
+                else if (Has(spareBones, b) && !Has(mainBones, b))
+                {
+                    map[b] = (byte)spareList.Count;
+                    spareList.Add(bone);
+                }
+            }
+
+            for (uint v = 0; v < section.VertexCount; v++)
+            {
+                long vertex = vertexStart + (long)v * section.Stride;
+                for (int k = 0; k < slots.Length; k++)
+                    chunk[vertex + slots[k]] = chunk[vertex + weightOf[k]] == 0 ? (byte)0 : map[chunk[vertex + slots[k]]];
+            }
+
+            long position = indexStart;
+            foreach (bool spareFirst in new[] { false, true })
+            {
+                for (int t = 0; t < triangles; t++)
+                {
+                    if (toSpare[t] != spareFirst)
+                        continue;
+                    for (int k = 0; k < 3; k++, position += indexSize)
+                        WriteIndex(chunk, position, indexSize, index[t * 3 + k]);
+                }
+            }
+
+            uint mainTriangles = (uint)(triangles - spareTriangles);
+            return new[]
+            {
+                new Patch { SectionOffset = section.Offset, Primitives = mainTriangles, StartIndex = section.StartIndex, VertexOffset = section.VertexOffset, VertexCount = section.VertexCount, Bones = mainList.ToArray() },
+                new Patch { SectionOffset = spare.Offset, Primitives = (uint)spareTriangles, StartIndex = section.StartIndex + mainTriangles * 3, VertexOffset = section.VertexOffset, VertexCount = section.VertexCount, Bones = spareList.ToArray() }
+            };
+        }
+
+        // null when a vertex points past the bone list. Keeps the most used bones; the weight of each dropped bone goes to the heaviest kept bone of the same vertex, or else to the kept bone it is most often paired with.
+        private static ushort[] Fold(byte[] chunk, Patch part, int stride, Layout layout)
+        {
+            int count = part.Bones.Length;
+            int[] slots = layout.Indices2 >= 0 ? new[] { layout.Indices, layout.Indices + 1, layout.Indices + 2, layout.Indices + 3, layout.Indices2, layout.Indices2 + 1, layout.Indices2 + 2, layout.Indices2 + 3 }
+                : new[] { layout.Indices, layout.Indices + 1, layout.Indices + 2, layout.Indices + 3 };
+            int[] weightOf = layout.Indices2 >= 0 ? new[] { layout.Weights, layout.Weights + 1, layout.Weights + 2, layout.Weights + 3, layout.Weights2, layout.Weights2 + 1, layout.Weights2 + 2, layout.Weights2 + 3 }
+                : new[] { layout.Weights, layout.Weights + 1, layout.Weights + 2, layout.Weights + 3 };
+
+            long[] total = new long[count];
+            for (uint v = 0; v < part.VertexCount; v++)
+            {
+                long vertex = part.VertexOffset + (long)v * stride;
+                for (int k = 0; k < slots.Length; k++)
+                {
+                    if (chunk[vertex + weightOf[k]] == 0)
+                        continue;
+                    if (chunk[vertex + slots[k]] >= count)
+                        return null;
+                    total[chunk[vertex + slots[k]]] += chunk[vertex + weightOf[k]];
+                }
+            }
+
+            List<int> order = Enumerable.Range(0, count).OrderBy(b => total[b]).ThenByDescending(b => b).ToList();
+            bool[] dropped = new bool[count];
+            foreach (int bone in order.Take(count - MaxBones))
+                dropped[bone] = true;
+
+            long[,] paired = new long[count, count];
+            for (uint v = 0; v < part.VertexCount; v++)
+            {
+                long vertex = part.VertexOffset + (long)v * stride;
+                for (int a = 0; a < slots.Length; a++)
+                {
+                    int from = chunk[vertex + slots[a]];
+                    if (chunk[vertex + weightOf[a]] == 0 || !dropped[from])
+                        continue;
+                    for (int b = 0; b < slots.Length; b++)
+                    {
+                        int to = chunk[vertex + slots[b]];
+                        if (chunk[vertex + weightOf[b]] != 0 && !dropped[to])
+                            paired[from, to] += chunk[vertex + weightOf[b]];
+                    }
+                }
+            }
+
+            int mostUsed = order[count - 1];
+            int[] fallback = new int[count];
+            for (int from = 0; from < count; from++)
+            {
+                fallback[from] = dropped[from] ? mostUsed : from;
+                long best = 0;
+                for (int to = 0; to < count; to++)
+                {
+                    if (dropped[from] && paired[from, to] > best)
+                    {
+                        best = paired[from, to];
+                        fallback[from] = to;
+                    }
+                }
+            }
+
+            byte[] map = new byte[256];
+            List<ushort> bones = new List<ushort>();
+            for (int b = 0; b < count; b++)
+            {
+                if (!dropped[b])
+                {
+                    map[b] = (byte)bones.Count;
+                    bones.Add(part.Bones[b]);
+                }
+            }
+            for (int b = 0; b < count; b++)
+            {
+                if (dropped[b])
+                    map[b] = map[fallback[b]];
+            }
+
+            for (uint v = 0; v < part.VertexCount; v++)
+            {
+                long vertex = part.VertexOffset + (long)v * stride;
+                int heaviestKept = -1, heaviestDropped = -1, moved = 0;
+                for (int k = 0; k < slots.Length; k++)
+                {
+                    int weight = chunk[vertex + weightOf[k]];
+                    if (weight == 0)
+                        continue;
+                    if (dropped[chunk[vertex + slots[k]]])
+                    {
+                        moved += weight;
+                        if (heaviestDropped < 0 || weight > chunk[vertex + weightOf[heaviestDropped]])
+                            heaviestDropped = k;
+                    }
+                    else if (heaviestKept < 0 || weight > chunk[vertex + weightOf[heaviestKept]])
+                        heaviestKept = k;
+                }
+
+                if (moved != 0)
+                {
+                    int target = heaviestKept;
+                    if (target < 0)
+                    {
+                        target = heaviestDropped;
+                        chunk[vertex + slots[target]] = (byte)fallback[chunk[vertex + slots[target]]];
+                        chunk[vertex + weightOf[target]] = 0;
+                    }
+                    for (int k = 0; k < slots.Length; k++)
+                    {
+                        if (k != target && chunk[vertex + weightOf[k]] != 0 && dropped[chunk[vertex + slots[k]]])
+                            chunk[vertex + weightOf[k]] = 0;
+                    }
+                    chunk[vertex + weightOf[target]] = (byte)(chunk[vertex + weightOf[target]] + moved);
+                }
+
+                for (int k = 0; k < slots.Length; k++)
+                    chunk[vertex + slots[k]] = map[chunk[vertex + slots[k]]];
+            }
+
+            return bones.ToArray();
         }
 
         private static List<Bin> Group(List<Bin> pieces, int limit)
