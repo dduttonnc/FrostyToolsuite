@@ -8,7 +8,7 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 ## 1.7.8
 
-- Dragon Age Day: from December 1 to 4 Frosty wears a Dragon Age theme and opens with a countdown window. Turn either off in Options > Dragon Age Day
+- Dragon Age Day: from December 1 to 4 Frosty wears a Dragon Age theme and opens with a countdown window. Turn either off in Options > Dragon Age Day, or tick 'Disable Dragon Age Day Theme' on the countdown window
 - Four new Dragon Age themes to use any time (Options > Theme)
 - DAI: outfit mods with stretched shadows, or parts that shoot out into long spikes, are fixed while mods are applied. Turn off 'Fix Stretched Mod Outfits' (Options > Dragon Age Inquisition) to go back
 - DAI: ModData is rebuilt once on the next launch, nothing to delete
@@ -16,6 +16,10 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 - DAV: fixes the game closing right after launch with mods on some Windows 10 PCs. Turn off 'Veilguard Early Mod Loader' (Options > Launch) to go back. Not tested on Windows 10 yet
 - Applied Mods: categories (separators) fold and unfold and are remembered. Folding never changes the load order
 - Available Mods: make your own categories with the new 'Manual Mod Categories' option (Options > Main Window, or right-click the list)
+- Manual categories can have subcategories, up to 5 levels deep, and their mods move right with them
+- Applied Mods: long mod names no longer run under 'High Priority'
+- Expand All and Collapse All buttons in both mod lists and in Options
+- Available Mods: categories show how many mods they hold
 - Available Mods: Skyhold and skyhold are one group now, and column widths and folded groups are remembered
 - New 'Floating Panes' option splits the Mod Manager into three windows (Options > Main Window, or the Tools menu)
 - Options: Interface is now four groups (Theme, Dragon Age Day, Main Window, Startup and Loading). Folded groups are remembered and the Filter box finds settings by the names you see

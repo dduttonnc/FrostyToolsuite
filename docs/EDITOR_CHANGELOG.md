@@ -16,6 +16,7 @@ Code changes are marked with a `[DAI fix]` comment (`[MEA fix]`, `[DS fix]`, `[S
 
 Tag `2026.12.02.1`.
 
+- Options: `FrostyPropertyGrid.FoldButtons` shows Expand All and Collapse All buttons beside the filter (`PART_ExpandAllButton`, `PART_CollapseAllButton`, `SetAllCategoriesExpanded`). Only the Options window sets it, other property grids are unchanged.
 - New `SharedConfig`: the settings both programs use are read and written through `shared_config.json` in `%LocalAppData%\Frosty`. The first run starts it from `manager_config.json`, each program keeps a copy in its own file, and a file watcher picks up the other program's saves while running (`FrostyPlugin/SharedConfig.cs` (new), `FrostyPlugin/Config.cs`, `FrostyPlugin/FrostyCore.csproj`)
 - The shared options moved from `ModManagerOptionsData` to `BaseOptionsData`. `EditorOptionsData` has a `categoryLayout` and the new 'Share Settings With Mod Manager' (`ShareSettings`, Editor only, default on). The Options window shows the game pages in the Editor and reloads when the other program saves (`FrostyPlugin/Windows/OptionsWindow.xaml.cs`)
 - Editor startup applies CPU Threads, CPU Priority, log cleanup, Diagnostic Logging and the theme. Its launch passes `CommandLineArgs` and starts the diagnostics game watcher (`FrostyEditor/App.xaml.cs`, `FrostyEditor/Windows/MainWindow.xaml.cs`, `FrostyEditor/Windows/SplashWindow.xaml.cs`, `FrostyPlugin/DiagnosticReport.cs`)
