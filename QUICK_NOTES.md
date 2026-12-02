@@ -1,10 +1,27 @@
 # Frosty Mod Manager quick notes
 
-The short version of what changed. Full notes: [PATCH_NOTES.md](PATCH_NOTES.md).
+The short version of what changed. Full notes: [PATCH_NOTES.md](PATCH_NOTES.md). Frosty Editor changes: [EDITOR_QUICK_NOTES.md](https://github.com/dduttonnc/FrostyToolsuite/blob/main/EDITOR_QUICK_NOTES.md).
 
 DAI = Dragon Age: Inquisition, DAV = Dragon Age: The Veilguard, MEA = Mass Effect: Andromeda, SWBF2 = Star Wars Battlefront II.
 
 Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
+
+## 1.7.8
+
+- Dragon Age Day: from December 1 to 4 Frosty wears a Dragon Age theme and opens with a countdown window. Turn either off in Options > Dragon Age Day
+- Four new Dragon Age themes to use any time (Options > Theme)
+- DAI: long, stretched shadows from some outfit mods are fixed while mods are applied. Turn off 'Fix Stretched Mod Shadows' (Options > Dragon Age Inquisition) to go back
+- DAI: ModData is rebuilt once on the next launch, nothing to delete
+- DAV: building the cache is about 4 times faster and Frosty starts faster
+- DAV: fixes the game closing right after launch with mods on some Windows 10 PCs. Turn off 'Veilguard Early Mod Loader' (Options > Launch) to go back. Not tested on Windows 10 yet
+- Applied Mods: categories (separators) fold and unfold and are remembered. Folding never changes the load order
+- Available Mods: make your own categories with the new 'Manual Mod Categories' option (Options > Main Window, or right-click the list)
+- Available Mods: Skyhold and skyhold are one group now, and column widths and folded groups are remembered
+- New 'Floating Panes' option splits the Mod Manager into three windows (Options > Main Window, or the Tools menu)
+- Options: Interface is now four groups (Theme, Dragon Age Day, Main Window, Startup and Loading). Folded groups are remembered and the Filter box finds settings by the names you see
+- Much less ghosting when resizing a window from the left or top, and the top right corner can be grabbed. Turn off 'Smooth Window Resize' (Options > Main Window) to go back
+- Column lines in lists are easier to see and grab. Turn off 'Column Dividers' (Options > Theme) to go back
+- Frosty Editor changes now have their own notes
 
 ## 1.7.7.2
 
@@ -59,7 +76,6 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 - A pack with / or \ in its name gets a new ModData folder. Delete the old one in Tools > Manage ModData
 - Cancelling a launch no longer deletes ModData that was already finished
 - Closing the DAI save patch question with the X now cancels the launch
-- Editor: saved projects open with their edits again, including projects from Frosty 1.0.6.3
 - DAI, MEA and SWBF2: the last value in some lists is no longer zeroed when the Editor saves or a plugin merges mods
 
 ## 1.7.6

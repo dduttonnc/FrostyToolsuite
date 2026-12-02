@@ -2046,18 +2046,48 @@
                                 BorderBrush="{DynamicResource DividerBrush}"
                                 BorderThickness="0,0,0,1"
                                 IsHitTestVisible="False" />
+                        <!-- [DAI fix] wider grab area and a divider that shows in every theme; ColumnDividerOpacity is 0 when the Column Dividers option is off -->
                         <Thumb x:Name="PART_HeaderGripper"
                                HorizontalAlignment="Right"
-                               Margin="0,0,0,0">
+                               Width="9"
+                               Margin="0,0,-4,0">
                             <Thumb.Template>
                                 <ControlTemplate TargetType="{x:Type Thumb}">
-                                    <Grid Width="4"
-                                          Background="Transparent">
+                                    <Grid Background="Transparent"
+                                          SnapsToDevicePixels="True">
                                         <Border Width="1"
-                                                HorizontalAlignment="Right"
+                                                HorizontalAlignment="Center"
                                                 Background="{DynamicResource DividerBrush}"
                                                 Margin="0,5,0,5" />
+                                        <Grid Opacity="{DynamicResource ColumnDividerOpacity}">
+                                            <Border x:Name="Line"
+                                                    Width="1"
+                                                    HorizontalAlignment="Center"
+                                                    Background="{DynamicResource SecondaryFontBrush}"
+                                                    Opacity="0.7"
+                                                    Margin="0,4,0,4" />
+                                        </Grid>
                                     </Grid>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver"
+                                                 Value="True">
+                                            <Setter TargetName="Line"
+                                                    Property="Opacity"
+                                                    Value="1" />
+                                            <Setter TargetName="Line"
+                                                    Property="Margin"
+                                                    Value="0,2,0,2" />
+                                        </Trigger>
+                                        <Trigger Property="IsDragging"
+                                                 Value="True">
+                                            <Setter TargetName="Line"
+                                                    Property="Opacity"
+                                                    Value="1" />
+                                            <Setter TargetName="Line"
+                                                    Property="Margin"
+                                                    Value="0,2,0,2" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
                                 </ControlTemplate>
                             </Thumb.Template>
                         </Thumb>
@@ -3015,6 +3045,25 @@
                                             <RotateTransform Angle="32" />
                                         </Path.RenderTransform>
                                     </Path>
+                                </Grid>
+                                <!-- [DAI fix] Event art, placed by the theme file. Empty outside the Dragon Age Day themes -->
+                                <Grid x:Name="titlebarEventDeco"
+                                      ClipToBounds="True"
+                                      IsHitTestVisible="False"
+                                      Opacity="{DynamicResource EventDecoOpacity}">
+                                    <Canvas Width="520"
+                                            HorizontalAlignment="Right">
+                                        <Path Data="{DynamicResource EventDecoGeometry}"
+                                              Fill="{DynamicResource EventDecoBrush}" />
+                                        <Path Data="{DynamicResource EventDeco2Geometry}"
+                                              Fill="{DynamicResource EventDeco2Brush}" />
+                                        <Path Data="{DynamicResource EventDeco3Geometry}"
+                                              Fill="{DynamicResource EventDeco3Brush}" />
+                                        <Path Data="{DynamicResource EventDeco4Geometry}"
+                                              Fill="{DynamicResource EventDeco4Brush}" />
+                                        <Path Data="{DynamicResource EventDeco5Geometry}"
+                                              Fill="{DynamicResource EventDeco5Brush}" />
+                                    </Canvas>
                                 </Grid>
                                 <StackPanel Orientation="Horizontal"
                                             HorizontalAlignment="Left">
