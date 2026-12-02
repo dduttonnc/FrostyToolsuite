@@ -469,7 +469,9 @@ namespace Frosty.ModSupport
                         if (isBinary)
                         {
                             Dictionary<int, BaseBundleInfo> baseBundles = new Dictionary<int, BaseBundleInfo>();
-                            NativeReader baseSb = new NativeReader(new FileStream(parent.m_fs.ResolvePath("native_data/" + superBundle + ".sb"), FileMode.Open, FileAccess.Read));
+                            string baseSbPath = parent.m_fs.ResolvePath("native_data/" + superBundle + ".sb");
+                            NativeReader baseSb = new NativeReader(new FileStream(baseSbPath, FileMode.Open, FileAccess.Read));
+                            bool readPartly = ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition);
                             NativeReader patchSb = null;
 
                             DbObject baseToc = null;
@@ -552,13 +554,13 @@ namespace Frosty.ModSupport
                                         if (baseBundles.ContainsKey(bundleName))
                                         {
                                             bi = baseBundles[bundleName];
-                                            baseSbStream = baseSb.CreateViewStream(bi.Offset, bi.Size);
+                                            baseSbStream = OpenBaseBundle(baseSb, baseSbPath, bi, readPartly);
 
                                             // read in base bundle unpatched
                                             using (BinarySbReader reader = new LegacyBinarySbReader(baseSbStream, 0, parent.m_fs.CreateDeobfuscator()))
                                                 baseSbBundle = reader.ReadDbObject();
                                             baseBundleDataOffset = baseSbBundle.GetValue<long>("dataOffset");
-                                            baseSbStream = baseSb.CreateViewStream(bi.Offset, bi.Size);
+                                            baseSbStream = OpenBaseBundle(baseSb, baseSbPath, bi, readPartly);
                                         }
 
                                         Stream patchSbStream = patchSb.CreateViewStream(bundle.GetValue<long>("offset"), bundle.GetValue<long>("size"));
@@ -566,8 +568,30 @@ namespace Frosty.ModSupport
 
                                         // read in bundle and patch it
                                         Stopwatch readWatch = Stopwatch.StartNew();
-                                        using (BinarySbReader reader = new LegacyBinarySbReader(baseSbStream, patchSbStream, parent.m_fs.CreateDeobfuscator()))
-                                            sbBundle = reader.ReadDbObject();
+                                        if (readPartly)
+                                        {
+                                            // [DAI fix] only the data that gets written is unpacked, not the game's whole bundle
+                                            try
+                                            {
+                                                sbBundle = LegacyDeltaSbReader.Read(baseSbStream, patchSbStream, baseSbBundle, true);
+                                            }
+                                            catch (InvalidDataException)
+                                            {
+                                                // unpacked whole below
+                                            }
+
+                                            if (sbBundle == null)
+                                            {
+                                                baseSbStream?.Dispose();
+                                                baseSbStream = (bi != null) ? baseSb.CreateViewStream(bi.Offset, bi.Size) : null;
+                                                patchSbStream.Position = 0;
+                                            }
+                                        }
+                                        if (sbBundle == null)
+                                        {
+                                            using (BinarySbReader reader = new LegacyBinarySbReader(baseSbStream, patchSbStream, parent.m_fs.CreateDeobfuscator()))
+                                                sbBundle = reader.ReadDbObject();
+                                        }
                                         ReadSeconds += readWatch.Elapsed.TotalSeconds;
 
                                         baseSbStream?.Dispose();
@@ -768,7 +792,7 @@ namespace Frosty.ModSupport
                                         isModified = true;
                                         BaseBundleInfo bi = baseBundles[bundleName];
 
-                                        Stream baseSbStream = baseSb.CreateViewStream(bi.Offset, bi.Size);
+                                        Stream baseSbStream = OpenBaseBundle(baseSb, baseSbPath, bi, readPartly);
                                         DbObject baseSbBundle = null;
 
                                         // read in base bundle unpatched
@@ -1761,6 +1785,14 @@ namespace Frosty.ModSupport
                     Seconds = runWatch.Elapsed.TotalSeconds;
                     Phase = null;
                 }
+            }
+
+            // [DAI fix] a game bundle read from the file only where asked, instead of all of it copied into memory
+            private static Stream OpenBaseBundle(NativeReader baseSb, string baseSbPath, BaseBundleInfo bi, bool readPartly)
+            {
+                if (readPartly)
+                    return new FileWindowStream(baseSbPath, bi.Offset, bi.Size);
+                return baseSb.CreateViewStream(bi.Offset, bi.Size);
             }
 
             // [DAI fix] one reader per .sb file instead of reopening it for every bundle
