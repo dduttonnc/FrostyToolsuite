@@ -212,7 +212,7 @@
                 <Button x:Name="CancelButton" Content="Cancel" Padding="12,0" Margin="6,6,0,6" Click="CancelButton_OnClick"/>
                 <Button x:Name="ScanButton" Content="Scan" Padding="12,0" Margin="6,6,0,6" Click="ScanButton_OnClick"/>
                 <!-- [DAI fix] a backup can be restored before any game is set up -->
-                <Button x:Name="RestoreBackupButton" Content="Restore Backup" ToolTip="Bring back your settings and mods from a Frosty backup file.&#x0a;Backups are made in the Mod Manager, under Advanced." Padding="12,0" Margin="6,6,0,6" Click="RestoreBackupButton_OnClick"/>
+                <Button x:Name="RestoreBackupButton" Content="Restore Backup" ToolTip="Bring back your settings and mods from a Frosty backup file,&#x0a;or your keys from a Frosty key backup.&#x0a;Backups are made in the Mod Manager, under Advanced." Padding="12,0" Margin="6,6,0,6" Click="RestoreBackupButton_OnClick"/>
             </StackPanel>
         </Grid>
     </Grid>
