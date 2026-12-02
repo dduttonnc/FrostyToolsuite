@@ -419,6 +419,7 @@ namespace FrostyModManager
             availableModsTabContent.HeaderControl = availableModsTabControl;
 
             InitFloatingPanes();
+            LoadColumnWidths();
         }
 
         private void FrostyWindow_FrostyLoaded(object sender, EventArgs e)
@@ -512,11 +513,7 @@ namespace FrostyModManager
             // Re-run filter to update the status bar text.
             RefreshFilter();
 
-            CollectionView view = (CollectionView)CollectionViewSource.GetDefaultView(availableModsList.ItemsSource);
-            PropertyGroupDescription groupDescription = new PropertyGroupDescription("ModDetails.Category", null, StringComparison.OrdinalIgnoreCase);
-            view.GroupDescriptions.Add(groupDescription);
-            view.SortDescriptions.Add(new SortDescription("ModDetails.Category", ListSortDirection.Ascending));
-            view.SortDescriptions.Add(new SortDescription("ModDetails.Title", ListSortDirection.Ascending));
+            GroupAvailableMods();
 
             foreach (string packName in Config.EnumerateKeys(ConfigScope.Pack))
             {
@@ -1231,6 +1228,7 @@ namespace FrostyModManager
         // straight back into this game, without the Load Profile window and without changing Remember Profile Choice
         private void RestartIntoThisGame()
         {
+            SaveColumnWidths();
             Config.Save();
             Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location, $"-profile \"{ProfilesLibrary.ProfileName}\"") { WorkingDirectory = Environment.CurrentDirectory });
             restarting = true;
@@ -1297,6 +1295,7 @@ namespace FrostyModManager
         private void FrostyWindow_Closing(object sender, CancelEventArgs e)
         {
             FloatingPanesClosing();
+            SaveColumnWidths();
 
             // [DAI fix] already saved; saving again could clash with the restarted Mod Manager reading it
             if (!restarting)
@@ -3197,15 +3196,7 @@ namespace FrostyModManager
                 DaiReleaseAssetManager();
             });
 
-            ICollectionView view = CollectionViewSource.GetDefaultView(availableModsList.ItemsSource);
-
-            view.Refresh();
-            view.GroupDescriptions.Clear();
-
-            PropertyGroupDescription groupDescription = new PropertyGroupDescription("ModDetails.Category");
-            view.GroupDescriptions.Add(groupDescription);
-            view.SortDescriptions.Add(new SortDescription("ModDetails.Category", ListSortDirection.Ascending));
-            view.SortDescriptions.Add(new SortDescription("ModDetails.Title", ListSortDirection.Ascending));
+            GroupAvailableMods();
 
             if (lastInstalledMod != null)
             {

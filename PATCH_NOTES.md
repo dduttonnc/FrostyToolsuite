@@ -31,6 +31,9 @@ Improvements:
 - Options: the long Interface group is split into Theme, Dragon Age Day, Main Window and Startup and Loading. No setting was renamed or removed
 - Options: a group you fold stays folded the next time you open Options
 - Options: the Filter box also searches the names and descriptions you see, so typing CPU finds CPU Threads and CPU Priority. A group's name finds the whole group, and folded groups open while a filter is set
+- Available Mods: categories that differ only in upper and lower case (Skyhold and skyhold) are one group now, named the way most of its mods spell it
+- Available Mods: your column widths are remembered between starts. Tools > Reset Column Widths puts the default widths back
+- Available Mods: the groups you fold stay folded the next time you start Frosty, remembered per game. A search still shows every group open
 - Frosty Editor changes moved to their own notes (EDITOR_PATCH_NOTES.md on GitHub). These notes and the update window now list Mod Manager changes only
 
 v1.7.7.2 - 2026.12.01.1

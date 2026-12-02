@@ -36,7 +36,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate>
-                        <Expander Header="{Binding Name}" IsExpanded="True" Foreground="{DynamicResource FontColor}">
+                        <Expander Header="{Binding Name}" IsExpanded="True" Foreground="{DynamicResource FontColor}" Loaded="ModGroup_Loaded" Expanded="ModGroup_Toggled" Collapsed="ModGroup_Toggled">
                             <Expander.Template>
                                 <ControlTemplate TargetType="{x:Type Expander}">
                                     <DockPanel>
@@ -229,6 +229,8 @@
                     <!-- [DAI fix] the same switch as the Floating Panes option -->
                     <MenuItem x:Name="floatingPanesMenuItem" Header="Floating Panes" IsCheckable="True" Click="floatingPanesMenuItem_Click"/>
                     <MenuItem x:Name="resetPanesMenuItem" Header="Reset Pane Positions" Visibility="Collapsed" Click="resetPanesMenuItem_Click"/>
+                    <!-- [DAI fix] the Available Mods columns go back to their default widths -->
+                    <MenuItem x:Name="resetColumnsMenuItem" Header="Reset Column Widths" Click="resetColumnsMenuItem_Click"/>
                 </MenuItem>
                 <MenuItem Header="Help" Height="26">
                     <MenuItem x:Name="aboutMenuItem" Header="About Frosty Mod Manager" Click="aboutMenuItem_Click"/>
