@@ -26,9 +26,9 @@
                 </StackPanel>
                 <!-- [DAI fix] only shown on Dragon Age Inquisition's row: the patch version from Options > Dragon Age Inquisition -->
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <!-- [DAI fix] Fix Stretched Mod Shadows from Options > Dragon Age Inquisition, as Yes / No -->
-                    <StackPanel Orientation="Horizontal" Margin="10,0,0,0" Visibility="Collapsed" ToolTip="Fixes the long, stretched shadows that some outfit mods cast.&#x0a;The mod files are not changed.&#x0a;&#x0a;Same setting as Fix Stretched Mod Shadows in&#x0a;Options > Dragon Age Inquisition.&#x0a;Changing it rebuilds ModData on the next launch." Loaded="ShadowPanel_Loaded">
-                        <TextBlock Text="Fix Mod Shadows:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                    <!-- [DAI fix] Fix Stretched Mod Outfits from Options > Dragon Age Inquisition, as Yes / No -->
+                    <StackPanel Orientation="Horizontal" Margin="10,0,0,0" Visibility="Collapsed" ToolTip="Fixes outfit mods whose shadows stretch out,&#x0a;or whose coat tails and other parts shoot out into long spikes.&#x0a;The mod files are not changed.&#x0a;&#x0a;Same setting as Fix Stretched Mod Outfits in&#x0a;Options > Dragon Age Inquisition.&#x0a;Changing it rebuilds ModData on the next launch." Loaded="ShadowPanel_Loaded">
+                        <TextBlock Text="Fix Mod Outfits:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
                         <ComboBox Width="58" Height="24" Margin="6,0,0,0" Padding="4,2,4,2" VerticalAlignment="Center" SelectionChanged="ShadowComboBox_SelectionChanged" DropDownOpened="PatchComboBox_DropDownOpened" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
                             <ComboBoxItem Content="Yes"/>
                             <ComboBoxItem Content="No"/>
@@ -183,8 +183,8 @@
                         <ComboBoxItem Content="No"/>
                     </ComboBox>
                 </StackPanel>
-                <StackPanel x:Name="SimpleShadowPanel" Orientation="Horizontal" Margin="0,0,12,0" Visibility="Collapsed" ToolTip="Fixes the long, stretched shadows that some outfit mods cast.&#x0a;The mod files are not changed.&#x0a;&#x0a;Same setting as Fix Stretched Mod Shadows in&#x0a;Options > Dragon Age Inquisition.&#x0a;Changing it rebuilds ModData on the next launch.">
-                    <TextBlock Text="Fix Mod Shadows:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                <StackPanel x:Name="SimpleShadowPanel" Orientation="Horizontal" Margin="0,0,12,0" Visibility="Collapsed" ToolTip="Fixes outfit mods whose shadows stretch out,&#x0a;or whose coat tails and other parts shoot out into long spikes.&#x0a;The mod files are not changed.&#x0a;&#x0a;Same setting as Fix Stretched Mod Outfits in&#x0a;Options > Dragon Age Inquisition.&#x0a;Changing it rebuilds ModData on the next launch.">
+                    <TextBlock Text="Fix Mod Outfits:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
                     <ComboBox Width="58" Height="22" Margin="6,0,0,0" Padding="4,1,4,1" VerticalAlignment="Center" SelectionChanged="ShadowComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
                         <ComboBoxItem Content="Yes"/>
                         <ComboBoxItem Content="No"/>
