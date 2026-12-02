@@ -816,6 +816,10 @@ namespace Frosty.Core.Windows
         [Description("The icons on the Mod Manager's buttons, menus and title bars. Changes as soon as the options are saved.")]
         [ChoiceDescriptions(
             "Lucide: line icons from the Lucide set, the same style as the Build ModData and Advanced buttons.",
+            "Tabler: thinner line icons from the Tabler set.",
+            "Phosphor: bold line icons from the Phosphor set.",
+            "Material: solid, rounded icons from Google's Material set.",
+            "Ionicons: solid icons with sharp corners from the Ionicons set.",
             "Original: the Windows icons Frosty used before.")]
         [EbxFieldMeta(EbxFieldType.Struct)]
         [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
@@ -835,7 +839,7 @@ namespace Frosty.Core.Windows
         public CustomComboData<string, string> FontSize { get; set; }
 
         private const string DefaultFontSize = "100";
-        private static readonly List<string> fontSizeValues = new List<string>() { "50", "60", "70", "80", "90", "100", "110", "125", "150", "175", "200" };
+        private static readonly List<string> fontSizeValues = new List<string>() { "70", "80", "90", "100", "110", "125", "150", "175", "200" };
 
         public static void ApplyFontSize()
         {

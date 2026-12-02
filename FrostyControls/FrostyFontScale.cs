@@ -8,7 +8,7 @@ namespace Frosty.Controls
     // [DAI fix] Font Size option: every window is drawn larger or smaller, so nothing gets cut off
     public static class FrostyFontScale
     {
-        public const double MinScale = 0.5;
+        public const double MinScale = 0.7;
         public const double MaxScale = 3.0;
 
         public static double Scale { get; private set; } = 1.0;

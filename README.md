@@ -32,12 +32,15 @@ This is a fork of a fork. Thanks to everyone whose work it is built on:
 * **This version** (DAI, Veilguard and Mass Effect: Andromeda in one build, DAI and MEA mod fixes, multithreading): dduttonnc
 * **Frosty Toolsuite v2**, the next generation, is at https://github.com/FrostyToolsuite/FrostyToolsuite
 * **Icons** on the Build ModData and Advanced tools, and the Mod Manager's Lucide icon set: Lucide, https://lucide.dev
+* **The other icon sets** in the Mod Manager's Icons option: Tabler Icons (https://tabler.io/icons), Phosphor Icons (https://phosphoricons.com), Material Design Icons by Google (https://fonts.google.com/icons) and Ionicons (https://ionic.io/ionicons)
 
 The full list is in the About window of the Mod Manager and Editor.
 
 ## License
-The Content, Name, Code, and all assets (except the Lucide icons and the Mirror's Edge Catalyst offline fix) are licensed under a Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International License. This version is published with permission from the Frosty team.
+The Content, Name, Code, and all assets (except the icon sets and the Mirror's Edge Catalyst offline fix) are licensed under a Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International License. This version is published with permission from the Frosty team.
 
 The icons from Lucide, and the `FrostyLucide.ttf` icon font built from them, keep their own license (ISC, and MIT for the ones that came from Feather). The full text is in `FrostyModManager/ThirdParty/Lucide-LICENSE.txt`, and in the `ThirdParty` folder of a release.
+
+The other icon sets, and the `Frosty<set>.ttf` icon fonts built from them, keep their own licenses too: Tabler Icons, Phosphor Icons and Ionicons are MIT, Material Design Icons is Apache 2.0. The Material icons were made into a font and resized, nothing else was changed. The full texts are next to the Lucide one (`Tabler-LICENSE.txt`, `Phosphor-LICENSE.txt`, `Material-LICENSE.txt`, `Ionicons-LICENSE.txt`).
 
 The Mirror's Edge Catalyst offline fix DLL is built from [xpawelsky's me-catalyst-offline-menu-fix](https://github.com/xpawelsky/me-catalyst-offline-menu-fix) (MIT) and uses MinHook (BSD 2-Clause). Both license texts are in `FrostyModSupport/ThirdParty/MecOfflineFix/LICENSE.txt`, and in the `ThirdParty\MecOfflineFix` folder of a release.
