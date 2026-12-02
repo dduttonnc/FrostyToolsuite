@@ -37,6 +37,7 @@ namespace FrostyModManager
         private const string SaveTip = "Next you pick where to save it. Another drive, a USB stick or a cloud folder (like OneDrive) is safest.";
         private const long Fat32Limit = 4L * 1024 * 1024 * 1024 - 1;
         private const int SafetyCopiesKept = 10;
+        private const string SafetyName = "Settings before restore ";
 
         private static readonly string[] settingsFiles = { ManagerConfig, SharedConfigFile, "editor_config.json" };
         // never backed up or restored: key files, and backups saved inside a Mods folder
@@ -359,7 +360,8 @@ namespace FrostyModManager
                 if (mods.Count > 0 && !HasRoom(Path.Combine(root, "x"), modBytes, false, RestoreTitle))
                     return null;
 
-                string safety = Path.Combine(SettingsPath, "Backups", $"Settings before restore {DateTime.Now:yyyy-MM-dd HH.mm.ss}{Extension}");
+                string safetyName = $"{SafetyName}{DateTime.Now:yyyy-MM-dd HH.mm.ss}{Extension}";
+                string safety = Path.Combine(SafetyFolders()[0], safetyName);
                 bool hasSettings = File.Exists(Path.Combine(SettingsPath, ManagerConfig));
 
                 StringBuilder text = new StringBuilder("Restore this backup?\r\n\r\n");
@@ -380,19 +382,23 @@ namespace FrostyModManager
                 if (FrostyMessageBox.Show(text.ToString(), RestoreTitle, MessageBoxButton.YesNo) != MessageBoxResult.Yes)
                     return null;
 
+                bool replaceSame = false;
+                int inPlace = mods.Count(e => IsInPlace(e, ModTarget(root, e.FullName)));
+                if (inPlace > 0)
+                {
+                    string these = (inPlace == 1) ? "1 mod file in this backup is" : $"{inPlace:N0} of the {mods.Count:N0} mod files in this backup are";
+                    replaceSame = FrostyMessageBox.Show($"{these} already in your Mods folder, with the same size and date.\r\n\r\nRestore {((inPlace == 1) ? "it" : "them")} anyway?\r\n\r\nYes copies every mod from the backup again. No leaves the ones already there alone and only copies the rest.", RestoreTitle, MessageBoxButton.YesNo) == MessageBoxResult.Yes;
+                }
+
                 if (hasSettings)
                 {
-                    try
-                    {
-                        Directory.CreateDirectory(Path.GetDirectoryName(safety));
-                        Write(safety, false, new List<ModFile>(), new List<string>(), null, CancellationToken.None);
-                        TrimSafetyCopies(Path.GetDirectoryName(safety));
-                    }
-                    catch (Exception e) when (IsFileError(e))
-                    {
-                        if (FrostyMessageBox.Show($"Your current settings couldn't be saved first:\r\n{e.Message}\r\n\r\nRestore anyway? There will be no way to undo it.", RestoreTitle, MessageBoxButton.YesNo) != MessageBoxResult.Yes)
-                            return null;
-                    }
+                    safety = SaveSafetyCopy(safetyName, out string problem);
+                    if (safety == null && FrostyMessageBox.Show($"Your current settings couldn't be saved first:\r\n{problem}\r\n\r\nRestore anyway? There will be no way to undo it.", RestoreTitle, MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+                        return null;
+                }
+                else
+                {
+                    safety = null;
                 }
 
                 Exception error = null;
@@ -407,7 +413,7 @@ namespace FrostyModManager
                         try
                         {
                             if (mods.Count > 0)
-                                ExtractMods(mods, ref root, modBytes, failed, ref copied, ref same, task, cancel.Token);
+                                ExtractMods(mods, ref root, modBytes, replaceSame, failed, ref copied, ref same, task, cancel.Token);
 
                             // from here the settings on disk are the restored ones
                             task.Update("Settings", 100);
@@ -439,7 +445,7 @@ namespace FrostyModManager
                         FrostyMessageBox.Show($"The backup couldn't be restored:\r\n{error.Message}\r\n\r\nYour settings were not changed.", RestoreTitle);
                         return null;
                     }
-                    FrostyMessageBox.Show($"The settings couldn't all be restored:\r\n{error.Message}\r\n\r\nFrosty restarts now. To go back to the settings you had, restore:\r\n{safety}", RestoreTitle);
+                    FrostyMessageBox.Show($"The settings couldn't all be restored:\r\n{error.Message}\r\n\r\nFrosty restarts now." + ((safety != null) ? $" To go back to the settings you had, restore:\r\n{safety}" : ""), RestoreTitle);
                     return games;
                 }
 
@@ -449,6 +455,8 @@ namespace FrostyModManager
                     result.Append($"\r\n\r\n{Count(copied, "mod file")} copied" + ((same > 0) ? $", {same:N0} already there." : ".") + $"\r\n{root}");
                 if (failed.Count > 0)
                     result.Append($"\r\n\r\nThese mods couldn't be copied. Close anything using them and restore again:\r\n{Shown(failed)}");
+                if (safety != null)
+                    result.Append($"\r\n\r\nThe settings you had are saved in:\r\n{safety}");
 
                 List<string> moved = MissingGames(settings);
                 if (moved.Count > 0)
@@ -467,7 +475,7 @@ namespace FrostyModManager
             Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location, args) { WorkingDirectory = Environment.CurrentDirectory });
         }
 
-        private static void ExtractMods(List<ZipArchiveEntry> mods, ref string root, long total, List<string> failed, ref int copied, ref int same, FrostyTaskWindow task, CancellationToken cancel)
+        private static void ExtractMods(List<ZipArchiveEntry> mods, ref string root, long total, bool replaceSame, List<string> failed, ref int copied, ref int same, FrostyTaskWindow task, CancellationToken cancel)
         {
             // a custom mods folder that can't be made again (its drive is gone): Frosty falls back to its own Mods folder too
             try
@@ -493,8 +501,7 @@ namespace FrostyModManager
                 {
                     DateTime written = entry.LastWriteTime.LocalDateTime;
                     FileInfo existing = new FileInfo(target);
-                    // zip dates are kept to 2 seconds
-                    if (existing.Exists && existing.Length == entry.Length && Math.Abs((existing.LastWriteTime - written).TotalSeconds) <= 2)
+                    if (!replaceSame && IsInPlace(entry, target))
                     {
                         same++;
                     }
@@ -600,10 +607,54 @@ namespace FrostyModManager
             return missing;
         }
 
-        private static void TrimSafetyCopies(string folder)
+        // zip dates are kept to 2 seconds
+        private static bool IsInPlace(ZipArchiveEntry entry, string target)
         {
-            foreach (FileInfo old in new DirectoryInfo(folder).GetFiles("*" + Extension).OrderByDescending(f => f.LastWriteTimeUtc).Skip(SafetyCopiesKept))
-                TryDelete(old.FullName);
+            try
+            {
+                FileInfo existing = new FileInfo(target);
+                return existing.Exists && existing.Length == entry.Length && Math.Abs((existing.LastWriteTime - entry.LastWriteTime.LocalDateTime).TotalSeconds) <= 2;
+            }
+            catch (Exception e) when (IsFileError(e))
+            {
+                return false;
+            }
+        }
+
+        // Documents is easy to find and follows a moved or OneDrive Documents folder; the settings folder is the fallback
+        private static List<string> SafetyFolders()
+        {
+            List<string> folders = new List<string>();
+            string documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+            if (!string.IsNullOrEmpty(documents))
+                folders.Add(Path.Combine(documents, "Frosty Backups"));
+            folders.Add(Path.Combine(SettingsPath, "Backups"));
+            return folders;
+        }
+
+        // the file it was saved as, or null with the reason
+        private static string SaveSafetyCopy(string name, out string problem)
+        {
+            problem = null;
+            foreach (string folder in SafetyFolders())
+            {
+                try
+                {
+                    Directory.CreateDirectory(folder);
+                    string path = Path.Combine(folder, name);
+                    Write(path, false, new List<ModFile>(), new List<string>(), null, CancellationToken.None);
+
+                    // only its own copies: the player may keep backups in this folder too
+                    foreach (FileInfo old in new DirectoryInfo(folder).GetFiles(SafetyName + "*" + Extension).OrderByDescending(f => f.LastWriteTimeUtc).Skip(SafetyCopiesKept))
+                        TryDelete(old.FullName);
+                    return path;
+                }
+                catch (Exception e) when (IsFileError(e))
+                {
+                    problem = problem ?? e.Message;
+                }
+            }
+            return null;
         }
 
         // any other Mod Manager or Editor shares the settings folder, whichever folder it runs from
