@@ -1,7 +1,7 @@
 ﻿============================================================
 1. Frosty by dduttonnc
 ============================================================
-One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilguard (DAV) and Mass Effect: Andromeda (MEA), also tested with Dead Space (2023), Star Wars Battlefront II (SWBF2) and Mirror's Edge Catalyst. https://github.com/dduttonnc/FrostyToolsuite
+One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilguard (DAV) and Mass Effect: Andromeda (MEA), also tested with Dead Space (2023), Star Wars Battlefront II (SWBF2), Mirror's Edge Catalyst and Need for Speed Unbound (NFS Unbound). https://github.com/dduttonnc/FrostyToolsuite
 
 v1.7.8 - 2026.12.02.1
 --------

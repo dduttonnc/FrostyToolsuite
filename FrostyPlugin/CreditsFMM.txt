@@ -10,6 +10,8 @@ MrJTGaming
 Wavebend
 CosmicDreamsofCode
 J-Lyt (DAV version)
+HarGabt (Dead Space support, from his 1.0.7 fork)
+xpawelsky (Mirror's Edge Catalyst offline fix)
 Dduttonnc (Merged DAI/DAV, Multi-threading, and DAI MOD fixes)
 
 [Acknowledgements]
