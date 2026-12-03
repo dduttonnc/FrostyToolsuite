@@ -1584,11 +1584,6 @@
                         </Button>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border Width="30" Height="30" CornerRadius="8" Background="{DynamicResource AccentSubtleBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1">
-                            <Image Source="/FrostyModManager;component/AppIcon.ico" Width="18" Height="18" RenderOptions.BitmapScalingMode="Fant"/>
-                        </Border>
-                        <TextBlock Text="Frosty Mod Manager" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource HeaderFontBrush}" VerticalAlignment="Center" Margin="10,0,6,0"/>
-                        <TextBlock x:Name="v2VersionText" FontSize="11" Foreground="{DynamicResource SecondaryFontBrush}" VerticalAlignment="Center" Margin="0,3,16,0"/>
                         <RadioButton x:Name="v2ModsTab" Content="Mods" GroupName="v2Pages" Style="{StaticResource V2PageTabStyle}" IsChecked="True" Checked="v2PageTab_Checked"/>
                         <RadioButton x:Name="v2PluginsTab" Content="Plugins" GroupName="v2Pages" Style="{StaticResource V2PageTabStyle}" Checked="v2PageTab_Checked"/>
                         <RadioButton x:Name="v2DexTab" Content="Dex Mods" GroupName="v2Pages" Style="{StaticResource V2PageTabStyle}" Visibility="Collapsed" Checked="v2PageTab_Checked"/>

@@ -225,7 +225,6 @@ namespace FrostyModManager
             {
                 v2HeaderFilled = true;
                 v2GameTitle.Text = ProfilesLibrary.DisplayName;
-                v2VersionText.Text = Frosty.Core.App.Version;
                 v2PluginsSubtitle.Text = "The plugins Frosty found, and which ones " + ProfilesLibrary.DisplayName + " uses";
                 ImageSource icon = LoadGameIcon();
                 v2GameIcon.Source = icon;
