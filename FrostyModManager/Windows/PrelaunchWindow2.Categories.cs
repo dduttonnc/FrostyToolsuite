@@ -3,11 +3,13 @@ using Frosty.Core;
 using GongSolutions.Wpf.DragDrop;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Input;
 using System.Windows.Media;
 
 namespace FrostyModManager.Windows
@@ -18,15 +20,20 @@ namespace FrostyModManager.Windows
         private const string CategoryNamesKey = "ProfileCategories";
         private const string CategoryAssignmentsKey = "ProfileCategoryAssignments";
         private const string FoldedCategoriesKey = "ProfileFoldedCategories";
+        private const string ManualOrderKey = "ProfileManualOrder";
+        internal const string CategoryDragFormat = "FrostyProfileCategory";
         internal const string NotSupportedCategory = "Not Supported";
         internal const string UncategorizedCategory = "Uncategorized";
 
         private readonly List<string> categoryNames = new List<string>();
         private readonly Dictionary<string, string> categoryAssignments = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         private HashSet<string> foldedCategories;
+        private readonly List<string> manualOrder = new List<string>();
         private bool settingAllCategories;
 
         internal bool HasCategories => categoryNames.Count > 0;
+
+        internal bool ManualSort => SortComboBox.SelectedIndex == Array.IndexOf(profileSorts, "Manual");
 
         private static bool SameCategory(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
@@ -52,6 +59,7 @@ namespace FrostyModManager.Windows
             }
 
             foldedCategories = new HashSet<string>(Config.Get<string>(FoldedCategoriesKey, "").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries), StringComparer.OrdinalIgnoreCase);
+            manualOrder.AddRange(Config.Get<string>(ManualOrderKey, "").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries));
         }
 
         internal string CategoryOf(FrostyConfiguration configuration)
@@ -79,7 +87,8 @@ namespace FrostyModManager.Windows
                 {
                     // named up front so an empty category still shows and can take a game
                     PropertyGroupDescription groups = new PropertyGroupDescription(null, new GameCategoryConverter(this), StringComparison.OrdinalIgnoreCase);
-                    foreach (string name in categoryNames.OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase))
+                    // the player's order; Sort only orders the games inside each category
+                    foreach (string name in categoryNames)
                         groups.GroupNames.Add(name);
                     if (configurations.Any(x => CategoryOf(x) == UncategorizedCategory))
                         groups.GroupNames.Add(UncategorizedCategory);
@@ -91,6 +100,61 @@ namespace FrostyModManager.Windows
 
             ExpandAllCategoriesButton.Visibility = grouped ? Visibility.Visible : Visibility.Collapsed;
             CollapseAllCategoriesButton.Visibility = grouped ? Visibility.Visible : Visibility.Collapsed;
+            ApplySort();
+        }
+
+        // Manual keeps the order the player dragged the games into
+        private void ApplySort()
+        {
+            if (ConfigurationListView.ItemsSource == null)
+                return;
+
+            string sort = profileSorts[Math.Max(0, SortComboBox.SelectedIndex)];
+            // filled from the order shown before, so switching to Manual keeps it
+            if (sort == "Manual" && FillManualOrder())
+                SaveManualOrder();
+
+            ListCollectionView view = (ListCollectionView)CollectionViewSource.GetDefaultView(ConfigurationListView.ItemsSource);
+            using (view.DeferRefresh())
+            {
+                view.CustomSort = null;
+                view.SortDescriptions.Clear();
+                if (sort == "Manual")
+                {
+                    view.CustomSort = new ManualGameOrder(this);
+                }
+                else if (sort != "Added")
+                {
+                    view.SortDescriptions.Add(new SortDescription(nameof(FrostyConfiguration.GameName), sort == "ZToA" ? ListSortDirection.Descending : ListSortDirection.Ascending));
+                }
+            }
+        }
+
+        // games without a place yet keep the order they're shown in
+        private bool FillManualOrder()
+        {
+            bool added = false;
+            foreach (FrostyConfiguration configuration in ConfigurationListView.Items.OfType<FrostyConfiguration>())
+            {
+                if (configuration.ProfileName != null && !manualOrder.Contains(configuration.ProfileName, StringComparer.OrdinalIgnoreCase))
+                {
+                    manualOrder.Add(configuration.ProfileName);
+                    added = true;
+                }
+            }
+            return added;
+        }
+
+        internal int ManualIndex(FrostyConfiguration configuration)
+        {
+            int index = manualOrder.FindIndex(x => string.Equals(x, configuration.ProfileName, StringComparison.OrdinalIgnoreCase));
+            return index < 0 ? manualOrder.Count + configurations.IndexOf(configuration) : index;
+        }
+
+        private void SaveManualOrder()
+        {
+            Config.Add(ManualOrderKey, string.Join("|", manualOrder));
+            Config.Save();
         }
 
         private void SaveCategories()
@@ -102,6 +166,32 @@ namespace FrostyModManager.Windows
 
             object selected = ConfigurationListView.SelectedItem;
             ApplyCategories();
+            ConfigurationListView.SelectedItem = selected;
+        }
+
+        // dropped on a game while Sort is Manual: it goes before or after that game too
+        internal void MoveGame(FrostyConfiguration configuration, string category, FrostyConfiguration nextTo, bool after)
+        {
+            if (configuration == null || configuration.NotSupported)
+                return;
+
+            if (ManualSort && nextTo != null && nextTo != configuration)
+            {
+                FillManualOrder();
+                manualOrder.RemoveAll(x => string.Equals(x, configuration.ProfileName, StringComparison.OrdinalIgnoreCase));
+                int index = manualOrder.FindIndex(x => string.Equals(x, nextTo.ProfileName, StringComparison.OrdinalIgnoreCase));
+                manualOrder.Insert(index < 0 ? manualOrder.Count : index + (after ? 1 : 0), configuration.ProfileName);
+                SaveManualOrder();
+            }
+
+            if (category != null && !SameCategory(CategoryOf(configuration), category))
+            {
+                MoveToCategory(configuration, category);
+                return;
+            }
+
+            object selected = ConfigurationListView.SelectedItem;
+            ApplySort();
             ConfigurationListView.SelectedItem = selected;
         }
 
@@ -194,6 +284,58 @@ namespace FrostyModManager.Windows
                 categoryAssignments.Remove(profile);
             foldedCategories.Remove(name);
             SaveCategories();
+        }
+
+        private void MoveCategory(string name, int by)
+        {
+            int index = categoryNames.FindIndex(x => SameCategory(x, name));
+            if (index < 0 || index + by < 0 || index + by >= categoryNames.Count)
+                return;
+            categoryNames.RemoveAt(index);
+            categoryNames.Insert(index + by, name);
+            SaveCategories();
+        }
+
+        // dropped on another category it takes that one's place; on Uncategorized or Not Supported it goes last
+        internal void PlaceCategory(string name, string target)
+        {
+            string moving = categoryNames.FirstOrDefault(x => SameCategory(x, name));
+            if (moving == null || SameCategory(moving, target))
+                return;
+
+            int index = categoryNames.FindIndex(x => SameCategory(x, target));
+            categoryNames.Remove(moving);
+            categoryNames.Insert(index < 0 ? categoryNames.Count : index, moving);
+            SaveCategories();
+        }
+
+        private Point? headerDragStart;
+
+        private void CategoryHeader_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            headerDragStart = e.GetPosition(this);
+        }
+
+        // headers are buttons, which the game drag ignores, so they start their own drag
+        private void CategoryHeader_PreviewMouseMove(object sender, MouseEventArgs e)
+        {
+            if (headerDragStart == null || e.LeftButton != MouseButtonState.Pressed)
+            {
+                headerDragStart = null;
+                return;
+            }
+
+            Vector moved = e.GetPosition(this) - headerDragStart.Value;
+            if (Math.Abs(moved.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(moved.Y) < SystemParameters.MinimumVerticalDragDistance)
+                return;
+            headerDragStart = null;
+
+            FrameworkElement header = (FrameworkElement)sender;
+            if (!((header.DataContext as CollectionViewGroup)?.Name is string name) || IsBuiltInCategory(name))
+                return;
+
+            header.ReleaseMouseCapture();
+            System.Windows.DragDrop.DoDragDrop(header, new DataObject(CategoryDragFormat, name), DragDropEffects.Move);
         }
 
         private void CategoryExpander_Loaded(object sender, RoutedEventArgs e)
@@ -297,7 +439,7 @@ namespace FrostyModManager.Windows
                 }
                 else
                 {
-                    foreach (string name in categoryNames.OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase).Append(UncategorizedCategory))
+                    foreach (string name in categoryNames.Append(UncategorizedCategory))
                     {
                         string target = name;
                         MenuItem item = new MenuItem { Header = target, IsChecked = SameCategory(category, target), IsEnabled = !SameCategory(category, target) };
@@ -316,6 +458,14 @@ namespace FrostyModManager.Windows
 
             if (category != null && !IsBuiltInCategory(category))
             {
+                int index = categoryNames.FindIndex(x => SameCategory(x, category));
+                menu.Items.Add(new Separator());
+                MenuItem up = CategoryMenuItem("Move Category Up", () => MoveCategory(category, -1));
+                up.IsEnabled = index > 0;
+                menu.Items.Add(up);
+                MenuItem down = CategoryMenuItem("Move Category Down", () => MoveCategory(category, 1));
+                down.IsEnabled = index >= 0 && index < categoryNames.Count - 1;
+                menu.Items.Add(down);
                 menu.Items.Add(new Separator());
                 menu.Items.Add(CategoryMenuItem("Rename Category...", () => RenameCategory(category)));
                 MenuItem delete = CategoryMenuItem("Delete Category", () => DeleteCategory(category));
@@ -354,7 +504,7 @@ namespace FrostyModManager.Windows
         public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
     }
 
-    // [DAI fix] games that aren't supported can't be dragged, and nothing drags until there's a category to drop on
+    // [DAI fix] games that aren't supported can't be dragged, and nothing drags until there's a category or a Manual sort
     public class GameDragHandler : DefaultDragHandler
     {
         private readonly PrelaunchWindow2 window;
@@ -363,32 +513,50 @@ namespace FrostyModManager.Windows
 
         public override bool CanStartDrag(IDragInfo dragInfo)
         {
-            return window.HasCategories && dragInfo.SourceItem is FrostyConfiguration configuration && !configuration.NotSupported && base.CanStartDrag(dragInfo);
+            return (window.HasCategories || window.ManualSort) && dragInfo.SourceItem is FrostyConfiguration configuration && !configuration.NotSupported && base.CanStartDrag(dragInfo);
         }
     }
 
-    // [DAI fix] a game dropped on a category, or on a game in it, moves there; Not Supported takes no games
+    // [DAI fix] a game dropped on a category, or on a game in it, moves there; Not Supported takes no games.
+    // With Sort on Manual a game dropped on another game takes its place, and a dragged category header takes the other category's place
     public class GameDropHandler : DefaultDropHandler
     {
         private readonly PrelaunchWindow2 window;
 
         public GameDropHandler(PrelaunchWindow2 window) => this.window = window;
 
-        private bool TryGetTarget(IDropInfo dropInfo, out FrostyConfiguration game, out string category)
+        private static string DraggedCategory(IDropInfo dropInfo)
+        {
+            return (dropInfo.Data as IDataObject)?.GetDataPresent(PrelaunchWindow2.CategoryDragFormat) == true ? (dropInfo.Data as IDataObject).GetData(PrelaunchWindow2.CategoryDragFormat) as string : null;
+        }
+
+        private bool TryGetTarget(IDropInfo dropInfo, out FrostyConfiguration game, out string category, out FrostyConfiguration nextTo)
         {
             game = dropInfo.Data as FrostyConfiguration;
             category = dropInfo.TargetGroup?.Name as string;
-            return game != null && !game.NotSupported && category != null
-                && !string.Equals(category, PrelaunchWindow2.NotSupportedCategory, StringComparison.OrdinalIgnoreCase)
-                && !string.Equals(category, window.CategoryOf(game), StringComparison.OrdinalIgnoreCase);
+            nextTo = window.ManualSort ? dropInfo.TargetItem as FrostyConfiguration : null;
+            if (nextTo == game)
+                nextTo = null;
+
+            if (game == null || game.NotSupported || string.Equals(category, PrelaunchWindow2.NotSupportedCategory, StringComparison.OrdinalIgnoreCase))
+                return false;
+            return nextTo != null || (category != null && !string.Equals(category, window.CategoryOf(game), StringComparison.OrdinalIgnoreCase));
         }
 
         public override void DragOver(IDropInfo dropInfo)
         {
-            if (TryGetTarget(dropInfo, out _, out _))
+            string draggedCategory = DraggedCategory(dropInfo);
+            if (draggedCategory != null)
+            {
+                bool moves = dropInfo.TargetGroup?.Name is string target && !string.Equals(target, draggedCategory, StringComparison.OrdinalIgnoreCase);
+                dropInfo.Effects = moves ? DragDropEffects.Move : DragDropEffects.None;
+                return;
+            }
+
+            if (TryGetTarget(dropInfo, out _, out _, out FrostyConfiguration nextTo))
             {
                 dropInfo.Effects = DragDropEffects.Move;
-                dropInfo.DropTargetAdorner = DropTargetAdorners.Highlight;
+                dropInfo.DropTargetAdorner = nextTo != null ? DropTargetAdorners.Insert : DropTargetAdorners.Highlight;
             }
             else
             {
@@ -398,8 +566,31 @@ namespace FrostyModManager.Windows
 
         public override void Drop(IDropInfo dropInfo)
         {
-            if (TryGetTarget(dropInfo, out FrostyConfiguration game, out string category))
-                window.MoveToCategory(game, category);
+            string draggedCategory = DraggedCategory(dropInfo);
+            if (draggedCategory != null)
+            {
+                if (dropInfo.TargetGroup?.Name is string target)
+                    window.PlaceCategory(draggedCategory, target);
+                return;
+            }
+
+            if (TryGetTarget(dropInfo, out FrostyConfiguration game, out string category, out FrostyConfiguration nextTo))
+                window.MoveGame(game, category, nextTo, dropInfo.InsertPosition.HasFlag(RelativeInsertPosition.AfterTargetItem));
+        }
+    }
+
+    // [DAI fix] Manual sort: the order the player dragged the games into
+    public class ManualGameOrder : System.Collections.IComparer
+    {
+        private readonly PrelaunchWindow2 window;
+
+        public ManualGameOrder(PrelaunchWindow2 window) => this.window = window;
+
+        public int Compare(object x, object y)
+        {
+            if (!(x is FrostyConfiguration a) || !(y is FrostyConfiguration b))
+                return 0;
+            return window.ManualIndex(a).CompareTo(window.ManualIndex(b));
         }
     }
 }

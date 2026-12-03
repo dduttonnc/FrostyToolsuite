@@ -30,7 +30,7 @@ namespace FrostyModManager.Windows
     {
         private ObservableCollection<FrostyConfiguration> configurations = new ObservableCollection<FrostyConfiguration>();
         private FrostyConfiguration defaultConfiguration;
-        private static readonly string[] profileSorts = { "AToZ", "ZToA", "Added" };
+        private static readonly string[] profileSorts = { "AToZ", "ZToA", "Added", "Manual" };
         private bool simpleView;
         private bool restarting;
         private readonly ItemsPanelTemplate rowPanel;
@@ -562,9 +562,7 @@ namespace FrostyModManager.Windows
                 Config.Save();
             }
 
-            ConfigurationListView.Items.SortDescriptions.Clear();
-            if (sort != "Added")
-                ConfigurationListView.Items.SortDescriptions.Add(new SortDescription(nameof(FrostyConfiguration.GameName), sort == "ZToA" ? ListSortDirection.Descending : ListSortDirection.Ascending));
+            ApplySort();
         }
 
         // [DAI fix] CPU Threads dropdown: the same setting as in Options

@@ -132,7 +132,7 @@
                             <Expander.Template>
                                 <ControlTemplate TargetType="{x:Type Expander}">
                                     <DockPanel>
-                                        <ToggleButton DockPanel.Dock="Top" Focusable="False" Cursor="Hand" Margin="0,0,0,4" IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                                        <ToggleButton DockPanel.Dock="Top" Focusable="False" Cursor="Hand" Margin="0,0,0,4" PreviewMouseLeftButtonDown="CategoryHeader_PreviewMouseLeftButtonDown" PreviewMouseMove="CategoryHeader_PreviewMouseMove" IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
                                             <ToggleButton.Template>
                                                 <ControlTemplate TargetType="{x:Type ToggleButton}">
                                                     <Grid x:Name="Header" Height="24" Background="Transparent">
@@ -216,6 +216,7 @@
                     <ComboBoxItem Content="A-Z"/>
                     <ComboBoxItem Content="Z-A"/>
                     <ComboBoxItem Content="Order added"/>
+                    <ComboBoxItem Content="Manual" ToolTip="No automatic sorting.&#x0a;Drag games into the order you want."/>
                 </ComboBox>
                 <!-- [DAI fix] the CPU Threads option, so it can be changed before the cache is built -->
                 <TextBlock Text="CPU Threads:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
