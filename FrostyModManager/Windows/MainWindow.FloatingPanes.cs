@@ -21,6 +21,8 @@ namespace FrostyModManager
         private const string AvailableBoundsKey = "FloatingAvailableBounds";
         private const string AppliedBoundsKey = "FloatingAppliedBounds";
         private const string MoveTogetherKey = "FloatingPanesMoveTogether";
+        private const string MainBoundsKey = "MainWindowBounds";
+        private const string MainMaximizedKey = "MainWindowMaximized";
         private const int WM_SYSCOMMAND = 0x0112;
         private const int SC_MINIMIZE = 0xF020;
         private const int SC_MAXIMIZE = 0xF030;
@@ -57,6 +59,7 @@ namespace FrostyModManager
         private void InitFloatingPanes()
         {
             floatingHost = this;
+            SourceInitialized += (s, e) => RestoreMainBounds();
             Loaded += (s, e) =>
             {
                 HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(BarWndProc);
@@ -524,11 +527,52 @@ namespace FrostyModManager
 
         private void FloatingPanesClosing()
         {
-            StoreFloatingBounds();
+            StoreWindowBounds();
 
             // the panes close with this window
             closingPanes = true;
             Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() => closingPanes = false));
+        }
+
+        private void StoreWindowBounds()
+        {
+            StoreMainBounds();
+            StoreFloatingBounds();
+        }
+
+        // [DAI fix] the main window opens where and how big it was last time; kept without the Font Size scale, which is applied on load
+        private void StoreMainBounds()
+        {
+            if (floating || !IsLoaded)
+                return;
+
+            if (WindowState != WindowState.Minimized)
+                Config.Add(MainMaximizedKey, WindowState == WindowState.Maximized);
+            Rect bounds = (WindowState == WindowState.Normal) ? new Rect(Left, Top, ActualWidth, ActualHeight) : RestoreBounds;
+            if (bounds.IsEmpty || double.IsNaN(bounds.Left) || double.IsNaN(bounds.Top) || bounds.Left <= -30000)
+                return;
+
+            double scale = FrostyFontScale.Scale;
+            Config.Add(MainBoundsKey, string.Format(CultureInfo.InvariantCulture, "{0:0},{1:0},{2:0},{3:0}", bounds.Left, bounds.Top, bounds.Width / scale, bounds.Height / scale));
+        }
+
+        private void RestoreMainBounds()
+        {
+            Rect? saved = LoadBounds(MainBoundsKey);
+            if (saved == null)
+                return;
+
+            Rect bounds = saved.Value;
+            bool maximized = Config.Get<bool>(MainMaximizedKey, false);
+            // a maximized window is not resized by the scale on load
+            double scale = maximized ? FrostyFontScale.Scale : 1.0;
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            Left = bounds.Left;
+            Top = bounds.Top;
+            Width = bounds.Width * scale;
+            Height = bounds.Height * scale;
+            if (maximized)
+                WindowState = WindowState.Maximized;
         }
 
         private void StoreFloatingBounds()
