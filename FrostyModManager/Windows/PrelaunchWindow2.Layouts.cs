@@ -10,10 +10,11 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using System.Windows.Threading;
 
 namespace FrostyModManager.Windows
 {
-    // [DAI fix] temporary Layout drop-down: the Original Load Profile window and the Split View and Shelves layouts to test, all on the same game list.
+    // [DAI fix] Layout drop-down: the Original Load Profile window and the Split View and Shelves layouts, all on the same game list.
     // Categories and Manual sort are only in the new layouts
     public partial class PrelaunchWindow2
     {
@@ -54,11 +55,90 @@ namespace FrostyModManager.Windows
             else
                 ConfigurationListView.SetResourceReference(Control.BackgroundProperty, "WindowBackground");
             MinWidth = layoutMinWidths[layout] * SizeScale;
+            MinHeight = 250 * SizeScale;
 
             // the Original window has no Manual sort
             ManualSortItem.Visibility = CategoriesShown ? Visibility.Visible : Visibility.Collapsed;
             if (!CategoriesShown && ManualSort)
                 SortComboBox.SelectedIndex = Array.IndexOf(profileSorts, "AToZ");
+        }
+
+        // [DAI fix] CPU Threads in the new layouts, kept in step with the Original one
+        private void FillLayoutThreadsComboBoxes()
+        {
+            foreach (ComboBox threads in new[] { V3ThreadsComboBox, V4ThreadsComboBox })
+            {
+                foreach (ComboBoxItem item in ThreadsComboBox.Items)
+                    threads.Items.Add(new ComboBoxItem { Content = item.Content, Tag = item.Tag });
+                threads.ToolTip = ThreadsComboBox.ToolTip;
+                threads.SetBinding(Selector.SelectedIndexProperty, new Binding(nameof(Selector.SelectedIndex)) { Source = ThreadsComboBox, Mode = BindingMode.TwoWay });
+            }
+        }
+
+        private bool minSizePending;
+
+        // [DAI fix] the window can't shrink past its bars or the clicked game's options
+        private void ScheduleMinSize()
+        {
+            if (minSizePending || !IsLoaded)
+                return;
+            minSizePending = true;
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+            {
+                minSizePending = false;
+                UpdateMinSize();
+            }));
+        }
+
+        private static double RowWidth(FrameworkElement row)
+        {
+            if (row.Visibility != Visibility.Visible)
+                return 0;
+            double width = row.Margin.Left + row.Margin.Right;
+            if (row is Panel panel)
+            {
+                foreach (UIElement child in panel.Children)
+                    width += child.DesiredSize.Width;
+            }
+            else
+            {
+                width += row.DesiredSize.Width;
+            }
+            return width;
+        }
+
+        private void UpdateMinSize()
+        {
+            if (ProfileRoot.ActualWidth <= 0 || WindowState != WindowState.Normal)
+                return;
+
+            double width, height = 0;
+            switch (layout)
+            {
+                case SplitViewLayout:
+                    double options = new[] { V3ShadowPanel, V3PatchRow, V3EarlyLoaderPanel }.Max(RowWidth) + 64;
+                    width = V3Root.ColumnDefinitions[0].ActualWidth + Math.Max(28 + RowWidth(V3FooterLeft) + RowWidth(V3FooterRight), options);
+                    height = 360;
+                    if (V3Details.Visibility == Visibility.Visible)
+                        height = Math.Max(height, V3DetailsContent.DesiredSize.Height + 56);
+                    break;
+                case ShelvesLayout:
+                    width = Math.Max(20 + RowWidth(V4TopLeft) + RowWidth(V4TopRight),
+                        Math.Max(230 + RowWidth(V4LaunchButtons), 78 + RowWidth(V4OptionsRow) + RowWidth(V4ThreadsPanel) + RowWidth(V4RememberBox)));
+                    height = 46 + V4LaunchBar.DesiredSize.Height + 120;
+                    break;
+                default:
+                    width = Math.Max(150 + RowWidth(OriginalHeaderOptions),
+                        16 + Math.Max(RowWidth(OriginalRememberRow) + RowWidth(OriginalOptionsRow), RowWidth(OriginalButtonsLeft) + RowWidth(OriginalButtonsRight)));
+                    break;
+            }
+
+            double scale = FrostyFontScale.Scale;
+            Rect workArea = SystemParameters.WorkArea;
+            double chromeWidth = ActualWidth - ProfileRoot.ActualWidth * scale;
+            double chromeHeight = ActualHeight - ProfileRoot.ActualHeight * scale;
+            MinWidth = Math.Min(workArea.Width, Math.Max(layoutMinWidths[layout] * scale, Math.Ceiling(width * scale + chromeWidth)));
+            MinHeight = Math.Min(workArea.Height, Math.Max(250 * scale, Math.Ceiling(height * scale + chromeHeight)));
         }
 
         private void LayoutComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)

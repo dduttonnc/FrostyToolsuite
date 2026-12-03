@@ -20,7 +20,7 @@ Nothing to delete after updating.
 - Not Supported games always sit in their own locked category
 - Drag category headers to put categories in your own order, or use Move Category Up and Down
 - New 'Manual' sort in Load Profile: drag games into the order you want
-- Load Profile: try 2 new layouts, Split View and Shelves, from the Layout drop-down (for testing)
+- Load Profile: 2 new layouts, Split View and Shelves, in the new Layout drop-down
 
 ### Star Wars Battlefront (2015)
 - Now a tested game, with no 'hasn't been tested' message (EA app only, Steam/Epic untested)

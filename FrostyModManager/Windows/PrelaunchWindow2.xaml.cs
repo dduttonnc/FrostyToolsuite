@@ -98,6 +98,7 @@ namespace FrostyModManager.Windows
             FillShadowPanel(SimpleShadowPanel, configuration);
             FillEarlyLoaderPanel(SimpleEarlyLoaderPanel, configuration);
             UpdateLayoutGameInfo(selected);
+            ScheduleMinSize();
         }
 
         // [DAI fix] the window is resizable and keeps its size between sessions (one size per view), like the Options window
@@ -472,11 +473,13 @@ namespace FrostyModManager.Windows
                 SortComboBox.SelectedIndex = Array.IndexOf(profileSorts, "AToZ");
             ViewComboBox.SelectedIndex = simpleView ? 1 : 0;
             LayoutComboBox.SelectedIndex = layout;
+            ScheduleMinSize();
 
             for (int i = 1; i <= Environment.ProcessorCount; i++)
                 ThreadsComboBox.Items.Add(new ComboBoxItem { Content = (i == WorkerPool.DefaultThreads) ? i + " (default)" : i.ToString(), Tag = i });
             ThreadsComboBox.SelectedIndex = Math.Min(WorkerPool.MaxThreads, ThreadsComboBox.Items.Count) - 1;
             ThreadsComboBox.ToolTip = "CPU threads Frosty uses to build its cache and apply mods. The same setting as in Options > Performance.";
+            FillLayoutThreadsComboBoxes();
 
             RefreshConfigurationList();
 

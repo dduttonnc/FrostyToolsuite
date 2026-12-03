@@ -446,7 +446,7 @@
         </Style>
     </ctrl:FrostyDockableWindow.Resources>
 
-    <Grid>
+    <Grid x:Name="ProfileRoot">
     <Grid x:Name="OriginalRoot">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -468,10 +468,10 @@
                 <TextBlock x:Name="ProfileNameTextBlock" Foreground="{DynamicResource HeaderFontBrush}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                 <TextBlock x:Name="ProfilePathTextBlock" Foreground="{DynamicResource SecondaryFontBrush}" FontSize="10" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,8,8,8">
-                <!-- [DAI fix] temporary: picks the Load Profile layout while the new ones are tested -->
+            <StackPanel x:Name="OriginalHeaderOptions" Grid.Column="1" Orientation="Horizontal" Margin="0,8,8,8">
+                <!-- [DAI fix] picks the Load Profile layout: Original, Split View or Shelves -->
                 <TextBlock Text="Layout:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
-                <ComboBox x:Name="LayoutComboBox" Width="100" Height="24" Margin="6,0,12,0" Padding="4,2,4,2" ToolTip="Load Profile layout, while the new ones are being tested." SelectionChanged="LayoutComboBox_SelectionChanged">
+                <ComboBox x:Name="LayoutComboBox" Width="100" Height="24" Margin="6,0,12,0" Padding="4,2,4,2" ToolTip="How the Load Profile window looks." SelectionChanged="LayoutComboBox_SelectionChanged">
                     <ComboBoxItem Content="Original"/>
                     <ComboBoxItem Content="Split View"/>
                     <ComboBoxItem Content="Shelves"/>
@@ -507,11 +507,11 @@
 
         <Border Grid.Row="3" Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0"/>
         <Grid Grid.Row="4" Background="{DynamicResource SurfaceAltBrush}" >
-            <StackPanel HorizontalAlignment="Left" Orientation="Horizontal">
+            <StackPanel x:Name="OriginalRememberRow" HorizontalAlignment="Left" Orientation="Horizontal">
                 <CheckBox x:Name="RememberProfileCheckBox" VerticalAlignment="Center" IsChecked="False" Content="Remember Profile" ToolTip="Automatically load profile when starting the Mod Manager." Padding="4, 0, 0, 1" Margin="8,0,0,0" Foreground="{DynamicResource SecondaryFontBrush}"/>
             </StackPanel>
             <!-- [DAI fix] Simple view: shown while Dragon Age Inquisition is the clicked game -->
-            <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+            <StackPanel x:Name="OriginalOptionsRow" HorizontalAlignment="Right" Orientation="Horizontal">
                 <StackPanel x:Name="SimpleEarlyLoaderPanel" Orientation="Horizontal" Margin="0,0,12,0" Visibility="Collapsed" ToolTip="Loads Frosty's mod support before Veilguard starts,&#x0a;so mods apply reliably.&#x0a;Some Windows 10 setups need this.&#x0a;&#x0a;Same setting as Veilguard Early Mod Loader in&#x0a;Options > Launch.">
                     <TextBlock Text="Early Mod Loader:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
                     <ComboBox Width="58" Height="22" Margin="6,0,0,0" Padding="4,1,4,1" VerticalAlignment="Center" SelectionChanged="EarlyLoaderComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
@@ -533,7 +533,7 @@
         <Border Grid.Row="5" Background="{DynamicResource SurfaceAltBrush}"/>
         
         <Grid Grid.Row="6" Background="{DynamicResource SurfaceAltBrush}" >
-            <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+            <StackPanel x:Name="OriginalButtonsRight" HorizontalAlignment="Right" Orientation="Horizontal">
                 <!-- [DAI fix] Launch starts the game with its selected pack without opening the Mod Manager -->
                 <Button x:Name="LaunchGameButton" Content="Quick Launch" ToolTip="Launch the game with its mods without opening the Mod Manager." Padding="12,0" Margin="6,6,0,6" Click="LaunchGameButton_OnClick" Style="{StaticResource AccentButtonStyle}"/>
                 <Border Width="1" Margin="8,6,2,6" Background="{DynamicResource SecondaryFontBrush}" Opacity="0.7"/>
@@ -544,7 +544,7 @@
                 <Button x:Name="OpenFolderButton" Content="Open Folder" ToolTip="Open the game's folder." Padding="12,0" Margin="6,6,6,6" Click="OpenFolderButton_OnClick"/>
             </StackPanel>
 
-            <StackPanel HorizontalAlignment="Left" Orientation="Horizontal">
+            <StackPanel x:Name="OriginalButtonsLeft" HorizontalAlignment="Left" Orientation="Horizontal">
                 <Button x:Name="CancelButton" Content="Cancel" Padding="12,0" Margin="6,6,0,6" Click="CancelButton_OnClick"/>
                 <Button x:Name="ScanButton" Content="Scan" Padding="12,0" Margin="6,6,0,6" Click="ScanButton_OnClick"/>
                 <!-- [DAI fix] a backup can be restored before any game is set up -->
@@ -565,6 +565,7 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
                         <RowDefinition Height="46"/>
                     </Grid.RowDefinitions>
                     <ctrl:FrostyWatermarkTextBox x:Name="V3SearchBox" WatermarkText="Search games" Margin="10,10,10,6" Height="26" BorderThickness="1" VerticalContentAlignment="Center" TextChanged="SearchBox_TextChanged"/>
@@ -603,7 +604,27 @@
                         </DockPanel>
                     </Border>
                     <Grid x:Name="V3ListHost" Grid.Row="2"/>
-                    <Border Grid.Row="3" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0">
+                    <Border Grid.Row="3" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="10,8,10,2">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="Layout" Margin="0,0,10,6" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                            <ComboBox Grid.Column="1" Height="24" Margin="0,0,0,6" Padding="4,2,4,2" ToolTip="How the Load Profile window looks." SelectedIndex="{Binding SelectedIndex, ElementName=LayoutComboBox, Mode=TwoWay}">
+                                <ComboBoxItem Content="Original"/>
+                                <ComboBoxItem Content="Split View"/>
+                                <ComboBoxItem Content="Shelves"/>
+                            </ComboBox>
+                            <TextBlock Grid.Row="1" Text="CPU Threads" Margin="0,0,10,6" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                            <ComboBox x:Name="V3ThreadsComboBox" Grid.Row="1" Grid.Column="1" Height="24" Margin="0,0,0,6" Padding="4,2,4,2"/>
+                        </Grid>
+                    </Border>
+                    <Border Grid.Row="4" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0">
                         <DockPanel Margin="10,0,10,0" VerticalAlignment="Center">
                             <Button DockPanel.Dock="Right" Width="30" Height="28" Margin="6,0,0,0" Padding="0" Click="MoreButton_Click" ToolTip="Scan, Restore Backup and CPU Threads">
                                 <Viewbox Width="14" Height="14"><Path Style="{StaticResource LpDots}" Data="{StaticResource LpMore}"/></Viewbox>
@@ -622,7 +643,7 @@
                 </Grid.RowDefinitions>
                 <TextBlock x:Name="V3EmptyText" Text="Pick a game on the left." HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
                 <ScrollViewer x:Name="V3Details" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
-                    <StackPanel Margin="22,20,22,16">
+                    <StackPanel x:Name="V3DetailsContent" Margin="22,20,22,16">
                         <DockPanel>
                             <Image x:Name="V3GameIcon" DockPanel.Dock="Left" Width="48" Height="48" VerticalAlignment="Top" RenderOptions.BitmapScalingMode="HighQuality"/>
                             <StackPanel Margin="14,0,0,0">
@@ -668,7 +689,7 @@
                                         <ComboBoxItem Content="No"/>
                                     </ComboBox>
                                 </StackPanel>
-                                <StackPanel Orientation="Horizontal" Margin="12,10,12,10" Visibility="{Binding Visibility, ElementName=V3PatchComboBox}">
+                                <StackPanel x:Name="V3PatchRow" Orientation="Horizontal" Margin="12,10,12,10" Visibility="{Binding Visibility, ElementName=V3PatchComboBox}">
                                     <StackPanel Width="250">
                                         <TextBlock Text="Save patch" Foreground="{DynamicResource FontColor}"/>
                                         <TextBlock Text="Patch version reported to the game, for saves made with DAI Mod Manager." FontSize="10.5" Foreground="{DynamicResource SecondaryFontBrush}" TextWrapping="Wrap"/>
@@ -692,7 +713,7 @@
                 </ScrollViewer>
                 <Border Grid.Row="1" Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0">
                     <DockPanel Margin="16,0,12,0">
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <StackPanel x:Name="V3FooterRight" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
                             <Button Content="Cancel" Padding="12,0" Height="28" Click="CancelButton_OnClick"/>
                             <Button Padding="14,0" Height="32" Margin="8,0,0,0" Style="{StaticResource LpAccentButton}" Click="LaunchGameButton_OnClick" IsEnabled="{Binding IsEnabled, ElementName=LaunchGameButton}" ToolTip="Launch the game with its mods without opening the Mod Manager.">
                                 <StackPanel Orientation="Horizontal"><Viewbox Width="12" Height="12"><Path Style="{StaticResource LpGlyph}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource LpZap}"/></Viewbox><TextBlock Text="Quick Launch" Margin="6,0,0,0" VerticalAlignment="Center"/></StackPanel>
@@ -701,14 +722,8 @@
                                 <StackPanel Orientation="Horizontal"><Viewbox Width="11" Height="11"><Path Style="{StaticResource LpGlyph}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource LpPlay}"/></Viewbox><TextBlock Text="Load" Margin="6,0,0,0" VerticalAlignment="Center"/></StackPanel>
                             </Button>
                         </StackPanel>
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <StackPanel x:Name="V3FooterLeft" Orientation="Horizontal" VerticalAlignment="Center">
                             <CheckBox VerticalAlignment="Center" Content="Remember Profile" ToolTip="Automatically load profile when starting the Mod Manager." Padding="4,0,0,1" Foreground="{DynamicResource SecondaryFontBrush}" IsChecked="{Binding IsChecked, ElementName=RememberProfileCheckBox, Mode=TwoWay}"/>
-                            <TextBlock Text="Layout" Margin="14,0,6,0" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
-                            <ComboBox Width="100" Height="24" Padding="4,2,4,2" VerticalAlignment="Center" ToolTip="Load Profile layout, while the new ones are being tested." SelectedIndex="{Binding SelectedIndex, ElementName=LayoutComboBox, Mode=TwoWay}">
-                                <ComboBoxItem Content="Original"/>
-                                <ComboBoxItem Content="Split View"/>
-                                <ComboBoxItem Content="Shelves"/>
-                            </ComboBox>
                         </StackPanel>
                     </DockPanel>
                 </Border>
@@ -724,9 +739,10 @@
             </Grid.RowDefinitions>
             <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
                 <DockPanel Margin="10,0,10,0">
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <StackPanel x:Name="V4TopRight" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                        <Border Width="1" Height="20" Margin="0,0,12,0" Background="{DynamicResource DividerBrush}"/>
                         <TextBlock Text="Layout" Margin="0,0,6,0" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
-                        <ComboBox Width="100" Height="24" Padding="4,2,4,2" VerticalAlignment="Center" ToolTip="Load Profile layout, while the new ones are being tested." SelectedIndex="{Binding SelectedIndex, ElementName=LayoutComboBox, Mode=TwoWay}">
+                        <ComboBox Width="100" Height="24" Padding="4,2,4,2" VerticalAlignment="Center" ToolTip="How the Load Profile window looks." SelectedIndex="{Binding SelectedIndex, ElementName=LayoutComboBox, Mode=TwoWay}">
                             <ComboBoxItem Content="Original"/>
                             <ComboBoxItem Content="Split View"/>
                             <ComboBoxItem Content="Shelves"/>
@@ -738,7 +754,7 @@
                             <Viewbox Width="14" Height="14"><Path Style="{StaticResource LpDots}" Data="{StaticResource LpMore}"/></Viewbox>
                         </Button>
                     </StackPanel>
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <StackPanel x:Name="V4TopLeft" Orientation="Horizontal" VerticalAlignment="Center">
                         <ctrl:FrostyWatermarkTextBox x:Name="V4SearchBox" WatermarkText="Search games" Width="170" Height="26" BorderThickness="1" VerticalContentAlignment="Center" TextChanged="SearchBox_TextChanged"/>
                         <ComboBox Width="110" Height="24" Margin="8,0,0,0" Padding="4,2,4,2" VerticalAlignment="Center" ToolTip="Sort" SelectedIndex="{Binding SelectedIndex, ElementName=SortComboBox, Mode=TwoWay}">
                             <ComboBoxItem Content="A-Z"/>
@@ -771,10 +787,10 @@
                 </DockPanel>
             </Border>
             <Grid x:Name="V4ListHost" Grid.Row="1"/>
-            <Border Grid.Row="2" Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="0,2,0,0" Padding="14,10,12,10">
+            <Border x:Name="V4LaunchBar" Grid.Row="2" Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="0,2,0,0" Padding="14,10,12,10">
                 <StackPanel>
                     <DockPanel>
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <StackPanel x:Name="V4LaunchButtons" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
                             <Button Content="Cancel" Padding="12,0" Height="28" Click="CancelButton_OnClick"/>
                             <Button Padding="14,0" Height="32" Margin="8,0,0,0" Style="{StaticResource LpAccentButton}" Click="LaunchGameButton_OnClick" IsEnabled="{Binding IsEnabled, ElementName=LaunchGameButton}" ToolTip="Launch the game with its mods without opening the Mod Manager.">
                                 <StackPanel Orientation="Horizontal"><Viewbox Width="12" Height="12"><Path Style="{StaticResource LpGlyph}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource LpZap}"/></Viewbox><TextBlock Text="Quick Launch" Margin="6,0,0,0" VerticalAlignment="Center"/></StackPanel>
@@ -790,8 +806,12 @@
                         </StackPanel>
                     </DockPanel>
                     <DockPanel Margin="52,8,0,0">
-                        <CheckBox DockPanel.Dock="Right" VerticalAlignment="Center" Content="Remember Profile" ToolTip="Automatically load profile when starting the Mod Manager." Padding="4,0,0,1" Foreground="{DynamicResource SecondaryFontBrush}" IsChecked="{Binding IsChecked, ElementName=RememberProfileCheckBox, Mode=TwoWay}"/>
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" MinHeight="24">
+                        <CheckBox x:Name="V4RememberBox" DockPanel.Dock="Right" Margin="16,0,0,0" VerticalAlignment="Center" Content="Remember Profile" ToolTip="Automatically load profile when starting the Mod Manager." Padding="4,0,0,1" Foreground="{DynamicResource SecondaryFontBrush}" IsChecked="{Binding IsChecked, ElementName=RememberProfileCheckBox, Mode=TwoWay}"/>
+                        <StackPanel x:Name="V4ThreadsPanel" DockPanel.Dock="Right" Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="CPU Threads" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                            <ComboBox x:Name="V4ThreadsComboBox" Width="100" Margin="6,0,0,0" Style="{StaticResource LpSmallCombo}"/>
+                        </StackPanel>
+                        <StackPanel x:Name="V4OptionsRow" Orientation="Horizontal" VerticalAlignment="Center" MinHeight="24">
                             <StackPanel x:Name="V4ShadowPanel" Orientation="Horizontal" Margin="0,0,14,0" Visibility="Collapsed" ToolTip="Fixes outfit mods whose shadows stretch out,&#x0a;or whose coat tails and other parts&#x0a;shoot out into long spikes.&#x0a;The mod files are not changed.&#x0a;&#x0a;Same setting as Fix Stretched Mod Outfits in&#x0a;Options > Dragon Age Inquisition.&#x0a;Changing it rebuilds ModData on the next launch.">
                                 <TextBlock Text="Fix Mod Outfits" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
                                 <ComboBox Width="56" Margin="6,0,0,0" Style="{StaticResource LpSmallCombo}" SelectionChanged="ShadowComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
