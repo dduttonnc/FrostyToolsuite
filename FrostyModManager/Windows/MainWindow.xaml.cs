@@ -1250,6 +1250,7 @@ namespace FrostyModManager
         // straight back into this game, without the Load Profile window and without changing Remember Profile Choice
         private void RestartIntoThisGame()
         {
+            StoreWindowBounds();
             SaveColumnWidths();
             Config.Save();
             Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location, $"-profile \"{ProfilesLibrary.ProfileName}\"") { WorkingDirectory = Environment.CurrentDirectory });
@@ -3772,6 +3773,7 @@ namespace FrostyModManager
         {
             Config.Add("UseDefaultProfile2", false);
             Config.Remove("DefaultProfile2");
+            StoreWindowBounds();
             Config.Save();
 
             Process.Start(Assembly.GetExecutingAssembly().Location);
