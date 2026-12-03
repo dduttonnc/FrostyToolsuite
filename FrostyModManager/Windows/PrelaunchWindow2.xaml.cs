@@ -479,7 +479,7 @@ namespace FrostyModManager.Windows
                 ThreadsComboBox.Items.Add(new ComboBoxItem { Content = (i == WorkerPool.DefaultThreads) ? i + " (default)" : i.ToString(), Tag = i });
             ThreadsComboBox.SelectedIndex = Math.Min(WorkerPool.MaxThreads, ThreadsComboBox.Items.Count) - 1;
             ThreadsComboBox.ToolTip = "CPU threads Frosty uses to build its cache and apply mods. The same setting as in Options > Performance.";
-            FillLayoutThreadsComboBoxes();
+            FillSplitViewThreadsComboBox();
 
             RefreshConfigurationList();
 

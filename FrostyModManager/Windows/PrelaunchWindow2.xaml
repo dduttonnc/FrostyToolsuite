@@ -807,10 +807,6 @@
                     </DockPanel>
                     <DockPanel Margin="52,8,0,0">
                         <CheckBox x:Name="V4RememberBox" DockPanel.Dock="Right" Margin="16,0,0,0" VerticalAlignment="Center" Content="Remember Profile" ToolTip="Automatically load profile when starting the Mod Manager." Padding="4,0,0,1" Foreground="{DynamicResource SecondaryFontBrush}" IsChecked="{Binding IsChecked, ElementName=RememberProfileCheckBox, Mode=TwoWay}"/>
-                        <StackPanel x:Name="V4ThreadsPanel" DockPanel.Dock="Right" Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="CPU Threads" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
-                            <ComboBox x:Name="V4ThreadsComboBox" Width="100" Margin="6,0,0,0" Style="{StaticResource LpSmallCombo}"/>
-                        </StackPanel>
                         <StackPanel x:Name="V4OptionsRow" Orientation="Horizontal" VerticalAlignment="Center" MinHeight="24">
                             <StackPanel x:Name="V4ShadowPanel" Orientation="Horizontal" Margin="0,0,14,0" Visibility="Collapsed" ToolTip="Fixes outfit mods whose shadows stretch out,&#x0a;or whose coat tails and other parts&#x0a;shoot out into long spikes.&#x0a;The mod files are not changed.&#x0a;&#x0a;Same setting as Fix Stretched Mod Outfits in&#x0a;Options > Dragon Age Inquisition.&#x0a;Changing it rebuilds ModData on the next launch.">
                                 <TextBlock Text="Fix Mod Outfits" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
