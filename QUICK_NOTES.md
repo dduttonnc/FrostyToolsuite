@@ -16,11 +16,11 @@ Nothing to delete after updating.
 - Online-only games Frosty will never support (Garden Warfare, Anthem, NFS Edge, Battlefield 2042) show '(Not Supported)' and can't be loaded
 
 ### QoL
+- Load Profile: 2 new layouts, Split View and Shelves, in the new Layout drop-down
 - Load Profile (Split View and Shelves): make your own game categories and drag games into them. They fold, with Expand All and Collapse All buttons
 - Not Supported games always sit in their own locked category
 - Drag category headers to put categories in your own order, or use Move Category Up and Down
 - New 'Manual' sort in Load Profile: drag games into the order you want
-- Load Profile: 2 new layouts, Split View and Shelves, in the new Layout drop-down
 
 ### Star Wars Battlefront (2015)
 - Now a tested game, with no 'hasn't been tested' message (EA app only, Steam/Epic untested)
