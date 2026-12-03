@@ -63,13 +63,13 @@ namespace FrostyModManager.Windows
                 SortComboBox.SelectedIndex = Array.IndexOf(profileSorts, "AToZ");
         }
 
-        // [DAI fix] CPU Threads in Split View, kept in step with the Original one
-        private void FillSplitViewThreadsComboBox()
+        // [DAI fix] CPU Threads in Shelves, kept in step with the Original one
+        private void FillShelvesThreadsComboBox()
         {
             foreach (ComboBoxItem item in ThreadsComboBox.Items)
-                V3ThreadsComboBox.Items.Add(new ComboBoxItem { Content = item.Content, Tag = item.Tag });
-            V3ThreadsComboBox.ToolTip = ThreadsComboBox.ToolTip;
-            V3ThreadsComboBox.SetBinding(Selector.SelectedIndexProperty, new Binding(nameof(Selector.SelectedIndex)) { Source = ThreadsComboBox, Mode = BindingMode.TwoWay });
+                V4ThreadsComboBox.Items.Add(new ComboBoxItem { Content = item.Content, Tag = item.Tag });
+            V4ThreadsComboBox.ToolTip = ThreadsComboBox.ToolTip;
+            V4ThreadsComboBox.SetBinding(Selector.SelectedIndexProperty, new Binding(nameof(Selector.SelectedIndex)) { Source = ThreadsComboBox, Mode = BindingMode.TwoWay });
         }
 
         private bool minSizePending;
@@ -121,7 +121,7 @@ namespace FrostyModManager.Windows
                     break;
                 case ShelvesLayout:
                     width = Math.Max(20 + RowWidth(V4TopLeft) + RowWidth(V4TopRight),
-                        Math.Max(230 + RowWidth(V4LaunchButtons), 78 + RowWidth(V4OptionsRow) + RowWidth(V4RememberBox)));
+                        Math.Max(230 + RowWidth(V4LaunchButtons), 78 + RowWidth(V4OptionsRow) + RowWidth(V4ThreadsPanel) + RowWidth(V4RememberBox)));
                     height = 46 + V4LaunchBar.DesiredSize.Height + 120;
                     break;
                 default:
