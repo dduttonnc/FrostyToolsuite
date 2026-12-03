@@ -43,6 +43,7 @@ namespace FrostyModManager.Windows
             TaskbarItemInfo = new System.Windows.Shell.TaskbarItemInfo();
 
             rowPanel = ConfigurationListView.ItemsPanel;
+            SetUpCategories();
             ApplyView(!Frosty.Core.Windows.ModManagerOptionsData.IsDetailedProfileView());
 
             // no maximize button; a title bar double-click would maximize past the screen edges
@@ -579,8 +580,8 @@ namespace FrostyModManager.Windows
 
         private void ConfigurationListView_OnMouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
-            // [DAI fix] a double-click on the patch dropdown isn't a double-click on the game
-            if (IsInComboBox(e.OriginalSource as DependencyObject))
+            // [DAI fix] a double-click on the patch dropdown or a category header isn't a double-click on the game
+            if (IsInComboBox(e.OriginalSource as DependencyObject) || FindParent<ListBoxItem>(e.OriginalSource as DependencyObject) == null)
                 return;
 
             SelectConfiguration();
@@ -621,10 +622,11 @@ namespace FrostyModManager.Windows
 
             // create
             Config.AddGame(fi.Name.Remove(fi.Name.Length - 4), fi.DirectoryName);
-            configurations.Add(new FrostyConfiguration(fi.Name.Remove(fi.Name.Length - 4)));
+            configurations.Add(new FrostyConfiguration(fi.Name.Remove(fi.Name.Length - 4)) { NotSupported = IsNotSupported(fi.Name.Remove(fi.Name.Length - 4)) });
             Config.Save();
 
             ConfigurationListView.Items.Refresh();
+            ApplyCategories();
         }
 
         private void ScanButton_OnClick(object sender, RoutedEventArgs e)
@@ -689,7 +691,7 @@ namespace FrostyModManager.Windows
                             return false;
 
                         Config.AddGame(profileName, fi.DirectoryName);
-                        configurations.Add(new FrostyConfiguration(profileName));
+                        configurations.Add(new FrostyConfiguration(profileName) { NotSupported = IsNotSupported(profileName) });
                         return true;
                     });
                     if (added)
@@ -790,6 +792,7 @@ namespace FrostyModManager.Windows
 
                 configurations.Remove(selectedItem);
                 ConfigurationListView.Items.Refresh();
+                ApplyCategories();
 
                 ConfigurationListView.SelectedIndex = -1;
                 Config.Save();
@@ -839,6 +842,7 @@ namespace FrostyModManager.Windows
                 }
 
                 ConfigurationListView.ItemsSource = configurations;
+                ApplyCategories();
             });
         }
         
