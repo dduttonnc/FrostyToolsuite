@@ -1593,6 +1593,12 @@
                         <RadioButton x:Name="v2PluginsTab" Content="Plugins" GroupName="v2Pages" Style="{StaticResource V2PageTabStyle}" Checked="v2PageTab_Checked"/>
                         <RadioButton x:Name="v2DexTab" Content="Dex Mods" GroupName="v2Pages" Style="{StaticResource V2PageTabStyle}" Visibility="Collapsed" Checked="v2PageTab_Checked"/>
                         <RadioButton x:Name="v2LogTab" Content="Log" GroupName="v2Pages" Style="{StaticResource V2PageTabStyle}" Checked="v2PageTab_Checked"/>
+                        <Button x:Name="v2CompactButton" Style="{StaticResource GhostButtonStyle}" Height="32" Padding="10,0,10,0" Margin="10,0,0,0" Click="v2CompactButton_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock x:Name="v2CompactGlyph" Text="&#xE70E;" Style="{StaticResource GlyphTextStyle}" FontSize="11" Foreground="{DynamicResource IconBrush}" Margin="0,0,7,0"/>
+                                <TextBlock x:Name="v2CompactText" Text="Smaller Header" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
                     </StackPanel>
                 </DockPanel>
             </Border>
@@ -1635,12 +1641,6 @@
                                 </StackPanel>
                             </Button>
                             <StackPanel x:Name="v2LaunchHost" Orientation="Horizontal" Margin="0,0,0,6"/>
-                            <Button x:Name="v2CompactButton" Style="{StaticResource GhostButtonStyle}" Height="34" Padding="10,0,10,0" Margin="2,0,0,6" Click="v2CompactButton_Click">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock x:Name="v2CompactGlyph" Text="&#xE70E;" Style="{StaticResource GlyphTextStyle}" FontSize="11" Foreground="{DynamicResource IconBrush}" Margin="0,0,7,0"/>
-                                    <TextBlock x:Name="v2CompactText" Text="Smaller Header" VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </Button>
                         </WrapPanel>
                     </StackPanel>
                 </Grid>
