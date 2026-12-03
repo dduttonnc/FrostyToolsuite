@@ -10,7 +10,13 @@ Frosty Editor changes are in [EDITOR_CHANGELOG.md](EDITOR_CHANGELOG.md).
 
 # 1. Frosty by dduttonnc
 
-Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[DS fix]`, `[SWBF2 fix]`, `[MEC fix]` and `[NFSU fix]` for those games' own changes).
+Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[DS fix]`, `[SWBF2 fix]`, `[MEC fix]`, `[NFSU fix]` and `[SWBF fix]` for those games' own changes).
+
+## Not released yet
+
+- Star Wars Battlefront (2015): `ConfirmUntested` no longer asks 'Untested Profile' for `starwarsbattlefront` and lists it with the tested games. The Editor still asks. Marked `[SWBF fix]` (`FrostyModManager/Windows/PrelaunchWindow2.xaml.cs`)
+- Star Wars Battlefront (2015): new `ProfilesLibrary.AddYear` adds " (2015)" to the profile's display name and to `FrostyConfiguration.GameName`, so the Load Profile list, title bar and messages in both programs name the right game. The profile key and saved settings don't change. Marked `[SWBF fix]` (`FrostySdk/ProfilesLibrary.cs`, `FrostyPlugin/FrostyConfiguration.cs`)
+- New `PrelaunchWindow2.IsNotSupported` for online-only profiles that will never be supported (`PVZ.Main_Win64_Retail`, `Anthem`, `NFSOL`, `BF2042`). `FrostyConfiguration.NotSupported` and `ListName` add '(Not Supported)' to the Load Profile list in both views. Load and Quick Launch stay disabled, a double-click shows a message, and a desktop shortcut, `-profile` start or remembered profile for one shows a Not Supported message instead of loading it. The Editor's list is unchanged (`FrostyModManager/Windows/PrelaunchWindow2.xaml`, `FrostyModManager/Windows/PrelaunchWindow2.xaml.cs`, `FrostyModManager/DesktopShortcut.cs`, `FrostyPlugin/FrostyConfiguration.cs`)
 
 ## 1.7.8
 

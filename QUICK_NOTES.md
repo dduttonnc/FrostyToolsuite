@@ -4,9 +4,20 @@ The short version of what changed. Full notes: [PATCH_NOTES.md](PATCH_NOTES.md).
 
 DAI = Dragon Age: Inquisition, DAV = Dragon Age: The Veilguard, MEA = Mass Effect: Andromeda, SWBF2 = Star Wars Battlefront II.
 
-Tested games: DAI, DAV, MEA, Dead Space (2023), SWBF2, Mirror's Edge Catalyst and NFS Unbound. Other games open with an 'untested' warning.
+Tested games: DAI, DAV, MEA, Dead Space (2023), Star Wars Battlefront (2015), SWBF2, Mirror's Edge Catalyst and NFS Unbound. Other games open with an 'untested' warning. Online-only games are marked Not Supported and can't be loaded.
 
 Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
+
+## Not released yet
+
+Nothing to delete after updating.
+
+### General
+- Online-only games Frosty will never support (Garden Warfare, Anthem, NFS Edge, Battlefield 2042) show '(Not Supported)' and can't be loaded
+
+### Star Wars Battlefront (2015)
+- Now a tested game, with no 'hasn't been tested' message (EA app only, Steam/Epic untested)
+- Shows '(2015)' after its name so it isn't mixed up with the 2004 game
 
 ## 1.7.8
 

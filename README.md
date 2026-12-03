@@ -1,7 +1,7 @@
 # Frosty Toolsuite (Dragon Age: Inquisition, Dragon Age: The Veilguard, Mass Effect: Andromeda and more)
 The most advanced modding platform for games running on DICE's Frostbite game engine.
 
-This version runs Dragon Age: Inquisition, Dragon Age: The Veilguard and Mass Effect: Andromeda from one Frosty Mod Manager, with fixes for DAI `.daimod` mods and a much faster cache build and mod apply. It's also tested with Dead Space (2023), Star Wars Battlefront II, Mirror's Edge Catalyst and Need for Speed Unbound.
+This version runs Dragon Age: Inquisition, Dragon Age: The Veilguard and Mass Effect: Andromeda from one Frosty Mod Manager, with fixes for DAI `.daimod` mods and a much faster cache build and mod apply. It's also tested with Dead Space (2023), Star Wars Battlefront (2015), Star Wars Battlefront II, Mirror's Edge Catalyst and Need for Speed Unbound.
 
 <a title="Downloads" href="https://github.com/dduttonnc/FrostyToolsuite/releases">
   <img alt="Downloads" src="https://img.shields.io/github/downloads/dduttonnc/FrostyToolsuite/total?color=white&label=Downloads&logo=github&style=flat-square"></a>
@@ -13,11 +13,12 @@ This version runs Dragon Age: Inquisition, Dragon Age: The Veilguard and Mass Ef
 * Dragon Age: The Veilguard (EA app)
 * Mass Effect: Andromeda (EA app)
 * Dead Space (2023) (Steam, EA app untested)
+* Star Wars Battlefront (2015) (EA app)
 * Star Wars Battlefront II (EA app)
 * Mirror's Edge Catalyst (EA app, offline fix included)
 * Need for Speed Unbound (EA app, single player only)
 
-Other games the original Frosty supports can still be picked, with an 'untested' warning first.
+Other games the original Frosty supports can still be picked, with an 'untested' warning first. Online-only games (Plants vs Zombies Garden Warfare, Anthem, Need for Speed Edge and Battlefield 2042) are marked Not Supported and can't be loaded.
 
 ## Release
 Download the latest release from [releases](https://github.com/dduttonnc/FrostyToolsuite/releases/latest). What changed in each version is in [PATCH_NOTES.md](PATCH_NOTES.md), with a quick summary in [QUICK_NOTES.md](QUICK_NOTES.md). Frosty Editor changes are in [EDITOR_PATCH_NOTES.md](EDITOR_PATCH_NOTES.md), with a quick summary in [EDITOR_QUICK_NOTES.md](EDITOR_QUICK_NOTES.md).
@@ -43,7 +44,7 @@ This is a fork of a fork. Thanks to everyone whose work it is built on:
 * **Mirror's Edge Catalyst offline fix**: xpawelsky, https://github.com/xpawelsky/me-catalyst-offline-menu-fix
 * **Bioware Localization plugin**: KrrKs
 * **Contributors along the way**: Mophead, Wannkunstbeikor, Brawltendo, Dyvinia, Zhpete, NoOneOfSignificance, AllyJaxx, MrJTGaming, Wavebend, CosmicDreamsofCode
-* **This version** (DAI, Veilguard, Mass Effect: Andromeda, Dead Space, SWBF2, Mirror's Edge Catalyst and NFS Unbound in one build, DAI and MEA mod fixes, multithreading): dduttonnc
+* **This version** (DAI, Veilguard, Mass Effect: Andromeda, Dead Space, Star Wars Battlefront (2015), SWBF2, Mirror's Edge Catalyst and NFS Unbound in one build, DAI and MEA mod fixes, multithreading): dduttonnc
 * **Frosty Toolsuite v2**, the next generation, is at https://github.com/FrostyToolsuite/FrostyToolsuite
 * **Icons** on the Build ModData and Advanced tools, and the Mod Manager's Lucide icon set: Lucide, https://lucide.dev
 * **The other icon sets** in the Mod Manager's Icons option: Tabler Icons (https://tabler.io/icons), Phosphor Icons (https://phosphoricons.com), Material Design Icons by Google (https://fonts.google.com/icons) and Ionicons (https://ionic.io/ionicons)

@@ -122,6 +122,11 @@ namespace FrostyModManager
             ProfilesLibrary.SelectProfile(profile);
 
             string game = GameName();
+            if (PrelaunchWindow2.IsNotSupported(profile))
+            {
+                FrostyMessageBox.Show($"{game} isn't supported. It's an online-only game, so Frosty won't load mods for it.", "Not Supported");
+                return false;
+            }
             string gameExe = GameExe(profile);
             if (!File.Exists(gameExe))
             {

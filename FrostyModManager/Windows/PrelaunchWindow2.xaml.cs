@@ -87,7 +87,7 @@ namespace FrostyModManager.Windows
         private void UpdateGameInfo()
         {
             FrostyConfiguration configuration = simpleView ? ConfigurationListView.SelectedItem as FrostyConfiguration : null;
-            ProfileNameTextBlock.Text = configuration?.GameName;
+            ProfileNameTextBlock.Text = configuration?.ListName;
             ProfilePathTextBlock.Text = configuration?.Location;
             GameInfoStackPanel.Visibility = (configuration != null) ? Visibility.Visible : Visibility.Collapsed;
             SelectGameTextBlock.Visibility = (configuration != null) ? Visibility.Collapsed : Visibility.Visible;
@@ -176,7 +176,7 @@ namespace FrostyModManager.Windows
 
         private void LaunchGameButton_OnClick(object sender, RoutedEventArgs e)
         {
-            if (ConfigurationListView.SelectedItem is FrostyConfiguration configuration && ConfirmUntested(configuration))
+            if (ConfigurationListView.SelectedItem is FrostyConfiguration configuration && !BlockNotSupported(configuration) && ConfirmUntested(configuration))
                 LaunchGame(configuration.ProfileName);
         }
 
@@ -489,6 +489,8 @@ namespace FrostyModManager.Windows
 
             // [DAI fix] Frosty restarting itself goes straight back to the same game
             FrostyConfiguration restartGame = configurations.FirstOrDefault(x => x.ProfileName == App.StartProfile);
+            if (restartGame != null && BlockNotSupported(restartGame))
+                restartGame = null;
             if (restartGame != null)
             {
                 await Task.Delay(1);
@@ -522,6 +524,8 @@ namespace FrostyModManager.Windows
                         FrostyMessageBox.Show("There was an error when trying to load game using specified profile.", "Frosty Mod Manager");
                         return;
                     }
+                    if (BlockNotSupported(defaultConfiguration))
+                        return;
 
                     await Task.Delay(1);
                     LaunchConfiguration(defaultConfiguration.ProfileName);
@@ -541,8 +545,8 @@ namespace FrostyModManager.Windows
             bool selected = configuration != null;
             ModifyConfigurationButton.IsEnabled = selected;
             RemoveConfigurationButton.IsEnabled = selected;
-            LaunchConfigurationButton.IsEnabled = selected;
-            LaunchGameButton.IsEnabled = selected;
+            LaunchConfigurationButton.IsEnabled = selected && !configuration.NotSupported;
+            LaunchGameButton.IsEnabled = selected && !configuration.NotSupported;
             OpenFolderButton.IsEnabled = selected;
             UpdateGameInfo();
         }
@@ -814,7 +818,7 @@ namespace FrostyModManager.Windows
                 {
                     try
                     {
-                        configurations.Add(new FrostyConfiguration(profile));
+                        configurations.Add(new FrostyConfiguration(profile) { NotSupported = IsNotSupported(profile) });
                     }
                     catch (FileNotFoundException)
                     {
@@ -872,18 +876,32 @@ namespace FrostyModManager.Windows
             if (ConfigurationListView.SelectedIndex == -1)
                 return;
 
-            if (ConfigurationListView.SelectedItem is FrostyConfiguration configuration && ConfirmUntested(configuration))
+            if (ConfigurationListView.SelectedItem is FrostyConfiguration configuration && !BlockNotSupported(configuration) && ConfirmUntested(configuration))
                 OpenModManager(configuration.ProfileName, false);
             ConfigurationListView.SelectedIndex = -1;
         }
 
+        // [DAI fix] online-only games that will never get mod support: Garden Warfare, Anthem, NFS Edge, Battlefield 2042
+        private static readonly string[] notSupportedProfiles = { "PVZ.Main_Win64_Retail", "Anthem", "NFSOL", "BF2042" };
+
+        public static bool IsNotSupported(string profile) => profile != null && notSupportedProfiles.Contains(profile, StringComparer.OrdinalIgnoreCase);
+
+        private static bool BlockNotSupported(FrostyConfiguration configuration)
+        {
+            if (!configuration.NotSupported)
+                return false;
+
+            FrostyMessageBox.Show($"{configuration.GameName} isn't supported. It's an online-only game, so Frosty won't load mods for it.", "Not Supported");
+            return true;
+        }
+
         private static bool ConfirmUntested(FrostyConfiguration configuration)
         {
-            // [DAI fix] DAI is supported again; [MEA fix] so is MEA; [DS fix] and Dead Space; [SWBF2 fix] and Battlefront II; [MEC fix] and Mirror's Edge Catalyst; [NFSU fix] and NFS Unbound
-            if (configuration.ProfileName == "Dragon Age The Veilguard" || configuration.ProfileName == "DragonAgeInquisition" || configuration.ProfileName == "MassEffectAndromeda" || configuration.ProfileName == "Dead Space" || configuration.ProfileName == "starwarsbattlefrontii" || configuration.ProfileName == "MirrorsEdgeCatalyst" || configuration.ProfileName == "NeedForSpeedUnbound")
+            // [DAI fix] DAI is supported again; [MEA fix] so is MEA; [DS fix] and Dead Space; [SWBF2 fix] and Battlefront II; [MEC fix] and Mirror's Edge Catalyst; [NFSU fix] and NFS Unbound; [SWBF fix] and Battlefront (2015)
+            if (configuration.ProfileName == "Dragon Age The Veilguard" || configuration.ProfileName == "DragonAgeInquisition" || configuration.ProfileName == "MassEffectAndromeda" || configuration.ProfileName == "Dead Space" || configuration.ProfileName == "starwarsbattlefrontii" || configuration.ProfileName == "MirrorsEdgeCatalyst" || configuration.ProfileName == "NeedForSpeedUnbound" || configuration.ProfileName.Equals("starwarsbattlefront", StringComparison.OrdinalIgnoreCase))
                 return true;
 
-            return FrostyMessageBox.Show($"{configuration.GameName} hasn't been tested with this version of Frosty.\n\nTested games: Dragon Age\u2122: Inquisition, Dragon Age\u2122: The Veilguard, Mass Effect\u2122: Andromeda, Dead Space\u2122, STAR WARS\u2122 Battlefront\u2122 II, Mirror's Edge\u2122 Catalyst and Need for Speed\u2122 Unbound\n\nDo you wish to continue anyway?", "Untested Profile", MessageBoxButton.YesNo) == MessageBoxResult.Yes;
+            return FrostyMessageBox.Show($"{configuration.GameName} hasn't been tested with this version of Frosty.\n\nTested games: Dragon Age\u2122: Inquisition, Dragon Age\u2122: The Veilguard, Mass Effect\u2122: Andromeda, Dead Space\u2122, STAR WARS\u2122 Battlefront\u2122 (2015), STAR WARS\u2122 Battlefront\u2122 II, Mirror's Edge\u2122 Catalyst and Need for Speed\u2122 Unbound\n\nDo you wish to continue anyway?", "Untested Profile", MessageBoxButton.YesNo) == MessageBoxResult.Yes;
         }
 
         private async Task ScanGames()
