@@ -24,6 +24,7 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 - New Backup and Restore tools under Advanced: save all your settings, or your settings and every mod, to one file and restore it later, even on a fresh install. Decryption keys are not included. They have their own Back Up Keys and Restore Keys
 - Expand All and Collapse All buttons in both mod lists and in Options
 - The main window remembers its size and position
+- New experimental UI Version 2 layout for the main window (Options > Theme > Layout). UI Version 1 stays the default
 - Available Mods: categories show how many mods they hold
 - Available Mods: Skyhold and skyhold are one group now, and column widths and folded groups are remembered
 - New 'Floating Panes' option splits the Mod Manager into three windows (Options > Main Window, or the Tools menu)
