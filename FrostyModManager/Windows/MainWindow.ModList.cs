@@ -23,6 +23,7 @@ namespace FrostyModManager
         private readonly ModCategoryGrouping modCategories = new ModCategoryGrouping();
         private readonly Dictionary<string, double> defaultColumnWidths = new Dictionary<string, double>();
         private HashSet<string> foldedModGroups;
+        private GridView availableGridView;
 
         private void GroupAvailableMods()
         {
@@ -48,12 +49,16 @@ namespace FrostyModManager
             using (view.DeferRefresh())
             {
                 view.GroupDescriptions.Clear();
-                view.GroupDescriptions.Add(groups);
-                view.CustomSort = modCategories;
+                // [DAI fix] UIv2 with its category list shows the mods without groups
+                if (!V2FlatList)
+                    view.GroupDescriptions.Add(groups);
+                v2Sort.Grouping = V2FlatList ? null : modCategories;
+                view.CustomSort = v2 ? (IComparer)v2Sort : modCategories;
             }
 
             GongSolutions.Wpf.DragDrop.DragDrop.SetIsDragSource(availableModsList, modCategories.Manual);
             GongSolutions.Wpf.DragDrop.DragDrop.SetIsDropTarget(availableModsList, modCategories.Manual);
+            RefreshV2Categories();
         }
 
         #region -- [DAI fix] Manual categories: the player's own groups instead of the mod authors' --
@@ -310,23 +315,7 @@ namespace FrostyModManager
                 }
                 else if (header != null)
                 {
-                    bool sub = header.Contains("/");
-                    MenuItem newSub = CategoryMenuItem("New Subcategory...", () => NewSubcategory(header, false));
-                    newSub.IsEnabled = ModCategoryGrouping.Depth(header) < MaxCategoryDepth;
-                    if (!newSub.IsEnabled)
-                    {
-                        newSub.ToolTip = "Subcategories can go " + MaxCategoryDepth + " levels deep.";
-                        ToolTipService.SetShowOnDisabled(newSub, true);
-                    }
-                    menu.Items.Add(newSub);
-                    menu.Items.Add(CategoryMenuItem(sub ? "Rename Subcategory..." : "Rename Category...", () => RenameCategory(header)));
-                    MenuItem delete = CategoryMenuItem(sub ? "Delete Subcategory" : "Delete Category", () => DeleteCategory(header));
-                    delete.IsEnabled = sub || CanDeleteCategory(header);
-                    delete.ToolTip = sub
-                        ? "Removes this subcategory and the ones in it. Their mods go up to " + ModCategoryGrouping.LastPart(ModCategoryGrouping.ParentOf(header)) + "."
-                        : "Removes this category and its subcategories. Mods you moved into them go back to the category their author gave them. Mods their author put in them go to " + ModCategoryGrouping.DefaultCategory + ".";
-                    ToolTipService.SetShowOnDisabled(delete, true);
-                    menu.Items.Add(delete);
+                    AddCategoryItems(menu.Items, header);
                 }
 
                 menu.Items.Add(CategoryMenuItem("New Category...", () => NewCategory(false)));
@@ -336,11 +325,38 @@ namespace FrostyModManager
             menu.Items.Add(CategoryMenuItem("Expand All Categories", () => SetAllModGroupsExpanded(true)));
             menu.Items.Add(CategoryMenuItem("Collapse All Categories", () => SetAllModGroupsExpanded(false)));
             menu.Items.Add(new Separator { Tag = CategoryMenuTag });
+            menu.Items.Add(ManualCategoriesMenuItem());
+        }
 
+        // also used by the UIv2 category list
+        private void AddCategoryItems(ItemCollection items, string header)
+        {
+            bool sub = header.Contains("/");
+            MenuItem newSub = CategoryMenuItem("New Subcategory...", () => NewSubcategory(header, false));
+            newSub.IsEnabled = ModCategoryGrouping.Depth(header) < MaxCategoryDepth;
+            if (!newSub.IsEnabled)
+            {
+                newSub.ToolTip = "Subcategories can go " + MaxCategoryDepth + " levels deep.";
+                ToolTipService.SetShowOnDisabled(newSub, true);
+            }
+            items.Add(newSub);
+            items.Add(CategoryMenuItem(sub ? "Rename Subcategory..." : "Rename Category...", () => RenameCategory(header)));
+            MenuItem delete = CategoryMenuItem(sub ? "Delete Subcategory" : "Delete Category", () => DeleteCategory(header));
+            delete.IsEnabled = sub || CanDeleteCategory(header);
+            delete.ToolTip = sub
+                ? "Removes this subcategory and the ones in it. Their mods go up to " + ModCategoryGrouping.LastPart(ModCategoryGrouping.ParentOf(header)) + "."
+                : "Removes this category and its subcategories. Mods you moved into them go back to the category their author gave them. Mods their author put in them go to " + ModCategoryGrouping.DefaultCategory + ".";
+            ToolTipService.SetShowOnDisabled(delete, true);
+            items.Add(delete);
+        }
+
+        private MenuItem ManualCategoriesMenuItem()
+        {
+            bool manual = ManualCategories;
             MenuItem mode = CategoryMenuItem("Manual Categories", () => SetManualCategories(!manual));
             mode.IsChecked = manual;
             mode.ToolTip = "Group this list by categories you make yourself instead of the ones the mod authors set. Also under Options > Main Window.";
-            menu.Items.Add(mode);
+            return mode;
         }
 
         // one entry per category; a category with subcategories, or room for one, gets a submenu
@@ -487,8 +503,9 @@ namespace FrostyModManager
 
         private void LoadColumnWidths()
         {
+            availableGridView = (GridView)availableModsList.View;
             string[] saved = Config.Get<string>(ColumnWidthsKey, "").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries);
-            foreach (GridViewColumn column in ((GridView)availableModsList.View).Columns)
+            foreach (GridViewColumn column in availableGridView.Columns)
             {
                 string header = column.Header as string;
                 if (header == null)
@@ -504,7 +521,7 @@ namespace FrostyModManager
         private void SaveColumnWidths()
         {
             List<string> widths = new List<string>();
-            foreach (GridViewColumn column in ((GridView)availableModsList.View).Columns)
+            foreach (GridViewColumn column in availableGridView.Columns)
             {
                 // a double-clicked divider leaves Width unset and the column sized to its content
                 double width = double.IsNaN(column.Width) ? column.ActualWidth : column.Width;
@@ -516,7 +533,7 @@ namespace FrostyModManager
 
         private void resetColumnsMenuItem_Click(object sender, RoutedEventArgs e)
         {
-            foreach (GridViewColumn column in ((GridView)availableModsList.View).Columns)
+            foreach (GridViewColumn column in availableGridView.Columns)
             {
                 if (column.Header is string header && defaultColumnWidths.TryGetValue(header, out double width))
                     column.Width = width;

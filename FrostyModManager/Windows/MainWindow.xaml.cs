@@ -425,6 +425,7 @@ namespace FrostyModManager
 
             InitFloatingPanes();
             LoadColumnWidths();
+            InitUIv2();
         }
 
         private void FrostyWindow_FrostyLoaded(object sender, EventArgs e)
@@ -607,6 +608,7 @@ namespace FrostyModManager
                 RefreshDexMods();
 
                 dexTabItem.Visibility = Visibility.Visible;
+                v2DexTab.Visibility = Visibility.Visible;
                 dexHeader.Visibility = Visibility.Visible;
                 dexInstall.Header = "Installed";
                 dexInstall.IsEnabled = false;
@@ -3507,6 +3509,7 @@ namespace FrostyModManager
         private void SelectedProfile_AppliedModsUpdated(object sender, RoutedEventArgs e)
         {
             UpdateAppliedCategories();
+            UpdateV2Counts();
             if (tabControl.SelectedItem.Equals(conflictsTabItem))
                 UpdateConflicts();
 
@@ -3826,7 +3829,8 @@ namespace FrostyModManager
                 return true;
             };
 
-            availableModsList.Items.Filter = new Predicate<object>((object a) => appliedOrNotFilter((IFrostyMod)a) && nameFilter((IFrostyMod)a));
+            availableModsList.Items.Filter = new Predicate<object>((object a) => appliedOrNotFilter((IFrostyMod)a) && nameFilter((IFrostyMod)a) && V2CategoryMatch((IFrostyMod)a));
+            UpdateV2Counts();
 
             // J-Lyt | Changed text based on applied filter.
             if (availableModsFilterTextBox.Text != "")
@@ -3912,7 +3916,7 @@ namespace FrostyModManager
         {
             OptionsWindow win = new OptionsWindow();
             win.ShowDialog();
-            ApplyFloatingPanes();
+            ApplyLayoutAndPanes();
             GroupAvailableMods();
         }
 
