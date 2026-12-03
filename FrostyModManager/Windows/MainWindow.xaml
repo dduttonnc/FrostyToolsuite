@@ -531,13 +531,13 @@
                         <Button x:Name="showAvailableButton" Height="32" Padding="12,0,14,0" Margin="0,0,8,0" Visibility="Collapsed" ToolTip="Show the Available Mods window again" Click="showPaneButton_Click">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="&#xE923;" Style="{StaticResource GlyphTextStyle}" Foreground="{DynamicResource IconBrush}" Margin="0,0,8,0"/>
-                                <TextBlock Text="Available Mods" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="showAvailableText" Text="Available Mods" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
                         <Button x:Name="showAppliedButton" Height="32" Padding="12,0,14,0" Margin="0,0,8,0" Visibility="Collapsed" ToolTip="Show the Applied Mods window again" Click="showPaneButton_Click">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="&#xE923;" Style="{StaticResource GlyphTextStyle}" Foreground="{DynamicResource IconBrush}" Margin="0,0,8,0"/>
-                                <TextBlock Text="Applied Mods" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="showAppliedText" Text="Applied Mods" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
                     </StackPanel>
@@ -1552,9 +1552,9 @@
             </Grid.RowDefinitions>
 
             <!-- Top bar -->
-            <Border Grid.Row="0" Background="{DynamicResource MenuItemBackground}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
+            <Border x:Name="v2TopBar" Grid.Row="0" Background="{DynamicResource MenuItemBackground}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
                 <DockPanel Height="48" Margin="12,0,12,0">
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <StackPanel x:Name="v2TopRight" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button x:Name="v2ThemeButton" Style="{StaticResource GhostButtonStyle}" Height="32" Padding="10,0,10,0" ToolTip="Pick a theme" Click="v2ThemeButton_Click">
                             <StackPanel Orientation="Horizontal">
                                 <Viewbox Width="16" Height="16" Margin="0,0,7,0"><Path Style="{StaticResource LineIconStyle}" Data="{StaticResource LucidePalette}"/></Viewbox>
@@ -1655,7 +1655,7 @@
                 </Grid.ColumnDefinitions>
 
                 <!-- Mod library -->
-                <Border Grid.Column="0" Style="{StaticResource V2CardStyle}" ClipToBounds="True">
+                <Border x:Name="v2LibraryCard" Grid.Column="0" Style="{StaticResource V2CardStyle}" ClipToBounds="True">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
@@ -1720,7 +1720,7 @@
                 <GridSplitter Grid.Column="1" Width="12" HorizontalAlignment="Stretch" Background="Transparent" ResizeDirection="Columns"/>
 
                 <!-- Active pack -->
-                <Border Grid.Column="2" Style="{StaticResource V2CardStyle}" ClipToBounds="True">
+                <Border x:Name="v2PackCard" Grid.Column="2" Style="{StaticResource V2CardStyle}" ClipToBounds="True">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>

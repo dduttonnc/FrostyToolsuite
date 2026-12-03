@@ -68,22 +68,15 @@ namespace FrostyModManager
             v2Sort.Mode = (sort >= 0 && sort <= 2) ? sort : 0;
             v2SortComboBox.SelectedIndex = v2Sort.Mode;
             orderComboBox.SelectionChanged += (s, e) => UpdateV2OrderHint();
-            Loaded += (s, e) => ApplyLayout();
         }
 
-        // UIv2 docks the floating panes before it takes their controls; UIv1 takes them back before they float again
+        // floating panes are docked while the layout changes, then float again in the new layout
         private void ApplyLayoutAndPanes()
         {
-            if (IsUIv2Wanted)
-            {
-                ApplyFloatingPanes();
-                ApplyLayout();
-            }
-            else
-            {
-                ApplyLayout();
-                ApplyFloatingPanes();
-            }
+            if (floating && IsUIv2Wanted != v2)
+                DockPanes();
+            ApplyLayout();
+            ApplyFloatingPanes();
         }
 
         private void ApplyLayout()
@@ -166,8 +159,13 @@ namespace FrostyModManager
             MoveTo(LoadedDEXMods, v2DexHost);
 
             // Tools menu entries that only make sense in UIv1
-            SetV2(floatingPanesMenuItem, VisibilityProperty, Visibility.Collapsed);
             SetV2(resetColumnsMenuItem, VisibilityProperty, Visibility.Collapsed);
+            MoveTo(showAvailableButton, v2TopRight, 0);
+            MoveTo(showAppliedButton, v2TopRight, 1);
+            SetV2(showAvailableText, TextBlock.TextProperty, "Mod Library");
+            SetV2(showAppliedText, TextBlock.TextProperty, "Active Pack");
+            SetV2(showAvailableButton, ToolTipProperty, "Show the Mod Library window again");
+            SetV2(showAppliedButton, ToolTipProperty, "Show the Active Pack window again");
 
             v1Root.Visibility = Visibility.Collapsed;
             v2Root.Visibility = Visibility.Visible;
@@ -351,6 +349,7 @@ namespace FrostyModManager
             Config.Add(CompactHeaderKey, !Config.Get<bool>(CompactHeaderKey, false));
             Config.Save();
             ApplyV2Header();
+            ApplyV2FloatingPage();
         }
 
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
@@ -430,7 +429,7 @@ namespace FrostyModManager
             if (v2Root == null || v2ModsPage == null)
                 return;
 
-            v2ModsPage.Visibility = v2ModsTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+            v2ModsPage.Visibility = v2ModsTab.IsChecked == true && !floating ? Visibility.Visible : Visibility.Collapsed;
             v2PluginsPage.Visibility = v2PluginsTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
             v2DexPage.Visibility = v2DexTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
             v2LogPage.Visibility = v2LogTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
@@ -440,7 +439,42 @@ namespace FrostyModManager
             if (v2DexTab.IsChecked == true && v2)
                 RefreshDexMods();
             if (v2)
+            {
                 ApplyV2Header();
+                ApplyV2FloatingPage();
+            }
+        }
+
+        private bool V2PageOverPanes => v2 && floating && v2ModsTab.IsChecked != true;
+
+        // with Floating Panes the bar is the header; another page makes it tall enough to show that page
+        private void ApplyV2FloatingPage()
+        {
+            if (!v2 || !floating || closingPanes)
+                return;
+
+            if (v2ModsTab.IsChecked == true)
+            {
+                barHeight = MeasureV2BarHeight();
+                SetBarHeight(barHeight);
+            }
+            else
+            {
+                SetBarHeight(Math.Max(MeasureV2BarHeight() + 320 * FrostyFontScale.Scale, dockedBounds.Height));
+            }
+            ShowPanes(IsVisible);
+        }
+
+        // title bar, top bar and game header, at the current Font Size
+        private double MeasureV2BarHeight()
+        {
+            UpdateLayout();
+            double scale = FrostyFontScale.Scale;
+            double chrome = ActualHeight - rootGrid.ActualHeight * scale;
+            if (double.IsNaN(chrome) || chrome < 0 || chrome > 120 * scale)
+                chrome = 32 * scale;
+            double content = v2TopBar.ActualHeight + v2Header.ActualHeight + v2Header.Margin.Top + 12;
+            return Math.Round(chrome + content * scale);
         }
 
         // the Tools and Help entries are lent to the drop-down while it is open, so the UIv1 menu keeps them
