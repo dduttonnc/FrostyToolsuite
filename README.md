@@ -41,6 +41,7 @@ This is a fork of a fork. Thanks to everyone whose work it is built on:
 * **Frosty for Dragon Age: The Veilguard**: J-Lyt, https://github.com/J-Lyt/FrostyToolsuite
 * **Dead Space (2023) mod support**: based on HarGabt's Frosty 1.0.7 fork, https://github.com/HarGabt/FrostyToolsuite
 * **Mirror's Edge Catalyst offline fix**: xpawelsky, https://github.com/xpawelsky/me-catalyst-offline-menu-fix
+* **Bioware Localization plugin**: KrrKs
 * **Contributors along the way**: Mophead, Wannkunstbeikor, Brawltendo, Dyvinia, Zhpete, NoOneOfSignificance, AllyJaxx, MrJTGaming, Wavebend, CosmicDreamsofCode
 * **This version** (DAI, Veilguard, Mass Effect: Andromeda, Dead Space, SWBF2, Mirror's Edge Catalyst and NFS Unbound in one build, DAI and MEA mod fixes, multithreading): dduttonnc
 * **Frosty Toolsuite v2**, the next generation, is at https://github.com/FrostyToolsuite/FrostyToolsuite
