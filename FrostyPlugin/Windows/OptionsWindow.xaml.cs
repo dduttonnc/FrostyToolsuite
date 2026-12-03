@@ -911,7 +911,7 @@ namespace Frosty.Core.Windows
             FloatingPanes = Config.Get<bool>("FloatingPanes", false);
             MovePanesTogether = Config.Get<bool>("FloatingPanesMoveTogether", false);
 
-            Layout = new CustomComboData<string, string>(layoutValues, new List<string>() { "UI Version 1", "UI Version 2 (experimental)" });
+            Layout = new CustomComboData<string, string>(layoutValues, new List<string>() { "UI Version 1 (default)", "UI Version 2 (experimental)" });
             Layout.SelectedIndex = Math.Max(0, layoutValues.IndexOf(Config.Get<string>("UILayout", "UIv1")));
 
             PostLaunchBehavior = new CustomComboData<string, string>(postLaunchValues, postLaunchNames);
