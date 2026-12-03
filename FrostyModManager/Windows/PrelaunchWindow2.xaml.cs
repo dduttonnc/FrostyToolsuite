@@ -89,7 +89,7 @@ namespace FrostyModManager.Windows
         private void UpdateGameInfo()
         {
             FrostyConfiguration selected = ConfigurationListView.SelectedItem as FrostyConfiguration;
-            FrostyConfiguration configuration = (simpleView && layout == 0) ? selected : null;
+            FrostyConfiguration configuration = (simpleView && layout == OriginalLayout) ? selected : null;
             ProfileNameTextBlock.Text = configuration?.ListName;
             ProfilePathTextBlock.Text = configuration?.Location;
             GameInfoStackPanel.Visibility = (configuration != null) ? Visibility.Visible : Visibility.Collapsed;
@@ -102,7 +102,7 @@ namespace FrostyModManager.Windows
 
         // [DAI fix] the window is resizable and keeps its size between sessions (one size per view), like the Options window
         private Size openedSize;
-        private string SizeKey => (layout == 0 ? "ProfileWindow" : "ProfileWindow" + layoutNames[layout]) + (simpleView ? "Simple" : "");
+        private string SizeKey => (layout == OriginalLayout ? "ProfileWindow" : "ProfileWindow" + layoutNames[layout]) + (simpleView ? "Simple" : "");
 
         // [DAI fix] sizes are saved as they are at 100% Font Size; the window is scaled as it loads, so only a loaded one scales here
         private double SizeScale => IsLoaded ? FrostyFontScale.Scale : 1.0;
@@ -318,7 +318,7 @@ namespace FrostyModManager.Windows
             ComboBox selectedCombo = SelectedGamePatchComboBox();
             if (selectedCombo != null)
                 FillPatchComboBox(selectedCombo, ConfigurationListView.SelectedItem as FrostyConfiguration);
-            if (rowPatchComboBox != null && !simpleView && (layout == 0 || layout == 1))
+            if (rowPatchComboBox != null && !simpleView && layout == OriginalLayout)
                 FillPatchComboBox(rowPatchComboBox, rowPatchComboBox.DataContext as FrostyConfiguration);
         }
 
@@ -468,6 +468,8 @@ namespace FrostyModManager.Windows
             LaunchGameButton.IsEnabled = false;
             OpenFolderButton.IsEnabled = false;
             SortComboBox.SelectedIndex = Math.Max(0, Array.IndexOf(profileSorts, Config.Get("ProfileSort", "AToZ")));
+            if (!CategoriesShown && ManualSort)
+                SortComboBox.SelectedIndex = Array.IndexOf(profileSorts, "AToZ");
             ViewComboBox.SelectedIndex = simpleView ? 1 : 0;
             LayoutComboBox.SelectedIndex = layout;
 

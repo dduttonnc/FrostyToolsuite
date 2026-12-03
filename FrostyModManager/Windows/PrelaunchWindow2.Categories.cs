@@ -78,7 +78,7 @@ namespace FrostyModManager.Windows
         // no groups at all until there's a category to show, so the list looks as it always did
         private void ApplyCategories()
         {
-            bool grouped = HasCategories || configurations.Any(x => x.NotSupported);
+            bool grouped = CategoriesShown && (HasCategories || configurations.Any(x => x.NotSupported));
 
             using (ConfigurationListView.Items.DeferRefresh())
             {
@@ -98,8 +98,8 @@ namespace FrostyModManager.Windows
                 }
             }
 
-            ExpandAllCategoriesButton.Visibility = grouped ? Visibility.Visible : Visibility.Collapsed;
-            CollapseAllCategoriesButton.Visibility = grouped ? Visibility.Visible : Visibility.Collapsed;
+            foreach (Button button in new[] { V3ExpandAllButton, V3CollapseAllButton, V4ExpandAllButton, V4CollapseAllButton })
+                button.Visibility = grouped ? Visibility.Visible : Visibility.Collapsed;
             ApplySort();
         }
 
@@ -422,6 +422,12 @@ namespace FrostyModManager.Windows
         // built each time it opens: on a game, on a category header, or on empty space
         private void ConfigurationListView_ContextMenuOpening(object sender, ContextMenuEventArgs e)
         {
+            if (!CategoriesShown)
+            {
+                e.Handled = true;
+                return;
+            }
+
             DependencyObject source = e.OriginalSource as DependencyObject;
             FrostyConfiguration game = (FindParent<ListBoxItem>(source)?.DataContext) as FrostyConfiguration;
             string category = game != null ? CategoryOf(game) : (FindParent<GroupItem>(source)?.DataContext as CollectionViewGroup)?.Name as string;
@@ -514,7 +520,7 @@ namespace FrostyModManager.Windows
 
         public override bool CanStartDrag(IDragInfo dragInfo)
         {
-            return (window.HasCategories || window.ManualSort) && dragInfo.SourceItem is FrostyConfiguration configuration && !configuration.NotSupported && base.CanStartDrag(dragInfo);
+            return window.CategoriesShown && (window.HasCategories || window.ManualSort) && dragInfo.SourceItem is FrostyConfiguration configuration && !configuration.NotSupported && base.CanStartDrag(dragInfo);
         }
     }
 

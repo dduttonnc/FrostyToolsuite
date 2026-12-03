@@ -13,41 +13,52 @@ using System.Windows.Shapes;
 
 namespace FrostyModManager.Windows
 {
-    // [DAI fix] temporary Layout drop-down: the original Load Profile window and three new layouts to test, all on the same game list
+    // [DAI fix] temporary Layout drop-down: the Original Load Profile window and the Split View and Shelves layouts to test, all on the same game list.
+    // Categories and Manual sort are only in the new layouts
     public partial class PrelaunchWindow2
     {
         private const string LayoutKey = "ProfileLayout";
-        private static readonly string[] layoutNames = { "Original", "v2", "v3", "v4" };
-        private static readonly int[] layoutMinWidths = { 740, 780, 840, 840 };
-        private static readonly int[] layoutWidths = { 740, 800, 860, 860 };
-        private static readonly int[] layoutSimpleHeights = { 250, 430, 560, 470 };
-        private static readonly int[] layoutDetailedHeights = { 400, 560, 560, 580 };
+        private const int OriginalLayout = 0;
+        private const int SplitViewLayout = 1;
+        private const int ShelvesLayout = 2;
+        // saved names stay as they were while testing; v2 was dropped
+        private static readonly string[] layoutNames = { "Original", "v3", "v4" };
+        private static readonly int[] layoutMinWidths = { 740, 840, 840 };
+        private static readonly int[] layoutWidths = { 740, 860, 860 };
+        private static readonly int[] layoutSimpleHeights = { 250, 560, 470 };
+        private static readonly int[] layoutDetailedHeights = { 400, 560, 580 };
 
         private int layout;
         private bool syncingViewToggles;
         private string searchText = "";
 
+        internal bool CategoriesShown => layout != OriginalLayout;
+
         private static int ReadLayout() => Math.Max(0, Array.IndexOf(layoutNames, Config.Get(LayoutKey, "Original")));
 
         private void ShowLayout()
         {
-            Panel host = layout == 1 ? V2ListHost : layout == 2 ? V3ListHost : layout == 3 ? V4ListHost : (Panel)OriginalListHost;
+            Panel host = layout == SplitViewLayout ? V3ListHost : layout == ShelvesLayout ? V4ListHost : (Panel)OriginalListHost;
             if (ConfigurationListView.Parent is Panel current && current != host)
             {
                 current.Children.Remove(ConfigurationListView);
                 host.Children.Add(ConfigurationListView);
             }
 
-            OriginalRoot.Visibility = layout == 0 ? Visibility.Visible : Visibility.Collapsed;
-            V2Root.Visibility = layout == 1 ? Visibility.Visible : Visibility.Collapsed;
-            V3Root.Visibility = layout == 2 ? Visibility.Visible : Visibility.Collapsed;
-            V4Root.Visibility = layout == 3 ? Visibility.Visible : Visibility.Collapsed;
-            ConfigurationListView.Padding = new Thickness(layout == 3 ? 10 : 6);
-            if (layout == 2)
+            OriginalRoot.Visibility = layout == OriginalLayout ? Visibility.Visible : Visibility.Collapsed;
+            V3Root.Visibility = layout == SplitViewLayout ? Visibility.Visible : Visibility.Collapsed;
+            V4Root.Visibility = layout == ShelvesLayout ? Visibility.Visible : Visibility.Collapsed;
+            ConfigurationListView.Padding = new Thickness(layout == ShelvesLayout ? 10 : 6);
+            if (layout == SplitViewLayout)
                 ConfigurationListView.Background = Brushes.Transparent;
             else
                 ConfigurationListView.SetResourceReference(Control.BackgroundProperty, "WindowBackground");
             MinWidth = layoutMinWidths[layout] * SizeScale;
+
+            // the Original window has no Manual sort
+            ManualSortItem.Visibility = CategoriesShown ? Visibility.Visible : Visibility.Collapsed;
+            if (!CategoriesShown && ManualSort)
+                SortComboBox.SelectedIndex = Array.IndexOf(profileSorts, "AToZ");
         }
 
         private void LayoutComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -62,6 +73,7 @@ namespace FrostyModManager.Windows
             ClearSearch();
             ShowLayout();
             ApplyView(simpleView);
+            ApplyCategories();
             ConfigurationListView.SelectedItem = selected;
             UpdateGameInfo();
 
@@ -78,17 +90,11 @@ namespace FrostyModManager.Windows
 
             switch (layout)
             {
-                case 1:
-                    template = simple ? "LpIconTemplate" : "V2RowTemplate";
-                    container = simple ? "IconItemStyle" : "V2RowItemStyle";
-                    if (simple)
-                        group = "V2SideCategoryStyle";
-                    break;
-                case 2:
+                case SplitViewLayout:
                     template = simple ? "LpIconTemplate" : "V3RowTemplate";
                     container = simple ? "IconItemStyle" : "V3RowItemStyle";
                     break;
-                case 3:
+                case ShelvesLayout:
                     template = simple ? "V4ShelfTemplate" : "V4CardTemplate";
                     container = simple ? "V4ShelfItemStyle" : "V4CardItemStyle";
                     group = "V4BoxCategoryStyle";
@@ -131,9 +137,9 @@ namespace FrostyModManager.Windows
             syncingViewToggles = true;
             try
             {
-                foreach (RadioButton toggle in new[] { V2SimpleToggle, V3SimpleToggle, V4SimpleToggle })
+                foreach (RadioButton toggle in new[] { V3SimpleToggle, V4SimpleToggle })
                     toggle.IsChecked = simpleView;
-                foreach (RadioButton toggle in new[] { V2DetailedToggle, V3DetailedToggle, V4DetailedToggle })
+                foreach (RadioButton toggle in new[] { V3DetailedToggle, V4DetailedToggle })
                     toggle.IsChecked = !simpleView;
             }
             finally
@@ -142,20 +148,10 @@ namespace FrostyModManager.Windows
             }
         }
 
-        // the game shown above or beside the list in v2 to v4, with its options where the layout has them
+        // the game shown beside or under the list in the new layouts, with its options
         private void UpdateLayoutGameInfo(FrostyConfiguration selected)
         {
-            FrostyConfiguration v2 = layout == 1 ? selected : null;
-            V2GameIcon.Source = v2?.Thumbnail;
-            V2GameName.Text = v2?.ListName ?? "Select Game";
-            V2GamePath.Text = v2?.Location;
-            V2GamePath.Visibility = v2 != null ? Visibility.Visible : Visibility.Collapsed;
-            FrostyConfiguration v2Options = simpleView ? v2 : null;
-            FillPatchComboBox(V2PatchComboBox, v2Options);
-            FillShadowPanel(V2ShadowPanel, v2Options);
-            FillEarlyLoaderPanel(V2EarlyLoaderPanel, v2Options);
-
-            FrostyConfiguration v3 = layout == 2 ? selected : null;
+            FrostyConfiguration v3 = layout == SplitViewLayout ? selected : null;
             V3EmptyText.Visibility = v3 == null ? Visibility.Visible : Visibility.Collapsed;
             V3Details.Visibility = v3 != null ? Visibility.Visible : Visibility.Collapsed;
             if (v3 != null)
@@ -182,7 +178,7 @@ namespace FrostyModManager.Windows
             bool anyOption = V3PatchComboBox.Visibility == Visibility.Visible || V3ShadowPanel.Visibility == Visibility.Visible || V3EarlyLoaderPanel.Visibility == Visibility.Visible;
             V3NoOptionsText.Visibility = anyOption ? Visibility.Collapsed : Visibility.Visible;
 
-            FrostyConfiguration v4 = layout == 3 ? selected : null;
+            FrostyConfiguration v4 = layout == ShelvesLayout ? selected : null;
             V4GameIcon.Source = v4?.Thumbnail;
             V4GameName.Text = v4?.ListName ?? "Select Game";
             V4GamePath.Text = v4?.Location;
@@ -196,9 +192,8 @@ namespace FrostyModManager.Windows
         {
             switch (layout)
             {
-                case 1: return simpleView ? V2PatchComboBox : null;
-                case 2: return V3PatchComboBox;
-                case 3: return V4PatchComboBox;
+                case SplitViewLayout: return V3PatchComboBox;
+                case ShelvesLayout: return V4PatchComboBox;
                 default: return simpleView ? SimplePatchComboBox : null;
             }
         }
@@ -224,7 +219,7 @@ namespace FrostyModManager.Windows
 
         private void ClearSearch()
         {
-            foreach (FrostyWatermarkTextBox box in new[] { V2SearchBox, V3SearchBox, V4SearchBox })
+            foreach (FrostyWatermarkTextBox box in new[] { V3SearchBox, V4SearchBox })
             {
                 if (box.Text.Length == 0)
                     continue;
@@ -237,7 +232,7 @@ namespace FrostyModManager.Windows
             ApplySearch();
         }
 
-        // Scan, Restore Backup and CPU Threads; on v4 also the clicked game's Modify, Remove and Open Folder
+        // Scan, Restore Backup and CPU Threads; on Shelves also the clicked game's Modify, Remove and Open Folder
         private void MoreButton_Click(object sender, RoutedEventArgs e)
         {
             Button button = (Button)sender;
