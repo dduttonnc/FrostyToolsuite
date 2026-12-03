@@ -1607,7 +1607,8 @@
                             <BlurEffect Radius="80"/>
                         </Ellipse.Effect>
                     </Ellipse>
-                    <Path x:Name="v2HeaderArt" Data="{DynamicResource PaneDecoLeftGeometry}" Fill="{DynamicResource PaneDecoLeftBrush}" Opacity="{DynamicResource PaneDecoOpacity}" Stretch="Uniform" HorizontalAlignment="Right" VerticalAlignment="Bottom" MaxHeight="240" Margin="0,8,150,-30" IsHitTestVisible="False"/>
+                    <!-- [DAI fix] the theme art follows the header's height and never sets it -->
+                    <Path x:Name="v2HeaderArt" Data="{DynamicResource PaneDecoLeftGeometry}" Fill="{DynamicResource PaneDecoLeftBrush}" Opacity="{DynamicResource PaneDecoOpacity}" Stretch="Uniform" HorizontalAlignment="Right" VerticalAlignment="Center" Height="{Binding ActualHeight, ElementName=v2HeaderText}" MaxHeight="240" Margin="0,0,150,0" IsHitTestVisible="False"/>
                     <Border x:Name="v2GameIconFrame" HorizontalAlignment="Right" VerticalAlignment="Center" Width="104" Height="104" Margin="0,0,40,0" CornerRadius="22" Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1">
                         <Border.Effect>
                             <DropShadowEffect Color="Black" BlurRadius="24" ShadowDepth="6" Opacity="0.45"/>
