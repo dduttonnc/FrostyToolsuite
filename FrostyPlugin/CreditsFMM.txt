@@ -23,6 +23,10 @@ https://github.com/dduttonnc/FrostyToolsuite/releases For the latest version of 
 
 https://github.com/CadeEvs/FrostyToolsuite for original Frosty
 
+https://github.com/J-Lyt/FrostyToolsuite for J-Lyt's Frosty for Dragon Age: The Veilguard
+
+https://github.com/HarGabt/FrostyToolsuite for HarGabt's Frosty 1.0.7 fork (Dead Space)
+
 https://github.com/FrostyToolsuite/FrostyToolsuite for FrostyToolsuite v2 (not yet released)
 
 
