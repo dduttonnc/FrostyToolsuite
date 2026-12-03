@@ -869,10 +869,10 @@ namespace Frosty.Core.Windows
         // [DAI fix] UIv1 is the usual window; the Mod Manager switches when Options closes
         [Category("Interface")]
         [DisplayName("Layout")]
-        [Description("How the Mod Manager's main window is laid out. Both layouts do the same things and use the same theme, icons and font size. The change shows when Options closes, and UIv1 can be picked again at any time.")]
+        [Description("How the Mod Manager's main window is laid out. Both layouts do the same things and use the same theme, icons and font size. The change shows when Options closes, and UI Version 1 can be picked again at any time.")]
         [ChoiceDescriptions(
-            "UIv1: the usual layout, with Available Mods on the left and Applied Mods on the right.",
-            "UIv2 (experimental): a newer layout with a header for the game and pack, the Mod Library with its categories on the left, the Active Pack on the right, and pages for Plugins and the Log.")]
+            "UI Version 1: the usual layout, with Available Mods on the left and Applied Mods on the right.",
+            "UI Version 2: an experimental newer layout with a header for the game and pack, the Mod Collection with its categories on the left, the selected pack on the right, and pages for Plugins and the Log.")]
         [EbxFieldMeta(EbxFieldType.Struct)]
         [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
         public CustomComboData<string, string> Layout { get; set; }
@@ -882,7 +882,7 @@ namespace Frosty.Core.Windows
         // [DAI fix] off is the single window; the Mod Manager switches when Options closes
         [Category("Interface")]
         [DisplayName("Floating Panes")]
-        [Description("Splits the Mod Manager into three windows that can be moved and resized on their own: the top bar, Available Mods and Applied Mods. Their positions are remembered. The change shows when Options closes.\r\n\r\nTools > Floating Panes is the same switch, and closing one of the pane windows puts everything back in a single window. Minimizing a pane window hides only that pane. Its button on the top bar or a click on Frosty's taskbar button brings it back. Minimizing the top bar minimizes all three. In the UIv2 layout the Mod Library and Active Pack become the two windows, and the Plugins and Log pages open in the top window.")]
+        [Description("Splits the Mod Manager into three windows that can be moved and resized on their own: the top bar, Available Mods and Applied Mods. Their positions are remembered. The change shows when Options closes.\r\n\r\nTools > Floating Panes is the same switch, and closing one of the pane windows puts everything back in a single window. Minimizing a pane window hides only that pane. Its button on the top bar or a click on Frosty's taskbar button brings it back. Minimizing the top bar minimizes all three. In UI Version 2 the Mod Collection and the pack become the two windows, and the Plugins and Log pages open in the top window.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool FloatingPanes { get; set; } = false;
 
@@ -911,7 +911,7 @@ namespace Frosty.Core.Windows
             FloatingPanes = Config.Get<bool>("FloatingPanes", false);
             MovePanesTogether = Config.Get<bool>("FloatingPanesMoveTogether", false);
 
-            Layout = new CustomComboData<string, string>(layoutValues, new List<string>() { "UIv1 (default)", "UIv2 (experimental)" });
+            Layout = new CustomComboData<string, string>(layoutValues, new List<string>() { "UI Version 1", "UI Version 2" });
             Layout.SelectedIndex = Math.Max(0, layoutValues.IndexOf(Config.Get<string>("UILayout", "UIv1")));
 
             PostLaunchBehavior = new CustomComboData<string, string>(postLaunchValues, postLaunchNames);

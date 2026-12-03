@@ -1666,7 +1666,7 @@
                         <Rectangle Grid.RowSpan="4" Fill="{DynamicResource PaneTintLeftBrush}" IsHitTestVisible="False"/>
                         <DockPanel Margin="14,12,12,8">
                             <StackPanel x:Name="v2LibraryButtons" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"/>
-                            <TextBlock Text="Mod Library" Style="{StaticResource V2CardTitleStyle}"/>
+                            <TextBlock Text="Mod Collection" Style="{StaticResource V2CardTitleStyle}"/>
                             <TextBlock x:Name="v2LibraryCount" Style="{StaticResource V2CountStyle}"/>
                         </DockPanel>
                         <DockPanel Grid.Row="1" Margin="14,0,12,10" LastChildFill="True">
@@ -1739,7 +1739,7 @@
                                     </StackPanel>
                                 </Button>
                             </StackPanel>
-                            <TextBlock Text="Active Pack" Style="{StaticResource V2CardTitleStyle}"/>
+                            <TextBlock x:Name="v2PackTitle" Text="Active Pack" Style="{StaticResource V2CardTitleStyle}" TextTrimming="CharacterEllipsis"/>
                             <TextBlock x:Name="v2PackCount" Style="{StaticResource V2CountStyle}"/>
                         </DockPanel>
                         <DockPanel Grid.Row="1" Margin="14,0,12,8">

@@ -107,7 +107,7 @@ namespace FrostyModManager
             MoveTo(createShortcutButton, v2LaunchHost);
             SetV2(createShortcutButton, MarginProperty, new Thickness(0, 0, 8, 0));
 
-            // Mod Library
+            // Mod Collection
             MoveTo(installModButton, v2LibraryButtons);
             MoveTo(uninstallModButton, v2LibraryButtons);
             MoveTo(availableModsFilterTextBox, v2SearchHost, 0);
@@ -162,10 +162,10 @@ namespace FrostyModManager
             SetV2(resetColumnsMenuItem, VisibilityProperty, Visibility.Collapsed);
             MoveTo(showAvailableButton, v2TopRight, 0);
             MoveTo(showAppliedButton, v2TopRight, 1);
-            SetV2(showAvailableText, TextBlock.TextProperty, "Mod Library");
-            SetV2(showAppliedText, TextBlock.TextProperty, "Active Pack");
-            SetV2(showAvailableButton, ToolTipProperty, "Show the Mod Library window again");
-            SetV2(showAppliedButton, ToolTipProperty, "Show the Active Pack window again");
+            SetV2(showAvailableText, TextBlock.TextProperty, "Mod Collection");
+            SetV2(showAppliedText, TextBlock.TextProperty, V2PackTitle);
+            SetV2(showAvailableButton, ToolTipProperty, "Show the Mod Collection window again");
+            SetV2(showAppliedButton, ToolTipProperty, "Show the pack window again");
 
             v1Root.Visibility = Visibility.Collapsed;
             v2Root.Visibility = Visibility.Visible;
@@ -523,7 +523,7 @@ namespace FrostyModManager
 
         #endregion
 
-        #region -- Mod Library --
+        #region -- Mod Collection --
 
         private void ApplyV2CategoryList()
         {
@@ -656,7 +656,25 @@ namespace FrostyModManager
 
             List<FrostyAppliedMod> mods = selectedPack?.AppliedMods.Where(mod => !mod.IsSeparator).ToList() ?? new List<FrostyAppliedMod>();
             int enabled = mods.Count(mod => mod.IsEnabled);
-            v2PackCount.Text = mods.Count == 0 ? "no mods yet" : enabled + " of " + mods.Count + " on";
+            v2PackCount.Text = mods.Count == 0 ? "no mods yet" : enabled + " of " + mods.Count + " enabled";
+
+            v2PackTitle.Text = V2PackTitle;
+            v2PackTitle.ToolTip = v2PackTitle.Text;
+            showAppliedText.Text = v2PackTitle.Text;
+            if (floating && appliedWindow != null)
+                appliedWindow.Title = v2PackTitle.Text;
+        }
+
+        // the pack's own name, so "Default" reads "Default Pack"
+        private string V2PackTitle
+        {
+            get
+            {
+                string name = selectedPack?.Name;
+                if (string.IsNullOrWhiteSpace(name))
+                    return "Active Pack";
+                return name.TrimEnd().EndsWith("pack", StringComparison.OrdinalIgnoreCase) ? name : name + " Pack";
+            }
         }
 
         private void UpdateV2OrderHint()
@@ -756,7 +774,7 @@ namespace FrostyModManager
         }
     }
 
-    // [DAI fix] UIv2 order of the Mod Library: by name or author, inside the category groups when they are shown
+    // [DAI fix] UIv2 order of the Mod Collection: by name or author, inside the category groups when they are shown
     internal class V2ModSort : IComparer
     {
         public int Mode { get; set; }
@@ -789,7 +807,7 @@ namespace FrostyModManager
         }
     }
 
-    // [DAI fix] UIv2 Mod Library second line: category, author and version
+    // [DAI fix] UIv2 Mod Collection second line: category, author and version
     public class ModSubtitleConverter : IValueConverter
     {
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)

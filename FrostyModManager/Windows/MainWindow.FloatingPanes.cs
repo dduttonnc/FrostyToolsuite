@@ -153,9 +153,9 @@ namespace FrostyModManager
             host.Visibility = Visibility.Collapsed;
             rootGrid.Children.Remove(imagePanel);
 
-            availableWindow = CreatePane(v2 ? "Mod Library" : "Available Mods", left, null);
+            availableWindow = CreatePane(v2 ? "Mod Collection" : "Available Mods", left, null);
             // the large screenshot shows over the pane that has the Description tab
-            appliedWindow = CreatePane(v2 ? "Active Pack" : "Applied Mods", right, imagePanel);
+            appliedWindow = CreatePane(v2 ? V2PackTitle : "Applied Mods", right, imagePanel);
 
             floating = true;
             FrostyFontScale.SetKeepSize(this, true);
@@ -180,7 +180,7 @@ namespace FrostyModManager
                 ApplyV2FloatingPage();
         }
 
-        // [DAI fix] UIv1 floats Available Mods and Applied Mods, UIv2 the Mod Library and Active Pack cards
+        // [DAI fix] UIv1 floats Available Mods and Applied Mods, UIv2 the Mod Collection and Active Pack cards
         private FrameworkElement FloatLeft => v2 ? (FrameworkElement)v2LibraryCard : availablePanel;
         private FrameworkElement FloatRight => v2 ? (FrameworkElement)v2PackCard : appliedPanel;
         private Grid FloatHost => v2 ? v2ModsPage : contentGrid;
