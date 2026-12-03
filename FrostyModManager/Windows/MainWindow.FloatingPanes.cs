@@ -76,7 +76,8 @@ namespace FrostyModManager
 
         private void ApplyFloatingPanes()
         {
-            bool wanted = Config.Get<bool>(FloatKey, false);
+            // [DAI fix] UIv2 always stays in one window
+            bool wanted = Config.Get<bool>(FloatKey, false) && !IsUIv2Wanted;
             moveTogether = Config.Get<bool>(MoveTogetherKey, false);
             floatingPanesMenuItem.IsChecked = wanted;
             resetPanesMenuItem.Visibility = wanted ? Visibility.Visible : Visibility.Collapsed;
