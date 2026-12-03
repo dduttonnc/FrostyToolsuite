@@ -202,6 +202,9 @@
     <Compile Include="Windows\PrelaunchWindow2.Categories.cs">
       <DependentUpon>PrelaunchWindow2.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Windows\PrelaunchWindow2.Layouts.cs">
+      <DependentUpon>PrelaunchWindow2.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Windows\SplashWindow.xaml.cs">
       <DependentUpon>SplashWindow.xaml</DependentUpon>
     </Compile>

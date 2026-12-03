@@ -44,6 +44,8 @@ namespace FrostyModManager.Windows
 
             rowPanel = ConfigurationListView.ItemsPanel;
             SetUpCategories();
+            layout = ReadLayout();
+            ShowLayout();
             ApplyView(!Frosty.Core.Windows.ModManagerOptionsData.IsDetailedProfileView());
 
             // no maximize button; a title bar double-click would maximize past the screen edges
@@ -58,14 +60,13 @@ namespace FrostyModManager.Windows
         private void ApplyView(bool simple)
         {
             simpleView = simple;
-            ConfigurationListView.ItemsPanel = simple ? (ItemsPanelTemplate)FindResource("IconPanel") : rowPanel;
-            ConfigurationListView.ItemTemplate = (DataTemplate)FindResource(simple ? "IconTemplate" : "RowTemplate");
-            ConfigurationListView.ItemContainerStyle = (Style)FindResource(simple ? "IconItemStyle" : "RowItemStyle");
+            ApplyLayoutTemplates();
             rowPatchComboBox = null;
+            UpdateViewToggles();
 
-            // each view has its own size
-            Width = MinWidth;
-            Height = (simple ? 250 : 400) * SizeScale;
+            // each view has its own size, in each layout
+            Width = layoutWidths[layout] * SizeScale;
+            Height = (simple ? layoutSimpleHeights[layout] : layoutDetailedHeights[layout]) * SizeScale;
             RestoreSize();
         }
 
@@ -87,7 +88,8 @@ namespace FrostyModManager.Windows
         // icons alone don't say which game it is, so the simple view names it at the top as before
         private void UpdateGameInfo()
         {
-            FrostyConfiguration configuration = simpleView ? ConfigurationListView.SelectedItem as FrostyConfiguration : null;
+            FrostyConfiguration selected = ConfigurationListView.SelectedItem as FrostyConfiguration;
+            FrostyConfiguration configuration = (simpleView && layout == 0) ? selected : null;
             ProfileNameTextBlock.Text = configuration?.ListName;
             ProfilePathTextBlock.Text = configuration?.Location;
             GameInfoStackPanel.Visibility = (configuration != null) ? Visibility.Visible : Visibility.Collapsed;
@@ -95,11 +97,12 @@ namespace FrostyModManager.Windows
             FillPatchComboBox(SimplePatchComboBox, configuration);
             FillShadowPanel(SimpleShadowPanel, configuration);
             FillEarlyLoaderPanel(SimpleEarlyLoaderPanel, configuration);
+            UpdateLayoutGameInfo(selected);
         }
 
         // [DAI fix] the window is resizable and keeps its size between sessions (one size per view), like the Options window
         private Size openedSize;
-        private string SizeKey => simpleView ? "ProfileWindowSimple" : "ProfileWindow";
+        private string SizeKey => (layout == 0 ? "ProfileWindow" : "ProfileWindow" + layoutNames[layout]) + (simpleView ? "Simple" : "");
 
         // [DAI fix] sizes are saved as they are at 100% Font Size; the window is scaled as it loads, so only a loaded one scales here
         private double SizeScale => IsLoaded ? FrostyFontScale.Scale : 1.0;
@@ -280,6 +283,7 @@ namespace FrostyModManager.Windows
         private void PatchComboBox_Loaded(object sender, RoutedEventArgs e)
         {
             ComboBox combo = (ComboBox)sender;
+            rowPatchComboBox = combo;
             FillPatchComboBox(combo, combo.DataContext as FrostyConfiguration);
         }
 
@@ -291,9 +295,6 @@ namespace FrostyModManager.Windows
                 combo.Visibility = Visibility.Collapsed;
                 return;
             }
-
-            if (!simpleView)
-                rowPatchComboBox = combo;
 
             int chosen = Math.Max(gamePatch, Config.Get<int>(DaiPatchVersion.VersionKey, 0, ConfigScope.Game, DaiProfile));
             if (daiSaves == null)
@@ -314,9 +315,10 @@ namespace FrostyModManager.Windows
         private void RefreshPatchComboBox()
         {
             daiSaves = null;
-            if (simpleView)
-                FillPatchComboBox(SimplePatchComboBox, ConfigurationListView.SelectedItem as FrostyConfiguration);
-            else if (rowPatchComboBox != null)
+            ComboBox selectedCombo = SelectedGamePatchComboBox();
+            if (selectedCombo != null)
+                FillPatchComboBox(selectedCombo, ConfigurationListView.SelectedItem as FrostyConfiguration);
+            if (rowPatchComboBox != null && !simpleView && (layout == 0 || layout == 1))
                 FillPatchComboBox(rowPatchComboBox, rowPatchComboBox.DataContext as FrostyConfiguration);
         }
 
@@ -467,6 +469,7 @@ namespace FrostyModManager.Windows
             OpenFolderButton.IsEnabled = false;
             SortComboBox.SelectedIndex = Math.Max(0, Array.IndexOf(profileSorts, Config.Get("ProfileSort", "AToZ")));
             ViewComboBox.SelectedIndex = simpleView ? 1 : 0;
+            LayoutComboBox.SelectedIndex = layout;
 
             for (int i = 1; i <= Environment.ProcessorCount; i++)
                 ThreadsComboBox.Items.Add(new ComboBoxItem { Content = (i == WorkerPool.DefaultThreads) ? i + " (default)" : i.ToString(), Tag = i });
@@ -897,10 +900,14 @@ namespace FrostyModManager.Windows
             return true;
         }
 
+        // [DAI fix] DAI is supported again; [MEA fix] so is MEA; [DS fix] and Dead Space; [SWBF2 fix] and Battlefront II; [MEC fix] and Mirror's Edge Catalyst; [NFSU fix] and NFS Unbound; [SWBF fix] and Battlefront (2015)
+        private static readonly string[] testedProfiles = { "Dragon Age The Veilguard", "DragonAgeInquisition", "MassEffectAndromeda", "Dead Space", "starwarsbattlefrontii", "MirrorsEdgeCatalyst", "NeedForSpeedUnbound", "starwarsbattlefront" };
+
+        internal static bool IsTested(string profile) => profile != null && testedProfiles.Contains(profile, StringComparer.OrdinalIgnoreCase);
+
         private static bool ConfirmUntested(FrostyConfiguration configuration)
         {
-            // [DAI fix] DAI is supported again; [MEA fix] so is MEA; [DS fix] and Dead Space; [SWBF2 fix] and Battlefront II; [MEC fix] and Mirror's Edge Catalyst; [NFSU fix] and NFS Unbound; [SWBF fix] and Battlefront (2015)
-            if (configuration.ProfileName == "Dragon Age The Veilguard" || configuration.ProfileName == "DragonAgeInquisition" || configuration.ProfileName == "MassEffectAndromeda" || configuration.ProfileName == "Dead Space" || configuration.ProfileName == "starwarsbattlefrontii" || configuration.ProfileName == "MirrorsEdgeCatalyst" || configuration.ProfileName == "NeedForSpeedUnbound" || configuration.ProfileName.Equals("starwarsbattlefront", StringComparison.OrdinalIgnoreCase))
+            if (IsTested(configuration.ProfileName))
                 return true;
 
             return FrostyMessageBox.Show($"{configuration.GameName} hasn't been tested with this version of Frosty.\n\nTested games: Dragon Age\u2122: Inquisition, Dragon Age\u2122: The Veilguard, Mass Effect\u2122: Andromeda, Dead Space\u2122, STAR WARS\u2122 Battlefront\u2122 (2015), STAR WARS\u2122 Battlefront\u2122 II, Mirror's Edge\u2122 Catalyst and Need for Speed\u2122 Unbound\n\nDo you wish to continue anyway?", "Untested Profile", MessageBoxButton.YesNo) == MessageBoxResult.Yes;

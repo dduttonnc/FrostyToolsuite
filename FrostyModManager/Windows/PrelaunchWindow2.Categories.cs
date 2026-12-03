@@ -167,6 +167,7 @@ namespace FrostyModManager.Windows
             object selected = ConfigurationListView.SelectedItem;
             ApplyCategories();
             ConfigurationListView.SelectedItem = selected;
+            UpdateGameInfo();
         }
 
         // dropped on a game while Sort is Manual: it goes before or after that game too
