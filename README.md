@@ -50,6 +50,9 @@ This is a fork of a fork. Thanks to everyone whose work it is built on:
 * **Icons** on the Build ModData and Advanced tools, and the Mod Manager's Lucide icon set: Lucide, https://lucide.dev
 * **The other icon sets** in the Mod Manager's Icons option: Tabler Icons (https://tabler.io/icons), Phosphor Icons (https://phosphoricons.com), Material Design Icons by Google (https://fonts.google.com/icons) and Ionicons (https://ionic.io/ionicons)
 
+### Testers
+Thanks to ɱετλτίκί and flowersforthemachines for testing and for reporting the bugs behind several fixes.
+
 The full list is in the About window of the Mod Manager and Editor.
 
 ## License

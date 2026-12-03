@@ -16,6 +16,9 @@ KrrKs (Bioware Localization plugin)
 Chris (Hawthornecub) (UI design)
 Dduttonnc (Merged DAI/DAV, Multi-threading, and DAI MOD fixes)
 
+[Testers]
+Thanks to ɱετλτίκί and flowersforthemachines for testing and for reporting the bugs behind several fixes.
+
 [Acknowledgements]
 Special thanks to GalaxyMan2015: without his years of work and dedication, Frosty would not exist and Frostbite modding would very well still be in the dark ages. Thanks GMan!
 
