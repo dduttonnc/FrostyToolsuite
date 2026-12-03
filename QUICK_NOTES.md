@@ -8,32 +8,44 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 ## 1.7.8
 
-- Dragon Age Day: from December 1 to 4 Frosty wears a Dragon Age theme and opens with a countdown window. Turn either off in Options > Dragon Age Day, or tick 'Disable Dragon Age Day Theme' on the countdown window
-- Four new Dragon Age themes to use any time (Options > Theme)
-- DAI: outfit mods with stretched shadows, or parts that shoot out into long spikes, are fixed while mods are applied. Turn off 'Fix Stretched Mod Outfits' (Options > Dragon Age Inquisition) to go back
-- DAI: ModData is rebuilt once on the next launch, nothing to delete
-- DAV: building the cache is about 4 times faster and Frosty starts faster
-- DAI: building ModData uses about half the memory and applies mods about twice as fast. Frosty also frees that memory when the build ends
-- DAV: fixes the game closing right after launch with mods on some Windows 10 PCs. Turn off 'Veilguard Early Mod Loader' (Options > Launch) to go back
-- Applied Mods: categories (separators) fold and unfold and are remembered. Folding never changes the load order
-- Available Mods: make your own categories with the new 'Manual Mod Categories' option (Options > Main Window, or right-click the list)
-- Manual categories can have subcategories, up to 5 levels deep, and their mods move right with them
+DAI: ModData is rebuilt once on the next launch, nothing to delete.
+
+### Bug fixes
 - Applied Mods: long mod names no longer run under 'High Priority'
 - Settings changed in an older Frosty Mod Manager are no longer undone when this one starts
 - ModData rebuilt by an older Frosty is rebuilt once, so this version's fixes apply
+
+### General
 - New Backup and Restore tools under Advanced: save all your settings, or your settings and every mod, to one file and restore it later, even on a fresh install. Decryption keys are not included. They have their own Back Up Keys and Restore Keys
-- Expand All and Collapse All buttons in both mod lists and in Options
-- The main window remembers its size and position
+- Frosty Editor changes now have their own notes
+
+### UI
 - New experimental UI Version 2 layout for the main window (Options > Theme > Layout). UI Version 1 stays the default
-- Available Mods: categories show how many mods they hold
-- Available Mods: Skyhold and skyhold are one group now, and column widths and folded groups are remembered
-- New 'Floating Panes' option splits the Mod Manager into three windows (Options > Main Window, or the Tools menu)
-- Options: Interface is now four groups (Theme, Dragon Age Day, Main Window, Startup and Loading). Folded groups are remembered and the Filter box finds settings by the names you see
-- Much less ghosting when resizing a window from the left or top, and the top right corner can be grabbed. Turn off 'Smooth Window Resize' (Options > Main Window) to go back
-- Column lines in lists are easier to see and grab. Turn off 'Column Dividers' (Options > Theme) to go back
+- Dragon Age Day: from December 1 to 4 Frosty wears a Dragon Age theme and opens with a countdown window. Turn either off in Options > Dragon Age Day, or tick 'Disable Dragon Age Day Theme' on the countdown window
+- Four new Dragon Age themes to use any time (Options > Theme)
 - New 'Font Size' option makes the Mod Manager's text larger or smaller, 70% to 200% (Options > Theme)
 - New line icons from the Lucide set. The 'Icons' option (Options > Theme) has four more sets (Tabler, Phosphor, Material, Ionicons) and Original to go back
-- Frosty Editor changes now have their own notes
+- New 'Floating Panes' option splits the Mod Manager into three windows (Options > Main Window, or the Tools menu)
+- Much less ghosting when resizing a window from the left or top, and the top right corner can be grabbed. Turn off 'Smooth Window Resize' (Options > Main Window) to go back
+- Column lines in lists are easier to see and grab. Turn off 'Column Dividers' (Options > Theme) to go back
+
+### QoL
+- Available Mods: make your own categories with the new 'Manual Mod Categories' option (Options > Main Window, or right-click the list)
+- Manual categories can have subcategories, up to 5 levels deep, and their mods move right with them
+- Available Mods: categories show how many mods they hold
+- Available Mods: Skyhold and skyhold are one group now, and column widths and folded groups are remembered
+- Applied Mods: categories (separators) fold and unfold and are remembered. Folding never changes the load order
+- Expand All and Collapse All buttons in both mod lists and in Options
+- The main window remembers its size and position
+- Options: Interface is now four groups (Theme, Dragon Age Day, Main Window, Startup and Loading). Folded groups are remembered and the Filter box finds settings by the names you see
+
+### DAI
+- Outfit mods with stretched shadows, or parts that shoot out into long spikes, are fixed while mods are applied. Turn off 'Fix Stretched Mod Outfits' (Options > Dragon Age Inquisition) to go back
+- Building ModData uses about half the memory and applies mods about twice as fast. Frosty also frees that memory when the build ends
+
+### DAV
+- Fixes the game closing right after launch with mods on some Windows 10 PCs. Turn off 'Veilguard Early Mod Loader' (Options > Launch) to go back
+- Building the cache is about 4 times faster and Frosty starts faster
 
 ## 1.7.7.2
 
