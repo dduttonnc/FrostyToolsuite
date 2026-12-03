@@ -181,7 +181,7 @@ namespace FrostyModManager.Windows
                     if (simple)
                         groupPanel = (ItemsPanelTemplate)FindResource("GroupWrapPanel");
                     else
-                        panel = (ItemsPanelTemplate)FindResource("TwoColumnPanel");
+                        panel = (ItemsPanelTemplate)FindResource("CardColumnsPanel");
                     break;
                 default:
                     template = simple ? "IconTemplate" : "RowTemplate";
@@ -361,6 +361,51 @@ namespace FrostyModManager.Windows
     }
 
     // [DAI fix] the amber Untested marks in the new layouts
+    // [DAI fix] Shelves Detailed cards: as many columns as fit, never fewer than two
+    public class CardColumnsPanel : Panel
+    {
+        public double MinColumnWidth { get; set; } = 380;
+        public int MinColumns { get; set; } = 2;
+
+        private int Columns(double width) => double.IsInfinity(width) ? MinColumns : Math.Max(MinColumns, (int)(width / MinColumnWidth));
+
+        protected override Size MeasureOverride(Size available)
+        {
+            int columns = Columns(available.Width);
+            double columnWidth = double.IsInfinity(available.Width) ? MinColumnWidth : available.Width / columns;
+            double height = 0;
+            for (int start = 0; start < InternalChildren.Count; start += columns)
+            {
+                double rowHeight = 0;
+                for (int i = start; i < Math.Min(start + columns, InternalChildren.Count); i++)
+                {
+                    InternalChildren[i].Measure(new Size(columnWidth, double.PositiveInfinity));
+                    rowHeight = Math.Max(rowHeight, InternalChildren[i].DesiredSize.Height);
+                }
+                height += rowHeight;
+            }
+            return new Size(columnWidth * columns, height);
+        }
+
+        protected override Size ArrangeOverride(Size finalSize)
+        {
+            int columns = Columns(finalSize.Width);
+            double columnWidth = finalSize.Width / columns;
+            double y = 0;
+            for (int start = 0; start < InternalChildren.Count; start += columns)
+            {
+                int end = Math.Min(start + columns, InternalChildren.Count);
+                double rowHeight = 0;
+                for (int i = start; i < end; i++)
+                    rowHeight = Math.Max(rowHeight, InternalChildren[i].DesiredSize.Height);
+                for (int i = start; i < end; i++)
+                    InternalChildren[i].Arrange(new Rect((i - start) * columnWidth, y, columnWidth, rowHeight));
+                y += rowHeight;
+            }
+            return finalSize;
+        }
+    }
+
     public class UntestedVisibilityConverter : IValueConverter
     {
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
