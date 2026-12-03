@@ -13,6 +13,7 @@ J-Lyt (DAV version)
 HarGabt (Dead Space support, from his 1.0.7 fork)
 xpawelsky (Mirror's Edge Catalyst offline fix)
 KrrKs (Bioware Localization plugin)
+Chris (Hawthornecub) (UI design)
 Dduttonnc (Merged DAI/DAV, Multi-threading, and DAI MOD fixes)
 
 [Acknowledgements]
