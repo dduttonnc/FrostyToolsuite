@@ -12,7 +12,16 @@ Frosty Editor changes have their own notes: [EDITOR_PATCH_NOTES.md](https://gith
 
 # 1. Frosty by dduttonnc
 
-One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilguard (DAV) and Mass Effect: Andromeda (MEA), also tested with Dead Space (2023), Star Wars Battlefront II (SWBF2), Mirror's Edge Catalyst and Need for Speed Unbound (NFS Unbound). https://github.com/dduttonnc/FrostyToolsuite
+One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilguard (DAV) and Mass Effect: Andromeda (MEA), also tested with Dead Space (2023), Star Wars Battlefront (2015), Star Wars Battlefront II (SWBF2), Mirror's Edge Catalyst and Need for Speed Unbound (NFS Unbound). https://github.com/dduttonnc/FrostyToolsuite
+
+Not released yet
+--------
+Small update. Nothing to delete after updating.
+
+Improvements:
+- Star Wars Battlefront (2015) is now a tested game. The Mod Manager no longer asks 'Untested Profile' when it's picked. The Editor still does (EA app only, Steam/Epic untested)
+- Star Wars Battlefront (2015) has '(2015)' after its name everywhere in the Mod Manager and Editor, so it isn't mixed up with the 2004 game. Its settings and mods stay as they are
+- Online-only games Frosty will never support (Plants vs Zombies Garden Warfare, Anthem, Need for Speed Edge and Battlefield 2042) show '(Not Supported)' in the Load Profile window. Load and Quick Launch stay greyed out for them, and desktop shortcuts for them show a Not Supported message instead of launching
 
 v1.7.8 - 2026.12.02.1
 --------

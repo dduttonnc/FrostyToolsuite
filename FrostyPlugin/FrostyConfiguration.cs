@@ -16,6 +16,8 @@ namespace Frosty.Core
         public string ProfileName { get; }
         public string GameName { get; private set; }
         public string Platform { get; }
+        public bool NotSupported { get; set; }
+        public string ListName => NotSupported ? GameName + " (Not Supported)" : GameName;
 
         public string Location => Platform != null ? Platform + " \u00B7 " + GamePath : GamePath;
 
@@ -30,7 +32,7 @@ namespace Frosty.Core
             GamePath = Config.Get<string>("GamePath", "", ConfigScope.Game, profile);
 
             FileVersionInfo vi = FileVersionInfo.GetVersionInfo(System.IO.Path.Combine(GamePath, ProfileName) + ".exe");
-            GameName = string.IsNullOrWhiteSpace(vi.ProductName) ? profile : vi.ProductName;
+            GameName = FrostySdk.ProfilesLibrary.AddYear(profile, string.IsNullOrWhiteSpace(vi.ProductName) ? profile : vi.ProductName);
             Platform = FindPlatform(GamePath);
 
             // Try to extract the icon

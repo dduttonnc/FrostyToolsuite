@@ -21,7 +21,7 @@
                 </Grid.ColumnDefinitions>
                 <Image Source="{Binding Path=Thumbnail}" Width="32" Height="32" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
                 <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding Path=GameName}" Foreground="{DynamicResource HeaderFontBrush}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding Path=ListName}" Foreground="{DynamicResource HeaderFontBrush}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                     <TextBlock Text="{Binding Path=Location}" ToolTip="{Binding Path=GamePath}" Foreground="{DynamicResource SecondaryFontBrush}" FontSize="11" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
                 <!-- [DAI fix] only shown on Dragon Age Inquisition's row: the patch version from Options > Dragon Age Inquisition -->
@@ -85,7 +85,7 @@
         </ItemsPanelTemplate>
 
         <DataTemplate x:Key="IconTemplate">
-            <Grid Width="40" Height="40" ToolTip="{Binding Path=GameName}">
+            <Grid Width="40" Height="40" ToolTip="{Binding Path=ListName}">
                 <Image Source="{Binding Path=Thumbnail}"/>
             </Grid>
         </DataTemplate>
