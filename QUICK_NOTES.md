@@ -4,6 +4,8 @@ The short version of what changed. Full notes: [PATCH_NOTES.md](PATCH_NOTES.md).
 
 DAI = Dragon Age: Inquisition, DAV = Dragon Age: The Veilguard, MEA = Mass Effect: Andromeda, SWBF2 = Star Wars Battlefront II.
 
+Tested games: DAI, DAV, MEA, Dead Space (2023), SWBF2, Mirror's Edge Catalyst and NFS Unbound. Other games open with an 'untested' warning.
+
 Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 ## 1.7.8
@@ -79,6 +81,7 @@ Dead Space and DAV: ModData is rebuilt once on the next launch, nothing to delet
 ### General
 - New Create Desktop Shortcut (Tools menu and a button next to Advanced) starts a game with its mods without opening Frosty
 - DAI, MEA and SWBF2: applying big plugin merges is much faster
+- Dead Space, SWBF2, Mirror's Edge Catalyst and NFS Unbound are now tested games, with no 'hasn't been tested' message
 - CPU Threads now defaults to all of the CPU's threads. A number you already saved is kept
 - The log is always saved to the Logs folder, and Tools > Open Log Folder opens it
 - Automatic Log Cleanup is now on by default and deletes log files older than 14 days. Turn it off in Options > Logging to keep them
