@@ -49,126 +49,190 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 
 ## 1.7.7.2
 
+No need to delete Caches or ModData after updating.
+
+### Bug fixes
 - Desktop shortcuts: Frosty closes once the game is launched instead of staying hidden in the background
 - If a hidden Frosty from 1.7.7.1 is still running, this version asks to end it when it starts
 - Delete Cache asks to close the running game instead of a Mod Manager window that isn't on screen
+- Frosty's memory use no longer climbs slowly while it sits idle
+
+### QoL
 - Only one Frosty Mod Manager runs at a time. Turn off 'Single Instance' in Options > Interface to go back
 - New 'Post Launch Behavior' option (Options > Launch): Minimize, Do Nothing, Terminate or Minimize to System Tray
-- Frosty's memory use no longer climbs slowly while it sits idle
-- No need to delete Caches or ModData after updating
 
 ## 1.7.7.1
 
-- 1.7.7 was taken down to fix a critical Dead Space issue. This version replaces it and has everything from 1.7.7
-- Dead Space and DAV: ModData is rebuilt once on the next launch, nothing to delete
-- Dead Space: Frosty offers to clean up files other Frosty versions left in the game folder, so a normal Steam launch is unmodded again (EA app untested)
-- Dead Space: if another Frosty version put mods into the game files, Frosty explains how to repair the game, then rebuilds its cache and ModData
-- Mirror's Edge Catalyst: the game starts again with EA's servers shut down. Click OK on the server warning (EA app only, Steam untested)
-- NFS Unbound: mods no longer overwrite the game's own files, initfs mods apply and the SDK is up to date (EA app only, Steam/Epic untested)
-- NFS Unbound: if you applied mods with an older build, run Repair in the EA app, then delete the game's ModData folder
+1.7.7 was taken down to fix a critical Dead Space issue. This version replaces it and has everything from 1.7.7.
+
+Dead Space and DAV: ModData is rebuilt once on the next launch, nothing to delete.
+
+### Bug fixes
 - ModData is no longer rebuilt on every launch for games with no Update folder
-- New Create Desktop Shortcut (Tools menu and a button next to Advanced) starts a game with its mods without opening Frosty
-- Dead Space: mods now load in game. Frosty starts the game from ModData (tested on Steam, EA app untested)
-- Dead Space: no more SDK rebuild question, and ModData is no longer rebuilt on every launch
-- Dead Space: ReShade, OptiScaler and ASI loaders in the game folder work when launching from Frosty (tested on Steam, EA app untested)
-- Dead Space: screenshots and presets that add-ons save go to the game folder, so deleting ModData keeps them
-- SWBF2: plugins are back, and plugins made for Frosty 1.0.6.x load again (limited testing, EA app only, Steam/Epic untested)
-- SWBF2: replace an old DifficultyWeaponTableDataPlugin.dll with the new one, and copy Swbf2MergerPlugin.dll over from your old Frosty's Plugins folder
-- SWBF2: applying menu and frontend mods is much faster
-- DAI: building the cache is about 3 times faster
-- DAI, MEA and SWBF2: applying big plugin merges is much faster
-- New Build/Rebuild ModData button next to Launch builds ModData without starting the game
-- New Advanced button next to Launch to rebuild, open or delete ModData and to delete the cache. Both buttons can be hidden in Options > Interface
-- The Load Profile window lists games by name, platform and folder. Pick Simple in its View dropdown for the old look
-- Load Profile: new Quick Launch button starts the selected game with its mods without opening the Mod Manager
-- Load Profile: new Open Folder button and CPU Threads dropdown, and Select is now called Load
-- DAI: the save patch can be picked on the Load Profile window, and the save patch question has Cancel and 'Don't ask again'
-- CPU Threads now defaults to all of the CPU's threads. A number you already saved is kept
-- Selecting an applied mod shows its description under the list, and hovering a mod shows a tooltip (turn off in Options > Interface)
-- The Options window can be resized and has an Apply button that saves without closing it
-- Long lines in the Log tab wrap. Turn off 'Wrap Log Text' (Options > Interface) to go back
-- The log is always saved to the Logs folder, and Tools > Open Log Folder opens it
-- Automatic Log Cleanup is now on by default and deletes log files older than 14 days. Turn it off in Options > Logging to keep them
-- Diagnostic Logging checks more before launch and logs more after a crash
-- Every game gets the detailed cache window, and the cache and apply windows keep one height
-- Discord links are back in the About window
-- The detailed changelog is no longer in the download. It's still on GitHub
 - Half-made ModData (Frosty closed or crashed at the admin prompt) is repaired on the next launch
 - A mod with a damaged icon or screenshot no longer goes missing or closes the Mod Manager
-- Scan in the Load Profile window also finds games in Steam libraries and the Epic Games launcher (Epic untested)
 - Pack names with spaces, blank names or taken names no longer use the wrong ModData folder or close the Mod Manager
 - A pack with / or \ in its name gets a new ModData folder. Delete the old one in Tools > Manage ModData
 - Cancelling a launch no longer deletes ModData that was already finished
-- Closing the DAI save patch question with the X now cancels the launch
 - DAI, MEA and SWBF2: the last value in some lists is no longer zeroed when the Editor saves or a plugin merges mods
+
+### General
+- New Create Desktop Shortcut (Tools menu and a button next to Advanced) starts a game with its mods without opening Frosty
+- DAI, MEA and SWBF2: applying big plugin merges is much faster
+- CPU Threads now defaults to all of the CPU's threads. A number you already saved is kept
+- The log is always saved to the Logs folder, and Tools > Open Log Folder opens it
+- Automatic Log Cleanup is now on by default and deletes log files older than 14 days. Turn it off in Options > Logging to keep them
+- Diagnostic Logging checks more before launch and logs more after a crash
+- The detailed changelog is no longer in the download. It's still on GitHub
+
+### UI
+- New Build/Rebuild ModData button next to Launch builds ModData without starting the game
+- New Advanced button next to Launch to rebuild, open or delete ModData and to delete the cache. Both buttons can be hidden in Options > Interface
+- The Load Profile window lists games by name, platform and folder. Pick Simple in its View dropdown for the old look
+- Selecting an applied mod shows its description under the list, and hovering a mod shows a tooltip (turn off in Options > Interface)
+- The Options window can be resized and has an Apply button that saves without closing it
+- Long lines in the Log tab wrap. Turn off 'Wrap Log Text' (Options > Interface) to go back
+- Every game gets the detailed cache window, and the cache and apply windows keep one height
+- Discord links are back in the About window
+
+### QoL
+- Load Profile: new Quick Launch button starts the selected game with its mods without opening the Mod Manager
+- Load Profile: new Open Folder button and CPU Threads dropdown, and Select is now called Load
+- Scan in the Load Profile window also finds games in Steam libraries and the Epic Games launcher (Epic untested)
+
+### DAI
+- Building the cache is about 3 times faster
+- The save patch can be picked on the Load Profile window, and the save patch question has Cancel and 'Don't ask again'
+- Closing the DAI save patch question with the X now cancels the launch
+
+### Dead Space
+- Frosty offers to clean up files other Frosty versions left in the game folder, so a normal Steam launch is unmodded again (EA app untested)
+- If another Frosty version put mods into the game files, Frosty explains how to repair the game, then rebuilds its cache and ModData
+- Mods now load in game. Frosty starts the game from ModData (tested on Steam, EA app untested)
+- No more SDK rebuild question, and ModData is no longer rebuilt on every launch
+- ReShade, OptiScaler and ASI loaders in the game folder work when launching from Frosty (tested on Steam, EA app untested)
+- Screenshots and presets that add-ons save go to the game folder, so deleting ModData keeps them
+
+### SWBF2
+- Plugins are back, and plugins made for Frosty 1.0.6.x load again (limited testing, EA app only, Steam/Epic untested)
+- Replace an old DifficultyWeaponTableDataPlugin.dll with the new one, and copy Swbf2MergerPlugin.dll over from your old Frosty's Plugins folder
+- Applying menu and frontend mods is much faster
+
+### NFS Unbound
+- Mods no longer overwrite the game's own files, initfs mods apply and the SDK is up to date (EA app only, Steam/Epic untested)
+- If you applied mods with an older build, run Repair in the EA app, then delete the game's ModData folder
+
+### Mirror's Edge Catalyst
+- The game starts again with EA's servers shut down. Click OK on the server warning (EA app only, Steam untested)
 
 ## 1.7.6
 
+### Bug fixes
+- Having both the Launch Platform and DatapathFix plugins on no longer breaks the launch. DatapathFix wins (Steam/Epic only, untested)
+- DAI and MEA: Steam copies are no longer asked to turn on the DatapathFix plugin. If it's on, turn it off in Options to get the Steam overlay back (untested)
+- Long messages in the Installation Report window now wrap instead of being cut off
+
+### General
 - ModData Build Log files now go in the Logs folder, one per build, instead of log.txt in the Frosty folder
-- The Mod Manager Options page is sorted into groups: Launch, Mods & ModData, Logging, Interface, Performance and Updates. Saved settings are kept
 - 'Print Log' is now called 'ModData Build Log'
 - The 'Applying Thread Count' option is gone. Applying mods uses CPU Threads and CPU Priority (Options > Performance), like the cache
-- Having both the Launch Platform and DatapathFix plugins on no longer breaks the launch. DatapathFix wins (Steam/Epic only, untested)
 - The Launch Platform plugin now waits for the game to exit before closing Steam and the EA app (EA app tested, Steam/Epic untested)
-- DAI and MEA: Steam copies are no longer asked to turn on the DatapathFix plugin. If it's on, turn it off in Options to get the Steam overlay back (untested)
-- DAI: DAI Mod Manager's Patch.daimod is no longer installed as a mod. If 'Official Patch' by Bioware is in your mod list, remove it and apply again
-- Long messages in the Installation Report window now wrap instead of being cut off
-- DAI: .daimod settings windows now work like DAI Mod Manager's, including on/off options, colour settings and dropdowns
 - New 'Automatic Log Cleanup' option (Options > Logging), off by default, deletes old Diagnostic Logging and ModData Build Log files
-- Frosty offers to end a game stuck in the background when you launch, or explains how in Task Manager (new 'Terminate Stuck Game' option, on by default)
+
+### UI
+- The Mod Manager Options page is sorted into groups: Launch, Mods & ModData, Logging, Interface, Performance and Updates. Saved settings are kept
 - New Mod Manager look with five themes (Options > Interface > Theme): Dark (default), Light, Frosty, Dark Frosty and Original (the classic Frosty greys)
+
+### QoL
+- Frosty offers to end a game stuck in the background when you launch, or explains how in Task Manager (new 'Terminate Stuck Game' option, on by default)
+
+### DAI
+- DAI Mod Manager's Patch.daimod is no longer installed as a mod. If 'Official Patch' by Bioware is in your mod list, remove it and apply again
+- .daimod settings windows now work like DAI Mod Manager's, including on/off options, colour settings and dropdowns
 
 ## 1.7.5
 
-- The window shown while mods are applied now looks like the cache window and can show each step and what each CPU thread is doing
-- New 'Progress View' option (Options) for the apply and cache windows: Detailed (default) or Simple (one line, as before)
-- DAI: .daimod texture mods converted with the original Frosty no longer show rainbow or black noise (ModData rebuilds once, no re-import needed)
-- DAI: when two mods change the same texture, only the winning mod's texture is used
-- DAI: mods that remove things from DLC and multiplayer areas now work there too (same one-time ModData rebuild)
-- DAI: mods that change small files packed inside the game's data now take effect
-- The Launch Platform plugin is back: start the game through the EA app, Steam or Epic (off by default, Steam/Epic untested)
+### Bug fixes
 - A plugin that fails at launch no longer closes the Mod Manager
+
+### General
+- The Launch Platform plugin is back: start the game through the EA app, Steam or Epic (off by default, Steam/Epic untested)
 - Discord support links are hidden for now (the Frosty team's servers don't support this version)
 - The download now includes README, PATCH_NOTES, the detailed CHANGELOG and these quick notes
-- DAI: converted .daimods that match your game skip the 'different game version' warning. A short note names any file a later patch changed
 - New 'Diagnostic Logging' option (off by default) writes a much more detailed log to the Logs folder, ready to send in
+
+### UI
+- The window shown while mods are applied now looks like the cache window and can show each step and what each CPU thread is doing
+- New 'Progress View' option (Options) for the apply and cache windows: Detailed (default) or Simple (one line, as before)
+
+### DAI
+- .daimod texture mods converted with the original Frosty no longer show rainbow or black noise (ModData rebuilds once, no re-import needed)
+- When two mods change the same texture, only the winning mod's texture is used
+- Mods that remove things from DLC and multiplayer areas now work there too (same one-time ModData rebuild)
+- Mods that change small files packed inside the game's data now take effect
+- Converted .daimods that match your game skip the 'different game version' warning. A short note names any file a later patch changed
 
 ## 1.7.4
 
+### General
 - DAI and MEA: applying mods is faster, most of all with many mods
 - Launching with an unchanged mod list is quicker, and the log times each step of applying mods
-- MEA: now gets the Bioware Localization plugin 1.1.1.2 text fixes too (ModData rebuilds once)
-- DAI: DAI Mod Manager saves load again (Frosty asks first, change or undo in Options > Dragon Age Inquisition). Back up saves first: new saves then only load through Frosty
+
+### DAI
+- DAI Mod Manager saves load again (Frosty asks first, change or undo in Options > Dragon Age Inquisition). Back up saves first: new saves then only load through Frosty
+
+### MEA
+- Now gets the Bioware Localization plugin 1.1.1.2 text fixes too (ModData rebuilds once)
 
 ## 1.7.3
 
-- No more deleting Caches or ModData after an update: Frosty rebuilds them itself when needed. Both are now version-controlled.
-- DAI: .daimod mods can be installed straight from a .zip, .7z or .rar
-- DAV: the EA app version no longer asks for a new SDK
-- New SDKs after a game patch are made much faster
-- DAI: the Bioware Localization plugin is now 1.1.1.2, so mod texts no longer go missing (mostly non-English)
+### Bug fixes
 - DAI and MEA: old-format mods are no longer cut short while loading
 - DAI and MEA: the Dex menu no longer shows up when ReShade is installed
-- Clearer message when a mod doesn't fit your game version
 - Old mod collections no longer show the Dex icon
-- DAI: a broken .daimod no longer closes the Mod Manager
 - DAI and MEA: Steam copies launch through Steam again (untested)
+
+### General
+- No more deleting Caches or ModData after an update: Frosty rebuilds them itself when needed. Both are now version-controlled.
+- New SDKs after a game patch are made much faster
+- Clearer message when a mod doesn't fit your game version
 - DatapathFix plugin settings are now kept per game (Steam/Epic only, untested)
+
+### DAI
+- .daimod mods can be installed straight from a .zip, .7z or .rar
+- The Bioware Localization plugin is now 1.1.1.2, so mod texts no longer go missing (mostly non-English)
+- A broken .daimod no longer closes the Mod Manager
+
+### DAV
+- The EA app version no longer asks for a new SDK
 
 ## 1.7.2
 
-- DAI: ModData is much smaller (about 7 GB down to 2 GB in one setup) and loads faster
+### DAI
+- ModData is much smaller (about 7 GB down to 2 GB in one setup) and loads faster
 
 ## 1.7.1
 
-- MEA: now fully supported, and texture mods no longer hang when loading saves or changing areas
-- DAI: replaced textures no longer sparkle or look pixelated
+### General
 - Other games can be opened with an 'untested' note instead of being blocked
+
+### DAI
+- Replaced textures no longer sparkle or look pixelated
+
+### MEA
+- Now fully supported, and texture mods no longer hang when loading saves or changing areas
 
 ## 1.7
 
-- One Mod Manager for DAI and DAV
-- DAV: faster cache build and a new loading screen
-- DAI: Frosty no longer asks for a new SDK
+### Bug fixes
 - A mod that fails to load is skipped instead of closing the Mod Manager
+
+### General
+- One Mod Manager for DAI and DAV
 - Check for Updates looks at this fork's releases
+
+### DAI
+- Frosty no longer asks for a new SDK
+
+### DAV
+- Faster cache build and a new loading screen
