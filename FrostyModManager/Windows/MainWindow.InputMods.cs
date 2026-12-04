@@ -167,7 +167,9 @@ namespace FrostyModManager
 
         #region -- Not Installed drawer --
 
-        private const double DrawerWidth = 340;
+        private const string DrawerWidthKey = "NotInstalledDrawerWidth";
+        private const double DrawerMinWidth = 220;
+        private double DrawerWidth;
         private const string KeepDrawerOpenKey = "NotInstalledDrawerKeepOpen";
         private bool drawerOpen;
 
@@ -204,6 +206,10 @@ namespace FrostyModManager
                 notInstalledDrawerList.SelectedItems.Add(mod);
 
             notInstalledDrawer.Visibility = Visibility.Visible;
+            if (DrawerWidth <= 0)
+                DrawerWidth = Config.Get<double>(DrawerWidthKey, 340);
+            DrawerWidth = Math.Max(DrawerMinWidth, Math.Min(DrawerWidth, DrawerMaxWidth()));
+            notInstalledDrawerPanel.Width = DrawerWidth;
             drawerSlide.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, null);
             drawerSlide.X = 0;
             if (animate)
@@ -247,6 +253,33 @@ namespace FrostyModManager
 
             RefreshFilter();
             RefreshV2Categories();
+        }
+
+        // leaves room for the mod list next to it
+        private double DrawerMaxWidth()
+        {
+            FrameworkElement host = notInstalledDrawer.Parent == v2DrawerHost ? v2DrawerHost : notInstalledDrawer;
+            if (!(host.Parent is Grid grid) || grid.ActualWidth <= 0)
+                return 2000;
+            double sidebar = host == v2DrawerHost ? v2SidebarColumn.ActualWidth : 0;
+            return Math.Max(DrawerMinWidth, grid.ActualWidth - sidebar - 250);
+        }
+
+        private void notInstalledDrawerGrip_DragDelta(object sender, System.Windows.Controls.Primitives.DragDeltaEventArgs e)
+        {
+            if (!drawerOpen)
+                return;
+
+            DrawerWidth = Math.Max(DrawerMinWidth, Math.Min(DrawerWidth + e.HorizontalChange, DrawerMaxWidth()));
+            notInstalledDrawer.BeginAnimation(WidthProperty, null);
+            notInstalledDrawer.Width = DrawerWidth;
+            notInstalledDrawerPanel.Width = DrawerWidth;
+        }
+
+        private void notInstalledDrawerGrip_DragCompleted(object sender, System.Windows.Controls.Primitives.DragCompletedEventArgs e)
+        {
+            Config.Add(DrawerWidthKey, DrawerWidth);
+            Config.Save();
         }
 
         private void UpdateDrawer()

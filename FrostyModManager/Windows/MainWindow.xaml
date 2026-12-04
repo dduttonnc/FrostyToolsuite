@@ -724,6 +724,29 @@
                                             <Grid.RenderTransform>
                                                 <TranslateTransform x:Name="drawerSlide"/>
                                             </Grid.RenderTransform>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="6"/>
+                                            </Grid.ColumnDefinitions>
+                                            <!-- drag to resize the drawer -->
+                                            <Thumb x:Name="notInstalledDrawerGrip" Grid.Column="1" Cursor="SizeWE" ToolTip="Drag to make the drawer wider or narrower" DragDelta="notInstalledDrawerGrip_DragDelta" DragCompleted="notInstalledDrawerGrip_DragCompleted">
+                                                <Thumb.Template>
+                                                    <ControlTemplate TargetType="{x:Type Thumb}">
+                                                        <Border Background="Transparent">
+                                                            <Rectangle x:Name="line" Width="2" HorizontalAlignment="Center" Fill="Transparent"/>
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="line" Property="Fill" Value="{DynamicResource AccentBrush}"/>
+                                                            </Trigger>
+                                                            <Trigger Property="IsDragging" Value="True">
+                                                                <Setter TargetName="line" Property="Fill" Value="{DynamicResource AccentBrush}"/>
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Thumb.Template>
+                                            </Thumb>
+                                            <Grid>
                                             <Grid.RowDefinitions>
                                                 <RowDefinition Height="Auto"/>
                                                 <RowDefinition Height="Auto"/>
@@ -776,6 +799,7 @@
                                                 </Button>
                                                 <TextBlock Text="Double-click to install" Foreground="{DynamicResource SecondaryFontBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                                             </DockPanel>
+                                            </Grid>
                                         </Grid>
                                     </Border>
 
