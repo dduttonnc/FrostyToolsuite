@@ -69,18 +69,16 @@ namespace FrostyModManager
             List<ModSource> found = new List<ModSource>();
             HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            foreach (string file in folders.SelectMany(folder => EnumerateFiles(folder, skipFolder)))
+            foreach (string file in TopFolders(folders).SelectMany(folder => EnumerateFiles(folder, skipFolder)))
             {
                 if (cancel.IsCancellationRequested)
                     return null;
-                if (!seen.Add(file))
-                    continue;
 
                 FileInfo fi;
                 try
                 {
                     fi = new FileInfo(file);
-                    if (!fi.Exists)
+                    if (!fi.Exists || !seen.Add(fi.FullName))
                         continue;
                 }
                 catch
@@ -96,6 +94,25 @@ namespace FrostyModManager
 
             SaveCache(found);
             return found;
+        }
+
+        // a folder inside another listed folder is already read with it
+        private static List<string> TopFolders(IEnumerable<string> folders)
+        {
+            List<string> full = new List<string>();
+            foreach (string folder in folders)
+            {
+                try
+                {
+                    string path = System.IO.Path.GetFullPath(folder);
+                    full.Add(path.Length > 3 ? path.TrimEnd('\\', '/') : path);
+                }
+                catch
+                {
+                }
+            }
+            full = full.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            return full.Where(folder => !full.Any(other => other != folder && folder.StartsWith(other.EndsWith("\\") ? other : other + "\\", StringComparison.OrdinalIgnoreCase))).ToList();
         }
 
         // the mods in a source made for this game; a .daimod is always DAI
