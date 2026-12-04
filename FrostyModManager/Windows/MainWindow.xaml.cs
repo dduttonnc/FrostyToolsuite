@@ -575,9 +575,7 @@ namespace FrostyModManager
             if (daiBlockedPacks.Count > 0)
                 DaiRemoveAppliedOfficialPatch(daiBlockedPacks, daiBlockedMods);
 
-            string otherGameText = WrongGameMods.MoveToOwnGame(modsDir, otherGameMods);
-            if (otherGameText != null)
-                FrostyMessageBox.Show(otherGameText, "Frosty Mod Manager");
+            WrongGameMods.HandleStartup(modsDir, otherGameMods);
 
             if (packs.Count == 0)
                 AddPack("Default");
