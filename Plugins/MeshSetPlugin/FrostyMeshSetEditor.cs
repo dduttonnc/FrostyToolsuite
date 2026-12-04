@@ -330,7 +330,7 @@ namespace MeshSetPlugin
         public bool SingleDepthSection { get; set; }
         
         [DisplayName("Don't Fix Exploding Outfits")]
-        [Description("Leave unticked. The Editor then tries to split any part that uses more than 63 bones, so coat tails and other parts don't shoot out into long spikes in game. If the game's mesh has no room for a split, it moves the weights of the few least used bones onto the bones next to them and tells you which, so you can check them in game. Tick only if you've already kept every part at 63 bones or fewer, or to import the old way.")]
+        [Description("Leave unticked. The Editor then tries to split any part that uses more than 63 bones, so coat tails and other parts don't shoot out into long spikes in game. If the game's mesh has no room for a split, it asks before moving the weights of the few least used bones onto the bones next to them, and names them. Tick only if you've already kept every part at 63 bones or fewer, or to import the old way.")]
         public bool KeepSectionsWhole { get; set; }
 
         [DisplayName("Kill Depth Sections")]
@@ -1616,20 +1616,21 @@ namespace MeshSetPlugin
             {
                 list += "\r\nand " + (entries.Count - 6) + " more, see the Log";
             }
-            return "The mesh was imported. Some parts use more than 63 bones and the game's mesh has no empty part to split them into. To make them fit, the Editor moved the weights of their least used bones onto the bones next to them:\r\n\r\n" + list
-                + "\r\n\r\nThose spots may bend a little differently and could glitch in game. Check them in game. LOD 0 is the closest view, higher numbers are farther away."
-                + "\r\n\r\nIf something looks wrong, fix it in Blender and import again:\r\n- Use fewer bones in that part.\r\n- Or split it over more of the mesh's materials, so each one uses 63 bones or fewer."
-                + "\r\n\r\nTo import without this change, tick 'Don't Fix Exploding Outfits', and 'Don't Fix Stretched Shadows' for the shadow.";
+            return "Some parts use more than 63 bones and the game's mesh has no empty part to split them into. As a last resort the Editor can move the weights of their least used bones onto the bones next to them:\r\n\r\n" + list
+                + "\r\n\r\nYes: the weights are moved. Those spots may bend a little differently and could glitch in game, so check them in game. LOD 0 is the closest view, higher numbers are farther away."
+                + "\r\n\r\nNo: nothing is moved. Those parts keep more than 63 bones and can stretch or shoot out into spikes in game until you fix them in Blender."
+                + "\r\n\r\nMove the weights?";
         }
 
-        private static string CouldNotFixText(List<string> unfixed)
+        private static string CouldNotFixText(List<string> unfixed, bool declined)
         {
             string list = string.Join("\r\n", unfixed.Take(6));
             if (unfixed.Count > 6)
             {
                 list += "\r\nand " + (unfixed.Count - 6) + " more, see the Log";
             }
-            return "The mesh was imported, but the Editor couldn't fix all of it. These still use more than 63 bones and can stretch or shoot out into spikes in game:\r\n\r\n" + list
+            return (declined ? "The mesh was imported without moving bone weights." : "The mesh was imported, but the Editor couldn't fix all of it.")
+                + " These still use more than 63 bones and can stretch or shoot out into spikes in game:\r\n\r\n" + list
                 + "\r\n\r\nTo fix it in Blender, do one of these and import again:\r\n- Use fewer bones in that part. The bones named above are the ones it uses least, so removing their weights changes the least.\r\n- Split that part over more of the mesh's materials, so each one uses 63 bones or fewer."
                 + "\r\n\r\nIf you leave it, the Mod Manager's 'Fix Stretched Mod Outfits' setting still fixes it for players who keep it on.";
         }
@@ -1775,38 +1776,48 @@ namespace MeshSetPlugin
                     List<string> unfixed = new List<string>();
                     List<string[]> folded = new List<string[]>();
 
-                    Application.Current.Dispatcher.Invoke(() =>
+                    void RunImport(bool keepBoneWeights)
                     {
-                        FrostyTaskWindow.Show("Importing", $"{Path.GetFileName(ofd.FileName)}", (task) =>
+                        unfixed.Clear();
+                        folded.Clear();
+
+                        Application.Current.Dispatcher.Invoke(() =>
                         {
-                            try
+                            FrostyTaskWindow.Show("Importing", $"{Path.GetFileName(ofd.FileName)}", (task) =>
                             {
-                                // import
-                                FBXImporter importer = new FBXImporter(logger);
-                                importer.ImportFBX(ofd.FileName, m_meshSet, localAsset, localEntry, settings, task);
-                                unfixed.AddRange(importer.DaiUnfixed);
-                                folded.AddRange(importer.DaiFolded);
-                            }
-                            catch (Exception exp)
-                            {
-                                if (!localEntry.IsAdded)
+                                try
                                 {
-                                    App.AssetManager.RevertAsset(localEntry);
+                                    // import
+                                    FBXImporter importer = new FBXImporter(logger) { DaiKeepBoneWeights = keepBoneWeights };
+                                    importer.ImportFBX(ofd.FileName, m_meshSet, localAsset, localEntry, settings, task);
+                                    unfixed.AddRange(importer.DaiUnfixed);
+                                    folded.AddRange(importer.DaiFolded);
                                 }
+                                catch (Exception exp)
+                                {
+                                    if (!localEntry.IsAdded)
+                                    {
+                                        App.AssetManager.RevertAsset(localEntry);
+                                    }
 
-                                logger.LogError(exp.Message);
-                            }
+                                    logger.LogError(exp.Message);
+                                }
+                            });
                         });
-                    });
+                    }
 
-                    // [DAI fix] the log warning alone is easy to miss
-                    if (folded.Count > 0)
+                    RunImport(false);
+
+                    // [DAI fix] moving bone weights is the modder's call; No imports again without it
+                    bool declined = folded.Count > 0 && FrostyMessageBox.Show(MovedWeightsText(folded), "Frosty Editor", MessageBoxButton.YesNo) != MessageBoxResult.Yes;
+                    if (declined)
                     {
-                        FrostyMessageBox.Show(MovedWeightsText(folded), "Frosty Editor");
+                        logger.Log("Importing again without moving bone weights.");
+                        RunImport(true);
                     }
                     if (unfixed.Count > 0)
                     {
-                        FrostyMessageBox.Show(CouldNotFixText(unfixed), "Frosty Editor");
+                        FrostyMessageBox.Show(CouldNotFixText(unfixed, declined), "Frosty Editor");
                     }
 
                     // @todo: Reload the main mesh shader block depot

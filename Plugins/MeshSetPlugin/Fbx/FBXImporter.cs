@@ -116,6 +116,9 @@ namespace MeshSetPlugin
         // [DAI fix] where bone weights were moved to fit the limit: lod, part, "bone onto bone" list
         public List<string[]> DaiFolded { get; } = new List<string[]>();
 
+        // set when the modder said no to moving bone weights
+        public bool DaiKeepBoneWeights { get; set; }
+
         public FBXImporter(ILogger inLogger)
         {
             m_logger = inLogger;
@@ -456,7 +459,7 @@ namespace MeshSetPlugin
                 }
 
                 // no empty section to split into: the least used bones give their weight to the bones next to them
-                List<KeyValuePair<ushort, ushort>> moved = tryFix ? FoldSectionBones(section, vertices[p]) : null;
+                List<KeyValuePair<ushort, ushort>> moved = tryFix && !DaiKeepBoneWeights ? FoldSectionBones(section, vertices[p]) : null;
                 if (moved != null)
                 {
                     string detail = string.Join(", ", moved.Take(10).Select(m => BoneName(m.Key) + " onto " + BoneName(m.Value))) + (moved.Count > 10 ? " and " + (moved.Count - 10) + " more" : "");
