@@ -212,6 +212,7 @@ namespace Frosty.ModSupport
         private ConcurrentDictionary<Sha1, ArchiveInfo> m_archiveData = new ConcurrentDictionary<Sha1, ArchiveInfo>();
         private int m_numArchiveEntries = 0;
         private int m_numTasks;
+        private CancellationToken m_cancelToken;
 
         private CasDataInfo m_casData = new CasDataInfo();
         private static int s_chunksBundleHash = Fnv1.HashString("chunks"); // should not be used, only here to ignore old mods adding assets to it
@@ -1463,13 +1464,27 @@ namespace Frosty.ModSupport
             {
                 try
                 {
+                    m_cancelToken = cancelToken;
                     return RunMods(inFs, cancelToken, inLogger, rootPath, modPackName, additionalArgs, modPaths);
+                }
+                catch (OperationCanceledException)
+                {
+                    WaitForBundleTasks();
+                    throw;
                 }
                 finally
                 {
                     ReleaseBuildData();
                 }
             }
+        }
+
+        // [DAI fix] a cancel left superbundle threads writing into ModData while it was deleted
+        private void WaitForBundleTasks()
+        {
+            Stopwatch wait = Stopwatch.StartNew();
+            while (Volatile.Read(ref m_numTasks) > 0 && wait.Elapsed.TotalMinutes < 5)
+                Thread.Sleep(20);
         }
 
         // [DAI fix] the mod data and the game's asset lists stayed in memory after a build until some later cleanup, which an idle Frosty may never run

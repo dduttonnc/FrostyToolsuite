@@ -155,8 +155,18 @@ namespace Frosty.Core.Windows
 
         private void CancelButton_Click(object sender, RoutedEventArgs e)
         {
+            // [DAI fix] Esc still came here after the button was disabled
+            if (!cancelButton.IsEnabled)
+                return;
+
             cancelButton.IsEnabled = false;
             _cancelCallback(this);
+        }
+
+        // [DAI fix] for a cancel callback that asked first and was told no
+        public void EnableCancel()
+        {
+            cancelButton.IsEnabled = true;
         }
 
         private async void FrostyTaskWindow_Loaded(object sender, RoutedEventArgs e)
