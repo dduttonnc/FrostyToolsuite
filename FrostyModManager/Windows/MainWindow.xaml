@@ -20,6 +20,7 @@
         <local:ModGroupHeaderConverter x:Key="ModGroupHeaderConverter"/>
         <local:ModGroupCountConverter x:Key="ModGroupCountConverter"/>
         <local:NewModGroupConverter x:Key="NewModGroupConverter"/>
+        <local:NewModVisibilityConverter x:Key="NewModVisibilityConverter"/>
         <!-- [DAI fix] description tooltips; ModTooltipsEnabled is set from the Mod Description Tooltips option -->
         <local:ModTooltipConverter x:Key="ModTooltipConverter"/>
         <Style x:Key="ModTooltipListViewItemStyle" TargetType="{x:Type ListViewItem}" BasedOn="{StaticResource {x:Type ListViewItem}}">
@@ -303,9 +304,21 @@
                     <TextBlock Text="{Binding Path=ModDetails.Title}" Foreground="{DynamicResource FontColor}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                     <TextBlock Text="{Binding Converter={StaticResource ModSubtitleConverter}}" Foreground="{DynamicResource SecondaryFontBrush}" FontSize="11.5" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
                 </StackPanel>
-                <Border Grid.Column="2" CornerRadius="9" Padding="8,2,8,3" VerticalAlignment="Center" Background="{DynamicResource AccentSubtleBrush}" Visibility="{Binding Path=ModDetails.Title, Converter={StaticResource ModAppliedConverter}, Mode=OneWay}">
-                    <TextBlock Text="In pack" FontSize="11" Foreground="{DynamicResource AccentBrush}"/>
-                </Border>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <!-- [DAI fix] Highlight New Mods -->
+                    <Border CornerRadius="9" Padding="7,1,7,2" Margin="0,0,6,0" VerticalAlignment="Center" Background="{DynamicResource AccentBrush}" ToolTip="Installed but not clicked yet">
+                        <Border.Visibility>
+                            <MultiBinding Converter="{StaticResource NewModVisibilityConverter}">
+                                <Binding/>
+                                <Binding Path="Version" Source="{x:Static local:NewMods.Current}"/>
+                            </MultiBinding>
+                        </Border.Visibility>
+                        <TextBlock Text="New" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccentForegroundBrush}"/>
+                    </Border>
+                    <Border CornerRadius="9" Padding="8,2,8,3" VerticalAlignment="Center" Background="{DynamicResource AccentSubtleBrush}" Visibility="{Binding Path=ModDetails.Title, Converter={StaticResource ModAppliedConverter}, Mode=OneWay}">
+                        <TextBlock Text="In pack" FontSize="11" Foreground="{DynamicResource AccentBrush}"/>
+                    </Border>
+                </StackPanel>
             </Grid>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding Path=ModDetails.Icon}" Value="{x:Null}">
@@ -1007,7 +1020,19 @@
                                                                                 <RowDefinition Height="16"/>
                                                                             </Grid.RowDefinitions>
 
-                                                                            <TextBlock Grid.Row="0" Text="{Binding Path=ModDetails.Title}" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}" FontWeight="SemiBold" Margin="8,0,0,0" TextTrimming="CharacterEllipsis"/>
+                                                                            <!-- [DAI fix] Highlight New Mods -->
+                                                                            <DockPanel Grid.Row="0">
+                                                                                <Border DockPanel.Dock="Right" CornerRadius="9" Padding="6,0,6,1" Margin="6,0,4,0" VerticalAlignment="Center" Background="{DynamicResource AccentBrush}" ToolTip="Installed but not clicked yet">
+                                                                                    <Border.Visibility>
+                                                                                        <MultiBinding Converter="{StaticResource NewModVisibilityConverter}">
+                                                                                            <Binding/>
+                                                                                            <Binding Path="Version" Source="{x:Static local:NewMods.Current}"/>
+                                                                                        </MultiBinding>
+                                                                                    </Border.Visibility>
+                                                                                    <TextBlock Text="New" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentForegroundBrush}"/>
+                                                                                </Border>
+                                                                                <TextBlock Text="{Binding Path=ModDetails.Title}" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}" FontWeight="SemiBold" Margin="8,0,0,0" TextTrimming="CharacterEllipsis"/>
+                                                                            </DockPanel>
                                                                             <TextBlock Grid.Row="1" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource SecondaryFontBrush}">
                                                                                 <TextBlock.Text>
                                                                                     <Binding Path="ModDetails.Author" StringFormat="by {0}"/>

@@ -165,6 +165,17 @@ namespace FrostyModManager
         }
     }
 
+    // the New badge on a mod row
+    public class NewModVisibilityConverter : IMultiValueConverter
+    {
+        public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
+        {
+            return values.Length > 0 && NewMods.Current.IsNew(values[0]) ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) => null;
+    }
+
     // Available Mods group headers: "new" when the category or one inside it has a new mod
     public class NewModGroupConverter : IMultiValueConverter
     {
