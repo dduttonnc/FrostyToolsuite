@@ -16,6 +16,7 @@ Improvements:
 - Load Profile window, Split View and Shelves: put categories in your own order by dragging a category's header, or with Move Category Up and Down on its right-click menu. Sort only orders the games inside each category
 - Load Profile window, Split View and Shelves: new 'Manual' choice in Sort. Nothing is sorted automatically, you drag games into the order you want and it's remembered
 - The About window in the Mod Manager and Editor has a new Testers section thanking ɱετλτίκί and flowersforthemachines
+- Plants vs Zombies Garden Warfare 2: the Mod Manager no longer asks to update the SDK, which EA AntiCheat blocks. It uses the SDK that comes with Frosty (limited testing, EA app only, Steam untested)
 
 - The X (or Esc) on the mod apply window now asks before it stops an apply once ModData is being rewritten. Tick 'Don't ask again', or turn off 'Ask Before Stopping an Apply' (Options > Mods & ModData), to stop straight away like before
 Bug Fixes:

@@ -34,6 +34,9 @@ Nothing to delete after updating.
 - Now a tested game, with no 'hasn't been tested' message (EA app only, Steam/Epic untested)
 - Shows '(2015)' after its name so it isn't mixed up with the 2004 game
 
+### Plants vs Zombies Garden Warfare 2
+- No longer asks to update the SDK, which EA AntiCheat blocks. Uses the SDK that comes with Frosty (EA app only, Steam untested)
+
 ## 1.7.8
 
 DAI: ModData is rebuilt once on the next launch, nothing to delete.
