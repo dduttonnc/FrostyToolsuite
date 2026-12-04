@@ -326,7 +326,7 @@ namespace MeshSetPlugin
         public string SkeletonAsset { get; set; } = "";
         
         [DisplayName("Don't Fix Stretched Shadows")]
-        [Description("Leave unticked. The Editor then tries to keep the outfit's shadow from stretching out in game, and tells you if it can't. Tick only if the whole outfit uses 63 bones or fewer, or to import the old way. Other games call this Single Depth Section.")]
+        [Description("Leave unticked. The Editor then tries to keep the outfit's shadow from stretching out in game, and tells you if it can't. Tick only if the whole outfit uses 63 bones or fewer, or to import the old way. This setting used to be called Single Depth Section.")]
         public bool SingleDepthSection { get; set; }
         
         [DisplayName("Don't Fix Exploding Outfits")]
@@ -350,6 +350,25 @@ namespace MeshSetPlugin
 
         [DisplayName("Single Depth Section")]
         [Description("Unticked (default): the shadow gets one depth section per shader. Ticked: one depth section for the whole mesh.")]
+        public bool SingleDepthSection { get; set; }
+
+        [DisplayName("Kill Depth Sections")]
+        [Description("Empties the mesh's depth sections instead of filling them.")]
+        public bool KillDepthSections { get; set; }
+    }
+
+    // Veilguard: same settings as other games, with the clearer name for Single Depth Section
+    [DisplayName("Mesh Import Settings")]
+    [Description("Click a setting to see what it does. If you're not sure, leave 'Don't Fix Stretched Shadows' unticked.")]
+    public class FrostyMeshImportSettingsVeilguard
+    {
+        [DisplayName("Skeleton")]
+        [Description("The skeleton the mesh is weighted to. Use the same one as for the export.")]
+        [Editor(typeof(FrostySkeletonEditor))]
+        public string SkeletonAsset { get; set; } = "";
+
+        [DisplayName("Don't Fix Stretched Shadows")]
+        [Description("Leave unticked. The outfit's shadow is then imported in separate pieces, one per shader, which keeps it from exploding or stretching out in game. Tick only to import it in one piece, the old way. This setting used to be called Single Depth Section.")]
         public bool SingleDepthSection { get; set; }
 
         [DisplayName("Kill Depth Sections")]
@@ -1614,6 +1633,32 @@ namespace MeshSetPlugin
             return text + "\r\n\r\nTick only if you've already taken care of that in Blender. If you're not sure, click No and untick, and the Editor tries to fix it for you.\r\n\r\nImport anyway?";
         }
 
+        // 'Don't ask again' holds until a box is ticked that wasn't ticked then
+        private static bool ConfirmFixesOff(int off, string warning)
+        {
+            int accepted = Config.Get<int>("MeshSetImportFixesOffAccepted", 0, ConfigScope.Game);
+            if ((accepted & off) != accepted)
+            {
+                accepted &= off;
+                Config.Add("MeshSetImportFixesOffAccepted", accepted, ConfigScope.Game);
+            }
+            if (off == accepted)
+            {
+                return true;
+            }
+
+            bool dontAsk = false;
+            if (FrostyMessageBox.Show(warning, "Frosty Editor", MessageBoxButton.YesNo, ref dontAsk) != MessageBoxResult.Yes)
+            {
+                return false;
+            }
+            if (dontAsk)
+            {
+                Config.Add("MeshSetImportFixesOffAccepted", off, ConfigScope.Game);
+            }
+            return true;
+        }
+
         private static MessageBoxResult ShowImportSettings(FrostyMeshImportSettings settings)
         {
             while (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition))
@@ -1624,27 +1669,30 @@ namespace MeshSetPlugin
                     return daiResult;
                 }
 
-                // 'Don't ask again' holds until a box is ticked that wasn't ticked then
                 int off = (settings.SingleDepthSection ? 1 : 0) | (settings.KeepSectionsWhole ? 2 : 0);
-                int accepted = Config.Get<int>("MeshSetImportFixesOffAccepted", 0, ConfigScope.Game);
-                if ((accepted & off) != accepted)
-                {
-                    accepted &= off;
-                    Config.Add("MeshSetImportFixesOffAccepted", accepted, ConfigScope.Game);
-                }
-                if (off == accepted)
+                if (ConfirmFixesOff(off, FixesOffWarning(off)))
                 {
                     return daiResult;
                 }
+            }
 
-                bool dontAsk = false;
-                if (FrostyMessageBox.Show(FixesOffWarning(off), "Frosty Editor", MessageBoxButton.YesNo, ref dontAsk) == MessageBoxResult.Yes)
+            while (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard))
+            {
+                FrostyMeshImportSettingsVeilguard dav = new FrostyMeshImportSettingsVeilguard
                 {
-                    if (dontAsk)
-                    {
-                        Config.Add("MeshSetImportFixesOffAccepted", off, ConfigScope.Game);
-                    }
-                    return daiResult;
+                    SkeletonAsset = settings.SkeletonAsset,
+                    SingleDepthSection = settings.SingleDepthSection,
+                    KillDepthSections = settings.KillDepthSections
+                };
+                MessageBoxResult davResult = FrostyImportExportBox.Show<FrostyMeshImportSettingsVeilguard>("Import Skinned Mesh", FrostyImportExportType.Import, dav);
+                settings.SkeletonAsset = dav.SkeletonAsset;
+                settings.SingleDepthSection = dav.SingleDepthSection;
+                settings.KillDepthSections = dav.KillDepthSections;
+
+                if (davResult != MessageBoxResult.OK || ConfirmFixesOff(settings.SingleDepthSection ? 1 : 0,
+                    "'Don't Fix Stretched Shadows' is ticked.\r\n\r\nThe shadow is imported in one piece. On some meshes it can then explode or stretch out in game.\r\n\r\nIf you're not sure, click No and untick.\r\n\r\nImport anyway?"))
+                {
+                    return davResult;
                 }
             }
 

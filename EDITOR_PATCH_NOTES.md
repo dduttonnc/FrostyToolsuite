@@ -21,8 +21,8 @@ DAI outfits with too many bones are split on import.
 Improvements:
 - Editor (DAI): an outfit section with more than 63 bones is split on import into the game's empty section of the same name, so coat tails and other parts don't shoot out into spikes in game
 - Editor (DAI) for modders: leave the new 'Don't Fix Exploding Outfits' unticked (the default) in the import window so the Editor tries the split. Tick it to keep each part in one piece as before
-- Editor (DAI): 'Single Depth Section' is now called 'Don't Fix Stretched Shadows' in the import window. It works the same, unticked is still the fix
-- Editor (DAI): importing with either 'Don't Fix' box ticked asks first and explains what can happen in game
+- Editor (DAI and DAV): 'Single Depth Section' is now called 'Don't Fix Stretched Shadows' in the import window. It works the same, unticked is still the fix
+- Editor (DAI and DAV): importing with a 'Don't Fix' box ticked asks first and explains what can happen in game
 - Editor (DAI): when the import can't fix an outfit, a box lists what still uses more than 63 bones and what to change in Blender
 - Editor: the Dragon Age Inquisition settings and wording in the mesh import window only show when Dragon Age Inquisition is loaded. Other games see their own settings as before
 - Editor: importing a mesh with the wrong skeleton now names the missing bone and says to pick the skeleton it was exported with, instead of 'Index was out of range'
