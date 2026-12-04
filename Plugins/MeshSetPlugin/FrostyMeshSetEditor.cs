@@ -330,7 +330,7 @@ namespace MeshSetPlugin
         public bool SingleDepthSection { get; set; }
         
         [DisplayName("Don't Fix Exploding Outfits")]
-        [Description("Leave unticked. The Editor then tries to split any part that uses more than 63 bones, so coat tails and other parts don't shoot out into long spikes in game. If it can't, it tells you what to change in Blender. Tick only if you've already kept every part at 63 bones or fewer, or to import the old way.")]
+        [Description("Leave unticked. The Editor then tries to split any part that uses more than 63 bones, so coat tails and other parts don't shoot out into long spikes in game. If the game's mesh has no room for a split, it moves the weights of the few least used bones onto the bones next to them and tells you which, so you can check them in game. Tick only if you've already kept every part at 63 bones or fewer, or to import the old way.")]
         public bool KeepSectionsWhole { get; set; }
 
         [DisplayName("Kill Depth Sections")]
@@ -1606,6 +1606,22 @@ namespace MeshSetPlugin
             m_viewport.SetPaused(false);
         }
 
+        private static string MovedWeightsText(List<string[]> folded)
+        {
+            // the part and its shadow usually get the same change, so they share one entry
+            List<string> entries = folded.GroupBy(f => f[0] + "\n" + f[2])
+                .Select(g => g.First()[0] + ", " + string.Join(" and ", g.Select(f => f[1])) + ":\r\n    " + g.First()[2]).ToList();
+            string list = string.Join("\r\n", entries.Take(6));
+            if (entries.Count > 6)
+            {
+                list += "\r\nand " + (entries.Count - 6) + " more, see the Log";
+            }
+            return "The mesh was imported. Some parts use more than 63 bones and the game's mesh has no empty part to split them into. To make them fit, the Editor moved the weights of their least used bones onto the bones next to them:\r\n\r\n" + list
+                + "\r\n\r\nThose spots may bend a little differently and could glitch in game. Check them in game. LOD 0 is the closest view, higher numbers are farther away."
+                + "\r\n\r\nIf something looks wrong, fix it in Blender and import again:\r\n- Use fewer bones in that part.\r\n- Or split it over more of the mesh's materials, so each one uses 63 bones or fewer."
+                + "\r\n\r\nTo import without this change, tick 'Don't Fix Exploding Outfits', and 'Don't Fix Stretched Shadows' for the shadow.";
+        }
+
         private static string CouldNotFixText(List<string> unfixed)
         {
             string list = string.Join("\r\n", unfixed.Take(6));
@@ -1757,6 +1773,7 @@ namespace MeshSetPlugin
                     //List<ShaderBlockEntry> tmpShaderBlockEntries = new List<ShaderBlockEntry>();
 
                     List<string> unfixed = new List<string>();
+                    List<string[]> folded = new List<string[]>();
 
                     Application.Current.Dispatcher.Invoke(() =>
                     {
@@ -1768,6 +1785,7 @@ namespace MeshSetPlugin
                                 FBXImporter importer = new FBXImporter(logger);
                                 importer.ImportFBX(ofd.FileName, m_meshSet, localAsset, localEntry, settings, task);
                                 unfixed.AddRange(importer.DaiUnfixed);
+                                folded.AddRange(importer.DaiFolded);
                             }
                             catch (Exception exp)
                             {
@@ -1782,6 +1800,10 @@ namespace MeshSetPlugin
                     });
 
                     // [DAI fix] the log warning alone is easy to miss
+                    if (folded.Count > 0)
+                    {
+                        FrostyMessageBox.Show(MovedWeightsText(folded), "Frosty Editor");
+                    }
                     if (unfixed.Count > 0)
                     {
                         FrostyMessageBox.Show(CouldNotFixText(unfixed), "Frosty Editor");

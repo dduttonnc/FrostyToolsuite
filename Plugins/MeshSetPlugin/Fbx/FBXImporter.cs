@@ -113,6 +113,9 @@ namespace MeshSetPlugin
         // [DAI fix] what the import tried to split and couldn't, for the box after the import
         public List<string> DaiUnfixed { get; } = new List<string>();
 
+        // [DAI fix] where bone weights were moved to fit the limit: lod, part, "bone onto bone" list
+        public List<string[]> DaiFolded { get; } = new List<string[]>();
+
         public FBXImporter(ILogger inLogger)
         {
             m_logger = inLogger;
@@ -452,6 +455,21 @@ namespace MeshSetPlugin
                     continue;
                 }
 
+                // no empty section to split into: the least used bones give their weight to the bones next to them
+                List<KeyValuePair<ushort, ushort>> moved = tryFix ? FoldSectionBones(section, vertices[p]) : null;
+                if (moved != null)
+                {
+                    string detail = string.Join(", ", moved.Take(10).Select(m => BoneName(m.Key) + " onto " + BoneName(m.Value))) + (moved.Count > 10 ? " and " + (moved.Count - 10) + " more" : "");
+                    m_logger.LogWarning("LOD {0}: {1} used {2} bones and the mesh has no empty section to split it into. Now {3} bones{4}. Check it in game.",
+                        lodIndex, depth ? "the shadow section" : "section '" + section.Name + "'", before, section.BoneList.Count,
+                        detail == "" ? ", only unused bones were dropped" : ", weights moved: " + detail);
+                    if (detail != "")
+                    {
+                        DaiFolded.Add(new[] { "LOD " + lodIndex, depth ? "the shadow" : "part '" + section.Name + "'", detail });
+                    }
+                    continue;
+                }
+
                 // tell the modder, since nothing else shows it until the mesh is seen in game
                 string leastUsed = LeastUsedBones(section, vertices[p]);
                 m_logger.LogWarning("LOD {0}: {1} uses {2} bones. More than {3} in one section can stretch {4} in game. Use fewer bones or split it over more materials.{5}",
@@ -546,24 +564,194 @@ namespace MeshSetPlugin
             }
 
             int over = count - DaiMaxSectionBones;
-            List<string> names = new List<string>();
+            IEnumerable<string> names = Enumerable.Range(0, count).OrderBy(b => weight[b]).Take(Math.Min(over, 10)).Select(slot => BoneName(section.BoneList[slot]));
+            return string.Join(", ", names) + (over > 10 ? " and " + (over - 10) + " more" : "");
+        }
+
+        private dynamic m_namesSkeleton;
+
+        private string BoneName(ushort bone)
+        {
             try
             {
-                dynamic skeleton = App.AssetManager.GetEbx(App.AssetManager.GetEbxEntry(m_settings.SkeletonAsset)).RootObject;
-                int skeletonBones = skeleton.BoneNames.Count;
-                foreach (int slot in Enumerable.Range(0, count).OrderBy(b => weight[b]).Take(Math.Min(over, 10)))
+                if (m_namesSkeleton == null)
                 {
-                    int bone = section.BoneList[slot];
-                    string name = bone < skeletonBones ? skeleton.BoneNames[bone] : "PROC_Bone" + (bone - skeletonBones);
-                    names.Add(name);
+                    m_namesSkeleton = App.AssetManager.GetEbx(App.AssetManager.GetEbxEntry(m_settings.SkeletonAsset)).RootObject;
                 }
+                int skeletonBones = m_namesSkeleton.BoneNames.Count;
+                return bone < skeletonBones ? m_namesSkeleton.BoneNames[bone] : "PROC_Bone" + (bone - skeletonBones);
             }
             catch (Exception)
             {
                 // the names are only a hint, the import goes on without them
-                return "";
+                return "bone " + bone;
             }
-            return string.Join(", ", names) + (over > 10 ? " and " + (over - 10) + " more" : "");
+        }
+
+        // Keeps the most used bones. The weight of each dropped bone goes to the heaviest kept bone of the same vertex, or else to the kept bone it is most often paired with.
+        // Returns each dropped bone that had weight with the bone that got most of it, or null when the section can't be read.
+        private static List<KeyValuePair<ushort, ushort>> FoldSectionBones(MeshSetSection section, byte[] vertices)
+        {
+            int stride = (int)section.VertexStride;
+            int count = section.BoneList.Count;
+            List<int> slots = new List<int>(), weightOf = new List<int>();
+            if (stride == 0 || vertices.Length % stride != 0 || count > 255 || !BoneElementOffsets(section, stride, slots, weightOf))
+            {
+                return null;
+            }
+
+            int vertexCount = vertices.Length / stride;
+            long[] total = new long[count];
+            for (int v = 0; v < vertexCount; v++)
+            {
+                for (int k = 0; k < slots.Count; k++)
+                {
+                    if (vertices[v * stride + weightOf[k]] == 0)
+                    {
+                        continue;
+                    }
+                    if (vertices[v * stride + slots[k]] >= count)
+                    {
+                        return null;
+                    }
+                    total[vertices[v * stride + slots[k]]] += vertices[v * stride + weightOf[k]];
+                }
+            }
+
+            List<int> order = Enumerable.Range(0, count).OrderBy(b => total[b]).ThenByDescending(b => b).ToList();
+            bool[] dropped = new bool[count];
+            foreach (int bone in order.Take(count - DaiMaxSectionBones))
+            {
+                dropped[bone] = true;
+            }
+
+            long[,] paired = new long[count, count];
+            for (int v = 0; v < vertexCount; v++)
+            {
+                for (int a = 0; a < slots.Count; a++)
+                {
+                    int from = vertices[v * stride + slots[a]];
+                    if (vertices[v * stride + weightOf[a]] == 0 || !dropped[from])
+                    {
+                        continue;
+                    }
+                    for (int b = 0; b < slots.Count; b++)
+                    {
+                        int to = vertices[v * stride + slots[b]];
+                        if (vertices[v * stride + weightOf[b]] != 0 && !dropped[to])
+                        {
+                            paired[from, to] += vertices[v * stride + weightOf[b]];
+                        }
+                    }
+                }
+            }
+
+            int mostUsed = order[count - 1];
+            int[] fallback = new int[count];
+            for (int from = 0; from < count; from++)
+            {
+                fallback[from] = dropped[from] ? mostUsed : from;
+                long best = 0;
+                for (int to = 0; to < count; to++)
+                {
+                    if (dropped[from] && paired[from, to] > best)
+                    {
+                        best = paired[from, to];
+                        fallback[from] = to;
+                    }
+                }
+            }
+
+            byte[] map = new byte[256];
+            List<ushort> bones = new List<ushort>();
+            for (int b = 0; b < count; b++)
+            {
+                if (!dropped[b])
+                {
+                    map[b] = (byte)bones.Count;
+                    bones.Add(section.BoneList[b]);
+                }
+            }
+            for (int b = 0; b < count; b++)
+            {
+                if (dropped[b])
+                {
+                    map[b] = map[fallback[b]];
+                }
+            }
+
+            long[,] received = new long[count, count];
+            for (int v = 0; v < vertexCount; v++)
+            {
+                int vertex = v * stride;
+                int heaviestKept = -1, heaviestDropped = -1, moved = 0;
+                for (int k = 0; k < slots.Count; k++)
+                {
+                    int weight = vertices[vertex + weightOf[k]];
+                    if (weight == 0)
+                    {
+                        continue;
+                    }
+                    if (dropped[vertices[vertex + slots[k]]])
+                    {
+                        moved += weight;
+                        if (heaviestDropped < 0 || weight > vertices[vertex + weightOf[heaviestDropped]])
+                        {
+                            heaviestDropped = k;
+                        }
+                    }
+                    else if (heaviestKept < 0 || weight > vertices[vertex + weightOf[heaviestKept]])
+                    {
+                        heaviestKept = k;
+                    }
+                }
+
+                if (moved != 0)
+                {
+                    int receiver = heaviestKept >= 0 ? vertices[vertex + slots[heaviestKept]] : fallback[vertices[vertex + slots[heaviestDropped]]];
+                    for (int k = 0; k < slots.Count; k++)
+                    {
+                        if (vertices[vertex + weightOf[k]] != 0 && dropped[vertices[vertex + slots[k]]])
+                        {
+                            received[vertices[vertex + slots[k]], receiver] += vertices[vertex + weightOf[k]];
+                        }
+                    }
+
+                    int target = heaviestKept;
+                    if (target < 0)
+                    {
+                        target = heaviestDropped;
+                        vertices[vertex + slots[target]] = (byte)receiver;
+                        vertices[vertex + weightOf[target]] = 0;
+                    }
+                    for (int k = 0; k < slots.Count; k++)
+                    {
+                        if (k != target && vertices[vertex + weightOf[k]] != 0 && dropped[vertices[vertex + slots[k]]])
+                        {
+                            vertices[vertex + weightOf[k]] = 0;
+                        }
+                    }
+                    vertices[vertex + weightOf[target]] = (byte)(vertices[vertex + weightOf[target]] + moved);
+                }
+
+                for (int k = 0; k < slots.Count; k++)
+                {
+                    vertices[vertex + slots[k]] = map[vertices[vertex + slots[k]]];
+                }
+            }
+
+            List<KeyValuePair<ushort, ushort>> result = new List<KeyValuePair<ushort, ushort>>();
+            foreach (int from in order.Take(count - DaiMaxSectionBones).Reverse())
+            {
+                int to = Enumerable.Range(0, count).OrderByDescending(b => received[from, b]).First();
+                if (received[from, to] != 0)
+                {
+                    result.Add(new KeyValuePair<ushort, ushort>(section.BoneList[from], section.BoneList[to]));
+                }
+            }
+
+            section.SetBones(bones);
+            return result;
         }
 
         // The triangles that touch the bones the main part drops go to the spare section; vertices both parts use are copied into both.
