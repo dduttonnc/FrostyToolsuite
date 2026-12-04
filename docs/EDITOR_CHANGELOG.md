@@ -12,6 +12,10 @@ Mod Manager changes, and changes the two programs share, are in [CHANGELOG.md](C
 
 Code changes are marked with a `[DAI fix]` comment (`[MEA fix]`, `[DS fix]`, `[SWBF2 fix]` and `[MEC fix]` for those games' own changes).
 
+## Not released yet
+
+- DAI mesh import: after the sections are built, `SplitDaiSectionsByBones` moves the triangles that touch the bones over 63 into the lod's empty section with the same name, material, vertex layout and categories. Vertices both parts use are copied, each part gets its own bone list. Visible sections unless 'Keep Sections Whole' (`KeepSectionsWhole`, config `MeshSetImportKeepSectionsWhole`) is ticked, depth sections unless 'Single Depth Section' is. The 63-bone warning moved there and only shows for a section still over (`Plugins/MeshSetPlugin/Fbx/FBXImporter.cs`, `Plugins/MeshSetPlugin/FrostyMeshSetEditor.cs`)
+
 ## 1.7.8
 
 Tag `2026.12.02.1`.
@@ -24,7 +28,6 @@ Tag `2026.12.02.1`.
 - New `FrostyIconTint`: on themes with a dark `IconBrush`, small white icons in `Image` elements are redrawn in that color (`FrostyControls/FrostyIconTint.cs` (new), `FrostyControls/FrostyThemeManager.cs`, `FrostyControls/FrostyControls.csproj`)
 - Plain text in the Lua editor and Type Explorer uses `FontColor` (`Plugins/LuaPlugin/CodeEditor/LuaFormatter.cs`, `Plugins/LuaPlugin/CodeEditor/CodeEditor.cs`, `Plugins/TypeExplorerPlugin/FrostyTypeExplorer.cs`)
 - DAI mesh import: the depth sections are built from the section nodes themselves as in 1.0.6.x (no `MergeMeshes`, which lost the UVs of an FBX the Editor exported and stopped the import), and are split over the lod's unnamed depth sections when they have more than 63 bones (`SplitDepthGroupsByBones`), and `ProcessSection` logs a warning for a section over 63 bones (`Plugins/MeshSetPlugin/Fbx/FBXImporter.cs`)
-- DAI mesh import: after the sections are built, `SplitDaiSectionsByBones` moves the triangles that touch the bones over 63 into the lod's empty section with the same name, material, vertex layout and categories. Vertices both parts use are copied, each part gets its own bone list. Visible sections unless 'Keep Sections Whole' (`KeepSectionsWhole`, config `MeshSetImportKeepSectionsWhole`) is ticked, depth sections unless 'Single Depth Section' is. The 63-bone warning moved there and only shows for a section still over (`Plugins/MeshSetPlugin/Fbx/FBXImporter.cs`, `Plugins/MeshSetPlugin/FrostyMeshSetEditor.cs`)
 - Mesh import window: `FrostyImportExportBox.ShowDescriptions` shows the property grid's description area when a setting has a `Description`; `FrostyMeshImportSettings` has them (`FrostyPlugin/Controls/FrostyImportExportBox.cs`, `Plugins/MeshSetPlugin/FrostyMeshSetEditor.cs`)
 - Project load: 1.0.6.x and the 1.0.7 line both wrote format 14 with different chunk records (1.0.6.x: firstMip and h32 before the modified flag, no superbundle list). `IsOldChunkLayout` test-reads the chunk list of a format 14 file and the loader follows the layout that fits (`FrostyPlugin/FrostyProject.cs`). Other format versions are read as before
 - Project load: `FrostyProject.ProjectReader` throws at the end of the file (`NativeReader` returns stale bytes there, so a bad string never ended). A failed read sets `FrostyProject.LoadError`, resets the asset manager and the Editor continues with a blank project (`FrostyEditor/Windows/MainWindow.xaml.cs`). A custom action list that ends early still keeps the assets
