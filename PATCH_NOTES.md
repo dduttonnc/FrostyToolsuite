@@ -28,8 +28,10 @@ Improvements:
 - Load Profile window, Split View and Shelves: new 'Manual' choice in Sort. Nothing is sorted automatically, you drag games into the order you want and it's remembered
 - The About window in the Mod Manager and Editor has a new Testers section thanking ɱετλτίκί and flowersforthemachines
 
+- The X (or Esc) on the mod apply window now asks before it stops an apply once ModData is being rewritten. Tick 'Don't ask again', or turn off 'Ask Before Stopping an Apply' (Options > Mods & ModData), to stop straight away like before
 Bug Fixes:
 - DAI: an 'Official Patch' by Bioware mod left over from an older version (DAI Mod Manager's Patch.daimod, converted) can't be applied any more. If it's already applied it is taken off both lists with a message, and its files are moved to the Blocked folder in the DAI Mods folder. Backup leaves it out and Restore puts it in the Blocked folder. Adding it as a .fbmod is refused too
+- Cancelling a mod apply (the X button or Esc) no longer crashes the Mod Manager. It waits for the apply to stop, and the unfinished ModData is rebuilt on the next launch
 
 v1.7.8 - 2026.12.02.1
 --------

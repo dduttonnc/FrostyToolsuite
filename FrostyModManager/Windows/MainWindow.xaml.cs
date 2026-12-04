@@ -1037,7 +1037,7 @@ namespace FrostyModManager
                         // [DS fix] keep what add-ons made there
                         if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace))
                             FrostyModExecutor.SaveAddOnFiles(fs.BasePath, modDataPath);
-                        Directory.Delete(modDataPath, true);
+                        DeleteCancelledModData(modDataPath);
                     }
                     
                     if (ex is SymbolicLinkException symEx)
@@ -1053,12 +1053,60 @@ namespace FrostyModManager
                     }
                 }
 
-            }, showCancelButton: true, cancelCallback: (task) => cancelToken.Cancel());
+            }, showCancelButton: true, cancelCallback: (task) =>
+            {
+                if (!ConfirmStopApply(modExecutor))
+                {
+                    task.EnableCancel();
+                    return;
+                }
+
+                task.Update("Cancelling...");
+                cancelToken.Cancel();
+            });
 
             RefreshDexMods();
 
             built = modExecutor.ModDataBuilt;
             return retCode;
+        }
+
+        // [DAI fix] a stray click or Esc threw away a long build; before ModData is touched it stops without asking
+        private static bool ConfirmStopApply(FrostyModExecutor modExecutor)
+        {
+            if (!modExecutor.ModDataChanging || !Config.Get<bool>("ConfirmStopApply", true))
+                return true;
+
+            bool dontAsk = false;
+            MessageBoxResult result = FrostyMessageBox.Show("Mods are still being applied. Stop now?\r\n\r\nYour game files aren't changed. The unfinished ModData is removed and built again on the next launch.", "Stop Applying Mods", MessageBoxButton.YesNo, ref dontAsk);
+            if (dontAsk && result == MessageBoxResult.Yes)
+            {
+                Config.Add("ConfirmStopApply", false);
+                Config.Save();
+            }
+            return result == MessageBoxResult.Yes;
+        }
+
+        // [DAI fix] a file still in use crashed the Mod Manager; ModData is rebuilt on the next launch either way
+        private static void DeleteCancelledModData(string modDataPath)
+        {
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    Directory.Delete(modDataPath, true);
+                    return;
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    if (attempt == 5)
+                    {
+                        App.Logger.LogWarning("Could not remove all of the unfinished ModData ({0}). It will be rebuilt on the next launch.", e.Message);
+                        return;
+                    }
+                    Thread.Sleep(500);
+                }
+            }
         }
 
         #region -- [DAI fix] Build ModData and the Advanced tools --
