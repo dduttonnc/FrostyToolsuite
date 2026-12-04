@@ -12,6 +12,10 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 Nothing to delete after updating.
 
+### Bug fixes
+- A mod for another game now says which game it's for when you add it
+- Mods for another game in a game's Mods folder are moved to the right game's folder at startup
+
 ### General
 - Online-only games Frosty will never support (Garden Warfare, Anthem, NFS Edge, Battlefield 2042) show '(Not Supported)' and can't be loaded
 

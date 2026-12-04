@@ -32,6 +32,9 @@ Improvements:
 Bug Fixes:
 - DAI: an 'Official Patch' by Bioware mod left over from an older version (DAI Mod Manager's Patch.daimod, converted) can't be applied any more. If it's already applied it is taken off both lists with a message, and its files are moved to the Blocked folder in the DAI Mods folder. Backup leaves it out and Restore puts it in the Blocked folder. Adding it as a .fbmod is refused too
 - Cancelling a mod apply (the X button or Esc) no longer crashes the Mod Manager. It waits for the apply to stop, and the unfinished ModData is rebuilt on the next launch
+- A mod made for another game now says which game it's for when you add it, instead of 'not a valid Frosty Mod', 'Archive contains no installable mods' or nothing at all. This covers .fbmod and .daimod files, mods inside .zip, .7z and .rar files, and drag and drop
+- Mods for another game found in a game's Mods folder are moved to that game's Mods folder when Frosty starts, with a message listing them. A game that isn't set up in Frosty yet gets its folder ready for later. If that folder already has a file with the same name, Frosty asks whether to delete the stray copy (it goes to the Recycle Bin)
+- A mod collection whose mods couldn't be installed now says so, instead of being left in the Mods folder without showing up
 
 v1.7.8 - 2026.12.02.1
 --------
