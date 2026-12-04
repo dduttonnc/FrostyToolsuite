@@ -307,6 +307,7 @@ namespace FrostyModManager
             bool notInstalled = IsNotInstalledGroup(header) || (container as ListViewItem)?.DataContext is NotInstalledMod;
             if (notInstalled && InputFolders.Count > 0)
             {
+                menu.Items.Add(CategoryMenuItem("Open in Drawer", OpenNotInstalledDrawer));
                 menu.Items.Add(CategoryMenuItem("Read Input Folders Again", ReadInputFoldersAgain));
                 menu.Items.Add(new Separator { Tag = CategoryMenuTag });
             }

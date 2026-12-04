@@ -124,6 +124,7 @@ namespace FrostyModManager
             MoveTo(notAppliedModsFilterButton, v2FilterHost);
             SetV2(notAppliedModsFilterButton, MarginProperty, new Thickness(4, 0, 0, 0));
             MoveTo(availableModsList, v2LibraryListHost);
+            MoveTo(notInstalledDrawer, v2DrawerHost);
             SetV2(availableModsList, ListView.ViewProperty, null);
             SetV2(availableModsList, ItemsControl.ItemTemplateProperty, FindResource("V2LibraryRowTemplate"));
             SetV2(availableModsList, ItemsControl.ItemContainerStyleProperty, FindResource("V2LibraryItemStyle"));
@@ -589,8 +590,8 @@ namespace FrostyModManager
                 int depth = ModCategoryGrouping.Nested ? ModCategoryGrouping.Depth(path) - 1 : 0;
                 list.Add(new V2Category(path, ModCategoryGrouping.Nested ? ModCategoryGrouping.LastPart(path) : path, count, depth));
             }
-            // [DAI fix] Input Mod Folders
-            if (notInstalledMods.Count > 0)
+            // [DAI fix] Input Mod Folders; not while the drawer shows them
+            if (notInstalledMods.Count > 0 && !drawerOpen)
                 list.Add(new V2Category(InputMods.Category, InputMods.Category, notInstalledMods.Count(mod => !mod.IsPlaceholder), 0));
 
             string signature = string.Join("|", list.Select(c => c.Path + ":" + c.Count));
@@ -636,6 +637,7 @@ namespace FrostyModManager
             // [DAI fix] Input Mod Folders
             if (IsNotInstalledGroup(path))
             {
+                menu.Items.Add(CategoryMenuItem("Open in Drawer", OpenNotInstalledDrawer));
                 menu.Items.Add(CategoryMenuItem("Read Input Folders Again", ReadInputFoldersAgain));
                 return;
             }

@@ -703,9 +703,72 @@
                                         <RowDefinition Height="36"/>
                                         <RowDefinition Height="*"/>
                                     </Grid.RowDefinitions>
+                                    <!-- [DAI fix] column 0 holds the Not Installed drawer -->
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <!-- [DAI fix] Not Installed drawer (Input Mod Folders), slides out from the left -->
+                                    <Border x:Name="notInstalledDrawer" Grid.Column="0" Grid.RowSpan="3" Width="0" Visibility="Collapsed" ClipToBounds="True" Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,1,0">
+                                        <Grid Width="340" HorizontalAlignment="Right">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="*"/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+                                            <DockPanel Margin="12,8,6,6">
+                                                <Button x:Name="notInstalledDrawerCloseButton" DockPanel.Dock="Right" Style="{StaticResource GhostButtonStyle}" Width="28" Height="26" ToolTip="Close the drawer. Not Installed goes back to the bottom of Available Mods." Click="notInstalledDrawerClose_Click">
+                                                    <Path Data="M1,1 L9,9 M9,1 L1,9" Stroke="{DynamicResource IconBrush}" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="10" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Button>
+                                                <Button DockPanel.Dock="Right" Style="{StaticResource GhostButtonStyle}" Height="26" Padding="8,0,8,0" Margin="0,0,4,0" ToolTip="Read your input folders again, for mods you just downloaded" Click="notInstalledDrawerReadAgain_Click">
+                                                    <TextBlock Text="Read Again" VerticalAlignment="Center"/>
+                                                </Button>
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="Not Installed" Foreground="{DynamicResource HeaderFontBrush}" FontWeight="SemiBold" FontSize="14"/>
+                                                    <TextBlock x:Name="notInstalledDrawerCount" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                                                </StackPanel>
+                                            </DockPanel>
+                                            <ctrl:FrostyWatermarkTextBox x:Name="notInstalledDrawerFilter" Grid.Row="1" Height="26" Margin="10,0,10,8" WatermarkText="Search by name or file" TextChanged="notInstalledDrawerFilter_TextChanged"/>
+                                            <ListBox x:Name="notInstalledDrawerList" HorizontalContentAlignment="Stretch" Grid.Row="2" SelectionMode="Extended" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,1" ScrollViewer.HorizontalScrollBarVisibility="Disabled" MouseDoubleClick="notInstalledDrawerList_MouseDoubleClick" SelectionChanged="notInstalledDrawerList_SelectionChanged" ContextMenuOpening="notInstalledDrawerList_ContextMenuOpening">
+                                                <ListBox.ItemContainerStyle>
+                                                    <Style TargetType="{x:Type ListBoxItem}" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                                        <Setter Property="ToolTip" Value="{Binding Converter={StaticResource ModTooltipConverter}}"/>
+                                                        <Setter Property="ToolTipService.IsEnabled" Value="{DynamicResource ModTooltipsEnabled}"/>
+                                                        <Setter Property="ToolTipService.InitialShowDelay" Value="600"/>
+                                                        <Setter Property="ToolTipService.ShowDuration" Value="30000"/>
+                                                    </Style>
+                                                </ListBox.ItemContainerStyle>
+                                                <ListBox.ContextMenu>
+                                                    <ContextMenu>
+                                                        <MenuItem x:Name="notInstalledDrawerInstallMenuItem" Header="Install" Click="notInstalledDrawerInstall_Click"/>
+                                                        <MenuItem x:Name="notInstalledDrawerShowMenuItem" Header="Show in Folder" Click="notInstalledDrawerShow_Click"/>
+                                                        <Separator/>
+                                                        <MenuItem Header="Read Input Folders Again" Click="notInstalledDrawerReadAgain_Click"/>
+                                                        <MenuItem Header="Close Drawer" Click="notInstalledDrawerClose_Click"/>
+                                                    </ContextMenu>
+                                                </ListBox.ContextMenu>
+                                                <ListBox.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <StackPanel Margin="2,4,2,4">
+                                                            <TextBlock Text="{Binding Path=ModDetails.Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                            <TextBlock Text="{Binding Path=Filename}" Foreground="{DynamicResource SecondaryFontBrush}" TextTrimming="CharacterEllipsis"/>
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ListBox.ItemTemplate>
+                                            </ListBox>
+                                            <DockPanel Grid.Row="3" Margin="10,7,10,7">
+                                                <Button x:Name="notInstalledDrawerInstallButton" DockPanel.Dock="Right" Style="{StaticResource AccentButtonStyle}" Height="26" Padding="12,0,12,0" IsEnabled="False" ToolTip="Install the selected mods, the same as Add Mod(s)" Click="notInstalledDrawerInstall_Click">
+                                                    <TextBlock x:Name="notInstalledDrawerInstallText" Text="Install" VerticalAlignment="Center"/>
+                                                </Button>
+                                                <TextBlock Text="Double-click to install" Foreground="{DynamicResource SecondaryFontBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                            </DockPanel>
+                                        </Grid>
+                                    </Border>
 
                                     <!-- Add/Remove/Apply Mods -->
-                                    <Border Grid.Row="0" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
+                                    <Border Grid.Row="0" Grid.Column="1" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
                                         <DockPanel Margin="8,0,8,0">
                                             <!-- Add/Remove/Apply List -->
                                             <Border DockPanel.Dock="Left">
@@ -747,7 +810,7 @@
                                         </DockPanel>
                                     </Border>
 
-                                    <DockPanel Grid.Row="1"
+                                    <DockPanel Grid.Row="1" Grid.Column="1"
                                                 VerticalAlignment="Center"
                                                 Width="Auto"
                                                 HorizontalAlignment="Stretch"
@@ -785,7 +848,7 @@
                                                                      LostFocus="availableModsFilter_LostFocus"/>
                                     </DockPanel>
 
-                                    <ListView x:Name="availableModsList" Grid.Row="2" ItemContainerStyle="{StaticResource ModTooltipListViewItemStyle}" MouseDoubleClick="availableModsList_MouseDoubleClick" SelectionChanged="availableModsList_SelectionChanged" ContextMenuOpening="availableModsList_ContextMenuOpening" FocusManager.IsFocusScope="True" dd:DragDrop.UseDefaultDragAdorner="True" dd:DragDrop.DropHandler="{StaticResource AvailableModsDropHandler}">
+                                    <ListView x:Name="availableModsList" Grid.Row="2" Grid.Column="1" ItemContainerStyle="{StaticResource ModTooltipListViewItemStyle}" MouseDoubleClick="availableModsList_MouseDoubleClick" SelectionChanged="availableModsList_SelectionChanged" ContextMenuOpening="availableModsList_ContextMenuOpening" FocusManager.IsFocusScope="True" dd:DragDrop.UseDefaultDragAdorner="True" dd:DragDrop.DropHandler="{StaticResource AvailableModsDropHandler}">
                                         <!-- [DAI fix] Reconfigure... -->
                                         <ListView.ContextMenu>
                                             <ContextMenu>
@@ -1690,6 +1753,7 @@
                         <Grid Grid.Row="2">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition x:Name="v2SidebarColumn" Width="190"/>
+                                <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <Border x:Name="v2Sidebar" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,1,0" Background="{DynamicResource SurfaceAltBrush}">
@@ -1707,7 +1771,9 @@
                                     </ListBox>
                                 </DockPanel>
                             </Border>
-                            <Border x:Name="v2LibraryListHost" Grid.Column="1" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0"/>
+                            <!-- [DAI fix] the Not Installed drawer opens here, between the categories and the mods -->
+                            <Border x:Name="v2DrawerHost" Grid.Column="1" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0"/>
+                            <Border x:Name="v2LibraryListHost" Grid.Column="2" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0"/>
                         </Grid>
                         <Border Grid.Row="3" Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0">
                             <DockPanel Margin="12,7,12,7">

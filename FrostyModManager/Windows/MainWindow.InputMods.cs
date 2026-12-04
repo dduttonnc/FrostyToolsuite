@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 
 namespace FrostyModManager
@@ -111,6 +112,7 @@ namespace FrostyModManager
 
             notInstalledMods.Clear();
             notInstalledMods.AddRange(shown);
+            UpdateDrawer();
             if (availableModsList.ItemsSource == null)
                 return;
 
@@ -141,7 +143,7 @@ namespace FrostyModManager
 
         private bool NotInstalledFilter(NotInstalledMod mod)
         {
-            if (appliedModsFilterButton.IsChecked.GetValueOrDefault())
+            if (drawerOpen || appliedModsFilterButton.IsChecked.GetValueOrDefault())
                 return false;
             if (V2FlatList && v2Category != InputMods.Category)
                 return false;
@@ -162,6 +164,108 @@ namespace FrostyModManager
             if (files.Count > 0)
                 InstallMods(files.ToArray());
         }
+
+        #region -- Not Installed drawer --
+
+        private const double DrawerWidth = 340;
+        private bool drawerOpen;
+
+        private void OpenNotInstalledDrawer()
+        {
+            if (drawerOpen)
+                return;
+            drawerOpen = true;
+
+            List<NotInstalledMod> selected = SelectedNotInstalled();
+            if (notInstalledDrawerList.ItemsSource == null)
+            {
+                notInstalledDrawerList.ItemsSource = notInstalledMods;
+                notInstalledDrawerList.Items.SortDescriptions.Add(new SortDescription("ModDetails.Title", ListSortDirection.Ascending));
+            }
+            UpdateDrawer();
+            foreach (NotInstalledMod mod in selected)
+                notInstalledDrawerList.SelectedItems.Add(mod);
+
+            notInstalledDrawer.Visibility = Visibility.Visible;
+            notInstalledDrawer.BeginAnimation(WidthProperty, new DoubleAnimation(DrawerWidth, TimeSpan.FromMilliseconds(220)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+
+            RefreshFilter();
+            RefreshV2Categories();
+            if (!inputScanning && (DateTime.Now - lastInputScan).TotalSeconds > 10)
+                StartInputModScan();
+        }
+
+        private void CloseNotInstalledDrawer()
+        {
+            if (!drawerOpen)
+                return;
+            drawerOpen = false;
+
+            DoubleAnimation close = new DoubleAnimation(0, TimeSpan.FromMilliseconds(180)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn } };
+            close.Completed += (s, e) =>
+            {
+                if (!drawerOpen)
+                    notInstalledDrawer.Visibility = Visibility.Collapsed;
+            };
+            notInstalledDrawer.BeginAnimation(WidthProperty, close);
+
+            RefreshFilter();
+            RefreshV2Categories();
+        }
+
+        private void UpdateDrawer()
+        {
+            if (notInstalledDrawerList.ItemsSource == null)
+                return;
+            notInstalledDrawerList.Items.Refresh();
+            int count = notInstalledMods.Count(mod => !mod.IsPlaceholder);
+            notInstalledDrawerCount.Text = inputScanning && inputSources == null ? "Reading your input folders..." : count == 1 ? "1 mod" : count + " mods";
+        }
+
+        private List<NotInstalledMod> DrawerSelection() => notInstalledDrawerList.SelectedItems.OfType<NotInstalledMod>().Where(mod => !mod.IsPlaceholder).ToList();
+
+        private void notInstalledDrawerClose_Click(object sender, RoutedEventArgs e) => CloseNotInstalledDrawer();
+
+        private void notInstalledDrawerReadAgain_Click(object sender, RoutedEventArgs e) => ReadInputFoldersAgain();
+
+        private void notInstalledDrawerInstall_Click(object sender, RoutedEventArgs e) => InstallNotInstalled(DrawerSelection());
+
+        private void notInstalledDrawerList_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        {
+            if (notInstalledDrawerList.SelectedItem is NotInstalledMod mod && !mod.IsPlaceholder)
+                InstallNotInstalled(DrawerSelection());
+        }
+
+        private void notInstalledDrawerShow_Click(object sender, RoutedEventArgs e)
+        {
+            if (notInstalledDrawerList.SelectedItem is NotInstalledMod mod && !mod.IsPlaceholder)
+                ShowFileInFolder(mod.Path, mod.Filename);
+        }
+
+        private void notInstalledDrawerList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            int count = DrawerSelection().Count;
+            notInstalledDrawerInstallButton.IsEnabled = count > 0;
+            notInstalledDrawerInstallText.Text = count > 1 ? $"Install {count} Mods" : "Install";
+        }
+
+        private void notInstalledDrawerList_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+        {
+            int count = DrawerSelection().Count;
+            notInstalledDrawerInstallMenuItem.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            notInstalledDrawerInstallMenuItem.Header = count > 1 ? $"Install {count} Mods" : "Install";
+            notInstalledDrawerShowMenuItem.Visibility = count == 1 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void notInstalledDrawerFilter_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            string text = notInstalledDrawerFilter.Text;
+            notInstalledDrawerList.Items.Filter = text == "" ? null : new Predicate<object>(item => item is NotInstalledMod mod && (mod.IsPlaceholder
+                || mod.ModDetails.Title.IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0
+                || mod.Filename.IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0));
+        }
+
+        #endregion
 
         private void availableModsInstallMenuItem_Click(object sender, RoutedEventArgs e) => InstallNotInstalled(SelectedNotInstalled());
 
