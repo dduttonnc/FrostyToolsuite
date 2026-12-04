@@ -17,6 +17,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -581,33 +582,48 @@ namespace FrostyModManager
 
             v2NewCategoryButton.Visibility = ManualCategories ? Visibility.Visible : Visibility.Collapsed;
 
+            List<string> paths = modCategories.AllNames().ToList();
+            // [DAI fix] subcategories fold under their parent, remembered with the grouped list's folded categories
+            bool tree = ModCategoryGrouping.Nested && paths.Any(path => ModCategoryGrouping.Depth(path) > 1);
+
             List<V2Category> list = new List<V2Category> { new V2Category(null, "All Mods", availableMods.Count, 0) };
-            foreach (string path in modCategories.AllNames())
+            foreach (string path in paths)
             {
+                if (tree && paths.Any(parent => V2Folded(parent) && IsInside(path, parent)))
+                    continue;
+
                 int count = ModCategoryGrouping.Nested
                     ? availableMods.Count(mod => ModCategoryGrouping.IsSameOrInside(modCategories.CategoryOf(mod), path))
                     : availableMods.Count(mod => string.Equals(modCategories.CategoryOf(mod), path, StringComparison.OrdinalIgnoreCase));
                 int depth = ModCategoryGrouping.Nested ? ModCategoryGrouping.Depth(path) - 1 : 0;
-                list.Add(new V2Category(path, ModCategoryGrouping.Nested ? ModCategoryGrouping.LastPart(path) : path, count, depth));
+                bool hasChildren = tree && paths.Any(child => IsInside(child, path));
+                list.Add(new V2Category(path, ModCategoryGrouping.Nested ? ModCategoryGrouping.LastPart(path) : path, count, depth, tree, hasChildren, hasChildren && V2Folded(path)));
             }
             // [DAI fix] Input Mod Folders; not while the drawer shows them
             if (notInstalledMods.Count > 0 && !drawerOpen)
-                list.Add(new V2Category(InputMods.Category, InputMods.Category, notInstalledMods.Count(mod => !mod.IsPlaceholder), 0));
+                list.Add(new V2Category(InputMods.Category, InputMods.Category, notInstalledMods.Count(mod => !mod.IsPlaceholder), 0, tree, false, false));
 
-            string signature = string.Join("|", list.Select(c => c.Path + ":" + c.Count));
+            string signature = string.Join("|", list.Select(c => c.Path + ":" + c.Count + ":" + c.IsFolded));
             if (signature == v2CategorySignature)
                 return;
             v2CategorySignature = signature;
+
+            ScrollViewer scroller = FindDescendant<ScrollViewer>(v2CategoryList);
+            double offset = scroller?.VerticalOffset ?? 0;
 
             v2Updating = true;
             try
             {
                 v2CategoryList.ItemsSource = list;
-                V2Category selected = list.FirstOrDefault(c => c.Path != null && string.Equals(c.Path, v2Category, StringComparison.OrdinalIgnoreCase)) ?? list[0];
+                // a category inside a folded one is shown as the folded one
+                V2Category selected = null;
+                for (string path = v2Category; path != null && selected == null; path = ModCategoryGrouping.Nested ? ModCategoryGrouping.ParentOf(path) : null)
+                    selected = list.FirstOrDefault(c => c.Path != null && string.Equals(c.Path, path, StringComparison.OrdinalIgnoreCase));
+                selected = selected ?? list[0];
                 v2CategoryList.SelectedItem = selected;
-                if (selected.Path == null && v2Category != null)
+                if (!string.Equals(selected.Path, v2Category, StringComparison.OrdinalIgnoreCase))
                 {
-                    v2Category = null;
+                    v2Category = selected.Path;
                     Dispatcher.BeginInvoke(new Action(RefreshFilter), DispatcherPriority.Background);
                 }
             }
@@ -615,6 +631,127 @@ namespace FrostyModManager
             {
                 v2Updating = false;
             }
+
+            if (scroller != null)
+                Dispatcher.BeginInvoke(new Action(() => scroller.ScrollToVerticalOffset(offset)), DispatcherPriority.Loaded);
+        }
+
+        private static bool IsInside(string path, string parent) => ModCategoryGrouping.IsSameOrInside(path, parent) && !string.Equals(path, parent, StringComparison.OrdinalIgnoreCase);
+
+        private bool V2Folded(string path) => foldedModGroups != null && foldedModGroups.Contains(path);
+
+        private void SetV2Folded(string path, bool folded)
+        {
+            if (foldedModGroups == null || path == null || IsNotInstalledGroup(path))
+                return;
+
+            if (folded ? foldedModGroups.Add(path) : foldedModGroups.Remove(path))
+            {
+                Config.Add(FoldedGroupsKey, string.Join("|", foldedModGroups), ConfigScope.Game);
+                RefreshV2Categories();
+            }
+        }
+
+        // opens every category the path is in, so it shows in the list
+        private void UnfoldV2Parents(string path)
+        {
+            if (foldedModGroups == null || !ModCategoryGrouping.Nested)
+                return;
+
+            bool changed = false;
+            for (string parent = ModCategoryGrouping.ParentOf(path); parent != null; parent = ModCategoryGrouping.ParentOf(parent))
+                changed |= foldedModGroups.Remove(parent);
+
+            if (changed)
+            {
+                Config.Add(FoldedGroupsKey, string.Join("|", foldedModGroups), ConfigScope.Game);
+                RefreshV2Categories();
+            }
+        }
+
+        private void SetAllV2CategoriesFolded(bool folded)
+        {
+            if (foldedModGroups == null)
+                return;
+
+            foreach (string path in modCategories.AllNames())
+            {
+                if (folded)
+                    foldedModGroups.Add(path);
+                else
+                    foldedModGroups.Remove(path);
+            }
+            Config.Add(FoldedGroupsKey, string.Join("|", foldedModGroups), ConfigScope.Game);
+            RefreshV2Categories();
+        }
+
+        private void v2ExpandAll_Click(object sender, RoutedEventArgs e) => SetAllV2CategoriesFolded(false);
+
+        private void v2CollapseAll_Click(object sender, RoutedEventArgs e) => SetAllV2CategoriesFolded(true);
+
+        private void v2CategoryChevron_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            // keeps the click from selecting the row
+            e.Handled = true;
+            if (e.ClickCount == 1 && (sender as FrameworkElement)?.DataContext is V2Category category && category.HasChildren)
+                SetV2Folded(category.Path, !category.IsFolded);
+        }
+
+        private void v2CategoryList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+        {
+            DependencyObject source = e.OriginalSource as DependencyObject;
+            if (e.ChangedButton != MouseButton.Left || IsChevron(source))
+                return;
+
+            if ((ItemsControl.ContainerFromElement(v2CategoryList, source) as ListBoxItem)?.DataContext is V2Category category && category.HasChildren)
+                SetV2Folded(category.Path, !category.IsFolded);
+        }
+
+        private static bool IsChevron(DependencyObject element)
+        {
+            for (; element != null && !(element is ListBoxItem); element = element is Visual || element is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(element) : LogicalTreeHelper.GetParent(element))
+            {
+                if (element is FrameworkElement frameworkElement && Equals(frameworkElement.Tag, "chevron"))
+                    return true;
+            }
+            return false;
+        }
+
+        // Left folds (or goes to the parent), Right opens, like a folder tree
+        private void v2CategoryList_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (!(v2CategoryList.SelectedItem is V2Category category) || category.Path == null)
+                return;
+
+            if (e.Key == Key.Right && category.HasChildren && category.IsFolded)
+            {
+                SetV2Folded(category.Path, false);
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Left && category.HasChildren && !category.IsFolded)
+            {
+                SetV2Folded(category.Path, true);
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Left && ModCategoryGrouping.Nested && ModCategoryGrouping.ParentOf(category.Path) is string parent)
+            {
+                SelectV2Category(parent);
+                (v2CategoryList.ItemContainerGenerator.ContainerFromItem(v2CategoryList.SelectedItem) as ListBoxItem)?.Focus();
+                e.Handled = true;
+            }
+        }
+
+        private static T FindDescendant<T>(DependencyObject parent) where T : DependencyObject
+        {
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            {
+                DependencyObject child = VisualTreeHelper.GetChild(parent, i);
+                if (child is T found)
+                    return found;
+                if (FindDescendant<T>(child) is T deeper)
+                    return deeper;
+            }
+            return null;
         }
 
         private void v2CategoryList_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -649,6 +786,9 @@ namespace FrostyModManager
                 menu.Items.Add(CategoryMenuItem("New Category...", () => NewCategory(false)));
                 menu.Items.Add(new Separator());
             }
+            menu.Items.Add(CategoryMenuItem("Expand All Categories", () => SetAllV2CategoriesFolded(false)));
+            menu.Items.Add(CategoryMenuItem("Collapse All Categories", () => SetAllV2CategoriesFolded(true)));
+            menu.Items.Add(new Separator());
             menu.Items.Add(ManualCategoriesMenuItem());
         }
 
@@ -751,14 +891,23 @@ namespace FrostyModManager
         public int Count { get; }
         public Thickness Indent { get; }
         public Visibility IconVisibility { get; }
+        public bool HasChildren { get; }
+        public bool IsFolded { get; }
+        // the arrow keeps its space on every row of a tree, so the names line up
+        public Visibility ChevronVisibility { get; }
+        public double ChevronAngle => IsFolded ? -90 : 0;
+        public string ChevronToolTip => IsFolded ? "Show subcategories" : "Hide subcategories";
 
-        public V2Category(string path, string name, int count, int depth)
+        public V2Category(string path, string name, int count, int depth, bool tree = false, bool hasChildren = false, bool folded = false)
         {
             Path = path;
             Name = name;
             Count = count;
             Indent = new Thickness(4 + 14 * depth, 0, 0, 0);
             IconVisibility = depth == 0 ? Visibility.Visible : Visibility.Collapsed;
+            HasChildren = hasChildren;
+            IsFolded = folded;
+            ChevronVisibility = hasChildren ? Visibility.Visible : tree ? Visibility.Hidden : Visibility.Collapsed;
         }
     }
 

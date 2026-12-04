@@ -111,6 +111,7 @@ namespace FrostyModManager
 
         private void SelectV2Category(string path)
         {
+            UnfoldV2Parents(path);
             if (!(v2CategoryList.ItemsSource is IEnumerable<V2Category> categories))
                 return;
 

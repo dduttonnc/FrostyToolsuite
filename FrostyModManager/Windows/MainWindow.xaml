@@ -348,14 +348,23 @@
             <Grid Height="30" Margin="{Binding Path=Indent}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <Viewbox Width="15" Height="15" Margin="0,0,8,0" Visibility="{Binding Path=IconVisibility}">
+                <!-- [DAI fix] folds the subcategories -->
+                <Border Tag="chevron" Width="16" Margin="0,0,4,0" Background="Transparent" Cursor="Hand" Visibility="{Binding Path=ChevronVisibility}" ToolTip="{Binding Path=ChevronToolTip}" MouseLeftButtonDown="v2CategoryChevron_MouseLeftButtonDown">
+                    <Path Data="M0,0 L4,4 L8,0" Stroke="{DynamicResource IconBrush}" StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="8" Height="4" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                        <Path.RenderTransform>
+                            <RotateTransform Angle="{Binding Path=ChevronAngle}"/>
+                        </Path.RenderTransform>
+                    </Path>
+                </Border>
+                <Viewbox Grid.Column="1" Width="15" Height="15" Margin="0,0,8,0" Visibility="{Binding Path=IconVisibility}">
                     <Path Style="{StaticResource LineIconStyle}" Data="{StaticResource LucideFolder}"/>
                 </Viewbox>
-                <TextBlock Grid.Column="1" Text="{Binding Path=Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="2" Text="{Binding Path=Count}" Foreground="{DynamicResource SecondaryFontBrush}" FontSize="11.5" Margin="6,0,2,0" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="2" Text="{Binding Path=Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="3" Text="{Binding Path=Count}" Foreground="{DynamicResource SecondaryFontBrush}" FontSize="11.5" Margin="6,0,2,0" VerticalAlignment="Center"/>
             </Grid>
         </DataTemplate>
 
@@ -1762,9 +1771,11 @@
                                         <Button x:Name="v2NewCategoryButton" DockPanel.Dock="Right" Style="{StaticResource GhostButtonStyle}" Height="22" Padding="6,0,6,0" ToolTip="Make a new category (Manual Mod Categories)" Click="v2NewCategoryButton_Click">
                                             <TextBlock Text="+ New" FontSize="11.5" Foreground="{DynamicResource SecondaryFontBrush}"/>
                                         </Button>
+                                        <Button x:Name="v2CollapseAllButton" DockPanel.Dock="Right" Style="{StaticResource GhostButtonStyle}" Width="22" Height="22" Padding="0" Margin="0,0,2,0" ToolTip="Collapse all categories" Click="v2CollapseAll_Click"><Path Data="M1,5 L5,1 L9,5 M1,10 L5,6 L9,10" Stroke="{DynamicResource IconBrush}" StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="11" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"/></Button>
+                                        <Button x:Name="v2ExpandAllButton" DockPanel.Dock="Right" Style="{StaticResource GhostButtonStyle}" Width="22" Height="22" Padding="0" Margin="0,0,2,0" ToolTip="Expand all categories" Click="v2ExpandAll_Click"><Path Data="M1,1 L5,5 L9,1 M1,6 L5,10 L9,6" Stroke="{DynamicResource IconBrush}" StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="11" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"/></Button>
                                         <TextBlock Text="CATEGORIES" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryFontBrush}" VerticalAlignment="Center"/>
                                     </DockPanel>
-                                    <ListBox x:Name="v2CategoryList" Background="Transparent" BorderThickness="0" Padding="4,0,4,4" ItemTemplate="{StaticResource V2CategoryTemplate}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="v2CategoryList_SelectionChanged" ContextMenuOpening="v2CategoryList_ContextMenuOpening" dd:DragDrop.IsDropTarget="True" dd:DragDrop.DropHandler="{StaticResource V2CategoryDropHandler}">
+                                    <ListBox x:Name="v2CategoryList" Background="Transparent" BorderThickness="0" Padding="4,0,4,4" ItemTemplate="{StaticResource V2CategoryTemplate}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="v2CategoryList_SelectionChanged" MouseDoubleClick="v2CategoryList_MouseDoubleClick" PreviewKeyDown="v2CategoryList_PreviewKeyDown" ContextMenuOpening="v2CategoryList_ContextMenuOpening" dd:DragDrop.IsDropTarget="True" dd:DragDrop.DropHandler="{StaticResource V2CategoryDropHandler}">
                                         <ListBox.ContextMenu>
                                             <ContextMenu/>
                                         </ListBox.ContextMenu>
