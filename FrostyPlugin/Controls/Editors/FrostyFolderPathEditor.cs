@@ -15,13 +15,15 @@ namespace Frosty.Core.Controls.Editors
         }
     }
 
-    // [DAI fix] several folders separated by "; ": Browse adds one, Clear removes them all
+    // [DAI fix] several folders separated by "; ": the folder button opens a list to add, change or remove them, Clear removes them all
     public class FrostyFolderListEditor : FrostyFolderPathEditor
     {
         protected override void CustomizeEditor(FrostyFolderPathControl editor, FrostyPropertyGridItemData item)
         {
             base.CustomizeEditor(editor, item);
             editor.MultipleFolders = true;
+            editor.ListTitle = item.DisplayName;
+            editor.ListHint = "Frosty reads these folders, and the folders in them, for mods you haven't installed yet. Removing a folder here only takes it off the list.";
         }
     }
 
@@ -51,7 +53,27 @@ namespace Frosty.Core.Controls.Editors
 
         #endregion
 
-        public bool MultipleFolders { get; set; }
+        private bool multipleFolders;
+        public bool MultipleFolders
+        {
+            get => multipleFolders;
+            set
+            {
+                multipleFolders = value;
+                UpdateBrowseToolTip();
+            }
+        }
+
+        public string ListTitle { get; set; } = "Folders";
+        public string ListHint { get; set; } = "";
+
+        private void UpdateBrowseToolTip()
+        {
+            if (browseButton != null && multipleFolders)
+                browseButton.ToolTip = "Edit Folders";
+            if (clearButton != null && multipleFolders)
+                clearButton.ToolTip = "Clear All Folders";
+        }
 
         private string[] FolderList => (Text ?? "").Split(';').Select(folder => folder.Trim()).Where(folder => folder != "").ToArray();
 
@@ -83,10 +105,19 @@ namespace Frosty.Core.Controls.Editors
             {
                 clearButton.Click += ClearButton_Click;
             }
+            UpdateBrowseToolTip();
         }
 
         private void BrowseButton_Click(object sender, RoutedEventArgs e)
         {
+            if (MultipleFolders)
+            {
+                Frosty.Core.Windows.FolderListWindow list = new Frosty.Core.Windows.FolderListWindow(ListTitle, ListHint, FolderList) { Owner = Window.GetWindow(this) };
+                if (list.ShowDialog() == true)
+                    Text = string.Join("; ", list.Folders);
+                return;
+            }
+
             var fbd = new VistaFolderBrowserDialog();
             
             if (fbd.ShowDialog() == true)

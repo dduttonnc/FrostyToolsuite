@@ -745,7 +745,7 @@ namespace Frosty.Core.Windows
         // [DAI fix] read by the Mod Manager's Not Installed category
         [Category("Mods & ModData")]
         [DisplayName("Input Mod Folders (experimental)")]
-        [Description("Folders where you keep mods you've downloaded, like your Downloads folder. Their .zip, .7z, .rar, .fbmod and .daimod files for this game that aren't installed yet show in a Not Installed category at the bottom of Available Mods. Double-click one, or right-click it and pick Install, to install it.\r\n\r\nThe folders (and the folders in them) are read in the background after Frosty opens, so it never waits for them. Only new or changed files are opened again. The category starts folded each time.\r\n\r\nThe folder button adds a folder, the X removes them all. Empty turns it off.")]
+        [Description("Folders where you keep mods you've downloaded, like your Downloads folder. Their .zip, .7z, .rar, .fbmod and .daimod files for this game that aren't installed yet show in a Not Installed category at the bottom of Available Mods. Double-click one, or right-click it and pick Install, to install it.\r\n\r\nThe folders (and the folders in them) are read in the background after Frosty opens, so it never waits for them. Only new or changed files are opened again. The category starts folded each time.\r\n\r\nThe folder button opens the folder list, where you can add, change or remove folders one at a time. The X removes them all. Empty turns it off.")]
         [Editor(typeof(FrostyFolderListEditor))]
         public string InputModFolders { get; set; } = "";
 
