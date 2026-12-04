@@ -28,6 +28,9 @@ Improvements:
 - Load Profile window, Split View and Shelves: new 'Manual' choice in Sort. Nothing is sorted automatically, you drag games into the order you want and it's remembered
 - The About window in the Mod Manager and Editor has a new Testers section thanking ɱετλτίκί and flowersforthemachines
 
+Bug Fixes:
+- DAI: an 'Official Patch' by Bioware mod left over from an older version (DAI Mod Manager's Patch.daimod, converted) can't be applied any more. If it's already applied it is taken off both lists with a message, and its files are moved to the Blocked folder in the DAI Mods folder. Backup leaves it out and Restore puts it in the Blocked folder. Adding it as a .fbmod is refused too
+
 v1.7.8 - 2026.12.02.1
 --------
 DAI: ModData is rebuilt once on the next launch, nothing to delete.
