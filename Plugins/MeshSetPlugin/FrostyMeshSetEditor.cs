@@ -1608,13 +1608,13 @@ namespace MeshSetPlugin
 
         private static string CouldNotFixText(List<string> unfixed)
         {
-            string list = string.Join("\r\n", unfixed.Take(8));
-            if (unfixed.Count > 8)
+            string list = string.Join("\r\n", unfixed.Take(6));
+            if (unfixed.Count > 6)
             {
-                list += "\r\nand " + (unfixed.Count - 8) + " more, see the Log";
+                list += "\r\nand " + (unfixed.Count - 6) + " more, see the Log";
             }
             return "The mesh was imported, but the Editor couldn't fix all of it. These still use more than 63 bones and can stretch or shoot out into spikes in game:\r\n\r\n" + list
-                + "\r\n\r\nTo fix it in Blender, do one of these and import again:\r\n- Use fewer bones in that part. Remove the weights of bones it barely uses.\r\n- Split that part over more of the mesh's materials, so each one uses 63 bones or fewer."
+                + "\r\n\r\nTo fix it in Blender, do one of these and import again:\r\n- Use fewer bones in that part. The bones named above are the ones it uses least, so removing their weights changes the least.\r\n- Split that part over more of the mesh's materials, so each one uses 63 bones or fewer."
                 + "\r\n\r\nIf you leave it, the Mod Manager's 'Fix Stretched Mod Outfits' setting still fixes it for players who keep it on.";
         }
 

@@ -453,11 +453,14 @@ namespace MeshSetPlugin
                 }
 
                 // tell the modder, since nothing else shows it until the mesh is seen in game
-                m_logger.LogWarning("LOD {0}: {1} uses {2} bones. More than {3} in one section can stretch {4} in game. Use fewer bones or split it over more materials.",
-                    lodIndex, depth ? "the shadow section" : "section '" + section.Name + "'", section.BoneList.Count, DaiMaxSectionBones, depth ? "its shadow" : "it");
+                string leastUsed = LeastUsedBones(section, vertices[p]);
+                m_logger.LogWarning("LOD {0}: {1} uses {2} bones. More than {3} in one section can stretch {4} in game. Use fewer bones or split it over more materials.{5}",
+                    lodIndex, depth ? "the shadow section" : "section '" + section.Name + "'", section.BoneList.Count, DaiMaxSectionBones, depth ? "its shadow" : "it",
+                    leastUsed == "" ? "" : " Least used bones: " + leastUsed + ".");
                 if (tryFix)
                 {
-                    DaiUnfixed.Add(string.Format("LOD {0}: {1} ({2} bones)", lodIndex, depth ? "the shadow" : "part '" + section.Name + "'", section.BoneList.Count));
+                    DaiUnfixed.Add(string.Format("LOD {0}: {1} ({2} bones)", lodIndex, depth ? "the shadow" : "part '" + section.Name + "'", section.BoneList.Count)
+                        + (leastUsed == "" ? "" : "\r\n    Least used: " + leastUsed));
                 }
             }
 
@@ -494,21 +497,9 @@ namespace MeshSetPlugin
             return x.Length == y.Length && x.Zip(y, (e, f) => e.Usage == f.Usage && e.Format == f.Format && e.Offset == f.Offset && e.StreamIndex == f.StreamIndex).All(same => same);
         }
 
-        // The triangles that touch the bones the main part drops go to the spare section; vertices both parts use are copied into both.
-        private static bool SplitSectionByBones(MeshSetSection section, MeshSetSection spare, byte[] vertices, List<uint> indices,
-            out byte[] spareVertices, out List<uint> spareIndices, out byte[] mainVertices, out List<uint> mainIndices)
+        // byte offsets in a vertex of each bone index and of its weight
+        private static bool BoneElementOffsets(MeshSetSection section, int stride, List<int> slots, List<int> weightOf)
         {
-            spareVertices = mainVertices = null;
-            spareIndices = mainIndices = null;
-
-            int stride = (int)section.VertexStride;
-            int count = section.BoneList.Count;
-            if (stride == 0 || vertices.Length % stride != 0 || indices.Count % 3 != 0 || count > 255 || section.PrimitiveType != PrimitiveType.PrimitiveType_TriangleList)
-            {
-                return false;
-            }
-
-            List<int> slots = new List<int>(), weightOf = new List<int>();
             foreach (GeometryDeclarationDesc.Element element in section.GeometryDeclDesc[0].Elements)
             {
                 bool isIndex = element.Usage == VertexElementUsage.BoneIndices || element.Usage == VertexElementUsage.BoneIndices2;
@@ -527,7 +518,70 @@ namespace MeshSetPlugin
                     (isIndex ? slots : weightOf).Add(element.Offset + k);
                 }
             }
-            if (slots.Count == 0 || slots.Count != weightOf.Count)
+            return slots.Count != 0 && slots.Count == weightOf.Count;
+        }
+
+        // names the bones with the least weight on them, as many as the section is over the limit
+        private string LeastUsedBones(MeshSetSection section, byte[] vertices)
+        {
+            int stride = (int)section.VertexStride;
+            int count = section.BoneList.Count;
+            List<int> slots = new List<int>(), weightOf = new List<int>();
+            if (stride == 0 || vertices.Length % stride != 0 || m_settings == null || m_settings.SkeletonAsset == "" || !BoneElementOffsets(section, stride, slots, weightOf))
+            {
+                return "";
+            }
+
+            long[] weight = new long[count];
+            for (int v = 0; v < vertices.Length / stride; v++)
+            {
+                for (int k = 0; k < slots.Count; k++)
+                {
+                    int slot = vertices[v * stride + slots[k]];
+                    if (slot < count)
+                    {
+                        weight[slot] += vertices[v * stride + weightOf[k]];
+                    }
+                }
+            }
+
+            int over = count - DaiMaxSectionBones;
+            List<string> names = new List<string>();
+            try
+            {
+                dynamic skeleton = App.AssetManager.GetEbx(App.AssetManager.GetEbxEntry(m_settings.SkeletonAsset)).RootObject;
+                int skeletonBones = skeleton.BoneNames.Count;
+                foreach (int slot in Enumerable.Range(0, count).OrderBy(b => weight[b]).Take(Math.Min(over, 10)))
+                {
+                    int bone = section.BoneList[slot];
+                    string name = bone < skeletonBones ? skeleton.BoneNames[bone] : "PROC_Bone" + (bone - skeletonBones);
+                    names.Add(name);
+                }
+            }
+            catch (Exception)
+            {
+                // the names are only a hint, the import goes on without them
+                return "";
+            }
+            return string.Join(", ", names) + (over > 10 ? " and " + (over - 10) + " more" : "");
+        }
+
+        // The triangles that touch the bones the main part drops go to the spare section; vertices both parts use are copied into both.
+        private static bool SplitSectionByBones(MeshSetSection section, MeshSetSection spare, byte[] vertices, List<uint> indices,
+            out byte[] spareVertices, out List<uint> spareIndices, out byte[] mainVertices, out List<uint> mainIndices)
+        {
+            spareVertices = mainVertices = null;
+            spareIndices = mainIndices = null;
+
+            int stride = (int)section.VertexStride;
+            int count = section.BoneList.Count;
+            if (stride == 0 || vertices.Length % stride != 0 || indices.Count % 3 != 0 || count > 255 || section.PrimitiveType != PrimitiveType.PrimitiveType_TriangleList)
+            {
+                return false;
+            }
+
+            List<int> slots = new List<int>(), weightOf = new List<int>();
+            if (!BoneElementOffsets(section, stride, slots, weightOf))
             {
                 return false;
             }
