@@ -514,6 +514,8 @@ namespace FrostyModManager
                 });
             });
             availableMods = availableMods.OrderBy(o => o.Filename).ToList();
+            foreach (IFrostyMod mod in availableMods.Where(DaiOfficialPatch.Is))
+                ((FrostyMod)mod).AddWarning(DaiOfficialPatch.Warning);
             availableModsList.ItemsSource = availableMods;
 
             // Re-run filter to update the status bar text.
@@ -521,6 +523,8 @@ namespace FrostyModManager
 
             GroupAvailableMods();
 
+            List<FrostyPack> daiBlockedPacks = new List<FrostyPack>();
+            List<IFrostyMod> daiBlockedMods = new List<IFrostyMod>();
             foreach (string packName in Config.EnumerateKeys(ConfigScope.Pack))
             {
                 string values = Config.Get(packName, "", ConfigScope.Pack);
@@ -536,6 +540,16 @@ namespace FrostyModManager
                     bool isEnabled = bool.Parse(modEnabledPair[1]);
 
                     IFrostyMod mod = availableMods.Find((IFrostyMod a) => a.Filename == modEnabledPair[0]);
+
+                    // [DAI fix] an applied Official Patch is taken off the pack, here or after Restore moved it aside
+                    if (DaiOfficialPatch.Is(mod) || (mod == null && ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition) && DaiOfficialPatch.IsMovedAside(modsDir.FullName, backupFileName)))
+                    {
+                        if (!daiBlockedPacks.Contains(pack))
+                            daiBlockedPacks.Add(pack);
+                        if (mod != null && !daiBlockedMods.Contains(mod))
+                            daiBlockedMods.Add(mod);
+                        continue;
+                    }
                     if (mod == null)
                     {
                         List<IFrostyMod> collections = availableMods.FindAll((IFrostyMod a) => a is FrostyModCollection);
@@ -550,6 +564,9 @@ namespace FrostyModManager
                     pack.AddMod(mod, isEnabled, backupFileName);
                 }
             }
+
+            if (daiBlockedPacks.Count > 0)
+                DaiRemoveAppliedOfficialPatch(daiBlockedPacks, daiBlockedMods);
 
             if (packs.Count == 0)
                 AddPack("Default");
@@ -2233,6 +2250,63 @@ namespace FrostyModManager
             }
         }
 
+        // [DAI fix] a converted Official Patch added as a .fbmod is refused like its .daimod
+        private FrostyMod DaiRefuseInstalledPatch(FrostyMod mod, List<ImportErrorInfo> errors)
+        {
+            if (!DaiOfficialPatch.Is(mod))
+                return mod;
+
+            lock (availableMods)
+                availableMods.Remove(mod);
+            DaiOfficialPatch.Delete(mod.Path);
+            errors.Add(new ImportErrorInfo() { filename = mod.Filename, error = "Not installed. " + DaiOfficialPatch.Reason });
+            return null;
+        }
+
+        // true when one of the mods is an Official Patch, after saying why it can't be applied
+        private bool DaiRefuseOfficialPatch(IEnumerable<IFrostyMod> mods)
+        {
+            if (!mods.Any(DaiOfficialPatch.Is))
+                return false;
+
+            FrostyMessageBox.Show($"{DaiOfficialPatch.Title} by {DaiOfficialPatch.Author} can't be applied.\r\n\r\n{DaiOfficialPatch.Reason}\r\n\r\nRemove it from Available Mods with Remove Mod(s).", "Frosty Mod Manager");
+            return true;
+        }
+
+        private void DaiRemoveAppliedOfficialPatch(List<FrostyPack> changedPacks, List<IFrostyMod> blockedMods)
+        {
+            foreach (FrostyPack pack in changedPacks)
+                pack.Refresh();
+
+            string folder = DaiOfficialPatch.Folder(modsDir.FullName);
+            List<string> failed = new List<string>();
+            foreach (IFrostyMod mod in blockedMods)
+            {
+                availableMods.Remove(mod);
+                try
+                {
+                    DaiOfficialPatch.MoveAside(mod.Path);
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    failed.Add(mod.Filename);
+                    App.Logger.LogWarning("Could not move {0} to {1}: {2}", mod.Filename, folder, e.Message);
+                }
+            }
+            RefreshFilter();
+            GroupAvailableMods();
+
+            string packNames = string.Join(", ", changedPacks.Select(p => p.Name));
+            App.Logger.LogWarning("{0} by {1} was taken off the applied mods of pack(s): {2}", DaiOfficialPatch.Title, DaiOfficialPatch.Author, packNames);
+
+            string text = $"{DaiOfficialPatch.Title} by {DaiOfficialPatch.Author} was taken off your applied mods (pack: {packNames}){((blockedMods.Count > 0) ? " and off Available Mods" : "")}.\r\n\r\n{DaiOfficialPatch.Reason}";
+            text += (failed.Count > 0)
+                ? $"\r\n\r\nIts files couldn't be moved. Close anything using them, or delete them from the Mods folder:\r\n{string.Join("\r\n", failed)}"
+                : $"\r\n\r\nIts files are kept in:\r\n{folder}";
+            text += "\r\n\r\nIf ModData was built with it, build ModData again.";
+            FrostyMessageBox.Show(text, "Frosty Mod Manager");
+        }
+
         private static bool DaiCheckProfile(string displayName, List<ImportErrorInfo> errors)
         {
             if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition))
@@ -3128,7 +3202,7 @@ namespace FrostyModManager
                                 for (int i = 0; i < mods.Count; i++)
                                 {
                                     fi = new FileInfo(Path.Combine(modsDir.FullName, mods[i]));
-                                    lastInstalledMod = AddMod(fi.FullName, format[i]);
+                                    lastInstalledMod = DaiRefuseInstalledPatch(AddMod(fi.FullName, format[i]), errors) ?? lastInstalledMod;
                                 }
                             }
 
@@ -3243,7 +3317,7 @@ namespace FrostyModManager
 
                             // add mod to manager
                             fi = new FileInfo(Path.Combine(modsDir.FullName, fi.Name));
-                            lastInstalledMod = AddMod(fi.FullName, newFormat ? 1 : 0);
+                            lastInstalledMod = DaiRefuseInstalledPatch(AddMod(fi.FullName, newFormat ? 1 : 0), errors) ?? lastInstalledMod;
                         }
                     }
                     catch (FrostyModLoadException e)
@@ -3482,6 +3556,8 @@ namespace FrostyModManager
                 return;
 
             IFrostyMod selectedMod = availableModsList.SelectedItem as IFrostyMod;
+            if (DaiRefuseOfficialPatch(new[] { selectedMod }))
+                return;
             selectedPack.AddMod(selectedMod);
             appliedModsList.Items.Refresh();
 
@@ -3494,7 +3570,11 @@ namespace FrostyModManager
 
         private void addModButton_Click(object sender, RoutedEventArgs e)
         {
-            foreach (IFrostyMod mod in availableModsList.SelectedItems)
+            List<IFrostyMod> selected = availableModsList.SelectedItems.OfType<IFrostyMod>().ToList();
+            if (DaiRefuseOfficialPatch(selected) && selected.All(DaiOfficialPatch.Is))
+                return;
+
+            foreach (IFrostyMod mod in selected)
                 selectedPack.AddMod(mod);
 
             appliedModsList.Items.Refresh();
