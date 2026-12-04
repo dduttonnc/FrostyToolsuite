@@ -18,6 +18,7 @@ Nothing to delete after updating.
 
 ### General
 - Online-only games Frosty will never support (Garden Warfare, Anthem, NFS Edge, Battlefield 2042) show '(Not Supported)' and can't be loaded
+- Garden Warfare 2 is Not Supported too: its anti-cheat blocks Frosty's mod loader
 
 ### QoL
 - Load Profile: 2 new layouts, Split View and Shelves, in the new Layout drop-down
