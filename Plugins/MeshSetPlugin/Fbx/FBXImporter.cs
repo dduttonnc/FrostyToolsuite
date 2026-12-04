@@ -45,6 +45,13 @@ namespace MeshSetPlugin
         {
         }
     }
+    public class FBXImportMissingBoneException : Exception
+    {
+        public FBXImportMissingBoneException(string bone, string skeleton)
+            : base(string.Format("Bone '{0}' of the FBX is not in the skeleton '{1}'. Pick the skeleton the mesh was exported with.", bone, Path.GetFileName(skeleton)))
+        {
+        }
+    }
     public class FBXImportMissingTangentsException : Exception
     {
         public FBXImportMissingTangentsException()
@@ -1054,7 +1061,13 @@ namespace MeshSetPlugin
                             }
 
                             FbxNode bone = cluster.GetLink();
-                            ushort idx = (ushort)skeleton.BoneNames.IndexOf(bone.Name);
+                            int found = skeleton.BoneNames.IndexOf(bone.Name);
+                            if (found == -1)
+                            {
+                                // the wrong skeleton used to end in 'Index was out of range'
+                                throw new FBXImportMissingBoneException(bone.Name, m_settings.SkeletonAsset);
+                            }
+                            ushort idx = (ushort)found;
 
                             if (!boneList.Contains(idx))
                             {
