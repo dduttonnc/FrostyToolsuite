@@ -184,6 +184,8 @@
     <Compile Include="FrostyAppliedMod.cs" />
     <Compile Include="BackupTools.cs" />
     <Compile Include="DaiOfficialPatch.cs" />
+    <Compile Include="GameNames.cs" />
+    <Compile Include="WrongGameMods.cs" />
     <Compile Include="CacheTools.cs" />
     <Compile Include="PackHelper.cs" />
     <Compile Include="DesktopShortcut.cs" />

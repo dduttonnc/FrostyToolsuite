@@ -407,6 +407,7 @@ namespace FrostyModManager
         public FrostyPack selectedPack { get; private set; }
         private FileSystemManager fs => Frosty.Core.App.FileSystemManager;
         private DirectoryInfo modsDir = new DirectoryInfo(Path.Combine("Mods", ProfilesLibrary.ProfileName));
+        private System.Collections.Concurrent.ConcurrentDictionary<string, string> otherGameMods;
 
         private static int manifestVersion = 1;
 
@@ -455,6 +456,7 @@ namespace FrostyModManager
 
                 int currentMod = 0;
                 int totalMods = modsDir.EnumerateFiles().Count();
+                otherGameMods = new System.Collections.Concurrent.ConcurrentDictionary<string, string>();
 
                 // load mods
                 Parallel.ForEach(modsDir.EnumerateFiles(), fi =>
@@ -465,8 +467,9 @@ namespace FrostyModManager
                         if (fi.Extension == ".fbmod")
                         {
                             int retCode = 0;
+                            string modProfile;
                             using (FileStream stream = new FileStream(fi.FullName, FileMode.Open, FileAccess.Read))
-                                retCode = VerifyMod(stream);
+                                retCode = VerifyMod(stream, out modProfile);
 
                             if (retCode >= 0)
                             {
@@ -481,6 +484,10 @@ namespace FrostyModManager
                                     File.Delete(fi.FullName);
                                     File.Delete(fi.FullName.Replace(".fbmod", "_01.archive"));
                                 }
+                            }
+                            else if (retCode == -2)
+                            {
+                                otherGameMods[fi.FullName] = modProfile;
                             }
                             else if (retCode == -3)
                             {
@@ -567,6 +574,10 @@ namespace FrostyModManager
 
             if (daiBlockedPacks.Count > 0)
                 DaiRemoveAppliedOfficialPatch(daiBlockedPacks, daiBlockedMods);
+
+            string otherGameText = WrongGameMods.MoveToOwnGame(modsDir, otherGameMods);
+            if (otherGameText != null)
+                FrostyMessageBox.Show(otherGameText, "Frosty Mod Manager");
 
             if (packs.Count == 0)
                 AddPack("Default");
@@ -1510,8 +1521,10 @@ namespace FrostyModManager
             FrostyMessageBox.Show("Mod(s) has been successfully uninstalled", "Frosty Mod Manager");
         }
 
-        private int VerifyMod(Stream stream)
+        // [DAI fix] -2 (another game) now also covers new-format mods, and modProfile names that game
+        private int VerifyMod(Stream stream, out string modProfile)
         {
+            modProfile = null;
             using (DbReader reader = new DbReader(stream, null))
             {
                 ulong magic = reader.ReadULong();
@@ -1523,7 +1536,10 @@ namespace FrostyModManager
                     if (modObj == null)
                         return -1;
 
-                    if (modObj.GetValue<string>("gameProfile").ToLower() != ProfilesLibrary.ProfileName.ToLower())
+                    modProfile = modObj.GetValue<string>("gameProfile");
+                    if (modProfile == null)
+                        return -1;
+                    if (!string.Equals(modProfile, ProfilesLibrary.ProfileName, StringComparison.OrdinalIgnoreCase))
                         return -2;
 
                     if (modObj.GetValue<int>("gameVersion") != fs.Head)
@@ -1534,8 +1550,9 @@ namespace FrostyModManager
                     reader.Position = 0;
                     using (FrostyModReader modReader = new FrostyModReader(stream))
                     {
+                        modProfile = modReader.ProfileName;
                         if (!modReader.IsValid)
-                            return -1;
+                            return (!string.IsNullOrEmpty(modProfile) && !string.Equals(modProfile, ProfilesLibrary.ProfileName, StringComparison.OrdinalIgnoreCase)) ? -2 : -1;
 
                         return modReader.GameVersion != fs.Head ? 0x8001 : 0x8000;
                     }
@@ -2360,7 +2377,7 @@ namespace FrostyModManager
             if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition))
                 return true;
 
-            errors.Add(new ImportErrorInfo() { filename = displayName, error = "Mod was not designed for this game." });
+            errors.Add(new ImportErrorInfo() { filename = displayName, error = WrongGameMods.DaiModError() });
             return false;
         }
 
@@ -3099,6 +3116,7 @@ namespace FrostyModManager
                             List<string> archives = new List<string>();
                             List<CompressedFileInfo> daimods = new List<CompressedFileInfo>();
                             int fbpacks = 0;
+                            int refused = 0;
 
                             // create decompressor
                             IDecompressor decompressor = new SharpSevenZipDecompressor();
@@ -3145,7 +3163,7 @@ namespace FrostyModManager
 
                                         using (MemoryStream ms = new MemoryStream(buffer))
                                         {
-                                            int retCode = VerifyMod(ms);
+                                            int retCode = VerifyMod(ms, out string modProfile);
                                             if (retCode >= 0)
                                             {
                                                 if ((retCode & 1) != 0)
@@ -3158,10 +3176,16 @@ namespace FrostyModManager
                                                 mods.Add(compressedFi.Filename);
                                                 format.Add((retCode & 0x8000) != 0 ? 1 : 0);
                                             }
-                                            // ignore RetCode -1 here
+                                            // [DAI fix] these used to be skipped without a word
                                             else if (retCode == -2)
                                             {
-                                                errors.Add(new ImportErrorInfo() { filename = modFilename, error = "Mod was not designed for this game." });
+                                                errors.Add(new ImportErrorInfo() { filename = modFilename, error = WrongGameMods.Error(modProfile) });
+                                                refused++;
+                                            }
+                                            else
+                                            {
+                                                errors.Add(new ImportErrorInfo() { filename = modFilename, error = "File is not a valid Frosty Mod." });
+                                                refused++;
                                             }
                                         }
                                     }
@@ -3191,7 +3215,8 @@ namespace FrostyModManager
                             if (mods.Count == 0 && fbpacks == 0 && daimods.Count == 0)
                             {
                                 // no point continuing with this archive
-                                errors.Add(new ImportErrorInfo() { filename = fi.Name, error = "Archive contains no installable mods.", isWarning = true });
+                                if (refused == 0)
+                                    errors.Add(new ImportErrorInfo() { filename = fi.Name, error = "Archive contains no installable mods.", isWarning = true });
                                 continue;
                             }
 
@@ -3281,7 +3306,17 @@ namespace FrostyModManager
                                 for (int i = 0; i < collections.Count; i++)
                                 {
                                     fi = new FileInfo(Path.Combine(modsDir.FullName, collections[i]));
-                                    lastInstalledMod = AddCollection(fi.FullName, 0);
+                                    FrostyModCollection collection = AddCollection(fi.FullName, 0);
+                                    if (collection != null)
+                                    {
+                                        lastInstalledMod = collection;
+                                    }
+                                    else
+                                    {
+                                        // [DAI fix] used to stay in the Mods folder without a word
+                                        errors.Add(new ImportErrorInfo { filename = collections[i], error = "Collection not installed: one or more of its mods are missing or couldn't be installed." });
+                                        File.Delete(fi.FullName);
+                                    }
                                 }
                             }
                         }
@@ -3307,8 +3342,9 @@ namespace FrostyModManager
                             bool newFormat = false;
                             using (FileStream stream = new FileStream(fi.FullName, FileMode.Open, FileAccess.Read))
                             {
-                                int retCode = VerifyMod(stream);
-                                if ((retCode & 1) != 0)
+                                int retCode = VerifyMod(stream, out string modProfile);
+                                // [DAI fix] -1 and -3 used to pass the version check below
+                                if (retCode >= 0 && (retCode & 1) != 0)
                                 {
                                     // continue with import (warning)
                                     errors.Add(new ImportErrorInfo { filename = fi.Name, error = "Mod was designed for a different game version, it may or may not work.", isWarning = true });
@@ -3316,10 +3352,11 @@ namespace FrostyModManager
                                 else if (retCode == -1)
                                 {
                                     errors.Add(new ImportErrorInfo { filename = fi.Name, error = "File is not a valid Frosty Mod." });
+                                    continue;
                                 }
                                 else if (retCode == -2)
                                 {
-                                    errors.Add(new ImportErrorInfo { filename = fi.Name, error = "Mod was not designed for this game." });
+                                    errors.Add(new ImportErrorInfo { filename = fi.Name, error = WrongGameMods.Error(modProfile) });
                                     continue;
                                 }
                                 else if (retCode == -3)
