@@ -1812,8 +1812,20 @@ namespace MeshSetPlugin
                     bool declined = folded.Count > 0 && FrostyMessageBox.Show(MovedWeightsText(folded), "Frosty Editor", MessageBoxButton.YesNo) != MessageBoxResult.Yes;
                     if (declined)
                     {
+                        List<string> lods = folded.Select(f => f[0]).Distinct().ToList();
                         logger.Log("Importing again without moving bone weights.");
                         RunImport(true);
+                        foreach (string lod in lods)
+                        {
+                            logger.LogWarning(lod + ": imported without moving bone weights, not repaired.");
+                        }
+                    }
+                    else
+                    {
+                        foreach (IGrouping<string, string[]> moved in folded.GroupBy(f => f[0] + "\n" + f[2]))
+                        {
+                            logger.Log(moved.First()[0] + ": imported and repaired. Bone weights moved: " + moved.First()[2] + ". Check it in game.");
+                        }
                     }
                     if (unfixed.Count > 0)
                     {

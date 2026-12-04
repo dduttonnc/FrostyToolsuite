@@ -463,12 +463,17 @@ namespace MeshSetPlugin
                 if (moved != null)
                 {
                     string detail = string.Join(", ", moved.Take(10).Select(m => BoneName(m.Key) + " onto " + BoneName(m.Value))) + (moved.Count > 10 ? " and " + (moved.Count - 10) + " more" : "");
-                    m_logger.LogWarning("LOD {0}: {1} used {2} bones and the mesh has no empty section to split it into. Now {3} bones{4}. Check it in game.",
-                        lodIndex, depth ? "the shadow section" : "section '" + section.Name + "'", before, section.BoneList.Count,
-                        detail == "" ? ", only unused bones were dropped" : ", weights moved: " + detail);
+                    // the mesh editor logs the outcome once the modder has answered
                     if (detail != "")
                     {
+                        m_logger.LogWarning("LOD {0}: {1} uses {2} bones and the mesh has no empty section to split it into.",
+                            lodIndex, depth ? "the shadow section" : "section '" + section.Name + "'", before);
                         DaiFolded.Add(new[] { "LOD " + lodIndex, depth ? "the shadow" : "part '" + section.Name + "'", detail });
+                    }
+                    else
+                    {
+                        m_logger.Log("LOD {0}: {1} used {2} bones, unused ones dropped ({3} now).",
+                            lodIndex, depth ? "the shadow section" : "section '" + section.Name + "'", before, section.BoneList.Count);
                     }
                     continue;
                 }
