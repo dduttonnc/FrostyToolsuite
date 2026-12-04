@@ -81,11 +81,12 @@ namespace FrostyModManager
             string root = ModsRoot();
             List<ModFile> mods = new List<ModFile>();
             List<string> skipped = new List<string>();
+            List<string> blocked = new List<string>();
 
             string intro;
             if (withMods)
             {
-                FrostyTaskWindow.Show(title, "Looking for mods", (task) => mods = FindMods(root, skipped));
+                FrostyTaskWindow.Show(title, "Looking for mods", (task) => mods = FindMods(root, skipped, blocked));
                 intro = (mods.Count > 0)
                     ? $"A full backup holds all your settings plus every mod for every game: {Count(mods.Count, "file")}, {SizeText(mods.Sum(m => m.Size))}, from\r\n{root}"
                     : $"No mods were found in\r\n{root}\r\nso this backup will only hold your settings.";
@@ -155,11 +156,13 @@ namespace FrostyModManager
             string text = $"Backup saved ({SizeText(new FileInfo(path).Length)}):\r\n{path}\r\n\r\nRemember: decryption keys are not in it.";
             if (skipped.Count > 0)
                 text += $"\r\n\r\nThese couldn't be read and were left out:\r\n{Shown(skipped)}";
+            if (blocked.Count > 0)
+                text += $"\r\n\r\n{OfficialPatchName} was left out: it's DAI Mod Manager's copy of the official game patch, not a mod.";
             FrostyMessageBox.Show(text, title);
         }
 
         // only folders named after a game: a custom mods folder can hold anything else
-        private static List<ModFile> FindMods(string root, List<string> skipped)
+        private static List<ModFile> FindMods(string root, List<string> skipped, List<string> blocked)
         {
             List<ModFile> files = new List<ModFile>();
             if (!Directory.Exists(root))
@@ -173,9 +176,16 @@ namespace FrostyModManager
 
                 try
                 {
+                    List<string> patchMods = DaiOfficialPatches(game, folder);
+                    blocked.AddRange(patchMods);
+                    string blockedFolder = DaiOfficialPatch.Folder(folder) + Path.DirectorySeparatorChar;
                     foreach (string file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
                     {
                         if (IsSkipped(file))
+                            continue;
+                        if (patchMods.Count > 0 && Path.GetDirectoryName(file) == folder && patchMods.Any(m => DaiOfficialPatch.IsPartOf(Path.GetFileName(file), m)))
+                            continue;
+                        if (DaiOfficialPatch.IsGameFolder(game) && file.StartsWith(blockedFolder, StringComparison.OrdinalIgnoreCase))
                             continue;
                         string entry = ModsFolder + game + "/" + file.Substring(folder.Length + 1).Replace('\\', '/');
                         files.Add(new ModFile { Path = file, Entry = entry, Size = new FileInfo(file).Length });
@@ -187,6 +197,61 @@ namespace FrostyModManager
                 }
             }
             return files;
+        }
+
+        private const string OfficialPatchName = DaiOfficialPatch.Title + " by " + DaiOfficialPatch.Author + " (Dragon Age Inquisition)";
+
+        // [DAI fix] a converted Official Patch is never backed up or restored as a mod
+        private static List<string> DaiOfficialPatches(string game, string folder)
+        {
+            List<string> found = new List<string>();
+            if (!DaiOfficialPatch.IsGameFolder(game))
+                return found;
+
+            foreach (string file in Directory.GetFiles(folder, "*.fbmod"))
+            {
+                try
+                {
+                    if (DaiOfficialPatch.IsFile(file))
+                        found.Add(Path.GetFileName(file));
+                }
+                catch (Exception e) when (IsFileError(e))
+                {
+                }
+            }
+            return found;
+        }
+
+        private static HashSet<string> DaiOfficialPatches(List<ZipArchiveEntry> mods)
+        {
+            HashSet<string> found = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (ZipArchiveEntry entry in mods)
+            {
+                string[] parts = entry.FullName.Substring(ModsFolder.Length).Split('/');
+                if (parts.Length != 2 || !DaiOfficialPatch.IsGameFolder(parts[0]) || !parts[1].EndsWith(".fbmod", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                try
+                {
+                    using (Stream stream = entry.Open())
+                    {
+                        if (!DaiOfficialPatch.IsFile(stream))
+                            continue;
+                    }
+                }
+                catch (Exception e) when (IsFileError(e))
+                {
+                    continue;
+                }
+
+                string folder = ModsFolder + parts[0] + "/";
+                foreach (ZipArchiveEntry part in mods)
+                {
+                    string name = part.FullName.Substring(folder.Length);
+                    if (part.FullName.StartsWith(folder, StringComparison.OrdinalIgnoreCase) && name.IndexOf('/') < 0 && DaiOfficialPatch.IsPartOf(name, parts[1]))
+                        found.Add(part.FullName);
+                }
+            }
+            return found;
         }
 
         private static void Write(string path, bool withMods, List<ModFile> mods, List<string> skipped, FrostyTaskWindow task, CancellationToken cancel)
@@ -368,6 +433,7 @@ namespace FrostyModManager
                 List<string> games = ((JObject)settings["Games"]).Properties().Select(p => p.Name).ToList();
                 string root = RestoreModsRoot(settings);
                 List<ZipArchiveEntry> mods = zip.Entries.Where(e => e.FullName.StartsWith(ModsFolder, StringComparison.OrdinalIgnoreCase) && ModTarget(root, e.FullName) != null).ToList();
+                HashSet<string> patchEntries = DaiOfficialPatches(mods);
                 long modBytes = mods.Sum(e => e.Length);
                 if (mods.Count > 0 && !HasRoom(Path.Combine(root, "x"), modBytes, false, RestoreTitle))
                     return null;
@@ -395,7 +461,7 @@ namespace FrostyModManager
                     return null;
 
                 bool replaceSame = false;
-                int inPlace = mods.Count(e => IsInPlace(e, ModTarget(root, e.FullName)));
+                int inPlace = mods.Count(e => IsInPlace(e, RestoreTarget(root, e.FullName, patchEntries)));
                 if (inPlace > 0)
                 {
                     string these = (inPlace == 1) ? "1 mod file in this backup is" : $"{inPlace:N0} of the {mods.Count:N0} mod files in this backup are";
@@ -425,7 +491,7 @@ namespace FrostyModManager
                         try
                         {
                             if (mods.Count > 0)
-                                ExtractMods(mods, ref root, modBytes, replaceSame, failed, ref copied, ref same, task, cancel.Token);
+                                ExtractMods(mods, patchEntries, ref root, modBytes, replaceSame, failed, ref copied, ref same, task, cancel.Token);
 
                             // from here the settings on disk are the restored ones
                             task.Update("Settings", 100);
@@ -465,6 +531,8 @@ namespace FrostyModManager
                 StringBuilder result = new StringBuilder("Backup restored.");
                 if (mods.Count > 0)
                     result.Append($"\r\n\r\n{Count(copied, "mod file")} copied" + ((same > 0) ? $", {same:N0} already there." : ".") + $"\r\n{root}");
+                if (patchEntries.Count > 0)
+                    result.Append($"\r\n\r\n{OfficialPatchName} wasn't restored as a mod. It's DAI Mod Manager's copy of the official game patch, not a mod. Its files were put in the {DaiOfficialPatch.FolderName} folder next to your Dragon Age Inquisition mods.");
                 if (failed.Count > 0)
                     result.Append($"\r\n\r\nThese mods couldn't be copied. Close anything using them and restore again:\r\n{Shown(failed)}");
                 if (safety != null)
@@ -487,7 +555,7 @@ namespace FrostyModManager
             Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location, args) { WorkingDirectory = Environment.CurrentDirectory });
         }
 
-        private static void ExtractMods(List<ZipArchiveEntry> mods, ref string root, long total, bool replaceSame, List<string> failed, ref int copied, ref int same, FrostyTaskWindow task, CancellationToken cancel)
+        private static void ExtractMods(List<ZipArchiveEntry> mods, HashSet<string> patchEntries, ref string root, long total, bool replaceSame, List<string> failed, ref int copied, ref int same, FrostyTaskWindow task, CancellationToken cancel)
         {
             // a custom mods folder that can't be made again (its drive is gone): Frosty falls back to its own Mods folder too
             try
@@ -505,7 +573,7 @@ namespace FrostyModManager
             foreach (ZipArchiveEntry entry in mods)
             {
                 cancel.ThrowIfCancellationRequested();
-                string target = ModTarget(root, entry.FullName);
+                string target = RestoreTarget(root, entry.FullName, patchEntries);
                 task?.Update(entry.FullName.Substring(ModsFolder.Length), done * 100.0 / total);
 
                 string temp = target + ".restoring";
@@ -587,6 +655,13 @@ namespace FrostyModManager
                 // an unreadable setting means the default folder
             }
             return DefaultModsRoot;
+        }
+
+        // a converted Official Patch goes to the Blocked folder, so it is kept but never loaded as a mod
+        private static string RestoreTarget(string root, string entryName, HashSet<string> patchEntries)
+        {
+            string target = ModTarget(root, entryName);
+            return patchEntries.Contains(entryName) ? Path.Combine(DaiOfficialPatch.Folder(Path.GetDirectoryName(target)), Path.GetFileName(target)) : target;
         }
 
         // null for anything that is not a plain file below a game's folder, so nothing can be written outside the Mods folder

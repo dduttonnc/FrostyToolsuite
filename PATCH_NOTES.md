@@ -12,7 +12,30 @@ Frosty Editor changes have their own notes: [EDITOR_PATCH_NOTES.md](https://gith
 
 # 1. Frosty by dduttonnc
 
-One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilguard (DAV) and Mass Effect: Andromeda (MEA), also tested with Dead Space (2023), Star Wars Battlefront II (SWBF2) and Mirror's Edge Catalyst. https://github.com/dduttonnc/FrostyToolsuite
+One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilguard (DAV) and Mass Effect: Andromeda (MEA), also tested with Dead Space (2023), Star Wars Battlefront (2015), Star Wars Battlefront II (SWBF2), Mirror's Edge Catalyst and Need for Speed Unbound (NFS Unbound). https://github.com/dduttonnc/FrostyToolsuite
+
+Not released yet
+--------
+Small update. Nothing to delete after updating.
+
+Improvements:
+- Star Wars Battlefront (2015) is now a tested game. The Mod Manager no longer asks 'Untested Profile' when it's picked. The Editor still does (EA app only, Steam/Epic untested)
+- Star Wars Battlefront (2015) has '(2015)' after its name everywhere in the Mod Manager and Editor, so it isn't mixed up with the 2004 game. Its settings and mods stay as they are
+- Online-only games Frosty will never support (Plants vs Zombies Garden Warfare, Anthem, Need for Speed Edge and Battlefield 2042) show '(Not Supported)' in the Load Profile window. Load and Quick Launch stay greyed out for them, and desktop shortcuts for them show a Not Supported message instead of launching
+- Plants vs Zombies Garden Warfare 2 shows '(Not Supported)' in the Load Profile window too. Its EA AntiCheat refuses Frosty's mod loader, so mods can't load
+- Load Profile window: new Layout drop-down with two new layouts, Split View and Shelves. Each has Simple and Detailed views, categories, a search box and an Untested mark on games nobody has tested yet. Original stays the default and looks and works as before. The window can't be made so small that it cuts off its buttons or the game's options
+- Load Profile window, Split View and Shelves layouts: make your own game categories (the folder button, or right-click the list) and drag games into them. Categories fold and unfold, with Expand All and Collapse All buttons. They're remembered and part of Backup and Restore. Online-only games always sit in a locked Not Supported category. Delete your categories to get the plain list back
+- Load Profile window, Split View and Shelves: put categories in your own order by dragging a category's header, or with Move Category Up and Down on its right-click menu. Sort only orders the games inside each category
+- Load Profile window, Split View and Shelves: new 'Manual' choice in Sort. Nothing is sorted automatically, you drag games into the order you want and it's remembered
+- The About window in the Mod Manager and Editor has a new Testers section thanking ɱετλτίκί and flowersforthemachines
+
+- The X (or Esc) on the mod apply window now asks before it stops an apply once ModData is being rewritten. Tick 'Don't ask again', or turn off 'Ask Before Stopping an Apply' (Options > Mods & ModData), to stop straight away like before
+Bug Fixes:
+- DAI: an 'Official Patch' by Bioware mod left over from an older version (DAI Mod Manager's Patch.daimod, converted) can't be applied any more. If it's already applied it is taken off both lists with a message, and its files are moved to the Blocked folder in the DAI Mods folder. Backup leaves it out and Restore puts it in the Blocked folder. Adding it as a .fbmod is refused too
+- Cancelling a mod apply (the X button or Esc) no longer crashes the Mod Manager. It waits for the apply to stop, and the unfinished ModData is rebuilt on the next launch
+- A mod made for another game now says which game it's for when you add it, instead of 'not a valid Frosty Mod', 'Archive contains no installable mods' or nothing at all. This covers .fbmod and .daimod files, mods inside .zip, .7z and .rar files, and drag and drop
+- Mods for another game found in a game's Mods folder are moved to that game's Mods folder when Frosty starts, with a message listing them. A game that isn't set up in Frosty yet gets its folder ready for later. If that folder already has a file with the same name, Frosty asks whether to delete the stray copy (it goes to the Recycle Bin)
+- A mod collection whose mods couldn't be installed now says so, instead of being left in the Mods folder without showing up
 
 v1.7.8 - 2026.12.02.1
 --------
@@ -63,7 +86,7 @@ Improvements:
 
 Bug Fixes:
 - Applied Mods: a long mod name no longer runs under 'High Priority' or 'Low Priority' and the number. It's cut short with ... instead
-- DAV: fixes the game closing a second or two after launch with mods on some Windows 10 PCs. Frosty now loads its mod support before the game checks the mod files. Turn off the new 'Veilguard Early Mod Loader' option (Options > Launch, or on the Load Profile window) to use the old method. Not tested on Windows 10 yet
+- DAV: fixes the game closing a second or two after launch with mods on some Windows 10 PCs. Frosty now loads its mod support before the game checks the mod files. Turn off the new 'Veilguard Early Mod Loader' option (Options > Launch, or on the Load Profile window) to use the old method
 - Settings shared with the Editor (Launch Game Using Steam Protocol, Command Line Arguments, Launch Platform and so on) that you change in an older Frosty Mod Manager are no longer put back when this version starts
 - ModData that an older Frosty rebuilt is rebuilt once on the next launch, so this version's fixes are in it. It could be used as it was before
 - DAI and MEA: the DatapathFix plugin's note in the log no longer says Steam copies need it. It says which copy it found (Steam, Epic Games Store or EA app) and whether the plugin is needed (Steam/Epic untested)

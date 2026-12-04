@@ -4,6 +4,8 @@
                            xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
                            xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
                            xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
+                           xmlns:dd="urn:gong-wpf-dragdrop"
+                           xmlns:local="clr-namespace:FrostyModManager.Windows"
                            Icon="/FrostyCore;component/AppIcon.ico"
                            mc:Ignorable="d"
                            Title="Load Profile" Height="400" Width="740" MinHeight="250" MinWidth="740" Loaded="Window_Loaded" Closing="Window_Closing"
@@ -21,7 +23,7 @@
                 </Grid.ColumnDefinitions>
                 <Image Source="{Binding Path=Thumbnail}" Width="32" Height="32" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
                 <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding Path=GameName}" Foreground="{DynamicResource HeaderFontBrush}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding Path=ListName}" Foreground="{DynamicResource HeaderFontBrush}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                     <TextBlock Text="{Binding Path=Location}" ToolTip="{Binding Path=GamePath}" Foreground="{DynamicResource SecondaryFontBrush}" FontSize="11" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
                 <!-- [DAI fix] only shown on Dragon Age Inquisition's row: the patch version from Options > Dragon Age Inquisition -->
@@ -85,7 +87,7 @@
         </ItemsPanelTemplate>
 
         <DataTemplate x:Key="IconTemplate">
-            <Grid Width="40" Height="40" ToolTip="{Binding Path=GameName}">
+            <Grid Width="40" Height="40" ToolTip="{Binding Path=ListName}">
                 <Image Source="{Binding Path=Thumbnail}"/>
             </Grid>
         </DataTemplate>
@@ -121,9 +123,331 @@
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <!-- [DAI fix] a category of games: a header that folds, then its games -->
+        <Style x:Key="CategoryContainerStyle" TargetType="{x:Type GroupItem}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type GroupItem}">
+                        <Expander IsExpanded="True" Loaded="CategoryExpander_Loaded" Expanded="CategoryExpander_Toggled" Collapsed="CategoryExpander_Toggled">
+                            <Expander.Template>
+                                <ControlTemplate TargetType="{x:Type Expander}">
+                                    <DockPanel>
+                                        <ToggleButton DockPanel.Dock="Top" Focusable="False" Cursor="Hand" Margin="0,0,0,4" PreviewMouseLeftButtonDown="CategoryHeader_PreviewMouseLeftButtonDown" PreviewMouseMove="CategoryHeader_PreviewMouseMove" IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                                            <ToggleButton.Template>
+                                                <ControlTemplate TargetType="{x:Type ToggleButton}">
+                                                    <Grid x:Name="Header" Height="24" Background="Transparent">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="16"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock x:Name="Chevron" Text="&#xE76C;" FontFamily="{DynamicResource IconFontFamily}" FontSize="9" Foreground="{DynamicResource ButtonImage}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                        <TextBlock Grid.Column="1" Margin="4,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryFontBrush}">
+                                                            <TextBlock.Text>
+                                                                <MultiBinding StringFormat="{}{0} ({1})">
+                                                                    <Binding Path="Name"/>
+                                                                    <Binding Path="ItemCount"/>
+                                                                </MultiBinding>
+                                                            </TextBlock.Text>
+                                                        </TextBlock>
+                                                        <TextBlock x:Name="Lock" Grid.Column="2" Text="&#xE72E;" FontFamily="{DynamicResource IconFontFamily}" FontSize="10" Foreground="{DynamicResource SecondaryFontBrush}" Margin="6,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
+                                                        <Border Grid.Column="3" Height="1" Margin="8,0,4,0" VerticalAlignment="Center" Background="{DynamicResource DividerBrush}"/>
+                                                    </Grid>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsChecked" Value="True">
+                                                            <Setter TargetName="Chevron" Property="Text" Value="&#xE70D;"/>
+                                                        </Trigger>
+                                                        <DataTrigger Binding="{Binding Name}" Value="Not Supported">
+                                                            <Setter TargetName="Lock" Property="Visibility" Value="Visible"/>
+                                                            <Setter TargetName="Header" Property="ToolTip" Value="Online-only games that Frosty will never load mods for.&#x0a;They always stay in this category."/>
+                                                        </DataTrigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </ToggleButton.Template>
+                                        </ToggleButton>
+                                        <ContentPresenter x:Name="ExpandSite" Visibility="Collapsed"/>
+                                    </DockPanel>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsExpanded" Value="True">
+                                            <Setter TargetName="ExpandSite" Property="Visibility" Value="Visible"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Expander.Template>
+                            <ItemsPresenter Margin="0,0,0,6"/>
+                        </Expander>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- [DAI fix] Split View and Shelves Load Profile layouts (temporary Layout drop-down), their looks -->
+        <local:UntestedVisibilityConverter x:Key="UntestedVisibility"/>
+        <PathGeometry x:Key="LpPlus" Figures="M5 12h14 M12 5v14"/>
+        <PathGeometry x:Key="LpPencil" Figures="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5Z"/>
+        <PathGeometry x:Key="LpMore" Figures="M5 12h0.01 M12 12h0.01 M19 12h0.01"/>
+        <PathGeometry x:Key="LpFolderPlus" Figures="M12 10v6 M9 13h6 M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>
+        <PathGeometry x:Key="LpExpand" Figures="M7 15l5 5 5-5 M7 9l5-5 5 5"/>
+        <PathGeometry x:Key="LpCollapse" Figures="M7 20l5-5 5 5 M7 4l5 5 5-5"/>
+        <PathGeometry x:Key="LpZap" Figures="M13 2L3 14h9l-1 8 10-12h-9l1-8Z"/>
+        <PathGeometry x:Key="LpPlay" Figures="M7 4v16l13-8Z"/>
+        <PathGeometry x:Key="LpGrid" Figures="M4 3h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z M14 3h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z M14 13h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1Z M4 13h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1Z"/>
+        <PathGeometry x:Key="LpCpu" Figures="M7 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z M10 9h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1Z M9 2v3 M15 2v3 M9 19v3 M15 19v3 M2 9h3 M2 15h3 M19 9h3 M19 15h3"/>
+        <PathGeometry x:Key="LpScan" Figures="M3 7V5a2 2 0 0 1 2-2h2 M17 3h2a2 2 0 0 1 2 2v2 M21 17v2a2 2 0 0 1-2 2h-2 M7 21H5a2 2 0 0 1-2-2v-2 M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0Z M16 16l-1.9-1.9"/>
+        <PathGeometry x:Key="LpRestore" Figures="M3 12a9 9 0 1 0 9-9a9.75 9.75 0 0 0-6.74 2.74L3 8 M3 3v5h5 M12 7v5l4 2"/>
+        <PathGeometry x:Key="LpGrip" Figures="M9 6h0.01 M9 12h0.01 M9 18h0.01 M15 6h0.01 M15 12h0.01 M15 18h0.01"/>
+
+        <Style x:Key="LpGlyph" TargetType="{x:Type Path}" BasedOn="{StaticResource LineIconStyle}">
+            <Setter Property="StrokeThickness" Value="2.2"/>
+        </Style>
+        <Style x:Key="LpDots" TargetType="{x:Type Path}" BasedOn="{StaticResource LineIconStyle}">
+            <Setter Property="StrokeThickness" Value="3.6"/>
+        </Style>
+        <Style x:Key="LpToolButton" TargetType="{x:Type Button}" BasedOn="{StaticResource GhostButtonStyle}">
+            <Setter Property="Height" Value="26"/>
+            <Setter Property="Padding" Value="8,0"/>
+            <Setter Property="Margin" Value="1,0"/>
+        </Style>
+        <!-- content set as elements takes the button's own Foreground, so a greyed out button needs it changed too -->
+        <Style x:Key="LpAccentButton" TargetType="{x:Type Button}" BasedOn="{StaticResource AccentButtonStyle}">
+            <Style.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Foreground" Value="{DynamicResource FontColor}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="LpSegment" TargetType="{x:Type RadioButton}">
+            <Setter Property="Foreground" Value="{DynamicResource FontColor}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type RadioButton}">
+                        <Border x:Name="bd" Background="Transparent" Padding="8,0" MinHeight="24">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="{DynamicResource ControlHighlight}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="{DynamicResource AccentSubtleBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="LpSegmentBox" TargetType="{x:Type Border}">
+            <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Height" Value="26"/>
+            <Setter Property="ClipToBounds" Value="True"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="LpCard" TargetType="{x:Type Border}">
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="6"/>
+        </Style>
+        <Style x:Key="LpCountBadge" TargetType="{x:Type Border}">
+            <Setter Property="Background" Value="{DynamicResource BadgeBackgroundBrush}"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="6,0,6,1"/>
+            <Setter Property="Margin" Value="6,0,0,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="LpSmallCombo" TargetType="{x:Type ComboBox}" BasedOn="{StaticResource {x:Type ComboBox}}">
+            <Setter Property="Height" Value="22"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Padding" Value="4,1,4,1"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <ItemsPanelTemplate x:Key="CardColumnsPanel">
+            <local:CardColumnsPanel IsItemsHost="True" VerticalAlignment="Top"/>
+        </ItemsPanelTemplate>
+        <ItemsPanelTemplate x:Key="GroupWrapPanel">
+            <WrapPanel IsItemsHost="True"/>
+        </ItemsPanelTemplate>
+
+        <!-- untested games get a small amber dot -->
+        <DataTemplate x:Key="LpIconTemplate">
+            <Grid Width="40" Height="40" ToolTip="{Binding Path=ListName}">
+                <Image x:Name="Img" Source="{Binding Path=Thumbnail}" RenderOptions.BitmapScalingMode="HighQuality"/>
+                <Ellipse Width="10" Height="10" Margin="0,0,-3,-3" HorizontalAlignment="Right" VerticalAlignment="Bottom" Fill="{DynamicResource WarningBrush}" Stroke="{DynamicResource WindowBackground}" StrokeThickness="2" Visibility="{Binding Converter={StaticResource UntestedVisibility}}"/>
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Path=NotSupported}" Value="True">
+                    <Setter TargetName="Img" Property="Opacity" Value="0.45"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <DataTemplate x:Key="LpUntestedBadge">
+            <Grid Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="Nobody has tested this game with this version of Frosty yet.">
+                <Border Background="{DynamicResource WarningBrush}" Opacity="0.16" CornerRadius="8"/>
+                <TextBlock Text="Untested" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource WarningBrush}" Margin="7,1,7,2"/>
+            </Grid>
+        </DataTemplate>
+
+        <!-- Split View, Detailed: one-line rows in the side list -->
+        <DataTemplate x:Key="V3RowTemplate">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="20"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Image x:Name="Img" Source="{Binding Path=Thumbnail}" Width="20" Height="20" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
+                <TextBlock x:Name="Name" Grid.Column="1" Margin="9,0,0,0" Text="{Binding Path=GameName}" ToolTip="{Binding Path=ListName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource FontColor}"/>
+                <Ellipse Grid.Column="2" Width="8" Height="8" Margin="6,0,2,0" VerticalAlignment="Center" Fill="{DynamicResource WarningBrush}" ToolTip="Untested" Visibility="{Binding Converter={StaticResource UntestedVisibility}}"/>
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Path=NotSupported}" Value="True">
+                    <Setter TargetName="Img" Property="Opacity" Value="0.45"/>
+                    <Setter TargetName="Name" Property="Foreground" Value="{DynamicResource SecondaryFontBrush}"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+        <Style x:Key="V3RowItemStyle" TargetType="{x:Type ListBoxItem}" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+            <Setter Property="Padding" Value="8,5"/>
+            <Setter Property="Margin" Value="0,0,0,1"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ListBoxItem}">
+                        <Grid SnapsToDevicePixels="True">
+                            <Border x:Name="Bd" Background="Transparent" CornerRadius="4"/>
+                            <Rectangle x:Name="Bar" Width="3" HorizontalAlignment="Left" Fill="{DynamicResource AccentBrush}" Visibility="Collapsed"/>
+                            <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubItemHighlight}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentSubtleBrush}"/>
+                                <Setter TargetName="Bar" Property="Visibility" Value="Visible"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Shelves, Simple: icons with their names under them -->
+        <DataTemplate x:Key="V4ShelfTemplate">
+            <StackPanel Width="70" ToolTip="{Binding Path=ListName}">
+                <Grid Width="44" Height="44" HorizontalAlignment="Center">
+                    <Image x:Name="Img" Source="{Binding Path=Thumbnail}" RenderOptions.BitmapScalingMode="HighQuality"/>
+                    <Ellipse Width="10" Height="10" Margin="0,0,-3,-3" HorizontalAlignment="Right" VerticalAlignment="Bottom" Fill="{DynamicResource WarningBrush}" Stroke="{DynamicResource WindowBackground}" StrokeThickness="2" Visibility="{Binding Converter={StaticResource UntestedVisibility}}"/>
+                </Grid>
+                <TextBlock x:Name="Name" Text="{Binding Path=GameName}" Foreground="{DynamicResource FontColor}" Margin="0,4,0,0" FontSize="10.5" TextAlignment="Center" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="29"/>
+            </StackPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Path=NotSupported}" Value="True">
+                    <Setter TargetName="Img" Property="Opacity" Value="0.45"/>
+                    <Setter TargetName="Name" Property="Foreground" Value="{DynamicResource SecondaryFontBrush}"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+        <Style x:Key="V4ShelfItemStyle" TargetType="{x:Type ListBoxItem}" BasedOn="{StaticResource IconItemStyle}">
+            <Setter Property="Padding" Value="3,5,3,4"/>
+        </Style>
+
+        <!-- Shelves, Detailed: two game cards per line -->
+        <DataTemplate x:Key="V4CardTemplate">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="28"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="22"/>
+                </Grid.ColumnDefinitions>
+                <Image x:Name="Img" Source="{Binding Path=Thumbnail}" Width="28" Height="28" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
+                <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Path=ListName}" Foreground="{DynamicResource HeaderFontBrush}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding Path=Location}" ToolTip="{Binding Path=GamePath}" Foreground="{DynamicResource SecondaryFontBrush}" FontSize="10.5" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+                <ContentPresenter Grid.Column="2" ContentTemplate="{StaticResource LpUntestedBadge}" Visibility="{Binding Converter={StaticResource UntestedVisibility}}"/>
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Path=NotSupported}" Value="True">
+                    <Setter TargetName="Img" Property="Opacity" Value="0.45"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+        <Style x:Key="V4CardItemStyle" TargetType="{x:Type ListBoxItem}" BasedOn="{StaticResource RowItemStyle}">
+            <Setter Property="Padding" Value="8,6"/>
+            <Setter Property="Margin" Value="0,0,6,6"/>
+        </Style>
+
+        <!-- Shelves: each category is a box -->
+        <Style x:Key="V4BoxCategoryStyle" TargetType="{x:Type GroupItem}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type GroupItem}">
+                        <Border Style="{StaticResource LpCard}" Margin="0,0,8,8" Padding="8,2,8,6" MinWidth="120">
+                            <Expander IsExpanded="True" Loaded="CategoryExpander_Loaded" Expanded="CategoryExpander_Toggled" Collapsed="CategoryExpander_Toggled">
+                                <Expander.Template>
+                                    <ControlTemplate TargetType="{x:Type Expander}">
+                                        <DockPanel>
+                                            <ToggleButton DockPanel.Dock="Top" Focusable="False" Cursor="Hand" Margin="0,0,0,2" PreviewMouseLeftButtonDown="CategoryHeader_PreviewMouseLeftButtonDown" PreviewMouseMove="CategoryHeader_PreviewMouseMove" IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                                                <ToggleButton.Template>
+                                                    <ControlTemplate TargetType="{x:Type ToggleButton}">
+                                                        <DockPanel x:Name="Header" Height="28" Background="Transparent" LastChildFill="False">
+                                                            <TextBlock x:Name="Chevron" Text="&#xE76C;" Width="14" FontFamily="{DynamicResource IconFontFamily}" FontSize="9" Foreground="{DynamicResource ButtonImage}" VerticalAlignment="Center"/>
+                                                            <TextBlock Text="{Binding Name}" Margin="4,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource HeaderFontBrush}"/>
+                                                            <TextBlock x:Name="Lock" Text="&#xE72E;" FontFamily="{DynamicResource IconFontFamily}" FontSize="10" Foreground="{DynamicResource SecondaryFontBrush}" Margin="6,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
+                                                            <Border Style="{StaticResource LpCountBadge}">
+                                                                <TextBlock Text="{Binding ItemCount}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource BadgeForegroundBrush}"/>
+                                                            </Border>
+                                                            <Viewbox x:Name="Grip" DockPanel.Dock="Right" Width="12" Height="12" Margin="10,0,0,0" VerticalAlignment="Center" Opacity="0.6" ToolTip="Drag to move this category">
+                                                                <Path Style="{StaticResource LpDots}" Data="{StaticResource LpGrip}"/>
+                                                            </Viewbox>
+                                                        </DockPanel>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsChecked" Value="True">
+                                                                <Setter TargetName="Chevron" Property="Text" Value="&#xE70D;"/>
+                                                            </Trigger>
+                                                            <DataTrigger Binding="{Binding Name}" Value="Not Supported">
+                                                                <Setter TargetName="Lock" Property="Visibility" Value="Visible"/>
+                                                                <Setter TargetName="Grip" Property="Visibility" Value="Collapsed"/>
+                                                                <Setter TargetName="Header" Property="ToolTip" Value="Online-only games that Frosty will never load mods for.&#x0a;They always stay in this category."/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Name}" Value="Uncategorized">
+                                                                <Setter TargetName="Grip" Property="Visibility" Value="Collapsed"/>
+                                                            </DataTrigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </ToggleButton.Template>
+                                            </ToggleButton>
+                                            <ContentPresenter x:Name="ExpandSite" Visibility="Collapsed"/>
+                                        </DockPanel>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsExpanded" Value="True">
+                                                <Setter TargetName="ExpandSite" Property="Visibility" Value="Visible"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Expander.Template>
+                                <ItemsPresenter Margin="0,2,0,0"/>
+                            </Expander>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </ctrl:FrostyDockableWindow.Resources>
 
-    <Grid>
+    <Grid x:Name="ProfileRoot">
+    <Grid x:Name="OriginalRoot">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="2"/>
@@ -144,7 +468,14 @@
                 <TextBlock x:Name="ProfileNameTextBlock" Foreground="{DynamicResource HeaderFontBrush}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                 <TextBlock x:Name="ProfilePathTextBlock" Foreground="{DynamicResource SecondaryFontBrush}" FontSize="10" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,8,8,8">
+            <StackPanel x:Name="OriginalHeaderOptions" Grid.Column="1" Orientation="Horizontal" Margin="0,8,8,8">
+                <!-- [DAI fix] picks the Load Profile layout: Original, Split View or Shelves -->
+                <TextBlock Text="Layout:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                <ComboBox x:Name="LayoutComboBox" Width="100" Height="24" Margin="6,0,12,0" Padding="4,2,4,2" ToolTip="How the Load Profile window looks." SelectionChanged="LayoutComboBox_SelectionChanged">
+                    <ComboBoxItem Content="Original"/>
+                    <ComboBoxItem Content="Split View"/>
+                    <ComboBoxItem Content="Shelves"/>
+                </ComboBox>
                 <!-- [DAI fix] the Load Profile View option, switched without reopening the window -->
                 <TextBlock Text="View:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
                 <ComboBox x:Name="ViewComboBox" Width="85" Height="24" Margin="6,0,12,0" Padding="4,2,4,2" SelectionChanged="ViewComboBox_SelectionChanged">
@@ -156,6 +487,7 @@
                     <ComboBoxItem Content="A-Z"/>
                     <ComboBoxItem Content="Z-A"/>
                     <ComboBoxItem Content="Order added"/>
+                    <ComboBoxItem x:Name="ManualSortItem" Content="Manual" ToolTip="No automatic sorting.&#x0a;Drag games into the order you want."/>
                 </ComboBox>
                 <!-- [DAI fix] the CPU Threads option, so it can be changed before the cache is built -->
                 <TextBlock Text="CPU Threads:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
@@ -165,17 +497,21 @@
 
         <Border Grid.Row="1" Background="{DynamicResource AccentGradientBrush}"/>
 
-        <Grid Grid.Row="2">
-            <ListBox x:Name="ConfigurationListView" ItemTemplate="{StaticResource RowTemplate}" ItemContainerStyle="{StaticResource RowItemStyle}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.ScrollUnit="Pixel" HorizontalContentAlignment="Stretch" SelectionChanged="ConfigurationListView_OnSelectionChanged" MouseDoubleClick="ConfigurationListView_OnMouseDoubleClick" Background="{DynamicResource WindowBackground}" Padding="6"/>
+        <Grid Grid.Row="2" x:Name="OriginalListHost">
+            <ListBox x:Name="ConfigurationListView" ItemTemplate="{StaticResource RowTemplate}" ItemContainerStyle="{StaticResource RowItemStyle}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.ScrollUnit="Pixel" HorizontalContentAlignment="Stretch" SelectionChanged="ConfigurationListView_OnSelectionChanged" MouseDoubleClick="ConfigurationListView_OnMouseDoubleClick" ContextMenuOpening="ConfigurationListView_ContextMenuOpening" Background="{DynamicResource WindowBackground}" Padding="6" dd:DragDrop.IsDragSource="True" dd:DragDrop.IsDropTarget="True" dd:DragDrop.UseDefaultDragAdorner="True">
+                <ListBox.GroupStyle>
+                    <GroupStyle ContainerStyle="{StaticResource CategoryContainerStyle}"/>
+                </ListBox.GroupStyle>
+            </ListBox>
         </Grid>
 
         <Border Grid.Row="3" Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0"/>
         <Grid Grid.Row="4" Background="{DynamicResource SurfaceAltBrush}" >
-            <StackPanel HorizontalAlignment="Left" Orientation="Horizontal">
+            <StackPanel x:Name="OriginalRememberRow" HorizontalAlignment="Left" Orientation="Horizontal">
                 <CheckBox x:Name="RememberProfileCheckBox" VerticalAlignment="Center" IsChecked="False" Content="Remember Profile" ToolTip="Automatically load profile when starting the Mod Manager." Padding="4, 0, 0, 1" Margin="8,0,0,0" Foreground="{DynamicResource SecondaryFontBrush}"/>
             </StackPanel>
             <!-- [DAI fix] Simple view: shown while Dragon Age Inquisition is the clicked game -->
-            <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+            <StackPanel x:Name="OriginalOptionsRow" HorizontalAlignment="Right" Orientation="Horizontal">
                 <StackPanel x:Name="SimpleEarlyLoaderPanel" Orientation="Horizontal" Margin="0,0,12,0" Visibility="Collapsed" ToolTip="Loads Frosty's mod support before Veilguard starts,&#x0a;so mods apply reliably.&#x0a;Some Windows 10 setups need this.&#x0a;&#x0a;Same setting as Veilguard Early Mod Loader in&#x0a;Options > Launch.">
                     <TextBlock Text="Early Mod Loader:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
                     <ComboBox Width="58" Height="22" Margin="6,0,0,0" Padding="4,1,4,1" VerticalAlignment="Center" SelectionChanged="EarlyLoaderComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
@@ -197,7 +533,7 @@
         <Border Grid.Row="5" Background="{DynamicResource SurfaceAltBrush}"/>
         
         <Grid Grid.Row="6" Background="{DynamicResource SurfaceAltBrush}" >
-            <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+            <StackPanel x:Name="OriginalButtonsRight" HorizontalAlignment="Right" Orientation="Horizontal">
                 <!-- [DAI fix] Launch starts the game with its selected pack without opening the Mod Manager -->
                 <Button x:Name="LaunchGameButton" Content="Quick Launch" ToolTip="Launch the game with its mods without opening the Mod Manager." Padding="12,0" Margin="6,6,0,6" Click="LaunchGameButton_OnClick" Style="{StaticResource AccentButtonStyle}"/>
                 <Border Width="1" Margin="8,6,2,6" Background="{DynamicResource SecondaryFontBrush}" Opacity="0.7"/>
@@ -208,12 +544,288 @@
                 <Button x:Name="OpenFolderButton" Content="Open Folder" ToolTip="Open the game's folder." Padding="12,0" Margin="6,6,6,6" Click="OpenFolderButton_OnClick"/>
             </StackPanel>
 
-            <StackPanel HorizontalAlignment="Left" Orientation="Horizontal">
+            <StackPanel x:Name="OriginalButtonsLeft" HorizontalAlignment="Left" Orientation="Horizontal">
                 <Button x:Name="CancelButton" Content="Cancel" Padding="12,0" Margin="6,6,0,6" Click="CancelButton_OnClick"/>
                 <Button x:Name="ScanButton" Content="Scan" Padding="12,0" Margin="6,6,0,6" Click="ScanButton_OnClick"/>
                 <!-- [DAI fix] a backup can be restored before any game is set up -->
                 <Button x:Name="RestoreBackupButton" Content="Restore Backup" ToolTip="Bring back your settings and mods from a Frosty backup file,&#x0a;or your keys from a Frosty key backup.&#x0a;Backups are made in the Mod Manager, under Advanced." Padding="12,0" Margin="6,6,0,6" Click="RestoreBackupButton_OnClick"/>
             </StackPanel>
+        </Grid>
+    </Grid>
+
+        <!-- [DAI fix] Split View layout: a slim game list on the left, the clicked game on the right -->
+        <Grid x:Name="V3Root" Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="300"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,1,0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="46"/>
+                    </Grid.RowDefinitions>
+                    <ctrl:FrostyWatermarkTextBox x:Name="V3SearchBox" WatermarkText="Search games" Margin="10,10,10,6" Height="26" BorderThickness="1" VerticalContentAlignment="Center" TextChanged="SearchBox_TextChanged"/>
+                    <Border Grid.Row="1" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1" Padding="10,0,6,6">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button Style="{StaticResource LpToolButton}" Width="26" Padding="0" Click="NewCategoryButton_Click" ToolTip="New category.&#x0a;Drag games onto a category to move them there.">
+                                    <Viewbox Width="14" Height="14"><Path Style="{StaticResource LpGlyph}" Data="{StaticResource LpFolderPlus}"/></Viewbox>
+                                </Button>
+                                <Button Style="{StaticResource LpToolButton}" Width="26" Padding="0" x:Name="V3ExpandAllButton" Click="ExpandAllCategoriesButton_Click" ToolTip="Expand all categories" Visibility="Collapsed">
+                                    <Viewbox Width="14" Height="14"><Path Style="{StaticResource LpGlyph}" Data="{StaticResource LpExpand}"/></Viewbox>
+                                </Button>
+                                <Button Style="{StaticResource LpToolButton}" Width="26" Padding="0" x:Name="V3CollapseAllButton" Click="CollapseAllCategoriesButton_Click" ToolTip="Collapse all categories" Visibility="Collapsed">
+                                    <Viewbox Width="14" Height="14"><Path Style="{StaticResource LpGlyph}" Data="{StaticResource LpCollapse}"/></Viewbox>
+                                </Button>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <ComboBox Width="110" Height="24" Padding="4,2,4,2" ToolTip="Sort" SelectedIndex="{Binding SelectedIndex, ElementName=SortComboBox, Mode=TwoWay}">
+                                    <ComboBoxItem Content="A-Z"/>
+                                    <ComboBoxItem Content="Z-A"/>
+                                    <ComboBoxItem Content="Order added"/>
+                                    <ComboBoxItem Content="Manual" ToolTip="No automatic sorting.&#x0a;Drag games into the order you want."/>
+                                </ComboBox>
+                                <Border Style="{StaticResource LpSegmentBox}" Margin="6,0,0,0">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton x:Name="V3SimpleToggle" GroupName="V3View" Tag="Simple" Style="{StaticResource LpSegment}" Checked="ViewToggle_Checked" ToolTip="Simple">
+                                            <Viewbox Width="12" Height="12"><Path Style="{StaticResource LpGlyph}" Data="{StaticResource LpGrid}"/></Viewbox>
+                                        </RadioButton>
+                                        <Border Width="1" Background="{DynamicResource ControlBorderBrush}"/>
+                                        <RadioButton x:Name="V3DetailedToggle" GroupName="V3View" Tag="Detailed" Style="{StaticResource LpSegment}" Checked="ViewToggle_Checked" ToolTip="Detailed">
+                                            <Viewbox Width="12" Height="12"><Path Style="{StaticResource LpGlyph}" Data="{StaticResource LucideList}"/></Viewbox>
+                                        </RadioButton>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <Grid x:Name="V3ListHost" Grid.Row="2"/>
+                    <Border Grid.Row="3" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="10,8,10,2">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Layout" Margin="0,0,10,6" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                            <ComboBox Grid.Column="1" Height="24" Margin="0,0,0,6" Padding="4,2,4,2" ToolTip="How the Load Profile window looks." SelectedIndex="{Binding SelectedIndex, ElementName=LayoutComboBox, Mode=TwoWay}">
+                                <ComboBoxItem Content="Original"/>
+                                <ComboBoxItem Content="Split View"/>
+                                <ComboBoxItem Content="Shelves"/>
+                            </ComboBox>
+                        </Grid>
+                    </Border>
+                    <Border Grid.Row="4" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0">
+                        <DockPanel Margin="10,0,10,0" VerticalAlignment="Center">
+                            <Button DockPanel.Dock="Right" Width="30" Height="28" Margin="6,0,0,0" Padding="0" Click="MoreButton_Click" ToolTip="Scan, Restore Backup and CPU Threads">
+                                <Viewbox Width="14" Height="14"><Path Style="{StaticResource LpDots}" Data="{StaticResource LpMore}"/></Viewbox>
+                            </Button>
+                            <Button Height="28" Click="AddConfigurationButton_OnClick" ToolTip="Add a game by picking its .exe file.">
+                                <StackPanel Orientation="Horizontal"><Viewbox Width="13" Height="13"><Path Style="{StaticResource LpGlyph}" Data="{StaticResource LpPlus}"/></Viewbox><TextBlock Text="Add Game" Margin="6,0,0,0" VerticalAlignment="Center"/></StackPanel>
+                            </Button>
+                        </DockPanel>
+                    </Border>
+                </Grid>
+            </Border>
+            <Grid Grid.Column="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="56"/>
+                </Grid.RowDefinitions>
+                <TextBlock x:Name="V3EmptyText" Text="Pick a game on the left." HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                <ScrollViewer x:Name="V3Details" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                    <StackPanel x:Name="V3DetailsContent" Margin="22,20,22,16">
+                        <DockPanel>
+                            <Image x:Name="V3GameIcon" DockPanel.Dock="Left" Width="48" Height="48" VerticalAlignment="Top" RenderOptions.BitmapScalingMode="HighQuality"/>
+                            <StackPanel Margin="14,0,0,0">
+                                <TextBlock x:Name="V3GameName" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource HeaderFontBrush}" TextWrapping="Wrap"/>
+                                <WrapPanel Margin="0,6,0,0">
+                                    <Grid x:Name="V3PlatformBadge" Margin="0,0,6,4">
+                                        <Border Background="{DynamicResource AccentBrush}" Opacity="0.16" CornerRadius="8"/>
+                                        <TextBlock x:Name="V3PlatformText" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}" Margin="7,1,7,2"/>
+                                    </Grid>
+                                    <Grid x:Name="V3StatusBadge" Margin="0,0,6,4">
+                                        <Border x:Name="V3StatusBack" Opacity="0.16" CornerRadius="8"/>
+                                        <TextBlock x:Name="V3StatusText" FontSize="10.5" FontWeight="SemiBold" Margin="7,1,7,2"/>
+                                    </Grid>
+                                    <Border x:Name="V3CategoryBadge" Style="{StaticResource LpCountBadge}" Margin="0,0,6,4" Padding="7,1,7,2">
+                                        <TextBlock x:Name="V3CategoryText" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource BadgeForegroundBrush}"/>
+                                    </Border>
+                                </WrapPanel>
+                                <TextBlock x:Name="V3GamePath" Margin="0,6,0,0" FontSize="11" Foreground="{DynamicResource SecondaryFontBrush}" TextWrapping="Wrap"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                    <Button Height="26" Padding="10,0" Click="OpenFolderButton_OnClick" IsEnabled="{Binding IsEnabled, ElementName=OpenFolderButton}" ToolTip="Open the game's folder.">
+                                        <StackPanel Orientation="Horizontal"><Viewbox Width="12" Height="12"><Path Style="{StaticResource LpGlyph}" Data="{StaticResource LucideFolder}"/></Viewbox><TextBlock Text="Open Folder" Margin="6,0,0,0" VerticalAlignment="Center"/></StackPanel>
+                                    </Button>
+                                    <Button Height="26" Padding="10,0" Margin="6,0,0,0" Click="ModifyConfigurationButton_OnClick" IsEnabled="{Binding IsEnabled, ElementName=ModifyConfigurationButton}" ToolTip="Change the game's folder.">
+                                        <StackPanel Orientation="Horizontal"><Viewbox Width="11" Height="11"><Path Style="{StaticResource LpGlyph}" Data="{StaticResource LpPencil}"/></Viewbox><TextBlock Text="Modify" Margin="6,0,0,0" VerticalAlignment="Center"/></StackPanel>
+                                    </Button>
+                                    <Button Height="26" Padding="10,0" Margin="6,0,0,0" Click="RemoveConfigurationButton_OnClick" IsEnabled="{Binding IsEnabled, ElementName=RemoveConfigurationButton}" ToolTip="Remove the game from this list.">
+                                        <StackPanel Orientation="Horizontal"><Viewbox Width="11" Height="11"><Path Style="{StaticResource LpGlyph}" Data="{StaticResource LucideTrash}"/></Viewbox><TextBlock Text="Remove" Margin="6,0,0,0" VerticalAlignment="Center"/></StackPanel>
+                                    </Button>
+                                </StackPanel>
+                            </StackPanel>
+                        </DockPanel>
+                        <Border Style="{StaticResource LpCard}" Margin="0,20,0,0">
+                            <StackPanel>
+                                <TextBlock Text="GAME OPTIONS" Margin="12,8,12,8" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                                <Border Height="1" Background="{DynamicResource DividerBrush}"/>
+                                <StackPanel x:Name="V3ShadowPanel" Orientation="Horizontal" Margin="12,10,12,10" Visibility="Collapsed">
+                                    <StackPanel Width="250">
+                                        <TextBlock Text="Fix Stretched Mod Outfits" Foreground="{DynamicResource FontColor}"/>
+                                        <TextBlock Text="Fixes outfit mods whose shadows stretch or whose parts shoot out into spikes. Changing it rebuilds ModData on the next launch." FontSize="10.5" Foreground="{DynamicResource SecondaryFontBrush}" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                    <ComboBox Width="70" Height="24" Margin="12,0,0,0" Padding="4,2,4,2" VerticalAlignment="Center" SelectionChanged="ShadowComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
+                                        <ComboBoxItem Content="Yes"/>
+                                        <ComboBoxItem Content="No"/>
+                                    </ComboBox>
+                                </StackPanel>
+                                <StackPanel x:Name="V3PatchRow" Orientation="Horizontal" Margin="12,10,12,10" Visibility="{Binding Visibility, ElementName=V3PatchComboBox}">
+                                    <StackPanel Width="250">
+                                        <TextBlock Text="Save patch" Foreground="{DynamicResource FontColor}"/>
+                                        <TextBlock Text="Patch version reported to the game, for saves made with DAI Mod Manager." FontSize="10.5" Foreground="{DynamicResource SecondaryFontBrush}" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                    <ComboBox x:Name="V3PatchComboBox" Width="190" Height="24" Margin="12,0,0,0" Padding="4,2,4,2" VerticalAlignment="Center" Visibility="Collapsed" SelectionChanged="PatchComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel"/>
+                                </StackPanel>
+                                <StackPanel x:Name="V3EarlyLoaderPanel" Orientation="Horizontal" Margin="12,10,12,10" Visibility="Collapsed">
+                                    <StackPanel Width="250">
+                                        <TextBlock Text="Veilguard Early Mod Loader" Foreground="{DynamicResource FontColor}"/>
+                                        <TextBlock Text="Loads Frosty's mod support before Veilguard starts, so mods apply reliably. Some Windows 10 setups need this." FontSize="10.5" Foreground="{DynamicResource SecondaryFontBrush}" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                    <ComboBox Width="70" Height="24" Margin="12,0,0,0" Padding="4,2,4,2" VerticalAlignment="Center" SelectionChanged="EarlyLoaderComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
+                                        <ComboBoxItem Content="Yes"/>
+                                        <ComboBoxItem Content="No"/>
+                                    </ComboBox>
+                                </StackPanel>
+                                <TextBlock x:Name="V3NoOptionsText" Text="This game has no extra options." Margin="12,10,12,10" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+                <Border Grid.Row="1" Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0">
+                    <DockPanel Margin="16,0,12,0">
+                        <StackPanel x:Name="V3FooterRight" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                            <Button Content="Cancel" Padding="12,0" Height="28" Click="CancelButton_OnClick"/>
+                            <Button Padding="14,0" Height="32" Margin="8,0,0,0" Style="{StaticResource LpAccentButton}" Click="LaunchGameButton_OnClick" IsEnabled="{Binding IsEnabled, ElementName=LaunchGameButton}" ToolTip="Launch the game with its mods without opening the Mod Manager.">
+                                <StackPanel Orientation="Horizontal"><Viewbox Width="12" Height="12"><Path Style="{StaticResource LpGlyph}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource LpZap}"/></Viewbox><TextBlock Text="Quick Launch" Margin="6,0,0,0" VerticalAlignment="Center"/></StackPanel>
+                            </Button>
+                            <Button Padding="22,0" Height="32" Margin="8,0,0,0" Style="{StaticResource LpAccentButton}" Click="LaunchConfigurationButton_OnClick" IsEnabled="{Binding IsEnabled, ElementName=LaunchConfigurationButton}" ToolTip="Open the Mod Manager for this game.">
+                                <StackPanel Orientation="Horizontal"><Viewbox Width="11" Height="11"><Path Style="{StaticResource LpGlyph}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource LpPlay}"/></Viewbox><TextBlock Text="Load" Margin="6,0,0,0" VerticalAlignment="Center"/></StackPanel>
+                            </Button>
+                        </StackPanel>
+                        <StackPanel x:Name="V3FooterLeft" Orientation="Horizontal" VerticalAlignment="Center">
+                            <CheckBox VerticalAlignment="Center" Content="Remember Profile" ToolTip="Automatically load profile when starting the Mod Manager." Padding="4,0,0,1" Foreground="{DynamicResource SecondaryFontBrush}" IsChecked="{Binding IsChecked, ElementName=RememberProfileCheckBox, Mode=TwoWay}"/>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+            </Grid>
+        </Grid>
+
+        <!-- [DAI fix] Shelves layout: categories as boxes side by side, the clicked game in a bar at the bottom -->
+        <Grid x:Name="V4Root" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="46"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
+                <DockPanel Margin="10,0,10,0">
+                    <StackPanel x:Name="V4TopRight" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                        <Border Width="1" Height="20" Margin="0,0,12,0" Background="{DynamicResource DividerBrush}"/>
+                        <TextBlock Text="Layout" Margin="0,0,6,0" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                        <ComboBox Width="100" Height="24" Padding="4,2,4,2" VerticalAlignment="Center" ToolTip="How the Load Profile window looks." SelectedIndex="{Binding SelectedIndex, ElementName=LayoutComboBox, Mode=TwoWay}">
+                            <ComboBoxItem Content="Original"/>
+                            <ComboBoxItem Content="Split View"/>
+                            <ComboBoxItem Content="Shelves"/>
+                        </ComboBox>
+                        <Button Height="28" Padding="10,0" Margin="10,0,0,0" Click="AddConfigurationButton_OnClick" ToolTip="Add a game by picking its .exe file.">
+                            <StackPanel Orientation="Horizontal"><Viewbox Width="13" Height="13"><Path Style="{StaticResource LpGlyph}" Data="{StaticResource LpPlus}"/></Viewbox><TextBlock Text="Add Game" Margin="6,0,0,0" VerticalAlignment="Center"/></StackPanel>
+                        </Button>
+                        <Button Width="30" Height="28" Margin="6,0,0,0" Padding="0" Tag="Game" Click="MoreButton_Click" ToolTip="Modify, Remove, Open Folder, Scan, Restore Backup and CPU Threads">
+                            <Viewbox Width="14" Height="14"><Path Style="{StaticResource LpDots}" Data="{StaticResource LpMore}"/></Viewbox>
+                        </Button>
+                    </StackPanel>
+                    <StackPanel x:Name="V4TopLeft" Orientation="Horizontal" VerticalAlignment="Center">
+                        <ctrl:FrostyWatermarkTextBox x:Name="V4SearchBox" WatermarkText="Search games" Width="170" Height="26" BorderThickness="1" VerticalContentAlignment="Center" TextChanged="SearchBox_TextChanged"/>
+                        <ComboBox Width="110" Height="24" Margin="8,0,0,0" Padding="4,2,4,2" VerticalAlignment="Center" ToolTip="Sort" SelectedIndex="{Binding SelectedIndex, ElementName=SortComboBox, Mode=TwoWay}">
+                            <ComboBoxItem Content="A-Z"/>
+                            <ComboBoxItem Content="Z-A"/>
+                            <ComboBoxItem Content="Order added"/>
+                            <ComboBoxItem Content="Manual" ToolTip="No automatic sorting.&#x0a;Drag games into the order you want."/>
+                        </ComboBox>
+                        <Border Style="{StaticResource LpSegmentBox}" Margin="8,0,0,0">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton x:Name="V4SimpleToggle" GroupName="V4View" Tag="Simple" Style="{StaticResource LpSegment}" Checked="ViewToggle_Checked">
+                                    <StackPanel Orientation="Horizontal"><Viewbox Width="12" Height="12"><Path Style="{StaticResource LpGlyph}" Data="{StaticResource LpGrid}"/></Viewbox><TextBlock Text="Simple" Margin="5,0,0,0" VerticalAlignment="Center"/></StackPanel>
+                                </RadioButton>
+                                <Border Width="1" Background="{DynamicResource ControlBorderBrush}"/>
+                                <RadioButton x:Name="V4DetailedToggle" GroupName="V4View" Tag="Detailed" Style="{StaticResource LpSegment}" Checked="ViewToggle_Checked">
+                                    <StackPanel Orientation="Horizontal"><Viewbox Width="12" Height="12"><Path Style="{StaticResource LpGlyph}" Data="{StaticResource LucideList}"/></Viewbox><TextBlock Text="Detailed" Margin="5,0,0,0" VerticalAlignment="Center"/></StackPanel>
+                                </RadioButton>
+                            </StackPanel>
+                        </Border>
+                        <Border Width="1" Height="20" Margin="8,0,4,0" Background="{DynamicResource DividerBrush}"/>
+                        <Button Style="{StaticResource LpToolButton}" Width="26" Padding="0" Click="NewCategoryButton_Click" ToolTip="New category.&#x0a;Drag games onto a category to move them there.">
+                            <Viewbox Width="14" Height="14"><Path Style="{StaticResource LpGlyph}" Data="{StaticResource LpFolderPlus}"/></Viewbox>
+                        </Button>
+                        <Button Style="{StaticResource LpToolButton}" Width="26" Padding="0" x:Name="V4ExpandAllButton" Click="ExpandAllCategoriesButton_Click" ToolTip="Expand all categories" Visibility="Collapsed">
+                            <Viewbox Width="14" Height="14"><Path Style="{StaticResource LpGlyph}" Data="{StaticResource LpExpand}"/></Viewbox>
+                        </Button>
+                        <Button Style="{StaticResource LpToolButton}" Width="26" Padding="0" x:Name="V4CollapseAllButton" Click="CollapseAllCategoriesButton_Click" ToolTip="Collapse all categories" Visibility="Collapsed">
+                            <Viewbox Width="14" Height="14"><Path Style="{StaticResource LpGlyph}" Data="{StaticResource LpCollapse}"/></Viewbox>
+                        </Button>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+            <Grid x:Name="V4ListHost" Grid.Row="1"/>
+            <Border x:Name="V4LaunchBar" Grid.Row="2" Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="0,2,0,0" Padding="14,10,12,10">
+                <StackPanel>
+                    <DockPanel>
+                        <StackPanel x:Name="V4LaunchButtons" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                            <Button Content="Cancel" Padding="12,0" Height="28" Click="CancelButton_OnClick"/>
+                            <Button Padding="14,0" Height="32" Margin="8,0,0,0" Style="{StaticResource LpAccentButton}" Click="LaunchGameButton_OnClick" IsEnabled="{Binding IsEnabled, ElementName=LaunchGameButton}" ToolTip="Launch the game with its mods without opening the Mod Manager.">
+                                <StackPanel Orientation="Horizontal"><Viewbox Width="12" Height="12"><Path Style="{StaticResource LpGlyph}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource LpZap}"/></Viewbox><TextBlock Text="Quick Launch" Margin="6,0,0,0" VerticalAlignment="Center"/></StackPanel>
+                            </Button>
+                            <Button Padding="22,0" Height="32" Margin="8,0,0,0" Style="{StaticResource LpAccentButton}" Click="LaunchConfigurationButton_OnClick" IsEnabled="{Binding IsEnabled, ElementName=LaunchConfigurationButton}" ToolTip="Open the Mod Manager for this game.">
+                                <StackPanel Orientation="Horizontal"><Viewbox Width="11" Height="11"><Path Style="{StaticResource LpGlyph}" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="{StaticResource LpPlay}"/></Viewbox><TextBlock Text="Load" Margin="6,0,0,0" VerticalAlignment="Center"/></StackPanel>
+                            </Button>
+                        </StackPanel>
+                        <Image x:Name="V4GameIcon" Width="40" Height="40" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
+                        <StackPanel Margin="12,0,12,0" VerticalAlignment="Center">
+                            <TextBlock x:Name="V4GameName" Text="Select Game" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource HeaderFontBrush}" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock x:Name="V4GamePath" FontSize="10.5" Foreground="{DynamicResource SecondaryFontBrush}" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <DockPanel Margin="52,8,0,0">
+                        <CheckBox x:Name="V4RememberBox" DockPanel.Dock="Right" Margin="16,0,0,0" VerticalAlignment="Center" Content="Remember Profile" ToolTip="Automatically load profile when starting the Mod Manager." Padding="4,0,0,1" Foreground="{DynamicResource SecondaryFontBrush}" IsChecked="{Binding IsChecked, ElementName=RememberProfileCheckBox, Mode=TwoWay}"/>
+                        <StackPanel x:Name="V4ThreadsPanel" DockPanel.Dock="Right" Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="CPU Threads" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                            <ComboBox x:Name="V4ThreadsComboBox" Width="100" Margin="6,0,0,0" Style="{StaticResource LpSmallCombo}"/>
+                        </StackPanel>
+                        <StackPanel x:Name="V4OptionsRow" Orientation="Horizontal" VerticalAlignment="Center" MinHeight="24">
+                            <StackPanel x:Name="V4ShadowPanel" Orientation="Horizontal" Margin="0,0,14,0" Visibility="Collapsed" ToolTip="Fixes outfit mods whose shadows stretch out,&#x0a;or whose coat tails and other parts&#x0a;shoot out into long spikes.&#x0a;The mod files are not changed.&#x0a;&#x0a;Same setting as Fix Stretched Mod Outfits in&#x0a;Options > Dragon Age Inquisition.&#x0a;Changing it rebuilds ModData on the next launch.">
+                                <TextBlock Text="Fix Mod Outfits" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                                <ComboBox Width="56" Margin="6,0,0,0" Style="{StaticResource LpSmallCombo}" SelectionChanged="ShadowComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
+                                    <ComboBoxItem Content="Yes"/>
+                                    <ComboBoxItem Content="No"/>
+                                </ComboBox>
+                            </StackPanel>
+                            <TextBlock Text="Save patch" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}" Visibility="{Binding Visibility, ElementName=V4PatchComboBox}"/>
+                            <ComboBox x:Name="V4PatchComboBox" Width="190" Margin="6,0,14,0" Style="{StaticResource LpSmallCombo}" Visibility="Collapsed" ToolTip="Patch version reported to the game,&#x0a;for saves made with DAI Mod Manager.&#x0a;&#x0a;Same setting as in Options > Dragon Age Inquisition." SelectionChanged="PatchComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel"/>
+                            <StackPanel x:Name="V4EarlyLoaderPanel" Orientation="Horizontal" Margin="0,0,14,0" Visibility="Collapsed" ToolTip="Loads Frosty's mod support before Veilguard starts,&#x0a;so mods apply reliably.&#x0a;Some Windows 10 setups need this.&#x0a;&#x0a;Same setting as Veilguard Early Mod Loader in&#x0a;Options > Launch.">
+                                <TextBlock Text="Early Mod Loader" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                                <ComboBox Width="56" Margin="6,0,0,0" Style="{StaticResource LpSmallCombo}" SelectionChanged="EarlyLoaderComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
+                                    <ComboBoxItem Content="Yes"/>
+                                    <ComboBoxItem Content="No"/>
+                                </ComboBox>
+                            </StackPanel>
+                        </StackPanel>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
         </Grid>
     </Grid>
 </ctrl:FrostyDockableWindow>

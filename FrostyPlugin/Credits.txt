@@ -7,11 +7,32 @@ Zhpete
 NoOneOfSignificance
 AllyJaxx
 MrJTGaming
+Wavebend
+CosmicDreamsofCode
+J-Lyt (DAV version)
+HarGabt (Dead Space support, from his 1.0.7 fork)
+xpawelsky (Mirror's Edge Catalyst offline fix)
+KrrKs (Bioware Localization plugin)
+Chris (Hawthornecub) (UI design)
+Dduttonnc (Merged DAI/DAV, Multi-threading, and DAI MOD fixes)
+
+[Testers]
+Thanks to ɱετλτίκί and flowersforthemachines for testing and for reporting the bugs behind several fixes.
 
 [Acknowledgements]
 Special thanks to GalaxyMan2015: without his years of work and dedication, Frosty would not exist and Frostbite modding would very well still be in the dark ages. Thanks GMan!
 
 Special thanks to munchyfly for providing endless support to our users.
+
+https://github.com/dduttonnc/FrostyToolsuite/releases For the latest version of Frosty by dduttonnc 
+
+https://github.com/CadeEvs/FrostyToolsuite for original Frosty
+
+https://github.com/J-Lyt/FrostyToolsuite for J-Lyt's Frosty for Dragon Age: The Veilguard
+
+https://github.com/HarGabt/FrostyToolsuite for HarGabt's Frosty 1.0.7 fork (Dead Space)
+
+https://github.com/FrostyToolsuite/FrostyToolsuite for FrostyToolsuite v2 (not yet released)
 
 [Credits]
 
@@ -38,6 +59,14 @@ License (LGPL): https://mpg123.org/trunk/COPYING
 Project: libzstd
 Copyright (c) Meta Platforms, Inc. and affiliates. All rights reserved.
 License (BSD): https://github.com/facebook/zstd/blob/dev/LICENSE
+
+Project: MinHook
+Copyright (C) 2009-2017 Tsuda Kageyu. All rights reserved.
+License (BSD 2-Clause): https://github.com/TsudaKageyu/minhook/blob/master/LICENSE.txt
+
+Project: Mirror's Edge Catalyst offline loading fix
+Copyright (c) 2026 xpawelsky
+License (MIT): https://github.com/xpawelsky/me-catalyst-offline-menu-fix/blob/main/LICENSE
 
 Project: Ookii.Dialogs.Wpf
 Copyright (c) 2018-2021 Augusto Proiete. All rights reserved.
