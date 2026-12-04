@@ -23,17 +23,19 @@ namespace FrostyModManager
 
         internal static void ShowModInFolder(IFrostyMod mod)
         {
-            if (!HasModFile(mod))
-                return;
+            if (HasModFile(mod))
+                ShowFileInFolder(mod.Path, mod.Filename);
+        }
 
-            string path = mod.Path;
+        internal static void ShowFileInFolder(string path, string name)
+        {
             try
             {
                 path = Path.GetFullPath(path);
                 if (File.Exists(path))
                     Process.Start("explorer.exe", $"/select,\"{path}\"");
                 else
-                    FrostyMessageBox.Show($"\"{mod.Filename}\" is no longer in the mods folder.\r\n\r\n{Path.GetDirectoryName(path)}", "Frosty Mod Manager");
+                    FrostyMessageBox.Show($"\"{name}\" is no longer in its folder.\r\n\r\n{Path.GetDirectoryName(path)}", "Frosty Mod Manager");
             }
             catch (Exception ex)
             {
@@ -42,7 +44,12 @@ namespace FrostyModManager
         }
 
         private void availableModsShowInFolderMenuItem_Click(object sender, RoutedEventArgs e)
-            => ShowModInFolder(availableModsList.SelectedItem as IFrostyMod);
+        {
+            if (availableModsList.SelectedItem is NotInstalledMod notInstalled)
+                ShowFileInFolder(notInstalled.Path, notInstalled.Filename);
+            else
+                ShowModInFolder(availableModsList.SelectedItem as IFrostyMod);
+        }
 
         private void appliedModsShowInFolderMenuItem_Click(object sender, RoutedEventArgs e)
             => ShowModInFolder((appliedModsList.SelectedItem as FrostyAppliedMod)?.Mod);

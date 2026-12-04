@@ -112,7 +112,7 @@ namespace FrostyModManager
 
         internal void AssignModsToCategory(IEnumerable<IFrostyMod> mods, string category)
         {
-            if (!ManualCategories || string.IsNullOrWhiteSpace(category))
+            if (!ManualCategories || string.IsNullOrWhiteSpace(category) || IsNotInstalledGroup(category))
                 return;
 
             bool changed = false;
@@ -300,12 +300,20 @@ namespace FrostyModManager
             }
 
             bool manual = ManualCategories;
+            DependencyObject container = clicked != null ? ItemsControl.ContainerFromElement(availableModsList, clicked) : null;
+            string header = ((container as GroupItem)?.DataContext as CollectionViewGroup)?.Name as string;
+
+            // [DAI fix] Input Mod Folders
+            bool notInstalled = IsNotInstalledGroup(header) || (container as ListViewItem)?.DataContext is NotInstalledMod;
+            if (notInstalled && InputFolders.Count > 0)
+            {
+                menu.Items.Add(CategoryMenuItem("Read Input Folders Again", ReadInputFoldersAgain));
+                menu.Items.Add(new Separator { Tag = CategoryMenuTag });
+            }
+
             if (manual)
             {
-                DependencyObject container = clicked != null ? ItemsControl.ContainerFromElement(availableModsList, clicked) : null;
-                string header = ((container as GroupItem)?.DataContext as CollectionViewGroup)?.Name as string;
-
-                if (container is ListViewItem && availableModsList.SelectedItems.Count > 0)
+                if (container is ListViewItem && availableModsList.SelectedItems.OfType<IFrostyMod>().Any())
                 {
                     MenuItem move = CategoryMenuItem("Move to Category", null);
                     AddMoveItems(move, null, modCategories.AllNames());
@@ -313,7 +321,7 @@ namespace FrostyModManager
                     move.Items.Add(CategoryMenuItem("New Category...", () => NewCategory(true)));
                     menu.Items.Add(move);
                 }
-                else if (header != null)
+                else if (header != null && !notInstalled)
                 {
                     AddCategoryItems(menu.Items, header);
                 }
@@ -406,7 +414,9 @@ namespace FrostyModManager
             Expander expander = (Expander)sender;
             if (!IsAvailableModsGroup(expander, out string name))
                 return;
-            if (availableModsFilterTextBox.Text == "" && foldedModGroups.Contains(name))
+            if (IsNotInstalledGroup(name))
+                NotInstalledGroupLoaded(expander);
+            else if (availableModsFilterTextBox.Text == "" && foldedModGroups.Contains(name))
                 expander.IsExpanded = false;
             UpdateSubcategoryVisibility();
         }
@@ -419,6 +429,11 @@ namespace FrostyModManager
             if (e.OriginalSource != sender || !expander.IsLoaded || !IsAvailableModsGroup(expander, out string name))
                 return;
             UpdateSubcategoryVisibility();
+            if (IsNotInstalledGroup(name))
+            {
+                NotInstalledGroupToggled(expander);
+                return;
+            }
 
             // not while a search shows every group open
             if (availableModsFilterTextBox.Text != "")
@@ -460,7 +475,7 @@ namespace FrostyModManager
             // hidden subcategories have no expander yet, so they are remembered here and folded when they show
             if (availableModsFilterTextBox.Text == "" && foldedModGroups != null)
             {
-                foreach (string path in view.Groups.OfType<CollectionViewGroup>().Select(group => group.Name).OfType<string>())
+                foreach (string path in view.Groups.OfType<CollectionViewGroup>().Select(group => group.Name).OfType<string>().Where(path => !IsNotInstalledGroup(path)))
                 {
                     if (expanded)
                         foldedModGroups.Remove(path);
@@ -666,12 +681,27 @@ namespace FrostyModManager
             return all;
         }
 
-        public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => CategoryOf(value as IFrostyMod);
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => value is NotInstalledMod ? InputMods.Category : CategoryOf(value as IFrostyMod);
+
+        // [DAI fix] Not Installed rows always come last
+        public static int CompareNotInstalled(object x, object y, out bool handled)
+        {
+            bool a = x is NotInstalledMod;
+            bool b = y is NotInstalledMod;
+            handled = a || b;
+            if (a != b)
+                return a ? 1 : -1;
+            return handled ? string.Compare(((NotInstalledMod)x).ModDetails.Title, ((NotInstalledMod)y).ModDetails.Title, StringComparison.CurrentCultureIgnoreCase) : 0;
+        }
 
         public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
 
         public int Compare(object x, object y)
         {
+            int notInstalled = CompareNotInstalled(x, y, out bool handled);
+            if (handled)
+                return notInstalled;
+
             IFrostyMod a = x as IFrostyMod;
             IFrostyMod b = y as IFrostyMod;
 
@@ -710,6 +740,8 @@ namespace FrostyModManager
                 return null;
 
             string path = group.Name as string;
+            if (path == InputMods.Category)
+                return $"{path} ({group.Items.OfType<NotInstalledMod>().Count(mod => !mod.IsPlaceholder)})";
             if (!ModCategoryGrouping.Nested || path == null)
                 return $"{group.Name} ({group.ItemCount})";
 

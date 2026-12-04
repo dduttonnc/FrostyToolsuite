@@ -1,5 +1,6 @@
 ﻿using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using Ookii.Dialogs.Wpf;
@@ -11,6 +12,16 @@ namespace Frosty.Core.Controls.Editors
         public FrostyFolderPathEditor()
         {
             ValueProperty = FrostyFolderPathControl.TextProperty;
+        }
+    }
+
+    // [DAI fix] several folders separated by "; ": Browse adds one, Clear removes them all
+    public class FrostyFolderListEditor : FrostyFolderPathEditor
+    {
+        protected override void CustomizeEditor(FrostyFolderPathControl editor, FrostyPropertyGridItemData item)
+        {
+            base.CustomizeEditor(editor, item);
+            editor.MultipleFolders = true;
         }
     }
 
@@ -39,6 +50,10 @@ namespace Frosty.Core.Controls.Editors
         #endregion
 
         #endregion
+
+        public bool MultipleFolders { get; set; }
+
+        private string[] FolderList => (Text ?? "").Split(';').Select(folder => folder.Trim()).Where(folder => folder != "").ToArray();
 
         static FrostyFolderPathControl()
         {
@@ -76,15 +91,19 @@ namespace Frosty.Core.Controls.Editors
             
             if (fbd.ShowDialog() == true)
             {
-                Text = fbd.SelectedPath;
+                if (!MultipleFolders)
+                    Text = fbd.SelectedPath;
+                else if (!FolderList.Contains(fbd.SelectedPath, System.StringComparer.OrdinalIgnoreCase))
+                    Text = string.Join("; ", FolderList.Concat(new[] { fbd.SelectedPath }));
             }
         }
         
         private void OpenButton_Click(object sender, RoutedEventArgs e)
         {
-            if (Directory.Exists(Text))
+            foreach (string folder in MultipleFolders ? FolderList : new[] { Text })
             {
-                Process.Start(Text);
+                if (Directory.Exists(folder))
+                    Process.Start(folder);
             }
         }
         

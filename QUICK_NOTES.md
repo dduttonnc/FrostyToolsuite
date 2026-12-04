@@ -29,6 +29,7 @@ Nothing to delete after updating.
 - Mod tooltips and details show the mod's file name
 - Right-click a mod and pick Show in Folder to find its file
 - Option to have a mod clicked in Applied Mods found in Available Mods too (Options > Main Window, off by default)
+- Input Mod Folders (experimental): mods in your download folders that aren't installed show in a Not Installed category. Double-click or right-click to install (Options > Mods & ModData)
 
 ### DAI
 - A leftover 'Official Patch' by Bioware mod can't be applied. If it was applied, it's taken off with a message saying why

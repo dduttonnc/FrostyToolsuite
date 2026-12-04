@@ -789,6 +789,9 @@
                                         <!-- [DAI fix] Reconfigure... -->
                                         <ListView.ContextMenu>
                                             <ContextMenu>
+                                                <MenuItem x:Name="availableModsInstallMenuItem" Header="Install"
+                                                          ToolTip="Install this mod from your input folder, the same as Add Mod(s)"
+                                                          Click="availableModsInstallMenuItem_Click" />
                                                 <MenuItem x:Name="availableModsShowInFolderMenuItem" Header="Show in Folder"
                                                           ToolTip="Open the mods folder with this mod's file selected"
                                                           Click="availableModsShowInFolderMenuItem_Click" />

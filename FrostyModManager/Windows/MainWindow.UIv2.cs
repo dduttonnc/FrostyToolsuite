@@ -589,6 +589,9 @@ namespace FrostyModManager
                 int depth = ModCategoryGrouping.Nested ? ModCategoryGrouping.Depth(path) - 1 : 0;
                 list.Add(new V2Category(path, ModCategoryGrouping.Nested ? ModCategoryGrouping.LastPart(path) : path, count, depth));
             }
+            // [DAI fix] Input Mod Folders
+            if (notInstalledMods.Count > 0)
+                list.Add(new V2Category(InputMods.Category, InputMods.Category, notInstalledMods.Count(mod => !mod.IsPlaceholder), 0));
 
             string signature = string.Join("|", list.Select(c => c.Path + ":" + c.Count));
             if (signature == v2CategorySignature)
@@ -629,6 +632,13 @@ namespace FrostyModManager
 
             DependencyObject container = ItemsControl.ContainerFromElement(v2CategoryList, e.OriginalSource as DependencyObject);
             string path = ((container as ListBoxItem)?.DataContext as V2Category)?.Path;
+
+            // [DAI fix] Input Mod Folders
+            if (IsNotInstalledGroup(path))
+            {
+                menu.Items.Add(CategoryMenuItem("Read Input Folders Again", ReadInputFoldersAgain));
+                return;
+            }
 
             if (ManualCategories)
             {
@@ -781,6 +791,10 @@ namespace FrostyModManager
 
         public int Compare(object x, object y)
         {
+            int notInstalled = ModCategoryGrouping.CompareNotInstalled(x, y, out bool handled);
+            if (handled)
+                return notInstalled;
+
             IFrostyMod a = x as IFrostyMod;
             IFrostyMod b = y as IFrostyMod;
 

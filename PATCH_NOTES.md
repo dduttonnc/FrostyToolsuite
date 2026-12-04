@@ -32,6 +32,7 @@ Improvements:
 - Mod tooltips, the Applied Mods description panel and the Description tab show the mod's file name, so you can tell which .fbmod file a mod is. The Description tab also has a Show in Folder link
 - Right-click a mod in Available Mods or Applied Mods and pick Show in Folder to open the mods folder with its file selected
 - Clicking a mod in Applied Mods also selects it in Available Mods, opening its category and scrolling to it. Mods hidden by the Filter box are skipped. Turn on 'Find Applied Mods in Available Mods' (Options > Main Window), off by default
+- New 'Input Mod Folders (experimental)' option (Options > Mods & ModData): pick one or more folders where you keep downloaded mods. Their .zip, .7z, .rar, .fbmod and .daimod files for the loaded game that aren't installed yet show in a Not Installed category at the bottom of Available Mods. Double-click one, or select several and right-click > Install, to install them. The folders are read in the background after Frosty opens, so startup doesn't wait, and only new or changed files are opened again. The category starts folded each time Frosty opens
 
 Bug Fixes:
 - DAI: an 'Official Patch' by Bioware mod left over from an older version (DAI Mod Manager's Patch.daimod, converted) can't be applied any more. If it's already applied it is taken off both lists with a message, and its files are moved to the Blocked folder in the DAI Mods folder. Backup leaves it out and Restore puts it in the Blocked folder. Adding it as a .fbmod is refused too

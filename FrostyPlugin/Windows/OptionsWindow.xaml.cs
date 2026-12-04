@@ -663,7 +663,7 @@ namespace Frosty.Core.Windows
         private static readonly string[][] categoryLayout =
         {
             new[] { "Launch", nameof(UseSteamProtocol), nameof(EarlyModLoader), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(PostLaunchBehavior), nameof(CommandLineArgs) },
-            new[] { "Mods & ModData", nameof(UseCustomModsDirectory), nameof(CustomModsDirectory), nameof(MaxCasFileSize), nameof(UseAltSymLink), nameof(ConfirmStopApply) },
+            new[] { "Mods & ModData", nameof(UseCustomModsDirectory), nameof(CustomModsDirectory), nameof(InputModFolders), nameof(MaxCasFileSize), nameof(UseAltSymLink), nameof(ConfirmStopApply) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
             new[] { "Theme", nameof(Layout), nameof(Theme), nameof(IconSet), nameof(FontSize), nameof(ColumnDividers), nameof(CenterPaneArt) },
             new[] { "Dragon Age Day", nameof(DragonAgeDayTheme), nameof(DragonAgeDaySplash) },
@@ -741,6 +741,13 @@ namespace Frosty.Core.Windows
         [Editor(typeof(FrostyCustomPathEditor))]
         [DependsOn("UseCustomModsDirectory")]
         public string CustomModsDirectory { get; set; } = "";
+
+        // [DAI fix] read by the Mod Manager's Not Installed category
+        [Category("Mods & ModData")]
+        [DisplayName("Input Mod Folders (experimental)")]
+        [Description("Folders where you keep mods you've downloaded, like your Downloads folder. Their .zip, .7z, .rar, .fbmod and .daimod files for this game that aren't installed yet show in a Not Installed category at the bottom of Available Mods. Double-click one, or right-click it and pick Install, to install it.\r\n\r\nThe folders (and the folders in them) are read in the background after Frosty opens, so it never waits for them. Only new or changed files are opened again. The category starts folded each time.\r\n\r\nThe folder button adds a folder, the X removes them all. Empty turns it off.")]
+        [Editor(typeof(FrostyFolderListEditor))]
+        public string InputModFolders { get; set; } = "";
 
         // [DAI fix] Simple brings back the icon grid the Load Profile window had before
         [Category("Interface")]
@@ -914,6 +921,7 @@ namespace Frosty.Core.Windows
             RememberChoice = Config.Get<bool>("UseDefaultProfile2", false);
             UseCustomModsDirectory = Config.Get<bool>("UseCustomModsDirectory", false);
             CustomModsDirectory = Config.Get<string>("CustomModsDirectory", "");
+            InputModFolders = Config.Get<string>("InputModFolders", "");
             ModTooltips = Config.Get<bool>("ModTooltips", true);
             ManualCategories = Config.Get<bool>("ManualModCategories", false);
             FollowSelection = Config.Get<bool>("AppliedSelectsAvailable", false);
@@ -954,6 +962,7 @@ namespace Frosty.Core.Windows
             
             Config.Add("UseCustomModsDirectory", UseCustomModsDirectory);
             Config.Add("CustomModsDirectory", CustomModsDirectory);
+            Config.Add("InputModFolders", InputModFolders ?? "");
 
             Config.Add("ProfileView", ProfileView.SelectedValue);
             Config.Add("ModTooltips", ModTooltips);
