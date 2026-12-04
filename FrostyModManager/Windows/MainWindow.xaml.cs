@@ -94,7 +94,7 @@ namespace FrostyModManager
         }
     }
 
-    // [DAI fix] hover tooltip with the start of a mod's description (Mod Description Tooltips option)
+    // [DAI fix] hover tooltip with the mod's file name and the start of its description (Mod Description Tooltips option)
     public class ModTooltipConverter : IValueConverter
     {
         private const int MaxLines = 6;
@@ -103,14 +103,34 @@ namespace FrostyModManager
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
         {
             IFrostyMod mod = (value is FrostyAppliedMod appliedMod) ? appliedMod.Mod : value as IFrostyMod;
-            string excerpt = GetExcerpt(mod?.ModDetails?.Description);
-            if (excerpt == null)
+            NotInstalledMod notInstalled = value as NotInstalledMod;
+            FrostyModDetails details = mod?.ModDetails ?? notInstalled?.ModDetails;
+            string filename = mod?.Filename ?? notInstalled?.Filename;
+            if (details == null || notInstalled?.IsPlaceholder == true)
                 return null;
 
             TextBlock text = new TextBlock { MaxWidth = 420, TextWrapping = TextWrapping.Wrap };
-            text.Inlines.Add(new System.Windows.Documents.Run(mod.ModDetails.Title) { FontWeight = FontWeights.SemiBold });
-            text.Inlines.Add(new System.Windows.Documents.LineBreak());
-            text.Inlines.Add(new System.Windows.Documents.Run(excerpt));
+            text.Inlines.Add(new System.Windows.Documents.Run(details.Title) { FontWeight = FontWeights.SemiBold });
+            if (!string.IsNullOrEmpty(filename))
+            {
+                text.Inlines.Add(new System.Windows.Documents.LineBreak());
+                System.Windows.Documents.Run file = new System.Windows.Documents.Run("File: " + filename);
+                file.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "SecondaryFontBrush");
+                text.Inlines.Add(file);
+            }
+            if (notInstalled != null)
+            {
+                text.Inlines.Add(new System.Windows.Documents.LineBreak());
+                text.Inlines.Add(new System.Windows.Documents.Run("Not installed. Double-click to install.") { FontStyle = FontStyles.Italic });
+            }
+
+            string excerpt = GetExcerpt(details.Description);
+            if (excerpt != null)
+            {
+                text.Inlines.Add(new System.Windows.Documents.LineBreak());
+                text.Inlines.Add(new System.Windows.Documents.LineBreak());
+                text.Inlines.Add(new System.Windows.Documents.Run(excerpt));
+            }
             return text;
         }
 
@@ -523,12 +543,17 @@ namespace FrostyModManager
             availableMods = availableMods.OrderBy(o => o.Filename).ToList();
             foreach (IFrostyMod mod in availableMods.Where(DaiOfficialPatch.Is))
                 ((FrostyMod)mod).AddWarning(DaiOfficialPatch.Warning);
-            availableModsList.ItemsSource = availableMods;
+            // [DAI fix] the Not Installed rows of Input Mod Folders are shown after the mods
+            availableModsList.ItemsSource = new AvailableModsSource(() => availableMods, () => notInstalledMods);
 
             // Re-run filter to update the status bar text.
             RefreshFilter();
 
+            LoadNewMods();
             GroupAvailableMods();
+
+            // [DAI fix] read once the window is up, so Frosty never waits for it
+            Dispatcher.BeginInvoke(new Action(() => { StartInputModScan(); ApplyKeepDrawerOpen(); }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
 
             List<FrostyPack> daiBlockedPacks = new List<FrostyPack>();
             List<IFrostyMod> daiBlockedMods = new List<IFrostyMod>();
@@ -1515,6 +1540,7 @@ namespace FrostyModManager
 
             selectedPack.Refresh();
             appliedModsList.Items.Refresh();
+            UpdateNotInstalled();
 
             FrostyMessageBox.Show("Mod(s) has been successfully uninstalled", "Frosty Mod Manager");
         }
@@ -1701,6 +1727,8 @@ namespace FrostyModManager
         {
             if ((ListView)e.OriginalSource != availableModsList)
                 availableModsList.SelectedIndex = -1;
+            else
+                NewModsSelectionChanged(e);
 
             IFrostyMod mod = ((ListView)e.OriginalSource).SelectedItem as IFrostyMod;
             if (mod == null)
@@ -2596,7 +2624,19 @@ namespace FrostyModManager
         private void availableModsList_ContextMenuOpening(object sender, ContextMenuEventArgs e)
         {
             IFrostyMod mod = availableModsList.SelectedItems.Count == 1 ? availableModsList.SelectedItem as IFrostyMod : null;
-            availableModsReconfigureMenuItem.Visibility = (mod != null && DaiCanReconfigure(mod)) ? Visibility.Visible : Visibility.Collapsed;
+            // [DAI fix] Input Mod Folders: Not Installed rows can be installed
+            List<NotInstalledMod> notInstalled = SelectedNotInstalled();
+            bool install = notInstalled.Count > 0;
+            bool showFile = HasModFile(mod) || (notInstalled.Count == 1 && availableModsList.SelectedItems.Count == 1);
+            bool reconfigure = mod != null && DaiCanReconfigure(mod);
+            int installed = availableModsList.SelectedItems.OfType<IFrostyMod>().Count();
+            availableModsRemoveMenuItem.Visibility = installed > 0 ? Visibility.Visible : Visibility.Collapsed;
+            availableModsRemoveMenuItem.Header = installed > 1 ? $"Remove {installed} Mods" : "Remove Mod";
+            availableModsInstallMenuItem.Visibility = install ? Visibility.Visible : Visibility.Collapsed;
+            availableModsInstallMenuItem.Header = notInstalled.Count > 1 ? $"Install {notInstalled.Count} Mods" : "Install";
+            availableModsShowInFolderMenuItem.Visibility = showFile ? Visibility.Visible : Visibility.Collapsed;
+            availableModsReconfigureMenuItem.Visibility = reconfigure ? Visibility.Visible : Visibility.Collapsed;
+            availableModsFileSeparator.Visibility = (install || showFile || reconfigure || installed > 0) ? Visibility.Visible : Visibility.Collapsed;
             // [DAI fix] Manual categories
             BuildCategoryMenu(e.OriginalSource as DependencyObject);
         }
@@ -2604,15 +2644,34 @@ namespace FrostyModManager
         private void appliedModsList_ContextMenuOpening(object sender, ContextMenuEventArgs e)
         {
             IFrostyMod mod = appliedModsList.SelectedItems.Count == 1 ? (appliedModsList.SelectedItem as FrostyAppliedMod)?.Mod : null;
+            bool showFile = HasModFile(mod);
             bool reconfigure = mod != null && DaiCanReconfigure(mod);
             // [DAI fix] Expand All and Collapse All show when the pack has categories
             bool categories = selectedPack != null && selectedPack.AppliedMods.Any(applied => applied.IsSeparator);
+            appliedModsShowInFolderMenuItem.Visibility = showFile ? Visibility.Visible : Visibility.Collapsed;
             appliedModsReconfigureMenuItem.Visibility = reconfigure ? Visibility.Visible : Visibility.Collapsed;
-            appliedModsFoldSeparator.Visibility = (reconfigure && categories) ? Visibility.Visible : Visibility.Collapsed;
-            foreach (MenuItem item in appliedModsList.ContextMenu.Items.OfType<MenuItem>().Where(item => item != appliedModsReconfigureMenuItem))
+            appliedModsFoldSeparator.Visibility = ((showFile || reconfigure) && categories) ? Visibility.Visible : Visibility.Collapsed;
+            foreach (MenuItem item in appliedModsList.ContextMenu.Items.OfType<MenuItem>().Where(item => item != appliedModsReconfigureMenuItem && item != appliedModsShowInFolderMenuItem))
                 item.Visibility = categories ? Visibility.Visible : Visibility.Collapsed;
-            if (!reconfigure && !categories)
+            if (!showFile && !reconfigure && !categories)
                 e.Handled = true;
+        }
+
+        // [DAI fix] the Remove Mod(s) button from the right-click menu, which asks first
+        private void availableModsRemoveMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            List<IFrostyMod> mods = availableModsList.SelectedItems.OfType<IFrostyMod>().ToList();
+            if (mods.Count == 0)
+                return;
+
+            string question = mods.Count == 1
+                ? $"Remove {mods[0].ModDetails.Title}?"
+                : $"Remove these {mods.Count} mods?";
+            question += mods.Count == 1
+                ? "\r\n\r\nIts file is deleted from Frosty's Mods folder and it's taken out of the current pack."
+                : "\r\n\r\nTheir files are deleted from Frosty's Mods folder and they're taken out of the current pack.";
+            if (FrostyMessageBox.Show(question, "Remove Mod(s)", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
+                uninstallModButton_Click(sender, e);
         }
 
         private void availableModsReconfigureMenuItem_Click(object sender, RoutedEventArgs e)
@@ -3094,6 +3153,7 @@ namespace FrostyModManager
         {
             IFrostyMod lastInstalledMod = null;
             List<ImportErrorInfo> errors = new List<ImportErrorInfo>();
+            HashSet<IFrostyMod> installedBefore = new HashSet<IFrostyMod>(availableMods);
 
             PackManifest packManifest = null;
 
@@ -3415,12 +3475,13 @@ namespace FrostyModManager
             });
 
             GroupAvailableMods();
+            MarkNewMods(installedBefore);
 
             if (lastInstalledMod != null)
             {
                 // set description to last installed mod
                 tabControl.SelectedIndex = 1;
-                availableModsList.SelectedItem = lastInstalledMod;
+                SelectForCode(lastInstalledMod);
             }
 
             if (errors.Count > 0)
@@ -3456,9 +3517,11 @@ namespace FrostyModManager
 
             // Re-run filter since we might be filtering on applied mods.
             RefreshFilter();
+            UpdateNotInstalled();
         }
 
-        private bool IsCompressed(FileInfo fi) => fi.Extension == ".rar" || fi.Extension == ".zip" || fi.Extension == ".7z" || fi.Extension == ".fbpack";
+        // [DAI fix] upper case extensions too
+        private bool IsCompressed(FileInfo fi) => new[] { ".rar", ".zip", ".7z", ".fbpack" }.Contains(fi.Extension.ToLowerInvariant());
 
         private void launchOptionsMenuItem_Click(object sender, RoutedEventArgs e)
         {
@@ -3560,6 +3623,7 @@ namespace FrostyModManager
             DeselectHiddenAppliedMods();
             updateAppliedModButtons();
             updateAppliedModDescription();
+            FollowAppliedSelection();
         }
 
         // [DAI fix] description of the selected applied mod, under the Applied Mods list
@@ -3592,6 +3656,7 @@ namespace FrostyModManager
             appliedModDescTitle.Text = mod.ModDetails.Title;
             appliedModDescAuthor.Text = string.IsNullOrWhiteSpace(mod.ModDetails.Author) ? "" : $"by {mod.ModDetails.Author}";
             appliedModDescVersion.Text = mod.ModDetails.Version;
+            appliedModDescFile.Text = mod.Filename ?? "";
 
             string desc = appliedModDescConverter.Convert(mod, typeof(string), null, CultureInfo.CurrentCulture) as string;
             appliedModDescText.Text = string.IsNullOrWhiteSpace(desc) ? "This mod has no description." : desc;
@@ -3637,6 +3702,13 @@ namespace FrostyModManager
         {
             if (availableModsList.SelectedIndex == -1)
                 return;
+
+            // [DAI fix] Input Mod Folders: double-click installs
+            if (availableModsList.SelectedItem is NotInstalledMod)
+            {
+                InstallNotInstalled(SelectedNotInstalled());
+                return;
+            }
 
             IFrostyMod selectedMod = availableModsList.SelectedItem as IFrostyMod;
             if (DaiRefuseOfficialPatch(new[] { selectedMod }))
@@ -3992,26 +4064,30 @@ namespace FrostyModManager
                 return true;
             };
 
-            availableModsList.Items.Filter = new Predicate<object>((object a) => appliedOrNotFilter((IFrostyMod)a) && nameFilter((IFrostyMod)a) && V2CategoryMatch((IFrostyMod)a));
+            // [DAI fix] Not Installed rows have their own filter and aren't counted
+            availableModsList.Items.Filter = new Predicate<object>((object a) => a is NotInstalledMod notInstalled ? NotInstalledFilter(notInstalled) : appliedOrNotFilter((IFrostyMod)a) && nameFilter((IFrostyMod)a) && V2CategoryMatch((IFrostyMod)a));
             UpdateV2Counts();
+            int shownMods = availableModsList.Items.Count - availableModsList.Items.OfType<NotInstalledMod>().Count();
 
             // J-Lyt | Changed text based on applied filter.
             if (availableModsFilterTextBox.Text != "")
             {
-                availableModsStatusBar.Text = string.Format("{0} Filtered Mod(s)", availableModsList.Items.Count);
+                availableModsStatusBar.Text = string.Format("{0} Filtered Mod(s)", shownMods);
             }
             else if (appliedModsFilterButton.IsChecked.GetValueOrDefault())
             {
-                availableModsStatusBar.Text = string.Format("{0} Applied Mod(s)", availableModsList.Items.Count);
+                availableModsStatusBar.Text = string.Format("{0} Applied Mod(s)", shownMods);
             }
             else if (notAppliedModsFilterButton.IsChecked.GetValueOrDefault())
             {
-                availableModsStatusBar.Text = string.Format("{0} Mod(s) Not Applied", availableModsList.Items.Count);
+                availableModsStatusBar.Text = string.Format("{0} Mod(s) Not Applied", shownMods);
             }
             else
             {
-                availableModsStatusBar.Text = string.Format("{0} Available Mod(s)", availableModsList.Items.Count);
+                availableModsStatusBar.Text = string.Format("{0} Available Mod(s)", shownMods);
             }
+            if (V2FlatList && v2Category == InputMods.Category)
+                availableModsStatusBar.Text = string.Format("{0} Not Installed Mod(s)", notInstalledMods.Count(mod => !mod.IsPlaceholder));
         }
 
         private void appliedModsFilterButton_Click(object sender, RoutedEventArgs e)
@@ -4077,10 +4153,13 @@ namespace FrostyModManager
 
         private void optionsMenuItem_Click(object sender, RoutedEventArgs e)
         {
+            string inputFolders = Config.Get<string>(InputMods.FoldersKey, "");
             OptionsWindow win = new OptionsWindow();
             win.ShowDialog();
             ApplyLayoutAndPanes();
             GroupAvailableMods();
+            InputFoldersChanged(inputFolders);
+            ApplyHighlightNewMods();
         }
 
         private void ZipPack(string filename)

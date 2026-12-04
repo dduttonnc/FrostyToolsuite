@@ -305,6 +305,9 @@
     <Compile Include="Windows\FrostyTaskWindow.xaml.cs">
       <DependentUpon>FrostyTaskWindow.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Windows\FolderListWindow.xaml.cs">
+      <DependentUpon>FolderListWindow.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Windows\PatchSummaryWindow.xaml.cs">
       <DependentUpon>PatchSummaryWindow.xaml</DependentUpon>
     </Compile>
@@ -379,6 +382,10 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Windows\FrostyTaskWindow.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Windows\FolderListWindow.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>

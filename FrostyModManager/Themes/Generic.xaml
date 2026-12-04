@@ -25,7 +25,7 @@
                         <ctrl:FrostyDockablePanel Grid.Row="0" TitleBarVisible="False" Margin="0,0,0,3">
                             <Grid>
                                 <Grid.RowDefinitions>
-                                    <RowDefinition Height="50"/>
+                                    <RowDefinition Height="Auto" MinHeight="50"/>
                                     <RowDefinition/>
                                     <RowDefinition Height="100"/>
                                 </Grid.RowDefinitions>
@@ -47,6 +47,14 @@
                                                     </TextBlock.Text>
                                                 </TextBlock>
                                                 <TextBlock Text="{Binding Path=Mod.ModDetails.Version, RelativeSource={RelativeSource TemplatedParent}}" HorizontalAlignment="Right" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                                            </DockPanel>
+                                            <!-- [DAI fix] the mod's file name -->
+                                            <DockPanel x:Name="PART_FilePanel" LastChildFill="True">
+                                                <TextBlock x:Name="PART_ShowInFolder" DockPanel.Dock="Right" Margin="12,0,0,0" ToolTip="Open the mods folder with this mod's file selected">
+                                                    <Hyperlink Foreground="{DynamicResource AccentBrush}" TextDecorations="{x:Null}" FocusVisualStyle="{x:Null}">Show in Folder</Hyperlink>
+                                                </TextBlock>
+                                                <TextBlock Text="{Binding Path=Mod.Filename, RelativeSource={RelativeSource TemplatedParent}, StringFormat='File: {0}'}" Foreground="{DynamicResource SecondaryFontBrush}" TextTrimming="CharacterEllipsis"
+                                                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
                                             </DockPanel>
                                         </StackPanel>
                                     </DockPanel>
