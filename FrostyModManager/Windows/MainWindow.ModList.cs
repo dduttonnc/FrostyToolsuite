@@ -319,6 +319,7 @@ namespace FrostyModManager
                     AddMoveItems(move, null, modCategories.AllNames());
                     move.Items.Add(new Separator());
                     move.Items.Add(CategoryMenuItem("New Category...", () => NewCategory(true)));
+                    DisableForNotInstalled(move, notInstalled);
                     menu.Items.Add(move);
                 }
                 else if (header != null && !notInstalled)
@@ -326,7 +327,9 @@ namespace FrostyModManager
                     AddCategoryItems(menu.Items, header);
                 }
 
-                menu.Items.Add(CategoryMenuItem("New Category...", () => NewCategory(false)));
+                MenuItem newCategory = CategoryMenuItem("New Category...", () => NewCategory(false));
+                DisableForNotInstalled(newCategory, notInstalled);
+                menu.Items.Add(newCategory);
                 menu.Items.Add(new Separator { Tag = CategoryMenuTag });
             }
 
@@ -334,6 +337,16 @@ namespace FrostyModManager
             menu.Items.Add(CategoryMenuItem("Collapse All Categories", () => SetAllModGroupsExpanded(false)));
             menu.Items.Add(new Separator { Tag = CategoryMenuTag });
             menu.Items.Add(ManualCategoriesMenuItem());
+        }
+
+        // [DAI fix] a Not Installed mod can't go in a category until it's installed
+        private static void DisableForNotInstalled(MenuItem item, bool notInstalled)
+        {
+            if (!notInstalled)
+                return;
+            item.IsEnabled = false;
+            item.ToolTip = "Install the mod first. Not Installed mods can't be put in a category.";
+            ToolTipService.SetShowOnDisabled(item, true);
         }
 
         // also used by the UIv2 category list

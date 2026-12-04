@@ -4061,6 +4061,8 @@ namespace FrostyModManager
             {
                 availableModsStatusBar.Text = string.Format("{0} Available Mod(s)", shownMods);
             }
+            if (V2FlatList && v2Category == InputMods.Category)
+                availableModsStatusBar.Text = string.Format("{0} Not Installed Mod(s)", notInstalledMods.Count(mod => !mod.IsPlaceholder));
         }
 
         private void appliedModsFilterButton_Click(object sender, RoutedEventArgs e)
