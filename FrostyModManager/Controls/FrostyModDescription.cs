@@ -88,6 +88,12 @@ namespace FrostyModManager.Controls
             modFilesListBox = GetTemplateChild(PART_ModFilesListBox) as ListBox;
             loadingText = GetTemplateChild(PART_LoadingText) as TextBlock;
 
+            // [DAI fix] file name line with Show in Folder
+            if (GetTemplateChild("PART_FilePanel") is FrameworkElement filePanel)
+                filePanel.Visibility = MainWindow.HasModFile(Mod) ? Visibility.Visible : Visibility.Collapsed;
+            if (GetTemplateChild("PART_ShowInFolder") is TextBlock showInFolder)
+                showInFolder.AddHandler(System.Windows.Documents.Hyperlink.ClickEvent, new RoutedEventHandler((s, e) => MainWindow.ShowModInFolder(Mod)));
+
             Loaded += FrostyModDescription_Loaded;
         }
 

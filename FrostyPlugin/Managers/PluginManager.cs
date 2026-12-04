@@ -246,6 +246,9 @@ namespace Frosty.Core
         /// <returns>A collection of loaded plugins.</returns>
         public IEnumerable<Plugin> LoadedPlugins => m_loadedPlugins;
 
+        // [DAI fix] every plugin found, also the ones not used by this game (UIv2 Plugins page)
+        public IEnumerable<Plugin> Plugins => m_plugins;
+
         /// <summary>
         /// Retreives an enum defining which manager is being loaded right now.
         /// </summary>

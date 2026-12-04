@@ -25,7 +25,7 @@
                         <ctrl:FrostyDockablePanel Grid.Row="0" TitleBarVisible="False" Margin="0,0,0,3">
                             <Grid>
                                 <Grid.RowDefinitions>
-                                    <RowDefinition Height="50"/>
+                                    <RowDefinition Height="Auto" MinHeight="50"/>
                                     <RowDefinition/>
                                     <RowDefinition Height="100"/>
                                 </Grid.RowDefinitions>
@@ -47,6 +47,14 @@
                                                     </TextBlock.Text>
                                                 </TextBlock>
                                                 <TextBlock Text="{Binding Path=Mod.ModDetails.Version, RelativeSource={RelativeSource TemplatedParent}}" HorizontalAlignment="Right" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                                            </DockPanel>
+                                            <!-- [DAI fix] the mod's file name -->
+                                            <DockPanel x:Name="PART_FilePanel" LastChildFill="True">
+                                                <TextBlock x:Name="PART_ShowInFolder" DockPanel.Dock="Right" Margin="12,0,0,0" ToolTip="Open the mods folder with this mod's file selected">
+                                                    <Hyperlink Foreground="{DynamicResource AccentBrush}" TextDecorations="{x:Null}" FocusVisualStyle="{x:Null}">Show in Folder</Hyperlink>
+                                                </TextBlock>
+                                                <TextBlock Text="{Binding Path=Mod.Filename, RelativeSource={RelativeSource TemplatedParent}, StringFormat='File: {0}'}" Foreground="{DynamicResource SecondaryFontBrush}" TextTrimming="CharacterEllipsis"
+                                                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
                                             </DockPanel>
                                         </StackPanel>
                                     </DockPanel>
@@ -132,6 +140,11 @@
     <PathGeometry x:Key="LucideArchiveRestore" Figures="M3 3h18a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z M4 8v11a2 2 0 0 0 2 2h2 M20 8v11a2 2 0 0 1-2 2h-2 M9 15l3-3 3 3 M12 12v9"/>
     <PathGeometry x:Key="LucideKey" Figures="M15.5 7.5l2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4 M21 2l-9.6 9.6 M2 15.5a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0-11 0Z"/>
     <PathGeometry x:Key="LucideChevronDown" Figures="M6 9l6 6 6-6"/>
+    <PathGeometry x:Key="LucideSearch" Figures="M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0Z M21 21l-4.3-4.3"/>
+    <PathGeometry x:Key="LucidePalette" Figures="M12 22a10 10 0 1 1 0-20c5.5 0 10 4 10 9a5 5 0 0 1-5 5h-1.9a1.7 1.7 0 0 0-1.3 2.8c.3.3.4.7.4 1.1A1.6 1.6 0 0 1 12 22Z M13 6.5h0.01 M17 10.5h0.01 M8 7.5h0.01 M6.5 12.5h0.01"/>
+    <PathGeometry x:Key="LucidePuzzle" Figures="M15.4 8.5c-.3-.4-.1-.9.3-1.2a2.5 2.5 0 1 0-3.5-3.5c-.3.4-.8.6-1.2.3L9.6 2.7a2 2 0 0 0-2.8 0L5.2 4.3c-.4.4-.2 1.1.3 1.3a2.5 2.5 0 1 1-3.1 3.1c-.2-.5-.9-.7-1.3-.3l-.4.4a2 2 0 0 0 0 2.8l1.4 1.4c.3.3.5.8.3 1.2a2.5 2.5 0 1 0 3.5 3.5c.3-.4.8-.6 1.2-.3l1.4 1.4a2 2 0 0 0 2.8 0l1.4-1.4c.3-.3.1-.8-.3-1.1a2.5 2.5 0 1 1 3.5-3.5c.3.4.8.6 1.1.3l1.4-1.4a2 2 0 0 0 0-2.8Z"/>
+    <PathGeometry x:Key="LucideScroll" Figures="M15 12h-5 M15 8h-5 M19 17V5a2 2 0 0 0-2-2H4 M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/>
+    <PathGeometry x:Key="LucideLayers" Figures="M12.8 2.2a2 2 0 0 0-1.7 0L2.6 6.1a1 1 0 0 0 0 1.8l8.6 3.9a2 2 0 0 0 1.7 0l8.6-3.9a1 1 0 0 0 0-1.8Z M2 12a1 1 0 0 0 .6.9l8.6 3.9a2 2 0 0 0 1.7 0l8.5-3.9A1 1 0 0 0 22 12 M2 17a1 1 0 0 0 .6.9l8.6 3.9a2 2 0 0 0 1.7 0l8.5-3.9A1 1 0 0 0 22 17"/>
     <PathGeometry x:Key="LucideMonitor" Figures="M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z M8 21h8 M12 17v4"/>
 
     <!-- [DAI fix] replaced by line icons when the Icons option is Lucide -->
