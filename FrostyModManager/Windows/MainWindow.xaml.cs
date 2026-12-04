@@ -2629,11 +2629,14 @@ namespace FrostyModManager
             bool install = notInstalled.Count > 0;
             bool showFile = HasModFile(mod) || (notInstalled.Count == 1 && availableModsList.SelectedItems.Count == 1);
             bool reconfigure = mod != null && DaiCanReconfigure(mod);
+            int installed = availableModsList.SelectedItems.OfType<IFrostyMod>().Count();
+            availableModsRemoveMenuItem.Visibility = installed > 0 ? Visibility.Visible : Visibility.Collapsed;
+            availableModsRemoveMenuItem.Header = installed > 1 ? $"Remove {installed} Mods" : "Remove Mod";
             availableModsInstallMenuItem.Visibility = install ? Visibility.Visible : Visibility.Collapsed;
             availableModsInstallMenuItem.Header = notInstalled.Count > 1 ? $"Install {notInstalled.Count} Mods" : "Install";
             availableModsShowInFolderMenuItem.Visibility = showFile ? Visibility.Visible : Visibility.Collapsed;
             availableModsReconfigureMenuItem.Visibility = reconfigure ? Visibility.Visible : Visibility.Collapsed;
-            availableModsFileSeparator.Visibility = (install || showFile || reconfigure) ? Visibility.Visible : Visibility.Collapsed;
+            availableModsFileSeparator.Visibility = (install || showFile || reconfigure || installed > 0) ? Visibility.Visible : Visibility.Collapsed;
             // [DAI fix] Manual categories
             BuildCategoryMenu(e.OriginalSource as DependencyObject);
         }
@@ -2652,6 +2655,23 @@ namespace FrostyModManager
                 item.Visibility = categories ? Visibility.Visible : Visibility.Collapsed;
             if (!showFile && !reconfigure && !categories)
                 e.Handled = true;
+        }
+
+        // [DAI fix] the Remove Mod(s) button from the right-click menu, which asks first
+        private void availableModsRemoveMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            List<IFrostyMod> mods = availableModsList.SelectedItems.OfType<IFrostyMod>().ToList();
+            if (mods.Count == 0)
+                return;
+
+            string question = mods.Count == 1
+                ? $"Remove {mods[0].ModDetails.Title}?"
+                : $"Remove these {mods.Count} mods?";
+            question += mods.Count == 1
+                ? "\r\n\r\nIts file is deleted from Frosty's Mods folder and it's taken out of the current pack."
+                : "\r\n\r\nTheir files are deleted from Frosty's Mods folder and they're taken out of the current pack.";
+            if (FrostyMessageBox.Show(question, "Remove Mod(s)", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
+                uninstallModButton_Click(sender, e);
         }
 
         private void availableModsReconfigureMenuItem_Click(object sender, RoutedEventArgs e)

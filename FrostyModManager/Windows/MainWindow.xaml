@@ -925,6 +925,9 @@
                                                 <MenuItem x:Name="availableModsReconfigureMenuItem" Header="Reconfigure..."
                                                           ToolTip="Change this mod's settings. It keeps its place in the load order."
                                                           Click="availableModsReconfigureMenuItem_Click" />
+                                                <MenuItem x:Name="availableModsRemoveMenuItem" Header="Remove Mod"
+                                                          ToolTip="Delete the mod from Frosty's Mods folder and take it out of the current pack, the same as Remove Mod(s)"
+                                                          Click="availableModsRemoveMenuItem_Click" />
                                                 <Separator x:Name="availableModsFileSeparator"/>
                                             </ContextMenu>
                                         </ListView.ContextMenu>
