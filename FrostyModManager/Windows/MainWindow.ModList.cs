@@ -756,13 +756,16 @@ namespace FrostyModManager
             string path = group.Name as string;
             if (path == InputMods.Category)
                 return $"{path} ({group.Items.OfType<NotInstalledMod>().Count(mod => !mod.IsPlaceholder)})";
+
+            // [DAI fix] Highlight New Mods
+            string star = NewModGroupConverter.HasNew(group, values.Length > 2 ? values[2] as ItemCollection : null) ? "*" : "";
             if (!ModCategoryGrouping.Nested || path == null)
-                return $"{group.Name} ({group.ItemCount})";
+                return $"{group.Name} ({group.ItemCount}{star})";
 
             int count = group.ItemCount;
             if (values.Length > 2 && values[2] is ItemCollection items && items.Groups != null)
                 count = items.Groups.OfType<CollectionViewGroup>().Where(other => ModCategoryGrouping.IsSameOrInside(other.Name as string, path)).Sum(other => other.ItemCount);
-            return $"{ModCategoryGrouping.LastPart(path)} ({count})";
+            return $"{ModCategoryGrouping.LastPart(path)} ({count}{star})";
         }
 
         public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) => null;

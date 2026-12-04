@@ -586,7 +586,11 @@ namespace FrostyModManager
             // [DAI fix] subcategories fold under their parent, remembered with the grouped list's folded categories
             bool tree = ModCategoryGrouping.Nested && paths.Any(path => ModCategoryGrouping.Depth(path) > 1);
 
-            List<V2Category> list = new List<V2Category> { new V2Category(null, "All Mods", availableMods.Count, 0) };
+            // [DAI fix] Highlight New Mods
+            List<string> newCategories = availableMods.Where(NewMods.Current.IsNew).Select(mod => modCategories.CategoryOf(mod)).ToList();
+            bool HasNew(string path) => newCategories.Any(category => ModCategoryGrouping.Nested ? ModCategoryGrouping.IsSameOrInside(category, path) : string.Equals(category, path, StringComparison.OrdinalIgnoreCase));
+
+            List<V2Category> list = new List<V2Category> { new V2Category(null, "All Mods", availableMods.Count, 0) { IsNew = newCategories.Count > 0 } };
             foreach (string path in paths)
             {
                 if (tree && paths.Any(parent => V2Folded(parent) && IsInside(path, parent)))
@@ -597,13 +601,13 @@ namespace FrostyModManager
                     : availableMods.Count(mod => string.Equals(modCategories.CategoryOf(mod), path, StringComparison.OrdinalIgnoreCase));
                 int depth = ModCategoryGrouping.Nested ? ModCategoryGrouping.Depth(path) - 1 : 0;
                 bool hasChildren = tree && paths.Any(child => IsInside(child, path));
-                list.Add(new V2Category(path, ModCategoryGrouping.Nested ? ModCategoryGrouping.LastPart(path) : path, count, depth, tree, hasChildren, hasChildren && V2Folded(path)));
+                list.Add(new V2Category(path, ModCategoryGrouping.Nested ? ModCategoryGrouping.LastPart(path) : path, count, depth, tree, hasChildren, hasChildren && V2Folded(path)) { IsNew = HasNew(path) });
             }
             // [DAI fix] Input Mod Folders; not while the drawer shows them
             if (notInstalledMods.Count > 0 && !drawerOpen)
                 list.Add(new V2Category(InputMods.Category, InputMods.Category, notInstalledMods.Count(mod => !mod.IsPlaceholder), 0, tree, false, false));
 
-            string signature = string.Join("|", list.Select(c => c.Path + ":" + c.Count + ":" + c.IsFolded));
+            string signature = string.Join("|", list.Select(c => c.Path + ":" + c.Count + ":" + c.IsFolded + ":" + c.IsNew));
             if (signature == v2CategorySignature)
                 return;
             v2CategorySignature = signature;
@@ -897,6 +901,9 @@ namespace FrostyModManager
         public Visibility ChevronVisibility { get; }
         public double ChevronAngle => IsFolded ? -90 : 0;
         public string ChevronToolTip => IsFolded ? "Show subcategories" : "Hide subcategories";
+        public bool IsNew { get; set; }
+        public string CountText => IsNew ? Count + "*" : Count.ToString();
+        public FontWeight NameWeight => IsNew ? FontWeights.Bold : FontWeights.Normal;
 
         public V2Category(string path, string name, int count, int depth, bool tree = false, bool hasChildren = false, bool folded = false)
         {

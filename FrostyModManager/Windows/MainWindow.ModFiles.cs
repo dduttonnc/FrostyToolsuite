@@ -80,7 +80,7 @@ namespace FrostyModManager
             if (!V2FlatList)
                 UnfoldModGroup(modCategories.CategoryOf(mod));
 
-            availableModsList.SelectedItem = mod;
+            SelectForCode(mod);
             Dispatcher.BeginInvoke(new Action(() => availableModsList.ScrollIntoView(mod)), DispatcherPriority.Loaded);
         }
 

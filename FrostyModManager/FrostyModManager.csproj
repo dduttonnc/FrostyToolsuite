@@ -282,6 +282,9 @@
     <Compile Include="Windows\MainWindow.AppliedCategories.cs">
       <DependentUpon>MainWindow.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Windows\MainWindow.NewMods.cs">
+      <DependentUpon>MainWindow.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Windows\MainWindow.ModFiles.cs">
       <DependentUpon>MainWindow.xaml</DependentUpon>
     </Compile>

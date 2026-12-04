@@ -19,6 +19,7 @@
         <local:AvailableModsDropHandler x:Key="AvailableModsDropHandler"/>
         <local:ModGroupHeaderConverter x:Key="ModGroupHeaderConverter"/>
         <local:ModGroupCountConverter x:Key="ModGroupCountConverter"/>
+        <local:NewModGroupConverter x:Key="NewModGroupConverter"/>
         <!-- [DAI fix] description tooltips; ModTooltipsEnabled is set from the Mod Description Tooltips option -->
         <local:ModTooltipConverter x:Key="ModTooltipConverter"/>
         <Style x:Key="ModTooltipListViewItemStyle" TargetType="{x:Type ListViewItem}" BasedOn="{StaticResource {x:Type ListViewItem}}">
@@ -49,12 +50,22 @@
                                     <Binding Path="ItemCount"/>
                                     <Binding Path="Items" RelativeSource="{RelativeSource AncestorType=ListView}"/>
                                     <Binding Path="Items.Count" RelativeSource="{RelativeSource AncestorType=ListView}"/>
+                                    <Binding Path="Version" Source="{x:Static local:NewMods.Current}"/>
                                 </MultiBinding>
                             </Expander.Header>
                             <Expander.Template>
                                 <ControlTemplate TargetType="{x:Type Expander}">
                                     <DockPanel>
                                         <ToggleButton x:Name="HeaderSite" HorizontalAlignment="Left" ContentTemplate="{TemplateBinding HeaderTemplate}" Content="{TemplateBinding Header}" DockPanel.Dock="Top" Foreground="{TemplateBinding Foreground}" FontWeight="SemiBold" FontStyle="{TemplateBinding FontStyle}" FontStretch="{TemplateBinding FontStretch}" FontSize="{TemplateBinding FontSize}" FontFamily="{TemplateBinding FontFamily}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" Margin="{Binding Name, Converter={StaticResource ModGroupHeaderConverter}, ConverterParameter=margin}" MinWidth="0" MinHeight="0" Padding="{TemplateBinding Padding}" VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}">
+                                            <!-- [DAI fix] Highlight New Mods -->
+                                            <ToggleButton.Tag>
+                                                <MultiBinding Converter="{StaticResource NewModGroupConverter}">
+                                                    <Binding/>
+                                                    <Binding Path="Items" RelativeSource="{RelativeSource AncestorType=ListView}"/>
+                                                    <Binding Path="Version" Source="{x:Static local:NewMods.Current}"/>
+                                                    <Binding Path="ItemCount"/>
+                                                </MultiBinding>
+                                            </ToggleButton.Tag>
                                             <ToggleButton.Template>
                                                 <ControlTemplate TargetType="{x:Type ToggleButton}">
                                                     <StackPanel Orientation="Horizontal" Background="Transparent">
@@ -62,12 +73,16 @@
                                                             <TextBlock x:Name="ExpandPath" Text="&#xE76C;" FontFamily="{DynamicResource IconFontFamily}" FontSize="9" FontWeight="Normal" Foreground="{DynamicResource ButtonImage}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                         </Border>
 
-                                                        <ContentPresenter Margin="4 0 0 0" VerticalAlignment="Center" TextElement.Foreground="{DynamicResource SecondaryFontBrush}"/>
+                                                        <ContentPresenter x:Name="HeaderText" Margin="4 0 0 0" VerticalAlignment="Center" TextElement.Foreground="{DynamicResource SecondaryFontBrush}"/>
                                                     </StackPanel>
 
                                                     <ControlTemplate.Triggers>
                                                         <Trigger Property="IsChecked" Value="True">
                                                             <Setter Property="Text" TargetName="ExpandPath" Value="&#xE70D;"/>
+                                                        </Trigger>
+                                                        <Trigger Property="Tag" Value="new">
+                                                            <Setter Property="TextElement.FontWeight" TargetName="HeaderText" Value="Bold"/>
+                                                            <Setter Property="TextElement.Foreground" TargetName="HeaderText" Value="{DynamicResource FontColor}"/>
                                                         </Trigger>
                                                     </ControlTemplate.Triggers>
                                                 </ControlTemplate>
@@ -363,8 +378,8 @@
                 <Viewbox Grid.Column="1" Width="15" Height="15" Margin="0,0,8,0" Visibility="{Binding Path=IconVisibility}">
                     <Path Style="{StaticResource LineIconStyle}" Data="{StaticResource LucideFolder}"/>
                 </Viewbox>
-                <TextBlock Grid.Column="2" Text="{Binding Path=Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="3" Text="{Binding Path=Count}" Foreground="{DynamicResource SecondaryFontBrush}" FontSize="11.5" Margin="6,0,2,0" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="2" Text="{Binding Path=Name}" FontWeight="{Binding Path=NameWeight}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="3" Text="{Binding Path=CountText}" FontWeight="{Binding Path=NameWeight}" Foreground="{DynamicResource SecondaryFontBrush}" FontSize="11.5" Margin="6,0,2,0" VerticalAlignment="Center"/>
             </Grid>
         </DataTemplate>
 
@@ -884,7 +899,7 @@
                                                                      LostFocus="availableModsFilter_LostFocus"/>
                                     </DockPanel>
 
-                                    <ListView x:Name="availableModsList" Grid.Row="2" Grid.Column="1" ItemContainerStyle="{StaticResource ModTooltipListViewItemStyle}" MouseDoubleClick="availableModsList_MouseDoubleClick" SelectionChanged="availableModsList_SelectionChanged" ContextMenuOpening="availableModsList_ContextMenuOpening" FocusManager.IsFocusScope="True" dd:DragDrop.UseDefaultDragAdorner="True" dd:DragDrop.DropHandler="{StaticResource AvailableModsDropHandler}">
+                                    <ListView x:Name="availableModsList" Grid.Row="2" Grid.Column="1" ItemContainerStyle="{StaticResource ModTooltipListViewItemStyle}" MouseDoubleClick="availableModsList_MouseDoubleClick" PreviewMouseLeftButtonDown="availableModsList_PreviewMouseLeftButtonDown" SelectionChanged="availableModsList_SelectionChanged" ContextMenuOpening="availableModsList_ContextMenuOpening" FocusManager.IsFocusScope="True" dd:DragDrop.UseDefaultDragAdorner="True" dd:DragDrop.DropHandler="{StaticResource AvailableModsDropHandler}">
                                         <!-- [DAI fix] Reconfigure... -->
                                         <ListView.ContextMenu>
                                             <ContextMenu>

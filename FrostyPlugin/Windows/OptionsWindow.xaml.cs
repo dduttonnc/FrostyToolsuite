@@ -667,7 +667,7 @@ namespace Frosty.Core.Windows
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
             new[] { "Theme", nameof(Layout), nameof(Theme), nameof(IconSet), nameof(FontSize), nameof(ColumnDividers), nameof(CenterPaneArt) },
             new[] { "Dragon Age Day", nameof(DragonAgeDayTheme), nameof(DragonAgeDaySplash) },
-            new[] { "Main Window", nameof(FloatingPanes), nameof(MovePanesTogether), nameof(ToolbarTools), nameof(ShortcutButton), nameof(ModTooltips), nameof(FollowSelection), nameof(ManualCategories), nameof(LogWrap), nameof(SmoothResize) },
+            new[] { "Main Window", nameof(FloatingPanes), nameof(MovePanesTogether), nameof(ToolbarTools), nameof(ShortcutButton), nameof(ModTooltips), nameof(FollowSelection), nameof(HighlightNewMods), nameof(ManualCategories), nameof(LogWrap), nameof(SmoothResize) },
             new[] { "Startup and Loading", nameof(RememberChoice), nameof(SingleInstance), nameof(ProfileView), nameof(ProgressView) },
             new[] { "Performance", nameof(WorkerPriority), nameof(WorkerThreads) },
             new[] { "Updates", nameof(UpdateCheck) },
@@ -780,6 +780,13 @@ namespace Frosty.Core.Windows
         [Description("Clicking a mod in Applied Mods also selects it in Available Mods, opening its category and scrolling to it. Mods hidden by the Filter box are skipped. Off by default.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool FollowSelection { get; set; } = false;
+
+        // [DAI fix] read by the Mod Manager's category headers
+        [Category("Interface")]
+        [DisplayName("Highlight New Mods")]
+        [Description("A category holding a mod you just installed shows in bold with a * after its count, like Armor (7*), until you click that mod. Categories it sits in are highlighted too, so you can follow it down. On by default.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool HighlightNewMods { get; set; } = true;
 
         public static void ApplyModTooltips()
         {
@@ -932,6 +939,7 @@ namespace Frosty.Core.Windows
             ModTooltips = Config.Get<bool>("ModTooltips", true);
             ManualCategories = Config.Get<bool>("ManualModCategories", false);
             FollowSelection = Config.Get<bool>("AppliedSelectsAvailable", false);
+            HighlightNewMods = Config.Get<bool>("HighlightNewMods", true);
             ToolbarTools = Config.Get<bool>("ToolbarTools", true);
             ShortcutButton = Config.Get<bool>("ShortcutButton", true);
             CenterPaneArt = Config.Get<bool>("CenterPaneArt", false);
@@ -976,6 +984,7 @@ namespace Frosty.Core.Windows
             Config.Add("ModTooltips", ModTooltips);
             Config.Add("ManualModCategories", ManualCategories);
             Config.Add("AppliedSelectsAvailable", FollowSelection);
+            Config.Add("HighlightNewMods", HighlightNewMods);
             Config.Add("ToolbarTools", ToolbarTools);
             Config.Add("ShortcutButton", ShortcutButton);
             Config.Add("CenterPaneArt", CenterPaneArt);

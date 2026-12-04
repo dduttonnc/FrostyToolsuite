@@ -549,6 +549,7 @@ namespace FrostyModManager
             // Re-run filter to update the status bar text.
             RefreshFilter();
 
+            LoadNewMods();
             GroupAvailableMods();
 
             // [DAI fix] read once the window is up, so Frosty never waits for it
@@ -1726,6 +1727,8 @@ namespace FrostyModManager
         {
             if ((ListView)e.OriginalSource != availableModsList)
                 availableModsList.SelectedIndex = -1;
+            else
+                NewModsSelectionChanged(e);
 
             IFrostyMod mod = ((ListView)e.OriginalSource).SelectedItem as IFrostyMod;
             if (mod == null)
@@ -3130,6 +3133,7 @@ namespace FrostyModManager
         {
             IFrostyMod lastInstalledMod = null;
             List<ImportErrorInfo> errors = new List<ImportErrorInfo>();
+            HashSet<IFrostyMod> installedBefore = new HashSet<IFrostyMod>(availableMods);
 
             PackManifest packManifest = null;
 
@@ -3451,12 +3455,13 @@ namespace FrostyModManager
             });
 
             GroupAvailableMods();
+            MarkNewMods(installedBefore);
 
             if (lastInstalledMod != null)
             {
                 // set description to last installed mod
                 tabControl.SelectedIndex = 1;
-                availableModsList.SelectedItem = lastInstalledMod;
+                SelectForCode(lastInstalledMod);
             }
 
             if (errors.Count > 0)
@@ -4134,6 +4139,7 @@ namespace FrostyModManager
             ApplyLayoutAndPanes();
             GroupAvailableMods();
             InputFoldersChanged(inputFolders);
+            ApplyHighlightNewMods();
         }
 
         private void ZipPack(string filename)
