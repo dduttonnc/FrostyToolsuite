@@ -8,8 +8,10 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 ## Not released yet
 
-- DAI: imported outfits with too many bones no longer shoot out into spikes in game. Tick 'Keep Sections Whole' in the import window for the old way
-- DAI: 'Keep Sections Whole' and the DAI wording in the import window only show when DAI is loaded
+- DAI: imported outfits with too many bones no longer shoot out into spikes in game. Tick 'Don't Fix Exploding Outfits' in the import window for the old way
+- DAI: 'Single Depth Section' is now 'Don't Fix Stretched Shadows' in the import window. Unticked is still the fix
+- DAI: the import asks before skipping a fix, and tells you what to change in Blender when it can't fix an outfit
+- DAI: the DAI import settings only show when DAI is loaded
 - Mesh import with the wrong skeleton gives a clear error instead of 'Index was out of range'
 
 ## 1.7.8

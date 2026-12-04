@@ -317,7 +317,7 @@ namespace MeshSetPlugin
     }
 
     [DisplayName("Mesh Import Settings")]
-    [Description("Click a setting to see what it does. For Dragon Age Inquisition leave Single Depth Section and Keep Sections Whole unticked, so big outfits are split and don't stretch in game.")]
+    [Description("Click a setting to see what it does. If you're not sure, leave both 'Don't Fix' boxes unticked.")]
     public class FrostyMeshImportSettings
     {
         [DisplayName("Skeleton")]
@@ -325,12 +325,12 @@ namespace MeshSetPlugin
         [Editor(typeof(FrostySkeletonEditor))]
         public string SkeletonAsset { get; set; } = "";
         
-        [DisplayName("Single Depth Section")]
-        [Description("Unticked (default): the shadow is split over the mesh's depth sections. For Dragon Age Inquisition no piece gets more than 63 bones, so the shadow doesn't stretch in game. Ticked: one depth section for the whole mesh, as in older versions. The log warns if a piece still has more than 63 bones.")]
+        [DisplayName("Don't Fix Stretched Shadows")]
+        [Description("Leave unticked. The Editor then tries to keep the outfit's shadow from stretching out in game, and tells you if it can't. Tick only if the whole outfit uses 63 bones or fewer, or to import the old way. Other games call this Single Depth Section.")]
         public bool SingleDepthSection { get; set; }
         
-        [DisplayName("Keep Sections Whole")]
-        [Description("Unticked (default): for Dragon Age Inquisition a section with more than 63 bones is split into the mesh's empty section of the same name, so coat tails and other parts don't shoot out into spikes in game. Ticked: each section stays in one piece, as in older versions. The log warns if a section still has more than 63 bones.")]
+        [DisplayName("Don't Fix Exploding Outfits")]
+        [Description("Leave unticked. The Editor then tries to split any part that uses more than 63 bones, so coat tails and other parts don't shoot out into long spikes in game. If it can't, it tells you what to change in Blender. Tick only if you've already kept every part at 63 bones or fewer, or to import the old way.")]
         public bool KeepSectionsWhole { get; set; }
 
         [DisplayName("Kill Depth Sections")]
@@ -1587,11 +1587,65 @@ namespace MeshSetPlugin
             m_viewport.SetPaused(false);
         }
 
+        private static string CouldNotFixText(List<string> unfixed)
+        {
+            string list = string.Join("\r\n", unfixed.Take(8));
+            if (unfixed.Count > 8)
+            {
+                list += "\r\nand " + (unfixed.Count - 8) + " more, see the Log";
+            }
+            return "The mesh was imported, but the Editor couldn't fix all of it. These still use more than 63 bones and can stretch or shoot out into spikes in game:\r\n\r\n" + list
+                + "\r\n\r\nTo fix it in Blender, do one of these and import again:\r\n- Use fewer bones in that part. Remove the weights of bones it barely uses.\r\n- Split that part over more of the mesh's materials, so each one uses 63 bones or fewer."
+                + "\r\n\r\nIf you leave it, the Mod Manager's 'Fix Stretched Mod Outfits' setting still fixes it for players who keep it on.";
+        }
+
+        private static string FixesOffWarning(int off)
+        {
+            string text = off == 3 ? "'Don't Fix Stretched Shadows' and 'Don't Fix Exploding Outfits' are ticked."
+                : off == 1 ? "'Don't Fix Stretched Shadows' is ticked." : "'Don't Fix Exploding Outfits' is ticked.";
+            if ((off & 1) != 0)
+            {
+                text += "\r\n\r\nThe shadow is imported in one piece. If the whole outfit uses more than 63 bones, its shadow can stretch out in game.";
+            }
+            if ((off & 2) != 0)
+            {
+                text += "\r\n\r\nEach part is imported as it is. If a part uses more than 63 bones, it can shoot out into long spikes in game.";
+            }
+            return text + "\r\n\r\nTick only if you've already taken care of that in Blender. If you're not sure, click No and untick, and the Editor tries to fix it for you.\r\n\r\nImport anyway?";
+        }
+
         private static MessageBoxResult ShowImportSettings(FrostyMeshImportSettings settings)
         {
-            if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition))
+            while (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition))
             {
-                return FrostyImportExportBox.Show<FrostyMeshImportSettings>("Import Skinned Mesh", FrostyImportExportType.Import, settings);
+                MessageBoxResult daiResult = FrostyImportExportBox.Show<FrostyMeshImportSettings>("Import Skinned Mesh", FrostyImportExportType.Import, settings);
+                if (daiResult != MessageBoxResult.OK)
+                {
+                    return daiResult;
+                }
+
+                // 'Don't ask again' holds until a box is ticked that wasn't ticked then
+                int off = (settings.SingleDepthSection ? 1 : 0) | (settings.KeepSectionsWhole ? 2 : 0);
+                int accepted = Config.Get<int>("MeshSetImportFixesOffAccepted", 0, ConfigScope.Game);
+                if ((accepted & off) != accepted)
+                {
+                    accepted &= off;
+                    Config.Add("MeshSetImportFixesOffAccepted", accepted, ConfigScope.Game);
+                }
+                if (off == accepted)
+                {
+                    return daiResult;
+                }
+
+                bool dontAsk = false;
+                if (FrostyMessageBox.Show(FixesOffWarning(off), "Frosty Editor", MessageBoxButton.YesNo, ref dontAsk) == MessageBoxResult.Yes)
+                {
+                    if (dontAsk)
+                    {
+                        Config.Add("MeshSetImportFixesOffAccepted", off, ConfigScope.Game);
+                    }
+                    return daiResult;
+                }
             }
 
             FrostyMeshImportSettingsOtherGames shown = new FrostyMeshImportSettingsOtherGames
@@ -1654,6 +1708,8 @@ namespace MeshSetPlugin
                     EbxAssetEntry localEntry = AssetEntry as EbxAssetEntry;
                     //List<ShaderBlockEntry> tmpShaderBlockEntries = new List<ShaderBlockEntry>();
 
+                    List<string> unfixed = new List<string>();
+
                     Application.Current.Dispatcher.Invoke(() =>
                     {
                         FrostyTaskWindow.Show("Importing", $"{Path.GetFileName(ofd.FileName)}", (task) =>
@@ -1663,6 +1719,7 @@ namespace MeshSetPlugin
                                 // import
                                 FBXImporter importer = new FBXImporter(logger);
                                 importer.ImportFBX(ofd.FileName, m_meshSet, localAsset, localEntry, settings, task);
+                                unfixed.AddRange(importer.DaiUnfixed);
                             }
                             catch (Exception exp)
                             {
@@ -1675,6 +1732,12 @@ namespace MeshSetPlugin
                             }
                         });
                     });
+
+                    // [DAI fix] the log warning alone is easy to miss
+                    if (unfixed.Count > 0)
+                    {
+                        FrostyMessageBox.Show(CouldNotFixText(unfixed), "Frosty Editor");
+                    }
 
                     // @todo: Reload the main mesh shader block depot
 

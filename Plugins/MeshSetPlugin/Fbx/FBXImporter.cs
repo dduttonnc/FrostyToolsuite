@@ -110,6 +110,9 @@ namespace MeshSetPlugin
         private ILogger m_logger;
         private FrostyMeshImportSettings m_settings;
 
+        // [DAI fix] what the import tried to split and couldn't, for the box after the import
+        public List<string> DaiUnfixed { get; } = new List<string>();
+
         public FBXImporter(ILogger inLogger)
         {
             m_logger = inLogger;
@@ -425,8 +428,9 @@ namespace MeshSetPlugin
                 }
 
                 bool depth = string.IsNullOrEmpty(section.Name);
+                bool tryFix = depth ? !m_settings.SingleDepthSection : !m_settings.KeepSectionsWhole;
                 MeshSetSection spare = null;
-                if (depth ? !m_settings.SingleDepthSection : !m_settings.KeepSectionsWhole)
+                if (tryFix)
                 {
                     spare = meshLod.Sections.FirstOrDefault(s => !processed.Contains(s) && s.PrimitiveCount == 0 && s.Name == section.Name
                         && s.MaterialId == section.MaterialId && SameLayout(meshLod, s, section));
@@ -451,6 +455,10 @@ namespace MeshSetPlugin
                 // tell the modder, since nothing else shows it until the mesh is seen in game
                 m_logger.LogWarning("LOD {0}: {1} uses {2} bones. More than {3} in one section can stretch {4} in game. Use fewer bones or split it over more materials.",
                     lodIndex, depth ? "the shadow section" : "section '" + section.Name + "'", section.BoneList.Count, DaiMaxSectionBones, depth ? "its shadow" : "it");
+                if (tryFix)
+                {
+                    DaiUnfixed.Add(string.Format("LOD {0}: {1} ({2} bones)", lodIndex, depth ? "the shadow" : "part '" + section.Name + "'", section.BoneList.Count));
+                }
             }
 
             if (!split)

@@ -16,6 +16,8 @@ Code changes are marked with a `[DAI fix]` comment (`[MEA fix]`, `[DS fix]`, `[S
 
 - DAI mesh import: after the sections are built, `SplitDaiSectionsByBones` moves the triangles that touch the bones over 63 into the lod's empty section with the same name, material, vertex layout and categories. Vertices both parts use are copied, each part gets its own bone list. Visible sections unless 'Keep Sections Whole' (`KeepSectionsWhole`, config `MeshSetImportKeepSectionsWhole`) is ticked, depth sections unless 'Single Depth Section' is. The 63-bone warning moved there and only shows for a section still over (`Plugins/MeshSetPlugin/Fbx/FBXImporter.cs`, `Plugins/MeshSetPlugin/FrostyMeshSetEditor.cs`)
 - Mesh import window: other games get `FrostyMeshImportSettingsOtherGames` (Skeleton, Single Depth Section, Kill Depth Sections, general wording). `FrostyMeshImportSettings` with Keep Sections Whole and the 63-bone wording is shown for DAI only. The importer still reads one settings object.
+- DAI import window labels: SingleDepthSection shows as 'Don't Fix Stretched Shadows', KeepSectionsWhole as 'Don't Fix Exploding Outfits'. Property names and config keys are unchanged. With either ticked, a Yes/No question explains the risk; 'Don't ask again' is stored per game as a bit mask in `MeshSetImportFixesOffAccepted` and asks again when a box is ticked that wasn't ticked then.
+- `FBXImporter.DaiUnfixed` collects the sections the import tried to split and couldn't. The mesh editor shows them in a box after the import with what to change in Blender.
 
 ## 1.7.8
 
