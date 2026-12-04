@@ -18,6 +18,7 @@ Nothing to delete after updating.
 
 ### General
 - Online-only games Frosty will never support (Garden Warfare, Anthem, NFS Edge, Battlefield 2042) show '(Not Supported)' and can't be loaded
+- Garden Warfare 2 is Not Supported too: its anti-cheat blocks Frosty's mod loader
 
 ### QoL
 - Load Profile: 2 new layouts, Split View and Shelves, in the new Layout drop-down
@@ -33,9 +34,6 @@ Nothing to delete after updating.
 ### Star Wars Battlefront (2015)
 - Now a tested game, with no 'hasn't been tested' message (EA app only, Steam/Epic untested)
 - Shows '(2015)' after its name so it isn't mixed up with the 2004 game
-
-### Plants vs Zombies Garden Warfare 2
-- No longer asks to update the SDK, which EA AntiCheat blocks. Uses the SDK that comes with Frosty (EA app only, Steam untested)
 
 ## 1.7.8
 

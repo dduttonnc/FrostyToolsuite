@@ -892,16 +892,23 @@ namespace FrostyModManager.Windows
         }
 
         // [DAI fix] online-only games that will never get mod support: Garden Warfare, Anthem, NFS Edge, Battlefield 2042
-        private static readonly string[] notSupportedProfiles = { "PVZ.Main_Win64_Retail", "Anthem", "NFSOL", "BF2042" };
+        private static readonly string[] notSupportedProfiles = { "PVZ.Main_Win64_Retail", "Anthem", "NFSOL", "BF2042", "GW2.Main_Win64_Retail" };
+
+        // [GW2 fix] GW2's EA AntiCheat refuses Frosty's mod loader
+        private static readonly string[] antiCheatProfiles = { "GW2.Main_Win64_Retail" };
 
         public static bool IsNotSupported(string profile) => profile != null && notSupportedProfiles.Contains(profile, StringComparer.OrdinalIgnoreCase);
+
+        public static string NotSupportedReason(string profile) => profile != null && antiCheatProfiles.Contains(profile, StringComparer.OrdinalIgnoreCase)
+            ? "Its anti-cheat blocks Frosty's mod loader, so Frosty can't load mods for it."
+            : "It's an online-only game, so Frosty won't load mods for it.";
 
         private static bool BlockNotSupported(FrostyConfiguration configuration)
         {
             if (!configuration.NotSupported)
                 return false;
 
-            FrostyMessageBox.Show($"{configuration.GameName} isn't supported. It's an online-only game, so Frosty won't load mods for it.", "Not Supported");
+            FrostyMessageBox.Show($"{configuration.GameName} isn't supported. {NotSupportedReason(configuration.ProfileName)}", "Not Supported");
             return true;
         }
 
