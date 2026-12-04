@@ -552,7 +552,7 @@ namespace FrostyModManager
             GroupAvailableMods();
 
             // [DAI fix] read once the window is up, so Frosty never waits for it
-            Dispatcher.BeginInvoke(new Action(StartInputModScan), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            Dispatcher.BeginInvoke(new Action(() => { StartInputModScan(); ApplyKeepDrawerOpen(); }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
 
             List<FrostyPack> daiBlockedPacks = new List<FrostyPack>();
             List<IFrostyMod> daiBlockedMods = new List<IFrostyMod>();

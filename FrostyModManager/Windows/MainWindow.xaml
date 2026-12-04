@@ -720,7 +720,10 @@
 
                                     <!-- [DAI fix] Not Installed drawer (Input Mod Folders), slides out from the left -->
                                     <Border x:Name="notInstalledDrawer" Grid.Column="0" Grid.RowSpan="3" Width="0" Visibility="Collapsed" ClipToBounds="True" Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,1,0">
-                                        <Grid Width="340" HorizontalAlignment="Right">
+                                        <Grid x:Name="notInstalledDrawerPanel" Width="340" HorizontalAlignment="Right">
+                                            <Grid.RenderTransform>
+                                                <TranslateTransform x:Name="drawerSlide"/>
+                                            </Grid.RenderTransform>
                                             <Grid.RowDefinitions>
                                                 <RowDefinition Height="Auto"/>
                                                 <RowDefinition Height="Auto"/>
@@ -755,7 +758,7 @@
                                                         <MenuItem x:Name="notInstalledDrawerShowMenuItem" Header="Show in Folder" Click="notInstalledDrawerShow_Click"/>
                                                         <Separator/>
                                                         <MenuItem Header="Read Input Folders Again" Click="notInstalledDrawerReadAgain_Click"/>
-                                                        <MenuItem Header="Close Drawer" Click="notInstalledDrawerClose_Click"/>
+                                                        <MenuItem x:Name="notInstalledDrawerCloseMenuItem" Header="Close Drawer" Click="notInstalledDrawerClose_Click"/>
                                                     </ContextMenu>
                                                 </ListBox.ContextMenu>
                                                 <ListBox.ItemTemplate>

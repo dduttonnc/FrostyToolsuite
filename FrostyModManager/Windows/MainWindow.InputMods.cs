@@ -168,9 +168,26 @@ namespace FrostyModManager
         #region -- Not Installed drawer --
 
         private const double DrawerWidth = 340;
+        private const string KeepDrawerOpenKey = "NotInstalledDrawerKeepOpen";
         private bool drawerOpen;
 
-        private void OpenNotInstalledDrawer()
+        private static bool KeepDrawerOpen => Config.Get<bool>(KeepDrawerOpenKey, false) && InputFolders.Count > 0;
+
+        // the 'Keep Not Installed Drawer Open' option, at startup and after Options
+        private void ApplyKeepDrawerOpen()
+        {
+            bool keep = KeepDrawerOpen;
+            notInstalledDrawerCloseButton.Visibility = keep ? Visibility.Collapsed : Visibility.Visible;
+            notInstalledDrawerCloseMenuItem.Visibility = notInstalledDrawerCloseButton.Visibility;
+            if (keep)
+                OpenNotInstalledDrawer(false);
+            else if (drawerOpen && InputFolders.Count == 0)
+                CloseNotInstalledDrawer();
+        }
+
+        private void OpenNotInstalledDrawer() => OpenNotInstalledDrawer(true);
+
+        private void OpenNotInstalledDrawer(bool animate)
         {
             if (drawerOpen)
                 return;
@@ -187,7 +204,22 @@ namespace FrostyModManager
                 notInstalledDrawerList.SelectedItems.Add(mod);
 
             notInstalledDrawer.Visibility = Visibility.Visible;
-            notInstalledDrawer.BeginAnimation(WidthProperty, new DoubleAnimation(DrawerWidth, TimeSpan.FromMilliseconds(220)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            drawerSlide.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, null);
+            drawerSlide.X = 0;
+            if (animate)
+            {
+                // UI Version 2: the drawer comes out of the mod list's side, so its contents slide right to left
+                bool fromRight = notInstalledDrawer.Parent == v2DrawerHost;
+                notInstalledDrawerPanel.HorizontalAlignment = fromRight ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+                notInstalledDrawer.BeginAnimation(WidthProperty, new DoubleAnimation(DrawerWidth, TimeSpan.FromMilliseconds(fromRight ? 160 : 220)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+                if (fromRight)
+                    drawerSlide.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, new DoubleAnimation(DrawerWidth, 0, TimeSpan.FromMilliseconds(260)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            }
+            else
+            {
+                notInstalledDrawer.BeginAnimation(WidthProperty, null);
+                notInstalledDrawer.Width = DrawerWidth;
+            }
 
             RefreshFilter();
             RefreshV2Categories();
@@ -201,13 +233,17 @@ namespace FrostyModManager
                 return;
             drawerOpen = false;
 
-            DoubleAnimation close = new DoubleAnimation(0, TimeSpan.FromMilliseconds(180)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn } };
+            bool fromRight = notInstalledDrawer.Parent == v2DrawerHost;
+            notInstalledDrawerPanel.HorizontalAlignment = fromRight ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+            DoubleAnimation close = new DoubleAnimation(0, TimeSpan.FromMilliseconds(fromRight ? 220 : 180)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn } };
             close.Completed += (s, e) =>
             {
                 if (!drawerOpen)
                     notInstalledDrawer.Visibility = Visibility.Collapsed;
             };
             notInstalledDrawer.BeginAnimation(WidthProperty, close);
+            if (fromRight)
+                drawerSlide.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, new DoubleAnimation(0, DrawerWidth, TimeSpan.FromMilliseconds(180)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn } });
 
             RefreshFilter();
             RefreshV2Categories();
@@ -280,6 +316,7 @@ namespace FrostyModManager
         {
             if (Config.Get<string>(InputMods.FoldersKey, "") != before)
                 ReadInputFoldersAgain();
+            ApplyKeepDrawerOpen();
         }
 
     }
