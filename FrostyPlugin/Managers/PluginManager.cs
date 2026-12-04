@@ -190,13 +190,15 @@ namespace Frosty.Core
             }
         }
 
+        private const string DatapathFixActionName = "DatapathFixPlugin.Actions.LaunchExecutionAction";
+
         // [DAI fix] DatapathFix's question says Steam copies need it, but DAI/MEA Steam copies with steam_appid.txt launch through Steam with mods, and DatapathFix loses the Steam overlay
         private void SkipDatapathFixQuestionForSteamCopy()
         {
             if (!ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition, ProfileVersion.MassEffectAndromeda))
                 return;
 
-            if (!m_executionActions.Exists(a => a.GetType().FullName == "DatapathFixPlugin.Actions.LaunchExecutionAction")
+            if (!m_executionActions.Exists(a => a.GetType().FullName == DatapathFixActionName)
                 || !Config.Get("DatapathFixFirstLaunch", true)
                 || !File.Exists(Path.Combine(App.FileSystemManager.BasePath, "steam_appid.txt")))
                 return;
@@ -207,11 +209,45 @@ namespace Frosty.Core
             App.Logger.Log("DatapathFix left off: this Steam copy launches through Steam, which loads mods without it");
         }
 
+        // [DAI fix] DatapathFix's startup note says Steam copies need it, so DAI and MEA get a note for the copy in the game folder
+        private ExecutionAction CreateExecutionAction(Type type)
+        {
+            FrostyCore.FrostyLogger logger = App.Logger as FrostyCore.FrostyLogger;
+            if (logger == null || App.FileSystemManager == null || type.FullName != DatapathFixActionName
+                || !ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition, ProfileVersion.MassEffectAndromeda))
+                return (ExecutionAction)Activator.CreateInstance(type);
+
+            logger.TextOverride = text => text.StartsWith("Note: This plugin should only be enabled") ? DatapathFixNote() : text;
+            try
+            {
+                return (ExecutionAction)Activator.CreateInstance(type);
+            }
+            finally
+            {
+                logger.TextOverride = null;
+            }
+        }
+
+        private static string DatapathFixNote()
+        {
+            string game = ProfilesLibrary.DisplayName;
+            string basePath = App.FileSystemManager.BasePath;
+
+            if (File.Exists(Path.Combine(basePath, "steam_appid.txt")))
+                return $"Note: Steam copy of '{game}' found. It launches through Steam with mods, so this plugin can stay off.";
+            if (Directory.Exists(Path.Combine(basePath, ".egstore")))
+                return $"Note: Epic Games Store copy of '{game}' found. This plugin needs to be enabled for mods to load.";
+            return $"Note: No Steam or Epic Games Store files found in the game folder, so '{game}' looks like an EA app copy. This plugin can stay off.";
+        }
+
         /// <summary>
         /// Retreives a collection of loaded plugins.
         /// </summary>
         /// <returns>A collection of loaded plugins.</returns>
         public IEnumerable<Plugin> LoadedPlugins => m_loadedPlugins;
+
+        // [DAI fix] every plugin found, also the ones not used by this game (UIv2 Plugins page)
+        public IEnumerable<Plugin> Plugins => m_plugins;
 
         /// <summary>
         /// Retreives an enum defining which manager is being loaded right now.
@@ -714,7 +750,7 @@ namespace Frosty.Core
                     }
                     else if (tmpAttr is RegisterExecutionAction attr11)
                     {
-                        m_executionActions.Add((ExecutionAction)Activator.CreateInstance(attr11.ExecutionActionType));
+                        m_executionActions.Add(CreateExecutionAction(attr11.ExecutionActionType));
                     }
                     else if (tmpAttr is RegisterCustomHandlerAttribute attr)
                     {

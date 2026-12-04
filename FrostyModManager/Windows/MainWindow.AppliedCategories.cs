@@ -131,6 +131,33 @@ namespace FrostyModManager
             updateAppliedModButtons();
         }
 
+        // Expand All and Collapse All, for the categories of the pack shown
+        private void SetAllAppliedCategoriesFolded(bool folded)
+        {
+            if (selectedPack == null)
+                return;
+
+            if (foldedCategories == null)
+                UpdateAppliedCategories();
+
+            foreach (FrostyAppliedMod category in selectedPack.AppliedMods.Where(mod => mod.IsSeparator))
+            {
+                if (folded)
+                    foldedCategories.Add(FoldKey(category));
+                else
+                    foldedCategories.Remove(FoldKey(category));
+            }
+            Config.Add(FoldedCategoriesKey, string.Join("|", foldedCategories), ConfigScope.Game);
+
+            UpdateAppliedCategories();
+            DeselectHiddenAppliedMods();
+            updateAppliedModButtons();
+        }
+
+        private void appliedExpandAll_Click(object sender, RoutedEventArgs e) => SetAllAppliedCategoriesFolded(false);
+
+        private void appliedCollapseAll_Click(object sender, RoutedEventArgs e) => SetAllAppliedCategoriesFolded(true);
+
         // each visible row with the rows folded under it, from top to bottom
         private List<List<FrostyAppliedMod>> AppliedBlocks()
         {

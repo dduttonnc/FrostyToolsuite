@@ -18,11 +18,20 @@ namespace FrostyModManager.Windows
         // the 'Dragon Age Day Window' option
         private const string ShowKey = "DragonAgeDaySplash";
 
+        private const string ThemeKey = "DragonAgeDayTheme";
+        private const string ThemeOff = "Off";
+
         private readonly int daysToGo = FrostyThemeManager.DaysToDragonAgeDay;
+        private readonly string dayTheme;
 
         public DragonAgeDayWindow()
         {
             InitializeComponent();
+
+            // the box shows the option as it is; unticking goes back to the theme picked before, or the default
+            string saved = Config.Get<string>(ThemeKey, FrostyThemeManager.DragonAgeDayDefaultTheme);
+            dayTheme = (saved == ThemeOff) ? FrostyThemeManager.DragonAgeDayDefaultTheme : saved;
+            themeOffCheckBox.IsChecked = saved == ThemeOff;
 
             if (daysToGo > 0)
             {
@@ -85,6 +94,16 @@ namespace FrostyModManager.Windows
                 fade.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromPercent(1)));
                 ember.BeginAnimation(OpacityProperty, fade);
             }
+        }
+
+        private void ThemeOffCheckBox_Changed(object sender, RoutedEventArgs e)
+        {
+            if (!IsLoaded)
+                return;
+
+            Config.Add(ThemeKey, themeOffCheckBox.IsChecked == true ? ThemeOff : dayTheme);
+            Config.Save();
+            Frosty.Core.Windows.ModManagerOptionsData.ApplyTheme();
         }
 
         private void Window_Closed(object sender, EventArgs e)

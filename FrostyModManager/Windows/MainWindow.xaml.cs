@@ -425,6 +425,7 @@ namespace FrostyModManager
 
             InitFloatingPanes();
             LoadColumnWidths();
+            InitUIv2();
         }
 
         private void FrostyWindow_FrostyLoaded(object sender, EventArgs e)
@@ -607,6 +608,7 @@ namespace FrostyModManager
                 RefreshDexMods();
 
                 dexTabItem.Visibility = Visibility.Visible;
+                v2DexTab.Visibility = Visibility.Visible;
                 dexHeader.Visibility = Visibility.Visible;
                 dexInstall.Header = "Installed";
                 dexInstall.IsEnabled = false;
@@ -1117,6 +1119,14 @@ namespace FrostyModManager
             items.Add(HeaderItem("Cache"));
             items.Add(CreateToolItem("Delete Cache for This Game...", "LucideDatabase", deleteGameCache_Click, "restarts Frosty"));
             items.Add(CreateToolItem("Delete Cache for All Games...", "LucideDatabase", deleteAllCaches_Click, "restarts Frosty"));
+            items.Add(new Separator());
+            items.Add(HeaderItem("Backup and Restore"));
+            items.Add(CreateToolItem("Back Up Settings...", "LucideArchive", backUpSettings_Click, "all games"));
+            items.Add(CreateToolItem("Back Up Settings and Mods...", "LucideArchive", backUpEverything_Click, "all games"));
+            items.Add(CreateToolItem("Restore From Backup...", "LucideArchiveRestore", restoreBackup_Click, "restarts Frosty"));
+            items.Add(new Separator());
+            items.Add(CreateToolItem("Back Up Keys...", "LucideKey", (s, e) => BackupTools.BackUpKeys(), "decryption keys"));
+            items.Add(CreateToolItem("Restore Keys...", "LucideKey", (s, e) => BackupTools.RestoreKeys(), "decryption keys"));
         }
 
         private static MenuItem CreateToolItem(string header, string iconKey, RoutedEventHandler click, string hint = null)
@@ -1240,9 +1250,41 @@ namespace FrostyModManager
         // straight back into this game, without the Load Profile window and without changing Remember Profile Choice
         private void RestartIntoThisGame()
         {
+            StoreWindowBounds();
             SaveColumnWidths();
             Config.Save();
             Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location, $"-profile \"{ProfilesLibrary.ProfileName}\"") { WorkingDirectory = Environment.CurrentDirectory });
+            restarting = true;
+            Close();
+        }
+
+        private void backUpSettings_Click(object sender, RoutedEventArgs e) => BackUp(false);
+
+        private void backUpEverything_Click(object sender, RoutedEventArgs e) => BackUp(true);
+
+        private void BackUp(bool withMods)
+        {
+            SaveColumnWidths();
+            Config.Save();
+            BackupTools.BackUp(withMods);
+        }
+
+        private void restoreBackup_Click(object sender, RoutedEventArgs e)
+        {
+            if (FrostyModExecutor.IsGameRunning())
+            {
+                FrostyMessageBox.Show($"Close {ProfilesLibrary.DisplayName} first. Frosty restarts after restoring a backup.", "Restore From Backup");
+                return;
+            }
+            if (!ConfirmIfGameStarting())
+                return;
+
+            List<string> games = BackupTools.Restore();
+            if (games == null)
+                return;
+
+            // back into this game if the backup has it, else the Load Profile window
+            BackupTools.Restart(games.Contains(ProfilesLibrary.ProfileName) ? ProfilesLibrary.ProfileName : null);
             restarting = true;
             Close();
         }
@@ -2425,7 +2467,14 @@ namespace FrostyModManager
         private void appliedModsList_ContextMenuOpening(object sender, ContextMenuEventArgs e)
         {
             IFrostyMod mod = appliedModsList.SelectedItems.Count == 1 ? (appliedModsList.SelectedItem as FrostyAppliedMod)?.Mod : null;
-            if (mod == null || !DaiCanReconfigure(mod))
+            bool reconfigure = mod != null && DaiCanReconfigure(mod);
+            // [DAI fix] Expand All and Collapse All show when the pack has categories
+            bool categories = selectedPack != null && selectedPack.AppliedMods.Any(applied => applied.IsSeparator);
+            appliedModsReconfigureMenuItem.Visibility = reconfigure ? Visibility.Visible : Visibility.Collapsed;
+            appliedModsFoldSeparator.Visibility = (reconfigure && categories) ? Visibility.Visible : Visibility.Collapsed;
+            foreach (MenuItem item in appliedModsList.ContextMenu.Items.OfType<MenuItem>().Where(item => item != appliedModsReconfigureMenuItem))
+                item.Visibility = categories ? Visibility.Visible : Visibility.Collapsed;
+            if (!reconfigure && !categories)
                 e.Handled = true;
         }
 
@@ -3460,6 +3509,7 @@ namespace FrostyModManager
         private void SelectedProfile_AppliedModsUpdated(object sender, RoutedEventArgs e)
         {
             UpdateAppliedCategories();
+            UpdateV2Counts();
             if (tabControl.SelectedItem.Equals(conflictsTabItem))
                 UpdateConflicts();
 
@@ -3723,6 +3773,7 @@ namespace FrostyModManager
         {
             Config.Add("UseDefaultProfile2", false);
             Config.Remove("DefaultProfile2");
+            StoreWindowBounds();
             Config.Save();
 
             Process.Start(Assembly.GetExecutingAssembly().Location);
@@ -3778,7 +3829,8 @@ namespace FrostyModManager
                 return true;
             };
 
-            availableModsList.Items.Filter = new Predicate<object>((object a) => appliedOrNotFilter((IFrostyMod)a) && nameFilter((IFrostyMod)a));
+            availableModsList.Items.Filter = new Predicate<object>((object a) => appliedOrNotFilter((IFrostyMod)a) && nameFilter((IFrostyMod)a) && V2CategoryMatch((IFrostyMod)a));
+            UpdateV2Counts();
 
             // J-Lyt | Changed text based on applied filter.
             if (availableModsFilterTextBox.Text != "")
@@ -3864,7 +3916,7 @@ namespace FrostyModManager
         {
             OptionsWindow win = new OptionsWindow();
             win.ShowDialog();
-            ApplyFloatingPanes();
+            ApplyLayoutAndPanes();
             GroupAvailableMods();
         }
 

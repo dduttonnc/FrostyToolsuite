@@ -182,6 +182,7 @@
     <Compile Include="Compression\SharpSevenZip\ZipEncryptionMethod.cs" />
     <Compile Include="DEXManifest.cs" />
     <Compile Include="FrostyAppliedMod.cs" />
+    <Compile Include="BackupTools.cs" />
     <Compile Include="CacheTools.cs" />
     <Compile Include="PackHelper.cs" />
     <Compile Include="DesktopShortcut.cs" />
@@ -196,6 +197,12 @@
       <DependentUpon>SeparatorWindow.xaml</DependentUpon>
     </Compile>
     <Compile Include="Windows\PrelaunchWindow2.xaml.cs">
+      <DependentUpon>PrelaunchWindow2.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Windows\PrelaunchWindow2.Categories.cs">
+      <DependentUpon>PrelaunchWindow2.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Windows\PrelaunchWindow2.Layouts.cs">
       <DependentUpon>PrelaunchWindow2.xaml</DependentUpon>
     </Compile>
     <Compile Include="Windows\SplashWindow.xaml.cs">
@@ -268,6 +275,9 @@
       <DependentUpon>MainWindow.xaml</DependentUpon>
     </Compile>
     <Compile Include="Windows\MainWindow.AppliedCategories.cs">
+      <DependentUpon>MainWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Windows\MainWindow.UIv2.cs">
       <DependentUpon>MainWindow.xaml</DependentUpon>
     </Compile>
     <Page Include="Themes\Generic.xaml">
@@ -395,7 +405,34 @@
     <Content Include="ThirdParty\7z.dll">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <Content Include="ThirdParty\FrostyLucide.ttf">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <Content Include="ThirdParty\Lucide-LICENSE.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="ThirdParty\FrostyTabler.ttf">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="ThirdParty\Tabler-LICENSE.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="ThirdParty\FrostyPhosphor.ttf">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="ThirdParty\Phosphor-LICENSE.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="ThirdParty\FrostyMaterial.ttf">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="ThirdParty\Material-LICENSE.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="ThirdParty\FrostyIonicons.ttf">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="ThirdParty\Ionicons-LICENSE.txt">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>

@@ -1,7 +1,21 @@
 ﻿============================================================
 1. Frosty by dduttonnc
 ============================================================
-One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilguard (DAV) and Mass Effect: Andromeda (MEA), also tested with Dead Space (2023), Star Wars Battlefront II (SWBF2) and Mirror's Edge Catalyst. https://github.com/dduttonnc/FrostyToolsuite
+One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilguard (DAV) and Mass Effect: Andromeda (MEA), also tested with Dead Space (2023), Star Wars Battlefront (2015), Star Wars Battlefront II (SWBF2), Mirror's Edge Catalyst and Need for Speed Unbound (NFS Unbound). https://github.com/dduttonnc/FrostyToolsuite
+
+Not released yet
+--------
+Small update. Nothing to delete after updating.
+
+Improvements:
+- Star Wars Battlefront (2015) is now a tested game. The Mod Manager no longer asks 'Untested Profile' when it's picked. The Editor still does (EA app only, Steam/Epic untested)
+- Star Wars Battlefront (2015) has '(2015)' after its name everywhere in the Mod Manager and Editor, so it isn't mixed up with the 2004 game. Its settings and mods stay as they are
+- Online-only games Frosty will never support (Plants vs Zombies Garden Warfare, Anthem, Need for Speed Edge and Battlefield 2042) show '(Not Supported)' in the Load Profile window. Load and Quick Launch stay greyed out for them, and desktop shortcuts for them show a Not Supported message instead of launching
+- Load Profile window: new Layout drop-down with two new layouts, Split View and Shelves. Each has Simple and Detailed views, categories, a search box and an Untested mark on games nobody has tested yet. Original stays the default and looks and works as before. The window can't be made so small that it cuts off its buttons or the game's options
+- Load Profile window, Split View and Shelves layouts: make your own game categories (the folder button, or right-click the list) and drag games into them. Categories fold and unfold, with Expand All and Collapse All buttons. They're remembered and part of Backup and Restore. Online-only games always sit in a locked Not Supported category. Delete your categories to get the plain list back
+- Load Profile window, Split View and Shelves: put categories in your own order by dragging a category's header, or with Move Category Up and Down on its right-click menu. Sort only orders the games inside each category
+- Load Profile window, Split View and Shelves: new 'Manual' choice in Sort. Nothing is sorted automatically, you drag games into the order you want and it's remembered
+- The About window in the Mod Manager and Editor has a new Testers section thanking ɱετλτίκί and flowersforthemachines
 
 v1.7.8 - 2026.12.02.1
 --------
@@ -10,12 +24,22 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 Improvements:
 - DAI: outfit mods made with Frosty Editor that cast long, stretched shadows, or whose coat tails and other loose parts shoot out into long spikes, are repaired while applying mods. The mod files aren't changed. The log says how many were repaired, and the ModData Build Log lists them by mod. Turn off the new 'Fix Stretched Mod Outfits' option (Options > Dragon Age Inquisition, or 'Fix Mod Outfits' on the Load Profile window) to apply them as they are
 - DAV: building the cache is about 4 times faster (about 6 s instead of 24 s), and loading it each time Frosty starts is faster too (about 2 s instead of 6 s). The cache file comes out the same, nothing to delete
+- DAI: applying mods to DLC areas unpacks only the game data it rewrites, not every whole bundle a mod touches. That takes less memory and less time. ModData comes out the same
+- Frosty lets go of the memory a ModData build used as soon as the build ends. It used to hold it while sitting idle
+- Applying mods uses the game data the Mod Manager loaded at startup instead of loading the cache a second time
+- The log has a new Memory line after a ModData build and after a cache build: the most memory used and how much is in use afterwards
 - The lines between list columns (Title, Version, Applied and so on in Available Mods) are easy to see in every theme, and easier to grab to resize a column. Turn off the new 'Column Dividers' option (Options > Theme) for the old faint lines
 - New 'Floating Panes' option (Options > Main Window, or Tools > Floating Panes) splits the Mod Manager into three windows: the top bar, Available Mods and Applied Mods. Each can be moved and resized on its own and their positions are remembered. Off by default. Closing a pane window puts everything back in one window. Minimizing a pane hides only that pane, and its button on the top bar or a click on Frosty's taskbar button brings it back
 - New 'Move Panes Together' option (Options > Main Window): with Floating Panes on, dragging the top bar moves the other two windows with it. Off by default
+- The main window opens where you left it, at the same size, and maximized if you left it maximized. It used to open at the default size in a different spot each time
+- New 'Layout' option (Options > Theme): pick UI Version 2 (experimental), a new layout for the main window. UI Version 1, the usual one, stays the default and can be picked again any time
+- UI Version 2: a header with the game, the pack, Manage Pack, Launch and Build. 'Smaller Header' in the top bar shrinks it to one line
+- UI Version 2: the Mod Collection on the left has a category list with counts, search, sort and In pack / Not in pack filters. With Manual Mod Categories on, drag mods onto a category to move them
+- UI Version 2: the pack on the right is titled with its name and has on/off switches, Enable All, and Details and Resources tabs
+- UI Version 2: Plugins and Log pages, plus Dex Mods for Veilguard. Themes, icons, Font Size and Floating Panes all work in it
 - Four new themes for Dragon Age Day: 'Dragon Age 1' (crimson and gold), 'Dragon Age 2' (violet and teal), 'Dragon Age 3' (templar blue and mage green) and 'Dragon Age 4' (all of those colors together). They have dragons and class icons in the title bar and in the corner of the Available Mods and Applied Mods panes. Pick them under Options > Theme at any time
 - From December 1 to Dragon Age Day (December 4) Frosty shows the theme picked in the new 'Dragon Age Day Theme' option (Options > Dragon Age Day, 'Dragon Age 4' unless you change it), then goes back to your own theme. Set it to Off to keep your own theme
-- From December 1 to December 4 the Mod Manager opens with a Dragon Age Day window that counts down the days and has a link to dragonageday.com. On the day itself it celebrates with a small animation. Tick 'Don't show this again' on it to hide it for good. Turn 'Dragon Age Day Window' back on under Options > Dragon Age Day to see it again
+- From December 1 to December 4 the Mod Manager opens with a Dragon Age Day window that counts down the days and has a link to dragonageday.com. On the day itself it celebrates with a small animation. Tick 'Don't show this again' on it to hide it for good. Turn 'Dragon Age Day Window' back on under Options > Dragon Age Day to see it again. Tick 'Disable Dragon Age Day Theme' on it to go back to your own theme right away
 - New 'Center Pane Art' option (Options > Theme) puts the Dragon Age themes' art in the middle of the two panes instead of the bottom right corner
 - Options: the long Interface group is split into Theme, Dragon Age Day, Main Window and Startup and Loading. No setting was renamed or removed
 - Options: a group you fold stays folded the next time you open Options
@@ -28,10 +52,24 @@ Improvements:
 - Applied Mods: a category (separator) folds and unfolds the mods under it. Click its arrow or double-click it. Folded categories are remembered per game and pack and show how many mods they hold
 - Applied Mods: folding never changes the load order. A folded category moves together with its mods when you drag it or use the arrow buttons, and a mod dropped into a folded category opens it
 - New 'Manual Mod Categories' option (Options > Main Window, or right-click the Available Mods list): group Available Mods by categories you make yourself instead of the ones the mod authors set. It starts from the authors' categories. Right-click a mod to move it to a category or a new one, right-click a category to rename or delete it, or drag mods onto a category. Deleting a category sends the mods you moved into it back to their author's category, and the mods their author put in it to Misc. Saved per game. Off by default, and turning it off brings the authors' categories back and keeps yours for later
+- Manual Mod Categories: categories can have subcategories, up to 5 levels deep (Armor > Head > Hoods). Right-click a category for New Subcategory, and Move to Category lists them. Deleting a subcategory moves its mods up into the category it was in. Each one folds on its own and folding a category hides its subcategories. Mods in a subcategory move right with it, the other columns stay in line
+- Expand All and Collapse All buttons for the categories: in Available Mods at the right of the Filter box, in Applied Mods after the add category button, and for the groups in Options beside its Filter box. Also on the right-click menu of both mod lists. What they fold is remembered like a fold by hand
+- Available Mods: each category shows how many mods it holds, like Armor (52). A category's number includes the mods in its subcategories. While searching it counts only the mods found
+- New Backup and Restore tools under Advanced (and Tools > Advanced). Back Up Settings saves everything the Mod Manager remembers for all games into one .frostybackup file: options, the game list, packs, load orders, categories and window layout. Back Up Settings and Mods also puts every mod for every game in it. You pick where the file is saved
+- Restore From Backup brings a backup back and restarts Frosty. It refuses files that aren't Frosty backups, asks before it replaces anything and saves your current settings first, in Documents\Frosty Backups, so you can undo it. Mods you have that aren't in the backup are kept. If mods from the backup are already in your Mods folder it asks whether to copy them again
+- The Load Profile window has a Restore Backup button, so a backup can be restored on a fresh install before any game is set up. The window is a little wider to fit it
+- Decryption keys (.key files, like DragonAgeTheVeilguard.key) are never put in those backups. They have their own: Back Up Keys (Advanced) saves the key files from the Frosty folder into one .frostykeys file, with the name and place you pick. Never share that file
+- Restore Keys (Advanced) puts the keys from a key backup back. It refuses other files and asks before it replaces a key you have. A replaced key is kept with .old added to its name. The Restore Backup button on the Load Profile window takes a key backup too
+- New 'Font Size' option (Options > Theme) makes the text in every Mod Manager window larger or smaller, from 70% to 200%. Buttons, lists and icons grow with it so nothing gets cut off. 100% is the size it always was. Changes as soon as the options are saved
+- The Mod Manager's icons are now line icons from the Lucide set (https://lucide.dev), the style the Build ModData and Advanced buttons already use. The new 'Icons' option (Options > Theme) has four more sets to try (Tabler, Phosphor, Material, Ionicons) and Original for the icons it had before
 - Frosty Editor changes moved to their own notes (EDITOR_PATCH_NOTES.md on GitHub). These notes and the update window now list Mod Manager changes only
 
 Bug Fixes:
-- DAV: fixes the game closing a second or two after launch with mods on some Windows 10 PCs. Frosty now loads its mod support before the game checks the mod files. Turn off the new 'Veilguard Early Mod Loader' option (Options > Launch, or on the Load Profile window) to use the old method. Not tested on Windows 10 yet
+- Applied Mods: a long mod name no longer runs under 'High Priority' or 'Low Priority' and the number. It's cut short with ... instead
+- DAV: fixes the game closing a second or two after launch with mods on some Windows 10 PCs. Frosty now loads its mod support before the game checks the mod files. Turn off the new 'Veilguard Early Mod Loader' option (Options > Launch, or on the Load Profile window) to use the old method
+- Settings shared with the Editor (Launch Game Using Steam Protocol, Command Line Arguments, Launch Platform and so on) that you change in an older Frosty Mod Manager are no longer put back when this version starts
+- ModData that an older Frosty rebuilt is rebuilt once on the next launch, so this version's fixes are in it. It could be used as it was before
+- DAI and MEA: the DatapathFix plugin's note in the log no longer says Steam copies need it. It says which copy it found (Steam, Epic Games Store or EA app) and whether the plugin is needed (Steam/Epic untested)
 
 v1.7.7.2 - 2026.12.01.1
 --------

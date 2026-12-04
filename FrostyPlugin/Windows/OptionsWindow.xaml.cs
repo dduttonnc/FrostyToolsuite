@@ -665,7 +665,7 @@ namespace Frosty.Core.Windows
             new[] { "Launch", nameof(UseSteamProtocol), nameof(EarlyModLoader), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(PostLaunchBehavior), nameof(CommandLineArgs) },
             new[] { "Mods & ModData", nameof(UseCustomModsDirectory), nameof(CustomModsDirectory), nameof(MaxCasFileSize), nameof(UseAltSymLink) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
-            new[] { "Theme", nameof(Theme), nameof(ColumnDividers), nameof(CenterPaneArt) },
+            new[] { "Theme", nameof(Layout), nameof(Theme), nameof(IconSet), nameof(FontSize), nameof(ColumnDividers), nameof(CenterPaneArt) },
             new[] { "Dragon Age Day", nameof(DragonAgeDayTheme), nameof(DragonAgeDaySplash) },
             new[] { "Main Window", nameof(FloatingPanes), nameof(MovePanesTogether), nameof(ToolbarTools), nameof(ShortcutButton), nameof(ModTooltips), nameof(ManualCategories), nameof(LogWrap), nameof(SmoothResize) },
             new[] { "Startup and Loading", nameof(RememberChoice), nameof(SingleInstance), nameof(ProfileView), nameof(ProgressView) },
@@ -810,6 +810,45 @@ namespace Frosty.Core.Windows
             Application.Current.Resources["PaneDecoCenterVisibility"] = center ? Visibility.Visible : Visibility.Collapsed;
         }
 
+        // [DAI fix] Original gives the icons Frosty had before
+        [Category("Interface")]
+        [DisplayName("Icons")]
+        [Description("The icons on the Mod Manager's buttons, menus and title bars. Changes as soon as the options are saved.")]
+        [ChoiceDescriptions(
+            "Lucide: line icons from the Lucide set, the same style as the Build ModData and Advanced buttons.",
+            "Tabler: thinner line icons from the Tabler set.",
+            "Phosphor: bold line icons from the Phosphor set.",
+            "Material: solid, rounded icons from Google's Material set.",
+            "Ionicons: solid icons with sharp corners from the Ionicons set.",
+            "Original: the Windows icons Frosty used before.")]
+        [EbxFieldMeta(EbxFieldType.Struct)]
+        [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
+        public CustomComboData<string, string> IconSet { get; set; }
+
+        public static void ApplyIconSet()
+        {
+            FrostyIconSet.Apply(Config.Get<string>("IconSet", FrostyIconSet.Default));
+        }
+
+        // [DAI fix] 100% is the size Frosty always had
+        [Category("Interface")]
+        [DisplayName("Font Size")]
+        [Description("Makes the text in every Mod Manager window larger or smaller. Buttons, lists and icons grow with it so nothing gets cut off. 100% is the normal size. Changes as soon as the options are saved.")]
+        [EbxFieldMeta(EbxFieldType.Struct)]
+        [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
+        public CustomComboData<string, string> FontSize { get; set; }
+
+        private const string DefaultFontSize = "100";
+        private static readonly List<string> fontSizeValues = new List<string>() { "70", "80", "90", "100", "110", "125", "150", "175", "200" };
+
+        public static void ApplyFontSize()
+        {
+            string value = Config.Get<string>("FontSize", DefaultFontSize);
+            if (!fontSizeValues.Contains(value))
+                value = DefaultFontSize;
+            FrostyFontScale.Apply(int.Parse(value) / 100.0);
+        }
+
         // [DAI fix] off gives the old Log tab: one line per entry with a scroll bar along the bottom
         [Category("Interface")]
         [DisplayName("Wrap Log Text")]
@@ -827,10 +866,23 @@ namespace Frosty.Core.Windows
             Application.Current.Resources["LogScrollBar"] = wrap ? System.Windows.Controls.ScrollBarVisibility.Disabled : System.Windows.Controls.ScrollBarVisibility.Auto;
         }
 
+        // [DAI fix] UIv1 is the usual window; the Mod Manager switches when Options closes
+        [Category("Interface")]
+        [DisplayName("Layout")]
+        [Description("How the Mod Manager's main window is laid out. Both layouts do the same things and use the same theme, icons and font size. The change shows when Options closes, and UI Version 1 can be picked again at any time.")]
+        [ChoiceDescriptions(
+            "UI Version 1: the usual layout, with Available Mods on the left and Applied Mods on the right.",
+            "UI Version 2: an experimental newer layout with a header for the game and pack, the Mod Collection with its categories on the left, the selected pack on the right, and pages for Plugins and the Log.")]
+        [EbxFieldMeta(EbxFieldType.Struct)]
+        [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
+        public CustomComboData<string, string> Layout { get; set; }
+
+        private static readonly List<string> layoutValues = new List<string>() { "UIv1", "UIv2" };
+
         // [DAI fix] off is the single window; the Mod Manager switches when Options closes
         [Category("Interface")]
         [DisplayName("Floating Panes")]
-        [Description("Splits the Mod Manager into three windows that can be moved and resized on their own: the top bar, Available Mods and Applied Mods. Their positions are remembered. The change shows when Options closes.\r\n\r\nTools > Floating Panes is the same switch, and closing one of the pane windows puts everything back in a single window. Minimizing a pane window hides only that pane. Its button on the top bar or a click on Frosty's taskbar button brings it back. Minimizing the top bar minimizes all three.")]
+        [Description("Splits the Mod Manager into three windows that can be moved and resized on their own: the top bar, Available Mods and Applied Mods. Their positions are remembered. The change shows when Options closes.\r\n\r\nTools > Floating Panes is the same switch, and closing one of the pane windows puts everything back in a single window. Minimizing a pane window hides only that pane. Its button on the top bar or a click on Frosty's taskbar button brings it back. Minimizing the top bar minimizes all three. In UI Version 2 the Mod Collection and the pack become the two windows, and the Plugins and Log pages open in the top window.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool FloatingPanes { get; set; } = false;
 
@@ -859,11 +911,22 @@ namespace Frosty.Core.Windows
             FloatingPanes = Config.Get<bool>("FloatingPanes", false);
             MovePanesTogether = Config.Get<bool>("FloatingPanesMoveTogether", false);
 
+            Layout = new CustomComboData<string, string>(layoutValues, new List<string>() { "UI Version 1 (default)", "UI Version 2 (experimental)" });
+            Layout.SelectedIndex = Math.Max(0, layoutValues.IndexOf(Config.Get<string>("UILayout", "UIv1")));
+
             PostLaunchBehavior = new CustomComboData<string, string>(postLaunchValues, postLaunchNames);
             PostLaunchBehavior.SelectedIndex = postLaunchValues.IndexOf(GetPostLaunchBehavior());
 
             ProfileView = new CustomComboData<string, string>(profileViewNames, profileViewNames);
             ProfileView.SelectedIndex = IsDetailedProfileView() ? 0 : 1;
+
+            List<string> iconSets = FrostyIconSet.Names.ToList();
+            IconSet = new CustomComboData<string, string>(iconSets, iconSets.Select(n => (n == FrostyIconSet.Default) ? n + " (default)" : n).ToList());
+            IconSet.SelectedIndex = Math.Max(0, iconSets.IndexOf(Config.Get<string>("IconSet", FrostyIconSet.Default)));
+
+            FontSize = new CustomComboData<string, string>(fontSizeValues, fontSizeValues.Select(v => (v == DefaultFontSize) ? v + "% (default)" : v + "%").ToList());
+            int sizeIndex = fontSizeValues.IndexOf(Config.Get<string>("FontSize", DefaultFontSize));
+            FontSize.SelectedIndex = (sizeIndex < 0) ? fontSizeValues.IndexOf(DefaultFontSize) : sizeIndex;
         }
 
         public override void Save()
@@ -887,6 +950,11 @@ namespace Frosty.Core.Windows
             Config.Add("LogWrap", LogWrap);
             Config.Add("FloatingPanes", FloatingPanes);
             Config.Add("FloatingPanesMoveTogether", MovePanesTogether);
+            Config.Add("UILayout", Layout.SelectedValue);
+            Config.Add("IconSet", IconSet.SelectedValue);
+            Config.Add("FontSize", FontSize.SelectedValue);
+            ApplyIconSet();
+            ApplyFontSize();
             ApplyModTooltips();
             ApplyToolbarTools();
             ApplyShortcutButton();
@@ -1123,10 +1191,13 @@ namespace Frosty.Core.Windows
         {
             bool changed = false;
 
-            int width = (int)Math.Round(ActualWidth);
-            int height = (int)Math.Round(ActualHeight);
+            // [DAI fix] saved as it is at 100% Font Size, since the window is scaled when it opens
+            double scale = FrostyFontScale.Scale;
+            int width = (int)Math.Round(ActualWidth / scale);
+            int height = (int)Math.Round(ActualHeight / scale);
+            int slack = (scale == 1.0) ? 0 : 1;
 
-            if (WindowState == WindowState.Normal && (width != openedSize.Width || height != openedSize.Height))
+            if (WindowState == WindowState.Normal && (Math.Abs(width - openedSize.Width) > slack || Math.Abs(height - openedSize.Height) > slack))
             {
                 Config.Add("OptionsWindowWidth", width);
                 Config.Add("OptionsWindowHeight", height);
@@ -1210,7 +1281,7 @@ namespace Frosty.Core.Windows
             {
                 optionData.Load();
 
-                FrostyPropertyGrid pg = new FrostyPropertyGrid() { Object = optionData, DescriptionResizable = true, FilterDisplayText = true };
+                FrostyPropertyGrid pg = new FrostyPropertyGrid() { Object = optionData, DescriptionResizable = true, FilterDisplayText = true, FoldButtons = true };
                 pg.MarkSaved();
                 pg.SetBinding(FrostyPropertyGrid.DescriptionHeightProperty, new Binding(nameof(DescriptionHeight)) { Source = this, Mode = BindingMode.TwoWay });
 

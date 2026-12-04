@@ -21,6 +21,8 @@ namespace FrostyModManager
         private const string AvailableBoundsKey = "FloatingAvailableBounds";
         private const string AppliedBoundsKey = "FloatingAppliedBounds";
         private const string MoveTogetherKey = "FloatingPanesMoveTogether";
+        private const string MainBoundsKey = "MainWindowBounds";
+        private const string MainMaximizedKey = "MainWindowMaximized";
         private const int WM_SYSCOMMAND = 0x0112;
         private const int SC_MINIMIZE = 0xF020;
         private const int SC_MAXIMIZE = 0xF030;
@@ -57,13 +59,16 @@ namespace FrostyModManager
         private void InitFloatingPanes()
         {
             floatingHost = this;
+            SourceInitialized += (s, e) => RestoreMainBounds();
             Loaded += (s, e) =>
             {
                 HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(BarWndProc);
-                ApplyFloatingPanes();
+                ApplyLayoutAndPanes();
             };
             IsVisibleChanged += (s, e) => ShowPanes(IsVisible);
             LocationChanged += Bar_LocationChanged;
+            FrostyFontScale.ScaleChanged += FontScale_Changed;
+            Closed += (s, e) => FrostyFontScale.ScaleChanged -= FontScale_Changed;
 
             if (!dialogHandlerAdded)
             {
@@ -88,6 +93,25 @@ namespace FrostyModManager
                 DockPanes();
         }
 
+        // [DAI fix] the top bar has a fixed height, which follows the Font Size option
+        private void FontScale_Changed(double oldScale, double newScale)
+        {
+            if (!floating || closingPanes || oldScale <= 0)
+                return;
+
+            if (v2)
+            {
+                Dispatcher.BeginInvoke(new Action(ApplyV2FloatingPage), DispatcherPriority.Loaded);
+                return;
+            }
+
+            barHeight = Math.Round(barHeight * newScale / oldScale);
+            MaxHeight = double.PositiveInfinity;
+            MinHeight = barHeight;
+            MaxHeight = barHeight;
+            Height = barHeight;
+        }
+
         private void SetFloatingPanes(bool on)
         {
             Config.Add(FloatKey, on);
@@ -107,26 +131,34 @@ namespace FrostyModManager
                 double.IsNaN(Top) ? work.Top + 40 : Top,
                 ActualWidth, ActualHeight);
 
-            if (contentGrid.ActualWidth > 0)
-                paneSplit = Math.Min(0.8, Math.Max(0.2, contentGrid.ColumnDefinitions[0].ActualWidth / contentGrid.ActualWidth));
+            Grid host = FloatHost;
+            if (host.ActualWidth > 0)
+                paneSplit = Math.Min(0.8, Math.Max(0.2, host.ColumnDefinitions[0].ActualWidth / host.ActualWidth));
 
             // what is left of the window without the two panels: title bar, menu and toolbar
-            barHeight = ActualHeight - contentGrid.ActualHeight - contentGrid.Margin.Top - contentGrid.Margin.Bottom;
-            if (double.IsNaN(barHeight) || barHeight < 60 || barHeight > 200)
-                barHeight = 98;
+            // [DAI fix] the panels are measured before the Font Size scale
+            double scale = FrostyFontScale.Scale;
+            barHeight = ActualHeight - (contentGrid.ActualHeight + contentGrid.Margin.Top + contentGrid.Margin.Bottom) * scale;
+            if (double.IsNaN(barHeight) || barHeight < 60 * scale || barHeight > 200 * scale)
+                barHeight = 98 * scale;
+            if (v2)
+                barHeight = MeasureV2BarHeight();
 
             Rect bar = LoadBounds(BarBoundsKey) ?? new Rect(dockedBounds.Left, dockedBounds.Top, dockedBounds.Width, barHeight);
 
-            contentGrid.Children.Remove(availablePanel);
-            contentGrid.Children.Remove(appliedPanel);
-            contentGrid.Visibility = Visibility.Collapsed;
+            FrameworkElement left = FloatLeft;
+            FrameworkElement right = FloatRight;
+            host.Children.Remove(left);
+            host.Children.Remove(right);
+            host.Visibility = Visibility.Collapsed;
             rootGrid.Children.Remove(imagePanel);
 
-            availableWindow = CreatePane("Available Mods", availablePanel, null);
+            availableWindow = CreatePane(v2 ? "Mod Collection" : "Available Mods", left, null);
             // the large screenshot shows over the pane that has the Description tab
-            appliedWindow = CreatePane("Applied Mods", appliedPanel, imagePanel);
+            appliedWindow = CreatePane(v2 ? V2PackTitle : "Applied Mods", right, imagePanel);
 
             floating = true;
+            FrostyFontScale.SetKeepSize(this, true);
             MinWidth = 400;
             MinHeight = barHeight;
             MaxHeight = barHeight;
@@ -144,6 +176,21 @@ namespace FrostyModManager
 
             lastBarPosition = new Point(Left, Top);
             trackBar = true;
+            if (v2)
+                ApplyV2FloatingPage();
+        }
+
+        // [DAI fix] UIv1 floats Available Mods and Applied Mods, UIv2 the Mod Collection and Active Pack cards
+        private FrameworkElement FloatLeft => v2 ? (FrameworkElement)v2LibraryCard : availablePanel;
+        private FrameworkElement FloatRight => v2 ? (FrameworkElement)v2PackCard : appliedPanel;
+        private Grid FloatHost => v2 ? v2ModsPage : contentGrid;
+
+        private void SetBarHeight(double height)
+        {
+            MaxHeight = double.PositiveInfinity;
+            MinHeight = height;
+            MaxHeight = height;
+            Height = height;
         }
 
         private void DockPanes()
@@ -161,13 +208,23 @@ namespace FrostyModManager
             availableWindow = null;
             appliedWindow = null;
 
-            availablePanel.Margin = new Thickness(0, 0, 3, 0);
-            appliedPanel.Margin = new Thickness(3, 0, 0, 0);
-            contentGrid.Children.Insert(0, availablePanel);
-            contentGrid.Children.Add(appliedPanel);
-            contentGrid.Visibility = Visibility.Visible;
+            if (v2)
+            {
+                v2ModsPage.Children.Insert(0, v2LibraryCard);
+                v2ModsPage.Children.Add(v2PackCard);
+                v2ModsPage.Visibility = v2ModsTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+            }
+            else
+            {
+                availablePanel.Margin = new Thickness(0, 0, 3, 0);
+                appliedPanel.Margin = new Thickness(3, 0, 0, 0);
+                contentGrid.Children.Insert(0, availablePanel);
+                contentGrid.Children.Add(appliedPanel);
+                contentGrid.Visibility = Visibility.Visible;
+            }
             rootGrid.Children.Add(imagePanel);
 
+            FrostyFontScale.SetKeepSize(this, false);
             ClearValue(MinWidthProperty);
             ClearValue(MinHeightProperty);
             ClearValue(MaxHeightProperty);
@@ -203,6 +260,7 @@ namespace FrostyModManager
                 MinHeight = 240,
                 WindowStartupLocation = WindowStartupLocation.Manual
             };
+            FrostyFontScale.SetKeepSize(pane, true);
             // the panels use styles and converters kept in this window's resources
             pane.Resources.MergedDictionaries.Add(Resources);
             pane.Drop += FrostyWindow_Drop;
@@ -249,6 +307,9 @@ namespace FrostyModManager
             if (!floating || closingPanes)
                 return;
 
+            // [DAI fix] UIv2: the Plugins, Dex Mods and Log pages show in the bar, the mod panes wait behind
+            show = show && !V2PageOverPanes;
+
             foreach (Window pane in new Window[] { availableWindow, appliedWindow })
             {
                 if (!show)
@@ -276,7 +337,7 @@ namespace FrostyModManager
             {
                 pane.Hide();
             }
-            else if (IsVisible)
+            else if (IsVisible && !V2PageOverPanes)
             {
                 pane.Show();
                 pane.Activate();
@@ -504,11 +565,52 @@ namespace FrostyModManager
 
         private void FloatingPanesClosing()
         {
-            StoreFloatingBounds();
+            StoreWindowBounds();
 
             // the panes close with this window
             closingPanes = true;
             Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() => closingPanes = false));
+        }
+
+        private void StoreWindowBounds()
+        {
+            StoreMainBounds();
+            StoreFloatingBounds();
+        }
+
+        // [DAI fix] the main window opens where and how big it was last time; kept without the Font Size scale, which is applied on load
+        private void StoreMainBounds()
+        {
+            if (floating || !IsLoaded)
+                return;
+
+            if (WindowState != WindowState.Minimized)
+                Config.Add(MainMaximizedKey, WindowState == WindowState.Maximized);
+            Rect bounds = (WindowState == WindowState.Normal) ? new Rect(Left, Top, ActualWidth, ActualHeight) : RestoreBounds;
+            if (bounds.IsEmpty || double.IsNaN(bounds.Left) || double.IsNaN(bounds.Top) || bounds.Left <= -30000)
+                return;
+
+            double scale = FrostyFontScale.Scale;
+            Config.Add(MainBoundsKey, string.Format(CultureInfo.InvariantCulture, "{0:0},{1:0},{2:0},{3:0}", bounds.Left, bounds.Top, bounds.Width / scale, bounds.Height / scale));
+        }
+
+        private void RestoreMainBounds()
+        {
+            Rect? saved = LoadBounds(MainBoundsKey);
+            if (saved == null)
+                return;
+
+            Rect bounds = saved.Value;
+            bool maximized = Config.Get<bool>(MainMaximizedKey, false);
+            // a maximized window is not resized by the scale on load
+            double scale = maximized ? FrostyFontScale.Scale : 1.0;
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            Left = bounds.Left;
+            Top = bounds.Top;
+            Width = bounds.Width * scale;
+            Height = bounds.Height * scale;
+            if (maximized)
+                WindowState = WindowState.Maximized;
         }
 
         private void StoreFloatingBounds()
@@ -582,6 +684,8 @@ namespace FrostyModManager
         {
             if (!floating)
                 return;
+            if (V2PageOverPanes)
+                v2ModsTab.IsChecked = true;
 
             Width = dockedBounds.Width;
             DefaultPaneBounds(out Rect available, out Rect applied);

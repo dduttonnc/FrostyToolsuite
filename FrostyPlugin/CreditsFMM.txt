@@ -10,7 +10,14 @@ MrJTGaming
 Wavebend
 CosmicDreamsofCode
 J-Lyt (DAV version)
+HarGabt (Dead Space support, from his 1.0.7 fork)
+xpawelsky (Mirror's Edge Catalyst offline fix)
+KrrKs (Bioware Localization plugin)
+Chris (Hawthornecub) (UI design)
 Dduttonnc (Merged DAI/DAV, Multi-threading, and DAI MOD fixes)
+
+[Testers]
+Thanks to ɱετλτίκί and flowersforthemachines for testing and for reporting the bugs behind several fixes.
 
 [Acknowledgements]
 Special thanks to GalaxyMan2015: without his years of work and dedication, Frosty would not exist and Frostbite modding would very well still be in the dark ages. Thanks GMan!
@@ -20,6 +27,10 @@ Special thanks to munchyfly for providing endless support to our users.
 https://github.com/dduttonnc/FrostyToolsuite/releases For the latest version of Frosty by dduttonnc 
 
 https://github.com/CadeEvs/FrostyToolsuite for original Frosty
+
+https://github.com/J-Lyt/FrostyToolsuite for J-Lyt's Frosty for Dragon Age: The Veilguard
+
+https://github.com/HarGabt/FrostyToolsuite for HarGabt's Frosty 1.0.7 fork (Dead Space)
 
 https://github.com/FrostyToolsuite/FrostyToolsuite for FrostyToolsuite v2 (not yet released)
 
@@ -41,6 +52,10 @@ Copyright (c) 2007 Marcus Griep. All rights reserved.
 Copyright (c) 2004 Evain Jb. All rights reserved.
 License: https://github.com/ravibpatel/ILRepack.Lib.MSBuild.Task/blob/master/LICENSE.md
 
+Project: Ionicons (icons)
+Copyright (c) 2015-present Ionic
+License (MIT): https://github.com/ionic-team/ionicons/blob/main/LICENSE
+
 Project: Json.NET
 Copyright (c) 2007 James Newton-King
 License (MIT): https://github.com/JamesNK/Newtonsoft.Json/blob/master/LICENSE.md
@@ -49,6 +64,10 @@ Project: Lucide (icons)
 Copyright (c) Lucide Icons and Contributors
 Copyright (c) 2013-present Cole Bemis (icons that came from Feather)
 License (ISC, Feather icons MIT): https://github.com/lucide-icons/lucide/blob/main/LICENSE
+
+Project: Material Design Icons (icons, made into a font and resized)
+Copyright Google LLC
+License (Apache 2.0): https://github.com/google/material-design-icons/blob/master/LICENSE
 
 Project: MinHook
 Copyright (C) 2009-2017 Tsuda Kageyu. All rights reserved.
@@ -63,5 +82,13 @@ Copyright (c) 2018-2021 Augusto Proiete. All rights reserved.
 Copyright (c) 2009-2018, Sven Groot. All rights reserved.
 License (BSD 3-Clause License): https://github.com/ookii-dialogs/ookii-dialogs-wpf/blob/master/LICENSE
 
+Project: Phosphor Icons (icons)
+Copyright (c) 2023 Phosphor Icons
+License (MIT): https://github.com/phosphor-icons/core/blob/main/LICENSE
+
 Project: SharpSevenZip
 License (LGPL-3.0): https://github.com/JeremyAnsel/SharpSevenZip/blob/main/LICENSE
+
+Project: Tabler Icons (icons)
+Copyright (c) 2020-2026 Paweł Kuna
+License (MIT): https://github.com/tabler/tabler-icons/blob/main/LICENSE
