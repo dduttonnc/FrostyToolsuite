@@ -338,6 +338,25 @@ namespace MeshSetPlugin
         public bool KillDepthSections { get; set; }
     }
 
+    // [DAI fix] what the import window shows for other games, without the DAI-only setting and wording
+    [DisplayName("Mesh Import Settings")]
+    [Description("Click a setting to see what it does.")]
+    public class FrostyMeshImportSettingsOtherGames
+    {
+        [DisplayName("Skeleton")]
+        [Description("The skeleton the mesh is weighted to. Use the same one as for the export.")]
+        [Editor(typeof(FrostySkeletonEditor))]
+        public string SkeletonAsset { get; set; } = "";
+
+        [DisplayName("Single Depth Section")]
+        [Description("Unticked (default): the shadow gets one depth section per shader. Ticked: one depth section for the whole mesh.")]
+        public bool SingleDepthSection { get; set; }
+
+        [DisplayName("Kill Depth Sections")]
+        [Description("Empties the mesh's depth sections instead of filling them.")]
+        public bool KillDepthSections { get; set; }
+    }
+
     [TemplatePart(Name = PART_LodComboBox, Type = typeof(ComboBox))]
     [TemplatePart(Name = PART_RenderModeComboBox, Type = typeof(ComboBox))]
     [TemplatePart(Name = PART_Renderer, Type = typeof(FrostyRenderImage))]
@@ -1568,6 +1587,26 @@ namespace MeshSetPlugin
             m_viewport.SetPaused(false);
         }
 
+        private static MessageBoxResult ShowImportSettings(FrostyMeshImportSettings settings)
+        {
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition))
+            {
+                return FrostyImportExportBox.Show<FrostyMeshImportSettings>("Import Skinned Mesh", FrostyImportExportType.Import, settings);
+            }
+
+            FrostyMeshImportSettingsOtherGames shown = new FrostyMeshImportSettingsOtherGames
+            {
+                SkeletonAsset = settings.SkeletonAsset,
+                SingleDepthSection = settings.SingleDepthSection,
+                KillDepthSections = settings.KillDepthSections
+            };
+            MessageBoxResult result = FrostyImportExportBox.Show<FrostyMeshImportSettingsOtherGames>("Import Skinned Mesh", FrostyImportExportType.Import, shown);
+            settings.SkeletonAsset = shown.SkeletonAsset;
+            settings.SingleDepthSection = shown.SingleDepthSection;
+            settings.KillDepthSections = shown.KillDepthSections;
+            return result;
+        }
+
         private void ImportButton_Click(object sender, RoutedEventArgs e)
         {
             m_viewport.SetPaused(true);
@@ -1591,7 +1630,7 @@ namespace MeshSetPlugin
 
                 if (m_meshSet.Type == MeshType.MeshType_Skinned)
                 {
-                    if (FrostyImportExportBox.Show<FrostyMeshImportSettings>("Import Skinned Mesh", FrostyImportExportType.Import, settings) == MessageBoxResult.OK)
+                    if (ShowImportSettings(settings) == MessageBoxResult.OK)
                     {
                         bOk = true;
                         Config.Add("MeshSetImportSingleDepthSection", settings.SingleDepthSection, ConfigScope.Game);

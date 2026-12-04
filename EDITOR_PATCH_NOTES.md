@@ -21,6 +21,7 @@ DAI outfits with too many bones are split on import.
 Improvements:
 - Editor (DAI): an outfit section with more than 63 bones is split on import into the game's empty section of the same name, so coat tails and other parts don't shoot out into spikes in game
 - Editor (DAI) for modders: leave the new 'Keep Sections Whole' unticked (the default) in the import window to get the split. Tick it to keep each section in one piece as before
+- Editor: the mesh import window shows 'Keep Sections Whole' and the Dragon Age Inquisition wording only when Dragon Age Inquisition is loaded. Other games see their own settings as before
 
 v1.7.8 - 2026.12.02.1
 --------

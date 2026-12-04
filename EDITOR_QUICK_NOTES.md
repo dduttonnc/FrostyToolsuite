@@ -9,6 +9,7 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 ## Not released yet
 
 - DAI: imported outfits with too many bones no longer shoot out into spikes in game. Tick 'Keep Sections Whole' in the import window for the old way
+- DAI: 'Keep Sections Whole' and the DAI wording in the import window only show when DAI is loaded
 
 ## 1.7.8
 
