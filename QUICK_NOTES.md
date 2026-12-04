@@ -33,11 +33,11 @@ Nothing to delete after updating.
 - Right-click a mod and pick Show in Folder to find its file
 - Option to have a mod clicked in Applied Mods found in Available Mods too (Options > Main Window, off by default)
 - Input Mod Folders (experimental): mods in your download folders that aren't installed show in a Not Installed category. Double-click or right-click to install (Options > Mods & ModData)
-- Not Installed can open in a drawer that slides out on the left (right-click > Open in Drawer). Drag its edge to resize it
-- Right-click a mod > Remove Mod to remove it
-- Categories with a newly installed mod show in bold with a *, and the mod has a 'New' badge, until you click it (Options > Interface, 'Highlight New Mods')
 - Input Mod Folders can be added, changed or removed one at a time
+- Not Installed can open in a drawer that slides out on the left (right-click > Open in Drawer). Drag its edge to resize it
 - Option to keep that drawer open all the time (Options > Mods & ModData)
+- Right-click a mod > Remove Mod to remove it
+- Categories with a newly installed mod show in bold with a *, and the mod has a 'New' badge, until you click it (Options > Main Window, 'Highlight New Mods')
 
 ### DAI
 - A leftover 'Official Patch' by Bioware mod can't be applied. If it was applied, it's taken off with a message saying why
