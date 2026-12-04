@@ -789,9 +789,13 @@
                                         <!-- [DAI fix] Reconfigure... -->
                                         <ListView.ContextMenu>
                                             <ContextMenu>
+                                                <MenuItem x:Name="availableModsShowInFolderMenuItem" Header="Show in Folder"
+                                                          ToolTip="Open the mods folder with this mod's file selected"
+                                                          Click="availableModsShowInFolderMenuItem_Click" />
                                                 <MenuItem x:Name="availableModsReconfigureMenuItem" Header="Reconfigure..."
                                                           ToolTip="Change this mod's settings. It keeps its place in the load order."
                                                           Click="availableModsReconfigureMenuItem_Click" />
+                                                <Separator x:Name="availableModsFileSeparator"/>
                                             </ContextMenu>
                                         </ListView.ContextMenu>
                                         <ListView.View>
@@ -1339,6 +1343,9 @@
                                         <!-- [DAI fix] Reconfigure... -->
                                         <ListBox.ContextMenu>
                                             <ContextMenu>
+                                                <MenuItem x:Name="appliedModsShowInFolderMenuItem" Header="Show in Folder"
+                                                          ToolTip="Open the mods folder with this mod's file selected"
+                                                          Click="appliedModsShowInFolderMenuItem_Click" />
                                                 <MenuItem x:Name="appliedModsReconfigureMenuItem" Header="Reconfigure..."
                                                           ToolTip="Change this mod's settings. It keeps its place in the load order."
                                                           Click="appliedModsReconfigureMenuItem_Click" />
@@ -1416,6 +1423,7 @@
                                                             <TextBlock x:Name="appliedModDescVersion" DockPanel.Dock="Right" Margin="8,0,0,0" Foreground="{DynamicResource SecondaryFontBrush}"/>
                                                             <TextBlock x:Name="appliedModDescAuthor" Foreground="{DynamicResource SecondaryFontBrush}" TextTrimming="CharacterEllipsis"/>
                                                         </DockPanel>
+                                                        <TextBlock x:Name="appliedModDescFile" Foreground="{DynamicResource SecondaryFontBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
                                                     </StackPanel>
                                                 </DockPanel>
                                             </Border>

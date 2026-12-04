@@ -94,7 +94,7 @@ namespace FrostyModManager
         }
     }
 
-    // [DAI fix] hover tooltip with the start of a mod's description (Mod Description Tooltips option)
+    // [DAI fix] hover tooltip with the mod's file name and the start of its description (Mod Description Tooltips option)
     public class ModTooltipConverter : IValueConverter
     {
         private const int MaxLines = 6;
@@ -103,14 +103,26 @@ namespace FrostyModManager
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
         {
             IFrostyMod mod = (value is FrostyAppliedMod appliedMod) ? appliedMod.Mod : value as IFrostyMod;
-            string excerpt = GetExcerpt(mod?.ModDetails?.Description);
-            if (excerpt == null)
+            if (mod?.ModDetails == null)
                 return null;
 
             TextBlock text = new TextBlock { MaxWidth = 420, TextWrapping = TextWrapping.Wrap };
             text.Inlines.Add(new System.Windows.Documents.Run(mod.ModDetails.Title) { FontWeight = FontWeights.SemiBold });
-            text.Inlines.Add(new System.Windows.Documents.LineBreak());
-            text.Inlines.Add(new System.Windows.Documents.Run(excerpt));
+            if (!string.IsNullOrEmpty(mod.Filename))
+            {
+                text.Inlines.Add(new System.Windows.Documents.LineBreak());
+                System.Windows.Documents.Run file = new System.Windows.Documents.Run("File: " + mod.Filename);
+                file.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "SecondaryFontBrush");
+                text.Inlines.Add(file);
+            }
+
+            string excerpt = GetExcerpt(mod.ModDetails.Description);
+            if (excerpt != null)
+            {
+                text.Inlines.Add(new System.Windows.Documents.LineBreak());
+                text.Inlines.Add(new System.Windows.Documents.LineBreak());
+                text.Inlines.Add(new System.Windows.Documents.Run(excerpt));
+            }
             return text;
         }
 
@@ -2596,7 +2608,11 @@ namespace FrostyModManager
         private void availableModsList_ContextMenuOpening(object sender, ContextMenuEventArgs e)
         {
             IFrostyMod mod = availableModsList.SelectedItems.Count == 1 ? availableModsList.SelectedItem as IFrostyMod : null;
-            availableModsReconfigureMenuItem.Visibility = (mod != null && DaiCanReconfigure(mod)) ? Visibility.Visible : Visibility.Collapsed;
+            bool showFile = HasModFile(mod);
+            bool reconfigure = mod != null && DaiCanReconfigure(mod);
+            availableModsShowInFolderMenuItem.Visibility = showFile ? Visibility.Visible : Visibility.Collapsed;
+            availableModsReconfigureMenuItem.Visibility = reconfigure ? Visibility.Visible : Visibility.Collapsed;
+            availableModsFileSeparator.Visibility = (showFile || reconfigure) ? Visibility.Visible : Visibility.Collapsed;
             // [DAI fix] Manual categories
             BuildCategoryMenu(e.OriginalSource as DependencyObject);
         }
@@ -2604,14 +2620,16 @@ namespace FrostyModManager
         private void appliedModsList_ContextMenuOpening(object sender, ContextMenuEventArgs e)
         {
             IFrostyMod mod = appliedModsList.SelectedItems.Count == 1 ? (appliedModsList.SelectedItem as FrostyAppliedMod)?.Mod : null;
+            bool showFile = HasModFile(mod);
             bool reconfigure = mod != null && DaiCanReconfigure(mod);
             // [DAI fix] Expand All and Collapse All show when the pack has categories
             bool categories = selectedPack != null && selectedPack.AppliedMods.Any(applied => applied.IsSeparator);
+            appliedModsShowInFolderMenuItem.Visibility = showFile ? Visibility.Visible : Visibility.Collapsed;
             appliedModsReconfigureMenuItem.Visibility = reconfigure ? Visibility.Visible : Visibility.Collapsed;
-            appliedModsFoldSeparator.Visibility = (reconfigure && categories) ? Visibility.Visible : Visibility.Collapsed;
-            foreach (MenuItem item in appliedModsList.ContextMenu.Items.OfType<MenuItem>().Where(item => item != appliedModsReconfigureMenuItem))
+            appliedModsFoldSeparator.Visibility = ((showFile || reconfigure) && categories) ? Visibility.Visible : Visibility.Collapsed;
+            foreach (MenuItem item in appliedModsList.ContextMenu.Items.OfType<MenuItem>().Where(item => item != appliedModsReconfigureMenuItem && item != appliedModsShowInFolderMenuItem))
                 item.Visibility = categories ? Visibility.Visible : Visibility.Collapsed;
-            if (!reconfigure && !categories)
+            if (!showFile && !reconfigure && !categories)
                 e.Handled = true;
         }
 
@@ -3560,6 +3578,7 @@ namespace FrostyModManager
             DeselectHiddenAppliedMods();
             updateAppliedModButtons();
             updateAppliedModDescription();
+            FollowAppliedSelection();
         }
 
         // [DAI fix] description of the selected applied mod, under the Applied Mods list
@@ -3592,6 +3611,7 @@ namespace FrostyModManager
             appliedModDescTitle.Text = mod.ModDetails.Title;
             appliedModDescAuthor.Text = string.IsNullOrWhiteSpace(mod.ModDetails.Author) ? "" : $"by {mod.ModDetails.Author}";
             appliedModDescVersion.Text = mod.ModDetails.Version;
+            appliedModDescFile.Text = mod.Filename ?? "";
 
             string desc = appliedModDescConverter.Convert(mod, typeof(string), null, CultureInfo.CurrentCulture) as string;
             appliedModDescText.Text = string.IsNullOrWhiteSpace(desc) ? "This mod has no description." : desc;

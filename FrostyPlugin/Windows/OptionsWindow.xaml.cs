@@ -667,7 +667,7 @@ namespace Frosty.Core.Windows
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
             new[] { "Theme", nameof(Layout), nameof(Theme), nameof(IconSet), nameof(FontSize), nameof(ColumnDividers), nameof(CenterPaneArt) },
             new[] { "Dragon Age Day", nameof(DragonAgeDayTheme), nameof(DragonAgeDaySplash) },
-            new[] { "Main Window", nameof(FloatingPanes), nameof(MovePanesTogether), nameof(ToolbarTools), nameof(ShortcutButton), nameof(ModTooltips), nameof(ManualCategories), nameof(LogWrap), nameof(SmoothResize) },
+            new[] { "Main Window", nameof(FloatingPanes), nameof(MovePanesTogether), nameof(ToolbarTools), nameof(ShortcutButton), nameof(ModTooltips), nameof(FollowSelection), nameof(ManualCategories), nameof(LogWrap), nameof(SmoothResize) },
             new[] { "Startup and Loading", nameof(RememberChoice), nameof(SingleInstance), nameof(ProfileView), nameof(ProgressView) },
             new[] { "Performance", nameof(WorkerPriority), nameof(WorkerThreads) },
             new[] { "Updates", nameof(UpdateCheck) },
@@ -757,9 +757,16 @@ namespace Frosty.Core.Windows
         // [DAI fix] hover tooltips on the mod lists; read by the Mod Manager through the ModTooltipsEnabled resource
         [Category("Interface")]
         [DisplayName("Mod Description Tooltips")]
-        [Description("Shows the first few lines of a mod's description when the mouse rests on it in the Available Mods or Applied Mods list. Turn it off if the pop-ups get in the way.")]
+        [Description("Shows a mod's file name and the first few lines of its description when the mouse rests on it in the Available Mods or Applied Mods list. Turn it off if the pop-ups get in the way.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool ModTooltips { get; set; } = true;
+
+        // [DAI fix] read by the Mod Manager when the Applied Mods selection changes
+        [Category("Interface")]
+        [DisplayName("Find Applied Mods in Available Mods")]
+        [Description("Clicking a mod in Applied Mods also selects it in Available Mods, opening its category and scrolling to it. Mods hidden by the Filter box are skipped. Turn off to keep the two lists separate.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool FollowSelection { get; set; } = true;
 
         public static void ApplyModTooltips()
         {
@@ -909,6 +916,7 @@ namespace Frosty.Core.Windows
             CustomModsDirectory = Config.Get<string>("CustomModsDirectory", "");
             ModTooltips = Config.Get<bool>("ModTooltips", true);
             ManualCategories = Config.Get<bool>("ManualModCategories", false);
+            FollowSelection = Config.Get<bool>("AppliedSelectsAvailable", true);
             ToolbarTools = Config.Get<bool>("ToolbarTools", true);
             ShortcutButton = Config.Get<bool>("ShortcutButton", true);
             CenterPaneArt = Config.Get<bool>("CenterPaneArt", false);
@@ -950,6 +958,7 @@ namespace Frosty.Core.Windows
             Config.Add("ProfileView", ProfileView.SelectedValue);
             Config.Add("ModTooltips", ModTooltips);
             Config.Add("ManualModCategories", ManualCategories);
+            Config.Add("AppliedSelectsAvailable", FollowSelection);
             Config.Add("ToolbarTools", ToolbarTools);
             Config.Add("ShortcutButton", ShortcutButton);
             Config.Add("CenterPaneArt", CenterPaneArt);
