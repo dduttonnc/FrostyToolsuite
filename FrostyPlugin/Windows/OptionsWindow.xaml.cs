@@ -764,9 +764,9 @@ namespace Frosty.Core.Windows
         // [DAI fix] read by the Mod Manager when the Applied Mods selection changes
         [Category("Interface")]
         [DisplayName("Find Applied Mods in Available Mods")]
-        [Description("Clicking a mod in Applied Mods also selects it in Available Mods, opening its category and scrolling to it. Mods hidden by the Filter box are skipped. Turn off to keep the two lists separate.")]
+        [Description("Clicking a mod in Applied Mods also selects it in Available Mods, opening its category and scrolling to it. Mods hidden by the Filter box are skipped. Off by default.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
-        public bool FollowSelection { get; set; } = true;
+        public bool FollowSelection { get; set; } = false;
 
         public static void ApplyModTooltips()
         {
@@ -916,7 +916,7 @@ namespace Frosty.Core.Windows
             CustomModsDirectory = Config.Get<string>("CustomModsDirectory", "");
             ModTooltips = Config.Get<bool>("ModTooltips", true);
             ManualCategories = Config.Get<bool>("ManualModCategories", false);
-            FollowSelection = Config.Get<bool>("AppliedSelectsAvailable", true);
+            FollowSelection = Config.Get<bool>("AppliedSelectsAvailable", false);
             ToolbarTools = Config.Get<bool>("ToolbarTools", true);
             ShortcutButton = Config.Get<bool>("ShortcutButton", true);
             CenterPaneArt = Config.Get<bool>("CenterPaneArt", false);

@@ -20,7 +20,7 @@ Improvements:
 - The X (or Esc) on the mod apply window now asks before it stops an apply once ModData is being rewritten. Tick 'Don't ask again', or turn off 'Ask Before Stopping an Apply' (Options > Mods & ModData), to stop straight away like before
 - Mod tooltips, the Applied Mods description panel and the Description tab show the mod's file name, so you can tell which .fbmod file a mod is. The Description tab also has a Show in Folder link
 - Right-click a mod in Available Mods or Applied Mods and pick Show in Folder to open the mods folder with its file selected
-- Clicking a mod in Applied Mods also selects it in Available Mods, opening its category and scrolling to it. Mods hidden by the Filter box are skipped. Turn off 'Find Applied Mods in Available Mods' (Options > Main Window) to keep the two lists separate
+- Clicking a mod in Applied Mods also selects it in Available Mods, opening its category and scrolling to it. Mods hidden by the Filter box are skipped. Turn on 'Find Applied Mods in Available Mods' (Options > Main Window), off by default
 
 Bug Fixes:
 - DAI: an 'Official Patch' by Bioware mod left over from an older version (DAI Mod Manager's Patch.daimod, converted) can't be applied any more. If it's already applied it is taken off both lists with a message, and its files are moved to the Blocked folder in the DAI Mods folder. Backup leaves it out and Restore puts it in the Blocked folder. Adding it as a .fbmod is refused too

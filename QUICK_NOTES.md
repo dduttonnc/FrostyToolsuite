@@ -28,7 +28,7 @@ Nothing to delete after updating.
 - New 'Manual' sort in Load Profile: drag games into the order you want
 - Mod tooltips and details show the mod's file name
 - Right-click a mod and pick Show in Folder to find its file
-- Clicking a mod in Applied Mods finds it in Available Mods too (Options > Main Window)
+- Option to have a mod clicked in Applied Mods found in Available Mods too (Options > Main Window, off by default)
 
 ### DAI
 - A leftover 'Official Patch' by Bioware mod can't be applied. If it was applied, it's taken off with a message saying why
