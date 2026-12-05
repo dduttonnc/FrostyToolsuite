@@ -263,6 +263,7 @@ namespace FrostyModManager
             FrostyFontScale.SetKeepSize(pane, true);
             // the panels use styles and converters kept in this window's resources
             pane.Resources.MergedDictionaries.Add(Resources);
+            pane.DragOver += FrostyWindow_DragOver;
             pane.Drop += FrostyWindow_Drop;
             pane.Closing += Pane_Closing;
             pane.StateChanged += Pane_StateChanged;

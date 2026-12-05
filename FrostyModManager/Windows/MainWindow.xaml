@@ -10,13 +10,14 @@
         mc:Ignorable="d"
         Title="Frosty Mod Manager" Height="750" Width="1000"
         Icon="/FrostyModManager;component/AppIcon.ico"
-        FrostyLoaded="FrostyWindow_FrostyLoaded" Closing="FrostyWindow_Closing" AllowDrop="True" Drop="FrostyWindow_Drop">
+        FrostyLoaded="FrostyWindow_FrostyLoaded" Closing="FrostyWindow_Closing" AllowDrop="True" DragOver="FrostyWindow_DragOver" Drop="FrostyWindow_Drop">
 
     <ctrl:FrostyWindow.Resources>
         <conv:BooleanToVisibilityConverter x:Key="booleanToVisibilityConverter"/>
         <local:ModAppliedConverter x:Key="ModAppliedConverter"/>
         <local:AppliedModsDropHandler x:Key="AppliedModsDropHandler"/>
         <local:AvailableModsDropHandler x:Key="AvailableModsDropHandler"/>
+        <local:ModListDragHandler x:Key="ModListDragHandler"/>
         <local:ModGroupHeaderConverter x:Key="ModGroupHeaderConverter"/>
         <local:ModGroupCountConverter x:Key="ModGroupCountConverter"/>
         <local:NewModGroupConverter x:Key="NewModGroupConverter"/>
@@ -912,7 +913,7 @@
                                                                      LostFocus="availableModsFilter_LostFocus"/>
                                     </DockPanel>
 
-                                    <ListView x:Name="availableModsList" Grid.Row="2" Grid.Column="1" ItemContainerStyle="{StaticResource ModTooltipListViewItemStyle}" MouseDoubleClick="availableModsList_MouseDoubleClick" PreviewMouseLeftButtonDown="availableModsList_PreviewMouseLeftButtonDown" SelectionChanged="availableModsList_SelectionChanged" ContextMenuOpening="availableModsList_ContextMenuOpening" FocusManager.IsFocusScope="True" dd:DragDrop.UseDefaultDragAdorner="True" dd:DragDrop.DropHandler="{StaticResource AvailableModsDropHandler}">
+                                    <ListView x:Name="availableModsList" Grid.Row="2" Grid.Column="1" ItemContainerStyle="{StaticResource ModTooltipListViewItemStyle}" MouseDoubleClick="availableModsList_MouseDoubleClick" PreviewMouseLeftButtonDown="availableModsList_PreviewMouseLeftButtonDown" SelectionChanged="availableModsList_SelectionChanged" ContextMenuOpening="availableModsList_ContextMenuOpening" FocusManager.IsFocusScope="True" dd:DragDrop.UseDefaultDragAdorner="True" dd:DragDrop.DragHandler="{StaticResource ModListDragHandler}" dd:DragDrop.DropHandler="{StaticResource AvailableModsDropHandler}">
                                         <!-- [DAI fix] Reconfigure... -->
                                         <ListView.ContextMenu>
                                             <ContextMenu>
@@ -1484,7 +1485,9 @@
                                         </DockPanel>
                                     </Border>
 
-                                    <ListBox x:Name="appliedModsList" Grid.Row="1" dd:DragDrop.IsDragSource="True" dd:DragDrop.IsDropTarget="True" dd:DragDrop.UseDefaultDragAdorner="True" dd:DragDrop.DropHandler="{StaticResource AppliedModsDropHandler}" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="appliedModsList_SelectionChanged" ContextMenuOpening="appliedModsList_ContextMenuOpening" MouseDoubleClick="appliedModsList_MouseDoubleClick" SelectionMode="Extended" VerticalAlignment="Top">
+                                    <!-- [DAI fix] drop space under the last mod -->
+                                    <Border Grid.Row="1" Background="Transparent" DragOver="appliedModsSpace_DragOver" Drop="appliedModsSpace_Drop"/>
+                                    <ListBox x:Name="appliedModsList" Grid.Row="1" dd:DragDrop.IsDragSource="True" dd:DragDrop.IsDropTarget="True" dd:DragDrop.UseDefaultDragAdorner="True" dd:DragDrop.DragHandler="{StaticResource ModListDragHandler}" dd:DragDrop.DropHandler="{StaticResource AppliedModsDropHandler}" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="appliedModsList_SelectionChanged" ContextMenuOpening="appliedModsList_ContextMenuOpening" MouseDoubleClick="appliedModsList_MouseDoubleClick" SelectionMode="Extended" VerticalAlignment="Top">
                                         <!-- [DAI fix] Reconfigure... -->
                                         <ListBox.ContextMenu>
                                             <ContextMenu>
