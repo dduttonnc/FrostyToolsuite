@@ -990,7 +990,7 @@ namespace Frosty.Core
                 return false;
             }
 
-            App.Logger.Log("{0} is project format {1}, saved by {2}", DisplayName, version, file.Format.Editor);
+            App.Logger.Log("{0} uses project format {1}, the one {2} saves", DisplayName, version, file.Format.Editor);
             return true;
         }
 
