@@ -48,7 +48,7 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 - Backup leaves it out and Restore no longer brings it back
 
 ### DAV
-- Steam: game closes right after launch? Turn on 'Veilguard: Skip Steam Restart' (Options > Launch). The Steam overlay may not show (untested in Frosty)
+- Steam: game still closes right after launch with Early Mod Loader on and no Compatibility settings? Last resort: turn on 'Veilguard: Skip Steam Restart' (Options > Launch). The Steam overlay may not show (untested in Frosty)
 
 ### Star Wars Battlefront (2015)
 - Now a tested game, with no 'hasn't been tested' message (EA app only, Steam/Epic untested)

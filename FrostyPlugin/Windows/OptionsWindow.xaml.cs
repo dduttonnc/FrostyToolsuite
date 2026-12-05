@@ -93,7 +93,7 @@ namespace Frosty.Core.Windows
 
         [Category("Launch")]
         [DisplayName("Veilguard: Skip Steam Restart")]
-        [Description("Steam copies of Veilguard only. Puts a steam_appid.txt file in the game folder so Steam doesn't restart the game. Fixes the game closing right after launch when Steam has a Compatibility setting such as Disable fullscreen optimizations. The Steam overlay may not show. Turning it off removes Frosty's file.")]
+        [Description("Last resort, Steam copies of Veilguard only. Leave it off unless the game closes right after launch with mods and turning on Veilguard Early Mod Loader and removing Compatibility settings from Steam and the game didn't help. Puts a steam_appid.txt file in the game folder so Steam doesn't restart the game. The Steam overlay may not show. Turning it off removes Frosty's file.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool SteamNoRestart { get; set; } = false;
 
