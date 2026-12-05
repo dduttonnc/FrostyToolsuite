@@ -19,10 +19,13 @@ Code changes are marked with a `[DAI fix]` comment (`[MEA fix]`, `[DS fix]`, `[S
 - DAI import window labels: SingleDepthSection shows as 'Don't Fix Stretched Shadows', KeepSectionsWhole as 'Don't Fix Exploding Outfits'. Property names and config keys are unchanged. With either ticked, a Yes/No question explains the risk; 'Don't ask again' is stored per game as a bit mask in `MeshSetImportFixesOffAccepted` and asks again when a box is ticked that wasn't ticked then. Veilguard gets `FrostyMeshImportSettingsVeilguard` with the same label for SingleDepthSection and the same question; its import code is unchanged.
 - `FBXImporter.FoldSectionBones`: with no spare section (or a failed split) the section keeps its 63 most used bones. Each dropped bone's weight goes to the heaviest kept bone of the same vertex, else to the kept bone it is most often paired with. Same result byte for byte as the Mod Manager's `DaiShadowRepair.Fold` on the test mod. `DaiFolded` feeds the box that names the moved bones. The mesh editor then asks Yes/No; No runs the import again with `DaiKeepBoneWeights` set, which skips the fold.
 - `FBXImporter.DaiUnfixed` collects the sections the import tried to split and couldn't. The mesh editor shows them in a box after the import with what to change in Blender. `LeastUsedBones` sums the weights per bone slot in the section's vertex buffer and names the lowest ones, as many as the section is over 63 (10 at most), in the box and in the log warning.
+- Project load: new `ProjectFile` reads the whole .fbproject into an index (every field, asset data left in the file) before the Editor changes anything. `ProjectFormat` is the table of layouts: 9 to 13, 14 as 1.0.6.x or 1.0.7 wrote it, 15, 16, 17 with or without the mod page link, 18, 19. Layouts that share a version are tried in turn with value checks (flags, mip range, ebx magic, custom action list) and the first that fits the whole file wins. `IsOldChunkLayout` is gone. `FrostyProject.InternalLoad` applies the index. No real sample yet for 17 without the link, 14 as 1.0.7 wrote it, or 9 to 11 (`FrostyPlugin/IO/ProjectFile.cs` (new), `FrostyPlugin/IO/ProjectFormat.cs` (new), `FrostyPlugin/FrostyProject.cs`, `FrostyPlugin/FrostyCore.csproj`)
+- `EbxReader.CreateProjectReader` picks the reader from the stored data (RIFF, shared type descriptors, embedded type tables) for every game above ebx version 2, whatever the project version (`FrostySdk/IO/EbxReader.cs`)
+- Project load errors: a file that can't be read, a newer format or another game's project sets `LoadError` before the asset manager is reset (`FrostyProject.EditsReverted` says which). The Editor shows the reason in a box. A custom action type no handler reads stops the custom action list with a log warning. Edited ebx and res the game has no entry for are named in one log warning (`FrostyPlugin/FrostyProject.cs`, `FrostyEditor/Windows/MainWindow.xaml.cs`)
 
 ## 1.7.8
 
-Tag `2026.12.02.1`.
+Tag `2026.12.02.1`. The Editor was not released in this version.
 
 - Options: `FrostyPropertyGrid.FoldButtons` shows Expand All and Collapse All buttons beside the filter (`PART_ExpandAllButton`, `PART_CollapseAllButton`, `SetAllCategoriesExpanded`). Only the Options window sets it, other property grids are unchanged.
 - New `SharedConfig`: the settings both programs use are read and written through `shared_config.json` in `%LocalAppData%\Frosty`. The first run starts it from `manager_config.json`, each program keeps a copy in its own file, and a file watcher picks up the other program's saves while running (`FrostyPlugin/SharedConfig.cs` (new), `FrostyPlugin/Config.cs`, `FrostyPlugin/FrostyCore.csproj`)
@@ -45,7 +48,7 @@ Tag `2026.12.02.1`.
 
 ## 1.7.7.1
 
-Tag `2026.11.30.1`.
+Tag `2026.11.30.1`. The Editor was not released in this version.
 
 - The Options window is resizable and saves its size per program (`OptionsWindowWidth`, `OptionsWindowHeight`). Its page description is resizable too (`FrostyPropertyGrid.DescriptionResizable`). Marked `[DAI fix]` (`FrostyPlugin/Windows/OptionsWindow.xaml`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyPlugin/Controls/FrostyPropertyGrid.cs`, `FrostyPlugin/Themes/Generic.xaml`)
 - Discord links are back in the About window and Editor start page (`App.ShowDiscordLinks`): this version (https://discord.gg/Fwxf3sxRu5) and the original Frosty Toolsuite (https://discord.gg/sB8ZUAT). The Veilguard Support link is removed (`FrostyPlugin/App.cs`, `FrostyPlugin/Windows/AboutWindow.xaml(.cs)`, `FrostyEditor/Windows/MainWindow.xaml(.cs)`, `README.md`, `QUICK_NOTES.md`)
@@ -60,7 +63,7 @@ Tag `2026.11.30.1`.
 
 ## 1.7.6
 
-Tag `2026.11.27.1`.
+Tag `2026.11.27.1`. The Editor was not released in this version.
 
 - Mod Manager Options regrouped into Launch, Mods & ModData, Logging, Interface, Performance and Updates (new `IPropertyGridLayout`). 'Print Log' is now 'ModData Build Log' (Editor too), config keys unchanged (`FrostyPlugin/Controls/FrostyPropertyGrid.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostySdk/DiagnosticLog.cs`)
 - A running game no longer just blocks the launch: `EndRunningGame` offers to end it, in the Editor too. New 'Terminate Stuck Game' option (`TerminateStuckGame`, Launch, on by default) (`FrostyModSupport/FrostyModExecutor.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyPlugin/DiagnosticReport.cs`)
@@ -68,7 +71,7 @@ Tag `2026.11.27.1`.
 
 ## 1.7.5
 
-Tag `2026.11.26.1`.
+Tag `2026.11.26.1`. The Editor was not released in this version.
 
 - The Launch Platform plugin is in `Plugins` again, back to t3m1X's v1.0.1.0 from 1.0.6.3 (Steam fix, 'Keep Platform Launched'). `RunPreLaunchActions`/`RunPostLaunchActions` log plugin launch errors instead of crashing. Steam/Epic untested (`Plugins/LaunchPlatformPlugin/`, `FrostyPlugin/Managers/PluginManager.cs`, `FrostyModManager/Windows/MainWindow.xaml.cs`, `FrostyEditor/Windows/MainWindow.xaml.cs`)
 - Detailed view for the apply window: finished steps with times, the current step and each running superbundle job, built by `ProgressDetails`. `FrostyTaskLogger` now implements `ILoadingListLogger` (`FrostyPlugin/Windows/FrostyTaskWindow.xaml(.cs)`, `FrostyPlugin/FrostyTaskLogger.cs`, `FrostyModSupport/FrostyModExecutor.cs`, `FrostyModSupport/Actions/StandardModExecutor.cs`, `FrostyModSupport/Actions/CasModExecutor.cs`)
@@ -76,13 +79,13 @@ Tag `2026.11.26.1`.
 
 ## 1.7.1
 
-Tag `2026.11.24.1`.
+Tag `2026.11.24.1`. The Editor was not released in this version.
 
 - MEA counts as supported, like DAI and DAV, and no longer shows "not supported". Other games get an "untested with this version" Yes/No note instead of a refusal (`FrostyModManager/Windows/PrelaunchWindow2.xaml.cs`, `FrostyEditor/Windows/PrelaunchWindow2.xaml.cs`, `FrostyPlugin/Windows/FrostyProfileSelectWindow.xaml.cs`)
 
 ## 1.7
 
-Tag `2026.11.21.1`. Base: J-Lyt's branch `DragonAge` (https://github.com/J-Lyt/FrostyToolsuite, 68f741f "v1.0.7 - 2026.08.21.0").
+Tag `2026.11.21.1`. Base: J-Lyt's branch `DragonAge` (https://github.com/J-Lyt/FrostyToolsuite, 68f741f "v1.0.7 - 2026.08.21.0"). The Editor was not released in this version.
 
 - DAI: can be picked again in the profile pickers (`FrostyModManager/Windows/PrelaunchWindow2.xaml.cs`, `FrostyEditor/Windows/PrelaunchWindow2.xaml.cs`, `FrostyPlugin/Windows/FrostyProfileSelectWindow.xaml.cs`)
 - The solution lists four plugins (AnimationEditorPlugin, UnifyAssetsPlugin, DatapathFixPlugin, MeshVariationDbPlugin) as SDK-style, so Visual Studio 2022 loads them. DatapathFix(DEBUG) always builds `Debug - Veilguard`, so DatapathFixPlugin finds `DatapathFix(DEBUG).exe` (`FrostyEditor/FrostyEditor.sln`)

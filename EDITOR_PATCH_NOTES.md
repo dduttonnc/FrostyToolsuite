@@ -27,9 +27,15 @@ Improvements:
 - Editor (DAI): when an outfit is left over the limit, a box lists what still uses more than 63 bones, names the bones each part uses least and says what to change in Blender
 - Editor: the Dragon Age Inquisition settings and wording in the mesh import window only show when Dragon Age Inquisition is loaded. Other games see their own settings as before
 - Editor: importing a mesh with the wrong skeleton now names the missing bone and says to pick the skeleton it was exported with, instead of 'Index was out of range'
+- Editor: projects saved by the Dead Space and NFS Unbound Editor open. It uses the same project number as the Veilguard Editor for a different layout, so they read wrong before (not tested with a real project yet)
+- Editor: the edits inside a project are read by what they are, not by the project number, so projects from other 1.0.7 based Editors keep their edits (Battle for Neighborville untested)
+- Editor: a project that can't be opened is refused before anything changes, and a box says why (saved by a newer Editor, made for another game, damaged). What you had open stays as it was
+- Editor: a project with edits from a plugin you don't have still opens. The log names what was left out
+- Editor: when a project has edits to assets the game doesn't have (a missing DLC or patch, for example), the log names them. They were left out without a word before
 
 v1.7.8 - 2026.12.02.1
 --------
+The Editor was not released in this version. The changes below will be in the first Editor release.
 The Editor now uses the settings saved in the Mod Manager for everything the two share.
 
 Improvements:
@@ -62,10 +68,12 @@ Bug Fixes:
 
 v1.7.7.2 - 2026.12.01.1
 --------
-Nothing Editor-specific in this version.
+The Editor was not released in this version.
 
 v1.7.7.1 - 2026.11.30.1
 --------
+The Editor was not released in this version. The changes below will be in the first Editor release.
+
 Improvements:
 - The Options window can be resized in the Mod Manager and Editor and opens at its last size. Its description panel can be resized too and keeps its height
 - Discord links are back in the About window and the Editor's start page, for this version (1.7+) and for the original Frosty. The Veilguard modding server link stays hidden
@@ -80,6 +88,8 @@ Bug Fixes:
 
 v1.7.6 - 2026.11.27.1
 --------
+The Editor was not released in this version. The changes below will be in the first Editor release.
+
 Improvements:
 - Mod Manager Options are sorted into groups (Launch, Mods & ModData, Logging, Interface, Performance, Updates), and 'Print Log' is now 'ModData Build Log' (Editor too). Saved settings are kept
 - Launching while the game is stuck in the background now offers to end it, from the Editor too (anything unsaved in the game is lost). New 'Terminate Stuck Game' option (Options > Launch), on by default
@@ -87,6 +97,8 @@ Improvements:
 
 v1.7.5 - 2026.11.26.1
 --------
+The Editor was not released in this version. The changes below will be in the first Editor release.
+
 Improvements:
 - Applying mods gets a Detailed window like the cache window (always Detailed in the Editor). New 'Progress View' option (Options > Manager) sets both to Detailed (default) or Simple, the old one-line look
 
@@ -95,22 +107,23 @@ Bug Fixes:
 
 v1.7.4 - 2026.11.25.1
 --------
-Nothing Editor-specific in this version.
+The Editor was not released in this version.
 
 v1.7.3 - 2026.11.24.3
 --------
-Nothing Editor-specific in this version.
+The Editor was not released in this version.
 
 v1.7.2 - 2026.11.24.2
 --------
-Nothing Editor-specific in this version.
+The Editor was not released in this version.
 
 v1.7.1 - 2026.11.24.1
 --------
-Nothing Editor-specific in this version.
+The Editor was not released in this version.
 
 v1.7 - 2026.11.21.1
 --------
+The Editor was not released in this version. The changes below will be in the first Editor release.
 Built on J-Lyt's Veilguard Frosty (v1.0.7 - 2026.08.21.0).
 
 Misc:
@@ -118,7 +131,7 @@ Misc:
 
 v1.0.6.4-dai.1 - 2026.11.19.0
 --------
-Nothing Editor-specific in this version.
+The Editor was not released in this version.
 
 # 2. J-Lyt's Frosty
 
