@@ -4561,6 +4561,9 @@ namespace Frosty.ModSupport
             public HashSet<int> ChunkBundles;
         }
 
+        // [DAI fix] name hash of each game chunk a texture swap removes, to find its chunk meta in DLC bundles
+        private ConcurrentDictionary<Guid, int> m_removedChunkHashes = new ConcurrentDictionary<Guid, int>();
+
         // the game keeps at most one chunk per texture in a bundle; keep the one the winning header points at
         private void ReconcileTextureChunks()
         {
@@ -4603,7 +4606,10 @@ namespace Frosty.ModSupport
                     else if (m_modifiedChunks.ContainsKey(tex.ChunkId) || tex.ChunkBundles.Contains(bundle.Name))
                     {
                         if (tex.OriginalChunkId != Guid.Empty)
+                        {
                             bundle.Remove.Chunks.Add(tex.OriginalChunkId);
+                            m_removedChunkHashes[tex.OriginalChunkId] = (int)tex.NameHash;
+                        }
                         if (!tex.ChunkBundles.Contains(bundle.Name) && bundle.Add.Chunks.Add(tex.ChunkId))
                             added.Add(tex.ChunkId);
                     }
