@@ -37,6 +37,7 @@ Improvements:
 - Editor (DAI and MEA): the mod page link and edits from plugins Frosty 1.0.6 can't read stay in the project for this Editor. Those plugin edits are left out of the exported mod, and the log names them
 - Editor: the log says which project format a save used and which mod format an export used, and which Frosty reads it
 - Editor (Battlefront II, Battlefront 2015, Garden Warfare 2): loading the game a second time no longer crashes with 'Could not find a part of the path ... AssetBankProfiles'
+- Editor (Battlefront II): saving a project with edited assets no longer crashes with 'Nullable object must have a value'. The same fix covers the other games of that generation, FIFA 18 to Battlefield V and NFS Heat (untested)
 
 v1.7.8 - 2026.12.02.1
 --------

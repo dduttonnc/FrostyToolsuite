@@ -18,6 +18,7 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 - A project that can't be opened says why, and leaves what you had open alone
 - DAI and MEA: projects and mods are saved so Frosty 1.0.6 can open them. Turn on 'Always Save In The Newest Format' (Options > Editor) for the old way
 - SWBF2: the Editor no longer crashes the second time the game is loaded
+- SWBF2: saving a project no longer crashes
 
 ## 1.7.8
 
