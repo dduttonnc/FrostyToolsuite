@@ -16,6 +16,7 @@ Nothing to delete after updating.
 - A mod for another game now says which game it's for when you add it
 - Mods for another game in a game's Mods folder are moved to the right game's folder at startup
 - Windows Defender is less likely to flag the Mod Manager as a Trojan when DatapathFix is installed
+- Applied Mods: a mod dropped below the last mod moves to the bottom instead of leaving a stuck copy on screen
 
 ### General
 - Online-only games Frosty will never support (Garden Warfare, Anthem, NFS Edge, Battlefield 2042) show '(Not Supported)' and can't be loaded
