@@ -467,14 +467,10 @@ namespace FrostyEditor.Windows
                         App.PluginManager.RunPreLaunchActions(task.TaskLogger, PluginManagerType.Editor, cancelToken.Token);
 
                         task.Update("Exporting Mod");
-                        ExportMod(editorSettings, $"Mods/{ProfilesLibrary.ProfileName}/{editorModName}", true);
+                        ExportMod(editorSettings, $"Mods/{ProfilesLibrary.ProfileName}/{editorModName}", true, cancelToken.Token);
                         modPaths.Add(editorModName);
                         App.Logger.Log("Temporary editor mod saved to {0}", $"Mods/{ProfilesLibrary.ProfileName}/{editorModName}");
                         
-                        // allow cancelling in case of a big mod (will cancel after processing the mod)
-                        // @todo: add cancellation to different stages of mod exportation, to allow cancelling
-                        //        at any stage of a large mod
-
                         cancelToken.Token.ThrowIfCancellationRequested();
 
                         // Remove mods.json
@@ -526,7 +522,26 @@ namespace FrostyEditor.Windows
 
         public void ExportMod(ModSettings modSettings, string filename, bool bSilent)
         {
-            m_project.WriteToMod(filename, modSettings);
+            ExportMod(modSettings, filename, bSilent, CancellationToken.None);
+        }
+
+        // [Editor fix] the mod is written to a .part file first, so a cancelled or failed export keeps the mod that was there
+        public void ExportMod(ModSettings modSettings, string filename, bool bSilent, CancellationToken cancelToken)
+        {
+            string partFile = filename + ".part";
+            try
+            {
+                m_project.WriteToMod(partFile, modSettings, cancelToken);
+                if (File.Exists(filename))
+                    File.Delete(filename);
+                File.Move(partFile, filename);
+            }
+            finally
+            {
+                if (File.Exists(partFile))
+                    File.Delete(partFile);
+            }
+
             if (!bSilent)
             {
                 App.Logger.Log("Mod saved to {0}", filename);

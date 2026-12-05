@@ -7,6 +7,7 @@ using FrostySdk.Managers;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
 using System.Linq;
 using FrostySdk.Managers.Entries;
 using System.Diagnostics;
@@ -342,6 +343,12 @@ namespace Frosty.Core.IO
 
         public void WriteProject(FrostyProject project)
         {
+            WriteProject(project, CancellationToken.None);
+        }
+
+        // [Editor fix] the export can be cancelled between assets, as in Frosty 1.0.6.3
+        public void WriteProject(FrostyProject project, CancellationToken cancelToken)
+        {
             Write(FrostyMod.Magic);
             Write(Format.ModVersion);
             Write(0xDEADBEEFDEADBEEF);
@@ -409,6 +416,8 @@ namespace Frosty.Core.IO
                         AddResource(new EbxResource(entry, manifest));
                     }
                 }
+
+                cancelToken.ThrowIfCancellationRequested();
             }
 
             // res
@@ -435,6 +444,8 @@ namespace Frosty.Core.IO
                         AddResource(new ResResource(entry, manifest, Format));
                     }
                 }
+
+                cancelToken.ThrowIfCancellationRequested();
             }
 
             // chunks
@@ -445,6 +456,8 @@ namespace Frosty.Core.IO
 
                 if (entry.IsDirectlyModified)
                     AddResource(new ChunkResource(entry, manifest, Format));
+
+                cancelToken.ThrowIfCancellationRequested();
             }
 
             // legacy custom action handler
@@ -469,7 +482,10 @@ namespace Frosty.Core.IO
             // write resources
             Write(resources.Count);
             foreach (EditorModResource resource in resources)
+            {
                 resource.Write(this);
+                cancelToken.ThrowIfCancellationRequested();
+            }
 
             // write manifest + data
             long manifestOffset = Position;

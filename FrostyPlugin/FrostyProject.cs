@@ -4,6 +4,7 @@ using FrostySdk.Managers;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
 using System.Linq;
 using Frosty.Hash;
 using FrostySdk.Resources;
@@ -424,8 +425,13 @@ namespace Frosty.Core
 
         public void WriteToMod(string filename, ModSettings overrideSettings)
         {
+            WriteToMod(filename, overrideSettings, CancellationToken.None);
+        }
+
+        public void WriteToMod(string filename, ModSettings overrideSettings, CancellationToken cancelToken)
+        {
             using (FrostyModWriter writer = new FrostyModWriter(new FileStream(filename, FileMode.Create), overrideSettings))
-                writer.WriteProject(this);
+                writer.WriteProject(this, cancelToken);
         }
 
         private static List<ProjectFile.LinkedAsset> GetLinkedAssets(AssetEntry entry)
