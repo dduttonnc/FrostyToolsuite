@@ -1297,6 +1297,7 @@ namespace Frosty.Core
                 }
             }
 
+            App.Logger.Log("{0} uses project format {1}, the one early Frosty Editor versions saved", DisplayName, version);
             return true;
         }
     }
