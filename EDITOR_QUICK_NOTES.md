@@ -19,6 +19,8 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 ## 1.7.8
 
+The Editor was not released in this version. These changes will be in the first Editor release.
+
 - The Editor shares its settings with the Mod Manager: Launch, Mods & ModData, Logging, Interface, Performance, Updates and the game pages. Turn off 'Share Settings With Mod Manager' (Options > Editor) to go back
 - The Editor follows the Theme option and gets the four Dragon Age themes
 - DAI: imported outfit meshes no longer cast long, stretched shadows in game. Tick 'Single Depth Section' in the import window for the old way
@@ -34,6 +36,8 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 ## 1.7.7.1
 
+The Editor was not released in this version. These changes will be in the first Editor release.
+
 - Editor: saved projects open with their edits again, including projects from Frosty 1.0.6.3
 - DAI, MEA and SWBF2: the last value in some lists is no longer zeroed when the Editor saves or a plugin merges mods
 - DAI, MEA and SWBF2: saving is much faster
@@ -44,15 +48,21 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 ## 1.7.6
 
+The Editor was not released in this version. These changes will be in the first Editor release.
+
 - 'Print Log' is now called 'ModData Build Log'
 - Launching offers to end a game stuck in the background
 - The Editor gets the new Dark look
 
 ## 1.7.5
 
+The Editor was not released in this version. These changes will be in the first Editor release.
+
 - The window shown while mods are applied now shows each step
 - A plugin that fails at launch no longer closes the Editor
 
 ## 1.7
+
+The Editor was not released in this version. These changes will be in the first Editor release.
 
 - Built on J-Lyt's Veilguard Frosty, and the version is now 1.7
