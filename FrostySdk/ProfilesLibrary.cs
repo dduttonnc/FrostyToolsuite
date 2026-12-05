@@ -168,7 +168,7 @@ namespace FrostySdk
                     Profile profileStruct = new Profile();
                     {
                         profileStruct.Name = keys[i];
-                        profileStruct.DisplayName = DecodeString(reader);
+                        profileStruct.DisplayName = AddYear(keys[i], DecodeString(reader));
                         profileStruct.DataVersion = reader.ReadInt();
                         profileStruct.CacheName = DecodeString(reader);
                         profileStruct.Deobfuscator = DecodeString(reader);
@@ -238,6 +238,21 @@ namespace FrostySdk
             m_effectiveProfile = profile.Value;
 
             return m_effectiveProfile.DisplayName;
+        }
+
+        // [SWBF fix] so the 2015 game isn't mistaken for the 2004 original
+        public static string AddYear(string profileKey, string name)
+        {
+            if (name != null && profileKey.Equals("starwarsbattlefront", StringComparison.OrdinalIgnoreCase) && !name.Contains("(2015)"))
+                return name + " (2015)";
+            return name;
+        }
+
+        // [DAI fix] GetProfileDisplayName also switches the loaded profile, this one only looks the name up
+        public static string FindDisplayName(string profileKey)
+        {
+            int index = m_profiles.FindIndex((Profile a) => a.Name.Equals(profileKey, StringComparison.OrdinalIgnoreCase));
+            return (index != -1) ? m_profiles[index].DisplayName : profileKey;
         }
 
         public static bool SelectProfile(ProfileVersion version)

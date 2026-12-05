@@ -17,6 +17,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Media;
+using System.Runtime;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -195,6 +196,7 @@ namespace Frosty.ModSupport
         private ResourceManager m_rm;
         private AssetManager m_am;
         private ILogger m_logger;
+        private MemoryPeak m_memory;
 
         private List<string> m_addedSuperBundles = new List<string>();
 
@@ -210,6 +212,7 @@ namespace Frosty.ModSupport
         private ConcurrentDictionary<Sha1, ArchiveInfo> m_archiveData = new ConcurrentDictionary<Sha1, ArchiveInfo>();
         private int m_numArchiveEntries = 0;
         private int m_numTasks;
+        private CancellationToken m_cancelToken;
 
         private CasDataInfo m_casData = new CasDataInfo();
         private static int s_chunksBundleHash = Fnv1.HashString("chunks"); // should not be used, only here to ignore old mods adding assets to it
@@ -260,10 +263,10 @@ namespace Frosty.ModSupport
                     writer.WriteLine($"{ProfilesLibrary.DisplayName}, pack '{modPackName}', {DateTime.Now}");
                     writer.WriteLine(string.Empty);
 
-                    // [DAI fix] which meshes Fix Stretched Mod Shadows changed or had to leave
+                    // [DAI fix] which meshes Fix Stretched Mod Outfits changed or had to leave
                     if (m_shadowRepairLog.Count > 0)
                     {
-                        writer.WriteLine("Fix Stretched Mod Shadows:");
+                        writer.WriteLine("Fix Stretched Mod Outfits:");
                         foreach (IGrouping<string, KeyValuePair<string, string>> mod in m_shadowRepairLog.GroupBy(l => l.Key).OrderBy(g => g.Key))
                         {
                             writer.WriteLine($"  {mod.Key}:");
@@ -567,6 +570,13 @@ namespace Frosty.ModSupport
         private static bool DaiShadowRepairOn => Config.Get<bool>(Frosty.Core.Windows.DaiPatchVersionOptionsData.ShadowRepairKey, true, ConfigScope.Game);
 
         // an option that changes what is written is part of the marker, so switching it rebuilds ModData once
+        // [DAI fix] the marker also notes when mods.json was written, so ModData another Frosty version rebuilt is noticed
+        private string ModsJsonStamp(string modDataPath)
+        {
+            FileInfo modsJson = new FileInfo(Path.Combine(modDataPath, m_patchPath, "mods.json"));
+            return modsJson.Exists ? "mods.json " + modsJson.LastWriteTimeUtc.Ticks + " " + modsJson.Length : "";
+        }
+
         private static string ModDataMarker => DataVersions.ModDataVersion.ToString() + ((IsDai && !DaiShadowRepairOn) ? " shadow repair off" : "");
 
         private void AddChunkSuperBundles(ChunkAssetEntry chunkEntry, HashSet<int> bundles, List<int> superBundles)
@@ -1114,6 +1124,8 @@ namespace Frosty.ModSupport
 
             // obtain bundles to modify
             DbObject resourceList = mod.GetValue<DbObject>("resources");
+            HashSet<int> modifiedIds = new HashSet<int>();
+            HashSet<Tuple<int, int>> listedActions = new HashSet<Tuple<int, int>>();
             foreach (DbObject action in mod.GetValue<DbObject>("actions"))
             {
                 int bundle = Fnv1.HashString(action.GetValue<string>("bundle").ToLower());
@@ -1130,6 +1142,10 @@ namespace Frosty.ModSupport
 
                 ModBundleInfo modBundle = m_modifiedBundles[bundle];
                 DbObject resource = resourceList[resourceId] as DbObject;
+
+                listedActions.Add(Tuple.Create(bundle, resourceId));
+                if (actionType == "modify" && bundle != s_chunksBundleHash)
+                    modifiedIds.Add(resourceId);
 
                 string resName = resource.GetValue<string>("name");
                 string resType = resource.GetValue<string>("type");
@@ -1159,6 +1175,42 @@ namespace Frosty.ModSupport
                         case "ebx": modBundle.Remove.Ebx.Add(resName); break;
                         case "res": modBundle.Remove.Res.Add(resName); break;
                         case "chunk": modBundle.Remove.Chunks.Add(new Guid(resName)); break;
+                    }
+                }
+            }
+
+            // [DAI fix] old mods and converted .daimods list only the bundles their author knew, which leaves out DLC areas
+            if (IsDai)
+            {
+                foreach (int resourceId in modifiedIds)
+                {
+                    DbObject resource = resourceList[resourceId] as DbObject;
+                    string resName = resource.GetValue<string>("name");
+                    string resType = resource.GetValue<string>("type");
+
+                    AssetEntry original = null;
+                    switch (resType)
+                    {
+                        case "ebx": original = m_am.GetEbxEntry(resName); break;
+                        case "res": original = m_am.GetResEntry(resName); break;
+                        case "chunk": original = m_am.GetChunkEntry(new Guid(resName)); break;
+                    }
+                    if (original == null)
+                        continue;
+
+                    foreach (int bid in original.Bundles)
+                    {
+                        int bundle = HashBundle(m_am.GetBundleEntry(bid));
+                        if (listedActions.Contains(Tuple.Create(bundle, resourceId)))
+                            continue;
+
+                        ModBundleInfo modBundle = m_modifiedBundles.GetOrAdd(bundle, new ModBundleInfo() { Name = bundle });
+                        switch (resType)
+                        {
+                            case "ebx": modBundle.Modify.AddEbx(resName); break;
+                            case "res": modBundle.Modify.AddRes(resName); break;
+                            case "chunk": modBundle.Modify.AddChunk(new Guid(resName)); break;
+                        }
                     }
                 }
             }
@@ -1451,7 +1503,54 @@ namespace Frosty.ModSupport
         {
             // [DAI fix] a second Mod Manager warns before it ends this one part way through
             using (CheckOnly ? null : InstanceMarks.Set(InstanceMarks.ApplyingMods))
-                return RunMods(inFs, cancelToken, inLogger, rootPath, modPackName, additionalArgs, modPaths);
+            {
+                try
+                {
+                    m_cancelToken = cancelToken;
+                    return RunMods(inFs, cancelToken, inLogger, rootPath, modPackName, additionalArgs, modPaths);
+                }
+                catch (OperationCanceledException)
+                {
+                    WaitForBundleTasks();
+                    throw;
+                }
+                finally
+                {
+                    ReleaseBuildData();
+                }
+            }
+        }
+
+        // [DAI fix] a cancel left superbundle threads writing into ModData while it was deleted
+        private void WaitForBundleTasks()
+        {
+            Stopwatch wait = Stopwatch.StartNew();
+            while (Volatile.Read(ref m_numTasks) > 0 && wait.Elapsed.TotalMinutes < 5)
+                Thread.Sleep(20);
+        }
+
+        // [DAI fix] the mod data and the game's asset lists stayed in memory after a build until some later cleanup, which an idle Frosty may never run
+        private void ReleaseBuildData()
+        {
+            m_memory?.Dispose();
+            if (m_am == null && m_archiveData.IsEmpty)
+                return;
+
+            m_archiveData.Clear();
+            m_modifiedEbx.Clear();
+            m_modifiedRes.Clear();
+            m_modifiedChunks.Clear();
+            m_modifiedFs.Clear();
+            m_modifiedBundles.Clear();
+            m_modifiedSuperBundles.Clear();
+            m_addedBundles.Clear();
+            m_resources.Clear();
+            m_casData = new CasDataInfo();
+            m_am = null;
+            m_rm = null;
+
+            GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
+            GC.Collect();
         }
 
         private int RunMods(FileSystemManager inFs, CancellationToken cancelToken, ILogger inLogger, string rootPath, string modPackName, string additionalArgs, string[] modPaths)
@@ -1547,10 +1646,17 @@ namespace Frosty.ModSupport
 
             // [DAI fix] ModData from a Frosty version that applied this game's mods differently is rebuilt
             string dataVersionPath = Path.Combine(modDataPath, m_patchPath, "moddata_version.txt");
-            if (!needsModding && (!File.Exists(dataVersionPath) || File.ReadAllText(dataVersionPath).Trim() != ModDataMarker))
+            string[] marker = File.Exists(dataVersionPath) ? File.ReadAllLines(dataVersionPath) : new string[0];
+            if (!needsModding && (marker.Length == 0 || marker[0].Trim() != ModDataMarker))
             {
-                bool sameVersion = File.Exists(dataVersionPath) && File.ReadAllText(dataVersionPath).Trim().Split(' ')[0] == DataVersions.ModDataVersion.ToString();
+                bool sameVersion = marker.Length > 0 && marker[0].Trim().Split(' ')[0] == DataVersions.ModDataVersion.ToString();
                 App.Logger.Log(sameVersion ? "An option that changes ModData was changed, rebuilding" : "ModData was created by an older version of Frosty, rebuilding");
+                needsModding = true;
+            }
+            else if (!needsModding && marker.Length > 1 && !string.IsNullOrWhiteSpace(marker[1]) && marker[1].Trim() != ModsJsonStamp(modDataPath))
+            {
+                // older Frosty versions rebuild ModData without removing this marker
+                App.Logger.Log("ModData was rebuilt by another version of Frosty, rebuilding");
                 needsModding = true;
             }
 
@@ -1601,6 +1707,7 @@ namespace Frosty.ModSupport
                 cancelToken.ThrowIfCancellationRequested();
                 // [DAI fix] each step's time goes to the log, to see where applying mods spends its time
                 Stopwatch stepWatch = Stopwatch.StartNew();
+                m_memory = new MemoryPeak();
                 bool listsTasks = !ProfilesLibrary.IsLoaded(ProfileVersion.Fifa19, ProfileVersion.Fifa20, ProfileVersion.Madden20,
                     ProfileVersion.StarWarsBattlefrontII, ProfileVersion.Battlefield5, ProfileVersion.StarWarsSquadrons);
                 ProgressDetails progress = new ProgressDetails(m_logger, listsTasks);
@@ -1628,16 +1735,27 @@ namespace Frosty.ModSupport
                     }
                 }
 
-                m_rm = new ResourceManager(m_fs);
-                m_rm.SetLogger(m_logger);
-                m_rm.Initialize();
+                // [DAI fix] the Mod Manager already has this game's cache loaded, so it isn't loaded a second time
+                AssetManager loaded = App.IsEditor ? null : App.AssetManager;
+                if (loaded != null && App.ResourceManager != null && loaded.FileSystem != null && loaded.FileSystem.Head == m_fs.Head
+                    && string.Equals(loaded.FileSystem.BasePath, m_fs.BasePath, StringComparison.OrdinalIgnoreCase))
+                {
+                    m_rm = App.ResourceManager;
+                    m_am = loaded;
+                }
+                else
+                {
+                    m_rm = new ResourceManager(m_fs);
+                    m_rm.SetLogger(m_logger);
+                    m_rm.Initialize();
 
-                cancelToken.ThrowIfCancellationRequested();
-                Logger.Log("Loading " + ProfilesLibrary.CacheName + ".cache");
+                    cancelToken.ThrowIfCancellationRequested();
+                    Logger.Log("Loading " + ProfilesLibrary.CacheName + ".cache");
 
-                m_am = new AssetManager(m_fs, m_rm);
-                m_am.SetLogger(m_logger);
-                m_am.Initialize(additionalStartup: false);
+                    m_am = new AssetManager(m_fs, m_rm);
+                    m_am.SetLogger(m_logger);
+                    m_am.Initialize(additionalStartup: false);
+                }
                 logStepTime("Loading the cache");
 
                 cancelToken.ThrowIfCancellationRequested();
@@ -2596,7 +2714,7 @@ namespace Frosty.ModSupport
 
                 // create the frosty mod list file
                 File.WriteAllText(Path.Combine(modDataPath, m_patchPath, "mods.json"), JsonConvert.SerializeObject(GenerateModInfoList(modPaths, rootPath), Formatting.Indented));
-                File.WriteAllText(dataVersionPath, ModDataMarker);
+                File.WriteAllText(dataVersionPath, ModDataMarker + Environment.NewLine + ModsJsonStamp(modDataPath));
                 ModDataChanging = false;
                 ModDataBuilt = true;
                 logStepTime("Writing manifest");
@@ -2613,6 +2731,13 @@ namespace Frosty.ModSupport
                 {
                     App.Logger.Log($"Applied Mods in {watch.Elapsed.TotalSeconds:0.0}s ({WorkerPool.MaxThreads} CPU threads)");
                 }
+
+                // [DAI fix] the most memory the build used and what is left once its data is let go, to see what a change does to memory
+                MemoryPeak memory = m_memory;
+                ReleaseBuildData();
+                string memoryLine = memory.Finish(true);
+                if (memoryLine != null)
+                    App.Logger.Log(memoryLine);
             }
             else
             {
@@ -4436,6 +4561,9 @@ namespace Frosty.ModSupport
             public HashSet<int> ChunkBundles;
         }
 
+        // [DAI fix] name hash of each game chunk a texture swap removes, to find its chunk meta in DLC bundles
+        private ConcurrentDictionary<Guid, int> m_removedChunkHashes = new ConcurrentDictionary<Guid, int>();
+
         // the game keeps at most one chunk per texture in a bundle; keep the one the winning header points at
         private void ReconcileTextureChunks()
         {
@@ -4478,7 +4606,10 @@ namespace Frosty.ModSupport
                     else if (m_modifiedChunks.ContainsKey(tex.ChunkId) || tex.ChunkBundles.Contains(bundle.Name))
                     {
                         if (tex.OriginalChunkId != Guid.Empty)
+                        {
                             bundle.Remove.Chunks.Add(tex.OriginalChunkId);
+                            m_removedChunkHashes[tex.OriginalChunkId] = (int)tex.NameHash;
+                        }
                         if (!tex.ChunkBundles.Contains(bundle.Name) && bundle.Add.Chunks.Add(tex.ChunkId))
                             added.Add(tex.ChunkId);
                     }
@@ -4565,7 +4696,7 @@ namespace Frosty.ModSupport
             return hashes;
         }
 
-        // [DAI fix] the mod each mesh came from and one line per mesh, for the Fix Stretched Mod Shadows list in the ModData Build Log
+        // [DAI fix] the mod each mesh came from and one line per mesh, for the Fix Stretched Mod Outfits list in the ModData Build Log
         private string m_loadingMod;
         private ConcurrentDictionary<string, string> m_meshMods = new ConcurrentDictionary<string, string>();
         private List<KeyValuePair<string, string>> m_shadowRepairLog = new List<KeyValuePair<string, string>>();
@@ -4576,7 +4707,7 @@ namespace Frosty.ModSupport
                 m_meshMods[entry.Name] = m_loadingMod;
         }
 
-        // [DAI fix] meshes imported with the Editor keep one shadow section for the whole outfit; split it when it has too many bones
+        // [DAI fix] meshes imported with the Editor can have the whole outfit or its shadow in one section; split it when it has too many bones
         private void RepairDaiShadowSections()
         {
             Dictionary<Sha1, List<KeyValuePair<byte[], byte[]>>> compressed = new Dictionary<Sha1, List<KeyValuePair<byte[], byte[]>>>();
@@ -4609,8 +4740,8 @@ namespace Frosty.ModSupport
                     if (unrepairedBones > 0)
                     {
                         unrepaired++;
-                        m_shadowRepairLog.Add(new KeyValuePair<string, string>(modName, $"not repaired: {res.Name} ({unrepairedBones} bones in one shadow section, it may look stretched in game)"));
-                        DiagnosticLog.Log($"Shadow repair: {res.Name} from '{modName}' not repaired, {unrepairedBones} bones in one shadow section");
+                        m_shadowRepairLog.Add(new KeyValuePair<string, string>(modName, $"not repaired: {res.Name} ({unrepairedBones} bones in one section, it may look stretched in game)"));
+                        DiagnosticLog.Log($"Outfit repair: {res.Name} from '{modName}' not repaired, {unrepairedBones} bones in one section");
                     }
                     if (result == null)
                         continue;
@@ -4646,23 +4777,28 @@ namespace Frosty.ModSupport
 
                     repaired++;
                     repairedMods.Add(modName);
-                    m_shadowRepairLog.Add(new KeyValuePair<string, string>(modName, $"repaired: {res.Name} ({result.BonesBefore} -> {result.BonesAfter} bones in one shadow section)"));
-                    DiagnosticLog.Log($"Shadow repair: {res.Name} from '{modName}', {result.Sections} shadow section(s) split, most bones in one section {result.BonesBefore} -> {result.BonesAfter}");
+                    string bones = string.Join(", ", new[]
+                    {
+                        result.BonesBefore > 0 ? $"outfit {result.BonesBefore} -> {result.BonesAfter}" : null,
+                        result.ShadowBonesBefore > 0 ? $"shadow {result.ShadowBonesBefore} -> {result.ShadowBonesAfter}" : null
+                    }.Where(b => b != null));
+                    m_shadowRepairLog.Add(new KeyValuePair<string, string>(modName, $"repaired: {res.Name} ({bones} bones in one section)"));
+                    DiagnosticLog.Log($"Outfit repair: {res.Name} from '{modName}', {result.Sections} section(s) split, {result.Folded} with the least used bones merged, {bones}");
                 }
                 catch (Exception e)
                 {
-                    DiagnosticLog.Log($"Shadow repair skipped for {res.Name}: {e.Message}");
+                    DiagnosticLog.Log($"Outfit repair skipped for {res.Name}: {e.Message}");
                 }
             }
 
             // one line here, the meshes are listed in the ModData Build Log
             string where = Config.Get<bool>("PrintLog", false) ? "" : " (turn on ModData Build Log in Options to list them)";
             if (repaired > 0 && unrepaired > 0)
-                App.Logger.Log("Repaired the shadows of {0} mesh(es) in {1} mod(s), {2} could not be repaired{3}", repaired, repairedMods.Count, unrepaired, where);
+                App.Logger.Log("Repaired {0} outfit mesh(es) in {1} mod(s), {2} could not be repaired{3}", repaired, repairedMods.Count, unrepaired, where);
             else if (repaired > 0)
-                App.Logger.Log("Repaired the shadows of {0} mesh(es) in {1} mod(s)", repaired, repairedMods.Count);
+                App.Logger.Log("Repaired {0} outfit mesh(es) in {1} mod(s)", repaired, repairedMods.Count);
             else if (unrepaired > 0)
-                App.Logger.Log("The shadows of {0} mesh(es) could not be repaired{1}", unrepaired, where);
+                App.Logger.Log("{0} outfit mesh(es) could not be repaired{1}", unrepaired, where);
         }
 
         private static byte[] DecompressArchiveData(byte[] data)

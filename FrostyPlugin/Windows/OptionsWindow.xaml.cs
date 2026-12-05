@@ -663,11 +663,11 @@ namespace Frosty.Core.Windows
         private static readonly string[][] categoryLayout =
         {
             new[] { "Launch", nameof(UseSteamProtocol), nameof(EarlyModLoader), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(PostLaunchBehavior), nameof(CommandLineArgs) },
-            new[] { "Mods & ModData", nameof(UseCustomModsDirectory), nameof(CustomModsDirectory), nameof(MaxCasFileSize), nameof(UseAltSymLink) },
+            new[] { "Mods & ModData", nameof(UseCustomModsDirectory), nameof(CustomModsDirectory), nameof(InputModFolders), nameof(KeepDrawerOpen), nameof(MaxCasFileSize), nameof(UseAltSymLink), nameof(ConfirmStopApply), nameof(WarnModConflicts) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
-            new[] { "Theme", nameof(Theme), nameof(ColumnDividers), nameof(CenterPaneArt) },
+            new[] { "Theme", nameof(Layout), nameof(Theme), nameof(IconSet), nameof(FontSize), nameof(ColumnDividers), nameof(CenterPaneArt) },
             new[] { "Dragon Age Day", nameof(DragonAgeDayTheme), nameof(DragonAgeDaySplash) },
-            new[] { "Main Window", nameof(FloatingPanes), nameof(MovePanesTogether), nameof(ToolbarTools), nameof(ShortcutButton), nameof(ModTooltips), nameof(ManualCategories), nameof(LogWrap), nameof(SmoothResize) },
+            new[] { "Main Window", nameof(FloatingPanes), nameof(MovePanesTogether), nameof(ToolbarTools), nameof(ShortcutButton), nameof(ModTooltips), nameof(FollowSelection), nameof(HighlightNewMods), nameof(ManualCategories), nameof(LogWrap), nameof(SmoothResize) },
             new[] { "Startup and Loading", nameof(RememberChoice), nameof(SingleInstance), nameof(ProfileView), nameof(ProgressView) },
             new[] { "Performance", nameof(WorkerPriority), nameof(WorkerThreads) },
             new[] { "Updates", nameof(UpdateCheck) },
@@ -680,6 +680,20 @@ namespace Frosty.Core.Windows
         [Description("If true, the last chosen profile will be automatically loaded when starting the Mod Manager.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool RememberChoice { get; set; } = false;
+
+        // [DAI fix] off gives the old behaviour: the X stops applying mods without asking
+        [Category("Mods & ModData")]
+        [DisplayName("Ask Before Stopping an Apply")]
+        [Description("Clicking the X (or pressing Esc) while mods are being applied asks before it stops, once ModData is being rewritten. Turn off to stop straight away.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool ConfirmStopApply { get; set; } = true;
+
+        // [DAI fix] off gives the old behaviour: conflicts are only written to the log
+        [Category("Mods & ModData")]
+        [DisplayName("Warn About Mod Conflicts")]
+        [Description("Shows a box when you launch, build ModData or apply a mod and two applied mods change the same meshes or textures, with the winner replacing only part of the other. Turn mods off or ignore the conflict there. Conflicts are always written to the log.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool WarnModConflicts { get; set; } = true;
 
         // [DAI fix] off gives the old behaviour: any number of Mod Managers can run
         [Category("Interface")]
@@ -735,6 +749,19 @@ namespace Frosty.Core.Windows
         [DependsOn("UseCustomModsDirectory")]
         public string CustomModsDirectory { get; set; } = "";
 
+        // [DAI fix] read by the Mod Manager's Not Installed category
+        [Category("Mods & ModData")]
+        [DisplayName("Input Mod Folders (experimental)")]
+        [Description("Folders where you keep mods you've downloaded, like your Downloads folder. Their .zip, .7z, .rar, .fbmod and .daimod files for this game that aren't installed yet show in a Not Installed category at the bottom of Available Mods. Double-click one, or right-click it and pick Install, to install it.\r\n\r\nThe folders (and the folders in them) are read in the background after Frosty opens, so it never waits for them. Only new or changed files are opened again. The category starts folded each time.\r\n\r\nThe folder button opens the folder list, where you can add, change or remove folders one at a time. The X removes them all. Empty turns it off.")]
+        [Editor(typeof(FrostyFolderListEditor))]
+        public string InputModFolders { get; set; } = "";
+
+        // [DAI fix] read by the Mod Manager's Not Installed drawer
+        [Category("Mods & ModData")]
+        [DisplayName("Keep Not Installed Drawer Open")]
+        [Description("Keeps the Not Installed drawer open all the time, so the mods in your Input Mod Folders are always shown beside Available Mods. The drawer's X button is hidden while this is on.\r\n\r\nOff (the default): right-click a Not Installed mod or the Not Installed category and pick Open in Drawer to open it when you want it.")]
+        public bool KeepDrawerOpen { get; set; } = false;
+
         // [DAI fix] Simple brings back the icon grid the Load Profile window had before
         [Category("Interface")]
         [DisplayName("Load Profile View")]
@@ -750,9 +777,23 @@ namespace Frosty.Core.Windows
         // [DAI fix] hover tooltips on the mod lists; read by the Mod Manager through the ModTooltipsEnabled resource
         [Category("Interface")]
         [DisplayName("Mod Description Tooltips")]
-        [Description("Shows the first few lines of a mod's description when the mouse rests on it in the Available Mods or Applied Mods list. Turn it off if the pop-ups get in the way.")]
+        [Description("Shows a mod's file name and the first few lines of its description when the mouse rests on it in the Available Mods or Applied Mods list. Turn it off if the pop-ups get in the way.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool ModTooltips { get; set; } = true;
+
+        // [DAI fix] read by the Mod Manager when the Applied Mods selection changes
+        [Category("Interface")]
+        [DisplayName("Find Applied Mods in Available Mods")]
+        [Description("Clicking a mod in Applied Mods also selects it in Available Mods, opening its category and scrolling to it. Mods hidden by the Filter box are skipped. Off by default.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool FollowSelection { get; set; } = false;
+
+        // [DAI fix] read by the Mod Manager's category headers
+        [Category("Interface")]
+        [DisplayName("Highlight New Mods")]
+        [Description("A category holding a mod you just installed shows in bold with a * after its count, like Armor (7*), until you click that mod. Categories it sits in are highlighted too, so you can follow it down. On by default.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool HighlightNewMods { get; set; } = true;
 
         public static void ApplyModTooltips()
         {
@@ -810,6 +851,45 @@ namespace Frosty.Core.Windows
             Application.Current.Resources["PaneDecoCenterVisibility"] = center ? Visibility.Visible : Visibility.Collapsed;
         }
 
+        // [DAI fix] Original gives the icons Frosty had before
+        [Category("Interface")]
+        [DisplayName("Icons")]
+        [Description("The icons on the Mod Manager's buttons, menus and title bars. Changes as soon as the options are saved.")]
+        [ChoiceDescriptions(
+            "Lucide: line icons from the Lucide set, the same style as the Build ModData and Advanced buttons.",
+            "Tabler: thinner line icons from the Tabler set.",
+            "Phosphor: bold line icons from the Phosphor set.",
+            "Material: solid, rounded icons from Google's Material set.",
+            "Ionicons: solid icons with sharp corners from the Ionicons set.",
+            "Original: the Windows icons Frosty used before.")]
+        [EbxFieldMeta(EbxFieldType.Struct)]
+        [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
+        public CustomComboData<string, string> IconSet { get; set; }
+
+        public static void ApplyIconSet()
+        {
+            FrostyIconSet.Apply(Config.Get<string>("IconSet", FrostyIconSet.Default));
+        }
+
+        // [DAI fix] 100% is the size Frosty always had
+        [Category("Interface")]
+        [DisplayName("Font Size")]
+        [Description("Makes the text in every Mod Manager window larger or smaller. Buttons, lists and icons grow with it so nothing gets cut off. 100% is the normal size. Changes as soon as the options are saved.")]
+        [EbxFieldMeta(EbxFieldType.Struct)]
+        [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
+        public CustomComboData<string, string> FontSize { get; set; }
+
+        private const string DefaultFontSize = "100";
+        private static readonly List<string> fontSizeValues = new List<string>() { "70", "80", "90", "100", "110", "125", "150", "175", "200" };
+
+        public static void ApplyFontSize()
+        {
+            string value = Config.Get<string>("FontSize", DefaultFontSize);
+            if (!fontSizeValues.Contains(value))
+                value = DefaultFontSize;
+            FrostyFontScale.Apply(int.Parse(value) / 100.0);
+        }
+
         // [DAI fix] off gives the old Log tab: one line per entry with a scroll bar along the bottom
         [Category("Interface")]
         [DisplayName("Wrap Log Text")]
@@ -827,10 +907,23 @@ namespace Frosty.Core.Windows
             Application.Current.Resources["LogScrollBar"] = wrap ? System.Windows.Controls.ScrollBarVisibility.Disabled : System.Windows.Controls.ScrollBarVisibility.Auto;
         }
 
+        // [DAI fix] UIv1 is the usual window; the Mod Manager switches when Options closes
+        [Category("Interface")]
+        [DisplayName("Layout")]
+        [Description("How the Mod Manager's main window is laid out. Both layouts do the same things and use the same theme, icons and font size. The change shows when Options closes, and UI Version 1 can be picked again at any time.")]
+        [ChoiceDescriptions(
+            "UI Version 1: the usual layout, with Available Mods on the left and Applied Mods on the right.",
+            "UI Version 2: an experimental newer layout with a header for the game and pack, the Mod Collection with its categories on the left, the selected pack on the right, and pages for Plugins and the Log.")]
+        [EbxFieldMeta(EbxFieldType.Struct)]
+        [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
+        public CustomComboData<string, string> Layout { get; set; }
+
+        private static readonly List<string> layoutValues = new List<string>() { "UIv1", "UIv2" };
+
         // [DAI fix] off is the single window; the Mod Manager switches when Options closes
         [Category("Interface")]
         [DisplayName("Floating Panes")]
-        [Description("Splits the Mod Manager into three windows that can be moved and resized on their own: the top bar, Available Mods and Applied Mods. Their positions are remembered. The change shows when Options closes.\r\n\r\nTools > Floating Panes is the same switch, and closing one of the pane windows puts everything back in a single window. Minimizing a pane window hides only that pane. Its button on the top bar or a click on Frosty's taskbar button brings it back. Minimizing the top bar minimizes all three.")]
+        [Description("Splits the Mod Manager into three windows that can be moved and resized on their own: the top bar, Available Mods and Applied Mods. Their positions are remembered. The change shows when Options closes.\r\n\r\nTools > Floating Panes is the same switch, and closing one of the pane windows puts everything back in a single window. Minimizing a pane window hides only that pane. Its button on the top bar or a click on Frosty's taskbar button brings it back. Minimizing the top bar minimizes all three. In UI Version 2 the Mod Collection and the pack become the two windows, and the Plugins and Log pages open in the top window.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool FloatingPanes { get; set; } = false;
 
@@ -848,22 +941,39 @@ namespace Frosty.Core.Windows
             RememberChoice = Config.Get<bool>("UseDefaultProfile2", false);
             UseCustomModsDirectory = Config.Get<bool>("UseCustomModsDirectory", false);
             CustomModsDirectory = Config.Get<string>("CustomModsDirectory", "");
+            InputModFolders = Config.Get<string>("InputModFolders", "");
+            KeepDrawerOpen = Config.Get<bool>("NotInstalledDrawerKeepOpen", false);
             ModTooltips = Config.Get<bool>("ModTooltips", true);
             ManualCategories = Config.Get<bool>("ManualModCategories", false);
+            FollowSelection = Config.Get<bool>("AppliedSelectsAvailable", false);
+            HighlightNewMods = Config.Get<bool>("HighlightNewMods", true);
             ToolbarTools = Config.Get<bool>("ToolbarTools", true);
             ShortcutButton = Config.Get<bool>("ShortcutButton", true);
             CenterPaneArt = Config.Get<bool>("CenterPaneArt", false);
             SingleInstance = Config.Get<bool>("SingleInstance", true);
+            ConfirmStopApply = Config.Get<bool>("ConfirmStopApply", true);
+            WarnModConflicts = Config.Get<bool>("WarnModConflicts", true);
             DragonAgeDaySplash = Config.Get<bool>("DragonAgeDaySplash", true);
             LogWrap = Config.Get<bool>("LogWrap", true);
             FloatingPanes = Config.Get<bool>("FloatingPanes", false);
             MovePanesTogether = Config.Get<bool>("FloatingPanesMoveTogether", false);
+
+            Layout = new CustomComboData<string, string>(layoutValues, new List<string>() { "UI Version 1 (default)", "UI Version 2 (experimental)" });
+            Layout.SelectedIndex = Math.Max(0, layoutValues.IndexOf(Config.Get<string>("UILayout", "UIv1")));
 
             PostLaunchBehavior = new CustomComboData<string, string>(postLaunchValues, postLaunchNames);
             PostLaunchBehavior.SelectedIndex = postLaunchValues.IndexOf(GetPostLaunchBehavior());
 
             ProfileView = new CustomComboData<string, string>(profileViewNames, profileViewNames);
             ProfileView.SelectedIndex = IsDetailedProfileView() ? 0 : 1;
+
+            List<string> iconSets = FrostyIconSet.Names.ToList();
+            IconSet = new CustomComboData<string, string>(iconSets, iconSets.Select(n => (n == FrostyIconSet.Default) ? n + " (default)" : n).ToList());
+            IconSet.SelectedIndex = Math.Max(0, iconSets.IndexOf(Config.Get<string>("IconSet", FrostyIconSet.Default)));
+
+            FontSize = new CustomComboData<string, string>(fontSizeValues, fontSizeValues.Select(v => (v == DefaultFontSize) ? v + "% (default)" : v + "%").ToList());
+            int sizeIndex = fontSizeValues.IndexOf(Config.Get<string>("FontSize", DefaultFontSize));
+            FontSize.SelectedIndex = (sizeIndex < 0) ? fontSizeValues.IndexOf(DefaultFontSize) : sizeIndex;
         }
 
         public override void Save()
@@ -875,18 +985,29 @@ namespace Frosty.Core.Windows
             
             Config.Add("UseCustomModsDirectory", UseCustomModsDirectory);
             Config.Add("CustomModsDirectory", CustomModsDirectory);
+            Config.Add("InputModFolders", InputModFolders ?? "");
+            Config.Add("NotInstalledDrawerKeepOpen", KeepDrawerOpen);
 
             Config.Add("ProfileView", ProfileView.SelectedValue);
             Config.Add("ModTooltips", ModTooltips);
             Config.Add("ManualModCategories", ManualCategories);
+            Config.Add("AppliedSelectsAvailable", FollowSelection);
+            Config.Add("HighlightNewMods", HighlightNewMods);
             Config.Add("ToolbarTools", ToolbarTools);
             Config.Add("ShortcutButton", ShortcutButton);
             Config.Add("CenterPaneArt", CenterPaneArt);
             Config.Add("SingleInstance", SingleInstance);
+            Config.Add("ConfirmStopApply", ConfirmStopApply);
+            Config.Add("WarnModConflicts", WarnModConflicts);
             Config.Add("DragonAgeDaySplash", DragonAgeDaySplash);
             Config.Add("LogWrap", LogWrap);
             Config.Add("FloatingPanes", FloatingPanes);
             Config.Add("FloatingPanesMoveTogether", MovePanesTogether);
+            Config.Add("UILayout", Layout.SelectedValue);
+            Config.Add("IconSet", IconSet.SelectedValue);
+            Config.Add("FontSize", FontSize.SelectedValue);
+            ApplyIconSet();
+            ApplyFontSize();
             ApplyModTooltips();
             ApplyToolbarTools();
             ApplyShortcutButton();
@@ -942,8 +1063,8 @@ namespace Frosty.Core.Windows
         public bool AskForHigherPatch { get; set; } = true;
 
         [Category("Mods")]
-        [DisplayName("Fix Stretched Mod Shadows")]
-        [Description("Some outfit mods made with Frosty Editor cast long, stretched shadows from flaps and other loose parts. When on, Frosty fixes those meshes while applying mods. The mod files are not changed.\r\n\r\nWhen off, meshes are applied as the mod has them, as before. Changing this rebuilds ModData on the next launch.")]
+        [DisplayName("Fix Stretched Mod Outfits")]
+        [Description("Some outfit mods made with Frosty Editor cast long, stretched shadows, or their coat tails and other loose parts shoot out into long spikes. When on, Frosty fixes those meshes while applying mods. The mod files are not changed.\r\n\r\nWhen off, meshes are applied as the mod has them, as before. Changing this rebuilds ModData on the next launch.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool ShadowRepair { get; set; } = true;
 
@@ -1123,10 +1244,13 @@ namespace Frosty.Core.Windows
         {
             bool changed = false;
 
-            int width = (int)Math.Round(ActualWidth);
-            int height = (int)Math.Round(ActualHeight);
+            // [DAI fix] saved as it is at 100% Font Size, since the window is scaled when it opens
+            double scale = FrostyFontScale.Scale;
+            int width = (int)Math.Round(ActualWidth / scale);
+            int height = (int)Math.Round(ActualHeight / scale);
+            int slack = (scale == 1.0) ? 0 : 1;
 
-            if (WindowState == WindowState.Normal && (width != openedSize.Width || height != openedSize.Height))
+            if (WindowState == WindowState.Normal && (Math.Abs(width - openedSize.Width) > slack || Math.Abs(height - openedSize.Height) > slack))
             {
                 Config.Add("OptionsWindowWidth", width);
                 Config.Add("OptionsWindowHeight", height);
@@ -1210,7 +1334,7 @@ namespace Frosty.Core.Windows
             {
                 optionData.Load();
 
-                FrostyPropertyGrid pg = new FrostyPropertyGrid() { Object = optionData, DescriptionResizable = true, FilterDisplayText = true };
+                FrostyPropertyGrid pg = new FrostyPropertyGrid() { Object = optionData, DescriptionResizable = true, FilterDisplayText = true, FoldButtons = true };
                 pg.MarkSaved();
                 pg.SetBinding(FrostyPropertyGrid.DescriptionHeightProperty, new Binding(nameof(DescriptionHeight)) { Source = this, Mode = BindingMode.TwoWay });
 
@@ -1254,12 +1378,30 @@ namespace Frosty.Core.Windows
                 return false;
 
             foreach (var optionData in optionDataList)
-                optionData.Save();
+            {
+                if (!IsUnchangedDatapathFixPage(optionData))
+                    optionData.Save();
+            }
 
             Config.Save();
 
             // the Editor's Share Settings With Mod Manager may have changed
             SharedConfig.Refresh(true);
+            return true;
+        }
+
+        // [DAI fix] DatapathFix's Save rewrites its exe each time, which Windows Defender can flag, so it's skipped when its page is unchanged
+        private static bool IsUnchangedDatapathFixPage(OptionsExtension optionData)
+        {
+            if (optionData.GetType().FullName != "DatapathFixPlugin.Options.LaunchOptions")
+                return false;
+
+            foreach (string name in new[] { "DatapathFixEnabled", "DatapathFixFirstLaunch", "DatapathFixDebugMode" })
+            {
+                if (!(optionData.GetType().GetProperty(name)?.GetValue(optionData) is bool value)
+                    || value != Config.Get(name, name == "DatapathFixFirstLaunch"))
+                    return false;
+            }
             return true;
         }
 

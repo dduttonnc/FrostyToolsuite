@@ -6,7 +6,20 @@ DAI = Dragon Age: Inquisition, DAV = Dragon Age: The Veilguard, MEA = Mass Effec
 
 Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
+## Not released yet
+
+- DAI: imported outfits with too many bones no longer shoot out into spikes in game. Tick 'Don't Fix Exploding Outfits' in the import window for the old way
+- DAI and DAV: 'Single Depth Section' is now 'Don't Fix Stretched Shadows' in the import window. Unticked is still the fix
+- DAI: with no room to split an outfit, the import offers to move the weights of its least used bones onto the bones next to them. It names them and asks first
+- DAI and DAV: the import asks before skipping a fix. DAI also names the least used bones and tells you what to change in Blender when it can't fix an outfit
+- DAI: the DAI import settings only show when DAI is loaded
+- Mesh import with the wrong skeleton gives a clear error instead of 'Index was out of range'
+- Projects from the Dead Space and NFS Unbound Editor and other 1.0.7 based Editors open (limited testing)
+- A project that can't be opened says why, and leaves what you had open alone
+
 ## 1.7.8
+
+The Editor was not released in this version. These changes will be in the first Editor release.
 
 - The Editor shares its settings with the Mod Manager: Launch, Mods & ModData, Logging, Interface, Performance, Updates and the game pages. Turn off 'Share Settings With Mod Manager' (Options > Editor) to go back
 - The Editor follows the Theme option and gets the four Dragon Age themes
@@ -16,10 +29,14 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 - Projects made with the 1.0.6.x Editor that have meshes or textures in them open again
 - A project that can't be read stops with an error instead of loading forever
 - The mesh import window describes the setting you click
+- Expand All and Collapse All buttons in Options
 - Much less ghosting when resizing a window from the left or top. Turn off 'Smooth Window Resize' (Options > Interface) to go back
 - Editor changes now have their own notes
+- Settings changed in an older Frosty Editor are no longer undone
 
 ## 1.7.7.1
+
+The Editor was not released in this version. These changes will be in the first Editor release.
 
 - Editor: saved projects open with their edits again, including projects from Frosty 1.0.6.3
 - DAI, MEA and SWBF2: the last value in some lists is no longer zeroed when the Editor saves or a plugin merges mods
@@ -31,15 +48,21 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 ## 1.7.6
 
+The Editor was not released in this version. These changes will be in the first Editor release.
+
 - 'Print Log' is now called 'ModData Build Log'
 - Launching offers to end a game stuck in the background
 - The Editor gets the new Dark look
 
 ## 1.7.5
 
+The Editor was not released in this version. These changes will be in the first Editor release.
+
 - The window shown while mods are applied now shows each step
 - A plugin that fails at launch no longer closes the Editor
 
 ## 1.7
+
+The Editor was not released in this version. These changes will be in the first Editor release.
 
 - Built on J-Lyt's Veilguard Frosty, and the version is now 1.7

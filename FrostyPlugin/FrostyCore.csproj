@@ -166,6 +166,8 @@
     <Compile Include="IO\FrostyModReader.cs" />
     <Compile Include="IO\FrostyModWriter.cs" />
     <Compile Include="IO\MemoryReader.cs" />
+    <Compile Include="IO\ProjectFile.cs" />
+    <Compile Include="IO\ProjectFormat.cs" />
     <Compile Include="Mod\BaseModResource.cs" />
     <Compile Include="Mod\BundleModResource.cs" />
     <Compile Include="Mod\ChunkResource.cs" />
@@ -305,6 +307,9 @@
     <Compile Include="Windows\FrostyTaskWindow.xaml.cs">
       <DependentUpon>FrostyTaskWindow.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Windows\FolderListWindow.xaml.cs">
+      <DependentUpon>FolderListWindow.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Windows\PatchSummaryWindow.xaml.cs">
       <DependentUpon>PatchSummaryWindow.xaml</DependentUpon>
     </Compile>
@@ -379,6 +384,10 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Windows\FrostyTaskWindow.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Windows\FolderListWindow.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>

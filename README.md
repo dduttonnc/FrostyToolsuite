@@ -1,12 +1,24 @@
-# Frosty Toolsuite (Dragon Age: Inquisition, Dragon Age: The Veilguard and Mass Effect: Andromeda)
+# Frosty Toolsuite (Dragon Age: Inquisition, Dragon Age: The Veilguard, Mass Effect: Andromeda and more)
 The most advanced modding platform for games running on DICE's Frostbite game engine.
 
-This version runs Dragon Age: Inquisition, Dragon Age: The Veilguard and Mass Effect: Andromeda from one Frosty Mod Manager, with fixes for DAI `.daimod` mods and a much faster cache build and mod apply.
+This version runs Dragon Age: Inquisition, Dragon Age: The Veilguard and Mass Effect: Andromeda from one Frosty Mod Manager, with fixes for DAI `.daimod` mods and a much faster cache build and mod apply. It's also tested with Dead Space (2023), Star Wars Battlefront (2015), Star Wars Battlefront II, Mirror's Edge Catalyst and Need for Speed Unbound.
 
 <a title="Downloads" href="https://github.com/dduttonnc/FrostyToolsuite/releases">
   <img alt="Downloads" src="https://img.shields.io/github/downloads/dduttonnc/FrostyToolsuite/total?color=white&label=Downloads&logo=github&style=flat-square"></a>
 <a title="Discord" href="https://discord.gg/Fwxf3sxRu5">
   <img alt="Discord" src="https://img.shields.io/badge/Discord-Join%20the%20server-5865F2?logo=discord&logoColor=white&style=flat-square"></a>
+
+## Tested games
+* Dragon Age: Inquisition (EA app)
+* Dragon Age: The Veilguard (EA app)
+* Mass Effect: Andromeda (EA app)
+* Dead Space (2023) (Steam, EA app untested)
+* Star Wars Battlefront (2015) (EA app)
+* Star Wars Battlefront II (EA app)
+* Mirror's Edge Catalyst (EA app, offline fix included)
+* Need for Speed Unbound (EA app, single player only)
+
+Other games the original Frosty supports can still be picked, with an 'untested' warning first. Online-only games (Plants vs Zombies Garden Warfare, Anthem, Need for Speed Edge and Battlefield 2042) are marked Not Supported and can't be loaded. So is Plants vs Zombies Garden Warfare 2, whose anti-cheat blocks Frosty's mod loader.
 
 ## Release
 Download the latest release from [releases](https://github.com/dduttonnc/FrostyToolsuite/releases/latest). What changed in each version is in [PATCH_NOTES.md](PATCH_NOTES.md), with a quick summary in [QUICK_NOTES.md](QUICK_NOTES.md). Frosty Editor changes are in [EDITOR_PATCH_NOTES.md](EDITOR_PATCH_NOTES.md), with a quick summary in [EDITOR_QUICK_NOTES.md](EDITOR_QUICK_NOTES.md).
@@ -28,16 +40,26 @@ This is a fork of a fork. Thanks to everyone whose work it is built on:
 
 * **Original Frosty Toolsuite**: GalaxyMan2015 and the Frosty team, https://github.com/CadeEvs/FrostyToolsuite
 * **Frosty for Dragon Age: The Veilguard**: J-Lyt, https://github.com/J-Lyt/FrostyToolsuite
+* **Dead Space (2023) mod support**: based on HarGabt's Frosty 1.0.7 fork, https://github.com/HarGabt/FrostyToolsuite
+* **Mirror's Edge Catalyst offline fix**: xpawelsky, https://github.com/xpawelsky/me-catalyst-offline-menu-fix
+* **Bioware Localization plugin**: KrrKs
+* **UI design**: Chris (Hawthornecub)
 * **Contributors along the way**: Mophead, Wannkunstbeikor, Brawltendo, Dyvinia, Zhpete, NoOneOfSignificance, AllyJaxx, MrJTGaming, Wavebend, CosmicDreamsofCode
-* **This version** (DAI, Veilguard and Mass Effect: Andromeda in one build, DAI and MEA mod fixes, multithreading): dduttonnc
+* **This version** (DAI, Veilguard, Mass Effect: Andromeda, Dead Space, Star Wars Battlefront (2015), SWBF2, Mirror's Edge Catalyst and NFS Unbound in one build, DAI and MEA mod fixes, multithreading): dduttonnc
 * **Frosty Toolsuite v2**, the next generation, is at https://github.com/FrostyToolsuite/FrostyToolsuite
-* **Icons** on the Build ModData and Advanced tools: Lucide, https://lucide.dev
+* **Icons** on the Build ModData and Advanced tools, and the Mod Manager's Lucide icon set: Lucide, https://lucide.dev
+* **The other icon sets** in the Mod Manager's Icons option: Tabler Icons (https://tabler.io/icons), Phosphor Icons (https://phosphoricons.com), Material Design Icons by Google (https://fonts.google.com/icons) and Ionicons (https://ionic.io/ionicons)
+
+### Testers
+Thanks to ɱετλτίκί and flowersforthemachines for testing and for reporting the bugs behind several fixes.
 
 The full list is in the About window of the Mod Manager and Editor.
 
 ## License
-The Content, Name, Code, and all assets (except the Lucide icons and the Mirror's Edge Catalyst offline fix) are licensed under a Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International License. This version is published with permission from the Frosty team.
+The Content, Name, Code, and all assets (except the icon sets and the Mirror's Edge Catalyst offline fix) are licensed under a Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International License. This version is published with permission from the Frosty team.
 
-The icons from Lucide keep their own license (ISC, and MIT for the ones that came from Feather). The full text is in `FrostyModManager/ThirdParty/Lucide-LICENSE.txt`, and in the `ThirdParty` folder of a release.
+The icons from Lucide, and the `FrostyLucide.ttf` icon font built from them, keep their own license (ISC, and MIT for the ones that came from Feather). The full text is in `FrostyModManager/ThirdParty/Lucide-LICENSE.txt`, and in the `ThirdParty` folder of a release.
+
+The other icon sets, and the `Frosty<set>.ttf` icon fonts built from them, keep their own licenses too: Tabler Icons, Phosphor Icons and Ionicons are MIT, Material Design Icons is Apache 2.0. The Material icons were made into a font and resized, nothing else was changed. The full texts are next to the Lucide one (`Tabler-LICENSE.txt`, `Phosphor-LICENSE.txt`, `Material-LICENSE.txt`, `Ionicons-LICENSE.txt`).
 
 The Mirror's Edge Catalyst offline fix DLL is built from [xpawelsky's me-catalyst-offline-menu-fix](https://github.com/xpawelsky/me-catalyst-offline-menu-fix) (MIT) and uses MinHook (BSD 2-Clause). Both license texts are in `FrostyModSupport/ThirdParty/MecOfflineFix/LICENSE.txt`, and in the `ThirdParty\MecOfflineFix` folder of a release.

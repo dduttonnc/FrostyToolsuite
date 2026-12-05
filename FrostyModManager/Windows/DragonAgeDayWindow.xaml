@@ -147,6 +147,8 @@
             </TextBlock>
             <Button x:Name="okButton" Content="OK" Width="110" Height="30" IsDefault="True" IsCancel="True" Style="{StaticResource OkButtonStyle}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,440,0,0"/>
             <CheckBox x:Name="hideCheckBox" Content="Don't show this again" FontSize="12" Style="{StaticResource HideCheckBoxStyle}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="22,447,0,0"/>
+            <!-- [DAI fix] sets the 'Dragon Age Day Theme' option to Off right away -->
+            <CheckBox x:Name="themeOffCheckBox" Content="Disable Dragon Age Day Theme" FontSize="12" Style="{StaticResource HideCheckBoxStyle}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,447,22,0" ToolTip="Go back to your own theme now. Same as setting 'Dragon Age Day Theme' to Off in Options > Dragon Age Day." Checked="ThemeOffCheckBox_Changed" Unchecked="ThemeOffCheckBox_Changed"/>
         </Grid>
     </Border>
 </Window>

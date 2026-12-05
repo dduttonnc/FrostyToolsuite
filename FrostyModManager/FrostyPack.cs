@@ -26,6 +26,9 @@ namespace FrostyModManager
 
         public void AddMod(IFrostyMod mod, bool isEnabled = true, string backupFileName = "")
         {
+            if (DaiOfficialPatch.Is(mod))
+                return;
+
             int index = AppliedMods.FindIndex((FrostyAppliedMod a) => a.Mod != null ? a.Mod == mod : a.ModName == backupFileName);
             if (index != -1)
                 return;

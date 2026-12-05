@@ -1451,9 +1451,13 @@ namespace Frosty.ModSupport
 
             public void ThreadPoolCallback(object threadContext)
             {
-                Interlocked.Exchange(ref startTicks, Stopwatch.GetTimestamp());
-                Run();
-                Interlocked.Exchange(ref startTicks, 0);
+                // [DAI fix] superbundles not started yet are skipped after a cancel
+                if (!parent.m_cancelToken.IsCancellationRequested)
+                {
+                    Interlocked.Exchange(ref startTicks, Stopwatch.GetTimestamp());
+                    Run();
+                    Interlocked.Exchange(ref startTicks, 0);
+                }
 
                 // are all threads done?
                 if (Interlocked.Decrement(ref parent.m_numTasks) == 0)

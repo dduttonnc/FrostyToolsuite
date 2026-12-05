@@ -1679,6 +1679,13 @@ namespace Frosty.Core.Controls
             filterProgressBar = GetTemplateChild(PART_FilterProgressBar) as ProgressBar;
 
             tv.ItemsSource = items;
+            expandAllButton = GetTemplateChild("PART_ExpandAllButton") as Button;
+            collapseAllButton = GetTemplateChild("PART_CollapseAllButton") as Button;
+            if (expandAllButton != null)
+                expandAllButton.Click += (s, e) => SetAllCategoriesExpanded(true);
+            if (collapseAllButton != null)
+                collapseAllButton.Click += (s, e) => SetAllCategoriesExpanded(false);
+            UpdateFoldButtons();
             filterBox.KeyUp += FilterBox_KeyUp;
             filterBox.LostFocus += FilterBox_LostFocus;
             //filterBox.TextChanged += FilterBox_TextChanged;
@@ -1785,6 +1792,38 @@ namespace Frosty.Core.Controls
 
         // [DAI fix] set by the Options window: the filter also searches shown names and descriptions
         public bool FilterDisplayText { get; set; }
+
+        // [DAI fix] set by the Options window: Expand All and Collapse All buttons beside the filter
+        public bool FoldButtons
+        {
+            get => foldButtons;
+            set { foldButtons = value; UpdateFoldButtons(); }
+        }
+
+        private bool foldButtons;
+        private Button expandAllButton;
+        private Button collapseAllButton;
+
+        private void UpdateFoldButtons()
+        {
+            Visibility visibility = foldButtons ? Visibility.Visible : Visibility.Collapsed;
+            if (expandAllButton != null)
+                expandAllButton.Visibility = visibility;
+            if (collapseAllButton != null)
+                collapseAllButton.Visibility = visibility;
+        }
+
+        public void SetAllCategoriesExpanded(bool expanded)
+        {
+            if (items == null)
+                return;
+
+            foreach (FrostyPropertyGridItemData item in items)
+            {
+                if (item.IsCategory)
+                    SetCategoryExpanded(item, expanded);
+            }
+        }
 
         private List<string> collapsedBeforeFilter;
 
