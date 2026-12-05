@@ -84,6 +84,7 @@
     <Compile Include="FrostyLegacyScripting.cs" />
     <Compile Include="FrostyModExecutor.cs" />
     <Compile Include="StartupShim.cs" />
+    <Compile Include="SteamAppIdFile.cs" />
     <Compile Include="ModDataDiagnostics.cs" />
     <Compile Include="Actions\FifaModExecutor.cs" />
     <Compile Include="Actions\ManifestModExecutor.cs" />

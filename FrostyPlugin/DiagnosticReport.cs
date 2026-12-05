@@ -254,7 +254,7 @@ namespace Frosty.Core
 
         private static void LogSettings()
         {
-            string[] global = { "WorkerThreads", "WorkerPriority", "MaxCasFileSize", "UseSteamProtocol", "DatapathFixEnabled", "DisableLaunchProcessCheck", "TerminateStuckGame",
+            string[] global = { "WorkerThreads", "WorkerPriority", "MaxCasFileSize", "UseSteamProtocol", "DatapathFixEnabled", "DisableLaunchProcessCheck", "TerminateStuckGame", "SteamNoRestart",
                 "EarlyModLoader", "DisableShaderCacheSymLink", "UseAltSymLink", "PrintLog", "UseCustomModsDirectory", "CustomModsDirectory", "ApplyModOrder", "ProgressView" };
             string[] game = { "CommandLineArgs", "PlatformLaunchingEnabled", "Platform", "ShouldRelaunchPlatform" };
 
@@ -507,7 +507,7 @@ namespace Frosty.Core
                 if (!string.IsNullOrEmpty(m_gameFolder) && File.Exists(Path.Combine(m_gameFolder, "version.dll.frosty")))
                     DiagnosticLog.Log($"Frosty's early mod loader (version.dll) {(earlyLoaderLoaded ? "was loaded by the game" : "was NOT loaded by the game")}");
                 if (compatMode)
-                    DiagnosticLog.Log("Windows compatibility mode was active in the game (AcLayers.dll or AcGenral.dll loaded). It is set on the game exe or on the launcher that started it (Properties > Compatibility) and Frosty's loader files may not load with it on.");
+                    DiagnosticLog.Log("Windows compatibility mode was active in the game (AcLayers.dll or AcGenral.dll loaded). It is set on the game exe or on the launcher that started it (Properties > Compatibility) and Frosty's loader files may not load with it on." + (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard) ? " On Steam, turning on Veilguard: Skip Steam Restart (Options > Launch) works around it." : ""));
             }
         }
 

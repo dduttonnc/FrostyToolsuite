@@ -45,6 +45,13 @@
                             <ComboBoxItem Content="No"/>
                         </ComboBox>
                     </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="10,0,0,0" Visibility="Collapsed" ToolTip="Steam copies only. Keeps Steam from restarting Veilguard,&#x0a;which fixes the game closing right after launch&#x0a;when Steam has a Compatibility setting.&#x0a;The Steam overlay may not show.&#x0a;&#x0a;Same setting as Veilguard: Skip Steam Restart in&#x0a;Options > Launch." Loaded="SteamRestartPanel_Loaded">
+                        <TextBlock Text="Skip Steam Restart:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                        <ComboBox Width="58" Height="24" Margin="6,0,0,0" Padding="4,2,4,2" VerticalAlignment="Center" SelectionChanged="SteamRestartComboBox_SelectionChanged" DropDownOpened="PatchComboBox_DropDownOpened" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
+                            <ComboBoxItem Content="Yes"/>
+                            <ComboBoxItem Content="No"/>
+                        </ComboBox>
+                    </StackPanel>
                 </StackPanel>
             </Grid>
         </DataTemplate>
@@ -519,6 +526,13 @@
                         <ComboBoxItem Content="No"/>
                     </ComboBox>
                 </StackPanel>
+                <StackPanel x:Name="SimpleSteamRestartPanel" Orientation="Horizontal" Margin="0,0,12,0" Visibility="Collapsed" ToolTip="Steam copies only. Keeps Steam from restarting Veilguard,&#x0a;which fixes the game closing right after launch&#x0a;when Steam has a Compatibility setting.&#x0a;The Steam overlay may not show.&#x0a;&#x0a;Same setting as Veilguard: Skip Steam Restart in&#x0a;Options > Launch.">
+                    <TextBlock Text="Skip Steam Restart:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                    <ComboBox Width="58" Height="22" Margin="6,0,0,0" Padding="4,1,4,1" VerticalAlignment="Center" SelectionChanged="SteamRestartComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
+                        <ComboBoxItem Content="Yes"/>
+                        <ComboBoxItem Content="No"/>
+                    </ComboBox>
+                </StackPanel>
                 <StackPanel x:Name="SimpleShadowPanel" Orientation="Horizontal" Margin="0,0,12,0" Visibility="Collapsed" ToolTip="Fixes outfit mods whose shadows stretch out,&#x0a;or whose coat tails and other parts&#x0a;shoot out into long spikes.&#x0a;The mod files are not changed.&#x0a;&#x0a;Same setting as Fix Stretched Mod Outfits in&#x0a;Options > Dragon Age Inquisition.&#x0a;Changing it rebuilds ModData on the next launch.">
                     <TextBlock Text="Fix Mod Outfits:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
                     <ComboBox Width="58" Height="22" Margin="6,0,0,0" Padding="4,1,4,1" VerticalAlignment="Center" SelectionChanged="ShadowComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
@@ -700,6 +714,16 @@
                                         <ComboBoxItem Content="No"/>
                                     </ComboBox>
                                 </StackPanel>
+                                <StackPanel x:Name="V3SteamRestartPanel" Orientation="Horizontal" Margin="12,10,12,10" Visibility="Collapsed">
+                                    <StackPanel Width="250">
+                                        <TextBlock Text="Veilguard: Skip Steam Restart" Foreground="{DynamicResource FontColor}"/>
+                                        <TextBlock Text="Fixes the game closing right after launch when Steam has a Compatibility setting. The Steam overlay may not show." FontSize="10.5" Foreground="{DynamicResource SecondaryFontBrush}" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                    <ComboBox Width="70" Height="24" Margin="12,0,0,0" Padding="4,2,4,2" VerticalAlignment="Center" SelectionChanged="SteamRestartComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
+                                        <ComboBoxItem Content="Yes"/>
+                                        <ComboBoxItem Content="No"/>
+                                    </ComboBox>
+                                </StackPanel>
                                 <TextBlock x:Name="V3NoOptionsText" Text="This game has no extra options." Margin="12,10,12,10" Foreground="{DynamicResource SecondaryFontBrush}"/>
                             </StackPanel>
                         </Border>
@@ -818,6 +842,13 @@
                             <StackPanel x:Name="V4EarlyLoaderPanel" Orientation="Horizontal" Margin="0,0,14,0" Visibility="Collapsed" ToolTip="Loads Frosty's mod support before Veilguard starts,&#x0a;so mods apply reliably.&#x0a;Some Windows setups need this.&#x0a;&#x0a;Same setting as Veilguard Early Mod Loader in&#x0a;Options > Launch.">
                                 <TextBlock Text="Early Mod Loader" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
                                 <ComboBox Width="56" Margin="6,0,0,0" Style="{StaticResource LpSmallCombo}" SelectionChanged="EarlyLoaderComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
+                                    <ComboBoxItem Content="Yes"/>
+                                    <ComboBoxItem Content="No"/>
+                                </ComboBox>
+                            </StackPanel>
+                            <StackPanel x:Name="V4SteamRestartPanel" Orientation="Horizontal" Margin="0,0,14,0" Visibility="Collapsed" ToolTip="Steam copies only. Keeps Steam from restarting Veilguard,&#x0a;which fixes the game closing right after launch&#x0a;when Steam has a Compatibility setting.&#x0a;The Steam overlay may not show.&#x0a;&#x0a;Same setting as Veilguard: Skip Steam Restart in&#x0a;Options > Launch.">
+                                <TextBlock Text="Skip Steam Restart" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                                <ComboBox Width="56" Margin="6,0,0,0" Style="{StaticResource LpSmallCombo}" SelectionChanged="SteamRestartComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
                                     <ComboBoxItem Content="Yes"/>
                                     <ComboBoxItem Content="No"/>
                                 </ComboBox>

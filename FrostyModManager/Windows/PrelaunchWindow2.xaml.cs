@@ -97,6 +97,7 @@ namespace FrostyModManager.Windows
             FillPatchComboBox(SimplePatchComboBox, configuration);
             FillShadowPanel(SimpleShadowPanel, configuration);
             FillEarlyLoaderPanel(SimpleEarlyLoaderPanel, configuration);
+            FillSteamRestartPanel(SimpleSteamRestartPanel, configuration);
             UpdateLayoutGameInfo(selected);
             ScheduleMinSize();
         }
@@ -427,6 +428,39 @@ namespace FrostyModManager.Windows
                 return;
 
             Config.Add("EarlyModLoader", combo.SelectedIndex == 0);
+            Config.Save();
+        }
+
+        private void SteamRestartPanel_Loaded(object sender, RoutedEventArgs e)
+        {
+            StackPanel panel = (StackPanel)sender;
+            FillSteamRestartPanel(panel, panel.DataContext as FrostyConfiguration);
+        }
+
+        // [DAV fix] Yes / No for Veilguard: Skip Steam Restart in Options, Steam copies only
+        private void FillSteamRestartPanel(StackPanel panel, FrostyConfiguration configuration)
+        {
+            if (configuration?.ProfileName != DavProfile || configuration.Platform != "Steam")
+            {
+                panel.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            fillingEarlyLoader = true;
+            panel.Children.OfType<ComboBox>().First().SelectedIndex = Config.Get<bool>("SteamNoRestart", false) ? 0 : 1;
+            panel.Visibility = Visibility.Visible;
+            fillingEarlyLoader = false;
+        }
+
+        private void SteamRestartComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            e.Handled = true;
+
+            ComboBox combo = (ComboBox)sender;
+            if (fillingEarlyLoader || combo.SelectedIndex < 0)
+                return;
+
+            Config.Add("SteamNoRestart", combo.SelectedIndex == 0);
             Config.Save();
         }
 

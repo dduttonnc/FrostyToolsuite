@@ -2788,6 +2788,16 @@ namespace Frosty.ModSupport
                 {
                     App.Logger.Log("Early mod loader is off (Options > Launch > Veilguard Early Mod Loader).");
                 }
+
+                if (GameVersions.DragonAgeTheVeilguardSteam.Contains((int)m_fs.Head))
+                {
+                    string appIdResult = SteamAppIdFile.Apply(m_fs.BasePath, "1845910", Config.Get<bool>("SteamNoRestart", false));
+                    if (!string.IsNullOrEmpty(appIdResult))
+                    {
+                        App.Logger.Log(appIdResult);
+                        DiagnosticLog.Log(appIdResult);
+                    }
+                }
             }
             CopyFileIfRequired(m_fs.BasePath + "user.cfg", modDataPath + "user.cfg");
 

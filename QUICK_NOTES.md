@@ -47,6 +47,9 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 - A leftover 'Official Patch' by Bioware mod can't be applied. If it was applied, it's taken off with a message saying why
 - Backup leaves it out and Restore no longer brings it back
 
+### DAV
+- Steam: game closes right after launch? Turn on 'Veilguard: Skip Steam Restart' (Options > Launch). The Steam overlay may not show (untested in Frosty)
+
 ### Star Wars Battlefront (2015)
 - Now a tested game, with no 'hasn't been tested' message (EA app only, Steam/Epic untested)
 - Shows '(2015)' after its name so it isn't mixed up with the 2004 game
