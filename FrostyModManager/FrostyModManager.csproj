@@ -74,6 +74,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
+    <Reference Include="Microsoft.VisualBasic" />
     <Reference Include="System" />
     <Reference Include="System.Data" />
     <Reference Include="System.Drawing" />
@@ -184,6 +185,9 @@
     <Compile Include="FrostyAppliedMod.cs" />
     <Compile Include="BackupTools.cs" />
     <Compile Include="DaiOfficialPatch.cs" />
+    <Compile Include="GameNames.cs" />
+    <Compile Include="WrongGameMods.cs" />
+    <Compile Include="InputMods.cs" />
     <Compile Include="CacheTools.cs" />
     <Compile Include="PackHelper.cs" />
     <Compile Include="DesktopShortcut.cs" />
@@ -276,6 +280,15 @@
       <DependentUpon>MainWindow.xaml</DependentUpon>
     </Compile>
     <Compile Include="Windows\MainWindow.AppliedCategories.cs">
+      <DependentUpon>MainWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Windows\MainWindow.NewMods.cs">
+      <DependentUpon>MainWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Windows\MainWindow.ModFiles.cs">
+      <DependentUpon>MainWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Windows\MainWindow.InputMods.cs">
       <DependentUpon>MainWindow.xaml</DependentUpon>
     </Compile>
     <Compile Include="Windows\MainWindow.UIv2.cs">

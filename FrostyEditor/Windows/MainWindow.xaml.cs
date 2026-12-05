@@ -747,15 +747,23 @@ namespace FrostyEditor.Windows
             {
                 if (newProject.LoadError != null)
                 {
-                    // [DAI fix] the load already reverted every open edit, so continue with a blank project
-                    App.Logger.LogError("Could not read project {0} ({1}). Nothing was loaded.", filename, newProject.LoadError);
-                    RemoveAllTabs();
-                    ResetItemsSources();
-                    m_project = new FrostyProject();
-                    UpdateWindowTitle();
-                    UpdateDiscordState();
-                    dataExplorer.ShowOnlyModified = false;
-                    legacyExplorer.ShowOnlyModified = false;
+                    App.Logger.LogError("Could not open project {0}: {1}. Nothing was loaded.", filename, newProject.LoadError.TrimEnd('.'));
+                    if (newProject.EditsReverted)
+                    {
+                        // [DAI fix] the load already reverted every open edit, so continue with a blank project
+                        RemoveAllTabs();
+                        ResetItemsSources();
+                        m_project = new FrostyProject();
+                        UpdateWindowTitle();
+                        UpdateDiscordState();
+                        dataExplorer.ShowOnlyModified = false;
+                        legacyExplorer.ShowOnlyModified = false;
+                    }
+
+                    string reason = newProject.LoadError.TrimEnd('.');
+                    reason = char.ToUpper(reason[0]) + reason.Substring(1);
+                    FrostyMessageBox.Show(string.Format("Could not open {0}.\n\n{1}.\n\n{2}", Path.GetFileName(filename), reason,
+                        newProject.EditsReverted ? "Nothing was loaded." : "What you had open has not been changed."), "Frosty Editor");
                 }
                 else if (ProfilesLibrary.DataVersion != newProject.gameVersion) //user loaded project for different game
                 {

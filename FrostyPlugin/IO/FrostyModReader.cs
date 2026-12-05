@@ -10,6 +10,8 @@ namespace Frosty.Core.IO
         public bool IsValid { get; } = false;
         public int GameVersion { get; }
         public uint Version { get; }
+        // [DAI fix] kept so a mod for another game can be named
+        public string ProfileName { get; }
 
         private readonly long dataOffset;
         private readonly int dataCount;
@@ -28,8 +30,8 @@ namespace Frosty.Core.IO
             dataOffset = ReadLong();
             dataCount = ReadInt();
 
-            string profileName = ReadSizedString(ReadByte());
-            if (profileName.ToLowerInvariant() != ProfilesLibrary.ProfileName.ToLowerInvariant())
+            ProfileName = ReadSizedString(ReadByte());
+            if (ProfileName.ToLowerInvariant() != ProfilesLibrary.ProfileName.ToLowerInvariant())
                 return;
 
             GameVersion = ReadInt();

@@ -571,40 +571,25 @@ namespace FrostySdk.IO
 
     public class EbxReader : NativeReader
     {
-        private const uint RiffProjectFormatVersion = 19;
-
         public static EbxReader CreateProjectReader(Stream inStream, FileSystemManager fs, uint projectVersion = 0)
         {
-            if (ProfilesLibrary.EbxVersion == 6)
-            {
-                if (projectVersion >= RiffProjectFormatVersion)
-                {
-                    return new EbxReaderRiff(inStream, fs, true);
-                }
-
-                // Projects with versions <=18 can contain differing payloads. Their format needs to be
-                // checked to select the right reader
-                EbxVersion projectEbxVersion = PeekVersion(inStream);
-                if (projectEbxVersion == EbxVersion.Version2 || projectEbxVersion == EbxVersion.Version4)
-                {
-                    // Before projects switched to the shared type descriptors used by
-                    // EbxReaderV2, their EBX payloads carried field and type-name tables
-                    return HasEmbeddedTypeDescriptors(inStream)
-                        ? new EbxReader(inStream)
-                        : new EbxReaderV2(inStream, fs, true);
-                }
-
+            // [Editor fix] go by what the data is: other Editors store other layouts under the same project version
+            EbxVersion storedVersion = inStream.Length - inStream.Position >= 0x1C ? PeekVersion(inStream) : 0;
+            if (storedVersion == EbxVersion.Version6)
                 return new EbxReaderRiff(inStream, fs, true);
-            }
 
-            if (ProfilesLibrary.EbxVersion == 4)
+            if ((storedVersion == EbxVersion.Version2 || storedVersion == EbxVersion.Version4) && ProfilesLibrary.EbxVersion > 2)
             {
-                // [Editor fix] 1.0.6.x projects stored the older layout with its own type tables
-                if (projectVersion < RiffProjectFormatVersion && HasEmbeddedTypeDescriptors(inStream))
-                    return new EbxReader(inStream);
-
-                return new EbxReaderV2(inStream, fs, true);
+                // the older layout carries its own type tables, the newer one uses the game's shared ones
+                return HasEmbeddedTypeDescriptors(inStream)
+                    ? new EbxReader(inStream)
+                    : new EbxReaderV2(inStream, fs, true);
             }
+
+            if (ProfilesLibrary.EbxVersion == 6)
+                return new EbxReaderRiff(inStream, fs, true);
+            if (ProfilesLibrary.EbxVersion == 4)
+                return new EbxReaderV2(inStream, fs, true);
 
             // [Editor fix] the passthru constructor skipped the header, so DAI/MEA projects reopened with no edits
             return new EbxReader(inStream);
