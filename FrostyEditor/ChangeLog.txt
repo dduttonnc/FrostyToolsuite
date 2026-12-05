@@ -35,6 +35,7 @@ Bug Fixes:
 - A mod made for another game now says which game it's for when you add it, instead of 'not a valid Frosty Mod', 'Archive contains no installable mods' or nothing at all. This covers .fbmod and .daimod files, mods inside .zip, .7z and .rar files, and drag and drop
 - Mods for another game found in a game's Mods folder are moved to that game's Mods folder when Frosty starts, with a message listing them. A game that isn't set up in Frosty yet gets its folder ready for later. If that folder already has a file with the same name, Frosty asks whether to delete the stray copy (it goes to the Recycle Bin)
 - A mod collection whose mods couldn't be installed now says so, instead of being left in the Mods folder without showing up
+- Windows Defender is less likely to flag the Mod Manager as a Trojan (Bearfoos). The DatapathFix plugin now only loads for games that have it turned on, and saving Options no longer rewrites its exe unless its settings changed
 
 v1.7.8 - 2026.12.02.1
 --------
