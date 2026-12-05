@@ -26,7 +26,7 @@ namespace Frosty.Core
 
         private static readonly HashSet<string> s_globalKeys = new HashSet<string>()
         {
-            "UseSteamProtocol", "EarlyModLoader", "SteamNoRestart", "DisableShaderCacheSymLink", "DisableLaunchProcessCheck", "TerminateStuckGame",
+            "UseSteamProtocol", "EarlyModLoader", "SteamNoRestart", "SteamNoRestartAsk", "DisableShaderCacheSymLink", "DisableLaunchProcessCheck", "TerminateStuckGame",
             "MaxCasFileSize", "UseAltSymLink",
             "PrintLog", "DiagnosticLogging", "AutoLogCleanup", "LogCleanupDays",
             "Theme", "DragonAgeDayTheme", "ColumnDividers", "SmoothResize", "ProgressView",

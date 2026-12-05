@@ -236,6 +236,7 @@
     <Compile Include="InstanceMarks.cs" />
     <Compile Include="DiagnosticReport.cs" />
     <Compile Include="MirrorsEdgeOfflineFix.cs" />
+    <Compile Include="SteamCompatMode.cs" />
     <Compile Include="Controls\Editors\FrostyArrayEditor.cs" />
     <Compile Include="Controls\Editors\FrostyBlobEditor.cs" />
     <Compile Include="Controls\Editors\FrostyBooleanEditor.cs" />

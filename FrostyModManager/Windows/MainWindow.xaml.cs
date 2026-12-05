@@ -998,6 +998,7 @@ namespace FrostyModManager
                 App.Logger.Log("Launch Cancelled");
                 return;
             }
+            AskSteamNoRestart();
 
             if (!CheckModConflicts("Launch"))
             {
@@ -1479,6 +1480,34 @@ namespace FrostyModManager
                 Process.Start("explorer.exe", $"\"{DaiPatchVersion.SaveFolder}\"");
             }
             return true;
+        }
+
+        // [DAV fix] a Steam in compatibility mode passes it on to the game it restarts, so offer Skip Steam Restart
+        internal static void AskSteamNoRestart()
+        {
+            if (!ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard)
+                || Config.Get<bool>(VeilguardOptionsData.SteamNoRestartKey, false)
+                || !Config.Get<bool>(VeilguardOptionsData.SteamNoRestartAskKey, true)
+                || Config.Get<string>("GamePath", "", ConfigScope.Game).IndexOf("\\steamapps\\", StringComparison.OrdinalIgnoreCase) < 0)
+                return;
+
+            string layer = SteamCompatMode.Find();
+            if (layer == null)
+                return;
+
+            App.Logger.Log("Steam is running in Windows compatibility mode ({0})", layer);
+            string text = $"Steam is running in Windows compatibility mode ({layer}). Steam passes that mode on to Veilguard when it restarts the game, Frosty's mod support can't load, and the game closes right after launch.\r\n\r\n"
+                + "Turn on Skip Steam Restart? Frosty puts a steam_appid.txt file in the game folder so Steam doesn't restart the game. The Steam overlay may not show.\r\n\r\n"
+                + "To fix this for good, take Steam out of compatibility mode.\r\n\r\n"
+                + "No launches with nothing changed. Tick 'Don't ask again' to stop this question. Both can be changed later under Options > Dragon Age The Veilguard.";
+
+            bool dontAskAgain = false;
+            MessageBoxResult answer = FrostyMessageBox.Show(text, "Frosty Mod Manager", MessageBoxButton.YesNo, ref dontAskAgain);
+            if (dontAskAgain)
+                Config.Add(VeilguardOptionsData.SteamNoRestartAskKey, false);
+            if (answer == MessageBoxResult.Yes)
+                Config.Add(VeilguardOptionsData.SteamNoRestartKey, true);
+            Config.Save();
         }
 
         private void FrostyWindow_Closing(object sender, CancelEventArgs e)

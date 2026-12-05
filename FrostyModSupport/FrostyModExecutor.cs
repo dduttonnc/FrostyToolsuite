@@ -2786,7 +2786,7 @@ namespace Frosty.ModSupport
                 }
                 else
                 {
-                    App.Logger.Log("Early mod loader is off (Options > Launch > Veilguard Early Mod Loader).");
+                    App.Logger.Log("Early mod loader is off (Options > Dragon Age The Veilguard > Early Mod Loader).");
                 }
 
                 if (GameVersions.DragonAgeTheVeilguardSteam.Contains((int)m_fs.Head))

@@ -37,15 +37,15 @@
                         </ComboBox>
                     </StackPanel>
                     <ComboBox Width="190" Height="24" Margin="10,0,0,0" Padding="4,2,4,2" VerticalAlignment="Center" Visibility="Collapsed" ToolTip="Patch version reported to the game,&#x0a;for saves made with DAI Mod Manager.&#x0a;&#x0a;Same setting as in Options > Dragon Age Inquisition." Loaded="PatchComboBox_Loaded" SelectionChanged="PatchComboBox_SelectionChanged" DropDownOpened="PatchComboBox_DropDownOpened" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel"/>
-                    <!-- [DAV fix] Veilguard Early Mod Loader from Options > Launch, as Yes / No -->
-                    <StackPanel Orientation="Horizontal" Margin="10,0,0,0" Visibility="Collapsed" ToolTip="Loads Frosty's mod support before Veilguard starts,&#x0a;so mods apply reliably.&#x0a;Some Windows setups need this.&#x0a;&#x0a;Same setting as Veilguard Early Mod Loader in&#x0a;Options > Launch." Loaded="EarlyLoaderPanel_Loaded">
+                    <!-- [DAV fix] Early Mod Loader and Skip Steam Restart from Options > Dragon Age The Veilguard, as Yes / No -->
+                    <StackPanel Orientation="Horizontal" Margin="10,0,0,0" Visibility="Collapsed" ToolTip="Loads Frosty's mod support before Veilguard starts,&#x0a;so mods apply reliably.&#x0a;Some Windows setups need this.&#x0a;&#x0a;Same setting as Early Mod Loader in&#x0a;Options > Dragon Age The Veilguard." Loaded="EarlyLoaderPanel_Loaded">
                         <TextBlock Text="Early Mod Loader:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
                         <ComboBox Width="58" Height="24" Margin="6,0,0,0" Padding="4,2,4,2" VerticalAlignment="Center" SelectionChanged="EarlyLoaderComboBox_SelectionChanged" DropDownOpened="PatchComboBox_DropDownOpened" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
                             <ComboBoxItem Content="Yes"/>
                             <ComboBoxItem Content="No"/>
                         </ComboBox>
                     </StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="10,0,0,0" Visibility="Collapsed" ToolTip="Last resort, Steam copies only. Leave it off unless&#x0a;the game closes right after launch with mods and&#x0a;Early Mod Loader and removing Compatibility settings&#x0a;from Steam and the game didn't help.&#x0a;Keeps Steam from restarting Veilguard.&#x0a;The Steam overlay may not show.&#x0a;&#x0a;Same setting as Veilguard: Skip Steam Restart in&#x0a;Options > Launch." Loaded="SteamRestartPanel_Loaded">
+                    <StackPanel Orientation="Horizontal" Margin="10,0,0,0" Visibility="Collapsed" ToolTip="Last resort, Steam copies only. Leave it off unless&#x0a;the game closes right after launch with mods and&#x0a;Early Mod Loader and removing Compatibility settings&#x0a;from Steam and the game didn't help.&#x0a;Keeps Steam from restarting Veilguard.&#x0a;The Steam overlay may not show.&#x0a;&#x0a;Same setting as Skip Steam Restart in&#x0a;Options > Dragon Age The Veilguard." Loaded="SteamRestartPanel_Loaded">
                         <TextBlock Text="Skip Steam Restart:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
                         <ComboBox Width="58" Height="24" Margin="6,0,0,0" Padding="4,2,4,2" VerticalAlignment="Center" SelectionChanged="SteamRestartComboBox_SelectionChanged" DropDownOpened="PatchComboBox_DropDownOpened" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
                             <ComboBoxItem Content="Yes"/>
@@ -519,14 +519,14 @@
             </StackPanel>
             <!-- [DAI fix] Simple view: shown while Dragon Age Inquisition is the clicked game -->
             <StackPanel x:Name="OriginalOptionsRow" HorizontalAlignment="Right" Orientation="Horizontal">
-                <StackPanel x:Name="SimpleEarlyLoaderPanel" Orientation="Horizontal" Margin="0,0,12,0" Visibility="Collapsed" ToolTip="Loads Frosty's mod support before Veilguard starts,&#x0a;so mods apply reliably.&#x0a;Some Windows setups need this.&#x0a;&#x0a;Same setting as Veilguard Early Mod Loader in&#x0a;Options > Launch.">
+                <StackPanel x:Name="SimpleEarlyLoaderPanel" Orientation="Horizontal" Margin="0,0,12,0" Visibility="Collapsed" ToolTip="Loads Frosty's mod support before Veilguard starts,&#x0a;so mods apply reliably.&#x0a;Some Windows setups need this.&#x0a;&#x0a;Same setting as Early Mod Loader in&#x0a;Options > Dragon Age The Veilguard.">
                     <TextBlock Text="Early Mod Loader:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
                     <ComboBox Width="58" Height="22" Margin="6,0,0,0" Padding="4,1,4,1" VerticalAlignment="Center" SelectionChanged="EarlyLoaderComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
                         <ComboBoxItem Content="Yes"/>
                         <ComboBoxItem Content="No"/>
                     </ComboBox>
                 </StackPanel>
-                <StackPanel x:Name="SimpleSteamRestartPanel" Orientation="Horizontal" Margin="0,0,12,0" Visibility="Collapsed" ToolTip="Last resort, Steam copies only. Leave it off unless&#x0a;the game closes right after launch with mods and&#x0a;Early Mod Loader and removing Compatibility settings&#x0a;from Steam and the game didn't help.&#x0a;Keeps Steam from restarting Veilguard.&#x0a;The Steam overlay may not show.&#x0a;&#x0a;Same setting as Veilguard: Skip Steam Restart in&#x0a;Options > Launch.">
+                <StackPanel x:Name="SimpleSteamRestartPanel" Orientation="Horizontal" Margin="0,0,12,0" Visibility="Collapsed" ToolTip="Last resort, Steam copies only. Leave it off unless&#x0a;the game closes right after launch with mods and&#x0a;Early Mod Loader and removing Compatibility settings&#x0a;from Steam and the game didn't help.&#x0a;Keeps Steam from restarting Veilguard.&#x0a;The Steam overlay may not show.&#x0a;&#x0a;Same setting as Skip Steam Restart in&#x0a;Options > Dragon Age The Veilguard.">
                     <TextBlock Text="Skip Steam Restart:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
                     <ComboBox Width="58" Height="22" Margin="6,0,0,0" Padding="4,1,4,1" VerticalAlignment="Center" SelectionChanged="SteamRestartComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
                         <ComboBoxItem Content="Yes"/>
@@ -716,7 +716,7 @@
                                 </StackPanel>
                                 <StackPanel x:Name="V3SteamRestartPanel" Orientation="Horizontal" Margin="12,10,12,10" Visibility="Collapsed">
                                     <StackPanel Width="250">
-                                        <TextBlock Text="Veilguard: Skip Steam Restart" Foreground="{DynamicResource FontColor}"/>
+                                        <TextBlock Text="Skip Steam Restart" Foreground="{DynamicResource FontColor}"/>
                                         <TextBlock Text="Last resort. Leave it off unless the game closes right after launch and Early Mod Loader and removing Compatibility settings didn't help. The Steam overlay may not show." FontSize="10.5" Foreground="{DynamicResource SecondaryFontBrush}" TextWrapping="Wrap"/>
                                     </StackPanel>
                                     <ComboBox Width="70" Height="24" Margin="12,0,0,0" Padding="4,2,4,2" VerticalAlignment="Center" SelectionChanged="SteamRestartComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
@@ -839,14 +839,14 @@
                             </StackPanel>
                             <TextBlock Text="Save patch" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}" Visibility="{Binding Visibility, ElementName=V4PatchComboBox}"/>
                             <ComboBox x:Name="V4PatchComboBox" Width="190" Margin="6,0,14,0" Style="{StaticResource LpSmallCombo}" Visibility="Collapsed" ToolTip="Patch version reported to the game,&#x0a;for saves made with DAI Mod Manager.&#x0a;&#x0a;Same setting as in Options > Dragon Age Inquisition." SelectionChanged="PatchComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel"/>
-                            <StackPanel x:Name="V4EarlyLoaderPanel" Orientation="Horizontal" Margin="0,0,14,0" Visibility="Collapsed" ToolTip="Loads Frosty's mod support before Veilguard starts,&#x0a;so mods apply reliably.&#x0a;Some Windows setups need this.&#x0a;&#x0a;Same setting as Veilguard Early Mod Loader in&#x0a;Options > Launch.">
+                            <StackPanel x:Name="V4EarlyLoaderPanel" Orientation="Horizontal" Margin="0,0,14,0" Visibility="Collapsed" ToolTip="Loads Frosty's mod support before Veilguard starts,&#x0a;so mods apply reliably.&#x0a;Some Windows setups need this.&#x0a;&#x0a;Same setting as Early Mod Loader in&#x0a;Options > Dragon Age The Veilguard.">
                                 <TextBlock Text="Early Mod Loader" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
                                 <ComboBox Width="56" Margin="6,0,0,0" Style="{StaticResource LpSmallCombo}" SelectionChanged="EarlyLoaderComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
                                     <ComboBoxItem Content="Yes"/>
                                     <ComboBoxItem Content="No"/>
                                 </ComboBox>
                             </StackPanel>
-                            <StackPanel x:Name="V4SteamRestartPanel" Orientation="Horizontal" Margin="0,0,14,0" Visibility="Collapsed" ToolTip="Last resort, Steam copies only. Leave it off unless&#x0a;the game closes right after launch with mods and&#x0a;Early Mod Loader and removing Compatibility settings&#x0a;from Steam and the game didn't help.&#x0a;Keeps Steam from restarting Veilguard.&#x0a;The Steam overlay may not show.&#x0a;&#x0a;Same setting as Veilguard: Skip Steam Restart in&#x0a;Options > Launch.">
+                            <StackPanel x:Name="V4SteamRestartPanel" Orientation="Horizontal" Margin="0,0,14,0" Visibility="Collapsed" ToolTip="Last resort, Steam copies only. Leave it off unless&#x0a;the game closes right after launch with mods and&#x0a;Early Mod Loader and removing Compatibility settings&#x0a;from Steam and the game didn't help.&#x0a;Keeps Steam from restarting Veilguard.&#x0a;The Steam overlay may not show.&#x0a;&#x0a;Same setting as Skip Steam Restart in&#x0a;Options > Dragon Age The Veilguard.">
                                 <TextBlock Text="Skip Steam Restart" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
                                 <ComboBox Width="56" Margin="6,0,0,0" Style="{StaticResource LpSmallCombo}" SelectionChanged="SteamRestartComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
                                     <ComboBoxItem Content="Yes"/>

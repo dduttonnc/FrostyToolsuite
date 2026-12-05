@@ -177,6 +177,8 @@ namespace Frosty.Core
             if (!string.IsNullOrEmpty(inherited))
                 layers.Add("Frosty was started with: " + inherited);
             DiagnosticLog.Log($"Compatibility settings (Properties > Compatibility): {(layers.Count > 0 ? string.Join("; ", layers) : "none")}");
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard))
+                DiagnosticLog.Log($"Steam's compatibility mode (passed on to a game it restarts): {SteamCompatMode.Find() ?? "none found"}");
         }
 
         private static object ReadRegistry(string path, string name)
@@ -507,7 +509,7 @@ namespace Frosty.Core
                 if (!string.IsNullOrEmpty(m_gameFolder) && File.Exists(Path.Combine(m_gameFolder, "version.dll.frosty")))
                     DiagnosticLog.Log($"Frosty's early mod loader (version.dll) {(earlyLoaderLoaded ? "was loaded by the game" : "was NOT loaded by the game")}");
                 if (compatMode)
-                    DiagnosticLog.Log("Windows compatibility mode was active in the game (AcLayers.dll or AcGenral.dll loaded). It is set on the game exe or on the launcher that started it (Properties > Compatibility) and Frosty's loader files may not load with it on." + (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard) ? " On Steam, turning on Veilguard: Skip Steam Restart (Options > Launch) works around it." : ""));
+                    DiagnosticLog.Log("Windows compatibility mode was active in the game (AcLayers.dll or AcGenral.dll loaded). It is set on the game exe or on the launcher that started it (Properties > Compatibility) and Frosty's loader files may not load with it on." + (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard) ? " On Steam, Skip Steam Restart (Options > Dragon Age The Veilguard) works around it." : ""));
             }
         }
 

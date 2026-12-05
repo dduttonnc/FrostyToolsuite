@@ -404,7 +404,7 @@ namespace FrostyModManager.Windows
             FillEarlyLoaderPanel(panel, panel.DataContext as FrostyConfiguration);
         }
 
-        // [DAV fix] Yes / No for the same setting as Veilguard Early Mod Loader in Options
+        // [DAV fix] Yes / No for Early Mod Loader in Options > Dragon Age The Veilguard
         private void FillEarlyLoaderPanel(StackPanel panel, FrostyConfiguration configuration)
         {
             if (configuration?.ProfileName != DavProfile)
@@ -437,7 +437,7 @@ namespace FrostyModManager.Windows
             FillSteamRestartPanel(panel, panel.DataContext as FrostyConfiguration);
         }
 
-        // [DAV fix] Yes / No for Veilguard: Skip Steam Restart in Options, Steam copies only
+        // [DAV fix] Yes / No for Skip Steam Restart, Steam copies only
         private void FillSteamRestartPanel(StackPanel panel, FrostyConfiguration configuration)
         {
             if (configuration?.ProfileName != DavProfile || configuration.Platform != "Steam")

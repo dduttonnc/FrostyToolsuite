@@ -42,7 +42,9 @@ Improvements:
 - UI Version 2: subcategories in the category list fold and unfold. Click the arrow, double-click the category or use the Left and Right keys. New Expand All and Collapse All buttons above the list
 - DAV: the Log tab now says when the Veilguard Early Mod Loader is off. Diagnostic Logging also shows the loader setting, whether the game loaded the loader, and Windows compatibility mode set on Steam, the EA app or Epic or active in the game (Steam/Epic untested)
 - DAV: the Early Mod Loader tips say some Windows setups need it instead of naming only Windows 10
-- DAV: new 'Veilguard: Skip Steam Restart' option for Steam copies (Options > Launch, or on the Load Profile window), off by default. A last resort for the game closing right after launch when Early Mod Loader and removing Compatibility settings from Steam didn't help. It puts a steam_appid.txt in the game folder so Steam doesn't restart the game. The Steam overlay may not show (Steam only, untested in Frosty)
+- DAV: new 'Dragon Age The Veilguard' page in Options. Early Mod Loader moved there from Options > Launch
+- DAV: new 'Skip Steam Restart' option for Steam copies (Options > Dragon Age The Veilguard, or on the Load Profile window), off by default. A last resort for the game closing right after launch with mods when Steam runs in Windows compatibility mode. It puts a steam_appid.txt in the game folder so Steam doesn't restart the game. The Steam overlay may not show (Steam only, untested in Frosty)
+- DAV: on Launch, Frosty checks whether Steam runs in Windows compatibility mode and offers to turn on Skip Steam Restart. No launches with nothing changed. A 'Don't ask again' box stops the question (Steam only, untested)
 
 Bug Fixes:
 - DAI: converted .daimod mods and older Frosty mods now also change their files in DLC areas (Black Emporium, Trespasser, Jaws of Hakkon, The Descent). Converted complexions no longer freeze the game at the Black Emporium, and retextures show in the Winter Palace, without extra fix mods
