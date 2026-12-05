@@ -148,10 +148,10 @@ namespace Frosty.Core.IO
                 throw new InvalidDataException("it is not a Frosty project");
 
             uint version = reader.ReadUInt();
+            if (version < ProjectFormat.Oldest || version > 99)
+                throw new InvalidDataException(string.Format("the file is damaged (project format {0} does not exist)", version));
             if (version > ProjectFormat.Newest)
                 throw new InvalidDataException(string.Format("it was saved by a newer Editor (project format {0}, this Editor reads up to {1})", version, ProjectFormat.Newest));
-            if (version < ProjectFormat.Oldest)
-                throw new InvalidDataException(string.Format("project format {0} is not known", version));
 
             long start = reader.Position;
             string error = null;
