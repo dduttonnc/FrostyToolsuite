@@ -19,6 +19,7 @@ using Frosty.Core.Commands;
 using Frosty.Core.Controls;
 using Frosty.Core.Converters;
 using Frosty.Core.Interfaces;
+using Frosty.Core.IO;
 using Frosty.Core.Legacy;
 using Frosty.Core.Mod;
 using Frosty.Core.Windows;
@@ -527,7 +528,10 @@ namespace FrostyEditor.Windows
         {
             m_project.WriteToMod(filename, modSettings);
             if (!bSilent)
+            {
                 App.Logger.Log("Mod saved to {0}", filename);
+                App.Logger.Log("{0} uses mod format {1}, the one {2} reads", Path.GetFileName(filename), SaveFormat.Current.ModVersion, SaveFormat.Current.Reader);
+            }
         }
 
         private void newModMenuItem_Click(object sender, RoutedEventArgs e)

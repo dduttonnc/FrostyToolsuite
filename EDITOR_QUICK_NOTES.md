@@ -16,6 +16,7 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 - Mesh import with the wrong skeleton gives a clear error instead of 'Index was out of range'
 - Projects from the Dead Space and NFS Unbound Editor and other 1.0.7 based Editors open (limited testing)
 - A project that can't be opened says why, and leaves what you had open alone
+- DAI and MEA: projects and mods are saved so Frosty 1.0.6 can open them. Turn on 'Always Save In The Newest Format' (Options > Editor) for the old way
 
 ## 1.7.8
 

@@ -21,6 +21,10 @@ Improvements:
 - Editor: a project that can't be opened is refused before anything changes, and a box says why (saved by a newer Editor, made for another game, damaged). What you had open stays as it was
 - Editor: a project with edits from a plugin you don't have still opens. The log names what was left out
 - Editor: when a project has edits to assets the game doesn't have (a missing DLC or patch, for example), the log names them. They were left out without a word before
+- Editor (DAI and MEA): projects are saved in the format Frosty Editor 1.0.6 opens, and exported mods in the format its Mod Manager reads. Other games save as before
+- Editor: new 'Always Save In The Newest Format' (Options > Editor, off by default) saves every game in this Editor's newest format, the way it did before
+- Editor (DAI and MEA): the mod page link and edits from plugins Frosty 1.0.6 can't read stay in the project for this Editor. Those plugin edits are left out of the exported mod, and the log names them
+- Editor: the log says which project format a save used and which mod format an export used, and which Frosty reads it
 
 v1.7.8 - 2026.12.02.1
 --------
