@@ -756,6 +756,8 @@ namespace Frosty.Core
                 // modified data
                 // -----------------------------------------------------------------------------
 
+                List<string> missing = new List<string>();
+
                 // ebx
                 foreach (ProjectFile.EbxRecord record in file.Ebx)
                 {
@@ -816,6 +818,8 @@ namespace Frosty.Core
                         if (!h32map.ContainsKey(hash))
                             h32map.Add(hash, entry);
                     }
+                    else if (record.IsModified)
+                        missing.Add(record.Name);
                 }
 
                 // res
@@ -865,6 +869,8 @@ namespace Frosty.Core
                         if (!h32map.ContainsKey(hash))
                             h32map.Add(hash, entry);
                     }
+                    else if (record.IsModified)
+                        missing.Add(record.Name);
                 }
 
                 // chunks
@@ -931,6 +937,14 @@ namespace Frosty.Core
                             entry.FirstMip = record.FirstMip;
                         }
                     }
+                }
+
+                if (missing.Count > 0)
+                {
+                    string names = string.Join(", ", missing.GetRange(0, Math.Min(10, missing.Count)));
+                    if (missing.Count > 10)
+                        names += string.Format(" and {0} more", missing.Count - 10);
+                    App.Logger.LogWarning("{0} has edits to assets that {1} does not have. They were left out: {2}", DisplayName, ProfilesLibrary.DisplayName, names);
                 }
 
                 // custom actions

@@ -31,6 +31,7 @@ Improvements:
 - Editor: the edits inside a project are read by what they are, not by the project number, so projects from other 1.0.7 based Editors keep their edits (Battle for Neighborville untested)
 - Editor: a project that can't be opened is refused before anything changes, and a box says why (saved by a newer Editor, made for another game, damaged). What you had open stays as it was
 - Editor: a project with edits from a plugin you don't have still opens. The log names what was left out
+- Editor: when a project has edits to assets the game doesn't have (a missing DLC or patch, for example), the log names them. They were left out without a word before
 
 v1.7.8 - 2026.12.02.1
 --------
