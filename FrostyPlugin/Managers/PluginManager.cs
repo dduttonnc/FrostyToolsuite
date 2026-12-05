@@ -172,7 +172,10 @@ namespace Frosty.Core
         private void RunExecutionActions(bool preLaunch, ILogger logger, PluginManagerType type, CancellationToken cancelToken)
         {
             if (preLaunch)
+            {
+                LoadDatapathFixIfTurnedOn();
                 SkipDatapathFixQuestionForSteamCopy();
+            }
 
             foreach (ExecutionAction executionAction in m_executionActions)
             {
@@ -191,6 +194,30 @@ namespace Frosty.Core
         }
 
         private const string DatapathFixActionName = "DatapathFixPlugin.Actions.LaunchExecutionAction";
+
+        private Type m_unusedDatapathFix;
+        private int m_unusedDatapathFixIndex;
+
+        // [DAI fix] DatapathFix writes its exe each time it loads, which Windows Defender can flag, so it only loads for games that use it
+        private bool IsUnusedDatapathFix(Type type)
+        {
+            if (type.FullName != DatapathFixActionName || App.FileSystemManager == null
+                || Config.Get("DatapathFixEnabled", false) || Config.Get("DatapathFixFirstLaunch", true))
+                return false;
+
+            string game = Path.Combine(App.FileSystemManager.BasePath, ProfilesLibrary.ProfileName);
+            return !File.Exists(game + ".orig.exe") && !File.Exists(game + ".old")
+                && !File.Exists(Path.Combine(App.FileSystemManager.BasePath, "tmp"));
+        }
+
+        private void LoadDatapathFixIfTurnedOn()
+        {
+            if (m_unusedDatapathFix == null || !Config.Get("DatapathFixEnabled", false))
+                return;
+
+            m_executionActions.Insert(Math.Min(m_unusedDatapathFixIndex, m_executionActions.Count), CreateExecutionAction(m_unusedDatapathFix));
+            m_unusedDatapathFix = null;
+        }
 
         // [DAI fix] DatapathFix's question says Steam copies need it, but DAI/MEA Steam copies with steam_appid.txt launch through Steam with mods, and DatapathFix loses the Steam overlay
         private void SkipDatapathFixQuestionForSteamCopy()
@@ -410,6 +437,7 @@ namespace Frosty.Core
             //profiles.Clear();
             m_loadedPlugins.Clear();
             m_executionActions.Clear();
+            m_unusedDatapathFix = null;
             //startupActions.Clear();
             m_customHandlers.Clear();
             m_resCustomHandlers.Clear();
@@ -750,7 +778,14 @@ namespace Frosty.Core
                     }
                     else if (tmpAttr is RegisterExecutionAction attr11)
                     {
-                        m_executionActions.Add(CreateExecutionAction(attr11.ExecutionActionType));
+                        if (IsUnusedDatapathFix(attr11.ExecutionActionType))
+                        {
+                            m_unusedDatapathFix = attr11.ExecutionActionType;
+                            m_unusedDatapathFixIndex = m_executionActions.Count;
+                            App.Logger.Log("DatapathFix is off for this game, so it isn't loaded. Turning it on in Options loads it at the next launch");
+                        }
+                        else
+                            m_executionActions.Add(CreateExecutionAction(attr11.ExecutionActionType));
                     }
                     else if (tmpAttr is RegisterCustomHandlerAttribute attr)
                     {

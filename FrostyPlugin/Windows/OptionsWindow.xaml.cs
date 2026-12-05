@@ -1369,12 +1369,30 @@ namespace Frosty.Core.Windows
                 return false;
 
             foreach (var optionData in optionDataList)
-                optionData.Save();
+            {
+                if (!IsUnchangedDatapathFixPage(optionData))
+                    optionData.Save();
+            }
 
             Config.Save();
 
             // the Editor's Share Settings With Mod Manager may have changed
             SharedConfig.Refresh(true);
+            return true;
+        }
+
+        // [DAI fix] DatapathFix's Save rewrites its exe each time, which Windows Defender can flag, so it's skipped when its page is unchanged
+        private static bool IsUnchangedDatapathFixPage(OptionsExtension optionData)
+        {
+            if (optionData.GetType().FullName != "DatapathFixPlugin.Options.LaunchOptions")
+                return false;
+
+            foreach (string name in new[] { "DatapathFixEnabled", "DatapathFixFirstLaunch", "DatapathFixDebugMode" })
+            {
+                if (!(optionData.GetType().GetProperty(name)?.GetValue(optionData) is bool value)
+                    || value != Config.Get(name, name == "DatapathFixFirstLaunch"))
+                    return false;
+            }
             return true;
         }
 

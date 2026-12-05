@@ -6,6 +6,15 @@ DAI = Dragon Age: Inquisition, DAV = Dragon Age: The Veilguard, MEA = Mass Effec
 
 Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
+## Not released yet
+
+- DAI: imported outfits with too many bones no longer shoot out into spikes in game. Tick 'Don't Fix Exploding Outfits' in the import window for the old way
+- DAI and DAV: 'Single Depth Section' is now 'Don't Fix Stretched Shadows' in the import window. Unticked is still the fix
+- DAI: with no room to split an outfit, the import offers to move the weights of its least used bones onto the bones next to them. It names them and asks first
+- DAI and DAV: the import asks before skipping a fix. DAI also names the least used bones and tells you what to change in Blender when it can't fix an outfit
+- DAI: the DAI import settings only show when DAI is loaded
+- Mesh import with the wrong skeleton gives a clear error instead of 'Index was out of range'
+
 ## 1.7.8
 
 - The Editor shares its settings with the Mod Manager: Launch, Mods & ModData, Logging, Interface, Performance, Updates and the game pages. Turn off 'Share Settings With Mod Manager' (Options > Editor) to go back
