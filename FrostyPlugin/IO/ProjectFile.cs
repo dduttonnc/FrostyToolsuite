@@ -1,0 +1,545 @@
+﻿using FrostySdk;
+using FrostySdk.IO;
+using System;
+using System.Collections.Generic;
+using System.IO;
+
+namespace Frosty.Core.IO
+{
+    // Index of a binary .fbproject: every field, with the asset data left in the file.
+    // Reading it needs no loaded game, and it fails before anything in the Editor is changed.
+    public sealed class ProjectFile
+    {
+        public const ulong Magic = 0x00005954534F5246;
+
+        public struct Span
+        {
+            public long Offset;
+            public int Length;
+        }
+
+        public sealed class LinkedAsset
+        {
+            public string Type;
+            public string Name;
+            public Guid Id;
+        }
+
+        public sealed class AddedBundle
+        {
+            public string Name;
+            public string SuperBundle;
+            public int Type;
+        }
+
+        public sealed class AddedEbx
+        {
+            public string Name;
+            public Guid Guid;
+        }
+
+        public sealed class AddedRes
+        {
+            public string Name;
+            public ulong ResRid;
+            public uint ResType;
+            public byte[] ResMeta;
+        }
+
+        public sealed class AddedChunk
+        {
+            public Guid Id;
+            public int H32;
+        }
+
+        public sealed class EbxRecord
+        {
+            public string Name;
+            public List<LinkedAsset> Linked;
+            public List<string> Bundles = new List<string>();
+            public bool IsModified;
+            public bool IsTransientModified;
+            public string UserData = "";
+            public bool IsCustomHandler;
+            public Span Data;
+        }
+
+        public sealed class ResRecord
+        {
+            public string Name;
+            public List<LinkedAsset> Linked;
+            public List<string> Bundles = new List<string>();
+            public bool IsModified;
+            public Sha1 Sha1 = Sha1.Zero;
+            public long OriginalSize;
+            public byte[] ResMeta;
+            public string UserData = "";
+            public Span Data;
+        }
+
+        public sealed class ChunkRecord
+        {
+            public Guid Id;
+            public List<string> Bundles = new List<string>();
+            public List<string> SuperBundles = new List<string>();
+            public int FirstMip = -1;
+            public int H32;
+            public bool IsModified = true;
+            public Sha1 Sha1 = Sha1.Zero;
+            public uint LogicalOffset;
+            public uint LogicalSize;
+            public uint RangeStart;
+            public uint RangeEnd;
+            public bool AddToChunkBundle;
+            public string UserData = "";
+            public Span Data;
+        }
+
+        public ProjectFormat Format { get; private set; }
+        public uint Version => Format.Version;
+
+        public string Profile;
+        public long CreationTicks;
+        public long ModifiedTicks;
+        public uint GameVersion;
+
+        public string Title;
+        public string Author;
+        public string Category;
+        public string ModVersion;
+        public string Description;
+        public string Link = "";
+        public string DexResourceName = "";
+        public Span Icon;
+        public Span[] Screenshots = new Span[4];
+        public Span DexResource;
+
+        public int AddedSuperBundleCount;
+        public List<AddedBundle> AddedBundles = new List<AddedBundle>();
+        public List<AddedEbx> AddedEbxAssets = new List<AddedEbx>();
+        public List<AddedRes> AddedResAssets = new List<AddedRes>();
+        public List<AddedChunk> AddedChunks = new List<AddedChunk>();
+
+        public List<EbxRecord> Ebx = new List<EbxRecord>();
+        public List<ResRecord> Res = new List<ResRecord>();
+        public List<ChunkRecord> Chunks = new List<ChunkRecord>();
+
+        // where the custom action list starts (its count), -1 when the file ends before it
+        public long CustomActionOffset = -1;
+
+        private ProjectFile()
+        {
+        }
+
+        public static bool IsBinaryProject(Stream stream)
+        {
+            long start = stream.Position;
+            byte[] head = new byte[8];
+            bool isBinary = stream.Read(head, 0, 8) == 8 && BitConverter.ToUInt64(head, 0) == Magic;
+            stream.Position = start;
+            return isBinary;
+        }
+
+        // Throws InvalidDataException with a readable reason when the file cannot be read.
+        public static ProjectFile Read(Stream stream)
+        {
+            Reader reader = new Reader(stream);
+            if (reader.Length < 12 || reader.ReadULong() != Magic)
+                throw new InvalidDataException("it is not a Frosty project");
+
+            uint version = reader.ReadUInt();
+            if (version > ProjectFormat.Newest)
+                throw new InvalidDataException(string.Format("it was saved by a newer Editor (project format {0}, this Editor reads up to {1})", version, ProjectFormat.Newest));
+            if (version < ProjectFormat.Oldest)
+                throw new InvalidDataException(string.Format("project format {0} is not known", version));
+
+            long start = reader.Position;
+            string error = null;
+            long errorOffset = -1;
+
+            // first pass also checks the values make sense, to tell layouts that share a version apart
+            foreach (bool strict in new[] { true, false })
+            {
+                foreach (ProjectFormat format in ProjectFormat.For(version))
+                {
+                    reader.Position = start;
+                    reader.Strict = strict;
+                    reader.Section = "the header";
+
+                    ProjectFile file = new ProjectFile { Format = format };
+                    try
+                    {
+                        file.ReadBody(reader);
+                        return file;
+                    }
+                    catch (Exception e) when (e is InvalidDataException || e is EndOfStreamException)
+                    {
+                        // keep the reason from the layout that got furthest
+                        if (reader.Position > errorOffset)
+                        {
+                            errorOffset = reader.Position;
+                            error = string.Format("{0} in {1}", e.Message, reader.Section);
+                        }
+                    }
+                }
+            }
+
+            throw new InvalidDataException(string.Format("{0} (project format {1}). The file is damaged or was saved by an Editor this one does not know", error, version));
+        }
+
+        public byte[] ReadData(Stream stream, Span span)
+        {
+            if (span.Length <= 0)
+                return span.Offset > 0 ? new byte[0] : null;
+
+            byte[] data = new byte[span.Length];
+            stream.Position = span.Offset;
+
+            int total = 0;
+            while (total < data.Length)
+            {
+                int count = stream.Read(data, total, data.Length - total);
+                if (count == 0)
+                    throw new EndOfStreamException("the file ends too early");
+                total += count;
+            }
+            return data;
+        }
+
+        private void ReadBody(Reader reader)
+        {
+            ProjectFormat format = Format;
+
+            Profile = reader.ReadNullTerminatedString();
+            CreationTicks = reader.ReadLong();
+            ModifiedTicks = reader.ReadLong();
+            GameVersion = reader.ReadUInt();
+
+            Title = reader.ReadNullTerminatedString();
+            Author = reader.ReadNullTerminatedString();
+            Category = reader.ReadNullTerminatedString();
+            ModVersion = reader.ReadNullTerminatedString();
+            Description = reader.ReadNullTerminatedString();
+            if (format.HasLink)
+                Link = reader.ReadNullTerminatedString();
+            if (format.HasDex)
+                DexResourceName = reader.ReadNullTerminatedString();
+
+            Icon = reader.ReadImage();
+            for (int i = 0; i < 4; i++)
+                Screenshots[i] = reader.ReadImage();
+            if (format.HasDex)
+                DexResource = reader.ReadImage();
+
+            // added data
+            reader.Section = "the added assets";
+            AddedSuperBundleCount = reader.ReadInt();
+
+            int count = reader.ReadCount();
+            for (int i = 0; i < count; i++)
+            {
+                AddedBundles.Add(new AddedBundle
+                {
+                    Name = reader.ReadNullTerminatedString(),
+                    SuperBundle = reader.ReadNullTerminatedString(),
+                    Type = reader.ReadInt()
+                });
+            }
+
+            count = reader.ReadCount();
+            for (int i = 0; i < count; i++)
+            {
+                AddedEbxAssets.Add(new AddedEbx
+                {
+                    Name = reader.ReadNullTerminatedString(),
+                    Guid = reader.ReadGuid()
+                });
+            }
+
+            count = reader.ReadCount();
+            for (int i = 0; i < count; i++)
+            {
+                AddedResAssets.Add(new AddedRes
+                {
+                    Name = reader.ReadNullTerminatedString(),
+                    ResRid = reader.ReadULong(),
+                    ResType = reader.ReadUInt(),
+                    ResMeta = reader.ReadBlock(0x10)
+                });
+            }
+
+            count = reader.ReadCount();
+            for (int i = 0; i < count; i++)
+            {
+                AddedChunks.Add(new AddedChunk
+                {
+                    Id = reader.ReadGuid(),
+                    H32 = reader.ReadInt()
+                });
+            }
+
+            // modified data
+            count = reader.ReadCount();
+            for (int i = 0; i < count; i++)
+            {
+                reader.Section = string.Format("edited ebx {0} of {1}", i + 1, count);
+
+                EbxRecord record = new EbxRecord { Name = reader.ReadNullTerminatedString() };
+                record.Linked = ReadLinkedAssets(reader);
+                if (format.HasBundleLists)
+                    record.Bundles = reader.ReadStrings();
+
+                record.IsModified = reader.ReadFlag();
+                if (record.IsModified)
+                {
+                    record.IsTransientModified = reader.ReadFlag();
+                    if (format.HasUserData)
+                        record.UserData = reader.ReadNullTerminatedString();
+                    if (!format.HasBundleLists)
+                        record.Bundles = reader.ReadStrings();
+                    else
+                        record.IsCustomHandler = reader.ReadFlag();
+
+                    record.Data = reader.ReadSpan();
+                    if (reader.Strict && !record.IsCustomHandler && !reader.IsEbx(record.Data))
+                        throw new InvalidDataException("unexpected data");
+                }
+                Ebx.Add(record);
+            }
+
+            count = reader.ReadCount();
+            for (int i = 0; i < count; i++)
+            {
+                reader.Section = string.Format("edited res {0} of {1}", i + 1, count);
+
+                ResRecord record = new ResRecord { Name = reader.ReadNullTerminatedString() };
+                record.Linked = ReadLinkedAssets(reader);
+                if (format.HasBundleLists)
+                    record.Bundles = reader.ReadStrings();
+
+                record.IsModified = reader.ReadFlag();
+                if (record.IsModified)
+                {
+                    record.Sha1 = reader.ReadSha1();
+                    record.OriginalSize = reader.ReadLong();
+
+                    int length = reader.ReadInt();
+                    if (length > 0)
+                    {
+                        record.ResMeta = reader.ReadBlock(length);
+                    }
+
+                    if (format.HasUserData)
+                        record.UserData = reader.ReadNullTerminatedString();
+                    if (!format.HasBundleLists)
+                        record.Bundles = reader.ReadStrings();
+
+                    record.Data = reader.ReadSpan();
+                }
+                Res.Add(record);
+            }
+
+            count = reader.ReadCount();
+            for (int i = 0; i < count; i++)
+            {
+                reader.Section = string.Format("edited chunk {0} of {1}", i + 1, count);
+
+                ChunkRecord record = new ChunkRecord { Id = reader.ReadGuid() };
+                if (format.HasBundleLists)
+                    record.Bundles = reader.ReadStrings();
+                if (format.ChunkSuperBundles)
+                    record.SuperBundles = reader.ReadStrings();
+
+                if (format.ChunkMipFirst)
+                {
+                    record.FirstMip = reader.ReadMip();
+                    record.H32 = reader.ReadInt();
+                }
+
+                if (format.HasBundleLists)
+                    record.IsModified = reader.ReadFlag();
+
+                if (record.IsModified)
+                {
+                    record.Sha1 = reader.ReadSha1();
+                    record.LogicalOffset = reader.ReadUInt();
+                    record.LogicalSize = reader.ReadUInt();
+                    record.RangeStart = reader.ReadUInt();
+                    record.RangeEnd = reader.ReadUInt();
+
+                    if (!format.ChunkMipFirst)
+                    {
+                        record.FirstMip = reader.ReadMip();
+                        record.H32 = reader.ReadInt();
+                    }
+
+                    record.AddToChunkBundle = reader.ReadFlag();
+                    if (format.HasUserData)
+                        record.UserData = reader.ReadNullTerminatedString();
+                    if (!format.HasBundleLists)
+                        record.Bundles = reader.ReadStrings();
+
+                    record.Data = reader.ReadSpan();
+                }
+                Chunks.Add(record);
+            }
+
+            reader.Section = "the custom data list";
+            if (reader.Position == reader.Length && !reader.Strict)
+                return;
+
+            CustomActionOffset = reader.Position;
+            if (reader.Strict)
+                reader.CheckCustomActions();
+        }
+
+        private static List<LinkedAsset> ReadLinkedAssets(Reader reader)
+        {
+            int count = reader.ReadCount();
+            List<LinkedAsset> linked = new List<LinkedAsset>();
+            for (int i = 0; i < count; i++)
+            {
+                LinkedAsset asset = new LinkedAsset { Type = reader.ReadNullTerminatedString() };
+                if (asset.Type == "chunk")
+                    asset.Id = reader.ReadGuid();
+                else
+                    asset.Name = reader.ReadNullTerminatedString();
+                linked.Add(asset);
+            }
+            return linked;
+        }
+
+        // NativeReader hands back stale bytes past the end of the file; this one stops there
+        private sealed class Reader : NativeReader
+        {
+            public bool Strict;
+            public string Section;
+
+            public Reader(Stream inStream)
+                : base(inStream)
+            {
+            }
+
+            protected override void FillBuffer(int numBytes)
+            {
+                Need(numBytes);
+                base.FillBuffer(numBytes);
+            }
+
+            public void Need(long numBytes)
+            {
+                if (numBytes < 0 || stream.Position + numBytes > streamLength)
+                    throw new EndOfStreamException("the file ends too early");
+            }
+
+            // every item takes at least one byte
+            public int ReadCount()
+            {
+                int count = ReadInt();
+                if (count < 0 || stream.Position + count > streamLength)
+                    throw new InvalidDataException("unexpected item count");
+                return count;
+            }
+
+            public byte[] ReadBlock(int length)
+            {
+                Need(length);
+                return ReadBytes(length);
+            }
+
+            public bool ReadFlag()
+            {
+                byte value = ReadByte();
+                if (Strict && value > 1)
+                    throw new InvalidDataException("unexpected value");
+                return value == 1;
+            }
+
+            public int ReadMip()
+            {
+                int mip = ReadInt();
+                if (Strict && (mip < -1 || mip > 32))
+                    throw new InvalidDataException("unexpected value");
+                return mip;
+            }
+
+            public List<string> ReadStrings()
+            {
+                int count = ReadCount();
+                List<string> strings = new List<string>();
+                for (int i = 0; i < count; i++)
+                    strings.Add(ReadNullTerminatedString());
+                return strings;
+            }
+
+            public Span ReadSpan()
+            {
+                int length = ReadInt();
+                Need(length);
+
+                Span span = new Span { Offset = stream.Position, Length = length };
+                stream.Position += length;
+                return span;
+            }
+
+            // icon, screenshot: zero or less means none
+            public Span ReadImage()
+            {
+                int length = ReadInt();
+                if (length <= 0)
+                {
+                    if (Strict && length < 0)
+                        throw new InvalidDataException("unexpected size");
+                    return new Span();
+                }
+
+                Need(length);
+                Span span = new Span { Offset = stream.Position, Length = length };
+                stream.Position += length;
+                return span;
+            }
+
+            public bool IsEbx(Span span)
+            {
+                if (span.Length < 4)
+                    return false;
+
+                long position = stream.Position;
+                stream.Position = span.Offset;
+                uint magic = ReadUInt();
+                stream.Position = position;
+
+                return magic == 0x0FB2D1CE || magic == 0x0FB4D1CE || magic == 0x46464952;
+            }
+
+            // a small count, then the name of the first handler
+            public void CheckCustomActions()
+            {
+                long position = stream.Position;
+
+                int count = ReadInt();
+                if (count < 0 || count > 64)
+                    throw new InvalidDataException("unexpected item count");
+
+                if (count > 0)
+                {
+                    int length = 0;
+                    byte c;
+                    while ((c = ReadByte()) != 0)
+                    {
+                        if (!char.IsLetterOrDigit((char)c) || ++length > 64)
+                            throw new InvalidDataException("unexpected name");
+                    }
+                    if (length == 0)
+                        throw new InvalidDataException("unexpected name");
+                }
+                else if (stream.Position != streamLength)
+                {
+                    throw new InvalidDataException("unexpected data after the end");
+                }
+
+                stream.Position = position;
+            }
+        }
+    }
+}

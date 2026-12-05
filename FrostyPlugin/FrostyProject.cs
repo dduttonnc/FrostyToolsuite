@@ -43,9 +43,9 @@ namespace Frosty.Core
             19 - Modified EBX now stored using the RIFF format
         */
 
-        private const uint FormatVersion = 19;
+        private const uint FormatVersion = ProjectFormat.Newest;
 
-        private const ulong Magic = 0x00005954534F5246;
+        private const ulong Magic = ProjectFile.Magic;
 
         public string DisplayName
         {
@@ -102,18 +102,19 @@ namespace Frosty.Core
         {
             filename = inFilename;
 
-            ulong magic = 0;
-            using (NativeReader reader = new ProjectReader(new FileStream(inFilename, FileMode.Open, FileAccess.Read)))
+            using (FileStream stream = new FileStream(inFilename, FileMode.Open, FileAccess.Read))
             {
-                magic = reader.ReadULong();
-                if (magic == Magic)
-                    return InternalLoad(reader);
+                if (ProjectFile.IsBinaryProject(stream))
+                    return InternalLoad(stream);
             }
             return LegacyLoad(inFilename);
         }
 
-        // [DAI fix] set when a project could not be read to the end
+        // [DAI fix] set when a project could not be read
         public string LoadError { get; private set; }
+
+        // true when a failed load had already reverted the edits that were open
+        public bool EditsReverted { get; private set; }
 
         // [DAI fix] NativeReader hands back stale bytes past the end of the file, which made a bad project load forever
         private class ProjectReader : NativeReader
@@ -640,19 +641,24 @@ namespace Frosty.Core
             }
         }
 
-        private bool InternalLoad(NativeReader reader)
+        private bool InternalLoad(Stream stream)
         {
-            uint version = reader.ReadUInt();
-            if (version > FormatVersion)
+            // [Editor fix] the whole file is checked first, so a project that can't be read leaves the open one alone
+            ProjectFile file;
+            try
+            {
+                file = ProjectFile.Read(stream);
+            }
+            catch (InvalidDataException e)
+            {
+                LoadError = e.Message;
                 return false;
+            }
 
-            // 9 is the first version to support the new format, any earlier versions stored
-            // here are invalid
+            uint version = file.Version;
+            gameProfile = file.Profile;
+            gameVersion = file.GameVersion;
 
-            if (version < 9)
-                return false;
-
-            gameProfile = reader.ReadNullTerminatedString();
             // load profile if one isn't already loaded
             if (!ProfilesLibrary.HasLoadedProfile)
             {
@@ -665,11 +671,15 @@ namespace Frosty.Core
             {
                 // only load project if it's using the same profile as the one loaded
                 if (gameProfile.ToLower() != ProfilesLibrary.ProfileName.ToLower())
+                {
+                    LoadError = string.Format("it is a {0} project, and {1} is loaded", ProfilesLibrary.FindDisplayName(gameProfile), ProfilesLibrary.DisplayName);
                     return false;
-                
+                }
+
                 // if it is the same project, reset and revert all of the current assets
                 App.AssetManager.Reset();
             }
+            EditsReverted = true;
 
             bool assetsLoaded = false;
             FrostyTaskCallback load = (task) =>
@@ -678,37 +688,28 @@ namespace Frosty.Core
 
                 Dictionary<int, AssetEntry> h32map = new Dictionary<int, AssetEntry>();
 
-                creationDate = new DateTime(reader.ReadLong());
-                modifiedDate = new DateTime(reader.ReadLong());
-                gameVersion = reader.ReadUInt();
+                creationDate = new DateTime(file.CreationTicks);
+                modifiedDate = new DateTime(file.ModifiedTicks);
 
-                modSettings.Title = reader.ReadNullTerminatedString();
-                modSettings.Author = reader.ReadNullTerminatedString();
-                modSettings.Category = reader.ReadNullTerminatedString();
-                modSettings.Version = reader.ReadNullTerminatedString();
-                modSettings.Description = reader.ReadNullTerminatedString();
-                modSettings.Link = version >= 17 ? reader.ReadNullTerminatedString() : "";
-                modSettings.DexResourceName = version >= 18 ? reader.ReadNullTerminatedString() : "";
+                modSettings.Title = file.Title;
+                modSettings.Author = file.Author;
+                modSettings.Category = file.Category;
+                modSettings.Version = file.ModVersion;
+                modSettings.Description = file.Description;
+                modSettings.Link = file.Link;
+                modSettings.DexResourceName = file.DexResourceName;
 
-                int size = reader.ReadInt();
-                if (size > 0)
-                    modSettings.Icon = reader.ReadBytes(size);
+                if (file.Icon.Length > 0)
+                    modSettings.Icon = file.ReadData(stream, file.Icon);
 
                 for (int i = 0; i < 4; i++)
                 {
-                    size = reader.ReadInt();
-                    if (size > 0)
-                        modSettings.SetScreenshot(i, reader.ReadBytes(size));
+                    if (file.Screenshots[i].Length > 0)
+                        modSettings.SetScreenshot(i, file.ReadData(stream, file.Screenshots[i]));
                 }
 
-                if (version >= 18)
-                {
-                    size = reader.ReadInt();
-                    if (size > 0)
-                    {
-                        modSettings.DEXResource = reader.ReadBytes(size);
-                    }
-                }
+                if (file.DexResource.Length > 0)
+                    modSettings.DEXResource = file.ReadData(stream, file.DexResource);
 
                 modSettings.ClearDirtyFlag();
 
@@ -716,54 +717,37 @@ namespace Frosty.Core
                 // added data
                 // -----------------------------------------------------------------------------
 
-                // superbundles
-                int numItems = reader.ReadInt();
+                foreach (ProjectFile.AddedBundle bundle in file.AddedBundles)
+                    App.AssetManager.AddBundle(bundle.Name, (BundleType)bundle.Type, App.AssetManager.GetSuperBundleId(bundle.SuperBundle));
 
-                // bundles
-                numItems = reader.ReadInt();
-                for (int i = 0; i < numItems; i++)
-                {
-                    string name = reader.ReadNullTerminatedString();
-                    string sbName = reader.ReadNullTerminatedString();
-                    BundleType type = (BundleType)reader.ReadInt();
-
-                    App.AssetManager.AddBundle(name, type, App.AssetManager.GetSuperBundleId(sbName));
-                }
-
-                // ebx
-                numItems = reader.ReadInt();
-                for (int i = 0; i < numItems; i++)
+                foreach (ProjectFile.AddedEbx ebx in file.AddedEbxAssets)
                 {
                     EbxAssetEntry entry = new EbxAssetEntry
                     {
-                        Name = reader.ReadNullTerminatedString(),
-                        Guid = reader.ReadGuid()
+                        Name = ebx.Name,
+                        Guid = ebx.Guid
                     };
                     App.AssetManager.AddEbx(entry);
                 }
 
-                // res
-                numItems = reader.ReadInt();
-                for (int i = 0; i < numItems; i++)
+                foreach (ProjectFile.AddedRes res in file.AddedResAssets)
                 {
                     ResAssetEntry entry = new ResAssetEntry
                     {
-                        Name = reader.ReadNullTerminatedString(),
-                        ResRid = reader.ReadULong(),
-                        ResType = reader.ReadUInt(),
-                        ResMeta = reader.ReadBytes(0x10)
+                        Name = res.Name,
+                        ResRid = res.ResRid,
+                        ResType = res.ResType,
+                        ResMeta = res.ResMeta
                     };
                     App.AssetManager.AddRes(entry);
                 }
 
-                // chunks
-                numItems = reader.ReadInt();
-                for (int i = 0; i < numItems; i++)
+                foreach (ProjectFile.AddedChunk chunk in file.AddedChunks)
                 {
                     ChunkAssetEntry newEntry = new ChunkAssetEntry
                     {
-                        Id = reader.ReadGuid(),
-                        H32 = reader.ReadInt()
+                        Id = chunk.Id,
+                        H32 = chunk.H32
                     };
                     App.AssetManager.AddChunk(newEntry);
                 }
@@ -773,70 +757,28 @@ namespace Frosty.Core
                 // -----------------------------------------------------------------------------
 
                 // ebx
-                numItems = reader.ReadInt();
-                for (int i = 0; i < numItems; i++)
+                foreach (ProjectFile.EbxRecord record in file.Ebx)
                 {
-                    string name = reader.ReadNullTerminatedString();
-                    List<AssetEntry> linkedEntries = LoadLinkedAssets(reader);
-                    List<int> bundles = new List<int>();
+                    List<AssetEntry> linkedEntries = ResolveLinkedAssets(record.Linked);
+                    List<int> bundles = ResolveBundles(record.Bundles);
 
-                    if (version >= 13)
-                    {
-                        int length = reader.ReadInt();
-                        for (int j = 0; j < length; j++)
-                        {
-                            string bundleName = reader.ReadNullTerminatedString();
-                            int bid = App.AssetManager.GetBundleId(bundleName);
-                            if (bid != -1)
-                                bundles.Add(bid);
-                        }
-                    }
-
-                    bool isModified = reader.ReadBoolean();
-
-                    bool isTransientModified = false;
-                    string userData = "";
-                    byte[] data = null;
-                    bool modifiedResource = false;
-
-                    if (isModified)
-                    {
-                        isTransientModified = reader.ReadBoolean();
-                        if (version >= 12)
-                            userData = reader.ReadNullTerminatedString();
-
-                        if (version < 13)
-                        {
-                            int length = reader.ReadInt();
-                            for (int j = 0; j < length; j++)
-                            {
-                                string bundleName = reader.ReadNullTerminatedString();
-                                int bid = App.AssetManager.GetBundleId(bundleName);
-                                if (bid != -1)
-                                    bundles.Add(bid);
-                            }
-                        }
-
-                        if (version >= 13)
-                            modifiedResource = reader.ReadBoolean();
-                        data = reader.ReadBytes(reader.ReadInt());
-                    }
-
-                    EbxAssetEntry entry = App.AssetManager.GetEbxEntry(name);
+                    EbxAssetEntry entry = App.AssetManager.GetEbxEntry(record.Name);
                     if (entry != null)
                     {
                         entry.LinkedAssets.AddRange(linkedEntries);
                         entry.AddedBundles.AddRange(bundles);
 
-                        if (isModified)
+                        if (record.IsModified)
                         {
+                            byte[] data = file.ReadData(stream, record.Data);
+
                             entry.ModifiedEntry = new ModifiedAssetEntry
                             {
-                                IsTransientModified = isTransientModified,
-                                UserData = userData
+                                IsTransientModified = record.IsTransientModified,
+                                UserData = record.UserData
                             };
 
-                            if (modifiedResource)
+                            if (record.IsCustomHandler)
                             {
                                 // store as modified resource data object
                                 entry.ModifiedEntry.DataObject = ModifiedResource.Read(data);
@@ -849,14 +791,21 @@ namespace Frosty.Core
                                 }
 
                                 // store as a regular ebx
-                                using (EbxReader ebxReader = EbxReader.CreateProjectReader(new MemoryStream(data), App.FileSystemManager, version))
+                                try
                                 {
-                                    EbxAsset asset = ebxReader.ReadAsset<EbxAsset>();
-                                    entry.ModifiedEntry.DataObject = asset;
+                                    using (EbxReader ebxReader = EbxReader.CreateProjectReader(new MemoryStream(data), App.FileSystemManager, version))
+                                    {
+                                        EbxAsset asset = ebxReader.ReadAsset<EbxAsset>();
+                                        entry.ModifiedEntry.DataObject = asset;
 
-                                    if (entry.IsAdded)
-                                        entry.Type = asset.RootObject.GetType().Name;
-                                    entry.ModifiedEntry.DependentAssets.AddRange(asset.Dependencies);
+                                        if (entry.IsAdded)
+                                            entry.Type = asset.RootObject.GetType().Name;
+                                        entry.ModifiedEntry.DependentAssets.AddRange(asset.Dependencies);
+                                    }
+                                }
+                                catch (Exception e)
+                                {
+                                    throw new InvalidDataException(string.Format("the edits to {0} could not be read: {1}", record.Name, e.Message), e);
                                 }
                             }
 
@@ -870,77 +819,30 @@ namespace Frosty.Core
                 }
 
                 // res
-                numItems = reader.ReadInt();
-                for (int i = 0; i < numItems; i++)
+                foreach (ProjectFile.ResRecord record in file.Res)
                 {
-                    string name = reader.ReadNullTerminatedString();
-                    List<AssetEntry> linkedEntries = LoadLinkedAssets(reader);
-                    List<int> bundles = new List<int>();
+                    List<AssetEntry> linkedEntries = ResolveLinkedAssets(record.Linked);
+                    List<int> bundles = ResolveBundles(record.Bundles);
 
-                    if (version >= 13)
-                    {
-                        int length = reader.ReadInt();
-                        for (int j = 0; j < length; j++)
-                        {
-                            string bundleName = reader.ReadNullTerminatedString();
-                            int bid = App.AssetManager.GetBundleId(bundleName);
-                            if (bid != -1)
-                                bundles.Add(bid);
-                        }
-                    }
-
-                    bool isModified = reader.ReadBoolean();
-
-                    Sha1 sha1 = Sha1.Zero;
-                    long originalSize = 0;
-                    byte[] resMeta = null;
-                    byte[] data = null;
-                    string userData = "";
-
-                    if (isModified)
-                    {
-                        sha1 = reader.ReadSha1();
-                        originalSize = reader.ReadLong();
-
-                        int length = reader.ReadInt();
-                        if (length > 0)
-                            resMeta = reader.ReadBytes(length);
-
-                        if (version >= 12)
-                            userData = reader.ReadNullTerminatedString();
-
-                        if (version < 13)
-                        {
-                            length = reader.ReadInt();
-                            for (int j = 0; j < length; j++)
-                            {
-                                string bundleName = reader.ReadNullTerminatedString();
-                                int bid = App.AssetManager.GetBundleId(bundleName);
-                                if (bid != -1)
-                                    bundles.Add(bid);
-                            }
-                        }
-
-                        data = reader.ReadBytes(reader.ReadInt());
-                    }
-
-                    ResAssetEntry entry = App.AssetManager.GetResEntry(name);
+                    ResAssetEntry entry = App.AssetManager.GetResEntry(record.Name);
                     if (entry != null)
                     {
                         entry.LinkedAssets.AddRange(linkedEntries);
                         entry.AddedBundles.AddRange(bundles);
 
-                        if (isModified)
+                        if (record.IsModified)
                         {
+                            byte[] data = file.ReadData(stream, record.Data);
+
                             entry.ModifiedEntry = new ModifiedAssetEntry
                             {
-                                Sha1 = sha1,
-                                OriginalSize = originalSize,
-                                ResMeta = resMeta,
-                                UserData = userData
+                                Sha1 = record.Sha1,
+                                OriginalSize = record.OriginalSize,
+                                ResMeta = record.ResMeta,
+                                UserData = record.UserData
                             };
 
-                            if (sha1 == Sha1.Zero)
+                            if (record.Sha1 == Sha1.Zero)
                             {
                                 // store as modified resource data object
                                 entry.ModifiedEntry.DataObject = ModifiedResource.Read(data);
@@ -966,98 +868,20 @@ namespace Frosty.Core
                 }
 
                 // chunks
-                numItems = reader.ReadInt();
-                // [DAI fix] 1.0.6.x also wrote format 14, with a different chunk layout
-                bool oldChunkLayout = version == 14 && IsOldChunkLayout(reader, numItems);
-                for (int i = 0; i < numItems; i++)
+                foreach (ProjectFile.ChunkRecord record in file.Chunks)
                 {
-                    Guid id = reader.ReadGuid();
-                    List<int> bundles = new List<int>();
+                    List<int> bundles = ResolveBundles(record.Bundles);
                     List<int> superBundles = new List<int>();
-
-                    if (version >= 13)
+                    foreach (string superBundleName in record.SuperBundles)
                     {
-                        int length = reader.ReadInt();
-                        for (int j = 0; j < length; j++)
-                        {
-                            string bundleName = reader.ReadNullTerminatedString();
-                            int bid = App.AssetManager.GetBundleId(bundleName);
-                            if (bid != -1)
-                                bundles.Add(bid);
-                        }
+                        int sbid = App.AssetManager.GetSuperBundleId(superBundleName);
+                        if (sbid != -1)
+                            superBundles.Add(sbid);
                     }
 
-                    if (version > 13 && !oldChunkLayout)
-                    {
-                        int length = reader.ReadInt();
-                        for (int j = 0; j < length; j++)
-                        {
-                            string superBundleName = reader.ReadNullTerminatedString();
-                            int sbid = App.AssetManager.GetSuperBundleId(superBundleName);
-                            if (sbid != -1)
-                            {
-                                superBundles.Add(sbid);
-                            }
-                        }
-                    }
+                    ChunkAssetEntry entry = App.AssetManager.GetChunkEntry(record.Id);
 
-                    Sha1 sha1 = Sha1.Zero;
-                    uint logicalOffset = 0;
-                    uint logicalSize = 0;
-                    uint rangeStart = 0;
-                    uint rangeEnd = 0;
-                    int firstMip = -1;
-                    int h32 = 0;
-                    bool addToChunkBundles = false;
-                    string userData = "";
-                    byte[] data = null;
-
-                    if (version > 15 || oldChunkLayout)
-                    {
-                        firstMip = reader.ReadInt();
-                        h32 = reader.ReadInt();
-                    }
-
-                    bool isModified = true;
-                    if (version >= 13)
-                        isModified = reader.ReadBoolean();
-
-                    if (isModified)
-                    {
-                        sha1 = reader.ReadSha1();
-                        logicalOffset = reader.ReadUInt();
-                        logicalSize = reader.ReadUInt();
-                        rangeStart = reader.ReadUInt();
-                        rangeEnd = reader.ReadUInt();
-
-                        if (version < 16 && !oldChunkLayout)
-                        {
-                            firstMip = reader.ReadInt();
-                            h32 = reader.ReadInt();
-                        }
-
-                        addToChunkBundles = reader.ReadBoolean();
-                        if (version >= 12)
-                            userData = reader.ReadNullTerminatedString();
-
-                        if (version < 13)
-                        {
-                            int length = reader.ReadInt();
-                            for (int j = 0; j < length; j++)
-                            {
-                                string bundleName = reader.ReadNullTerminatedString();
-                                int bid = App.AssetManager.GetBundleId(bundleName);
-                                if (bid != -1)
-                                    bundles.Add(bid);
-                            }
-                        }
-
-                        data = reader.ReadBytes(reader.ReadInt());
-                    }
-
-                    ChunkAssetEntry entry = App.AssetManager.GetChunkEntry(id);
-
-                    if (entry == null && isModified)
+                    if (entry == null && record.IsModified)
                     {
                         // hack: since chunks are not modified by FrostEd patches, instead a new one
                         // is added when something that uses a chunk is modified. If an existing chunk
@@ -1067,8 +891,8 @@ namespace Frosty.Core
 
                         ChunkAssetEntry newEntry = new ChunkAssetEntry
                         {
-                            Id = id,
-                            H32 = h32
+                            Id = record.Id,
+                            H32 = record.H32
                         };
                         App.AssetManager.AddChunk(newEntry);
 
@@ -1084,37 +908,44 @@ namespace Frosty.Core
                     {
                         entry.AddedBundles.AddRange(bundles);
                         entry.AddedSuperBundles.AddRange(superBundles);
-                        if (isModified)
+                        if (record.IsModified)
                         {
                             entry.ModifiedEntry = new ModifiedAssetEntry
                             {
-                                Sha1 = sha1,
-                                LogicalOffset = logicalOffset,
-                                LogicalSize = logicalSize,
-                                RangeStart = rangeStart,
-                                RangeEnd = rangeEnd,
-                                FirstMip = firstMip,
-                                H32 = h32,
-                                AddToChunkBundle = addToChunkBundles,
-                                UserData = userData,
-                                Data = data
+                                Sha1 = record.Sha1,
+                                LogicalOffset = record.LogicalOffset,
+                                LogicalSize = record.LogicalSize,
+                                RangeStart = record.RangeStart,
+                                RangeEnd = record.RangeEnd,
+                                FirstMip = record.FirstMip,
+                                H32 = record.H32,
+                                AddToChunkBundle = record.AddToChunkBundle,
+                                UserData = record.UserData,
+                                Data = file.ReadData(stream, record.Data)
                             };
                             entry.OnModified();
                         }
                         else
                         {
-                            entry.H32 = h32;
-                            entry.FirstMip = firstMip;
+                            entry.H32 = record.H32;
+                            entry.FirstMip = record.FirstMip;
                         }
                     }
                 }
 
                 // custom actions
                 assetsLoaded = true;
-                numItems = reader.ReadInt();
+                if (file.CustomActionOffset < 0)
+                    return;
+
+                NativeReader reader = new ProjectReader(stream);
+                reader.Position = file.CustomActionOffset;
+
+                int numItems = reader.ReadInt();
                 for (int i = 0; i < numItems; i++)
                 {
                     string typeString = reader.ReadNullTerminatedString();
+                    long position = reader.Position;
 
                     ICustomAssetCustomActionHandler actionHandler = new LegacyCustomActionHandler();
                     actionHandler.LoadFromProject(version, reader, typeString);
@@ -1128,6 +959,13 @@ namespace Frosty.Core
                     // @hack: fixes an issue where v11 projects incorrectly wrote a null custom handler
                     if (version < 12)
                         break;
+
+                    // [Editor fix] data for a plugin that isn't installed can't be skipped over, so stop here
+                    if (reader.Position == position)
+                    {
+                        App.Logger.LogWarning("{0} has '{1}' edits made with a plugin this Editor does not have. They were left out.", DisplayName, typeString);
+                        break;
+                    }
                 }
             };
 
@@ -1152,77 +990,41 @@ namespace Frosty.Core
                 return false;
             }
 
+            App.Logger.Log("{0} is project format {1}, saved by {2}", DisplayName, version, file.Format.Editor);
             return true;
         }
 
-        // [DAI fix] true when the chunk list parses as 1.0.6.x wrote it: firstMip and h32 first, no superbundle list
-        private static bool IsOldChunkLayout(NativeReader reader, int numItems)
+        private static List<AssetEntry> ResolveLinkedAssets(List<ProjectFile.LinkedAsset> linkedAssets)
         {
-            long start = reader.Position;
-            long end = reader.Length;
-            bool ok = true;
-
-            bool Skip(long count)
+            List<AssetEntry> linkedEntries = new List<AssetEntry>();
+            foreach (ProjectFile.LinkedAsset linkedAsset in linkedAssets)
             {
-                if (count < 0 || reader.Position + count > end)
-                    return false;
-                reader.Position += count;
-                return true;
+                AssetEntry linkedEntry;
+                if (linkedAsset.Type == "ebx")
+                    linkedEntry = App.AssetManager.GetEbxEntry(linkedAsset.Name);
+                else if (linkedAsset.Type == "res")
+                    linkedEntry = App.AssetManager.GetResEntry(linkedAsset.Name);
+                else if (linkedAsset.Type == "chunk")
+                    linkedEntry = App.AssetManager.GetChunkEntry(linkedAsset.Id);
+                else
+                    linkedEntry = App.AssetManager.GetCustomAssetEntry(linkedAsset.Type, linkedAsset.Name);
+
+                if (linkedEntry != null)
+                    linkedEntries.Add(linkedEntry);
             }
-            bool SkipString()
+            return linkedEntries;
+        }
+
+        private static List<int> ResolveBundles(List<string> bundleNames)
+        {
+            List<int> bundles = new List<int>();
+            foreach (string bundleName in bundleNames)
             {
-                while (reader.Position < end)
-                {
-                    if (reader.ReadByte() == 0)
-                        return true;
-                }
-                return false;
+                int bid = App.AssetManager.GetBundleId(bundleName);
+                if (bid != -1)
+                    bundles.Add(bid);
             }
-            bool SkipFlag() => reader.Position < end && reader.ReadByte() <= 1;
-
-            for (int i = 0; i < numItems && ok; i++)
-            {
-                ok = Skip(16) && reader.Position + 4 <= end;
-                if (!ok)
-                    break;
-
-                int numBundles = reader.ReadInt();
-                ok = numBundles >= 0;
-                for (int j = 0; j < numBundles && ok; j++)
-                    ok = SkipString();
-                if (!ok || reader.Position + 9 > end)
-                {
-                    ok = false;
-                    break;
-                }
-
-                int firstMip = reader.ReadInt();
-                reader.ReadInt();
-                byte isModified = reader.ReadByte();
-                if (firstMip < -1 || firstMip > 32 || isModified > 1)
-                    ok = false;
-                else if (isModified == 1)
-                    ok = Skip(36) && SkipFlag() && SkipString() && reader.Position + 4 <= end && Skip(reader.ReadInt());
-            }
-
-            // the custom action list has to follow: a small count, then a type name
-            if (ok)
-            {
-                ok = reader.Position + 4 <= end;
-                int numActions = ok ? reader.ReadInt() : 0;
-                ok = ok && numActions >= 0 && numActions <= 64;
-                if (ok && numActions > 0)
-                {
-                    int length = 0;
-                    byte c = 1;
-                    while (ok && reader.Position < end && (c = reader.ReadByte()) != 0)
-                        ok = char.IsLetterOrDigit((char)c) && ++length <= 64;
-                    ok = ok && c == 0 && length > 0;
-                }
-            }
-
-            reader.Position = start;
-            return ok;
+            return bundles;
         }
 
         private bool LegacyLoad(string inFilename)

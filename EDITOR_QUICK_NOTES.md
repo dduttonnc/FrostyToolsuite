@@ -14,6 +14,8 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 - DAI and DAV: the import asks before skipping a fix. DAI also names the least used bones and tells you what to change in Blender when it can't fix an outfit
 - DAI: the DAI import settings only show when DAI is loaded
 - Mesh import with the wrong skeleton gives a clear error instead of 'Index was out of range'
+- Projects from the Dead Space and NFS Unbound Editor and other 1.0.7 based Editors open
+- A project that can't be opened says why, and leaves what you had open alone
 
 ## 1.7.8
 
