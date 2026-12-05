@@ -101,7 +101,12 @@ namespace SoundEditorPlugin
                         }
 
                         reader.Position = segment.SamplesOffset;
-                        byte[] soundBuf = reader.ReadToEnd();
+                        // [Editor fix] a segment ends where the next one starts, as in Frosty 1.0.6.3
+                        long size = reader.Length - reader.Position;
+                        int next = runtimeVariation.FirstSegmentIndex + i + 1;
+                        if (next < soundWave.Segments.Count && soundWave.Segments[next].SamplesOffset > segment.SamplesOffset)
+                            size = soundWave.Segments[next].SamplesOffset - reader.Position;
+                        byte[] soundBuf = reader.ReadBytes((int)size);
 
                         if (codec == 0x2)
                         {
