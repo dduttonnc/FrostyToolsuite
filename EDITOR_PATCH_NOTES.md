@@ -14,6 +14,20 @@ Mod Manager changes, and changes the two programs share, are in [PATCH_NOTES.md]
 
 Frosty Editor changes. Changes it shares with the Mod Manager (game support, cache, applying mods, launching) are in PATCH_NOTES.md. https://github.com/dduttonnc/FrostyToolsuite
 
+Not released yet
+--------
+DAI outfits with too many bones are split on import.
+
+Improvements:
+- Editor (DAI): an outfit section with more than 63 bones is split on import into the game's empty section of the same name, so coat tails and other parts don't shoot out into spikes in game
+- Editor (DAI) for modders: leave the new 'Don't Fix Exploding Outfits' unticked (the default) in the import window so the Editor tries the split. Tick it to keep each part in one piece as before
+- Editor (DAI and DAV): 'Single Depth Section' is now called 'Don't Fix Stretched Shadows' in the import window. It works the same, unticked is still the fix
+- Editor (DAI and DAV): importing with a 'Don't Fix' box ticked asks first and explains what can happen in game
+- Editor (DAI): when the game's mesh has no empty section to split into, the import can move the weights of the few least used bones onto the bones next to them, the same last step the Mod Manager uses. It names the bones and asks first
+- Editor (DAI): when an outfit is left over the limit, a box lists what still uses more than 63 bones, names the bones each part uses least and says what to change in Blender
+- Editor: the Dragon Age Inquisition settings and wording in the mesh import window only show when Dragon Age Inquisition is loaded. Other games see their own settings as before
+- Editor: importing a mesh with the wrong skeleton now names the missing bone and says to pick the skeleton it was exported with, instead of 'Index was out of range'
+
 v1.7.8 - 2026.12.02.1
 --------
 The Editor now uses the settings saved in the Mod Manager for everything the two share.

@@ -18,7 +18,7 @@ This version runs Dragon Age: Inquisition, Dragon Age: The Veilguard and Mass Ef
 * Mirror's Edge Catalyst (EA app, offline fix included)
 * Need for Speed Unbound (EA app, single player only)
 
-Other games the original Frosty supports can still be picked, with an 'untested' warning first. Online-only games (Plants vs Zombies Garden Warfare, Anthem, Need for Speed Edge and Battlefield 2042) are marked Not Supported and can't be loaded.
+Other games the original Frosty supports can still be picked, with an 'untested' warning first. Online-only games (Plants vs Zombies Garden Warfare, Anthem, Need for Speed Edge and Battlefield 2042) are marked Not Supported and can't be loaded. So is Plants vs Zombies Garden Warfare 2, whose anti-cheat blocks Frosty's mod loader.
 
 ## Release
 Download the latest release from [releases](https://github.com/dduttonnc/FrostyToolsuite/releases/latest). What changed in each version is in [PATCH_NOTES.md](PATCH_NOTES.md), with a quick summary in [QUICK_NOTES.md](QUICK_NOTES.md). Frosty Editor changes are in [EDITOR_PATCH_NOTES.md](EDITOR_PATCH_NOTES.md), with a quick summary in [EDITOR_QUICK_NOTES.md](EDITOR_QUICK_NOTES.md).

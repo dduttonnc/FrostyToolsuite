@@ -19,6 +19,8 @@
         <local:AvailableModsDropHandler x:Key="AvailableModsDropHandler"/>
         <local:ModGroupHeaderConverter x:Key="ModGroupHeaderConverter"/>
         <local:ModGroupCountConverter x:Key="ModGroupCountConverter"/>
+        <local:NewModGroupConverter x:Key="NewModGroupConverter"/>
+        <local:NewModVisibilityConverter x:Key="NewModVisibilityConverter"/>
         <!-- [DAI fix] description tooltips; ModTooltipsEnabled is set from the Mod Description Tooltips option -->
         <local:ModTooltipConverter x:Key="ModTooltipConverter"/>
         <Style x:Key="ModTooltipListViewItemStyle" TargetType="{x:Type ListViewItem}" BasedOn="{StaticResource {x:Type ListViewItem}}">
@@ -49,12 +51,22 @@
                                     <Binding Path="ItemCount"/>
                                     <Binding Path="Items" RelativeSource="{RelativeSource AncestorType=ListView}"/>
                                     <Binding Path="Items.Count" RelativeSource="{RelativeSource AncestorType=ListView}"/>
+                                    <Binding Path="Version" Source="{x:Static local:NewMods.Current}"/>
                                 </MultiBinding>
                             </Expander.Header>
                             <Expander.Template>
                                 <ControlTemplate TargetType="{x:Type Expander}">
                                     <DockPanel>
                                         <ToggleButton x:Name="HeaderSite" HorizontalAlignment="Left" ContentTemplate="{TemplateBinding HeaderTemplate}" Content="{TemplateBinding Header}" DockPanel.Dock="Top" Foreground="{TemplateBinding Foreground}" FontWeight="SemiBold" FontStyle="{TemplateBinding FontStyle}" FontStretch="{TemplateBinding FontStretch}" FontSize="{TemplateBinding FontSize}" FontFamily="{TemplateBinding FontFamily}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" Margin="{Binding Name, Converter={StaticResource ModGroupHeaderConverter}, ConverterParameter=margin}" MinWidth="0" MinHeight="0" Padding="{TemplateBinding Padding}" VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}">
+                                            <!-- [DAI fix] Highlight New Mods -->
+                                            <ToggleButton.Tag>
+                                                <MultiBinding Converter="{StaticResource NewModGroupConverter}">
+                                                    <Binding/>
+                                                    <Binding Path="Items" RelativeSource="{RelativeSource AncestorType=ListView}"/>
+                                                    <Binding Path="Version" Source="{x:Static local:NewMods.Current}"/>
+                                                    <Binding Path="ItemCount"/>
+                                                </MultiBinding>
+                                            </ToggleButton.Tag>
                                             <ToggleButton.Template>
                                                 <ControlTemplate TargetType="{x:Type ToggleButton}">
                                                     <StackPanel Orientation="Horizontal" Background="Transparent">
@@ -62,12 +74,16 @@
                                                             <TextBlock x:Name="ExpandPath" Text="&#xE76C;" FontFamily="{DynamicResource IconFontFamily}" FontSize="9" FontWeight="Normal" Foreground="{DynamicResource ButtonImage}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                         </Border>
 
-                                                        <ContentPresenter Margin="4 0 0 0" VerticalAlignment="Center" TextElement.Foreground="{DynamicResource SecondaryFontBrush}"/>
+                                                        <ContentPresenter x:Name="HeaderText" Margin="4 0 0 0" VerticalAlignment="Center" TextElement.Foreground="{DynamicResource SecondaryFontBrush}"/>
                                                     </StackPanel>
 
                                                     <ControlTemplate.Triggers>
                                                         <Trigger Property="IsChecked" Value="True">
                                                             <Setter Property="Text" TargetName="ExpandPath" Value="&#xE70D;"/>
+                                                        </Trigger>
+                                                        <Trigger Property="Tag" Value="new">
+                                                            <Setter Property="TextElement.FontWeight" TargetName="HeaderText" Value="Bold"/>
+                                                            <Setter Property="TextElement.Foreground" TargetName="HeaderText" Value="{DynamicResource FontColor}"/>
                                                         </Trigger>
                                                     </ControlTemplate.Triggers>
                                                 </ControlTemplate>
@@ -288,9 +304,21 @@
                     <TextBlock Text="{Binding Path=ModDetails.Title}" Foreground="{DynamicResource FontColor}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                     <TextBlock Text="{Binding Converter={StaticResource ModSubtitleConverter}}" Foreground="{DynamicResource SecondaryFontBrush}" FontSize="11.5" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
                 </StackPanel>
-                <Border Grid.Column="2" CornerRadius="9" Padding="8,2,8,3" VerticalAlignment="Center" Background="{DynamicResource AccentSubtleBrush}" Visibility="{Binding Path=ModDetails.Title, Converter={StaticResource ModAppliedConverter}, Mode=OneWay}">
-                    <TextBlock Text="In pack" FontSize="11" Foreground="{DynamicResource AccentBrush}"/>
-                </Border>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <!-- [DAI fix] Highlight New Mods -->
+                    <Border CornerRadius="9" Padding="7,1,7,2" Margin="0,0,6,0" VerticalAlignment="Center" Background="{DynamicResource AccentBrush}" ToolTip="Installed but not clicked yet">
+                        <Border.Visibility>
+                            <MultiBinding Converter="{StaticResource NewModVisibilityConverter}">
+                                <Binding/>
+                                <Binding Path="Version" Source="{x:Static local:NewMods.Current}"/>
+                            </MultiBinding>
+                        </Border.Visibility>
+                        <TextBlock Text="New" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccentForegroundBrush}"/>
+                    </Border>
+                    <Border CornerRadius="9" Padding="8,2,8,3" VerticalAlignment="Center" Background="{DynamicResource AccentSubtleBrush}" Visibility="{Binding Path=ModDetails.Title, Converter={StaticResource ModAppliedConverter}, Mode=OneWay}">
+                        <TextBlock Text="In pack" FontSize="11" Foreground="{DynamicResource AccentBrush}"/>
+                    </Border>
+                </StackPanel>
             </Grid>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding Path=ModDetails.Icon}" Value="{x:Null}">
@@ -348,14 +376,23 @@
             <Grid Height="30" Margin="{Binding Path=Indent}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <Viewbox Width="15" Height="15" Margin="0,0,8,0" Visibility="{Binding Path=IconVisibility}">
+                <!-- [DAI fix] folds the subcategories -->
+                <Border Tag="chevron" Width="16" Margin="0,0,4,0" Background="Transparent" Cursor="Hand" Visibility="{Binding Path=ChevronVisibility}" ToolTip="{Binding Path=ChevronToolTip}" MouseLeftButtonDown="v2CategoryChevron_MouseLeftButtonDown">
+                    <Path Data="M0,0 L4,4 L8,0" Stroke="{DynamicResource IconBrush}" StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="8" Height="4" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                        <Path.RenderTransform>
+                            <RotateTransform Angle="{Binding Path=ChevronAngle}"/>
+                        </Path.RenderTransform>
+                    </Path>
+                </Border>
+                <Viewbox Grid.Column="1" Width="15" Height="15" Margin="0,0,8,0" Visibility="{Binding Path=IconVisibility}">
                     <Path Style="{StaticResource LineIconStyle}" Data="{StaticResource LucideFolder}"/>
                 </Viewbox>
-                <TextBlock Grid.Column="1" Text="{Binding Path=Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="2" Text="{Binding Path=Count}" Foreground="{DynamicResource SecondaryFontBrush}" FontSize="11.5" Margin="6,0,2,0" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="2" Text="{Binding Path=Name}" FontWeight="{Binding Path=NameWeight}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="3" Text="{Binding Path=CountText}" FontWeight="{Binding Path=NameWeight}" Foreground="{DynamicResource SecondaryFontBrush}" FontSize="11.5" Margin="6,0,2,0" VerticalAlignment="Center"/>
             </Grid>
         </DataTemplate>
 
@@ -703,9 +740,99 @@
                                         <RowDefinition Height="36"/>
                                         <RowDefinition Height="*"/>
                                     </Grid.RowDefinitions>
+                                    <!-- [DAI fix] column 0 holds the Not Installed drawer -->
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <!-- [DAI fix] Not Installed drawer (Input Mod Folders), slides out from the left -->
+                                    <Border x:Name="notInstalledDrawer" Grid.Column="0" Grid.RowSpan="3" Width="0" Visibility="Collapsed" ClipToBounds="True" Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,1,0">
+                                        <Grid x:Name="notInstalledDrawerPanel" Width="340" HorizontalAlignment="Right">
+                                            <Grid.RenderTransform>
+                                                <TranslateTransform x:Name="drawerSlide"/>
+                                            </Grid.RenderTransform>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="6"/>
+                                            </Grid.ColumnDefinitions>
+                                            <!-- drag to resize the drawer -->
+                                            <Thumb x:Name="notInstalledDrawerGrip" Grid.Column="1" Cursor="SizeWE" ToolTip="Drag to make the drawer wider or narrower" DragDelta="notInstalledDrawerGrip_DragDelta" DragCompleted="notInstalledDrawerGrip_DragCompleted">
+                                                <Thumb.Template>
+                                                    <ControlTemplate TargetType="{x:Type Thumb}">
+                                                        <Border Background="Transparent">
+                                                            <Rectangle x:Name="line" Width="2" HorizontalAlignment="Center" Fill="Transparent"/>
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="line" Property="Fill" Value="{DynamicResource AccentBrush}"/>
+                                                            </Trigger>
+                                                            <Trigger Property="IsDragging" Value="True">
+                                                                <Setter TargetName="line" Property="Fill" Value="{DynamicResource AccentBrush}"/>
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Thumb.Template>
+                                            </Thumb>
+                                            <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="*"/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+                                            <DockPanel Margin="12,8,6,6">
+                                                <Button x:Name="notInstalledDrawerCloseButton" DockPanel.Dock="Right" Style="{StaticResource GhostButtonStyle}" Width="28" Height="26" ToolTip="Close the drawer. Not Installed goes back to the bottom of Available Mods." Click="notInstalledDrawerClose_Click">
+                                                    <Path Data="M1,1 L9,9 M9,1 L1,9" Stroke="{DynamicResource IconBrush}" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="10" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Button>
+                                                <Button DockPanel.Dock="Right" Style="{StaticResource GhostButtonStyle}" Height="26" Padding="8,0,8,0" Margin="0,0,4,0" ToolTip="Read your input folders again, for mods you just downloaded" Click="notInstalledDrawerReadAgain_Click">
+                                                    <TextBlock Text="Read Again" VerticalAlignment="Center"/>
+                                                </Button>
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="Not Installed" Foreground="{DynamicResource HeaderFontBrush}" FontWeight="SemiBold" FontSize="14"/>
+                                                    <TextBlock x:Name="notInstalledDrawerCount" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                                                </StackPanel>
+                                            </DockPanel>
+                                            <ctrl:FrostyWatermarkTextBox x:Name="notInstalledDrawerFilter" Grid.Row="1" Height="26" Margin="10,0,10,8" WatermarkText="Search by name or file" TextChanged="notInstalledDrawerFilter_TextChanged"/>
+                                            <ListBox x:Name="notInstalledDrawerList" HorizontalContentAlignment="Stretch" Grid.Row="2" SelectionMode="Extended" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,1" ScrollViewer.HorizontalScrollBarVisibility="Disabled" MouseDoubleClick="notInstalledDrawerList_MouseDoubleClick" SelectionChanged="notInstalledDrawerList_SelectionChanged" ContextMenuOpening="notInstalledDrawerList_ContextMenuOpening">
+                                                <ListBox.ItemContainerStyle>
+                                                    <Style TargetType="{x:Type ListBoxItem}" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                                        <Setter Property="ToolTip" Value="{Binding Converter={StaticResource ModTooltipConverter}}"/>
+                                                        <Setter Property="ToolTipService.IsEnabled" Value="{DynamicResource ModTooltipsEnabled}"/>
+                                                        <Setter Property="ToolTipService.InitialShowDelay" Value="600"/>
+                                                        <Setter Property="ToolTipService.ShowDuration" Value="30000"/>
+                                                    </Style>
+                                                </ListBox.ItemContainerStyle>
+                                                <ListBox.ContextMenu>
+                                                    <ContextMenu>
+                                                        <MenuItem x:Name="notInstalledDrawerInstallMenuItem" Header="Install" Click="notInstalledDrawerInstall_Click"/>
+                                                        <MenuItem x:Name="notInstalledDrawerShowMenuItem" Header="Show in Folder" Click="notInstalledDrawerShow_Click"/>
+                                                        <Separator/>
+                                                        <MenuItem Header="Read Input Folders Again" Click="notInstalledDrawerReadAgain_Click"/>
+                                                        <MenuItem x:Name="notInstalledDrawerCloseMenuItem" Header="Close Drawer" Click="notInstalledDrawerClose_Click"/>
+                                                    </ContextMenu>
+                                                </ListBox.ContextMenu>
+                                                <ListBox.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <StackPanel Margin="2,4,2,4">
+                                                            <TextBlock Text="{Binding Path=ModDetails.Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                            <TextBlock Text="{Binding Path=Filename}" Foreground="{DynamicResource SecondaryFontBrush}" TextTrimming="CharacterEllipsis"/>
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ListBox.ItemTemplate>
+                                            </ListBox>
+                                            <DockPanel Grid.Row="3" Margin="10,7,10,7">
+                                                <Button x:Name="notInstalledDrawerInstallButton" DockPanel.Dock="Right" Style="{StaticResource AccentButtonStyle}" Height="26" Padding="12,0,12,0" IsEnabled="False" ToolTip="Install the selected mods, the same as Add Mod(s)" Click="notInstalledDrawerInstall_Click">
+                                                    <TextBlock x:Name="notInstalledDrawerInstallText" Text="Install" VerticalAlignment="Center"/>
+                                                </Button>
+                                                <TextBlock Text="Double-click to install" Foreground="{DynamicResource SecondaryFontBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                            </DockPanel>
+                                            </Grid>
+                                        </Grid>
+                                    </Border>
 
                                     <!-- Add/Remove/Apply Mods -->
-                                    <Border Grid.Row="0" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
+                                    <Border Grid.Row="0" Grid.Column="1" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
                                         <DockPanel Margin="8,0,8,0">
                                             <!-- Add/Remove/Apply List -->
                                             <Border DockPanel.Dock="Left">
@@ -747,7 +874,7 @@
                                         </DockPanel>
                                     </Border>
 
-                                    <DockPanel Grid.Row="1"
+                                    <DockPanel Grid.Row="1" Grid.Column="1"
                                                 VerticalAlignment="Center"
                                                 Width="Auto"
                                                 HorizontalAlignment="Stretch"
@@ -785,13 +912,23 @@
                                                                      LostFocus="availableModsFilter_LostFocus"/>
                                     </DockPanel>
 
-                                    <ListView x:Name="availableModsList" Grid.Row="2" ItemContainerStyle="{StaticResource ModTooltipListViewItemStyle}" MouseDoubleClick="availableModsList_MouseDoubleClick" SelectionChanged="availableModsList_SelectionChanged" ContextMenuOpening="availableModsList_ContextMenuOpening" FocusManager.IsFocusScope="True" dd:DragDrop.UseDefaultDragAdorner="True" dd:DragDrop.DropHandler="{StaticResource AvailableModsDropHandler}">
+                                    <ListView x:Name="availableModsList" Grid.Row="2" Grid.Column="1" ItemContainerStyle="{StaticResource ModTooltipListViewItemStyle}" MouseDoubleClick="availableModsList_MouseDoubleClick" PreviewMouseLeftButtonDown="availableModsList_PreviewMouseLeftButtonDown" SelectionChanged="availableModsList_SelectionChanged" ContextMenuOpening="availableModsList_ContextMenuOpening" FocusManager.IsFocusScope="True" dd:DragDrop.UseDefaultDragAdorner="True" dd:DragDrop.DropHandler="{StaticResource AvailableModsDropHandler}">
                                         <!-- [DAI fix] Reconfigure... -->
                                         <ListView.ContextMenu>
                                             <ContextMenu>
+                                                <MenuItem x:Name="availableModsInstallMenuItem" Header="Install"
+                                                          ToolTip="Install this mod from your input folder, the same as Add Mod(s)"
+                                                          Click="availableModsInstallMenuItem_Click" />
+                                                <MenuItem x:Name="availableModsShowInFolderMenuItem" Header="Show in Folder"
+                                                          ToolTip="Open the mods folder with this mod's file selected"
+                                                          Click="availableModsShowInFolderMenuItem_Click" />
                                                 <MenuItem x:Name="availableModsReconfigureMenuItem" Header="Reconfigure..."
                                                           ToolTip="Change this mod's settings. It keeps its place in the load order."
                                                           Click="availableModsReconfigureMenuItem_Click" />
+                                                <MenuItem x:Name="availableModsRemoveMenuItem" Header="Remove Mod"
+                                                          ToolTip="Delete the mod from Frosty's Mods folder and take it out of the current pack, the same as Remove Mod(s)"
+                                                          Click="availableModsRemoveMenuItem_Click" />
+                                                <Separator x:Name="availableModsFileSeparator"/>
                                             </ContextMenu>
                                         </ListView.ContextMenu>
                                         <ListView.View>
@@ -886,7 +1023,19 @@
                                                                                 <RowDefinition Height="16"/>
                                                                             </Grid.RowDefinitions>
 
-                                                                            <TextBlock Grid.Row="0" Text="{Binding Path=ModDetails.Title}" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}" FontWeight="SemiBold" Margin="8,0,0,0" TextTrimming="CharacterEllipsis"/>
+                                                                            <!-- [DAI fix] Highlight New Mods -->
+                                                                            <DockPanel Grid.Row="0">
+                                                                                <Border DockPanel.Dock="Right" CornerRadius="9" Padding="6,0,6,1" Margin="6,0,4,0" VerticalAlignment="Center" Background="{DynamicResource AccentBrush}" ToolTip="Installed but not clicked yet">
+                                                                                    <Border.Visibility>
+                                                                                        <MultiBinding Converter="{StaticResource NewModVisibilityConverter}">
+                                                                                            <Binding/>
+                                                                                            <Binding Path="Version" Source="{x:Static local:NewMods.Current}"/>
+                                                                                        </MultiBinding>
+                                                                                    </Border.Visibility>
+                                                                                    <TextBlock Text="New" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentForegroundBrush}"/>
+                                                                                </Border>
+                                                                                <TextBlock Text="{Binding Path=ModDetails.Title}" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}" FontWeight="SemiBold" Margin="8,0,0,0" TextTrimming="CharacterEllipsis"/>
+                                                                            </DockPanel>
                                                                             <TextBlock Grid.Row="1" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource SecondaryFontBrush}">
                                                                                 <TextBlock.Text>
                                                                                     <Binding Path="ModDetails.Author" StringFormat="by {0}"/>
@@ -1339,6 +1488,9 @@
                                         <!-- [DAI fix] Reconfigure... -->
                                         <ListBox.ContextMenu>
                                             <ContextMenu>
+                                                <MenuItem x:Name="appliedModsShowInFolderMenuItem" Header="Show in Folder"
+                                                          ToolTip="Open the mods folder with this mod's file selected"
+                                                          Click="appliedModsShowInFolderMenuItem_Click" />
                                                 <MenuItem x:Name="appliedModsReconfigureMenuItem" Header="Reconfigure..."
                                                           ToolTip="Change this mod's settings. It keeps its place in the load order."
                                                           Click="appliedModsReconfigureMenuItem_Click" />
@@ -1416,6 +1568,7 @@
                                                             <TextBlock x:Name="appliedModDescVersion" DockPanel.Dock="Right" Margin="8,0,0,0" Foreground="{DynamicResource SecondaryFontBrush}"/>
                                                             <TextBlock x:Name="appliedModDescAuthor" Foreground="{DynamicResource SecondaryFontBrush}" TextTrimming="CharacterEllipsis"/>
                                                         </DockPanel>
+                                                        <TextBlock x:Name="appliedModDescFile" Foreground="{DynamicResource SecondaryFontBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
                                                     </StackPanel>
                                                 </DockPanel>
                                             </Border>
@@ -1679,6 +1832,7 @@
                         <Grid Grid.Row="2">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition x:Name="v2SidebarColumn" Width="190"/>
+                                <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <Border x:Name="v2Sidebar" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,1,0" Background="{DynamicResource SurfaceAltBrush}">
@@ -1687,16 +1841,20 @@
                                         <Button x:Name="v2NewCategoryButton" DockPanel.Dock="Right" Style="{StaticResource GhostButtonStyle}" Height="22" Padding="6,0,6,0" ToolTip="Make a new category (Manual Mod Categories)" Click="v2NewCategoryButton_Click">
                                             <TextBlock Text="+ New" FontSize="11.5" Foreground="{DynamicResource SecondaryFontBrush}"/>
                                         </Button>
+                                        <Button x:Name="v2CollapseAllButton" DockPanel.Dock="Right" Style="{StaticResource GhostButtonStyle}" Width="22" Height="22" Padding="0" Margin="0,0,2,0" ToolTip="Collapse all categories" Click="v2CollapseAll_Click"><Path Data="M1,5 L5,1 L9,5 M1,10 L5,6 L9,10" Stroke="{DynamicResource IconBrush}" StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="11" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"/></Button>
+                                        <Button x:Name="v2ExpandAllButton" DockPanel.Dock="Right" Style="{StaticResource GhostButtonStyle}" Width="22" Height="22" Padding="0" Margin="0,0,2,0" ToolTip="Expand all categories" Click="v2ExpandAll_Click"><Path Data="M1,1 L5,5 L9,1 M1,6 L5,10 L9,6" Stroke="{DynamicResource IconBrush}" StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="11" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"/></Button>
                                         <TextBlock Text="CATEGORIES" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryFontBrush}" VerticalAlignment="Center"/>
                                     </DockPanel>
-                                    <ListBox x:Name="v2CategoryList" Background="Transparent" BorderThickness="0" Padding="4,0,4,4" ItemTemplate="{StaticResource V2CategoryTemplate}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="v2CategoryList_SelectionChanged" ContextMenuOpening="v2CategoryList_ContextMenuOpening" dd:DragDrop.IsDropTarget="True" dd:DragDrop.DropHandler="{StaticResource V2CategoryDropHandler}">
+                                    <ListBox x:Name="v2CategoryList" Background="Transparent" BorderThickness="0" Padding="4,0,4,4" ItemTemplate="{StaticResource V2CategoryTemplate}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="v2CategoryList_SelectionChanged" MouseDoubleClick="v2CategoryList_MouseDoubleClick" PreviewKeyDown="v2CategoryList_PreviewKeyDown" ContextMenuOpening="v2CategoryList_ContextMenuOpening" dd:DragDrop.IsDropTarget="True" dd:DragDrop.DropHandler="{StaticResource V2CategoryDropHandler}">
                                         <ListBox.ContextMenu>
                                             <ContextMenu/>
                                         </ListBox.ContextMenu>
                                     </ListBox>
                                 </DockPanel>
                             </Border>
-                            <Border x:Name="v2LibraryListHost" Grid.Column="1" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0"/>
+                            <!-- [DAI fix] the Not Installed drawer opens here, between the categories and the mods -->
+                            <Border x:Name="v2DrawerHost" Grid.Column="1" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0"/>
+                            <Border x:Name="v2LibraryListHost" Grid.Column="2" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0"/>
                         </Grid>
                         <Border Grid.Row="3" Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0">
                             <DockPanel Margin="12,7,12,7">

@@ -11,13 +11,24 @@ Improvements:
 - Star Wars Battlefront (2015) is now a tested game. The Mod Manager no longer asks 'Untested Profile' when it's picked. The Editor still does (EA app only, Steam/Epic untested)
 - Star Wars Battlefront (2015) has '(2015)' after its name everywhere in the Mod Manager and Editor, so it isn't mixed up with the 2004 game. Its settings and mods stay as they are
 - Online-only games Frosty will never support (Plants vs Zombies Garden Warfare, Anthem, Need for Speed Edge and Battlefield 2042) show '(Not Supported)' in the Load Profile window. Load and Quick Launch stay greyed out for them, and desktop shortcuts for them show a Not Supported message instead of launching
+- Plants vs Zombies Garden Warfare 2 shows '(Not Supported)' in the Load Profile window too. Its EA AntiCheat refuses Frosty's mod loader, so mods can't load
 - Load Profile window: new Layout drop-down with two new layouts, Split View and Shelves. Each has Simple and Detailed views, categories, a search box and an Untested mark on games nobody has tested yet. Original stays the default and looks and works as before. The window can't be made so small that it cuts off its buttons or the game's options
 - Load Profile window, Split View and Shelves layouts: make your own game categories (the folder button, or right-click the list) and drag games into them. Categories fold and unfold, with Expand All and Collapse All buttons. They're remembered and part of Backup and Restore. Online-only games always sit in a locked Not Supported category. Delete your categories to get the plain list back
 - Load Profile window, Split View and Shelves: put categories in your own order by dragging a category's header, or with Move Category Up and Down on its right-click menu. Sort only orders the games inside each category
 - Load Profile window, Split View and Shelves: new 'Manual' choice in Sort. Nothing is sorted automatically, you drag games into the order you want and it's remembered
 - The About window in the Mod Manager and Editor has a new Testers section thanking ɱετλτίκί and flowersforthemachines
-
 - The X (or Esc) on the mod apply window now asks before it stops an apply once ModData is being rewritten. Tick 'Don't ask again', or turn off 'Ask Before Stopping an Apply' (Options > Mods & ModData), to stop straight away like before
+- Mod tooltips, the Applied Mods description panel and the Description tab show the mod's file name, so you can tell which .fbmod file a mod is. The Description tab also has a Show in Folder link
+- Right-click a mod in Available Mods or Applied Mods and pick Show in Folder to open the mods folder with its file selected
+- Clicking a mod in Applied Mods also selects it in Available Mods, opening its category and scrolling to it. Mods hidden by the Filter box are skipped. Turn on 'Find Applied Mods in Available Mods' (Options > Main Window), off by default
+- New 'Input Mod Folders (experimental)' option (Options > Mods & ModData): pick one or more folders where you keep downloaded mods. Their .zip, .7z, .rar, .fbmod and .daimod files for the loaded game that aren't installed yet show in a Not Installed category at the bottom of Available Mods. Double-click one, or select several and right-click > Install, to install them. The folders are read in the background after Frosty opens, so startup doesn't wait, and only new or changed files are opened again. The category starts folded each time Frosty opens
+- Input Mod Folders: the folder button opens a list where folders can be added, changed or removed one at a time
+- Right-click a Not Installed mod or the Not Installed category > Open in Drawer: the Not Installed mods slide out in a drawer on the left, with a search box and an Install button. In UI Version 2 it opens between the categories and the mods. Drag its right edge to make it wider or narrower
+- New 'Keep Not Installed Drawer Open' option keeps the drawer open all the time (Options > Mods & ModData)
+- Right-click an installed mod in Available Mods > Remove Mod (or Remove N Mods). It asks first
+- New 'Highlight New Mods' option (Options > Main Window, on by default): a category with a mod you just installed shows in bold with a * after its count until you click the mod, and the mod has a 'New' badge. Parent categories are highlighted too
+- UI Version 2: subcategories in the category list fold and unfold. Click the arrow, double-click the category or use the Left and Right keys. New Expand All and Collapse All buttons above the list
+
 Bug Fixes:
 - DAI: an 'Official Patch' by Bioware mod left over from an older version (DAI Mod Manager's Patch.daimod, converted) can't be applied any more. If it's already applied it is taken off both lists with a message, and its files are moved to the Blocked folder in the DAI Mods folder. Backup leaves it out and Restore puts it in the Blocked folder. Adding it as a .fbmod is refused too
 - Cancelling a mod apply (the X button or Esc) no longer crashes the Mod Manager. It waits for the apply to stop, and the unfinished ModData is rebuilt on the next launch
