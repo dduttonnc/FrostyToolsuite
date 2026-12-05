@@ -531,7 +531,7 @@ namespace FrostyEditor.Windows
             string partFile = filename + ".part";
             try
             {
-                m_project.WriteToMod(partFile, modSettings, cancelToken);
+                m_project.WriteToMod(partFile, modSettings, bSilent, cancelToken);
                 if (File.Exists(filename))
                     File.Delete(filename);
                 File.Move(partFile, filename);
@@ -640,6 +640,7 @@ namespace FrostyEditor.Windows
 
             // clear all modifications
             App.AssetManager.Reset();
+            Frosty.Core.App.WhitelistedBundles.Clear();
             ResetItemsSources();
 
             // create a new blank project

@@ -346,8 +346,14 @@ namespace Frosty.Core.IO
             WriteProject(project, CancellationToken.None);
         }
 
-        // [Editor fix] the export can be cancelled between assets, as in Frosty 1.0.6.3
         public void WriteProject(FrostyProject project, CancellationToken cancelToken)
+        {
+            WriteProject(project, false, cancelToken);
+        }
+
+        // [Editor fix] as in Frosty 1.0.6.3: the export can be cancelled between assets, and a launch from the Editor
+        // leaves out assets that are in none of the bundles a plugin whitelisted (App.WhitelistedBundles)
+        public void WriteProject(FrostyProject project, bool editorLaunch, CancellationToken cancelToken)
         {
             Write(FrostyMod.Magic);
             Write(Format.ModVersion);
@@ -380,12 +386,24 @@ namespace Frosty.Core.IO
             // @todo: superbundles
 
             // added bundles
+            bool addedBundlesAllowed = Config.Get<bool>("AddedBundlesFbmod", true);
             foreach (BundleEntry bentry in App.AssetManager.EnumerateBundles(modifiedOnly: true))
             {
                 if (!bentry.Added)
                     continue;
 
-                AddResource(new BundleResource(bentry, manifest));
+                if (addedBundlesAllowed)
+                    AddResource(new BundleResource(bentry, manifest));
+            }
+
+            int HashBundle(BundleEntry bentry)
+            {
+                int hash = Fnv1.HashString(bentry.Name.ToLower());
+
+                if (bentry.Name.Length == 8 && int.TryParse(bentry.Name, System.Globalization.NumberStyles.HexNumber, null, out int tmp))
+                    hash = tmp;
+
+                return hash;
             }
 
             // ebx
@@ -396,6 +414,26 @@ namespace Frosty.Core.IO
                     // ignore transient only edits (such as id fields)
                     if (entry.HasModifiedData && entry.ModifiedEntry.IsTransientModified)
                         continue;
+
+                    // launching from the Editor: assets outside the whitelisted bundles are not written
+                    if (editorLaunch && App.WhitelistedBundles.Count != 0 && !(entry.Bundles.Count == 0 && !entry.IsAdded))
+                    {
+                        List<int> totalBundles = new List<int>(entry.Bundles);
+                        totalBundles.AddRange(entry.AddedBundles);
+
+                        bool hasWhitelistedBundle = false;
+                        foreach (int bunId in totalBundles)
+                        {
+                            BundleEntry bentry = App.AssetManager.GetBundleEntry(bunId);
+                            if (App.WhitelistedBundles.Contains(HashBundle(bentry)) || (addedBundlesAllowed && bentry.Added))
+                            {
+                                hasWhitelistedBundle = true;
+                                break;
+                            }
+                        }
+                        if (!hasWhitelistedBundle)
+                            continue;
+                    }
 
                     if (entry.HasModifiedData)
                     {

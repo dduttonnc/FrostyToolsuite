@@ -430,8 +430,13 @@ namespace Frosty.Core
 
         public void WriteToMod(string filename, ModSettings overrideSettings, CancellationToken cancelToken)
         {
+            WriteToMod(filename, overrideSettings, false, cancelToken);
+        }
+
+        public void WriteToMod(string filename, ModSettings overrideSettings, bool editorLaunch, CancellationToken cancelToken)
+        {
             using (FrostyModWriter writer = new FrostyModWriter(new FileStream(filename, FileMode.Create), overrideSettings))
-                writer.WriteProject(this, cancelToken);
+                writer.WriteProject(this, editorLaunch, cancelToken);
         }
 
         private static List<ProjectFile.LinkedAsset> GetLinkedAssets(AssetEntry entry)
@@ -600,6 +605,7 @@ namespace Frosty.Core
 
                 // if it is the same project, reset and revert all of the current assets
                 App.AssetManager.Reset();
+                App.WhitelistedBundles.Clear();
             }
             EditsReverted = true;
 

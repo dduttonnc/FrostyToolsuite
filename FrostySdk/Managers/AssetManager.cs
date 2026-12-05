@@ -629,6 +629,17 @@ namespace FrostySdk.Managers
                     RevertAsset(entry, suppressOnModify: false);
                 }
             }
+
+            // [Editor fix] bundles a project added go away with it, as in Frosty 1.0.6.3. They stayed for the next project before
+            m_bundles.RemoveAll(b => b.Added);
+        }
+
+        public void RevertBundle(BundleEntry entry)
+        {
+            if (entry.Added)
+            {
+                m_bundles.Remove(entry);
+            }
         }
 
         public void RevertAsset(AssetEntry entry, bool dataOnly = false, bool suppressOnModify = true)
