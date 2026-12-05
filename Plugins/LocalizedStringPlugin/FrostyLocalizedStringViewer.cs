@@ -481,12 +481,12 @@ namespace LocalizedStringPlugin
 
         private void PART_ExportButton_Click(object sender, RoutedEventArgs e)
         {
-            FrostySaveFileDialog sfd = new FrostySaveFileDialog("Save Localized Strings", "*.csv (CSV File)|*.csv", "LocalizedStrings");
+            FrostySaveFileDialog sfd = new FrostySaveFileDialog("Save Localized Strings", CsvFilter, "LocalizedStrings");
             if (sfd.ShowDialog())
             {
                 FrostyTaskWindow.Show("Exporting Localized Strings", "", (task) =>
                 {
-                    using (NativeWriter writer = new NativeWriter(new FileStream(sfd.FileName, FileMode.Create), false, true))
+                    using (StreamWriter writer = CreateCsv(sfd.FileName, sfd.FilterIndex))
                     {
                         int index = 0;
                         foreach (uint stringId in stringIds)
@@ -507,6 +507,26 @@ namespace LocalizedStringPlugin
             }
         }
 
+        // [Editor fix] string lists are saved as UTF-8, as in Frosty 1.0.6.3; the second file type keeps the old UTF-16
+        private const string CsvFilter = "*.csv (CSV File)|*.csv|*.csv (CSV File, UTF-16 for Frosty 1.0.7 and older Editors)|*.csv";
+
+        private static StreamWriter CreateCsv(string path, int filterIndex)
+        {
+            return filterIndex == 2 ? new StreamWriter(path, false, new UnicodeEncoding(false, false)) : new StreamWriter(path);
+        }
+
+        // older exports are UTF-16 with no marker at the start
+        private static StreamReader OpenCsv(string path)
+        {
+            byte[] head = new byte[4];
+            int count;
+            using (FileStream stream = new FileStream(path, FileMode.Open, FileAccess.Read))
+                count = stream.Read(head, 0, 4);
+
+            bool wide = count == 4 && head[0] != 0 && head[1] == 0 && head[2] != 0 && head[3] == 0;
+            return wide ? new StreamReader(path, Encoding.Unicode) : new StreamReader(path);
+        }
+
         private void BtnImport_Click(object sender, RoutedEventArgs e)
         {
             FrostyOpenFileDialog ofd = new FrostyOpenFileDialog("Import Localized Strings", "*.csv (CSV File)|*.csv", "LocalizedStrings");
@@ -516,13 +536,15 @@ namespace LocalizedStringPlugin
                 int added = 0;
                 FrostyTaskWindow.Show("Importing Localized Strings", "", (task) =>
                 {
-                    using (NativeReader reader = new NativeReader(new FileStream(ofd.FileName, FileMode.Open)))
+                    using (StreamReader reader = OpenCsv(ofd.FileName))
                     {
-                        while (reader.Position < reader.Length)
+                        while (!reader.EndOfStream)
                         {
-                            string line = reader.ReadWideLine();
+                            string line = reader.ReadLine();
+                            if (line.Length < 11)
+                                continue;
                             uint hash = uint.Parse(line.Substring(0, 8), System.Globalization.NumberStyles.HexNumber);
-                            string s = line.Substring(10, line.Length - 11);
+                            string s = line.Substring(10, line.Length - 11).Replace("\"\"", "\"");
                             if (stringIds.Contains(hash) && s != db.GetString(hash))
                             {
                                 db.SetString(hash, s);
@@ -642,7 +664,7 @@ namespace LocalizedStringPlugin
                         }
                     }
 
-                    using (NativeWriter writer = new NativeWriter(new FileStream(sfd.FileName, FileMode.Create), false, true))
+                    using (StreamWriter writer = CreateCsv(sfd.FileName, sfd.FilterIndex))
                     {
                         foreach (StringBuilder stringData in StringInfo.Values)
                         {
