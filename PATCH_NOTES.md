@@ -40,6 +40,8 @@ Improvements:
 - Right-click an installed mod in Available Mods > Remove Mod (or Remove N Mods). It asks first
 - New 'Highlight New Mods' option (Options > Main Window, on by default): a category with a mod you just installed shows in bold with a * after its count until you click the mod, and the mod has a 'New' badge. Parent categories are highlighted too
 - UI Version 2: subcategories in the category list fold and unfold. Click the arrow, double-click the category or use the Left and Right keys. New Expand All and Collapse All buttons above the list
+- DAV: the Log tab now says when the Veilguard Early Mod Loader is off. Diagnostic Logging also shows the loader setting, whether the game loaded the loader, and Windows compatibility mode set on Steam, the EA app or Epic or active in the game (Steam/Epic untested)
+- DAV: the Early Mod Loader tips say some Windows setups need it instead of naming only Windows 10
 
 Bug Fixes:
 - DAI: converted .daimod mods and older Frosty mods now also change their files in DLC areas (Black Emporium, Trespasser, Jaws of Hakkon, The Descent). Converted complexions no longer freeze the game at the Black Emporium, and retextures show in the Winter Palace, without extra fix mods
@@ -50,6 +52,7 @@ Bug Fixes:
 - A mod collection whose mods couldn't be installed now says so, instead of being left in the Mods folder without showing up
 - Windows Defender is less likely to flag the Mod Manager as a Trojan (Bearfoos). The DatapathFix plugin now only loads for games that have it turned on, and saving Options no longer rewrites its exe unless its settings changed
 - Applied Mods: a mod dropped below the last mod in the list no longer leaves a copy of its row stuck on screen. It now moves to the bottom of the list
+- Diagnostic Logging names Windows 11 correctly. It showed Windows 10 on Windows 11 PCs
 
 v1.7.8 - 2026.12.02.1
 --------

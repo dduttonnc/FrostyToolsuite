@@ -87,7 +87,7 @@ namespace Frosty.Core.Windows
 
         [Category("Launch")]
         [DisplayName("Veilguard Early Mod Loader")]
-        [Description("Loads Frosty's mod support before Veilguard starts, so mods apply reliably. Some Windows 10 setups need this. Turn off to use the previous method.")]
+        [Description("Loads Frosty's mod support before Veilguard starts, so mods apply reliably. Some Windows setups need this. Turn off to use the previous method.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool EarlyModLoader { get; set; } = true;
 

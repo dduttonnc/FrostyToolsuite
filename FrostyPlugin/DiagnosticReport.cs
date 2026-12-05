@@ -86,7 +86,13 @@ namespace Frosty.Core
             using (RegistryKey key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion"))
             {
                 if (key != null)
-                    windows = $"{key.GetValue("ProductName")} {key.GetValue("DisplayVersion") ?? key.GetValue("ReleaseId")} (build {key.GetValue("CurrentBuild")}.{key.GetValue("UBR")})";
+                {
+                    // [DAI fix] Windows 11 still has "Windows 10" as its product name in the registry
+                    string product = key.GetValue("ProductName") as string ?? "Windows";
+                    if (int.TryParse(key.GetValue("CurrentBuild") as string, out int build) && build >= 22000)
+                        product = product.Replace("Windows 10", "Windows 11");
+                    windows = $"{product} {key.GetValue("DisplayVersion") ?? key.GetValue("ReleaseId")} (build {key.GetValue("CurrentBuild")}.{key.GetValue("UBR")})";
+                }
             }
 
             string memory = "unknown";
@@ -152,6 +158,8 @@ namespace Frosty.Core
 
             string exe = Path.GetFullPath(Path.Combine(App.FileSystemManager.BasePath, exeName));
             string frosty = System.Reflection.Assembly.GetEntryAssembly()?.Location ?? "";
+            // a launcher in compatibility mode passes it on to the game it starts
+            string[] launchers = { "steam.exe", "EADesktop.exe", "EALauncher.exe", "Origin.exe", "EpicGamesLauncher.exe" };
             List<string> layers = new List<string>();
             foreach (RegistryKey hive in new[] { Registry.CurrentUser, Registry.LocalMachine })
             {
@@ -159,11 +167,15 @@ namespace Frosty.Core
                 {
                     foreach (string name in key?.GetValueNames() ?? new string[0])
                     {
-                        if (name.Equals(exe, StringComparison.OrdinalIgnoreCase) || name.Equals(frosty, StringComparison.OrdinalIgnoreCase))
+                        if (name.Equals(exe, StringComparison.OrdinalIgnoreCase) || name.Equals(frosty, StringComparison.OrdinalIgnoreCase)
+                            || launchers.Contains(Path.GetFileName(name), StringComparer.OrdinalIgnoreCase))
                             layers.Add($"{Path.GetFileName(name)} ({(hive == Registry.CurrentUser ? "this user" : "all users")}): {key.GetValue(name)}");
                     }
                 }
             }
+            string inherited = Environment.GetEnvironmentVariable("__COMPAT_LAYER");
+            if (!string.IsNullOrEmpty(inherited))
+                layers.Add("Frosty was started with: " + inherited);
             DiagnosticLog.Log($"Compatibility settings (Properties > Compatibility): {(layers.Count > 0 ? string.Join("; ", layers) : "none")}");
         }
 
@@ -243,7 +255,7 @@ namespace Frosty.Core
         private static void LogSettings()
         {
             string[] global = { "WorkerThreads", "WorkerPriority", "MaxCasFileSize", "UseSteamProtocol", "DatapathFixEnabled", "DisableLaunchProcessCheck", "TerminateStuckGame",
-                "DisableShaderCacheSymLink", "UseAltSymLink", "PrintLog", "UseCustomModsDirectory", "CustomModsDirectory", "ApplyModOrder", "ProgressView" };
+                "EarlyModLoader", "DisableShaderCacheSymLink", "UseAltSymLink", "PrintLog", "UseCustomModsDirectory", "CustomModsDirectory", "ApplyModOrder", "ProgressView" };
             string[] game = { "CommandLineArgs", "PlatformLaunchingEnabled", "Platform", "ShouldRelaunchPlatform" };
 
             IEnumerable<string> values = global.Select(k => $"{k}={Config.Get<object>(k, null) ?? "(default)"}")
@@ -447,6 +459,9 @@ namespace Frosty.Core
                 List<string> fromGame = new List<string>();
                 List<string> fromWindows = new List<string>();
                 bool hookLoaded = false;
+                // [DAV fix] early mod loader and compatibility mode, both decide if the bypass loads in time
+                bool earlyLoaderLoaded = false;
+                bool compatMode = false;
 
                 foreach (string path in m_modules.OrderBy(p => p))
                 {
@@ -466,6 +481,10 @@ namespace Frosty.Core
                     bool inWindows = path.StartsWith(windows, StringComparison.OrdinalIgnoreCase);
                     if (!inWindows && Path.GetFileName(path).Equals("CryptBase.dll", StringComparison.OrdinalIgnoreCase))
                         hookLoaded = true;
+                    if (!inWindows && Path.GetFileName(path).Equals("version.dll", StringComparison.OrdinalIgnoreCase))
+                        earlyLoaderLoaded = true;
+                    if (inWindows && (Path.GetFileName(path).Equals("AcLayers.dll", StringComparison.OrdinalIgnoreCase) || Path.GetFileName(path).Equals("AcGenral.dll", StringComparison.OrdinalIgnoreCase)))
+                        compatMode = true;
 
                     if (!string.IsNullOrEmpty(m_gameFolder) && path.StartsWith(m_gameFolder, StringComparison.OrdinalIgnoreCase))
                         fromGame.Add(text);
@@ -485,6 +504,10 @@ namespace Frosty.Core
 
                 if (!string.IsNullOrEmpty(m_gameFolder) && File.Exists(Path.Combine(m_gameFolder, "CryptBase.dll")))
                     DiagnosticLog.Log($"Frosty's CryptBase.dll {(hookLoaded ? "was loaded by the game" : "was NOT loaded by the game")}");
+                if (!string.IsNullOrEmpty(m_gameFolder) && File.Exists(Path.Combine(m_gameFolder, "version.dll.frosty")))
+                    DiagnosticLog.Log($"Frosty's early mod loader (version.dll) {(earlyLoaderLoaded ? "was loaded by the game" : "was NOT loaded by the game")}");
+                if (compatMode)
+                    DiagnosticLog.Log("Windows compatibility mode was active in the game (AcLayers.dll or AcGenral.dll loaded). It is set on the game exe or on the launcher that started it (Properties > Compatibility) and Frosty's loader files may not load with it on.");
             }
         }
 

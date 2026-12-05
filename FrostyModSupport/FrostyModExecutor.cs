@@ -2784,6 +2784,10 @@ namespace Frosty.ModSupport
                     if (DiagnosticLog.Enabled)
                         DiagnosticLog.Log("Early mod loader version.dll in the game folder: " + DiagnosticLog.DescribeFile(m_fs.BasePath + "version.dll"));
                 }
+                else
+                {
+                    App.Logger.Log("Early mod loader is off (Options > Launch > Veilguard Early Mod Loader).");
+                }
             }
             CopyFileIfRequired(m_fs.BasePath + "user.cfg", modDataPath + "user.cfg");
 

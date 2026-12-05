@@ -38,7 +38,7 @@
                     </StackPanel>
                     <ComboBox Width="190" Height="24" Margin="10,0,0,0" Padding="4,2,4,2" VerticalAlignment="Center" Visibility="Collapsed" ToolTip="Patch version reported to the game,&#x0a;for saves made with DAI Mod Manager.&#x0a;&#x0a;Same setting as in Options > Dragon Age Inquisition." Loaded="PatchComboBox_Loaded" SelectionChanged="PatchComboBox_SelectionChanged" DropDownOpened="PatchComboBox_DropDownOpened" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel"/>
                     <!-- [DAV fix] Veilguard Early Mod Loader from Options > Launch, as Yes / No -->
-                    <StackPanel Orientation="Horizontal" Margin="10,0,0,0" Visibility="Collapsed" ToolTip="Loads Frosty's mod support before Veilguard starts,&#x0a;so mods apply reliably.&#x0a;Some Windows 10 setups need this.&#x0a;&#x0a;Same setting as Veilguard Early Mod Loader in&#x0a;Options > Launch." Loaded="EarlyLoaderPanel_Loaded">
+                    <StackPanel Orientation="Horizontal" Margin="10,0,0,0" Visibility="Collapsed" ToolTip="Loads Frosty's mod support before Veilguard starts,&#x0a;so mods apply reliably.&#x0a;Some Windows setups need this.&#x0a;&#x0a;Same setting as Veilguard Early Mod Loader in&#x0a;Options > Launch." Loaded="EarlyLoaderPanel_Loaded">
                         <TextBlock Text="Early Mod Loader:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
                         <ComboBox Width="58" Height="24" Margin="6,0,0,0" Padding="4,2,4,2" VerticalAlignment="Center" SelectionChanged="EarlyLoaderComboBox_SelectionChanged" DropDownOpened="PatchComboBox_DropDownOpened" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
                             <ComboBoxItem Content="Yes"/>
@@ -512,7 +512,7 @@
             </StackPanel>
             <!-- [DAI fix] Simple view: shown while Dragon Age Inquisition is the clicked game -->
             <StackPanel x:Name="OriginalOptionsRow" HorizontalAlignment="Right" Orientation="Horizontal">
-                <StackPanel x:Name="SimpleEarlyLoaderPanel" Orientation="Horizontal" Margin="0,0,12,0" Visibility="Collapsed" ToolTip="Loads Frosty's mod support before Veilguard starts,&#x0a;so mods apply reliably.&#x0a;Some Windows 10 setups need this.&#x0a;&#x0a;Same setting as Veilguard Early Mod Loader in&#x0a;Options > Launch.">
+                <StackPanel x:Name="SimpleEarlyLoaderPanel" Orientation="Horizontal" Margin="0,0,12,0" Visibility="Collapsed" ToolTip="Loads Frosty's mod support before Veilguard starts,&#x0a;so mods apply reliably.&#x0a;Some Windows setups need this.&#x0a;&#x0a;Same setting as Veilguard Early Mod Loader in&#x0a;Options > Launch.">
                     <TextBlock Text="Early Mod Loader:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
                     <ComboBox Width="58" Height="22" Margin="6,0,0,0" Padding="4,1,4,1" VerticalAlignment="Center" SelectionChanged="EarlyLoaderComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
                         <ComboBoxItem Content="Yes"/>
@@ -693,7 +693,7 @@
                                 <StackPanel x:Name="V3EarlyLoaderPanel" Orientation="Horizontal" Margin="12,10,12,10" Visibility="Collapsed">
                                     <StackPanel Width="250">
                                         <TextBlock Text="Veilguard Early Mod Loader" Foreground="{DynamicResource FontColor}"/>
-                                        <TextBlock Text="Loads Frosty's mod support before Veilguard starts, so mods apply reliably. Some Windows 10 setups need this." FontSize="10.5" Foreground="{DynamicResource SecondaryFontBrush}" TextWrapping="Wrap"/>
+                                        <TextBlock Text="Loads Frosty's mod support before Veilguard starts, so mods apply reliably. Some Windows setups need this." FontSize="10.5" Foreground="{DynamicResource SecondaryFontBrush}" TextWrapping="Wrap"/>
                                     </StackPanel>
                                     <ComboBox Width="70" Height="24" Margin="12,0,0,0" Padding="4,2,4,2" VerticalAlignment="Center" SelectionChanged="EarlyLoaderComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
                                         <ComboBoxItem Content="Yes"/>
@@ -815,7 +815,7 @@
                             </StackPanel>
                             <TextBlock Text="Save patch" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}" Visibility="{Binding Visibility, ElementName=V4PatchComboBox}"/>
                             <ComboBox x:Name="V4PatchComboBox" Width="190" Margin="6,0,14,0" Style="{StaticResource LpSmallCombo}" Visibility="Collapsed" ToolTip="Patch version reported to the game,&#x0a;for saves made with DAI Mod Manager.&#x0a;&#x0a;Same setting as in Options > Dragon Age Inquisition." SelectionChanged="PatchComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel"/>
-                            <StackPanel x:Name="V4EarlyLoaderPanel" Orientation="Horizontal" Margin="0,0,14,0" Visibility="Collapsed" ToolTip="Loads Frosty's mod support before Veilguard starts,&#x0a;so mods apply reliably.&#x0a;Some Windows 10 setups need this.&#x0a;&#x0a;Same setting as Veilguard Early Mod Loader in&#x0a;Options > Launch.">
+                            <StackPanel x:Name="V4EarlyLoaderPanel" Orientation="Horizontal" Margin="0,0,14,0" Visibility="Collapsed" ToolTip="Loads Frosty's mod support before Veilguard starts,&#x0a;so mods apply reliably.&#x0a;Some Windows setups need this.&#x0a;&#x0a;Same setting as Veilguard Early Mod Loader in&#x0a;Options > Launch.">
                                 <TextBlock Text="Early Mod Loader" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
                                 <ComboBox Width="56" Margin="6,0,0,0" Style="{StaticResource LpSmallCombo}" SelectionChanged="EarlyLoaderComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
                                     <ComboBoxItem Content="Yes"/>
