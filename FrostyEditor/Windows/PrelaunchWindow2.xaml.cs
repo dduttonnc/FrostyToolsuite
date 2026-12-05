@@ -74,6 +74,25 @@ namespace FrostyEditor.Windows
                 }
             }
 
+            // [Editor fix] a project opened from Explorer loads its own game, as in Frosty 1.0.6.3
+            if (App.OpenProject)
+            {
+                string projectProfile = Frosty.Core.IO.ProjectFile.PeekProfile(App.LaunchArgs);
+                if (projectProfile != null)
+                {
+                    FrostyConfiguration projectConfiguration = configurations.FirstOrDefault(x => x.ProfileName.Equals(projectProfile, StringComparison.OrdinalIgnoreCase));
+                    if (projectConfiguration != null)
+                    {
+                        await Task.Delay(1);
+                        LaunchConfiguration(projectConfiguration.ProfileName);
+                        return;
+                    }
+
+                    FrostyMessageBox.Show(string.Format("{0} is a {1} project.\n\nPick that game, or add it to the list, to open the project.", Path.GetFileName(App.LaunchArgs), ProfilesLibrary.FindDisplayName(projectProfile)), "Frosty Editor");
+                    return;
+                }
+            }
+
             if (Config.Get<bool>("UseDefaultProfile2", false))
             {
                 string defaultConfigurationName = Config.Get<string>("DefaultProfile2", null);

@@ -177,6 +177,32 @@ namespace Frosty.Core.IO
             return isBinary;
         }
 
+        // The game profile a binary project was saved for, or null when the file does not say.
+        public static string PeekProfile(string path)
+        {
+            try
+            {
+                using (FileStream stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                {
+                    byte[] head = new byte[12 + 128];
+                    int count = stream.Read(head, 0, head.Length);
+                    if (count < 13 || BitConverter.ToUInt64(head, 0) != Magic)
+                        return null;
+
+                    int end = Array.IndexOf(head, (byte)0, 12, count - 12);
+                    return end > 12 ? System.Text.Encoding.ASCII.GetString(head, 12, end - 12) : null;
+                }
+            }
+            catch (IOException)
+            {
+                return null;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return null;
+            }
+        }
+
         // Throws InvalidDataException with a readable reason when the file cannot be read.
         public static ProjectFile Read(Stream stream)
         {

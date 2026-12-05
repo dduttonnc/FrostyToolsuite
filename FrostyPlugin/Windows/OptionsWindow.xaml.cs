@@ -555,13 +555,7 @@ namespace Frosty.Core.Windows
             RotationsAsYawPitchRoll = Config.Get<bool>(RotationStyle.YawPitchRollKey, false);
 
             //Checks the registry for the current association instead of loading from config
-            string KeyName = "frostyproject";
-            string OpenWith = Assembly.GetEntryAssembly().Location;
-
-            if (Registry.CurrentUser.OpenSubKey("Software\\Classes\\" + KeyName) != null) {
-                string openCommand = (string)Registry.CurrentUser.OpenSubKey("Software\\Classes\\" + KeyName).OpenSubKey("shell").OpenSubKey("open").OpenSubKey("command").GetValue("");
-                if (openCommand.Contains(OpenWith)) DefaultInstallation = true;
-            }
+            DefaultInstallation = CheckFileAssociation();
         }
 
         public override void Save()
@@ -601,37 +595,60 @@ namespace Frosty.Core.Windows
 
             LocalizedStringDatabase.Current.Initialize();
 
-            //Create file association if enabled
-            if (DefaultInstallation) {
-                string Extension = ".fbproject";
-                string KeyName = "frostyproject";
-                string OpenWith = Assembly.GetEntryAssembly().Location;
-                string FileDescription = "Frosty Project";
+            // [Editor fix] the association is only written when it is not there yet, as in Frosty 1.0.6.3
+            if (DefaultInstallation && !CheckFileAssociation())
+                CreateFileAssociation();
+        }
 
-                RegistryKey BaseKey;
-                RegistryKey OpenMethod;
-                RegistryKey Shell;
-                RegistryKey CurrentUser;
+        private static void CreateFileAssociation()
+        {
+            string Extension = ".fbproject";
+            string KeyName = "frostyproject";
+            string OpenWith = Assembly.GetEntryAssembly().Location;
+            string FileDescription = "Frosty Project";
+            string FileIcon = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Resources", "Icons", "fbproject.ico");
 
-                BaseKey = Registry.CurrentUser.CreateSubKey("Software\\Classes\\" + Extension);
-                BaseKey.SetValue("", KeyName);
+            try
+            {
+                using (RegistryKey BaseKey = Registry.CurrentUser.CreateSubKey("Software\\Classes\\" + Extension))
+                    BaseKey.SetValue("", KeyName);
 
-                OpenMethod = Registry.CurrentUser.CreateSubKey("Software\\Classes\\" + KeyName);
-                OpenMethod.SetValue("", FileDescription);
-                OpenMethod.CreateSubKey("DefaultIcon").SetValue("", "\"" + OpenWith + "\",0");
-                Shell = OpenMethod.CreateSubKey("shell");
-                Shell.CreateSubKey("edit").CreateSubKey("command").SetValue("", "\"" + OpenWith + "\"" + " \"%1\"");
-                Shell.CreateSubKey("open").CreateSubKey("command").SetValue("", "\"" + OpenWith + "\"" + " \"%1\"");
-                BaseKey.Close();
-                OpenMethod.Close();
-                Shell.Close();
+                using (RegistryKey OpenMethod = Registry.CurrentUser.CreateSubKey("Software\\Classes\\" + KeyName))
+                {
+                    OpenMethod.SetValue("", FileDescription);
+                    OpenMethod.CreateSubKey("DefaultIcon").SetValue("", File.Exists(FileIcon) ? "\"" + FileIcon + "\"" : "\"" + OpenWith + "\",0");
+                    using (RegistryKey Shell = OpenMethod.CreateSubKey("shell"))
+                    {
+                        Shell.CreateSubKey("edit").CreateSubKey("command").SetValue("", "\"" + OpenWith + "\"" + " \"%1\"");
+                        Shell.CreateSubKey("open").CreateSubKey("command").SetValue("", "\"" + OpenWith + "\"" + " \"%1\"");
+                    }
+                }
 
-                CurrentUser = Registry.CurrentUser.OpenSubKey("Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\" + Extension, true);
-                CurrentUser.DeleteSubKey("UserChoice", false);
-                CurrentUser.Close();
+                using (RegistryKey CurrentUser = Registry.CurrentUser.OpenSubKey("Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\" + Extension, true))
+                    CurrentUser?.DeleteSubKey("UserChoice", false);
 
                 // Tell explorer the file association has been changed
                 SHChangeNotify(0x08000000, 0x0000, IntPtr.Zero, IntPtr.Zero);
+            }
+            catch (Exception ex)
+            {
+                App.Logger.LogError("Could not make this Editor the one that opens .fbproject files: {0}", ex.Message);
+            }
+        }
+
+        private static bool CheckFileAssociation()
+        {
+            try
+            {
+                using (RegistryKey command = Registry.CurrentUser.OpenSubKey("Software\\Classes\\frostyproject\\shell\\open\\command"))
+                {
+                    string openCommand = command?.GetValue("") as string;
+                    return openCommand != null && openCommand.Contains(Assembly.GetEntryAssembly().Location);
+                }
+            }
+            catch
+            {
+                return false;
             }
         }
 
