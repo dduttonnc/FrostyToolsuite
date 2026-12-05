@@ -16,8 +16,8 @@ Improvements:
 - Editor (DAI): when an outfit is left over the limit, a box lists what still uses more than 63 bones, names the bones each part uses least and says what to change in Blender
 - Editor: the Dragon Age Inquisition settings and wording in the mesh import window only show when Dragon Age Inquisition is loaded. Other games see their own settings as before
 - Editor: importing a mesh with the wrong skeleton now names the missing bone and says to pick the skeleton it was exported with, instead of 'Index was out of range'
-- Editor: projects saved by the Dead Space and NFS Unbound Editor open. It uses the same project number as the Veilguard Editor for a different layout, so they read wrong before
-- Editor: the edits inside a project are read by what they are, not by the project number, so projects from other 1.0.7 based Editors (Battle for Neighborville) keep their edits
+- Editor: projects saved by the Dead Space and NFS Unbound Editor open. It uses the same project number as the Veilguard Editor for a different layout, so they read wrong before (not tested with a real project yet)
+- Editor: the edits inside a project are read by what they are, not by the project number, so projects from other 1.0.7 based Editors keep their edits (Battle for Neighborville untested)
 - Editor: a project that can't be opened is refused before anything changes, and a box says why (saved by a newer Editor, made for another game, damaged). What you had open stays as it was
 - Editor: a project with edits from a plugin you don't have still opens. The log names what was left out
 
