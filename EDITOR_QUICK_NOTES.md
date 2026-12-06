@@ -26,6 +26,7 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 - SubWorldData and Pathfinding assets can be duplicated
 - Sounds made of several segments play right
 - The localized string list exports as UTF-8. Pick the UTF-16 file type in the save window for the old way
+- Importing a localized string list only changes the strings you edited
 - Opening a .fbproject from Explorer loads its own game, and project files get their own icon
 - Hold Shift while the Editor starts to pick another game when Remember Profile is on
 - The first start after a game update no longer hangs on 'Processing patch results'

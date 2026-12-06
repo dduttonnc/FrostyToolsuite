@@ -534,6 +534,8 @@ namespace LocalizedStringPlugin
             {
                 int modified = 0;
                 int added = 0;
+                int unchanged = 0;
+                HashSet<uint> known = new HashSet<uint>(stringIds);
                 FrostyTaskWindow.Show("Importing Localized Strings", "", (task) =>
                 {
                     using (StreamReader reader = OpenCsv(ofd.FileName))
@@ -545,8 +547,15 @@ namespace LocalizedStringPlugin
                                 continue;
                             uint hash = uint.Parse(line.Substring(0, 8), System.Globalization.NumberStyles.HexNumber);
                             string s = line.Substring(10, line.Length - 11).Replace("\"\"", "\"");
-                            if (stringIds.Contains(hash) && s != db.GetString(hash))
+                            if (known.Contains(hash))
                             {
+                                // [Editor fix] a string the list has as the game has it is left alone, so its line breaks are kept
+                                string current = db.GetString(hash);
+                                if (s == current || s == current.Replace("\r", "").Replace("\n", " "))
+                                {
+                                    unchanged++;
+                                    continue;
+                                }
                                 db.SetString(hash, s);
                                 modified++;
                             }
@@ -559,7 +568,7 @@ namespace LocalizedStringPlugin
                     }
                 });
                 Refresh_Click(sender, e);
-                logger.Log(string.Format("{0} strings modified and {1} strings added.", modified, added));
+                logger.Log(string.Format("{0} strings modified, {1} strings added, {2} strings the same as the game's were left alone.", modified, added, unchanged));
             }
         }
 

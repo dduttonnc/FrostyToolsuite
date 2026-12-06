@@ -50,6 +50,7 @@ Improvements:
 - Editor: sounds made of several segments play right. Each segment was followed by the rest of the file before
 - Editor: the localized string list exports as UTF-8, as in Frosty 1.0.6.3, so other programs read it. Import reads the new and the old lists. Pick the UTF-16 file type in the save window for a list older Editors can import
 - Editor: importing a localized string list no longer doubles the quote marks in the text
+- Editor: importing a localized string list only changes the strings that differ from the game. Unchanged strings were all marked as edited before, line breaks were lost, and the log counted them as added
 - Editor: opening a .fbproject from Explorer loads the project's own game without asking. If that game is not in the list, a box names the game it needs
 - Editor: with 'Set as Default Installation' on, .fbproject files get their own icon, and the registry is only written when something changed
 - Editor: holding Shift while the Editor starts shows the game list, even with Remember Profile on. Other Frosty Editors share this setting, so one of them could make this Editor start a game it couldn't load
