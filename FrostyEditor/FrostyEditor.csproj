@@ -187,6 +187,7 @@
     </EmbeddedResource>
     <None Include=".editorconfig" />
     <None Include="Resources\FifaKitPreviewStance.dat" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Resources\Strings\DragonAgeTheVeilguard.txt.gz" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Shaders\character_jersey_shader.bin" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Shaders\Grid.bin" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Shaders\GroundPlane.bin" CopyToOutputDirectory="PreserveNewest" />

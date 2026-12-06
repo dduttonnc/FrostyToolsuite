@@ -56,6 +56,7 @@ Improvements:
 - Editor: holding Shift while the Editor starts shows the game list, even with Remember Profile on. Other Frosty Editors share this setting, so one of them could make this Editor start a game it couldn't load
 - Editor: the first start after a game update no longer sits for many minutes on 'Processing patch results'. Veilguard could take over 20 minutes
 - Editor: the mesh viewer's camera no longer drifts backwards after saving with Ctrl+S while a mesh is open. Holding the left mouse button moves you forward again
+- Editor (DAV): property, link and event connections show names such as Vec3Interpolator.Out and Interface.OnFocus again instead of numbers, using the name list from J-Lyt's Editor. Names the list doesn't have still show as numbers. Saving is not changed
 
 v1.7.8 - 2026.12.02.1
 --------
