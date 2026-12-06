@@ -27,6 +27,23 @@ Improvements:
 - Editor: the log says which project format a save used and which mod format an export used, and which Frosty reads it
 - Editor (Battlefront II, Battlefront 2015, Garden Warfare 2): loading the game a second time no longer crashes with 'Could not find a part of the path ... AssetBankProfiles'
 - Editor (Battlefront II): saving a project with edited assets no longer crashes with 'Nullable object must have a value'. The same fix covers the other games of that generation, FIFA 18 to Battlefield V and NFS Heat (untested)
+- Editor: number boxes take sums again, as in Frosty 1.0.6.3. Type 2*3+1 or 90/4 and press Enter
+- Editor: rotations show as X, Y, Z angles again, as in Frosty 1.0.6.3. Editing a transform no longer changes a rotation that turns on more than one axis
+- Editor: new 'Show Rotations As Yaw, Pitch, Roll' (Options > Editor, off by default) shows rotations the way this Editor did before
+- Editor: a mod export can be cancelled. A cancelled or failed export no longer leaves a half written mod, and a mod that was already there is kept
+- Editor: a string ID box shows its text again after the asset is reverted
+- Editor (games other than the BioWare, FIFA and Madden ones): the text for a string ID typed with lower case letters is found
+- Editor: bundles added by one project no longer stay in the list when another project is opened or a new one is started
+- Editor for plugin makers: a plugin's bundle whitelist applies to launches from the Editor again, so only edited assets in the listed bundles are built into the test mod
+- Editor: SubWorldData and Pathfinding assets can be duplicated (from the Frosty 1.0.6.3 Duplication plugin)
+- Editor: sounds made of several segments play right. Each segment was followed by the rest of the file before
+- Editor: the localized string list exports as UTF-8, as in Frosty 1.0.6.3, so other programs read it. Import reads the new and the old lists. Pick the UTF-16 file type in the save window for a list older Editors can import
+- Editor: importing a localized string list no longer doubles the quote marks in the text
+- Editor: importing a localized string list only changes the strings that differ from the game. Unchanged strings were all marked as edited before, line breaks were lost, and the log counted them as added
+- Editor: opening a .fbproject from Explorer loads the project's own game without asking. If that game is not in the list, a box names the game it needs
+- Editor: with 'Set as Default Installation' on, .fbproject files get their own icon, and the registry is only written when something changed
+- Editor: holding Shift while the Editor starts shows the game list, even with Remember Profile on. Other Frosty Editors share this setting, so one of them could make this Editor start a game it couldn't load
+- Editor: the first start after a game update no longer sits for many minutes on 'Processing patch results'. Veilguard could take over 20 minutes
 
 v1.7.8 - 2026.12.02.1
 --------

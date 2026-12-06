@@ -484,6 +484,60 @@ namespace DuplicationPlugin
         }
     }
 
+    // [Editor fix] the next two are from the Frosty 1.0.6.3 Duplication plugin
+    public class SubWorldDataExtension : DuplicateAssetExtension
+    {
+        public override string AssetType => "SubWorldData";
+
+        public override EbxAssetEntry DuplicateAsset(EbxAssetEntry entry, string newName, bool createNew, Type newType)
+        {
+            // Duplicate the ebx
+            EbxAssetEntry newEntry = base.DuplicateAsset(entry, newName, createNew, newType);
+
+            // Add new bundle, in the superbundle of the original
+            int superBundleId = 0;
+            foreach (int bundleId in entry.EnumerateBundles())
+            {
+                superBundleId = App.AssetManager.GetBundleEntry(bundleId).SuperBundleId;
+                break;
+            }
+            BundleEntry newBundle = App.AssetManager.AddBundle("win32/" + newName.ToLower(), BundleType.SubLevel, superBundleId);
+
+            newEntry.AddedBundles.Clear();
+            newEntry.AddedBundles.Add(App.AssetManager.GetBundleId(newBundle));
+
+            newBundle.Blueprint = newEntry;
+            newEntry.LinkAsset(entry);
+
+            return newEntry;
+        }
+    }
+
+    public class PathfindingExtension : DuplicateAssetExtension
+    {
+        public override string AssetType => "PathfindingBlobAsset";
+
+        public override EbxAssetEntry DuplicateAsset(EbxAssetEntry entry, string newName, bool createNew, Type newType)
+        {
+            EbxAssetEntry newEntry = base.DuplicateAsset(entry, newName, createNew, newType);
+
+            EbxAsset newAsset = App.AssetManager.GetEbx(newEntry);
+            dynamic newRoot = newAsset.RootObject;
+
+            ChunkAssetEntry pathfindingChunk = App.AssetManager.GetChunkEntry(newRoot.Blob.BlobId);
+            if (pathfindingChunk != null)
+            {
+                ChunkAssetEntry newPathfindingChunk = DuplicateChunk(pathfindingChunk);
+                newRoot.Blob.BlobId = newPathfindingChunk.Id;
+                newEntry.LinkAsset(newPathfindingChunk);
+            }
+
+            App.AssetManager.ModifyEbx(newEntry.Name, newAsset);
+
+            return newEntry;
+        }
+    }
+
     public class DuplicateAssetExtension
     {
         public virtual string AssetType => null;
