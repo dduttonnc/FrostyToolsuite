@@ -30,6 +30,7 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 - Opening a .fbproject from Explorer loads its own game, and project files get their own icon
 - Hold Shift while the Editor starts to pick another game when Remember Profile is on
 - The first start after a game update no longer hangs on 'Processing patch results'
+- The mesh viewer's camera works right after saving with Ctrl+S
 
 ## 1.7.8
 

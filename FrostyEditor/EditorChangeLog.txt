@@ -44,6 +44,7 @@ Improvements:
 - Editor: with 'Set as Default Installation' on, .fbproject files get their own icon, and the registry is only written when something changed
 - Editor: holding Shift while the Editor starts shows the game list, even with Remember Profile on. Other Frosty Editors share this setting, so one of them could make this Editor start a game it couldn't load
 - Editor: the first start after a game update no longer sits for many minutes on 'Processing patch results'. Veilguard could take over 20 minutes
+- Editor: the mesh viewer's camera no longer drifts backwards after saving with Ctrl+S while a mesh is open. Holding the left mouse button moves you forward again
 
 v1.7.8 - 2026.12.02.1
 --------
