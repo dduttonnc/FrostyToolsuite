@@ -1121,6 +1121,7 @@ namespace Frosty.ModSupport
 
             string magic = mod.GetValue<string>("magic");
             int ver = int.Parse(magic.Replace("FBMODV", ""));
+            bool isConvertedDaimod = IsDai && mod.GetValue<string>("description", "").StartsWith("(Converted from .daimod)");
 
             // obtain bundles to modify
             DbObject resourceList = mod.GetValue<DbObject>("resources");
@@ -1419,6 +1420,16 @@ namespace Frosty.ModSupport
 
                     if (entry.LogicalOffset == 0 && entry.RangeStart == 0 && textureLayouts.TryGetValue(entry.Id, out LegacyTextureLayout layout))
                         SplitLegacyTextureChunk(layout, buffer, entry);
+
+                    // [DAI fix] split .daimod textures break up close or on Low; keep them whole, as DAI Mod Manager does
+                    if (isConvertedDaimod && entry.LogicalOffset != 0 && entry.RangeStart != 0)
+                    {
+                        entry.LogicalSize += entry.LogicalOffset;
+                        entry.LogicalOffset = 0;
+                        entry.RangeStart = 0;
+                        entry.RangeEnd = (uint)entry.Size;
+                        entry.FirstMip = 0;
+                    }
 
                     entry.Sha1 = resourceData[resourceIndex].GetSha1();
 
