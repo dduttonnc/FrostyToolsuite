@@ -1,6 +1,6 @@
 # Frosty Toolsuite (Dragon Age: Inquisition, Dragon Age: The Veilguard, Mass Effect: Andromeda and more)
 
-This version runs Dragon Age: Inquisition, Dragon Age: The Veilguard and Mass Effect: Andromeda (in addition to the games listed below) from one Frosty Mod Manager, with fixes for DAI `.daimod` mods and a much faster cache build and mod apply. It's also tested with Dead Space (2023), Star Wars Battlefront (2015), Star Wars Battlefront II, Mirror's Edge Catalyst and Need for Speed Unbound.
+This version runs Dragon Age: Inquisition, Dragon Age: The Veilguard and Mass Effect: Andromeda (in addition to the games listed below) from one Frosty Mod Manager, with fixes for DAI `.daimod` mods and a much faster cache build and mod apply. 
 
 <a title="Downloads" href="https://github.com/dduttonnc/FrostyToolsuite/releases">
   <img alt="Downloads" src="https://img.shields.io/github/downloads/dduttonnc/FrostyToolsuite/total?color=white&label=Downloads&logo=github&style=flat-square"></a>
@@ -17,13 +17,18 @@ This version runs Dragon Age: Inquisition, Dragon Age: The Veilguard and Mass Ef
 * Star Wars Battlefront II (EA app)
 * Mirror's Edge Catalyst (EA app, offline fix included)
 * Need for Speed Unbound (EA app, single player only)
-* Untested platforms like EA, Steam, or Epic does not been supported. It just means the team lacked ownership to test on that platform. However, in theory, FMM should work with that game/platform.
+* Untested platforms like EA, Steam, or Epic does not mean not supported. It just means the team lacked ownership to test on that platform. However, in theory, FMM should work with that game/platform.
 
-Other games the original Frosty supports can still be picked, with an 'untested' warning first. Online only games (Plants vs Zombies Garden Warfare, Anthem, Need for Speed Edge and Battlefield 2042) are marked Not Supported and can't be loaded. So is Plants vs Zombies Garden Warfare 2, whose anti-cheat blocks Frosty's mod loader. This version will never support 100% online games. However, some online games with single player modes may be supported in the future. 
+Other games the original Frosty supports can still be picked, with an 'untested' warning first.
+This version will never support 100% online games. However, some online games with single player modes may be supported in the future. 
+Online only games (Plants vs Zombies Garden Warfare, Anthem, Need for Speed Edge and Battlefield 2042) are marked Not Supported and can't be loaded.
+Plants vs Zombies Garden Warfare 2, and other games, whose anti-cheat blocks Frosty's mod loader are currently Not Supported, but may be supported in the future. 
 
 ## Release
 
-Download the latest release from [releases](https://github.com/dduttonnc/FrostyToolsuite/releases/latest). What changed in each version is in [PATCH_NOTES.md](PATCH_NOTES.md), with a quick summary in [QUICK_NOTES.md](QUICK_NOTES.md). Frosty Editor changes are in [EDITOR_PATCH_NOTES.md](EDITOR_PATCH_NOTES.md), with a quick summary in [EDITOR_QUICK_NOTES.md](EDITOR_QUICK_NOTES.md).
+Download the latest release from [releases](https://github.com/dduttonnc/FrostyToolsuite/releases/latest). 
+[PATCH_NOTES.md](PATCH_NOTES.md), with a quick summary in [QUICK_NOTES.md](QUICK_NOTES.md). Frosty Editor changes are in [EDITOR_PATCH_NOTES.md](EDITOR_PATCH_NOTES.md), with a quick summary in [EDITOR_QUICK_NOTES.md](EDITOR_QUICK_NOTES.md).
+The changelogs are auto generated and tend to be extremely verbose and technical at this time. I will eventually clean them up. 
 
 ## Support
 
@@ -34,13 +39,16 @@ For the original Frosty Toolsuite (1.0.6.3), the Frosty team's Discord server is
 ## Build
 
 1. Clone the repository: ``git clone https://github.com/dduttonnc/FrostyToolsuite.git --recurse-submodules``
-2. Open the solution (found under FrostyEditor) with **Visual Studio 2022** or newer, and set the configuration to ``Developer - Debug`` or ``Release - Final``.
+2. Open the solution (found under FrostyEditor) with **Visual Studio 2026** or newer, and set the configuration to ``Developer - Debug`` or ``Release - Final``.
 3. In the Visual Studio Installer, add the **Desktop development with C++** workload with **MSVC v143 - VS 2022 C++ x64/x86 build tools (v14.44-17.14)** and **C++/CLI support for v143**. FrostyShaders also needs ``fxc.exe`` from the Windows SDK.
 4. Use **Build Solution** (or **Rebuild Solution**) to build everything, including the plugins. Don't build single projects on their own.
 
 ## Credits
 
-This is a fork of a fork. Thanks to everyone whose work it is built on:
+This is a merge of multiple forks with multiple bug fixes, performance enhancements, and new features. Thanks to everyone whose work it is built on:
+* **This version**
+	* **Mod Manager**: Dave (dduttonnc aka TallBear), Chris (Hawthornecub), Brian (CedarCub)
+	* **Editor**: Dave (dduttonnc aka TallBear), Chris (Hawthornecub), Brian (CedarCub), Derek (Mars71), Don (ZeichMan65), Candice (GeekGirl86)
 
 * **Original Frosty Toolsuite**: GalaxyMan2015 and the Frosty team, https://github.com/CadeEvs/FrostyToolsuite
 * **Frosty for Dragon Age: The Veilguard**: J-Lyt, https://github.com/J-Lyt/FrostyToolsuite
@@ -49,8 +57,6 @@ This is a fork of a fork. Thanks to everyone whose work it is built on:
 * **Bioware Localization plugin**: KrrKs
 * **UI design**: Chris (Hawthornecub)
 * **Contributors along the way**: Mophead, Wannkunstbeikor, Brawltendo, Dyvinia, Zhpete, NoOneOfSignificance, AllyJaxx, MrJTGaming, Wavebend, CosmicDreamsofCode
-* **This version Mod Manager** (DAI, Veilguard, Mass Effect: Andromeda, Dead Space, Star Wars Battlefront (2015), SWBF2, Mirror's Edge Catalyst and NFS Unbound in one build, DAI and MEA mod fixes, multithreading): Dave (dduttonnc aka TallBear), Chris (Hawthornecub), Brian (CedarCub)
-* **This version Editor** Dave (dduttonnc aka TallBear), Chris (Hawthornecub), Brian (CedarCub), Derek (Mars71), Don (ZeichMan65), Candice (GeekGirl86)
 * **Frosty Toolsuite v2**, the next generation, is at https://github.com/FrostyToolsuite/FrostyToolsuite
 * **Icons** on the Build ModData and Advanced tools, and the Mod Manager's Lucide icon set: Lucide, https://lucide.dev
 * **The other icon sets** in the Mod Manager's Icons option: Tabler Icons (https://tabler.io/icons), Phosphor Icons (https://phosphoricons.com), Material Design Icons by Google (https://fonts.google.com/icons) and Ionicons (https://ionic.io/ionicons)
