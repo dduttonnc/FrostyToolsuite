@@ -1,6 +1,7 @@
 ﻿using Frosty.Controls;
 using Frosty.Core.Controls;
 using Frosty.Core.Controls.Editors;
+using Frosty.Core.IO;
 using Frosty.Core.Misc;
 using FrostySdk.Attributes;
 using FrostySdk.Ebx;
@@ -378,7 +379,7 @@ namespace Frosty.Core.Windows
         // [DAI fix] the Editor's own groups first, then the groups shared with the Mod Manager in the same order as its page
         private static readonly string[][] categoryLayout =
         {
-            new[] { "Editor", nameof(Language), nameof(AssetDisplayModuleInId), nameof(RememberChoice), nameof(DefaultInstallation), nameof(ShareSettings) },
+            new[] { "Editor", nameof(Language), nameof(AssetDisplayModuleInId), nameof(RememberChoice), nameof(DefaultInstallation), nameof(ShareSettings), nameof(AlwaysSaveNewestFormat), nameof(RotationsAsYawPitchRoll) },
             new[] { "Autosave", nameof(AutosaveEnabled), nameof(AutosavePeriod), nameof(AutosaveMaxSaves), nameof(CustomAutosaveDirectory) },
             new[] { "Mod Settings", nameof(ModSettingsAuthor) },
             new[] { "Text Editor", nameof(TextEditorTabSize), nameof(TextEditorIndentOnEnter) },
@@ -400,6 +401,20 @@ namespace Frosty.Core.Windows
         [Description("The Launch, Mods & ModData, Logging, Interface, Performance and Updates settings, the game's own page and the launch plugins use the same values as the Mod Manager, so a change in one changes both. Turn off to give the Editor its own settings again.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool ShareSettings { get; set; } = true;
+
+        // off: projects and mods are saved the way the game's usual Frosty reads them
+        [Category("Editor")]
+        [DisplayName("Always Save In The Newest Format")]
+        [Description("Off (default): projects and mods for Dragon Age: Inquisition and Mass Effect: Andromeda are saved in the format Frosty 1.0.6 reads, so they open in the Frosty Editor and Mod Manager most people use for those games. Turn on to save every game in this Editor's newest format, as it did before. Other Frosty versions can't open those files.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool AlwaysSaveNewestFormat { get; set; } = false;
+
+        // off: the rotation of a transform is shown as X, Y, Z angles, as Frosty 1.0.6.3 does
+        [Category("Editor")]
+        [DisplayName("Show Rotations As Yaw, Pitch, Roll")]
+        [Description("Off (default): the rotation of a transform is shown as X, Y and Z angles, as in Frosty 1.0.6.3. Turn on to show it as Y, P, R the way this Editor did before. Applies to assets opened after the change.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool RotationsAsYawPitchRoll { get; set; } = false;
 
         [Category("Editor")]
         [Description("Selects which localized language files to read from the game files.")]
@@ -536,15 +551,11 @@ namespace Frosty.Core.Windows
             AssetDisplayModuleInId = Config.Get<bool>("DisplayModuleInId", false);
             RememberChoice = Config.Get<bool>("UseDefaultProfile2", false);
             ShareSettings = Config.Get<bool>(SharedConfig.ShareKey, true);
+            AlwaysSaveNewestFormat = Config.Get<bool>(SaveFormat.AlwaysNewestKey, false);
+            RotationsAsYawPitchRoll = Config.Get<bool>(RotationStyle.YawPitchRollKey, false);
 
             //Checks the registry for the current association instead of loading from config
-            string KeyName = "frostyproject";
-            string OpenWith = Assembly.GetEntryAssembly().Location;
-
-            if (Registry.CurrentUser.OpenSubKey("Software\\Classes\\" + KeyName) != null) {
-                string openCommand = (string)Registry.CurrentUser.OpenSubKey("Software\\Classes\\" + KeyName).OpenSubKey("shell").OpenSubKey("open").OpenSubKey("command").GetValue("");
-                if (openCommand.Contains(OpenWith)) DefaultInstallation = true;
-            }
+            DefaultInstallation = CheckFileAssociation();
         }
 
         public override void Save()
@@ -570,6 +581,8 @@ namespace Frosty.Core.Windows
             Config.Add("DisplayModuleInId", AssetDisplayModuleInId);
             Config.Add("UseDefaultProfile2", RememberChoice);
             Config.Add(SharedConfig.ShareKey, ShareSettings);
+            Config.Add(SaveFormat.AlwaysNewestKey, AlwaysSaveNewestFormat);
+            Config.Add(RotationStyle.YawPitchRollKey, RotationsAsYawPitchRoll);
 
             if (RememberChoice)
                 Config.Add("DefaultProfile2", ProfilesLibrary.ProfileName);
@@ -582,37 +595,60 @@ namespace Frosty.Core.Windows
 
             LocalizedStringDatabase.Current.Initialize();
 
-            //Create file association if enabled
-            if (DefaultInstallation) {
-                string Extension = ".fbproject";
-                string KeyName = "frostyproject";
-                string OpenWith = Assembly.GetEntryAssembly().Location;
-                string FileDescription = "Frosty Project";
+            // [Editor fix] the association is only written when it is not there yet, as in Frosty 1.0.6.3
+            if (DefaultInstallation && !CheckFileAssociation())
+                CreateFileAssociation();
+        }
 
-                RegistryKey BaseKey;
-                RegistryKey OpenMethod;
-                RegistryKey Shell;
-                RegistryKey CurrentUser;
+        private static void CreateFileAssociation()
+        {
+            string Extension = ".fbproject";
+            string KeyName = "frostyproject";
+            string OpenWith = Assembly.GetEntryAssembly().Location;
+            string FileDescription = "Frosty Project";
+            string FileIcon = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Resources", "Icons", "fbproject.ico");
 
-                BaseKey = Registry.CurrentUser.CreateSubKey("Software\\Classes\\" + Extension);
-                BaseKey.SetValue("", KeyName);
+            try
+            {
+                using (RegistryKey BaseKey = Registry.CurrentUser.CreateSubKey("Software\\Classes\\" + Extension))
+                    BaseKey.SetValue("", KeyName);
 
-                OpenMethod = Registry.CurrentUser.CreateSubKey("Software\\Classes\\" + KeyName);
-                OpenMethod.SetValue("", FileDescription);
-                OpenMethod.CreateSubKey("DefaultIcon").SetValue("", "\"" + OpenWith + "\",0");
-                Shell = OpenMethod.CreateSubKey("shell");
-                Shell.CreateSubKey("edit").CreateSubKey("command").SetValue("", "\"" + OpenWith + "\"" + " \"%1\"");
-                Shell.CreateSubKey("open").CreateSubKey("command").SetValue("", "\"" + OpenWith + "\"" + " \"%1\"");
-                BaseKey.Close();
-                OpenMethod.Close();
-                Shell.Close();
+                using (RegistryKey OpenMethod = Registry.CurrentUser.CreateSubKey("Software\\Classes\\" + KeyName))
+                {
+                    OpenMethod.SetValue("", FileDescription);
+                    OpenMethod.CreateSubKey("DefaultIcon").SetValue("", File.Exists(FileIcon) ? "\"" + FileIcon + "\"" : "\"" + OpenWith + "\",0");
+                    using (RegistryKey Shell = OpenMethod.CreateSubKey("shell"))
+                    {
+                        Shell.CreateSubKey("edit").CreateSubKey("command").SetValue("", "\"" + OpenWith + "\"" + " \"%1\"");
+                        Shell.CreateSubKey("open").CreateSubKey("command").SetValue("", "\"" + OpenWith + "\"" + " \"%1\"");
+                    }
+                }
 
-                CurrentUser = Registry.CurrentUser.OpenSubKey("Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\" + Extension, true);
-                CurrentUser.DeleteSubKey("UserChoice", false);
-                CurrentUser.Close();
+                using (RegistryKey CurrentUser = Registry.CurrentUser.OpenSubKey("Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\" + Extension, true))
+                    CurrentUser?.DeleteSubKey("UserChoice", false);
 
                 // Tell explorer the file association has been changed
                 SHChangeNotify(0x08000000, 0x0000, IntPtr.Zero, IntPtr.Zero);
+            }
+            catch (Exception ex)
+            {
+                App.Logger.LogError("Could not make this Editor the one that opens .fbproject files: {0}", ex.Message);
+            }
+        }
+
+        private static bool CheckFileAssociation()
+        {
+            try
+            {
+                using (RegistryKey command = Registry.CurrentUser.OpenSubKey("Software\\Classes\\frostyproject\\shell\\open\\command"))
+                {
+                    string openCommand = command?.GetValue("") as string;
+                    return openCommand != null && openCommand.Contains(Assembly.GetEntryAssembly().Location);
+                }
+            }
+            catch
+            {
+                return false;
             }
         }
 

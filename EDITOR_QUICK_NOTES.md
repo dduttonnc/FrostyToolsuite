@@ -16,6 +16,20 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 - Mesh import with the wrong skeleton gives a clear error instead of 'Index was out of range'
 - Projects from the Dead Space and NFS Unbound Editor and other 1.0.7 based Editors open (limited testing)
 - A project that can't be opened says why, and leaves what you had open alone
+- DAI and MEA: projects and mods are saved so Frosty 1.0.6 can open them. Turn on 'Always Save In The Newest Format' (Options > Editor) for the old way
+- SWBF2: the Editor no longer crashes the second time the game is loaded
+- SWBF2: saving a project no longer crashes
+- Number boxes take sums such as 2*3+1
+- Rotations show as X, Y, Z and no longer change when you edit a transform. Turn on 'Show Rotations As Yaw, Pitch, Roll' (Options > Editor) for the old way
+- A mod export can be cancelled and no longer leaves a half written mod
+- Bundles added by one project no longer stay for the next one
+- SubWorldData and Pathfinding assets can be duplicated
+- Sounds made of several segments play right
+- The localized string list exports as UTF-8. Pick the UTF-16 file type in the save window for the old way
+- Importing a localized string list only changes the strings you edited
+- Opening a .fbproject from Explorer loads its own game, and project files get their own icon
+- Hold Shift while the Editor starts to pick another game when Remember Profile is on
+- The first start after a game update no longer hangs on 'Processing patch results'
 
 ## 1.7.8
 

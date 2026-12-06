@@ -341,7 +341,8 @@ namespace FrostySdk.Managers
                     {
                         WriteToLog("Processing patch results");
 
-                        List<Guid> foundObjs = new List<Guid>();
+                        // [DAI fix] was a list, so checking every ebx against it took many minutes on Veilguard
+                        HashSet<Guid> foundObjs = new HashSet<Guid>();
                         List<EbxAssetEntry> modifiedObjs = new List<EbxAssetEntry>();
                         List<EbxAssetEntry> addedObjs = new List<EbxAssetEntry>();
                         List<EbxAssetEntry> removedObjs = new List<EbxAssetEntry>();
@@ -628,6 +629,17 @@ namespace FrostySdk.Managers
                 {
                     RevertAsset(entry, suppressOnModify: false);
                 }
+            }
+
+            // [Editor fix] bundles a project added go away with it, as in Frosty 1.0.6.3. They stayed for the next project before
+            m_bundles.RemoveAll(b => b.Added);
+        }
+
+        public void RevertBundle(BundleEntry entry)
+        {
+            if (entry.Added)
+            {
+                m_bundles.Remove(entry);
             }
         }
 

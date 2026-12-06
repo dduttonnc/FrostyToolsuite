@@ -21,6 +21,9 @@ namespace FrostyEditor.Windows
         private ObservableCollection<FrostyConfiguration> configurations = new ObservableCollection<FrostyConfiguration>();
         private FrostyConfiguration defaultConfiguration;
 
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern short GetAsyncKeyState(int key);
+
         public PrelaunchWindow2()
         {
             InitializeComponent();
@@ -74,7 +77,27 @@ namespace FrostyEditor.Windows
                 }
             }
 
-            if (Config.Get<bool>("UseDefaultProfile2", false))
+            // [Editor fix] a project opened from Explorer loads its own game, as in Frosty 1.0.6.3
+            if (App.OpenProject)
+            {
+                string projectProfile = Frosty.Core.IO.ProjectFile.PeekProfile(App.LaunchArgs);
+                if (projectProfile != null)
+                {
+                    FrostyConfiguration projectConfiguration = configurations.FirstOrDefault(x => x.ProfileName.Equals(projectProfile, StringComparison.OrdinalIgnoreCase));
+                    if (projectConfiguration != null)
+                    {
+                        await Task.Delay(1);
+                        LaunchConfiguration(projectConfiguration.ProfileName);
+                        return;
+                    }
+
+                    FrostyMessageBox.Show(string.Format("{0} is a {1} project.\n\nPick that game, or add it to the list, to open the project.", Path.GetFileName(App.LaunchArgs), ProfilesLibrary.FindDisplayName(projectProfile)), "Frosty Editor");
+                    return;
+                }
+            }
+
+            // [Editor fix] Shift held at start shows the game list even when a game is remembered
+            if (Config.Get<bool>("UseDefaultProfile2", false) && (GetAsyncKeyState(0x10) & 0x8000) == 0)
             {
                 string defaultConfigurationName = Config.Get<string>("DefaultProfile2", null);
 
