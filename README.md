@@ -49,7 +49,8 @@ This is a fork of a fork. Thanks to everyone whose work it is built on:
 * **Bioware Localization plugin**: KrrKs
 * **UI design**: Chris (Hawthornecub)
 * **Contributors along the way**: Mophead, Wannkunstbeikor, Brawltendo, Dyvinia, Zhpete, NoOneOfSignificance, AllyJaxx, MrJTGaming, Wavebend, CosmicDreamsofCode
-* **This version** (DAI, Veilguard, Mass Effect: Andromeda, Dead Space, Star Wars Battlefront (2015), SWBF2, Mirror's Edge Catalyst and NFS Unbound in one build, DAI and MEA mod fixes, multithreading): dduttonnc
+* **This version Mod Manager** (DAI, Veilguard, Mass Effect: Andromeda, Dead Space, Star Wars Battlefront (2015), SWBF2, Mirror's Edge Catalyst and NFS Unbound in one build, DAI and MEA mod fixes, multithreading): Dave (dduttonnc aka TallBear), Chris (Hawthornecub), Brian (CedarCub)
+* **This version Editor** Dave (dduttonnc aka TallBear), Chris (Hawthornecub), Brian (CedarCub), Derek (Mars71), Don (ZeichMan65), Candice (GeekGirl86)
 * **Frosty Toolsuite v2**, the next generation, is at https://github.com/FrostyToolsuite/FrostyToolsuite
 * **Icons** on the Build ModData and Advanced tools, and the Mod Manager's Lucide icon set: Lucide, https://lucide.dev
 * **The other icon sets** in the Mod Manager's Icons option: Tabler Icons (https://tabler.io/icons), Phosphor Icons (https://phosphoricons.com), Material Design Icons by Google (https://fonts.google.com/icons) and Ionicons (https://ionic.io/ionicons)
