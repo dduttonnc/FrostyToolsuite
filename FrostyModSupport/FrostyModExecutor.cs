@@ -1123,8 +1123,18 @@ namespace Frosty.ModSupport
             int ver = int.Parse(magic.Replace("FBMODV", ""));
             bool isConvertedDaimod = IsDai && mod.GetValue<string>("description", "").StartsWith("(Converted from .daimod)");
 
-            // obtain bundles to modify
             DbObject resourceList = mod.GetValue<DbObject>("resources");
+            List<DbObject> resources = new List<DbObject>();
+            foreach (DbObject resource in resourceList)
+                resources.Add(resource);
+            LegacyResourceData[] resourceData = ReadLegacyResourceData(modPath, resources);
+
+            HashSet<int> sharedChunks = new HashSet<int>();
+            HashSet<int> keptGameChunks = new HashSet<int>();
+            if (isConvertedDaimod)
+                DaiReuseGameChunkIds(resources, resourceData, sharedChunks, keptGameChunks);
+
+            // obtain bundles to modify
             HashSet<int> modifiedIds = new HashSet<int>();
             HashSet<Tuple<int, int>> listedActions = new HashSet<Tuple<int, int>>();
             foreach (DbObject action in mod.GetValue<DbObject>("actions"))
@@ -1132,6 +1142,11 @@ namespace Frosty.ModSupport
                 int bundle = Fnv1.HashString(action.GetValue<string>("bundle").ToLower());
                 string actionType = action.GetValue<string>("type");
                 int resourceId = action.GetValue<int>("resourceId");
+
+                if (actionType == "remove" && keptGameChunks.Contains(resourceId))
+                    continue;
+                if (actionType == "add" && sharedChunks.Contains(resourceId) && bundle != s_chunksBundleHash)
+                    actionType = "modify";
 
                 if (bundle == s_chunksBundleHash && !IsDai)
                 {
@@ -1220,11 +1235,6 @@ namespace Frosty.ModSupport
             Dictionary<Guid, LegacyTextureLayout> textureLayouts = ProfilesLibrary.IsLoaded(ProfileVersion.MassEffectAndromeda)
                 ? ReadLegacyTextureLayouts(modPath, resourceList)
                 : new Dictionary<Guid, LegacyTextureLayout>();
-
-            List<DbObject> resources = new List<DbObject>();
-            foreach (DbObject resource in resourceList)
-                resources.Add(resource);
-            LegacyResourceData[] resourceData = ReadLegacyResourceData(modPath, resources);
 
             // obtain resources to modify
             for (int resourceIndex = 0; resourceIndex < resources.Count; resourceIndex++)
@@ -4816,6 +4826,66 @@ namespace Frosty.ModSupport
         {
             using (CasReader reader = new CasReader(new MemoryStream(data)))
                 return reader.Read();
+        }
+
+        // [DAI fix] a .daimod moves each texture to a new chunk id, which shows garbage on Low and Very Low; keep the game's id instead
+        private void DaiReuseGameChunkIds(List<DbObject> resources, LegacyResourceData[] data, HashSet<int> sharedChunks, HashSet<int> keptGameChunks)
+        {
+            Dictionary<Guid, int> added = new Dictionary<Guid, int>();
+            Dictionary<Guid, int> removed = new Dictionary<Guid, int>();
+            for (int i = 0; i < resources.Count; i++)
+            {
+                if (resources[i].GetValue<string>("type") != "chunk" || !Guid.TryParse(resources[i].GetValue<string>("name"), out Guid id))
+                    continue;
+                if (resources[i].GetValue<bool>("isRemoval", false))
+                    removed[id] = i;
+                else
+                    added[id] = i;
+            }
+
+            HashSet<Guid> used = new HashSet<Guid>();
+            for (int i = 0; i < resources.Count; i++)
+            {
+                DbObject resource = resources[i];
+                if (resource.GetValue<string>("type") != "res" || (uint)resource.GetValue<int>("resType") != (uint)ResourceType.DxTexture || data[i]?.Buffer == null)
+                    continue;
+
+                try
+                {
+                    byte[] header;
+                    using (CasReader reader = new CasReader(new MemoryStream(data[i].Buffer)))
+                        header = reader.Read();
+                    if (header == null || header.Length < 44)
+                        continue;
+
+                    ResAssetEntry original = m_am.GetResEntry(resource.GetValue<string>("name"));
+                    if (original == null)
+                        continue;
+
+                    Guid gameId;
+                    using (NativeReader reader = new NativeReader(m_am.GetRes(original)))
+                        gameId = ReadDaiTextureChunkId(reader.ReadToEnd());
+
+                    Guid modId = ReadDaiTextureChunkId(header);
+                    if (modId == gameId || gameId == Guid.Empty || m_am.GetChunkEntry(gameId) == null || added.ContainsKey(gameId)
+                        || !added.TryGetValue(modId, out int chunkIndex) || !removed.TryGetValue(gameId, out int removalIndex) || !used.Add(gameId))
+                        continue;
+
+                    Array.Copy(gameId.ToByteArray(), 0, header, 28, 16);
+                    byte[] buffer = Utils.CompressFile(header);
+                    data[i].Buffer = buffer;
+                    data[i].Sha1 = Utils.GenerateSha1(buffer);
+                    resource.SetValue("compressedSize", (long)buffer.Length);
+                    resource.SetValue("sha1", data[i].Sha1);
+
+                    resources[chunkIndex].SetValue("name", gameId.ToString());
+                    sharedChunks.Add(chunkIndex);
+                    keptGameChunks.Add(removalIndex);
+                }
+                catch (Exception)
+                {
+                }
+            }
         }
 
         // DAI texture header: chunk id at 28, name hash (the chunk meta's h32) at 108
