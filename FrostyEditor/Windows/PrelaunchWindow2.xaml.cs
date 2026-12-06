@@ -21,6 +21,9 @@ namespace FrostyEditor.Windows
         private ObservableCollection<FrostyConfiguration> configurations = new ObservableCollection<FrostyConfiguration>();
         private FrostyConfiguration defaultConfiguration;
 
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern short GetAsyncKeyState(int key);
+
         public PrelaunchWindow2()
         {
             InitializeComponent();
@@ -93,7 +96,8 @@ namespace FrostyEditor.Windows
                 }
             }
 
-            if (Config.Get<bool>("UseDefaultProfile2", false))
+            // [Editor fix] Shift held at start shows the game list even when a game is remembered
+            if (Config.Get<bool>("UseDefaultProfile2", false) && (GetAsyncKeyState(0x10) & 0x8000) == 0)
             {
                 string defaultConfigurationName = Config.Get<string>("DefaultProfile2", null);
 

@@ -60,7 +60,7 @@
         <Border Grid.Row="3" Background="{DynamicResource ControlBackground}"/>
         <Grid Grid.Row="4" Background="{DynamicResource ListBackground}" >
             <StackPanel HorizontalAlignment="Left" Orientation="Horizontal">
-                <CheckBox x:Name="RememberProfileCheckBox" VerticalAlignment="Center" IsChecked="False" Content="Remember Profile" ToolTip="Automatically load profile when starting the Editor." Padding="4, 0, 0, 1" Margin="6,0,0,0" Foreground="{DynamicResource FontColor}"/>
+                <CheckBox x:Name="RememberProfileCheckBox" VerticalAlignment="Center" IsChecked="False" Content="Remember Profile" ToolTip="Automatically load profile when starting the Editor. Hold Shift while the Editor starts to pick another game." Padding="4, 0, 0, 1" Margin="6,0,0,0" Foreground="{DynamicResource FontColor}"/>
             </StackPanel>
         </Grid>
         <Border Grid.Row="5" Background="{DynamicResource ControlBackground}"/>

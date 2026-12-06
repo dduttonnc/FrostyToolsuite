@@ -341,7 +341,8 @@ namespace FrostySdk.Managers
                     {
                         WriteToLog("Processing patch results");
 
-                        List<Guid> foundObjs = new List<Guid>();
+                        // [DAI fix] was a list, so checking every ebx against it took many minutes on Veilguard
+                        HashSet<Guid> foundObjs = new HashSet<Guid>();
                         List<EbxAssetEntry> modifiedObjs = new List<EbxAssetEntry>();
                         List<EbxAssetEntry> addedObjs = new List<EbxAssetEntry>();
                         List<EbxAssetEntry> removedObjs = new List<EbxAssetEntry>();

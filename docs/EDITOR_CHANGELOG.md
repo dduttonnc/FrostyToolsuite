@@ -36,6 +36,8 @@ Code changes are marked with a `[DAI fix]` comment (`[MEA fix]`, `[DS fix]`, `[S
 - `FrostySoundWaveEditor` reads a segment up to the next segment's `SamplesOffset` instead of to the end of the chunk (`Plugins/SoundEditorPlugin/FrostySoundWaveEditor.cs`)
 - Localized string viewer: export and usage list go through `StreamWriter` (UTF-8). The save window's second file type writes UTF-16 with no marker as before. `OpenCsv` tells the two apart by the zero bytes of the first two characters. Import skips short lines and turns doubled quotes back into one (`Plugins/LocalizedStringPlugin/FrostyLocalizedStringViewer.cs`)
 - Project from the command line: `ProjectFile.PeekProfile` reads the profile name from the file head and the launch window starts that game, before the remembered profile. `CreateFileAssociation` and `CheckFileAssociation` replace the inline registry code; the icon is `Resources\Icons\fbproject.ico`, the exe icon when the file is missing (`FrostyPlugin/IO/ProjectFile.cs`, `FrostyEditor/Windows/PrelaunchWindow2.xaml.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyEditor/FrostyEditor.csproj`, `FrostyEditor/Resources/Icons/fbproject.ico` (new))
+- Launch window: Shift held at start (`GetAsyncKeyState`) skips the remembered profile. `UseDefaultProfile2` is in editor_config.json, which every Frosty Editor reads and writes (`FrostyEditor/Windows/PrelaunchWindow2.xaml.cs`, `FrostyEditor/Windows/PrelaunchWindow2.xaml`)
+- `AssetManager.Initialize`: the found list of the patch results step is a `HashSet<Guid>`. As a `List<Guid>` every ebx was looked up in it one by one, which took over 20 minutes on Veilguard (`FrostySdk/Managers/AssetManager.cs`)
 
 ## 1.7.8
 

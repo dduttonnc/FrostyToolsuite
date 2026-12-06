@@ -41,6 +41,8 @@ Improvements:
 - Editor: importing a localized string list no longer doubles the quote marks in the text
 - Editor: opening a .fbproject from Explorer loads the project's own game without asking. If that game is not in the list, a box names the game it needs
 - Editor: with 'Set as Default Installation' on, .fbproject files get their own icon, and the registry is only written when something changed
+- Editor: holding Shift while the Editor starts shows the game list, even with Remember Profile on. Other Frosty Editors share this setting, so one of them could make this Editor start a game it couldn't load
+- Editor: the first start after a game update no longer sits for many minutes on 'Processing patch results'. Veilguard could take over 20 minutes
 
 v1.7.8 - 2026.12.02.1
 --------
