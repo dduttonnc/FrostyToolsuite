@@ -699,7 +699,7 @@ namespace Frosty.Core.Windows
         private static readonly string[][] categoryLayout =
         {
             new[] { "Launch", nameof(UseSteamProtocol), nameof(EarlyModLoader), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(PostLaunchBehavior), nameof(CommandLineArgs) },
-            new[] { "Mods & ModData", nameof(UseCustomModsDirectory), nameof(CustomModsDirectory), nameof(InputModFolders), nameof(KeepDrawerOpen), nameof(MaxCasFileSize), nameof(UseAltSymLink), nameof(ConfirmStopApply) },
+            new[] { "Mods & ModData", nameof(UseCustomModsDirectory), nameof(CustomModsDirectory), nameof(InputModFolders), nameof(KeepDrawerOpen), nameof(MaxCasFileSize), nameof(UseAltSymLink), nameof(ConfirmStopApply), nameof(WarnModConflicts) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
             new[] { "Theme", nameof(Layout), nameof(Theme), nameof(IconSet), nameof(FontSize), nameof(ColumnDividers), nameof(CenterPaneArt) },
             new[] { "Dragon Age Day", nameof(DragonAgeDayTheme), nameof(DragonAgeDaySplash) },
@@ -723,6 +723,13 @@ namespace Frosty.Core.Windows
         [Description("Clicking the X (or pressing Esc) while mods are being applied asks before it stops, once ModData is being rewritten. Turn off to stop straight away.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool ConfirmStopApply { get; set; } = true;
+
+        // [DAI fix] off gives the old behaviour: conflicts are only written to the log
+        [Category("Mods & ModData")]
+        [DisplayName("Warn About Mod Conflicts")]
+        [Description("Shows a box when you launch, build ModData or apply a mod and two applied mods change the same meshes or textures, with the winner replacing only part of the other. Turn mods off or ignore the conflict there. Conflicts are always written to the log.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool WarnModConflicts { get; set; } = true;
 
         // [DAI fix] off gives the old behaviour: any number of Mod Managers can run
         [Category("Interface")]
@@ -981,6 +988,7 @@ namespace Frosty.Core.Windows
             CenterPaneArt = Config.Get<bool>("CenterPaneArt", false);
             SingleInstance = Config.Get<bool>("SingleInstance", true);
             ConfirmStopApply = Config.Get<bool>("ConfirmStopApply", true);
+            WarnModConflicts = Config.Get<bool>("WarnModConflicts", true);
             DragonAgeDaySplash = Config.Get<bool>("DragonAgeDaySplash", true);
             LogWrap = Config.Get<bool>("LogWrap", true);
             FloatingPanes = Config.Get<bool>("FloatingPanes", false);
@@ -1026,6 +1034,7 @@ namespace Frosty.Core.Windows
             Config.Add("CenterPaneArt", CenterPaneArt);
             Config.Add("SingleInstance", SingleInstance);
             Config.Add("ConfirmStopApply", ConfirmStopApply);
+            Config.Add("WarnModConflicts", WarnModConflicts);
             Config.Add("DragonAgeDaySplash", DragonAgeDaySplash);
             Config.Add("LogWrap", LogWrap);
             Config.Add("FloatingPanes", FloatingPanes);

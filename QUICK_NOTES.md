@@ -10,7 +10,7 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 ## Not released yet
 
-Nothing to delete after updating.
+DAI: ModData is rebuilt once on the next launch, nothing to delete.
 
 ### Bug fixes
 - A mod for another game now says which game it's for when you add it
@@ -26,6 +26,7 @@ Nothing to delete after updating.
 - UI Version 2: subcategories in the category list fold, with Expand All and Collapse All buttons
 
 ### QoL
+- New warning when two applied mods change the same outfit or character and would show as a mix of both. Turn one off or choose Ignore (Options > Mods & ModData, 'Warn About Mod Conflicts')
 - Load Profile: 2 new layouts, Split View and Shelves, in the new Layout drop-down
 - Load Profile (Split View and Shelves): make your own game categories and drag games into them. They fold, with Expand All and Collapse All buttons
 - Not Supported games always sit in their own locked category
@@ -42,6 +43,7 @@ Nothing to delete after updating.
 - Categories with a newly installed mod show in bold with a *, and the mod has a 'New' badge, until you click it (Options > Main Window, 'Highlight New Mods')
 
 ### DAI
+- Converted .daimod mods now work in DLC areas: complexions no longer freeze the Black Emporium, and retextures show in Trespasser
 - A leftover 'Official Patch' by Bioware mod can't be applied. If it was applied, it's taken off with a message saying why
 - Backup leaves it out and Restore no longer brings it back
 

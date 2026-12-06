@@ -1124,6 +1124,8 @@ namespace Frosty.ModSupport
 
             // obtain bundles to modify
             DbObject resourceList = mod.GetValue<DbObject>("resources");
+            HashSet<int> modifiedIds = new HashSet<int>();
+            HashSet<Tuple<int, int>> listedActions = new HashSet<Tuple<int, int>>();
             foreach (DbObject action in mod.GetValue<DbObject>("actions"))
             {
                 int bundle = Fnv1.HashString(action.GetValue<string>("bundle").ToLower());
@@ -1140,6 +1142,10 @@ namespace Frosty.ModSupport
 
                 ModBundleInfo modBundle = m_modifiedBundles[bundle];
                 DbObject resource = resourceList[resourceId] as DbObject;
+
+                listedActions.Add(Tuple.Create(bundle, resourceId));
+                if (actionType == "modify" && bundle != s_chunksBundleHash)
+                    modifiedIds.Add(resourceId);
 
                 string resName = resource.GetValue<string>("name");
                 string resType = resource.GetValue<string>("type");
@@ -1169,6 +1175,42 @@ namespace Frosty.ModSupport
                         case "ebx": modBundle.Remove.Ebx.Add(resName); break;
                         case "res": modBundle.Remove.Res.Add(resName); break;
                         case "chunk": modBundle.Remove.Chunks.Add(new Guid(resName)); break;
+                    }
+                }
+            }
+
+            // [DAI fix] old mods and converted .daimods list only the bundles their author knew, which leaves out DLC areas
+            if (IsDai)
+            {
+                foreach (int resourceId in modifiedIds)
+                {
+                    DbObject resource = resourceList[resourceId] as DbObject;
+                    string resName = resource.GetValue<string>("name");
+                    string resType = resource.GetValue<string>("type");
+
+                    AssetEntry original = null;
+                    switch (resType)
+                    {
+                        case "ebx": original = m_am.GetEbxEntry(resName); break;
+                        case "res": original = m_am.GetResEntry(resName); break;
+                        case "chunk": original = m_am.GetChunkEntry(new Guid(resName)); break;
+                    }
+                    if (original == null)
+                        continue;
+
+                    foreach (int bid in original.Bundles)
+                    {
+                        int bundle = HashBundle(m_am.GetBundleEntry(bid));
+                        if (listedActions.Contains(Tuple.Create(bundle, resourceId)))
+                            continue;
+
+                        ModBundleInfo modBundle = m_modifiedBundles.GetOrAdd(bundle, new ModBundleInfo() { Name = bundle });
+                        switch (resType)
+                        {
+                            case "ebx": modBundle.Modify.AddEbx(resName); break;
+                            case "res": modBundle.Modify.AddRes(resName); break;
+                            case "chunk": modBundle.Modify.AddChunk(new Guid(resName)); break;
+                        }
                     }
                 }
             }
@@ -4519,6 +4561,9 @@ namespace Frosty.ModSupport
             public HashSet<int> ChunkBundles;
         }
 
+        // [DAI fix] name hash of each game chunk a texture swap removes, to find its chunk meta in DLC bundles
+        private ConcurrentDictionary<Guid, int> m_removedChunkHashes = new ConcurrentDictionary<Guid, int>();
+
         // the game keeps at most one chunk per texture in a bundle; keep the one the winning header points at
         private void ReconcileTextureChunks()
         {
@@ -4561,7 +4606,10 @@ namespace Frosty.ModSupport
                     else if (m_modifiedChunks.ContainsKey(tex.ChunkId) || tex.ChunkBundles.Contains(bundle.Name))
                     {
                         if (tex.OriginalChunkId != Guid.Empty)
+                        {
                             bundle.Remove.Chunks.Add(tex.OriginalChunkId);
+                            m_removedChunkHashes[tex.OriginalChunkId] = (int)tex.NameHash;
+                        }
                         if (!tex.ChunkBundles.Contains(bundle.Name) && bundle.Add.Chunks.Add(tex.ChunkId))
                             added.Add(tex.ChunkId);
                     }
