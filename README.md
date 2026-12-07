@@ -17,7 +17,7 @@ This version runs Dragon Age: Inquisition, Dragon Age: The Veilguard and Mass Ef
 * Star Wars Battlefront II (EA app)
 * Mirror's Edge Catalyst (EA app, offline fix included)
 * Need for Speed Unbound (EA app, single player only)
-* Untested platforms like EA, Steam, or Epic does not mean not supported. It just means the team lacked ownership to test on that platform. However, in theory, FMM should work with that game/platform.
+* Untested platforms like EA, Steam, or Epic does not mean not supported. It just means the team lacked ownership to test on that platform or hasn't had the chance to test on that platform. However, in theory, FMM should work with that game/platform.
 
 Other games the original Frosty supports can still be picked, with an 'untested' warning first.
 This version will never support 100% online games. However, some online games with single player modes may be supported in the future. 
