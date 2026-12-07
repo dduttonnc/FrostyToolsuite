@@ -379,7 +379,7 @@ namespace Frosty.Core.Windows
         // [DAI fix] the Editor's own groups first, then the groups shared with the Mod Manager in the same order as its page
         private static readonly string[][] categoryLayout =
         {
-            new[] { "Editor", nameof(Language), nameof(AssetDisplayModuleInId), nameof(RememberChoice), nameof(DefaultInstallation), nameof(ShareSettings), nameof(AlwaysSaveNewestFormat), nameof(RotationsAsYawPitchRoll) },
+            new[] { "Editor", nameof(Language), nameof(AssetDisplayModuleInId), nameof(RememberChoice), nameof(DefaultInstallation), nameof(ShareSettings), nameof(AlwaysSaveNewestFormat), nameof(ImportFolderSubfolders), nameof(RotationsAsYawPitchRoll) },
             new[] { "Autosave", nameof(AutosaveEnabled), nameof(AutosavePeriod), nameof(AutosaveMaxSaves), nameof(CustomAutosaveDirectory) },
             new[] { "Mod Settings", nameof(ModSettingsAuthor) },
             new[] { "Text Editor", nameof(TextEditorTabSize), nameof(TextEditorIndentOnEnter) },
@@ -408,6 +408,13 @@ namespace Frosty.Core.Windows
         [Description("Off (default): projects and mods for Dragon Age: Inquisition and Mass Effect: Andromeda are saved in the format Frosty 1.0.6 reads, so they open in the Frosty Editor and Mod Manager most people use for those games. Turn on to save every game in this Editor's newest format, as it did before. Other Frosty versions can't open those files.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool AlwaysSaveNewestFormat { get; set; } = false;
+
+        // [Editor fix] off: Import Folder only takes the projects in the folder picked
+        [Category("Editor")]
+        [DisplayName("Import Folder Includes Subfolders")]
+        [Description("Off (default): Import Folder only lists the projects in the folder you pick. Turn on to also list every project in its subfolders, all the way down.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool ImportFolderSubfolders { get; set; } = false;
 
         // off: the rotation of a transform is shown as X, Y, Z angles, as Frosty 1.0.6.3 does
         [Category("Editor")]
@@ -552,6 +559,7 @@ namespace Frosty.Core.Windows
             RememberChoice = Config.Get<bool>("UseDefaultProfile2", false);
             ShareSettings = Config.Get<bool>(SharedConfig.ShareKey, true);
             AlwaysSaveNewestFormat = Config.Get<bool>(SaveFormat.AlwaysNewestKey, false);
+            ImportFolderSubfolders = Config.Get<bool>("ImportFolderSubfolders", false);
             RotationsAsYawPitchRoll = Config.Get<bool>(RotationStyle.YawPitchRollKey, false);
 
             //Checks the registry for the current association instead of loading from config
@@ -582,6 +590,7 @@ namespace Frosty.Core.Windows
             Config.Add("UseDefaultProfile2", RememberChoice);
             Config.Add(SharedConfig.ShareKey, ShareSettings);
             Config.Add(SaveFormat.AlwaysNewestKey, AlwaysSaveNewestFormat);
+            Config.Add("ImportFolderSubfolders", ImportFolderSubfolders);
             Config.Add(RotationStyle.YawPitchRollKey, RotationsAsYawPitchRoll);
 
             if (RememberChoice)

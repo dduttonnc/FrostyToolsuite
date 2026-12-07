@@ -71,6 +71,20 @@
                         </MenuItem.Icon>
                     </MenuItem>
                     <Separator/>
+                    <MenuItem x:Name="ImportProjectMenuItem" Header="Import Project..." Height="22" ToolTip="Bring the edits of another project, or of a mod (.fbmod, .daimod), into this one" Click="importProjectMenuItem_Click">
+                        <MenuItem.Icon>
+                            <Image Source="/FrostyEditor;component/Images/Import.png" RenderOptions.BitmapScalingMode="Fant"/>
+                        </MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem x:Name="ImportFolderMenuItem" Header="Import Folder..." Height="22" ToolTip="Bring the edits of every project and mod in a folder into this one (subfolders too if turned on in Options > Editor)" Click="importFolderMenuItem_Click">
+                        <MenuItem.Icon>
+                            <Rectangle Width="16" Height="16" Fill="{DynamicResource FontColor}">
+                                <Rectangle.OpacityMask>
+                                    <ImageBrush ImageSource="/FrostyEditor;component/Images/OpenFolder.png"/>
+                                </Rectangle.OpacityMask>
+                            </Rectangle>
+                        </MenuItem.Icon>
+                    </MenuItem>
                     <MenuItem x:Name="ExportModMenuItem" Header="Export to Mod" Height="22" Command="{StaticResource exportModMenuItemCommand}" CommandParameter="{Binding RelativeSource={RelativeSource Mode=FindAncestor, AncestorType={x:Type Window}}}">
                         <MenuItem.Icon>
                             <Image Source="/FrostyEditor;component/Images/Compile.png" RenderOptions.BitmapScalingMode="Fant"/>
@@ -130,6 +144,16 @@
                             </Button>
                             <Button Margin="4,0,0,0" Height="20" Width="20" ToolTip="Save Project As" Click="saveAsModMenuItem_Click">
                                 <Image Source="/FrostyEditor;component/Images/SaveAs.png" Width="16"/>
+                            </Button>
+                            <Button Margin="4,0,0,0" Height="20" Width="20" ToolTip="Import Project or Mod" Click="importProjectMenuItem_Click">
+                                <Image Source="/FrostyEditor;component/Images/Import.png" Width="16"/>
+                            </Button>
+                            <Button Margin="4,0,0,0" Height="20" Width="20" ToolTip="Import Folder (every project and mod in a folder, subfolders too if turned on in Options > Editor)" Click="importFolderMenuItem_Click">
+                                <Rectangle Width="16" Height="16" Fill="{DynamicResource FontColor}">
+                                    <Rectangle.OpacityMask>
+                                        <ImageBrush ImageSource="/FrostyEditor;component/Images/OpenFolder.png"/>
+                                    </Rectangle.OpacityMask>
+                                </Rectangle>
                             </Button>
                             <!--<Border Width="1" Background="#D0D0D0" Margin="8,3,2,3"/>-->
                         </StackPanel>

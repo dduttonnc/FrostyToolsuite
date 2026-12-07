@@ -119,7 +119,7 @@ namespace Frosty.Core
         public bool EditsReverted { get; private set; }
 
         // [DAI fix] NativeReader hands back stale bytes past the end of the file, which made a bad project load forever
-        private class ProjectReader : NativeReader
+        internal class ProjectReader : NativeReader
         {
             public ProjectReader(Stream inStream)
                 : base(inStream)
@@ -970,7 +970,7 @@ namespace Frosty.Core
             return true;
         }
 
-        private static List<AssetEntry> ResolveLinkedAssets(List<ProjectFile.LinkedAsset> linkedAssets)
+        internal static List<AssetEntry> ResolveLinkedAssets(List<ProjectFile.LinkedAsset> linkedAssets)
         {
             List<AssetEntry> linkedEntries = new List<AssetEntry>();
             foreach (ProjectFile.LinkedAsset linkedAsset in linkedAssets)
@@ -991,7 +991,7 @@ namespace Frosty.Core
             return linkedEntries;
         }
 
-        private static List<int> ResolveBundles(List<string> bundleNames)
+        internal static List<int> ResolveBundles(List<string> bundleNames)
         {
             List<int> bundles = new List<int>();
             foreach (string bundleName in bundleNames)

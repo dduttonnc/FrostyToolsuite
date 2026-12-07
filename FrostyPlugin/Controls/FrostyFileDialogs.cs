@@ -1,4 +1,5 @@
 ﻿using Microsoft.Win32;
+using Ookii.Dialogs.Wpf;
 using System.IO;
 using System.Reflection;
 
@@ -72,6 +73,37 @@ namespace Frosty.Core.Controls
             if (sfd.ShowDialog() == true)
             {
                 Config.Add(key, Path.GetDirectoryName(sfd.FileName));
+                Config.Save();
+                return true;
+            }
+
+            return false;
+        }
+    }
+
+    // [Editor fix] folder picker that starts where the last one was left
+    public class FrostyOpenFolderDialog
+    {
+        public string SelectedPath => dialog.SelectedPath;
+
+        private string key;
+        private VistaFolderBrowserDialog dialog;
+
+        public FrostyOpenFolderDialog(string title, string inKey)
+        {
+            key = inKey + "ImportFolder";
+            string start = Config.Get(key, Config.Get(inKey + "ImportPath", ""));
+
+            dialog = new VistaFolderBrowserDialog { Description = title, UseDescriptionForTitle = true };
+            if (!string.IsNullOrEmpty(start) && Directory.Exists(start))
+                dialog.SelectedPath = start.TrimEnd('\\') + "\\";
+        }
+
+        public bool ShowDialog()
+        {
+            if (dialog.ShowDialog() == true)
+            {
+                Config.Add(key, dialog.SelectedPath);
                 Config.Save();
                 return true;
             }

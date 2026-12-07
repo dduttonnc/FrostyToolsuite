@@ -1,0 +1,100 @@
+﻿<ctrl:FrostyDockableWindow x:Class="FrostyEditor.Windows.ImportProjectWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
+        mc:Ignorable="d"
+        Title="Import Project" Height="640" Width="900" MinHeight="360" MinWidth="620"
+        ResizeMode="CanResizeWithGrip" WindowStartupLocation="CenterOwner">
+    <Grid Background="{DynamicResource ListBackground}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="38"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Margin="8,8,8,6">
+            <TextBlock x:Name="headerText" TextWrapping="Wrap" FontWeight="Bold" Foreground="{DynamicResource FontColor}"/>
+            <TextBlock x:Name="infoText" Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryFontBrush}"/>
+            <TextBlock x:Name="folderText" Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryFontBrush}" Visibility="Collapsed"/>
+            <TextBlock x:Name="earlyText" Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource WarningBrush}" Visibility="Collapsed"/>
+        </StackPanel>
+
+        <Grid Grid.Row="1" Margin="8,0,8,4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <ctrl:FrostyWatermarkTextBox x:Name="filterTextBox" WatermarkText="Filter by name or folder" Height="22" VerticalContentAlignment="Center" Padding="4,0,0,0" TextChanged="filterTextBox_TextChanged"/>
+            <Button x:Name="tickAllButton" Grid.Column="1" Content="Tick All" Width="70" Height="22" Margin="6,0,0,0" ToolTip="Tick every row in the list below" Click="tickAllButton_Click"/>
+            <Button x:Name="untickAllButton" Grid.Column="2" Content="Untick All" Width="70" Height="22" Margin="4,0,0,0" ToolTip="Untick every row in the list below" Click="untickAllButton_Click"/>
+            <Button x:Name="expandAllButton" Grid.Column="3" Content="Expand All" Width="76" Height="22" Margin="10,0,0,0" ToolTip="Open every folder" Click="expandAllButton_Click"/>
+            <Button x:Name="collapseAllButton" Grid.Column="4" Content="Collapse All" Width="76" Height="22" Margin="4,0,0,0" ToolTip="Close every folder" Click="collapseAllButton_Click"/>
+        </Grid>
+
+        <ListView x:Name="itemList" Grid.Row="2" Margin="8,0,8,0" SelectionMode="Extended" KeyDown="itemList_KeyDown" MouseDoubleClick="itemList_MouseDoubleClick" GridViewColumnHeader.Click="itemList_HeaderClick">
+            <ListView.View>
+                <GridView>
+                    <GridViewColumn x:Name="assetColumn" Header="Asset" Width="420">
+                        <GridViewColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal" Margin="{Binding Path=Indent}" ToolTip="{Binding Path=FullName}">
+                                    <TextBlock x:Name="expander" Text="{Binding Path=ExpanderText}" Width="14" Cursor="Hand" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}" Visibility="Hidden"
+                                               MouseLeftButtonUp="expander_MouseLeftButtonUp" ToolTip="Open or close this folder"/>
+                                    <CheckBox IsChecked="{Binding Path=IsChecked, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding Path=CanImport}" VerticalAlignment="Center" Margin="2,0,6,0" ToolTip="{Binding Path=StatusTip}"/>
+                                    <TextBlock x:Name="label" Text="{Binding Path=Label}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}"/>
+                                </StackPanel>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding Path=IsFolder}" Value="True">
+                                        <Setter TargetName="expander" Property="Visibility" Value="Visible"/>
+                                        <Setter TargetName="label" Property="FontWeight" Value="SemiBold"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Path=IsProject}" Value="True">
+                                        <Setter TargetName="label" Property="FontWeight" Value="Bold"/>
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </GridViewColumn.CellTemplate>
+                    </GridViewColumn>
+                    <GridViewColumn x:Name="typeColumn" Header="Type" Width="130">
+                        <GridViewColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Path=Type}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                            </DataTemplate>
+                        </GridViewColumn.CellTemplate>
+                    </GridViewColumn>
+                    <GridViewColumn x:Name="statusColumn" Header="Status" Width="230">
+                        <GridViewColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock x:Name="statusText" Text="{Binding Path=StatusText}" ToolTip="{Binding Path=StatusTip}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource FontColor}"/>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding Path=IsWarning}" Value="True">
+                                        <Setter TargetName="statusText" Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </GridViewColumn.CellTemplate>
+                    </GridViewColumn>
+                </GridView>
+            </ListView.View>
+        </ListView>
+
+        <StackPanel Grid.Row="3" Margin="8,6,8,0">
+            <CheckBox x:Name="overwriteCheckBox" Foreground="{DynamicResource FontColor}" Click="overwriteCheckBox_Click"
+                      ToolTip="Ticks or unticks every asset that is edited in both projects. Unticked rows keep your own edits"/>
+            <CheckBox x:Name="backupCheckBox" Margin="0,4,0,0" Foreground="{DynamicResource FontColor}" ToolTipService.ShowOnDisabled="True"/>
+        </StackPanel>
+
+        <Grid Grid.Row="4" Margin="8,8,8,8">
+            <Button x:Name="cancelButton" Content="Cancel" Width="75" Height="22" HorizontalAlignment="Left" Click="cancelButton_Click"/>
+            <TextBlock x:Name="countText" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,90,0" Foreground="{DynamicResource SecondaryFontBrush}"/>
+            <Button x:Name="importButton" Content="Import" Width="75" Height="22" HorizontalAlignment="Right" Click="importButton_Click"/>
+        </Grid>
+    </Grid>
+</ctrl:FrostyDockableWindow>

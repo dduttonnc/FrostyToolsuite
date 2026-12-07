@@ -275,6 +275,9 @@
     <Compile Include="Converters\StringToPathDataConverter.cs" />
     <Compile Include="Converters\TreeViewListSortConverter.cs" />
     <Compile Include="FrostyProject.cs" />
+    <Compile Include="DaiTextureChunks.cs" />
+    <Compile Include="ModImport.cs" />
+    <Compile Include="ProjectImport.cs" />
     <Compile Include="Handlers\LegacyCustomActionHandler.cs" />
     <Compile Include="Interfaces\IEditorWindow.cs" />
     <Compile Include="Legacy\LegacyFileEntry.cs" />
