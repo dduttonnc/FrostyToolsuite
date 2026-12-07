@@ -229,9 +229,16 @@ namespace FrostyEditor.Windows
         private bool bulk;
 
         // leftOut: projects that can't be imported, with the reason, shown at the bottom of the list
-        public ImportProjectWindow(IList<ProjectImport> imports, IList<KeyValuePair<string, string>> leftOut, bool canBackup, string backupText, string backupTip)
+        // folderNote: for Import Folder, says whether subfolders were taken and where that is set
+        public ImportProjectWindow(IList<ProjectImport> imports, IList<KeyValuePair<string, string>> leftOut, bool canBackup, string backupText, string backupTip, string folderNote = null)
         {
             InitializeComponent();
+
+            if (folderNote != null)
+            {
+                folderText.Text = folderNote;
+                folderText.Visibility = Visibility.Visible;
+            }
 
             ProjectImport.FindShared(imports);
             bool several = imports.Count + leftOut.Count > 1;

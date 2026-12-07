@@ -76,7 +76,7 @@
                             <Image Source="/FrostyEditor;component/Images/Import.png" RenderOptions.BitmapScalingMode="Fant"/>
                         </MenuItem.Icon>
                     </MenuItem>
-                    <MenuItem x:Name="ImportFolderMenuItem" Header="Import Folder..." Height="22" ToolTip="Bring the edits of every project in a folder and its subfolders into this one" Click="importFolderMenuItem_Click">
+                    <MenuItem x:Name="ImportFolderMenuItem" Header="Import Folder..." Height="22" ToolTip="Bring the edits of every project in a folder into this one (subfolders too if turned on in Options > Editor)" Click="importFolderMenuItem_Click">
                         <MenuItem.Icon>
                             <Rectangle Width="16" Height="16" Fill="{DynamicResource FontColor}">
                                 <Rectangle.OpacityMask>
@@ -148,7 +148,7 @@
                             <Button Margin="4,0,0,0" Height="20" Width="20" ToolTip="Import Project" Click="importProjectMenuItem_Click">
                                 <Image Source="/FrostyEditor;component/Images/Import.png" Width="16"/>
                             </Button>
-                            <Button Margin="4,0,0,0" Height="20" Width="20" ToolTip="Import Folder (every project in a folder and its subfolders)" Click="importFolderMenuItem_Click">
+                            <Button Margin="4,0,0,0" Height="20" Width="20" ToolTip="Import Folder (every project in a folder, subfolders too if turned on in Options > Editor)" Click="importFolderMenuItem_Click">
                                 <Rectangle Width="16" Height="16" Fill="{DynamicResource FontColor}">
                                     <Rectangle.OpacityMask>
                                         <ImageBrush ImageSource="/FrostyEditor;component/Images/OpenFolder.png"/>

@@ -19,6 +19,7 @@
         <StackPanel Margin="8,8,8,6">
             <TextBlock x:Name="headerText" TextWrapping="Wrap" FontWeight="Bold" Foreground="{DynamicResource FontColor}"/>
             <TextBlock x:Name="infoText" Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryFontBrush}"/>
+            <TextBlock x:Name="folderText" Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryFontBrush}" Visibility="Collapsed"/>
             <TextBlock x:Name="earlyText" Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource WarningBrush}" Visibility="Collapsed"/>
         </StackPanel>
 

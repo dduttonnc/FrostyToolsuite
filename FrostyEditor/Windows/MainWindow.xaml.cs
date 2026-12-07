@@ -835,10 +835,11 @@ namespace FrostyEditor.Windows
             ImportProjects(ofd.FileNames.OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList());
         }
 
-        // [Editor fix] every project in a folder and its subfolders, in one go
+        // [Editor fix] every project in a folder (and its subfolders when the option is on), in one go
         private void importFolderMenuItem_Click(object sender, RoutedEventArgs e)
         {
-            FrostyOpenFolderDialog dialog = new FrostyOpenFolderDialog("Import every project in a folder", "Project");
+            bool subfolders = Config.Get("ImportFolderSubfolders", false);
+            FrostyOpenFolderDialog dialog = new FrostyOpenFolderDialog(subfolders ? "Import every project in a folder and its subfolders" : "Import every project in a folder", "Project");
             if (!dialog.ShowDialog())
                 return;
 
@@ -848,6 +849,8 @@ namespace FrostyEditor.Windows
                 try
                 {
                     files.AddRange(Directory.GetFiles(folder, "*.fbproject").OrderBy(f => f, StringComparer.OrdinalIgnoreCase));
+                    if (!subfolders)
+                        return;
                     foreach (string sub in Directory.GetDirectories(folder).OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
                         Walk(sub);
                 }
@@ -860,18 +863,22 @@ namespace FrostyEditor.Windows
 
             if (files.Count == 0)
             {
-                FrostyMessageBox.Show(string.Format("There are no projects in {0} or its subfolders.", dialog.SelectedPath), "Frosty Editor");
+                FrostyMessageBox.Show(subfolders
+                    ? string.Format("There are no projects in {0} or its subfolders.", dialog.SelectedPath)
+                    : string.Format("There are no projects in {0}.\n\nProjects in its subfolders are left out. To include them, turn on Import Folder Includes Subfolders in Options > Editor.", dialog.SelectedPath), "Frosty Editor");
                 return;
             }
-            ImportProjects(files);
+            ImportProjects(files, string.Format(subfolders
+                ? "Projects from {0} and all its subfolders. To only take the folder itself, untick Import Folder Includes Subfolders in Options > Editor."
+                : "Projects from {0} only, its subfolders are left out. To include them, tick Import Folder Includes Subfolders in Options > Editor.", dialog.SelectedPath));
         }
 
-        private void ImportProjects(List<string> files)
+        private void ImportProjects(List<string> files, string folderNote = null)
         {
             m_autoSaveTimer?.Stop();
             try
             {
-                ImportProjectsNow(files);
+                ImportProjectsNow(files, folderNote);
             }
             finally
             {
@@ -879,7 +886,7 @@ namespace FrostyEditor.Windows
             }
         }
 
-        private void ImportProjectsNow(List<string> files)
+        private void ImportProjectsNow(List<string> files, string folderNote)
         {
             List<ProjectImport> imports = new List<ProjectImport>();
             List<KeyValuePair<string, string>> leftOut = new List<KeyValuePair<string, string>>();
@@ -950,7 +957,7 @@ namespace FrostyEditor.Windows
                 backupTip = "A new project with no edits has nothing to back up";
             }
 
-            ImportProjectWindow win = new ImportProjectWindow(imports, leftOut, canBackup, backupText, backupTip);
+            ImportProjectWindow win = new ImportProjectWindow(imports, leftOut, canBackup, backupText, backupTip, folderNote);
             if (win.ShowDialog() != true)
                 return;
 
