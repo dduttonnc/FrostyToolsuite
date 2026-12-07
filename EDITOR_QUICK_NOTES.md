@@ -36,6 +36,7 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 - Import Project also takes mods (.fbmod, and .daimod for DAI), and File > Open opens a mod as a new project. Its edits come in as normal edits you can change and export. Click a column title in the import list to sort it
 - DAI: .daimods with a configuration script are refused. Install them with the Mod Manager
 - DAI: imported textures keep the game's own chunk and stay whole, like DAI Mod Manager
+- The Bundle Editor no longer crashes on cloth assets in DAI and other older games
 
 ## 1.7.8
 
