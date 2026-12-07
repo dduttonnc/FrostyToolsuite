@@ -166,6 +166,10 @@
     <Compile Include="IO\FrostyModReader.cs" />
     <Compile Include="IO\FrostyModWriter.cs" />
     <Compile Include="IO\MemoryReader.cs" />
+    <Compile Include="IO\ProjectFile.cs" />
+    <Compile Include="IO\ProjectFileWriter.cs" />
+    <Compile Include="IO\ProjectFormat.cs" />
+    <Compile Include="IO\SaveFormat.cs" />
     <Compile Include="Mod\BaseModResource.cs" />
     <Compile Include="Mod\BundleModResource.cs" />
     <Compile Include="Mod\ChunkResource.cs" />
