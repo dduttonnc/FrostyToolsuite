@@ -183,6 +183,7 @@
     <Compile Include="Compression\SharpSevenZip\ZipEncryptionMethod.cs" />
     <Compile Include="DEXManifest.cs" />
     <Compile Include="FrostyAppliedMod.cs" />
+    <Compile Include="ModConflicts.cs" />
     <Compile Include="BackupTools.cs" />
     <Compile Include="DaiOfficialPatch.cs" />
     <Compile Include="GameNames.cs" />
@@ -233,6 +234,10 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Windows\AddProfileWindow.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Windows\ModConflictsWindow.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
@@ -287,6 +292,12 @@
     </Compile>
     <Compile Include="Windows\MainWindow.ModFiles.cs">
       <DependentUpon>MainWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Windows\MainWindow.Conflicts.cs">
+      <DependentUpon>MainWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Windows\ModConflictsWindow.xaml.cs">
+      <DependentUpon>ModConflictsWindow.xaml</DependentUpon>
     </Compile>
     <Compile Include="Windows\MainWindow.InputMods.cs">
       <DependentUpon>MainWindow.xaml</DependentUpon>

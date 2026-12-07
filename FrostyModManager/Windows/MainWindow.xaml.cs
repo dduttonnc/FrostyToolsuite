@@ -72,6 +72,33 @@ namespace FrostyModManager
         }
     }
 
+    // [DAI fix] closes the dragged row's copy after every drop (gong only does it for drops on its own lists)
+    public class ModListDragHandler : DefaultDragHandler
+    {
+        private static readonly PropertyInfo previewProperty = typeof(GongSolutions.Wpf.DragDrop.DragDrop).GetProperty("DragDropPreview", BindingFlags.NonPublic | BindingFlags.Static);
+
+        public static IDragInfo Current { get; private set; }
+
+        public override void StartDrag(IDragInfo dragInfo)
+        {
+            base.StartDrag(dragInfo);
+            Current = dragInfo;
+        }
+
+        public override void DragDropOperationFinished(DragDropEffects operationResult, IDragInfo dragInfo)
+        {
+            Current = null;
+            previewProperty?.SetValue(null, null);
+            base.DragDropOperationFinished(operationResult, dragInfo);
+        }
+
+        public override void DragCancelled()
+        {
+            Current = null;
+            base.DragCancelled();
+        }
+    }
+
     public class ModDescriptionConverter : IValueConverter
     {
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
@@ -972,6 +999,12 @@ namespace FrostyModManager
                 return;
             }
 
+            if (!CheckModConflicts("Launch"))
+            {
+                App.Logger.Log("Launch Cancelled");
+                return;
+            }
+
             int retCode = ApplyMods(false, false, out _);
 
             // [DAI fix] Diagnostic Logging: how the game runs and exits
@@ -1150,6 +1183,9 @@ namespace FrostyModManager
         private void BuildModData(bool force)
         {
             if (!ConfirmIfGameStarting())
+                return;
+
+            if (!force && !CheckModConflicts("Build ModData"))
                 return;
 
             Stopwatch watch = Stopwatch.StartNew();
@@ -1772,6 +1808,43 @@ namespace FrostyModManager
                 return;
 
             imagePanel.Visibility = Visibility.Collapsed;
+        }
+
+        // [DAI fix] only mod files can be dropped on the window itself
+        private void FrostyWindow_DragOver(object sender, DragEventArgs e)
+        {
+            if (!e.Data.GetDataPresent(DataFormats.FileDrop, true))
+            {
+                e.Effects = DragDropEffects.None;
+                e.Handled = true;
+            }
+        }
+
+        // [DAI fix] the empty space under the last applied mod moves dropped mods to the bottom
+        private void appliedModsSpace_DragOver(object sender, DragEventArgs e)
+        {
+            if (AppliedModsDrag(e) == null)
+                return;
+            e.Effects = DragDropEffects.Move;
+            e.Handled = true;
+        }
+
+        private void appliedModsSpace_Drop(object sender, DragEventArgs e)
+        {
+            IDragInfo dragInfo = AppliedModsDrag(e);
+            if (dragInfo == null)
+                return;
+
+            e.Handled = true;
+            DropInfo dropInfo = new DropInfo(appliedModsList, e, dragInfo, EventType.Bubbled) { Effects = DragDropEffects.Move };
+            GongSolutions.Wpf.DragDrop.DragDrop.GetDropHandler(appliedModsList)?.Drop(dropInfo);
+            e.Effects = DragDropEffects.Move;
+        }
+
+        private IDragInfo AppliedModsDrag(DragEventArgs e)
+        {
+            IDragInfo dragInfo = ModListDragHandler.Current;
+            return dragInfo?.VisualSource == appliedModsList && e.Data.GetDataPresent(dragInfo.DataFormat.Name) ? dragInfo : null;
         }
 
         private void FrostyWindow_Drop(object sender, DragEventArgs e)
@@ -3739,6 +3812,8 @@ namespace FrostyModManager
 
             // Re-run filter since we might be filtering on applied mods.
             RefreshFilter();
+
+            CheckModConflicts(null, selected);
         }
 
         private void SelectedProfile_AppliedModsUpdated(object sender, RoutedEventArgs e)
