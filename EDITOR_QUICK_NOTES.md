@@ -8,77 +8,117 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 ## Not released yet
 
-- DAI: imported outfits with too many bones no longer shoot out into spikes in game. Tick 'Don't Fix Exploding Outfits' in the import window for the old way
-- DAI and DAV: 'Single Depth Section' is now 'Don't Fix Stretched Shadows' in the import window. Unticked is still the fix
-- DAI: with no room to split an outfit, the import offers to move the weights of its least used bones onto the bones next to them. It names them and asks first
-- DAI and DAV: the import asks before skipping a fix. DAI also names the least used bones and tells you what to change in Blender when it can't fix an outfit
-- DAI: the DAI import settings only show when DAI is loaded
-- Mesh import with the wrong skeleton gives a clear error instead of 'Index was out of range'
-- Projects from the Dead Space and NFS Unbound Editor and other 1.0.7 based Editors open (limited testing)
-- A project that can't be opened says why, and leaves what you had open alone
+### New
 - DAI and MEA: projects and mods are saved so Frosty 1.0.6 can open them. Turn on 'Always Save In The Newest Format' (Options > Editor) for the old way
-- SWBF2: the Editor no longer crashes the second time the game is loaded
-- SWBF2: saving a project no longer crashes
+
+### QoL
+- DAI and DAV: 'Single Depth Section' is now 'Don't Fix Stretched Shadows' in the import window. Unticked is still the fix
+- DAI and DAV: the import asks before skipping a fix. DAI also names the least used bones and tells you what to change in Blender when it can't fix an outfit
+- Mesh import with the wrong skeleton gives a clear error instead of 'Index was out of range'
 - Number boxes take sums such as 2*3+1
 - Rotations show as X, Y, Z and no longer change when you edit a transform. Turn on 'Show Rotations As Yaw, Pitch, Roll' (Options > Editor) for the old way
 - A mod export can be cancelled and no longer leaves a half written mod
-- Bundles added by one project no longer stay for the next one
 - SubWorldData and Pathfinding assets can be duplicated
-- Sounds made of several segments play right
 - The localized string list exports as UTF-8. Pick the UTF-16 file type in the save window for the old way
-- Importing a localized string list only changes the strings you edited
 - Opening a .fbproject from Explorer loads its own game, and project files get their own icon
 - Hold Shift while the Editor starts to pick another game when Remember Profile is on
+
+### Performance
 - The first start after a game update no longer hangs on 'Processing patch results'
+
+### General
+- Projects from the Dead Space and NFS Unbound Editor and other 1.0.7 based Editors open (limited testing)
+- A project that can't be opened says why, and leaves what you had open alone
+
+### DAI
+- Imported outfits with too many bones no longer shoot out into spikes in game. Tick 'Don't Fix Exploding Outfits' in the import window for the old way
+- With no room to split an outfit, the import offers to move the weights of its least used bones onto the bones next to them. It names them and asks first
+- The DAI import settings only show when DAI is loaded
+
+### DAV
+- Connections show names such as Out and OnFocus again instead of numbers
+
+### SWBF2
+- The Editor no longer crashes the second time the game is loaded
+- Saving a project no longer crashes
+
+### Bug fixes
+- Bundles added by one project no longer stay for the next one
+- Sounds made of several segments play right
+- Importing a localized string list only changes the strings you edited
 - The mesh viewer's camera works right after saving with Ctrl+S
-- DAV: connections show names such as Out and OnFocus again instead of numbers
 
 ## 1.7.8
 
 The Editor was not released in this version. These changes will be in the first Editor release.
 
-- The Editor shares its settings with the Mod Manager: Launch, Mods & ModData, Logging, Interface, Performance, Updates and the game pages. Turn off 'Share Settings With Mod Manager' (Options > Editor) to go back
+### UI
 - The Editor follows the Theme option and gets the four Dragon Age themes
-- DAI: imported outfit meshes no longer cast long, stretched shadows in game. Tick 'Single Depth Section' in the import window for the old way
-- DAI: textures in mods exported from the Editor were black with rainbow patches in game. Fixed
-- DAI: a mesh exported by the Editor can be imported straight back
-- Projects made with the 1.0.6.x Editor that have meshes or textures in them open again
-- A project that can't be read stops with an error instead of loading forever
+- Much less ghosting when resizing a window from the left or top. Turn off 'Smooth Window Resize' (Options > Interface) to go back
+
+### QoL
 - The mesh import window describes the setting you click
 - Expand All and Collapse All buttons in Options
-- Much less ghosting when resizing a window from the left or top. Turn off 'Smooth Window Resize' (Options > Interface) to go back
+
+### General
+- The Editor shares its settings with the Mod Manager: Launch, Mods & ModData, Logging, Interface, Performance, Updates and the game pages. Turn off 'Share Settings With Mod Manager' (Options > Editor) to go back
 - Editor changes now have their own notes
+
+### DAI
+- Imported outfit meshes no longer cast long, stretched shadows in game. Tick 'Single Depth Section' in the import window for the old way
+- Textures in mods exported from the Editor were black with rainbow patches in game. Fixed
+- A mesh exported by the Editor can be imported straight back
+
+### Bug fixes
+- Projects made with the 1.0.6.x Editor that have meshes or textures in them open again
+- A project that can't be read stops with an error instead of loading forever
 - Settings changed in an older Frosty Editor are no longer undone
 
 ## 1.7.7.1
 
 The Editor was not released in this version. These changes will be in the first Editor release.
 
-- Editor: saved projects open with their edits again, including projects from Frosty 1.0.6.3
-- DAI, MEA and SWBF2: the last value in some lists is no longer zeroed when the Editor saves or a plugin merges mods
-- DAI, MEA and SWBF2: saving is much faster
-- Plugins made for Frosty 1.0.6.x load again (some may still fail)
+### UI
 - The Options window can be resized
 - Discord links are back on the start page and in the About window
-- SWBF2: the Editor still shows the 'Untested Profile' message (editing SWBF2 is untested)
+
+### Performance
+- DAI, MEA and SWBF2: saving is much faster
+
+### General
+- Plugins made for Frosty 1.0.6.x load again (some may still fail)
+
+### SWBF2
+- The Editor still shows the 'Untested Profile' message (editing SWBF2 is untested)
+
+### Bug fixes
+- Editor: saved projects open with their edits again, including projects from Frosty 1.0.6.3
+- DAI, MEA and SWBF2: the last value in some lists is no longer zeroed when the Editor saves or a plugin merges mods
 
 ## 1.7.6
 
 The Editor was not released in this version. These changes will be in the first Editor release.
 
+### UI
 - 'Print Log' is now called 'ModData Build Log'
-- Launching offers to end a game stuck in the background
 - The Editor gets the new Dark look
+
+### QoL
+- Launching offers to end a game stuck in the background
 
 ## 1.7.5
 
 The Editor was not released in this version. These changes will be in the first Editor release.
 
+### UI
 - The window shown while mods are applied now shows each step
+
+### Bug fixes
 - A plugin that fails at launch no longer closes the Editor
 
 ## 1.7
 
 The Editor was not released in this version. These changes will be in the first Editor release.
 
+### General
 - Built on J-Lyt's Veilguard Frosty, and the version is now 1.7
