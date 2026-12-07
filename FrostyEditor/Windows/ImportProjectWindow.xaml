@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
         mc:Ignorable="d"
-        Title="Import Project" Height="560" Width="820" MinHeight="360" MinWidth="560"
+        Title="Import Project" Height="600" Width="860" MinHeight="360" MinWidth="620"
         ResizeMode="CanResizeWithGrip" WindowStartupLocation="CenterOwner">
     <Grid Background="{DynamicResource ListBackground}">
         <Grid.RowDefinitions>
@@ -26,26 +26,34 @@
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-            <ctrl:FrostyWatermarkTextBox x:Name="filterTextBox" WatermarkText="Filter by name" Height="22" VerticalContentAlignment="Center" Padding="4,0,0,0" TextChanged="filterTextBox_TextChanged"/>
+            <ctrl:FrostyWatermarkTextBox x:Name="filterTextBox" WatermarkText="Filter by name or folder" Height="22" VerticalContentAlignment="Center" Padding="4,0,0,0" TextChanged="filterTextBox_TextChanged"/>
             <Button x:Name="tickAllButton" Grid.Column="1" Content="Tick All" Width="70" Height="22" Margin="6,0,0,0" ToolTip="Tick every row in the list below" Click="tickAllButton_Click"/>
             <Button x:Name="untickAllButton" Grid.Column="2" Content="Untick All" Width="70" Height="22" Margin="4,0,0,0" ToolTip="Untick every row in the list below" Click="untickAllButton_Click"/>
+            <Button x:Name="expandAllButton" Grid.Column="3" Content="Expand All" Width="76" Height="22" Margin="10,0,0,0" ToolTip="Open every folder" Click="expandAllButton_Click"/>
+            <Button x:Name="collapseAllButton" Grid.Column="4" Content="Collapse All" Width="76" Height="22" Margin="4,0,0,0" ToolTip="Close every folder" Click="collapseAllButton_Click"/>
         </Grid>
 
-        <ListView x:Name="itemList" Grid.Row="2" Margin="8,0,8,0" SelectionMode="Extended" KeyDown="itemList_KeyDown">
+        <ListView x:Name="itemList" Grid.Row="2" Margin="8,0,8,0" SelectionMode="Extended" KeyDown="itemList_KeyDown" MouseDoubleClick="itemList_MouseDoubleClick">
             <ListView.View>
                 <GridView>
-                    <GridViewColumn Width="34">
+                    <GridViewColumn Header="Asset" Width="470">
                         <GridViewColumn.CellTemplate>
                             <DataTemplate>
-                                <CheckBox IsChecked="{Binding Path=IsChecked, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding Path=CanImport}" VerticalAlignment="Center"/>
-                            </DataTemplate>
-                        </GridViewColumn.CellTemplate>
-                    </GridViewColumn>
-                    <GridViewColumn Header="Asset" Width="440">
-                        <GridViewColumn.CellTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding Path=Name}" ToolTip="{Binding Path=Name}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource FontColor}"/>
+                                <StackPanel Orientation="Horizontal" Margin="{Binding Path=Indent}" ToolTip="{Binding Path=FullName}">
+                                    <TextBlock x:Name="expander" Text="{Binding Path=ExpanderText}" Width="14" Cursor="Hand" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}" Visibility="Hidden"
+                                               MouseLeftButtonUp="expander_MouseLeftButtonUp" ToolTip="Open or close this folder"/>
+                                    <CheckBox IsChecked="{Binding Path=IsChecked, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding Path=CanImport}" VerticalAlignment="Center" Margin="2,0,6,0" ToolTip="{Binding Path=StatusTip}"/>
+                                    <TextBlock x:Name="label" Text="{Binding Path=Label}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}"/>
+                                </StackPanel>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding Path=IsFolder}" Value="True">
+                                        <Setter TargetName="expander" Property="Visibility" Value="Visible"/>
+                                        <Setter TargetName="label" Property="FontWeight" Value="SemiBold"/>
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
                             </DataTemplate>
                         </GridViewColumn.CellTemplate>
                     </GridViewColumn>
@@ -56,7 +64,7 @@
                             </DataTemplate>
                         </GridViewColumn.CellTemplate>
                     </GridViewColumn>
-                    <GridViewColumn Header="Status" Width="190">
+                    <GridViewColumn Header="Status" Width="170">
                         <GridViewColumn.CellTemplate>
                             <DataTemplate>
                                 <TextBlock x:Name="statusText" Text="{Binding Path=StatusText}" ToolTip="{Binding Path=StatusTip}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource FontColor}"/>

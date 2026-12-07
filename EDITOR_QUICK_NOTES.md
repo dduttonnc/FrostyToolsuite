@@ -32,7 +32,7 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 - The first start after a game update no longer hangs on 'Processing patch results'
 - The mesh viewer's camera works right after saving with Ctrl+S
 - DAV: connections show names such as Out and OnFocus again instead of numbers
-- Import Project (toolbar and File menu) brings another project's edits into the open one. You pick what comes over, and your own edits are kept unless you tick them
+- Import Project (toolbar and File menu) brings another project's edits into the open one. You pick what comes over, file by file or a whole folder at once, and your own edits are kept unless you tick them
 
 ## 1.7.8
 
