@@ -54,6 +54,7 @@ Improvements:
 - Editor (DAI): imported textures keep the game's own chunk and stay whole, the way DAI Mod Manager writes them. Textures in mods made by older Editors are moved back onto the game's chunk when the mod is imported, and textures split by older Editors are written whole when a mod is exported
 - Editor: Add to Bundle and Remove from Bundle in the Bundle Editor no longer crash on cloth assets in DAI and other older games ('does not contain a definition for ClothAssetResource'). The cloth data now goes into the bundle with the asset
 - Editor (MEA): the Bundle Editor no longer crashes the same way on DefaultGeometryModifier and DynamicMorphHeadData assets (untested)
+- Editor: Duplicate now works on cloth assets in DAI and other older games. Before, it logged 'Failed to duplicate' and left a half-made copy that shared the original's cloth data
 
 v1.7.8 - 2026.12.02.1
 --------
