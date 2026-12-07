@@ -1,7 +1,6 @@
 ﻿using Frosty.Core;
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Linq;
 using System.Windows;
@@ -223,7 +222,6 @@ namespace FrostyEditor.Windows
 
         private readonly List<Row> rows = new List<Row>();
         private readonly List<Node> roots = new List<Node>();
-        private readonly ObservableCollection<Node> shown = new ObservableCollection<Node>();
         private readonly int conflicts;
         private string filter = "";
         private bool bulk;
@@ -253,7 +251,6 @@ namespace FrostyEditor.Windows
 
             foreach (Row row in rows)
                 row.PropertyChanged += (s, e) => { if (!bulk && e.PropertyName == nameof(Row.IsChecked)) UpdateCounts(); };
-            itemList.ItemsSource = shown;
             Refresh();
 
             conflicts = rows.Count(r => r.IsConflict);
@@ -495,9 +492,8 @@ namespace FrostyEditor.Windows
             foreach (Node node in roots)
                 Add(node);
 
-            shown.Clear();
-            foreach (Node node in list)
-                shown.Add(node);
+            // [Editor fix] swapped in whole: adding thousands of rows one by one froze the window
+            itemList.ItemsSource = list;
         }
 
         private void SetChecked(IEnumerable<Row> targets, bool tick)
