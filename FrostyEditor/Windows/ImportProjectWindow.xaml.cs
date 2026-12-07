@@ -262,6 +262,17 @@ namespace FrostyEditor.Windows
                     infoText.Text += string.Format(" {0} can't be imported and {1} listed at the bottom with the reason.", leftOut.Count == 1 ? "1 project" : leftOut.Count + " projects", leftOut.Count == 1 ? "is" : "are");
             }
 
+            // converting is always on, so say what to do if a converted project comes over wrong
+            List<ProjectImport> early = imports.Where(i => i.IsEarlyProject).ToList();
+            if (early.Count > 0)
+            {
+                earlyText.Text = string.Format("{0} {1} saved by an early Frosty Editor and {2} converted as {3} read. If anything comes over wrong, open {4} on its own in the Editor, save {5}, and import the saved copy instead.",
+                    early.Count == 1 ? early[0].DisplayName : string.Join(", ", early.Take(5).Select(i => i.DisplayName)) + (early.Count > 5 ? string.Format(" and {0} more", early.Count - 5) : ""),
+                    early.Count == 1 ? "was" : "were", early.Count == 1 ? "is" : "are", early.Count == 1 ? "it is" : "they are",
+                    early.Count == 1 ? "that project" : "each one", early.Count == 1 ? "it" : "it");
+                earlyText.Visibility = Visibility.Visible;
+            }
+
             overwriteCheckBox.Content = conflicts == 1
                 ? "Replace my edits with the imported ones (1 asset is edited in both projects)"
                 : string.Format("Replace my edits with the imported ones ({0} assets are edited in both projects)", conflicts);
@@ -288,7 +299,8 @@ namespace FrostyEditor.Windows
             else if (import.IsEarlyProject)
             {
                 top.TypeNote = ", converted";
-                top.NoteTip = string.Format("Saved by {0} (project format {1}). It is converted as it is read, the file itself is not changed. Ticks or unticks everything in this project", import.SavedBy, import.FormatVersion);
+                top.Note = "Converted from an early Editor";
+                top.NoteTip = string.Format("Saved by {0} (project format {1}). It is converted as it is read, the file itself is not changed. If anything comes over wrong, open it on its own, save it, and import the saved copy instead", import.SavedBy, import.FormatVersion);
             }
             else
             {
