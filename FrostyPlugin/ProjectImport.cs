@@ -76,6 +76,11 @@ namespace Frosty.Core
         public string FilePath { get; }
         public string DisplayName => Path.GetFileName(FilePath);
         public ProjectFile Project { get; }
+
+        // projects from early Editors are read into an index on the fly, the file itself is never changed
+        public bool IsEarlyProject => earlyVersion != 0;
+        public uint FormatVersion => IsEarlyProject ? earlyVersion : Project.Version;
+        public string SavedBy => IsEarlyProject ? "an early Frosty Editor" : Project.Format.Editor;
         public List<Item> Items { get; } = new List<Item>();
 
         // set for old projects: the user is asked before going on
@@ -91,6 +96,9 @@ namespace Frosty.Core
         private readonly Dictionary<Guid, List<string>> extraSuperBundles = new Dictionary<Guid, List<string>>();
         private long pluginOffset = -1;
         private int pluginCount;
+
+        private uint earlyVersion;
+        private List<byte[]> earlyData;
 
         private readonly HashSet<string> addedEbx = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> addedRes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -116,7 +124,15 @@ namespace Frosty.Core
             using (FileStream stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
                 if (!ProjectFile.IsBinaryProject(stream))
-                    throw new InvalidDataException("it was saved by an early Frosty Editor, in a format that can only be opened. Open it on its own, save it, then import the saved copy");
+                {
+                    ProjectFile early = ReadEarlyProject(stream, null, out uint version);
+                    if (!string.Equals(early.Profile, ProfilesLibrary.ProfileName, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException(string.Format("it is a {0} project, and {1} is loaded", ProfilesLibrary.FindDisplayName(early.Profile), ProfilesLibrary.DisplayName));
+
+                    import = new ProjectImport(path, early) { earlyVersion = version };
+                    import.BuildItems();
+                    return import;
+                }
 
                 ProjectFile file = ProjectFile.Read(stream);
                 if (!string.Equals(file.Profile, ProfilesLibrary.ProfileName, StringComparison.OrdinalIgnoreCase))
@@ -128,6 +144,200 @@ namespace Frosty.Core
 
             import.BuildItems();
             return import;
+        }
+
+        // [Editor fix] reads a project saved by an early Editor (a DbObject, project format 2 to 8) the way
+        // FrostyProject.LegacyLoad opens it. Data is only kept when data is given, as a list the spans point into.
+        private static ProjectFile ReadEarlyProject(Stream stream, List<byte[]> data, out uint version)
+        {
+            DbObject project;
+            try
+            {
+                // a DbObject starts with an unnamed object whose size fits the file
+                NativeReader check = new NativeReader(stream);
+                if (stream.Length < 16 || check.ReadByte() != 0x82 || check.Read7BitEncodedLong() > stream.Length)
+                    throw new InvalidDataException("it is not a Frosty project");
+                stream.Position = 0;
+
+                project = new DbReader(stream, null).ReadDbObject();
+                version = (uint)project.GetValue<int>("version");
+            }
+            catch (Exception e) when (!(e is InvalidDataException))
+            {
+                throw new InvalidDataException("it is not a Frosty project, or it is damaged", e);
+            }
+            if (version < 2 || version > 8 || !project.HasValue("gameProfile"))
+                throw new InvalidDataException("it is not a Frosty project, or it is damaged");
+
+            ProjectFile file = ProjectFile.CreateEmpty(project.GetValue<string>("gameProfile"));
+            uint projectVersion = version;
+
+            int kept = 0;
+            ProjectFile.Span Keep(byte[] bytes)
+            {
+                data?.Add(bytes);
+                return new ProjectFile.Span { Offset = ++kept, Length = bytes.Length };
+            }
+
+            List<string> Bundles(DbObject asset)
+            {
+                List<string> names = new List<string>();
+                DbObject bundles = asset.GetValue<DbObject>("bundles");
+                if (bundles != null)
+                {
+                    foreach (string name in bundles)
+                        names.Add(name);
+                }
+                return names;
+            }
+
+            List<ProjectFile.LinkedAsset> Links(DbObject asset)
+            {
+                List<ProjectFile.LinkedAsset> links = new List<ProjectFile.LinkedAsset>();
+                if (projectVersion == 2)
+                {
+                    // format 2 kept one linked asset
+                    string type = asset.GetValue<string>("linkedAssetType");
+                    if (type == "res")
+                        links.Add(new ProjectFile.LinkedAsset { Type = "res", Name = asset.GetValue<string>("linkedAssetId") });
+                    else if (type == "chunk")
+                        links.Add(new ProjectFile.LinkedAsset { Type = "chunk", Id = asset.GetValue<Guid>("linkedAssetId") });
+                    return links;
+                }
+
+                DbObject linked = asset.GetValue<DbObject>("linkedAssets");
+                if (linked == null)
+                    return links;
+                foreach (DbObject link in linked)
+                {
+                    string type = link.GetValue<string>("type");
+                    if (type == "chunk")
+                        links.Add(new ProjectFile.LinkedAsset { Type = "chunk", Id = link.GetValue<Guid>("id") });
+                    else
+                        links.Add(new ProjectFile.LinkedAsset { Type = type, Name = link.GetValue<string>("id") });
+                }
+                return links;
+            }
+
+            DbObject added = project.GetValue<DbObject>("added");
+            if (added != null)
+            {
+                DbObject superBundles = added.GetValue<DbObject>("superbundles");
+                if (superBundles != null && superBundles.Count > 0)
+                    throw new InvalidDataException("it was saved by an early Frosty Editor and adds superbundles, which can't be imported. Open it on its own, save it, then import the saved copy");
+
+                foreach (DbObject bundle in added.GetValue<DbObject>("bundles") ?? new DbObject(false))
+                    file.AddedBundles.Add(new ProjectFile.AddedBundle { Name = bundle.GetValue<string>("name"), SuperBundle = bundle.GetValue<string>("superbundle"), Type = bundle.GetValue<int>("type") });
+                foreach (DbObject ebx in added.GetValue<DbObject>("ebx") ?? new DbObject(false))
+                    file.AddedEbxAssets.Add(new ProjectFile.AddedEbx { Name = ebx.GetValue<string>("name"), Guid = ebx.GetValue<Guid>("guid") });
+                foreach (DbObject res in added.GetValue<DbObject>("res") ?? new DbObject(false))
+                    file.AddedResAssets.Add(new ProjectFile.AddedRes { Name = res.GetValue<string>("name"), ResRid = (ulong)res.GetValue<long>("resRid"), ResType = (uint)res.GetValue<int>("resType") });
+                foreach (DbObject chunk in added.GetValue<DbObject>("chunks") ?? new DbObject(false))
+                    file.AddedChunks.Add(new ProjectFile.AddedChunk { Id = chunk.GetValue<Guid>("id"), H32 = chunk.GetValue<int>("H32") });
+            }
+
+            DbObject modified = project.GetValue<DbObject>("modified") ?? project;
+
+            // before format 6 only chunks could be added
+            if (version < 6)
+            {
+                foreach (DbObject chunk in modified.GetValue<DbObject>("chunks") ?? new DbObject(false))
+                {
+                    if (chunk.GetValue<bool>("added"))
+                        file.AddedChunks.Add(new ProjectFile.AddedChunk { Id = chunk.GetValue<Guid>("id") });
+                }
+            }
+
+            foreach (DbObject ebx in modified.GetValue<DbObject>("ebx") ?? new DbObject(false))
+            {
+                ProjectFile.EbxRecord record = new ProjectFile.EbxRecord
+                {
+                    Name = ebx.GetValue<string>("name"),
+                    Linked = Links(ebx),
+                    Bundles = Bundles(ebx),
+                    IsModified = ebx.HasValue("data"),
+                    IsTransientModified = ebx.HasValue("transient")
+                };
+                if (record.IsModified)
+                {
+                    byte[] bytes = ebx.GetValue<byte[]>("data");
+
+                    // before format 7 ebx was kept compressed
+                    if (version < 7 && data != null)
+                    {
+                        try
+                        {
+                            using (CasReader reader = new CasReader(new MemoryStream(bytes)))
+                                bytes = reader.Read();
+                        }
+                        catch (Exception e)
+                        {
+                            throw new InvalidDataException(string.Format("the edits to {0} could not be read: {1}", record.Name, e.Message), e);
+                        }
+                    }
+                    record.Data = Keep(bytes);
+                }
+                file.Ebx.Add(record);
+            }
+
+            foreach (DbObject res in modified.GetValue<DbObject>("res") ?? new DbObject(false))
+            {
+                ProjectFile.ResRecord record = new ProjectFile.ResRecord
+                {
+                    Name = res.GetValue<string>("name"),
+                    Linked = Links(res),
+                    Bundles = Bundles(res),
+                    IsModified = res.HasValue("data")
+                };
+                if (record.IsModified)
+                {
+                    record.Sha1 = res.GetValue<Sha1>("sha1");
+                    record.OriginalSize = res.GetValue<long>("originalSize");
+                    record.ResMeta = res.GetValue<byte[]>("meta");
+                    record.Data = Keep(res.GetValue<byte[]>("data"));
+                }
+                file.Res.Add(record);
+            }
+
+            foreach (DbObject chunk in modified.GetValue<DbObject>("chunks") ?? new DbObject(false))
+            {
+                ProjectFile.ChunkRecord record = new ProjectFile.ChunkRecord
+                {
+                    Id = chunk.GetValue<Guid>("id"),
+                    Bundles = Bundles(chunk),
+                    IsModified = chunk.HasValue("data"),
+                    FirstMip = chunk.GetValue<int>("firstMip", -1),
+                    H32 = chunk.GetValue<int>("h32", 0)
+                };
+                if (record.IsModified)
+                {
+                    record.Sha1 = chunk.GetValue<Sha1>("sha1");
+                    record.LogicalOffset = chunk.GetValue<uint>("logicalOffset");
+                    record.LogicalSize = chunk.GetValue<uint>("logicalSize");
+                    record.RangeStart = chunk.GetValue<uint>("rangeStart");
+                    record.RangeEnd = chunk.GetValue<uint>("rangeEnd");
+                    record.AddToChunkBundle = chunk.GetValue<bool>("addToChunkBundle", true);
+                    record.Data = Keep(chunk.GetValue<byte[]>("data"));
+                }
+                file.Chunks.Add(record);
+            }
+
+            // before format 8 an edited chunk took the hash of the asset that links it
+            if (version < 8)
+            {
+                Dictionary<Guid, ProjectFile.ChunkRecord> chunks = file.Chunks.Where(c => c.IsModified).GroupBy(c => c.Id).ToDictionary(g => g.Key, g => g.First());
+                IEnumerable<(string Name, List<ProjectFile.LinkedAsset> Linked)> owners = file.Ebx.Select(e => (e.Name, e.Linked)).Concat(file.Res.Select(r => (r.Name, r.Linked)));
+                foreach ((string Name, List<ProjectFile.LinkedAsset> Linked) owner in owners)
+                {
+                    foreach (ProjectFile.LinkedAsset link in owner.Linked.Where(l => l.Type == "chunk"))
+                    {
+                        if (chunks.TryGetValue(link.Id, out ProjectFile.ChunkRecord chunk))
+                            chunk.H32 = Fnv1.HashString(owner.Name.ToLower());
+                    }
+                }
+            }
+
+            return file;
         }
 
         private void ReadCustomActions(Stream stream)
@@ -481,7 +691,21 @@ namespace Frosty.Core
                 if (parts.Count > 1)
                     progress(string.Format("Reading {0}", import.DisplayName), i * 90.0 / parts.Count);
                 using (FileStream stream = new FileStream(import.FilePath, FileMode.Open, FileAccess.Read, FileShare.Read))
-                    data.Add(import.ReadData(stream, records[i], progress, i * 90.0 / parts.Count, 90.0 / parts.Count));
+                {
+                    try
+                    {
+                        if (import.IsEarlyProject)
+                        {
+                            import.earlyData = new List<byte[]>();
+                            ReadEarlyProject(stream, import.earlyData, out uint _);
+                        }
+                        data.Add(import.ReadData(stream, records[i], progress, i * 90.0 / parts.Count, 90.0 / parts.Count));
+                    }
+                    finally
+                    {
+                        import.earlyData = null;
+                    }
+                }
             }
 
             List<Snapshot> undo = new List<Snapshot>();
@@ -532,8 +756,13 @@ namespace Frosty.Core
                     switch (record)
                     {
                         case ProjectFile.EbxRecord ebx when ebx.IsModified:
-                            byte[] ebxData = Project.ReadData(stream, ebx.Data);
-                            if (ebx.IsCustomHandler)
+                            byte[] ebxData = ReadBytes(stream, ebx.Data);
+                            if (IsEarlyProject)
+                            {
+                                using (EbxReader reader = EbxReader.CreateReader(new MemoryStream(ebxData)))
+                                    data[record] = reader.ReadAsset<EbxAsset>();
+                            }
+                            else if (ebx.IsCustomHandler)
                             {
                                 data[record] = ModifiedResource.Read(ebxData);
                             }
@@ -545,12 +774,12 @@ namespace Frosty.Core
                             break;
 
                         case ProjectFile.ResRecord res when res.IsModified:
-                            byte[] resData = Project.ReadData(stream, res.Data);
-                            data[record] = res.Sha1 == Sha1.Zero ? (object)ModifiedResource.Read(resData) : resData;
+                            byte[] resData = ReadBytes(stream, res.Data);
+                            data[record] = res.Sha1 == Sha1.Zero && !IsEarlyProject ? (object)ModifiedResource.Read(resData) : resData;
                             break;
 
                         case ProjectFile.ChunkRecord chunk when chunk.IsModified:
-                            data[record] = Project.ReadData(stream, chunk.Data);
+                            data[record] = ReadBytes(stream, chunk.Data);
                             break;
                     }
                 }
@@ -561,6 +790,11 @@ namespace Frosty.Core
                 }
             }
             return data;
+        }
+
+        private byte[] ReadBytes(Stream stream, ProjectFile.Span span)
+        {
+            return IsEarlyProject ? earlyData[(int)span.Offset - 1] : Project.ReadData(stream, span);
         }
 
         private static string RecordName(object record)

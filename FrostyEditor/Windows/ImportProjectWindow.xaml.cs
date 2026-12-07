@@ -149,7 +149,8 @@ namespace FrostyEditor.Windows
             private int conflicts;
             private int shared;
 
-            public string Type => IsProject && total == 0 ? "Not imported" : total == 1 ? "1 item" : string.Format("{0} items", total);
+            public string Type => (IsProject && total == 0 ? "Not imported" : total == 1 ? "1 item" : string.Format("{0} items", total)) + TypeNote;
+            public string TypeNote { get; set; } = "";
             public string StatusText
             {
                 get
@@ -251,7 +252,7 @@ namespace FrostyEditor.Windows
                 ProjectImport import = imports[0];
                 headerText.Text = string.Format("Pick what to bring over from {0}", import.DisplayName);
                 infoText.Text = string.Format("{0} saved by {1} (project format {2}). Mod details and the project's title are not imported, only edits. Nothing changes until you press Import, and the project file is only changed when you save.",
-                    import.DisplayName, import.Project.Format.Editor, import.Project.Version);
+                    import.DisplayName, import.SavedBy, import.FormatVersion);
             }
             else
             {
@@ -284,9 +285,14 @@ namespace FrostyEditor.Windows
                 top.Note = "Older format: legacy files left out";
                 top.NoteTip = import.Warning;
             }
+            else if (import.IsEarlyProject)
+            {
+                top.TypeNote = ", converted";
+                top.NoteTip = string.Format("Saved by {0} (project format {1}). It is converted as it is read, the file itself is not changed. Ticks or unticks everything in this project", import.SavedBy, import.FormatVersion);
+            }
             else
             {
-                top.NoteTip = string.Format("Saved by {0} (project format {1}). Ticks or unticks everything in this project", import.Project.Format.Editor, import.Project.Version);
+                top.NoteTip = string.Format("Saved by {0} (project format {1}). Ticks or unticks everything in this project", import.SavedBy, import.FormatVersion);
             }
 
             FolderRow GetFolder(string path)
