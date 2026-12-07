@@ -825,6 +825,133 @@ namespace FrostyEditor.Windows
             m_autoSaveTimer?.Start();
         }
 
+        // [Editor fix] brings the edits of other projects into the open one
+        private void importProjectMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            FrostyOpenFileDialog ofd = new FrostyOpenFileDialog("Import Project", "*.fbproject (Frosty Project)|*.fbproject", "Project") { Multiselect = true };
+            if (!ofd.ShowDialog())
+                return;
+
+            m_autoSaveTimer?.Stop();
+            foreach (string filename in ofd.FileNames)
+                ImportProject(filename);
+            m_autoSaveTimer?.Start();
+        }
+
+        private void ImportProject(string filename)
+        {
+            string name = Path.GetFileName(filename);
+
+            ProjectImport import;
+            try
+            {
+                import = ProjectImport.Open(filename, m_project.Filename);
+            }
+            catch (Exception e) when (e is InvalidDataException || e is IOException || e is UnauthorizedAccessException)
+            {
+                string reason = e.Message.TrimEnd('.');
+                App.Logger.LogError("Could not import {0}: {1}", filename, reason);
+                FrostyMessageBox.Show(string.Format("Could not import {0}.\n\n{1}.\n\nYour project has not been changed.", name, char.ToUpper(reason[0]) + reason.Substring(1)), "Frosty Editor");
+                return;
+            }
+
+            if (import.Missing.Count > 0)
+            {
+                string names = string.Join(", ", import.Missing.Take(10));
+                if (import.Missing.Count > 10)
+                    names += string.Format(" and {0} more", import.Missing.Count - 10);
+                App.Logger.LogWarning("{0} has edits to assets that {1} does not have. They can't be imported: {2}", name, ProfilesLibrary.DisplayName, names);
+            }
+
+            if (import.Items.Count == 0)
+            {
+                FrostyMessageBox.Show(string.Format("{0} has no edits that can be imported into this project.", name), "Frosty Editor");
+                return;
+            }
+
+            if (import.Warning != null && FrostyMessageBox.Show(import.Warning + "\n\nImport it anyway?", "Frosty Editor", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+                return;
+
+            ImportProjectWindow win = new ImportProjectWindow(import, m_project.Filename != "");
+            if (win.ShowDialog() != true)
+                return;
+
+            List<ProjectImport.Item> chosen = win.Chosen.ToList();
+
+            // an open editor would keep working on the edits the import replaces
+            HashSet<string> changed = import.ChangedEbx(chosen);
+            foreach (FrostyTabItem tab in TabControl.Items.OfType<FrostyTabItem>().ToList())
+            {
+                if (tab.Content is FrostyAssetEditor editor && editor.AssetEntry != null && changed.Contains(editor.AssetEntry.Name))
+                    ShutdownEditorAndRemoveTab(editor, tab);
+            }
+
+            string backup = win.MakeBackup ? GetImportBackupName() : null;
+            ProjectImport.Result result = null;
+            string error = null;
+
+            FrostyTaskWindow.Show("Importing Project", name, (task) =>
+            {
+                try
+                {
+                    if (backup != null)
+                    {
+                        task.Update("Saving a backup of your project");
+                        if (m_project.IsDirty)
+                            m_project.Save(backup, false);
+                        else
+                            File.Copy(m_project.Filename, backup);
+                    }
+
+                    task.Update("Importing project...", 0);
+                    result = import.Apply(chosen, (status, progress) => task.Update(status, progress));
+                }
+                catch (Exception e)
+                {
+                    error = e.Message.TrimEnd('.');
+                }
+            });
+
+            if (error != null)
+            {
+                App.Logger.LogError("Could not import {0}: {1}. Your project has not been changed.", filename, error);
+                FrostyMessageBox.Show(string.Format("Could not import {0}.\n\n{1}.\n\nYour project has not been changed.", name, char.ToUpper(error[0]) + error.Substring(1)), "Frosty Editor");
+                return;
+            }
+
+            if (result.AddedAssets)
+                ResetItemsSources();
+            dataExplorer.RefreshItems();
+            legacyExplorer.RefreshItems();
+            RefreshTabs();
+            UpdateWindowTitle();
+            UpdateDiscordState();
+
+            foreach (string warning in result.Warnings)
+                App.Logger.LogWarning("{0}: {1}", name, warning);
+
+            int kept = import.Items.Count(i => i.Status == ProjectImport.ItemStatus.AlsoEdited && !chosen.Contains(i));
+            string summary = string.Format("{0} {1} imported.", result.Imported, result.Imported == 1 ? "item was" : "items were");
+            if (kept > 0)
+                summary += string.Format(" {0} of your own edits {1} kept.", kept, kept == 1 ? "was" : "were");
+            if (backup != null)
+                summary += string.Format("\n\nA backup of your project from before the import was saved as {0}.", Path.GetFileName(backup));
+
+            App.Logger.Log("Imported {0} into {1}. {2}", filename, m_project.DisplayName, summary.Replace("\n\n", " "));
+            App.NotificationManager.Show(string.Format("{0} has been merged", name));
+            FrostyMessageBox.Show(string.Format("{0} has been merged successfully.\n\n{1}\n\nSave your project to keep the result.", name, summary), "Frosty Editor");
+        }
+
+        private string GetImportBackupName()
+        {
+            string folder = Path.GetDirectoryName(m_project.Filename);
+            string baseName = Path.GetFileNameWithoutExtension(m_project.Filename) + " - before import";
+            string path = Path.Combine(folder, baseName + ".fbproject");
+            for (int i = 2; File.Exists(path); i++)
+                path = Path.Combine(folder, string.Format("{0} ({1}).fbproject", baseName, i));
+            return path;
+        }
+
         private bool SaveProject(bool forceSaveAs)
         {
             if (m_project.Filename == "" || forceSaveAs)
