@@ -21,7 +21,8 @@ namespace FrostyEditor.Windows
             public abstract string Label { get; }
             public abstract string FullName { get; }
             public abstract bool IsFolder { get; }
-            public bool IsWarning { get; protected set; }
+            public bool IsWarning { get; internal set; }
+            public bool IsProject { get; set; }
 
             public event PropertyChangedEventHandler PropertyChanged;
             protected void Changed(params string[] names)
@@ -40,11 +41,27 @@ namespace FrostyEditor.Windows
             public string Type => Item.Type;
             public bool CanImport => Item.Status != ProjectImport.ItemStatus.CantImport;
             public bool IsConflict => Item.Status == ProjectImport.ItemStatus.AlsoEdited;
+            public int ProjectIndex { get; }
+            public string ProjectName => ImportProjectWindow.ProjectName(Item.Owner);
+
+            // the same asset edited in another of the projects being imported
+            public List<Row> Rivals { get; } = new List<Row>();
+            private string RivalNames => string.Join(", ", Rivals.Select(r => r.ProjectName).Distinct());
 
             public string StatusText
             {
                 get
                 {
+                    if (Rivals.Count > 0 && CanImport)
+                    {
+                        Row winner = Rivals.FirstOrDefault(r => r.IsChecked == true);
+                        if (IsChecked == true)
+                            return "Used over " + RivalNames;
+                        if (winner != null)
+                            return winner.ProjectName + " is used";
+                        return IsConflict ? "Keeps your edits" : "Also in " + RivalNames;
+                    }
+
                     switch (Item.Status)
                     {
                         case ProjectImport.ItemStatus.New: return "New";
@@ -60,6 +77,9 @@ namespace FrostyEditor.Windows
             {
                 get
                 {
+                    if (Rivals.Count > 0 && CanImport)
+                        return string.Format("Also edited in {0}{1}. Only one project's edits can be used: ticking this row unticks the others", RivalNames, IsConflict ? ", and in your project" : "");
+
                     switch (Item.Status)
                     {
                         case ProjectImport.ItemStatus.New: return "An asset the game doesn't have, added by the imported project";
@@ -86,16 +106,29 @@ namespace FrostyEditor.Windows
                     // folders above keep a count, so ticking stays quick with thousands of rows
                     for (FolderRow folder = Parent; folder != null; folder = folder.Parent)
                         folder.CountTick(tick ? 1 : -1);
+
+                    foreach (Row rival in Rivals)
+                    {
+                        if (tick)
+                            rival.IsChecked = false;
+                        rival.Changed(nameof(StatusText));
+                    }
                 }
             }
 
-            // edits in both projects start unticked, so yours are kept unless you choose otherwise
-            public Row(ProjectImport.Item item, string label)
+            public Row(ProjectImport.Item item, string label, int projectIndex)
             {
                 Item = item;
                 Label = label;
-                IsWarning = IsConflict || !CanImport;
-                isChecked = CanImport && !IsConflict;
+                ProjectIndex = projectIndex;
+            }
+
+            // edits in your project start unticked, so yours are kept unless you choose otherwise;
+            // of two imported projects that edit the same asset, the lower one in the list is ticked
+            internal void SetStart()
+            {
+                IsWarning = IsConflict || !CanImport || Rivals.Count > 0;
+                isChecked = CanImport && !IsConflict && !Rivals.Any(r => r.IsConflict || (r.ProjectIndex > ProjectIndex && r.CanImport));
             }
         }
 
@@ -107,13 +140,31 @@ namespace FrostyEditor.Windows
             public override bool IsFolder => true;
             public List<Node> Children { get; } = new List<Node>();
 
+            // set on a project at the top of the list when it can't be imported or is an old format
+            public string Note { get; set; }
+            public string NoteTip { get; set; }
+
             private int ticked;
             private int total;
             private int conflicts;
+            private int shared;
 
-            public string Type => total == 1 ? "1 item" : string.Format("{0} items", total);
-            public string StatusText => conflicts == 0 ? "" : string.Format("{0} edited in both", conflicts);
-            public string StatusTip => "Ticks or unticks everything in this folder";
+            public string Type => IsProject && total == 0 ? "Not imported" : total == 1 ? "1 item" : string.Format("{0} items", total);
+            public string StatusText
+            {
+                get
+                {
+                    if (Note != null)
+                        return Note;
+                    List<string> parts = new List<string>();
+                    if (conflicts > 0)
+                        parts.Add(string.Format("{0} edited in both", conflicts));
+                    if (shared > 0)
+                        parts.Add(string.Format("{0} also in another project", shared));
+                    return string.Join(", ", parts);
+                }
+            }
+            public string StatusTip => NoteTip ?? (IsProject ? "Ticks or unticks everything in this project" : "Ticks or unticks everything in this folder");
             public bool CanImport => total > 0;
 
             private bool isExpanded = true;
@@ -126,7 +177,7 @@ namespace FrostyEditor.Windows
                     Changed(nameof(IsExpanded), nameof(ExpanderText));
                 }
             }
-            public string ExpanderText => isExpanded ? "▾" : "▸";
+            public string ExpanderText => Children.Count == 0 ? "" : isExpanded ? "▾" : "▸";
 
             public bool? IsChecked
             {
@@ -156,14 +207,18 @@ namespace FrostyEditor.Windows
                     ticked++;
                 if (row.IsConflict)
                     conflicts++;
-                IsWarning = conflicts > 0;
+                if (row.Rivals.Count > 0 && row.CanImport)
+                    shared++;
+                IsWarning = conflicts > 0 || shared > 0 || Note != null;
             }
 
             public IEnumerable<Row> Rows => Children.SelectMany(c => c is FolderRow f ? f.Rows : new[] { (Row)c });
         }
 
-        public IEnumerable<ProjectImport.Item> Chosen => rows.Where(r => r.IsChecked == true).Select(r => r.Item);
+        public IEnumerable<ProjectImport.Item> Chosen(ProjectImport import) => rows.Where(r => r.IsChecked == true && r.Item.Owner == import).Select(r => r.Item);
         public bool MakeBackup => backupCheckBox.IsChecked == true;
+
+        internal static string ProjectName(ProjectImport import) => System.IO.Path.GetFileNameWithoutExtension(import.FilePath);
 
         private readonly List<Row> rows = new List<Row>();
         private readonly List<Node> roots = new List<Node>();
@@ -172,20 +227,39 @@ namespace FrostyEditor.Windows
         private string filter = "";
         private bool bulk;
 
-        public ImportProjectWindow(ProjectImport import, bool canBackup)
+        // leftOut: projects that can't be imported, with the reason, shown at the bottom of the list
+        public ImportProjectWindow(IList<ProjectImport> imports, IList<KeyValuePair<string, string>> leftOut, bool canBackup, string backupText, string backupTip)
         {
             InitializeComponent();
 
-            BuildTree(import.Items);
+            ProjectImport.FindShared(imports);
+            bool several = imports.Count + leftOut.Count > 1;
+            for (int i = 0; i < imports.Count; i++)
+                BuildTree(imports[i], i, several);
+            LinkRivals();
+            foreach (KeyValuePair<string, string> project in leftOut)
+                roots.Add(new FolderRow(project.Key, System.IO.Path.GetFileNameWithoutExtension(project.Key)) { Owner = this, IsProject = true, IsExpanded = false, Note = project.Value, NoteTip = project.Value, IsWarning = true });
+
             foreach (Row row in rows)
                 row.PropertyChanged += (s, e) => { if (!bulk && e.PropertyName == nameof(Row.IsChecked)) UpdateCounts(); };
             itemList.ItemsSource = shown;
             Refresh();
 
             conflicts = rows.Count(r => r.IsConflict);
-            headerText.Text = string.Format("Pick what to bring over from {0}", import.DisplayName);
-            infoText.Text = string.Format("{0} saved by {1} (project format {2}). Mod details and the project's title are not imported, only edits. Nothing changes until you press Import, and the project file is only changed when you save.",
-                import.DisplayName, import.Project.Format.Editor, import.Project.Version);
+            if (!several)
+            {
+                ProjectImport import = imports[0];
+                headerText.Text = string.Format("Pick what to bring over from {0}", import.DisplayName);
+                infoText.Text = string.Format("{0} saved by {1} (project format {2}). Mod details and the project's title are not imported, only edits. Nothing changes until you press Import, and the project file is only changed when you save.",
+                    import.DisplayName, import.Project.Format.Editor, import.Project.Version);
+            }
+            else
+            {
+                headerText.Text = imports.Count == 1 ? string.Format("Pick what to bring over from {0}", imports[0].DisplayName) : string.Format("Pick what to bring over from {0} projects", imports.Count);
+                infoText.Text = "Each project has its own folder in the list. When two of them edit the same asset, only one can be ticked, and the one lower in the list starts ticked. Mod details and titles are not imported, only edits. Nothing changes until you press Import, and your project file is only changed when you save.";
+                if (leftOut.Count > 0)
+                    infoText.Text += string.Format(" {0} can't be imported and {1} listed at the bottom with the reason.", leftOut.Count == 1 ? "1 project" : leftOut.Count + " projects", leftOut.Count == 1 ? "is" : "are");
+            }
 
             overwriteCheckBox.Content = conflicts == 1
                 ? "Replace my edits with the imported ones (1 asset is edited in both projects)"
@@ -194,16 +268,26 @@ namespace FrostyEditor.Windows
 
             backupCheckBox.IsEnabled = canBackup;
             backupCheckBox.IsChecked = canBackup && Config.Get("ImportProjectBackup", true);
-            if (!canBackup)
-                backupCheckBox.ToolTip = "Save your project once to turn this on";
+            backupCheckBox.Content = backupText;
+            backupCheckBox.ToolTip = backupTip;
 
             UpdateCounts();
         }
 
-        private void BuildTree(IEnumerable<ProjectImport.Item> items)
+        // with several projects each one is a folder at the top, otherwise its folders are
+        private void BuildTree(ProjectImport import, int index, bool asProject)
         {
             Dictionary<string, FolderRow> folders = new Dictionary<string, FolderRow>(StringComparer.OrdinalIgnoreCase);
-            FolderRow top = new FolderRow("", "");
+            FolderRow top = new FolderRow(import.FilePath, ProjectName(import)) { Owner = this, IsProject = true };
+            if (import.Warning != null)
+            {
+                top.Note = "Older format: legacy files left out";
+                top.NoteTip = import.Warning;
+            }
+            else
+            {
+                top.NoteTip = string.Format("Saved by {0} (project format {1}). Ticks or unticks everything in this project", import.Project.Format.Editor, import.Project.Version);
+            }
 
             FolderRow GetFolder(string path)
             {
@@ -220,20 +304,39 @@ namespace FrostyEditor.Windows
                 return folder;
             }
 
-            foreach (ProjectImport.Item item in items)
+            List<Row> added = new List<Row>();
+            foreach (ProjectImport.Item item in import.Items)
             {
                 // plugin edits and chunks have no folder
                 int slash = item.Status == ProjectImport.ItemStatus.Plugin ? -1 : item.Name.LastIndexOf('/');
                 FolderRow folder = GetFolder(slash < 0 ? "" : item.Name.Substring(0, slash));
-                Row row = new Row(item, item.Name.Substring(slash + 1));
+                Row row = new Row(item, item.Name.Substring(slash + 1), index);
                 folder.Children.Add(row);
-                rows.Add(row);
+                added.Add(row);
             }
+            rows.AddRange(added);
 
-            foreach (Node node in top.Children)
-                roots.Add(Compact(node, null, 0));
-            roots.Sort((a, b) => a.IsFolder != b.IsFolder ? (a.IsFolder ? -1 : 1) : string.Compare(a.Label, b.Label, StringComparison.OrdinalIgnoreCase));
+            List<Node> children = top.Children
+                .Select(node => Compact(node, asProject ? top : null, asProject ? 1 : 0))
+                .OrderBy(c => c.IsFolder ? 0 : 1)
+                .ThenBy(c => c.Label, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            top.Children.Clear();
+            top.Children.AddRange(children);
 
+            if (asProject)
+                roots.Add(top);
+            else
+                roots.AddRange(children);
+        }
+
+        private void LinkRivals()
+        {
+            Dictionary<ProjectImport.Item, Row> byItem = rows.ToDictionary(r => r.Item);
+            foreach (Row row in rows)
+                row.Rivals.AddRange(row.Item.SharedWith.Select(i => byItem[i]));
+            foreach (Row row in rows)
+                row.SetStart();
             foreach (Row row in rows)
             {
                 for (FolderRow folder = row.Parent; folder != null; folder = folder.Parent)
@@ -268,7 +371,8 @@ namespace FrostyEditor.Windows
             return node;
         }
 
-        private bool Matches(Row row) => filter == "" || row.FullName.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0;
+        private bool Matches(Row row) => filter == "" || row.FullName.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0
+            || row.ProjectName.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0;
 
         // the visible rows: open folders, and with a filter only what matches and the folders above it
         private void Refresh()
@@ -278,7 +382,7 @@ namespace FrostyEditor.Windows
             {
                 if (node is FolderRow folder)
                 {
-                    if (filter != "" && !folder.Rows.Any(Matches))
+                    if (filter != "" && !folder.Rows.Any(Matches) && folder.Label.IndexOf(filter, StringComparison.OrdinalIgnoreCase) < 0)
                         return;
                     list.Add(folder);
                     if (folder.IsExpanded || filter != "")

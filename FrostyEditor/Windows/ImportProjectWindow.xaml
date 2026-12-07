@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
         mc:Ignorable="d"
-        Title="Import Project" Height="600" Width="860" MinHeight="360" MinWidth="620"
+        Title="Import Project" Height="640" Width="900" MinHeight="360" MinWidth="620"
         ResizeMode="CanResizeWithGrip" WindowStartupLocation="CenterOwner">
     <Grid Background="{DynamicResource ListBackground}">
         <Grid.RowDefinitions>
@@ -39,7 +39,7 @@
         <ListView x:Name="itemList" Grid.Row="2" Margin="8,0,8,0" SelectionMode="Extended" KeyDown="itemList_KeyDown" MouseDoubleClick="itemList_MouseDoubleClick">
             <ListView.View>
                 <GridView>
-                    <GridViewColumn Header="Asset" Width="470">
+                    <GridViewColumn Header="Asset" Width="420">
                         <GridViewColumn.CellTemplate>
                             <DataTemplate>
                                 <StackPanel Orientation="Horizontal" Margin="{Binding Path=Indent}" ToolTip="{Binding Path=FullName}">
@@ -53,6 +53,9 @@
                                         <Setter TargetName="expander" Property="Visibility" Value="Visible"/>
                                         <Setter TargetName="label" Property="FontWeight" Value="SemiBold"/>
                                     </DataTrigger>
+                                    <DataTrigger Binding="{Binding Path=IsProject}" Value="True">
+                                        <Setter TargetName="label" Property="FontWeight" Value="Bold"/>
+                                    </DataTrigger>
                                 </DataTemplate.Triggers>
                             </DataTemplate>
                         </GridViewColumn.CellTemplate>
@@ -64,7 +67,7 @@
                             </DataTemplate>
                         </GridViewColumn.CellTemplate>
                     </GridViewColumn>
-                    <GridViewColumn Header="Status" Width="170">
+                    <GridViewColumn Header="Status" Width="230">
                         <GridViewColumn.CellTemplate>
                             <DataTemplate>
                                 <TextBlock x:Name="statusText" Text="{Binding Path=StatusText}" ToolTip="{Binding Path=StatusTip}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource FontColor}"/>
@@ -83,8 +86,7 @@
         <StackPanel Grid.Row="3" Margin="8,6,8,0">
             <CheckBox x:Name="overwriteCheckBox" Foreground="{DynamicResource FontColor}" Click="overwriteCheckBox_Click"
                       ToolTip="Ticks or unticks every asset that is edited in both projects. Unticked rows keep your own edits"/>
-            <CheckBox x:Name="backupCheckBox" Margin="0,4,0,0" Content="Save a backup of my project first" Foreground="{DynamicResource FontColor}"
-                      ToolTip="Saves your project as it is now next to it, with '- before import' added to the name, before anything is imported"/>
+            <CheckBox x:Name="backupCheckBox" Margin="0,4,0,0" Foreground="{DynamicResource FontColor}" ToolTipService.ShowOnDisabled="True"/>
         </StackPanel>
 
         <Grid Grid.Row="4" Margin="8,8,8,8">

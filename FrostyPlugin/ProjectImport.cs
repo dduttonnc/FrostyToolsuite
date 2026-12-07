@@ -32,6 +32,11 @@ namespace Frosty.Core
             public string Type { get; internal set; }
             public ItemStatus Status { get; internal set; }
             public string Reason { get; internal set; }
+            public ProjectImport Owner { get; internal set; }
+
+            // rows of other imported projects that edit the same assets: only one of them can be imported
+            public List<Item> SharedWith { get; } = new List<Item>();
+
             internal readonly List<object> Records = new List<object>();
         }
 
@@ -174,7 +179,7 @@ namespace Frosty.Core
 
                     pluginOffset = position;
                     pluginCount = count - i;
-                    Items.Add(new Item { Name = "Edits saved by plugins", Type = type, Status = ItemStatus.Plugin });
+                    Items.Add(new Item { Name = "Edits saved by plugins", Type = type, Status = ItemStatus.Plugin, Owner = this });
                     return false;
                 }
 
@@ -273,6 +278,7 @@ namespace Frosty.Core
 
             foreach (Item item in items)
             {
+                item.Owner = this;
                 foreach (object record in item.Records.Where(IsMissing).ToList())
                 {
                     item.Records.Remove(record);
@@ -386,55 +392,136 @@ namespace Frosty.Core
             return names;
         }
 
-        // All edits are read before anything changes, and a failure puts the open project back as it was.
+        // what a row writes to, so rows of two imported projects that edit the same asset can be found
+        private IEnumerable<string> Keys(Item item)
+        {
+            foreach (object record in item.Records)
+            {
+                switch (record)
+                {
+                    case ProjectFile.EbxRecord ebx:
+                        bool newEbx = addedEbx.Contains(ebx.Name);
+                        if (ebx.IsModified || newEbx)
+                            yield return "ebx:" + ebx.Name.ToLowerInvariant();
+                        if (newEbx)
+                            yield return "guid:" + Project.AddedEbxAssets.First(a => string.Equals(a.Name, ebx.Name, StringComparison.OrdinalIgnoreCase)).Guid;
+                        break;
+                    case ProjectFile.ResRecord res:
+                        bool newRes = addedRes.Contains(res.Name);
+                        if (res.IsModified || newRes)
+                            yield return "res:" + res.Name.ToLowerInvariant();
+                        if (newRes)
+                            yield return "rid:" + Project.AddedResAssets.First(a => string.Equals(a.Name, res.Name, StringComparison.OrdinalIgnoreCase)).ResRid;
+                        break;
+                    case ProjectFile.ChunkRecord chunk:
+                        if (chunk.IsModified || addedChunks.Contains(chunk.Id))
+                            yield return "chunk:" + chunk.Id;
+                        break;
+                    case LegacyRecord legacyRecord:
+                        yield return "legacy:" + legacyRecord.Name.ToLowerInvariant();
+                        break;
+                }
+            }
+        }
+
+        // fills Item.SharedWith for rows that edit an asset another of the projects edits too
+        public static void FindShared(IList<ProjectImport> imports)
+        {
+            Dictionary<string, List<Item>> byKey = new Dictionary<string, List<Item>>();
+            foreach (ProjectImport import in imports)
+            {
+                foreach (Item item in import.Items.Where(i => i.Status != ItemStatus.Plugin && i.Status != ItemStatus.CantImport))
+                {
+                    foreach (string key in import.Keys(item).Distinct())
+                    {
+                        if (!byKey.TryGetValue(key, out List<Item> list))
+                            byKey.Add(key, list = new List<Item>());
+                        list.Add(item);
+                    }
+                }
+            }
+
+            foreach (List<Item> list in byKey.Values.Where(l => l.Count > 1))
+            {
+                foreach (Item item in list)
+                {
+                    foreach (Item other in list)
+                    {
+                        if (other.Owner != item.Owner && !item.SharedWith.Contains(other))
+                            item.SharedWith.Add(other);
+                    }
+                }
+            }
+        }
+
         public Result Apply(IEnumerable<Item> chosen, Action<string, double> progress)
         {
-            List<Item> items = chosen.ToList();
-            bool withPlugins = items.Any(i => i.Status == ItemStatus.Plugin);
-            List<object> records = items.SelectMany(i => i.Records).Distinct().ToList();
+            return Apply(new List<(ProjectImport, List<Item>)> { (this, chosen.ToList()) }, progress);
+        }
 
-            FileInfo info = new FileInfo(FilePath);
-            if (!info.Exists || info.Length != fileLength || info.LastWriteTimeUtc != fileTime)
-                throw new InvalidDataException("the file was changed after it was picked. Import it again");
-
-            Result result = new Result { Imported = items.Count };
-            using (FileStream stream = new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+        // All edits of every project are read before anything changes, and a failure puts the open project back as it was.
+        // Projects are merged in list order.
+        public static Result Apply(IList<(ProjectImport Import, List<Item> Items)> parts, Action<string, double> progress)
+        {
+            parts = parts.Where(p => p.Items.Count > 0).ToList();
+            foreach (ProjectImport import in parts.Select(p => p.Import))
             {
-                Dictionary<object, object> data = ReadData(stream, records, progress);
+                FileInfo info = new FileInfo(import.FilePath);
+                if (!info.Exists || info.Length != import.fileLength || info.LastWriteTimeUtc != import.fileTime)
+                    throw new InvalidDataException(string.Format("{0} was changed after it was picked. Import it again", import.DisplayName));
+            }
 
-                List<Snapshot> undo = new List<Snapshot>();
-                List<BundleEntry> newBundles = new List<BundleEntry>();
-                try
-                {
-                    progress("Merging edits", 90.0);
-                    ApplyRecords(records, data, undo, newBundles, result);
-                }
-                catch
-                {
-                    Undo(undo, newBundles);
-                    throw;
-                }
+            Result result = new Result { Imported = parts.Sum(p => p.Items.Count) };
+            List<List<object>> records = parts.Select(p => p.Items.SelectMany(i => i.Records).Distinct().ToList()).ToList();
+            List<Dictionary<object, object>> data = new List<Dictionary<object, object>>();
 
-                foreach (Snapshot snapshot in undo)
-                {
-                    if (!(snapshot.Entry is LegacyFileEntry))
-                        snapshot.Entry.IsDirty = true;
-                }
+            for (int i = 0; i < parts.Count; i++)
+            {
+                ProjectImport import = parts[i].Import;
+                if (parts.Count > 1)
+                    progress(string.Format("Reading {0}", import.DisplayName), i * 90.0 / parts.Count);
+                using (FileStream stream = new FileStream(import.FilePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+                    data.Add(import.ReadData(stream, records[i], progress, i * 90.0 / parts.Count, 90.0 / parts.Count));
+            }
 
-                if (withPlugins && pluginOffset >= 0)
-                    ApplyPluginEdits(stream, result);
+            List<Snapshot> undo = new List<Snapshot>();
+            List<BundleEntry> newBundles = new List<BundleEntry>();
+            try
+            {
+                progress("Merging edits", 90.0);
+                for (int i = 0; i < parts.Count; i++)
+                    parts[i].Import.ApplyRecords(records[i], data[i], undo, newBundles, result);
+            }
+            catch
+            {
+                Undo(undo, newBundles);
+                throw;
+            }
+
+            foreach (Snapshot snapshot in undo)
+            {
+                if (!(snapshot.Entry is LegacyFileEntry))
+                    snapshot.Entry.IsDirty = true;
+            }
+
+            foreach ((ProjectImport Import, List<Item> Items) part in parts)
+            {
+                if (part.Import.pluginOffset < 0 || !part.Items.Any(i => i.Status == ItemStatus.Plugin))
+                    continue;
+                using (FileStream stream = new FileStream(part.Import.FilePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+                    part.Import.ApplyPluginEdits(stream, result);
             }
             return result;
         }
 
-        private Dictionary<object, object> ReadData(Stream stream, List<object> records, Action<string, double> progress)
+        private Dictionary<object, object> ReadData(Stream stream, List<object> records, Action<string, double> progress, double start, double span)
         {
             Dictionary<object, object> data = new Dictionary<object, object>();
             int done = 0;
             int shown = -1;
             foreach (object record in records)
             {
-                int percent = ++done * 90 / Math.Max(1, records.Count);
+                int percent = (int)(start + ++done * span / Math.Max(1, records.Count));
                 if (percent != shown)
                 {
                     shown = percent;
@@ -470,7 +557,7 @@ namespace Frosty.Core
                 catch (Exception e)
                 {
                     // a res handled by a plugin that isn't installed lands here too
-                    throw new InvalidDataException(string.Format("the edits to {0} could not be read: {1}", RecordName(record), e.Message), e);
+                    throw new InvalidDataException(string.Format("the edits to {0} in {1} could not be read: {2}", RecordName(record), DisplayName, e.Message), e);
                 }
             }
             return data;
@@ -760,14 +847,14 @@ namespace Frosty.Core
 
                     if (reader.Position == position)
                     {
-                        result.Warnings.Add(string.Format("'{0}' edits made with a plugin this Editor does not have were left out", type));
+                        result.Warnings.Add(string.Format("{0}: '{1}' edits made with a plugin this Editor does not have were left out", DisplayName, type));
                         return;
                     }
                 }
             }
             catch (Exception e)
             {
-                result.Warnings.Add(string.Format("the plugin edits could not all be imported: {0}", e.Message));
+                result.Warnings.Add(string.Format("{0}: the plugin edits could not all be imported: {1}", DisplayName, e.Message));
             }
         }
     }
