@@ -1,0 +1,81 @@
+# The Editor
+
+Notes on the parts of the Editor this fork changed most: project files, which format gets saved for which game, exporting mods, and plugins.
+
+## Project files (.fbproject)
+
+Two kinds:
+
+- **Binary**, magic `0x00005954534F5246`, then a u32 version. Read by `FrostyPlugin/IO/ProjectFile.cs`, written by `ProjectFileWriter.cs`, both driven from `FrostyProject.cs`.
+- **Legacy**, a `DbObject` with `version`, `gameProfile`, `modSettings` and so on (`FrostyProject.LegacyLoad`). Only very old projects.
+
+### Versions and layouts
+
+Binary versions 9 to 19 are read. Other Editors reused version numbers for different layouts, so one version can have more than one layout (`ProjectFormat.cs`):
+
+| Version | Written by | Differences |
+|---|---|---|
+| 9 to 13 | older Editors | user data from 12, bundle lists from 13 |
+| 14 | Frosty 1.0.6 | chunk first mip and h32 before the modified flag |
+| 14, 15 | Frosty 1.0.7 | chunks list their superbundles |
+| 16 | Frosty 1.0.7 | both of the above |
+| 17 | the Veilguard Editor | adds the mod page link |
+| 17 | the Dead Space and NFS Unbound Editor | no link |
+| 18 | the Veilguard Editor | adds Dex data |
+| 19 | this Editor (and the Veilguard Editor) | everything above |
+
+`ProjectFile.Read` tries every layout for the file's version, first with strict sanity checks and then without, and keeps the first one that reads to the end. It builds an index of the whole file (the data stays on disk) before anything in the Editor changes, so a file that can't be read fails cleanly with the reason and the section it failed in.
+
+Body order: profile key, created and modified times, game `head`, mod details and images, added bundles / ebx / res / chunks, edited ebx, edited res, edited chunks, then the custom data list (plugins' own data).
+
+After the custom data there can be an **extra block** (magic `0x02005954534F5246`, version 1) for what the chosen layout can't hold: the mod page link, chunk superbundles, and the plugins' custom data when saving in the 1.0.6 layout. Other Editors stop reading before it.
+
+### Which format is saved
+
+`SaveFormat.Current` picks per game:
+
+| Game | Project | Mod (.fbmod) | Opens in |
+|---|---|---|---|
+| DAI, MEA | version 14 (1.0.6 layout) | version 5 | Frosty 1.0.6 and this Editor |
+| every other game | version 19 | version 7 | this Editor and the Veilguard Editor |
+
+'Always Save In The Newest Format' (`AlwaysSaveNewestFormat`, Options > Editor, default off) always saves the newest. In the 1.0.6 format, plugin edits that Frosty 1.0.6 can't read (initfs files, for example) are left out of exported mods with a warning in the log. After saving, the log says which format was used and which Editor opens it.
+
+## Exporting a mod
+
+`FrostyModWriter.WriteProject` writes the .fbmod (format in [mod-formats.md](mod-formats.md)):
+
+1. Header and mod details, icon, screenshots and Dex data.
+2. Added bundles (unless the config key `AddedBundlesFbmod` is false).
+3. Changed ebx. Edits that only touch transient fields (like ids) are skipped. A changed (not added) asset whose type has a custom handler, for example a localized string table, saves through the handler, so the Mod Manager can merge it with other mods.
+4. Changed res, then chunks (chunks are only written when changed directly, not through their ebx or res).
+5. Plugin custom data.
+6. The data table.
+
+When a plugin has put bundles on the whitelist (`App.WhitelistedBundles`), a launch from the Editor leaves out ebx that isn't in any of them, and the executor drops bundle changes outside them.
+
+## Plugins
+
+`PluginManager` loads every dll under `Plugins\` (sub folders too). A plugin registers what it adds with assembly attributes from `FrostyPlugin/Attributes`, for example:
+
+- `RegisterAssetDefinition`: an editor and icon for an asset type
+- `RegisterCustomHandler`: a handler that saves an ebx or res type to mods and merges several mods' changes at apply time
+- `RegisterMenuExtension`, `RegisterToolbarExtension`, `RegisterTabExtension`, `RegisterDataExplorerContextMenu`: UI
+- `RegisterOptionsExtension`, `RegisterStartupAction`, `RegisterExecutionAction`, `RegisterProfile`, `RegisterThirdPartyDll`
+
+`PluginValidForProfile` and `PluginNotValidForProfile` limit a plugin to certain games. The Mod Manager loads plugins too, for their handlers and launch actions.
+
+`BlankPlugin` is an empty plugin project to start a new one from.
+
+## Settings shared with the Mod Manager
+
+The settings both programs use (launch, logging, theme, CPU threads and a few per-game ones, listed in `SharedConfig`) live in `%LocalAppData%\Frosty\shared_config.json`. Each program also keeps its own config file, and a file watcher picks up the other program's saves. The Editor's 'Share Settings With Mod Manager' (`ShareSettings`, default on) turns this off for the Editor.
+
+## Imports with DAI rules
+
+- Mesh import has DAI-only handling for the 63 bone limit, see [dai.md](dai.md).
+- Texture import compresses the chunk in two parts at the header's first mip (`Utils.CompressTexture`), see [dai.md](dai.md).
+
+## MeshVariationDatabase
+
+For DAI, MEA and other games that use `MeshVariationDatabase` ebx, the Editor builds an index of every variation the first time it needs one and keeps it in `Caches\<cache name>_mvdb.cache` (`FrostyPlugin/Viewport/MeshVariationDb.cs`). The mesh viewer uses it to find each mesh's materials and textures. The newer games (DAV, Dead Space, NFS Unbound, recent FIFA and Madden) skip it.

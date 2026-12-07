@@ -1,0 +1,90 @@
+# Applying mods and ModData
+
+Frosty doesn't change the game's data files to apply mods. It does change a few files in the game folder at launch: the dlls listed under Launch, the Mirror's Edge Catalyst offline fix (replaces a game dll, keeping a backup), FIFA 17 to 20's `fifaconfig.exe`, and the DatapathFix plugin, which swaps the game's exe on some setups. It builds a copy of the changed data in `ModData\<pack>` inside the game folder, links the rest to the game's data, and starts the game with `-dataPath` pointing there.
+
+Everything here is in `FrostyModSupport/FrostyModExecutor.cs` unless a file is named.
+
+## Who calls it
+
+`FrostyModExecutor.Run(fs, cancelToken, logger, modsFolder, packName, extraArgs, modPaths)`:
+
+- Launch and Build ModData in the main window (`MainWindow.ApplyMods`). Build ModData sets `BuildOnly`, Rebuild sets `ForceRebuild` too.
+- Launch on the Load Profile window and desktop shortcuts (`QuickLaunch`). These first run it with `CheckOnly` to see whether ModData is up to date. If it isn't, the Mod Manager loads as usual and builds it from there. If it is, they run it again with `NoBuild` to launch.
+
+Launch plugins (Launch Platform, DatapathFix) run before it, only when launching (`PluginManager.RunPreLaunchActions`).
+
+## Load order
+
+`modPaths` is the pack's applied mods in their saved order, and a later mod beats an earlier one when both change the same asset. 'Bottom wins' shows that order as it is. 'Top wins' (saved as `ApplyModOrder` = `Priority`) only flips how the list is drawn, by docking the items from the bottom (`orderComboBox_SelectionChanged`). The mods are applied the same way in both.
+
+## Does ModData need building?
+
+`RunMods` decides before it loads anything. ModData is (re)built when:
+
+- `<patch folder>\mods.json` is missing, or its list differs from the applied mods. Each entry has the mod's name, version, category, file name and a hash made of the file's size and last write time. Legacy mods (converted .daimods too) get no hash, so a changed legacy mod file with the same name, version, category and file name doesn't trigger a rebuild.
+- The game was patched: the `head` in ModData's layout.toc isn't the game's (`IsSamePatch`). The old ModData folder is deleted.
+- `<patch folder>\moddata_version.txt` doesn't match. Its first line is the game's `DataVersions.ModDataVersion`, plus `shadow repair off` for DAI when that option is off. Its second line stamps mods.json's time and size, so ModData that another Frosty version rebuilt is caught too.
+- One of ModData's links to the game's data is missing or broken.
+- Rebuild was asked for.
+
+To make every player's ModData for one game rebuild once, raise that game's `ModDataVersion` in `FrostySdk/DataVersions.cs`.
+
+## The build, step by step
+
+The step names are the ones in the log and the progress window.
+
+1. **Loading the cache.** Reuses the Mod Manager's loaded asset manager when it's for the same game folder and `head`, otherwise loads one (see [cache.md](cache.md)).
+2. **Loading mods.** Collections are expanded into their mods. New format mods go through `ProcessModResources`, legacy ones (including converted .daimods) through `ProcessLegacyModResources`. Both fill the same tables:
+   - `m_modifiedEbx`, `m_modifiedRes`, `m_modifiedChunks`: the winning version of each changed asset
+   - `m_modifiedBundles`: per bundle hash, what to Add, Modify and Remove
+   - `m_addedBundles`, `m_modifiedSuperBundles`, `m_addedSuperBundles`
+   - `m_archiveData`: sha1 to compressed data, with a reference count so data no mod uses any more is dropped
+3. **Applying handlers.** Custom handlers (from plugins) turn their merged data into the final asset. Then, for DAI only, `ReconcileTextureChunks` and the outfit repair (`RepairDaiShadowSections`), see [dai.md](dai.md).
+4. **Cleaning up ModData.** From here on `ModDataChanging` is set, so a cancel asks first (unless 'Ask Before Stopping an Apply' is off). Old tocs, sbs, cats and mods.json are deleted (layout.toc and the links stay). Missing links to the game are made: elevated `mklink` commands in a `run.bat`, or .NET symlinks when 'Alternate SymLink Method' (`UseAltSymLink`) is on. The game's cas files are linked and its cas.cat files copied.
+5. **Applying mods.** Tasks on `WorkerPool`, using the action class for the game (one per superbundle, except FIFA 19/20 and Madden 20, one per catalog):
+
+   | Action (file in `Actions/`) | Games |
+   |---|---|
+   | `SuperBundleAction` (StandardModExecutor) | DAI, MEA and every game not listed below |
+   | `CasBundleAction` (CasModExecutor) | DAV, Dead Space, NFS Unbound, NFS Heat, Anthem, PvZ BfN, FIFA 21/22, Madden 22/23 |
+   | `ManifestBundleAction` (ManifestModExecutor) | SWBF2, BFV, Squadrons |
+   | `FifaBundleAction` (FifaModExecutor) | FIFA 19/20, Madden 20 |
+
+   For DAI and MEA the biggest superbundles start first. Each task writes a new toc and sb for its superbundle if a mod touches it. A patch toc or sb nothing changed is linked from the game instead, and a superbundle that only exists in the base data and isn't touched gets nothing in the patch folder.
+6. **Writing archive data.** New data goes into new cas files numbered after the game's last one, and each catalog gets a new cas.cat that lists the game's entries and the new ones (`WriteArchiveData`). `CasBundleAction` games (DAV, Dead Space and the others in its row) have no cas.cat and write their new cas files during step 5 instead.
+7. **Writing manifest.** initfs, layout.toc (for DAI every superbundle with an .sb in ModData's patch folder is marked `delta`), Dex mods (DAV) and last of all mods.json and moddata_version.txt. Writing those two last means a build that stops part way is rebuilt next time.
+
+A cancel waits (up to 5 minutes) for the superbundle tasks to finish before ModData is touched (`WaitForBundleTasks`), since they keep the .sb files open.
+
+## The ModData folder (DAI)
+
+```
+<game>\ModData\<pack>\
+  Data\                      link to <game>\Data
+  Update\<each DLC folder>\  link to <game>\Update\<DLC folder>
+  Update\Patch\package.mft   written on every launch and build (patch version, see dai.md)
+  Update\Patch\Data\
+    layout.toc, initfs_win32
+    mods.json, moddata_version.txt
+    <superbundle>.toc / .sb  rewritten by the apply, or links to the game's
+    <catalog>\cas.cat        rewritten
+    <catalog>\cas_NN.cas     links to the game's, plus new ones with mod data
+```
+
+MEA is the same idea with `Patch` in place of `Update\Patch\Data` and the whole `Update` folder linked. Games with no patch folder (DAV, Dead Space) rebuild the `Data` folder layout instead and link each cas file. Dead Space ignores `-dataPath`, so its exe is placed inside ModData and started from there (`PrepareExeInModData`).
+
+## Launch
+
+After ModData is ready (or was already up to date):
+
+- DAI: `DaiPatchVersion.WriteModDataManifest` writes ModData's package.mft (see [dai.md](dai.md)). This also runs for Build ModData.
+- Every game except DAI, BF4, NFS 2015 and NFS Rivals: Frosty's `CryptBase.dll` (`FrostyModSupport/ThirdParty`) is copied into the game folder, and an old `bcrypt.dll` there is deleted. It's the signature bypass that lets these games accept modified data. **We haven't documented how it works inside.**
+- DAV: the `version.dll` early loader (`StartupShim`), see [dav-and-mea.md](dav-and-mea.md).
+- Mirror's Edge Catalyst: the offline fix, when it's on.
+- `LaunchGame` starts `<profile key>.exe -dataPath "<ModData\pack>"` plus the game's command line arguments. Steam copies of DAI and MEA (a `steam_appid.txt` in the game folder, DatapathFix off) and the 'Launch Game Using Steam Protocol' option go through `steam://run/<app id>//<args>/` instead.
+
+## Logs
+
+- The normal log gets each step's time, the slowest superbundles and a memory line.
+- 'ModData Build Log' (`PrintLog`) saves a `ModDataBuild_<date>` file in `Logs` listing the superbundles, bundles and chunks the mods added or changed. Developer builds always write it.
+- 'Diagnostic Logging' adds detail on links, files and checks (`DiagnosticLog`).
