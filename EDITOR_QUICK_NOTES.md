@@ -39,6 +39,7 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 - The Bundle Editor no longer crashes on cloth assets in DAI and other older games
 - Duplicate now works on cloth assets in DAI and other older games
 - Duplicate now works on pathfinding assets in DAI and other older games
+- Exporting a VersionData asset as text no longer crashes in DAI and MEA
 
 ## 1.7.8
 

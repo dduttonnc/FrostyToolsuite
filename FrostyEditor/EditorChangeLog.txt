@@ -56,6 +56,7 @@ Improvements:
 - Editor (MEA): the Bundle Editor no longer crashes the same way on DefaultGeometryModifier and DynamicMorphHeadData assets (untested)
 - Editor: Duplicate now works on cloth assets in DAI and other older games. Before, it logged 'Failed to duplicate' and left a half-made copy that shared the original's cloth data
 - Editor: Duplicate now works on pathfinding assets (PathfindingBlobAsset) in DAI and other older games. Before, it logged 'Failed to duplicate' and left a half-made copy. Each of the asset's blobs gets its own copy
+- Editor: exporting a VersionData asset as text no longer crashes in DAI, MEA and other older games, which have no data branch id
 
 v1.7.8 - 2026.12.02.1
 --------

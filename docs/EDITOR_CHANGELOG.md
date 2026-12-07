@@ -46,6 +46,7 @@ Code changes are marked with a `[DAI fix]` comment (`[MEA fix]`, `[DS fix]`, `[S
 - Bundle Editor: the ClothAsset, ClothWrappingAsset, ClothColliderSetAsset, DefaultGeometryModifier and DynamicMorphHeadData handlers get their res through `LinkedRes.Get`, which tries each field name and skips the res when the game's type has none or it isn't found. ClothAsset's res field is `HavokClothResource` in DAI, SWBF 2015, MEC, BF1, BF4, BFV, PvZ2 and NFS 2016, `ClothAssetResource` in MEA and newer games. MEA has neither res field on the other two (`Plugins/BundleEditorPlugin/BundleEditor.cs`)
 - Duplicate: `ClothExtension` reads the res field by reflection, `ClothAssetResource` or `HavokClothResource`, and keeps the original res type for the Havok one. No res, no res copy (`Plugins/DuplicationPlugin/DuplicateContextMenuItem.cs`)
 - Duplicate: `PathfindingExtension` copies the chunk of `Blob`, or of every entry in `Blobs` where the game has a list (DAI, MEC, BF4, BF Hardline, BF1, BFV, PvZ GW1 and GW2, NFS 2014 and 2016, FIFA 17, SWBF 2015) (`Plugins/DuplicationPlugin/DuplicateContextMenuItem.cs`)
+- VersionData text export skips the `databranchid` line when the game's VersionData has no `DataBranchId` (`Plugins/VersionDataPlugin/VersionDataAssetDefinition.cs`)
 
 ## 1.7.8
 
