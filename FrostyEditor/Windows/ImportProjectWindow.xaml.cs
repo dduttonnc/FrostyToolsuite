@@ -219,7 +219,7 @@ namespace FrostyEditor.Windows
         public IEnumerable<ProjectImport.Item> Chosen(ProjectImport import) => rows.Where(r => r.IsChecked == true && r.Item.Owner == import).Select(r => r.Item);
         public bool MakeBackup => backupCheckBox.IsChecked == true;
 
-        internal static string ProjectName(ProjectImport import) => System.IO.Path.GetFileNameWithoutExtension(import.FilePath);
+        internal static string ProjectName(ProjectImport import) => import.IsMod ? import.DisplayName : System.IO.Path.GetFileNameWithoutExtension(import.FilePath);
 
         private readonly List<Row> rows = new List<Row>();
         private readonly List<Node> roots = new List<Node>();
@@ -227,6 +227,9 @@ namespace FrostyEditor.Windows
         private readonly int conflicts;
         private string filter = "";
         private bool bulk;
+        private readonly bool several;
+        private GridViewColumn sortColumn;
+        private bool sortDescending;
 
         // leftOut: projects that can't be imported, with the reason, shown at the bottom of the list
         // folderNote: for Import Folder, says whether subfolders were taken and where that is set
@@ -241,7 +244,7 @@ namespace FrostyEditor.Windows
             }
 
             ProjectImport.FindShared(imports);
-            bool several = imports.Count + leftOut.Count > 1;
+            several = imports.Count + leftOut.Count > 1;
             for (int i = 0; i < imports.Count; i++)
                 BuildTree(imports[i], i, several);
             LinkRivals();
@@ -258,15 +261,19 @@ namespace FrostyEditor.Windows
             {
                 ProjectImport import = imports[0];
                 headerText.Text = string.Format("Pick what to bring over from {0}", import.DisplayName);
-                infoText.Text = string.Format("{0} saved by {1} (project format {2}). Mod details and the project's title are not imported, only edits. Nothing changes until you press Import, and the project file is only changed when you save.",
+                if (import.IsMod)
+                    infoText.Text = string.Format("{0} is a mod{1}. Its edits come in as edits to your project, so you can change them and export your own mod. Mod details are not imported, only edits. Nothing changes until you press Import, and the project file is only changed when you save.",
+                        string.IsNullOrEmpty(import.ModTitle) ? import.DisplayName : import.ModTitle, string.IsNullOrEmpty(import.ModAuthor) ? "" : " by " + import.ModAuthor);
+                else
+                    infoText.Text = string.Format("{0} saved by {1} (project format {2}). Mod details and the project's title are not imported, only edits. Nothing changes until you press Import, and the project file is only changed when you save.",
                     import.DisplayName, import.SavedBy, import.FormatVersion);
             }
             else
             {
-                headerText.Text = imports.Count == 1 ? string.Format("Pick what to bring over from {0}", imports[0].DisplayName) : string.Format("Pick what to bring over from {0} projects", imports.Count);
-                infoText.Text = "Each project has its own folder in the list. When two of them edit the same asset, only one can be ticked, and the one lower in the list starts ticked. Mod details and titles are not imported, only edits. Nothing changes until you press Import, and your project file is only changed when you save.";
+                headerText.Text = imports.Count == 1 ? string.Format("Pick what to bring over from {0}", imports[0].DisplayName) : string.Format("Pick what to bring over from {0} {1}", imports.Count, Kind(imports.Select(i => i.FilePath), false));
+                infoText.Text = "Each one has its own folder in the list. When two of them edit the same asset, only one can be ticked, and the one lower in the list starts ticked. Mod details and titles are not imported, only edits. Nothing changes until you press Import, and your project file is only changed when you save.";
                 if (leftOut.Count > 0)
-                    infoText.Text += string.Format(" {0} can't be imported and {1} listed at the bottom with the reason.", leftOut.Count == 1 ? "1 project" : leftOut.Count + " projects", leftOut.Count == 1 ? "is" : "are");
+                    infoText.Text += string.Format(" {0} can't be imported and {1} listed at the bottom with the reason.", leftOut.Count + " " + Kind(leftOut.Select(p => p.Key), leftOut.Count == 1), leftOut.Count == 1 ? "is" : "are");
             }
 
             // converting is always on, so say what to do if a converted project comes over wrong
@@ -293,12 +300,31 @@ namespace FrostyEditor.Windows
             UpdateCounts();
         }
 
+        // "projects", "mods" or "files" for a mix of both
+        private static string Kind(IEnumerable<string> paths, bool one)
+        {
+            int mods = paths.Count(ProjectImport.IsModFile);
+            string kind = mods == 0 ? "project" : mods == paths.Count() ? "mod" : "file";
+            return one ? kind : kind + "s";
+        }
+
         // with several projects each one is a folder at the top, otherwise its folders are
         private void BuildTree(ProjectImport import, int index, bool asProject)
         {
             Dictionary<string, FolderRow> folders = new Dictionary<string, FolderRow>(StringComparer.OrdinalIgnoreCase);
             FolderRow top = new FolderRow(import.FilePath, ProjectName(import)) { Owner = this, IsProject = true };
-            if (import.Warning != null)
+            if (import.IsMod)
+            {
+                top.TypeNote = ", mod";
+                top.NoteTip = string.Format("{0}{1}, made by {2}. Ticks or unticks everything in this mod", string.IsNullOrEmpty(import.ModTitle) ? import.DisplayName : import.ModTitle,
+                    string.IsNullOrEmpty(import.ModAuthor) ? "" : " by " + import.ModAuthor, import.SavedBy);
+                if (import.LeftOut.Count > 0)
+                {
+                    top.Note = import.LeftOut.Count == 1 ? "1 edit left out, see the log" : string.Format("{0} edits left out, see the log", import.LeftOut.Count);
+                    top.NoteTip = "A project can't hold these, so they are left out:\n" + string.Join("\n", import.LeftOut.Take(15)) + (import.LeftOut.Count > 15 ? "\n..." : "");
+                }
+            }
+            else if (import.Warning != null)
             {
                 top.Note = "Older format: legacy files left out";
                 top.NoteTip = import.Warning;
@@ -394,6 +420,50 @@ namespace FrostyEditor.Windows
             node.Parent = parent;
             node.Depth = depth;
             return node;
+        }
+
+        // [Editor fix] a column header sorts by that column, again to reverse. Projects keep their order, as it decides which one wins
+        private void itemList_HeaderClick(object sender, RoutedEventArgs e)
+        {
+            if (!(e.OriginalSource is GridViewColumnHeader header) || header.Column == null)
+                return;
+
+            sortDescending = header.Column == sortColumn && !sortDescending;
+            sortColumn = header.Column;
+            foreach (GridViewColumn column in new[] { assetColumn, typeColumn, statusColumn })
+            {
+                string title = column == assetColumn ? "Asset" : column == typeColumn ? "Type" : "Status";
+                column.Header = column == sortColumn ? title + (sortDescending ? " ▼" : " ▲") : title;
+            }
+
+            if (several)
+            {
+                foreach (FolderRow project in roots.OfType<FolderRow>())
+                    SortChildren(project.Children);
+            }
+            else
+            {
+                SortChildren(roots);
+            }
+            Refresh();
+        }
+
+        // folders stay above assets, sorted by name; assets by the sort column, then by name
+        private void SortChildren(List<Node> nodes)
+        {
+            Func<Row, string> key = sortColumn == typeColumn ? r => r.Type : sortColumn == statusColumn ? r => r.StatusText : (Func<Row, string>)(r => r.Label);
+            IEnumerable<FolderRow> folders = nodes.OfType<FolderRow>().OrderBy(f => f.Label, StringComparer.OrdinalIgnoreCase);
+            if (sortDescending && sortColumn == assetColumn)
+                folders = folders.Reverse();
+            IOrderedEnumerable<Row> assets = sortDescending
+                ? nodes.OfType<Row>().OrderByDescending(key, StringComparer.OrdinalIgnoreCase)
+                : nodes.OfType<Row>().OrderBy(key, StringComparer.OrdinalIgnoreCase);
+            List<Node> sorted = folders.Cast<Node>().Concat(assets.ThenBy(r => r.Label, StringComparer.OrdinalIgnoreCase)).ToList();
+
+            nodes.Clear();
+            nodes.AddRange(sorted);
+            foreach (FolderRow folder in sorted.OfType<FolderRow>())
+                SortChildren(folder.Children);
         }
 
         private bool Matches(Row row) => filter == "" || row.FullName.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0

@@ -38,10 +38,10 @@
             <Button x:Name="collapseAllButton" Grid.Column="4" Content="Collapse All" Width="76" Height="22" Margin="4,0,0,0" ToolTip="Close every folder" Click="collapseAllButton_Click"/>
         </Grid>
 
-        <ListView x:Name="itemList" Grid.Row="2" Margin="8,0,8,0" SelectionMode="Extended" KeyDown="itemList_KeyDown" MouseDoubleClick="itemList_MouseDoubleClick">
+        <ListView x:Name="itemList" Grid.Row="2" Margin="8,0,8,0" SelectionMode="Extended" KeyDown="itemList_KeyDown" MouseDoubleClick="itemList_MouseDoubleClick" GridViewColumnHeader.Click="itemList_HeaderClick">
             <ListView.View>
                 <GridView>
-                    <GridViewColumn Header="Asset" Width="420">
+                    <GridViewColumn x:Name="assetColumn" Header="Asset" Width="420">
                         <GridViewColumn.CellTemplate>
                             <DataTemplate>
                                 <StackPanel Orientation="Horizontal" Margin="{Binding Path=Indent}" ToolTip="{Binding Path=FullName}">
@@ -62,14 +62,14 @@
                             </DataTemplate>
                         </GridViewColumn.CellTemplate>
                     </GridViewColumn>
-                    <GridViewColumn Header="Type" Width="130">
+                    <GridViewColumn x:Name="typeColumn" Header="Type" Width="130">
                         <GridViewColumn.CellTemplate>
                             <DataTemplate>
                                 <TextBlock Text="{Binding Path=Type}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource SecondaryFontBrush}"/>
                             </DataTemplate>
                         </GridViewColumn.CellTemplate>
                     </GridViewColumn>
-                    <GridViewColumn Header="Status" Width="230">
+                    <GridViewColumn x:Name="statusColumn" Header="Status" Width="230">
                         <GridViewColumn.CellTemplate>
                             <DataTemplate>
                                 <TextBlock x:Name="statusText" Text="{Binding Path=StatusText}" ToolTip="{Binding Path=StatusTip}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource FontColor}"/>

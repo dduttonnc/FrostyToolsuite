@@ -211,6 +211,16 @@ namespace Frosty.Core.IO
                     firstMip = entry.ModifiedEntry.FirstMip;
                     userData = entry.ModifiedEntry.UserData;
 
+                    // [DAI fix] textures split by older Editors go out whole
+                    if (DaiTextureChunks.IsDai && logicalOffset != 0 && rangeStart != 0)
+                    {
+                        logicalSize += logicalOffset;
+                        logicalOffset = 0;
+                        rangeStart = 0;
+                        rangeEnd = (uint)entry.ModifiedEntry.Data.Length;
+                        firstMip = 0;
+                    }
+
                     if (format.IsFrosty106)
                     {
                         // as Frosty 1.0.6 wrote it: its Mod Manager reads flag 2 as a chunk for the chunks bundle

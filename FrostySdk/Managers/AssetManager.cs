@@ -1480,10 +1480,16 @@ namespace FrostySdk.Managers
             }
         }
 
-        private Stream GetAssetData(AssetEntry entry)
+        // the game's own data, ignoring any edits
+        public Stream GetOriginalAsset(AssetEntry entry)
+        {
+            return entry.IsAdded ? null : GetAssetData(entry, original: true);
+        }
+
+        private Stream GetAssetData(AssetEntry entry, bool original = false)
         {
             // return modified data
-            if (entry.ModifiedEntry != null && entry.ModifiedEntry.Data != null)
+            if (!original && entry.ModifiedEntry != null && entry.ModifiedEntry.Data != null)
                 return m_resourceManager.GetResourceData(entry.ModifiedEntry.Data);
 
             // otherwise, find and return original data

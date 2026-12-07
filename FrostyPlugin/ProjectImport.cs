@@ -14,7 +14,7 @@ using System.Linq;
 namespace Frosty.Core
 {
     // [Editor fix] brings the edits of another project into the open one
-    public sealed class ProjectImport
+    public sealed partial class ProjectImport
     {
         public enum ItemStatus
         {
@@ -79,8 +79,8 @@ namespace Frosty.Core
 
         // projects from early Editors are read into an index on the fly, the file itself is never changed
         public bool IsEarlyProject => earlyVersion != 0;
-        public uint FormatVersion => IsEarlyProject ? earlyVersion : Project.Version;
-        public string SavedBy => IsEarlyProject ? "an early Frosty Editor" : Project.Format.Editor;
+        public uint FormatVersion => IsMod ? modVersion : IsEarlyProject ? earlyVersion : Project.Version;
+        public string SavedBy => IsMod ? (modKind == ".daimod" ? "the DAI modding tool" : "a Frosty Editor") : IsEarlyProject ? "an early Frosty Editor" : Project.Format.Editor;
         public List<Item> Items { get; } = new List<Item>();
 
         // set for old projects: the user is asked before going on
@@ -119,6 +119,9 @@ namespace Frosty.Core
         {
             if (!string.IsNullOrEmpty(openProject) && string.Equals(Path.GetFullPath(path), Path.GetFullPath(openProject), StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("it is the project you have open");
+
+            if (IsModFile(path))
+                return OpenMod(path);
 
             ProjectImport import;
             using (FileStream stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
@@ -694,7 +697,11 @@ namespace Frosty.Core
                 {
                     try
                     {
-                        if (import.IsEarlyProject)
+                        if (import.IsMod)
+                        {
+                            import.modData = ReadMod(import.FilePath, stream).Data;
+                        }
+                        else if (import.IsEarlyProject)
                         {
                             import.earlyData = new List<byte[]>();
                             ReadEarlyProject(stream, import.earlyData, out uint _);
@@ -704,6 +711,7 @@ namespace Frosty.Core
                     finally
                     {
                         import.earlyData = null;
+                        import.modData = null;
                     }
                 }
             }
@@ -757,7 +765,7 @@ namespace Frosty.Core
                     {
                         case ProjectFile.EbxRecord ebx when ebx.IsModified:
                             byte[] ebxData = ReadBytes(stream, ebx.Data);
-                            if (IsEarlyProject)
+                            if (IsEarlyProject || IsMod)
                             {
                                 using (EbxReader reader = EbxReader.CreateReader(new MemoryStream(ebxData)))
                                     data[record] = reader.ReadAsset<EbxAsset>();
@@ -794,6 +802,8 @@ namespace Frosty.Core
 
         private byte[] ReadBytes(Stream stream, ProjectFile.Span span)
         {
+            if (IsMod)
+                return modData[(int)span.Offset - 1]();
             return IsEarlyProject ? earlyData[(int)span.Offset - 1] : Project.ReadData(stream, span);
         }
 
