@@ -38,6 +38,7 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 - DAI: imported textures keep the game's own chunk and stay whole, like DAI Mod Manager
 - The Bundle Editor no longer crashes on cloth assets in DAI and other older games
 - Duplicate now works on cloth assets in DAI and other older games
+- Duplicate now works on pathfinding assets in DAI and other older games
 
 ## 1.7.8
 

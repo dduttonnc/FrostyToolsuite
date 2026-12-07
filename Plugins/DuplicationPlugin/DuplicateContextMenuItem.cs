@@ -530,17 +530,31 @@ namespace DuplicationPlugin
             EbxAsset newAsset = App.AssetManager.GetEbx(newEntry);
             dynamic newRoot = newAsset.RootObject;
 
-            ChunkAssetEntry pathfindingChunk = App.AssetManager.GetChunkEntry(newRoot.Blob.BlobId);
-            if (pathfindingChunk != null)
+            // [Editor fix] DAI and other older games keep a list of blobs (Blobs) instead of one
+            if (((object)newRoot).GetType().GetProperty("Blob") != null)
             {
-                ChunkAssetEntry newPathfindingChunk = DuplicateChunk(pathfindingChunk);
-                newRoot.Blob.BlobId = newPathfindingChunk.Id;
-                newEntry.LinkAsset(newPathfindingChunk);
+                DuplicateBlob(newEntry, (object)newRoot.Blob);
+            }
+            else if (((object)newRoot).GetType().GetProperty("Blobs") != null)
+            {
+                foreach (dynamic blob in newRoot.Blobs)
+                    DuplicateBlob(newEntry, (object)blob);
             }
 
             App.AssetManager.ModifyEbx(newEntry.Name, newAsset);
 
             return newEntry;
+        }
+
+        private void DuplicateBlob(EbxAssetEntry newEntry, dynamic blob)
+        {
+            ChunkAssetEntry pathfindingChunk = App.AssetManager.GetChunkEntry(blob.BlobId);
+            if (pathfindingChunk != null)
+            {
+                ChunkAssetEntry newPathfindingChunk = DuplicateChunk(pathfindingChunk);
+                blob.BlobId = newPathfindingChunk.Id;
+                newEntry.LinkAsset(newPathfindingChunk);
+            }
         }
     }
 
