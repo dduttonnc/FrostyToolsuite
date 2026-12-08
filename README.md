@@ -17,7 +17,7 @@ This version runs Dragon Age: Inquisition, Dragon Age: The Veilguard and Mass Ef
 * Star Wars Battlefront II (EA app)
 * Mirror's Edge Catalyst (EA app, offline fix included)
 * Need for Speed Unbound (EA app, single player only)
-* Untested platforms like EA, Steam, or Epic does not mean not supported. It just means the team lacked ownership to test on that platform. However, in theory, FMM should work with that game/platform.
+* Untested platforms like EA, Steam, or Epic does not mean not supported. It just means the team lacked ownership to test on that platform or hasn't had the chance to test on that platform. However, in theory, FMM should work with that game/platform.
 
 Other games the original Frosty supports can still be picked, with an 'untested' warning first.
 This version will never support 100% online games. However, some online games with single player modes may be supported in the future. 
@@ -55,7 +55,6 @@ This is a merge of multiple forks with multiple bug fixes, performance enhanceme
 * **Dead Space (2023) mod support**: based on HarGabt's Frosty 1.0.7 fork, https://github.com/HarGabt/FrostyToolsuite
 * **Mirror's Edge Catalyst offline fix**: xpawelsky, https://github.com/xpawelsky/me-catalyst-offline-menu-fix
 * **Bioware Localization plugin**: KrrKs
-* **UI design**: Chris (Hawthornecub)
 * **Contributors along the way**: Mophead, Wannkunstbeikor, Brawltendo, Dyvinia, Zhpete, NoOneOfSignificance, AllyJaxx, MrJTGaming, Wavebend, CosmicDreamsofCode
 * **Frosty Toolsuite v2**, the next generation, is at https://github.com/FrostyToolsuite/FrostyToolsuite
 * **Icons** on the Build ModData and Advanced tools, and the Mod Manager's Lucide icon set: Lucide, https://lucide.dev
