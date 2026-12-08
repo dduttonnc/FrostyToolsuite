@@ -79,6 +79,7 @@ Bug Fixes:
 - Editor: Duplicate now works on pathfinding assets (PathfindingBlobAsset) in DAI and other older games. Before, it logged 'Failed to duplicate' and left a half-made copy. Each of the asset's blobs gets its own copy
 - Editor: exporting a VersionData asset as text no longer crashes in DAI, MEA and other older games, which have no data branch id
 - Editor: Find & Replace in the mesh variation database no longer crashes on shaders in DAI, MEA and other older games, which have no shader ids there. It now says only namehashes can be replaced
+- Editor: Find & Replace in the mesh variation database says 'no namehashes' instead of 'no shaders' when a namehash isn't found
 
 v1.7.8 - 2026.12.02.1
 --------

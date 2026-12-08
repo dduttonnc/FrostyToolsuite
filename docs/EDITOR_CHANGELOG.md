@@ -66,6 +66,7 @@ Code changes are marked with a `[DAI fix]` comment (`[MEA fix]`, `[DS fix]`, `[S
 - Duplicate: `PathfindingExtension` copies the chunk of `Blob`, or of every entry in `Blobs` where the game has a list (DAI, MEC, BF4, BF Hardline, BF1, BFV, PvZ GW1 and GW2, NFS 2014 and 2016, FIFA 17, SWBF 2015) (`Plugins/DuplicationPlugin/DuplicateContextMenuItem.cs`)
 - VersionData text export skips the `databranchid` line when the game's VersionData has no `DataBranchId` (`Plugins/VersionDataPlugin/VersionDataAssetDefinition.cs`)
 - MeshVariationDb Find & Replace stops with a message in shader mode when the game's `MeshVariationDatabaseMaterial` has no `SurfaceShaderId` (DAI, MEA, MEC, SWBF 2015, BF4, BF1, BFV and other older games) (`Plugins/MeshVariationDbPlugin/FrostyMeshVariationDbEditor.cs`, submodule)
+- MeshVariationDb Find & Replace picks its message wording (shaders or namehashes) from the mode up front, so a namehash search with no match no longer says shaders (`Plugins/MeshVariationDbPlugin/FrostyMeshVariationDbEditor.cs`, submodule)
 
 ## 1.7.8
 
