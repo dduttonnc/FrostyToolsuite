@@ -126,6 +126,9 @@
                                 <Setter Property="ToolTip" Value="Sorts the files by name. Which one wins a clash doesn't change"/>
                             </Style>
                         </GridViewColumn.HeaderContainerStyle>
+                        <GridViewColumn.CellTemplate>
+                            <DataTemplate><Grid/></DataTemplate>
+                        </GridViewColumn.CellTemplate>
                     </GridViewColumn>
                     <GridViewColumn x:Name="assetColumn" Header="Asset" Width="420">
                         <GridViewColumn.CellTemplate>
