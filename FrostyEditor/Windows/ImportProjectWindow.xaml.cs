@@ -331,7 +331,7 @@ namespace FrostyEditor.Windows
             }
 
             string[] widths = Config.Get("ImportColumnWidths", "").Split(',');
-            GridViewColumn[] sized = { assetColumn, typeColumn, statusColumn };
+            GridViewColumn[] sized = SizedColumns;
             for (int i = 0; i < sized.Length && i < widths.Length; i++)
             {
                 if (double.TryParse(widths[i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double width) && width >= 30)
@@ -347,10 +347,11 @@ namespace FrostyEditor.Windows
 
         // [Editor fix] widths set by hand are kept while Fit Columns is on, and come back when it is turned off
         private double[] manualWidths;
+        private GridViewColumn[] SizedColumns => new[] { assetColumn, typeColumn, statusColumn, priorityColumn, orderColumn };
 
         private void fitColumnsCheckBox_Click(object sender, RoutedEventArgs e)
         {
-            GridViewColumn[] sized = { assetColumn, typeColumn, statusColumn };
+            GridViewColumn[] sized = SizedColumns;
             if (fitColumnsCheckBox.IsChecked == true)
             {
                 manualWidths = sized.Select(c => c.Width).ToArray();
@@ -358,7 +359,7 @@ namespace FrostyEditor.Windows
             }
             else
             {
-                for (int i = 0; i < sized.Length; i++)
+                for (int i = 0; i < sized.Length && i < manualWidths.Length; i++)
                     sized[i].Width = manualWidths[i];
             }
         }
@@ -372,10 +373,12 @@ namespace FrostyEditor.Windows
             double Measure(string text, Typeface face) => string.IsNullOrEmpty(text) ? 0
                 : new FormattedText(text, System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight, face, itemList.FontSize, Brushes.Black, dpi).WidthIncludingTrailingWhitespace;
 
-            double asset = 0, type = 0, status = 0;
+            Typeface header = new Typeface(itemList.FontFamily, itemList.FontStyle, FontWeights.SemiBold, itemList.FontStretch);
+            double asset = 0, type = 0, status = 0, priority = Measure("Priority ▼", header);
             void Visit(Node node)
             {
                 bool folder = node is FolderRow;
+                priority = Math.Max(priority, Measure(node.PriorityText, normal) + 8);
                 asset = Math.Max(asset, node.Indent.Left + 14 + 24 + Measure(node.Label, folder ? bold : normal));
                 type = Math.Max(type, Measure(node is Row r ? r.Type : ((FolderRow)node).Type, normal));
                 status = Math.Max(status, Measure(node is Row s ? s.StatusText : ((FolderRow)node).StatusText, normal));
@@ -392,12 +395,14 @@ namespace FrostyEditor.Windows
             assetColumn.Width = Math.Min(Math.Max(asset + 24, 120), 1200);
             typeColumn.Width = Math.Min(Math.Max(type + 24, 80), 400);
             statusColumn.Width = Math.Min(Math.Max(status + 24, 80), 500);
+            priorityColumn.Width = priority + 24;
+            orderColumn.Width = Math.Max(Measure("A-Z ▲", header), Measure("Z-A ▼", header)) + 24;
         }
 
         private void Window_Closing(object sender, CancelEventArgs e)
         {
             if (fitColumnsCheckBox.IsChecked != true)
-                manualWidths = new[] { assetColumn, typeColumn, statusColumn }.Select(c => c.Width).ToArray();
+                manualWidths = SizedColumns.Select(c => c.Width).ToArray();
             Config.Add("ImportColumnWidths", string.Join(",", manualWidths.Select(w => w.ToString("0", System.Globalization.CultureInfo.InvariantCulture))));
             Config.Add("ImportFitColumns", fitColumnsCheckBox.IsChecked == true);
             Config.Save();
