@@ -6,6 +6,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 
 namespace FrostyEditor.Windows
 {
@@ -228,6 +229,8 @@ namespace FrostyEditor.Windows
         private readonly bool several;
         private GridViewColumn sortColumn;
         private bool sortDescending;
+        private readonly List<FolderRow> leftOutRows = new List<FolderRow>();
+        private bool? filesAscending;
 
         // leftOut: projects that can't be imported, with the reason, shown at the bottom of the list
         // folderNote: for Import Folder, says whether subfolders were taken and where that is set
@@ -247,7 +250,8 @@ namespace FrostyEditor.Windows
                 BuildTree(imports[i], i, several);
             LinkRivals();
             foreach (KeyValuePair<string, string> project in leftOut)
-                roots.Add(new FolderRow(project.Key, System.IO.Path.GetFileNameWithoutExtension(project.Key)) { Owner = this, IsProject = true, IsExpanded = false, Note = project.Value, NoteTip = project.Value, IsWarning = true });
+                leftOutRows.Add(new FolderRow(project.Key, System.IO.Path.GetFileNameWithoutExtension(project.Key)) { Owner = this, IsProject = true, IsExpanded = false, Note = project.Value, NoteTip = project.Value, IsWarning = true });
+            roots.AddRange(leftOutRows);
 
             foreach (Row row in rows)
                 row.PropertyChanged += (s, e) => { if (!bulk && e.PropertyName == nameof(Row.IsChecked)) UpdateCounts(); };
@@ -268,7 +272,7 @@ namespace FrostyEditor.Windows
             else
             {
                 headerText.Text = imports.Count == 1 ? string.Format("Pick what to bring over from {0}", imports[0].DisplayName) : string.Format("Pick what to bring over from {0} {1}", imports.Count, Kind(imports.Select(i => i.FilePath), false));
-                infoText.Text = "Each one has its own folder in the list. When two of them edit the same asset, only one can be ticked, and the one lower in the list starts ticked. Mod details and titles are not imported, only edits. Nothing changes until you press Import, and your project file is only changed when you save.";
+                infoText.Text = "Each one has its own folder in the list. Mod details and titles are not imported, only edits. Nothing changes until you press Import, and your project file is only changed when you save.";
                 if (leftOut.Count > 0)
                     infoText.Text += string.Format(" {0} can't be imported and {1} listed at the bottom with the reason.", leftOut.Count + " " + Kind(leftOut.Select(p => p.Key), leftOut.Count == 1), leftOut.Count == 1 ? "is" : "are");
             }
@@ -284,6 +288,21 @@ namespace FrostyEditor.Windows
                 earlyText.Visibility = Visibility.Visible;
             }
 
+            // [Editor fix] clashes are only explained when the list has some, in the same yellow as their rows
+            int shared = rows.Where(r => r.Rivals.Count > 0).Select(r => r.FullName).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+            List<string> clashes = new List<string>();
+            if (shared > 0)
+                clashes.Add(string.Format("{0} edited by more than one of these files. Only one copy can be used: the file lower in the list starts ticked, and ticking another copy uses that one instead. Sorting the list doesn't change which copy is used.",
+                    shared == 1 ? "1 asset is" : shared + " assets are"));
+            if (conflicts > 0)
+                clashes.Add(string.Format("{0} also edited in your project and {1} your edits unless you tick {2}.",
+                    conflicts == 1 ? "1 asset is" : conflicts + " assets are", conflicts == 1 ? "keeps" : "keep", conflicts == 1 ? "it" : "them"));
+            if (clashes.Count > 0)
+            {
+                clashText.Text = string.Join(" ", clashes);
+                clashText.Visibility = Visibility.Visible;
+            }
+
             overwriteCheckBox.Content = conflicts == 1
                 ? "Replace my edits with the imported ones (1 asset is edited in both projects)"
                 : string.Format("Replace my edits with the imported ones ({0} assets are edited in both projects)", conflicts);
@@ -294,7 +313,81 @@ namespace FrostyEditor.Windows
             backupCheckBox.Content = backupText;
             backupCheckBox.ToolTip = backupTip;
 
+            // the file order column only means something with several files
+            if (!several)
+                ((GridView)itemList.View).Columns.Remove(orderColumn);
+
+            string[] widths = Config.Get("ImportColumnWidths", "").Split(',');
+            GridViewColumn[] sized = { assetColumn, typeColumn, statusColumn };
+            for (int i = 0; i < sized.Length && i < widths.Length; i++)
+            {
+                if (double.TryParse(widths[i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double width) && width >= 30)
+                    sized[i].Width = width;
+            }
+            manualWidths = sized.Select(c => c.Width).ToArray();
+            fitColumnsCheckBox.IsChecked = Config.Get("ImportFitColumns", false);
+            if (fitColumnsCheckBox.IsChecked == true)
+                FitColumns();
+
             UpdateCounts();
+        }
+
+        // [Editor fix] widths set by hand are kept while Fit Columns is on, and come back when it is turned off
+        private double[] manualWidths;
+
+        private void fitColumnsCheckBox_Click(object sender, RoutedEventArgs e)
+        {
+            GridViewColumn[] sized = { assetColumn, typeColumn, statusColumn };
+            if (fitColumnsCheckBox.IsChecked == true)
+            {
+                manualWidths = sized.Select(c => c.Width).ToArray();
+                FitColumns();
+            }
+            else
+            {
+                for (int i = 0; i < sized.Length; i++)
+                    sized[i].Width = manualWidths[i];
+            }
+        }
+
+        // sized to every row, folded ones too, so opening a folder doesn't make the columns jump
+        private void FitColumns()
+        {
+            Typeface normal = new Typeface(itemList.FontFamily, itemList.FontStyle, FontWeights.Normal, itemList.FontStretch);
+            Typeface bold = new Typeface(itemList.FontFamily, itemList.FontStyle, FontWeights.Bold, itemList.FontStretch);
+            double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+            double Measure(string text, Typeface face) => string.IsNullOrEmpty(text) ? 0
+                : new FormattedText(text, System.Globalization.CultureInfo.CurrentCulture, FlowDirection.LeftToRight, face, itemList.FontSize, Brushes.Black, dpi).WidthIncludingTrailingWhitespace;
+
+            double asset = 0, type = 0, status = 0;
+            void Visit(Node node)
+            {
+                bool folder = node is FolderRow;
+                asset = Math.Max(asset, node.Indent.Left + 14 + 24 + Measure(node.Label, folder ? bold : normal));
+                type = Math.Max(type, Measure(node is Row r ? r.Type : ((FolderRow)node).Type, normal));
+                status = Math.Max(status, Measure(node is Row s ? s.StatusText : ((FolderRow)node).StatusText, normal));
+                if (node is FolderRow f)
+                {
+                    foreach (Node child in f.Children)
+                        Visit(child);
+                }
+            }
+            foreach (Node node in roots)
+                Visit(node);
+
+            // room for the cell padding and the header's sort arrow
+            assetColumn.Width = Math.Min(Math.Max(asset + 24, 120), 1200);
+            typeColumn.Width = Math.Min(Math.Max(type + 24, 80), 400);
+            statusColumn.Width = Math.Min(Math.Max(status + 24, 80), 500);
+        }
+
+        private void Window_Closing(object sender, CancelEventArgs e)
+        {
+            if (fitColumnsCheckBox.IsChecked != true)
+                manualWidths = new[] { assetColumn, typeColumn, statusColumn }.Select(c => c.Width).ToArray();
+            Config.Add("ImportColumnWidths", string.Join(",", manualWidths.Select(w => w.ToString("0", System.Globalization.CultureInfo.InvariantCulture))));
+            Config.Add("ImportFitColumns", fitColumnsCheckBox.IsChecked == true);
+            Config.Save();
         }
 
         // "projects", "mods" or "files" for a mix of both
@@ -424,6 +517,20 @@ namespace FrostyEditor.Windows
         {
             if (!(e.OriginalSource is GridViewColumnHeader header) || header.Column == null)
                 return;
+
+            // [Editor fix] puts the files themselves in name order; which copy of a shared asset is used stays as ticked
+            if (header.Column == orderColumn)
+            {
+                filesAscending = filesAscending != true;
+                orderColumn.Header = filesAscending == true ? "A-Z ▲" : "Z-A ▼";
+                List<Node> files = roots.Except(leftOutRows).ToList();
+                files = (filesAscending == true ? files.OrderBy(n => n.Label, StringComparer.OrdinalIgnoreCase) : files.OrderByDescending(n => n.Label, StringComparer.OrdinalIgnoreCase)).ToList();
+                roots.Clear();
+                roots.AddRange(files);
+                roots.AddRange(leftOutRows);
+                Refresh();
+                return;
+            }
 
             sortDescending = header.Column == sortColumn && !sortDescending;
             sortColumn = header.Column;

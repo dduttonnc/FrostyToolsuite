@@ -11,7 +11,7 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 ### New
 - DAI and MEA: projects and mods are saved so Frosty 1.0.6 can open them. Turn on 'Always Save In The Newest Format' (Options > Editor) for the old way
 - Import Project and Import Folder (toolbar and File menu) bring the edits of other projects into the open one. Pick several projects or a whole folder of them, choose what comes over in one list, and your own edits are kept unless you tick them. Projects from early Frosty Editors import too
-- Import Project also takes mods (.fbmod, and .daimod for DAI), and File > Open opens a mod as a new project. Its edits come in as normal edits you can change and export. Click a column title in the import list to sort it
+- Import Project also takes mods (.fbmod, and .daimod for DAI), and File > Open opens a mod as a new project. Its edits come in as normal edits you can change and export. Click a column title in the import list to sort it, and tick Fit Columns to size the columns to fit
 
 ### QoL
 - DAI and DAV: 'Single Depth Section' is now 'Don't Fix Stretched Shadows' in the import window. Unticked is still the fix

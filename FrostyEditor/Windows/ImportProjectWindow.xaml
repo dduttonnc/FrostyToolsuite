@@ -6,7 +6,7 @@
         xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
         mc:Ignorable="d"
         Title="Import Project" Height="640" Width="900" MinHeight="360" MinWidth="620"
-        ResizeMode="CanResizeWithGrip" WindowStartupLocation="CenterOwner">
+        ResizeMode="CanResizeWithGrip" WindowStartupLocation="CenterOwner" Closing="Window_Closing">
     <Grid Background="{DynamicResource ListBackground}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -19,6 +19,7 @@
         <StackPanel Margin="8,8,8,6">
             <TextBlock x:Name="headerText" TextWrapping="Wrap" FontWeight="Bold" Foreground="{DynamicResource FontColor}"/>
             <TextBlock x:Name="infoText" Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryFontBrush}"/>
+            <TextBlock x:Name="clashText" Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource WarningBrush}" Visibility="Collapsed"/>
             <TextBlock x:Name="folderText" Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryFontBrush}" Visibility="Collapsed"/>
             <TextBlock x:Name="earlyText" Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource WarningBrush}" Visibility="Collapsed"/>
         </StackPanel>
@@ -30,12 +31,15 @@
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <ctrl:FrostyWatermarkTextBox x:Name="filterTextBox" WatermarkText="Filter by name or folder" Height="22" VerticalContentAlignment="Center" Padding="4,0,0,0" TextChanged="filterTextBox_TextChanged"/>
             <Button x:Name="tickAllButton" Grid.Column="1" Content="Tick All" Width="70" Height="22" Margin="6,0,0,0" ToolTip="Tick every row in the list below" Click="tickAllButton_Click"/>
             <Button x:Name="untickAllButton" Grid.Column="2" Content="Untick All" Width="70" Height="22" Margin="4,0,0,0" ToolTip="Untick every row in the list below" Click="untickAllButton_Click"/>
             <Button x:Name="expandAllButton" Grid.Column="3" Content="Expand All" Width="76" Height="22" Margin="10,0,0,0" ToolTip="Open every folder" Click="expandAllButton_Click"/>
             <Button x:Name="collapseAllButton" Grid.Column="4" Content="Collapse All" Width="76" Height="22" Margin="4,0,0,0" ToolTip="Close every folder" Click="collapseAllButton_Click"/>
+            <CheckBox x:Name="fitColumnsCheckBox" Grid.Column="5" Content="Fit Columns" Margin="10,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}"
+                      ToolTip="Sizes the columns to fit what is in them. Untick to go back to the widths you set by hand" Click="fitColumnsCheckBox_Click"/>
         </Grid>
 
         <ListView x:Name="itemList" Grid.Row="2" Margin="8,0,8,0" SelectionMode="Extended" KeyDown="itemList_KeyDown" MouseDoubleClick="itemList_MouseDoubleClick" GridViewColumnHeader.Click="itemList_HeaderClick"
@@ -103,6 +107,7 @@
             </ListView.Resources>
             <ListView.View>
                 <GridView>
+                    <GridViewColumn x:Name="orderColumn" Header="A-Z" Width="58"/>
                     <GridViewColumn x:Name="assetColumn" Header="Asset" Width="420">
                         <GridViewColumn.CellTemplate>
                             <DataTemplate>
