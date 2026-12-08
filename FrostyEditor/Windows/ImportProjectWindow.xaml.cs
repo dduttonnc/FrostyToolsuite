@@ -282,7 +282,7 @@ namespace FrostyEditor.Windows
             else
             {
                 headerText.Text = imports.Count == 1 ? string.Format("Pick what to bring over from {0}", imports[0].DisplayName) : string.Format("Pick what to bring over from {0} {1}", imports.Count, Kind(imports.Select(i => i.FilePath), false));
-                infoText.Text = "Each one has its own folder in the list. Mod details and titles are not imported, only edits. Nothing changes until you press Import, and your project file is only changed when you save.";
+                infoText.Text = "Each one has its own folder in the list, numbered by Priority: when files edit the same asset, the lowest number wins. Mod details and titles are not imported, only edits. Nothing changes until you press Import, and your project file is only changed when you save.";
                 if (leftOut.Count > 0)
                     infoText.Text += string.Format(" {0} can't be imported and {1} listed at the bottom with the reason.", leftOut.Count + " " + Kind(leftOut.Select(p => p.Key), leftOut.Count == 1), leftOut.Count == 1 ? "is" : "are");
             }
