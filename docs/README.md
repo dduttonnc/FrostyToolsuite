@@ -9,7 +9,7 @@ Anything we haven't proven in the code or in game is marked **unverified**.
 - [cache.md](cache.md): the cache file, when it rebuilds, the cache build
 - [mod-formats.md](mod-formats.md): .fbmod (new and legacy), .fbcollection, .daimod
 - [mod-apply.md](mod-apply.md): what happens on Launch or Build ModData, the ModData folder, when it rebuilds
-- [dai.md](dai.md): Dragon Age: Inquisition specifics (chunks, textures, DLC bundles, the 63 bone limit, .daimod conversion)
+- [dai.md](dai.md): Dragon Age: Inquisition specifics (chunks, how the game stores and streams textures, DLC bundles, binary superbundles, the 63 bone limit, .daimod conversion)
 - [dav-and-mea.md](dav-and-mea.md): how Veilguard and Andromeda differ from DAI
 - [editor.md](editor.md): projects, save formats, exporting mods, plugins
 

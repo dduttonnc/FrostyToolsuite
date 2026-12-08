@@ -7,7 +7,7 @@ What's different about DAI, and the DAI specific code. For the general flow see 
 - Profile `DragonAgeInquisition`, `LegacyAssetLoader`, `DADeobfuscator`, ebx version 2 (classic `EbxReader`/`EbxWriter`). See [game-data.md](game-data.md).
 - Patch in `Update\Patch\Data`, DLC in the other `Update\<name>` folders. Each DLC folder is linked into ModData on its own, the Patch folder is rebuilt there.
 - Patched bundles are often `delta` bundles: the patch lists changes against the base bundle, and a toc can point some bundles at base data and others at delta data.
-- Superbundles come in both kinds. Many are cas based, but some are binary (bundles and data inside the .sb), the Trespasser levels for example. In binary bundles the chunk meta list isn't always in the same order as the chunk list (seen in the Trespasser bundles), so code that drops a chunk has to find its meta by `h32`, not by position (`m_removedChunkHashes` in the executor).
+- Superbundles come in both kinds. Many are cas based, but some are binary (bundles and data inside the .sb), the Trespasser levels for example. See [Binary superbundles](#binary-superbundles).
 - Patched binary superbundle data is merged once at cache build and kept in `Caches\dragonage_sbdata.cas`. A cache without it breaks mod building.
 
 Data numbers in `DataVersions.cs` today: cache revision 0, ModData version 9.
@@ -28,6 +28,10 @@ Which chunks count as changed or added comes from the mod: game chunks a mod rep
 
 So a brand-new chunk id only goes into chunks0's chunk list. That matters for textures, below.
 
+In the game's own data, chunks the base game uses are listed in `win32/chunks0`, and chunks that only a DLC area uses are in that DLC's chunk group (`win32/chunkgroups/chunks15` for the Winter Palace).
+
+Why replaced chunks also go to the other chunks superbundles: for a chunk the base game lists in its own `Data` chunks0, an entry in the patch's chunks0 alone left the old data showing in the streamed mips (sparkles in game). Copies in the chunk groups fixed it. The rule the engine follows here is **unverified**.
+
 ## Textures
 
 DAI texture res headers follow the version 11 layout in `Texture.Read` (no custom pool id). The executor reads offsets 28 and 108 itself:
@@ -39,24 +43,54 @@ DAI texture res headers follow the version 11 layout in `Texture.Read` (no custo
 | 18, 20 | width, height |
 | 26 | mip count |
 | 27 | first mip |
-| 28 | chunk id (16 bytes) |
+| 28 | chunk id (16 bytes, .NET `Guid` byte order) |
 | 44 | mip sizes (15 x u32) |
 | 104 | chunk size |
 | 108 | name hash (the chunk's `h32`) |
 
 A texture's chunk is compressed in two parts (`Utils.CompressTexture`): the mips before `firstMip`, then the rest. `rangeStart`/`rangeEnd` mark the second part in the compressed data, and `logicalOffset`/`logicalSize` the mips from `firstMip` on. The second part is kept at least 0x10000 bytes, so for small textures it can start a mip or more before `firstMip`, and then the two ranges don't line up.
 
-Things the executor does for DAI textures:
+### How the game stores a texture
+
+- A texture is a res (the header above) plus one chunk with every mip, biggest first. The header's chunk id ties them together, and the chunk meta's `h32` is the texture's name hash.
+- In the game's own bundles the chunk is split at the header's `firstMip`: the chunk meta has the same `firstMip`, `logicalOffset` is the size of the mips before it and `logicalSize` the rest. The bundle carries only that tail (the small mips). A cas bundle points at the tail's range in a cas file, a binary bundle holds the tail's compressed blocks inline in the .sb. The big mips are read by chunk id from the chunk superbundles (our reading, **unverified** against the engine).
+- The same header and chunk sit in many bundles: base game level and item bundles, and DLC level bundles such as `win32/da3_dlc_blue/layouts/dlcblue_winterpalace`. An outfit texture can be in 5 to 10 more bundles than a .daimod for it lists. Each bundle has its own copy of the chunk meta.
+- Some bundles hold a texture's header without its chunk. The executor leaves those header-only.
+
+### What we've tested in game
+
+How a replaced texture behaves depends on its chunk id and on how the chunk is laid out:
+
+| Chunk id | Layout | Result |
+|---|---|---|
+| new | split like the game's | speckles up close (seen on one test PC), broken on Low and Very Low |
+| new | whole (`logicalOffset` 0, meta `firstMip` 0) | fine for most textures, but some are black or rainbow on Low or Very Low |
+| the game's own | whole | clean on Very Low, Low, Medium and Ultra, in the base game and DLC areas |
+
+- With a new chunk id, these didn't help: the game's split layout, header `firstMip` 0, the game's own pixel format, `casPatchType` 1 on the bundle entry. Only going back to the game's chunk id did.
+- The size of the garbage blocks follows the header's `firstMip`, which suggests the first bundled mip is what comes out wrong. Why a new id only breaks at lower quality is **unverified**.
+- The header's `firstMip` and the chunk meta's `firstMip` don't have to match. A whole chunk (meta `firstMip` 0) under a header that says 3 or 4 is clean at every quality.
+- Every bundle that holds a texture has to get the new header and chunk. A bundle left with the vanilla pair shows the vanilla texture in that area. When a mod changed a texture's pixel format and size (DXT1 to BC3 at twice the size) in the base game only, the Winter Palace crashed on load with a DirectX `CreateTexture2D` `E_INVALIDARG` error, and updating every copy fixed it. That the format mismatch is what crashed is **unverified**.
+
+### What the executor does for DAI textures
 
 - **One chunk per texture per bundle.** When mods change the same texture, or an old .daimod conversion added a new chunk without removing the old one, a bundle could end up with two chunks for one texture. `ReconcileTextureChunks` keeps the chunk the winning header points at and drops the rest, and keeps chunks0 in step.
 - **Converted .daimods keep their textures whole.** For a mod whose description starts with `(Converted from .daimod)`, every split texture chunk is put back whole: range 0 to the chunk size, logical offset 0, firstMip 0. The split versions showed speckles up close and broken textures on Low.
-- **Converted .daimods reuse the game's chunk id.** A .daimod gives each changed texture a brand-new chunk id. In game that showed garbage on Low and Very Low texture quality (tested 2026-12). `DaiReuseGameChunkIds` patches the header back to the game's chunk id when the mod both removes the game's chunk and adds its own, renames the mod's chunk to match, drops the removal and turns the per-bundle add into a modify. Old mods that went through the normal (non-converted) path are left alone.
+- **Converted .daimods reuse the game's chunk id.** A .daimod gives each changed texture a brand-new chunk id. In game that showed garbage on Low and Very Low texture quality (see above). `DaiReuseGameChunkIds` patches the header back to the game's chunk id when the mod both removes the game's chunk and adds its own, renames the mod's chunk to match, drops the removal and turns the per-bundle add into a modify. Old mods that went through the normal (non-converted) path are left alone.
 
 ## Legacy mods and DLC bundles
 
-A legacy .fbmod or converted .daimod lists the bundles it changes itself, and .daimods never list DLC bundles. So the DLC copy of an outfit or texture stayed vanilla next to the modded base game copy. That froze the Black Emporium and kept retextures out of Trespasser.
+A legacy .fbmod or converted .daimod lists the bundles it changes itself, and .daimods never list DLC bundles. So the DLC copy of an outfit or texture stayed vanilla next to the modded base game copy. That froze the Black Emporium and kept retextures out of Trespasser. DAI Mod Manager has the same gap, which is why separate Trespasser and Black Emporium fix mods exist.
 
 For DAI, `ProcessLegacyModResources` now adds a Modify for every other game bundle that holds an asset the mod modifies, taken from the cache. Native (v4+) .fbmods always worked this way.
+
+## Binary superbundles
+
+- Bundle headers are big-endian (`BaseBinarySbReader`). Chunk ids in them are stored in RFC 4122 order, while a texture header stores its chunk id in .NET `Guid` order, so the same id has different bytes in the two places (`NativeReader.ReadGuid` with `Endian.Big`).
+- The chunk meta list isn't always in the same order as the chunk list (seen in the Trespasser bundles). Code that drops a chunk has to find its meta by `h32`, not by position (`m_removedChunkHashes` in the executor).
+- The game's patched binary bundles are deltas of the base .sb, so they can't be read without it. The header is rebuilt first (`LegacyBinarySbReader.PatchStream`), from big-endian u32 ops where the top byte is `0x00` copy N bytes from the base, `0x40` skip N base bytes, `0x80` copy N bytes from the patch. Then the data (`CasReader.ReadPatched`), where the top 4 bits are `0` copy N base blocks, `1` and `2` merge a base block with patch bytes, `3` read N blocks from the patch, `4` skip N base blocks.
+- Bundles the Mod Manager writes into ModData have a full header, and their data only uses ops `0`, `3` and `4`.
+- When a mod modifies a chunk in a binary bundle, the bundle keeps the chunk's old meta (`firstMip`) and sha1. Not seen causing trouble so far.
 
 ## The 63 bone limit
 
@@ -87,7 +121,8 @@ What the converter does:
 - Title, author and version from the XML, category `DAI Mods`, and the description gets the `(Converted from .daimod)` prefix the executor looks for.
 - Add or modify per bundle is decided from the game's cache (is the asset already in that bundle?), not from the .daimod's own flag, which is only used when the bundle isn't found.
 - Removals become remove actions. Entries marked `patch="2"` (stored as a patch delta) are skipped with a warning.
-- A chunk's `firstMip` comes from the `firstMip` key in its meta, read as a little-endian int. When the texture header disagrees, the range is recalculated from the header.
+- A chunk's `firstMip` comes from the `firstMip` key in its meta, read as a little-endian int. When the texture header disagrees, the range is recalculated from the header. In every .daimod we've looked at, texture chunks say `firstMip` 0, `logicalOffset` 0 and cover the whole chunk, even when the header's `firstMip` is higher.
+- A .daimod replaces a texture by removing the game's chunk and adding its own under a new id.
 - Each chunk also gets an add action for the `chunks` bundle.
 - It warns when a game patch changed a file the mod replaces (the .daimod's `originalSha1` against the cache).
 - If everything matched the game, the mod gets the game's `head` so it doesn't show the "different game version" warning.
