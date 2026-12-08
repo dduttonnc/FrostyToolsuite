@@ -64,6 +64,8 @@ namespace FrostyModManager
 
             Logger = new FrostyLogger();
             Logger.Log("Frosty Mod Manager v{0}", Frosty.Core.App.Version);
+            if (WineSupport.IsWine)
+                Logger.Log(WineSupport.Describe());
 
             FileUnblocker.UnblockDirectory(".\\");
             AppDomain.CurrentDomain.AssemblyResolve += CurrentDomain_AssemblyResolve;

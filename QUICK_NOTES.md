@@ -13,6 +13,8 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 DAI: ModData is rebuilt once on the next launch, nothing to delete.
 
 ### New
+- Linux (Proton, Steam Deck): applying mods should work now (experimental, untested on Linux)
+- Linux: Scan finds your Steam games
 - New warning when two applied mods change the same outfit or character and would show as a mix of both. Turn one off or choose Ignore (Options > Mods & ModData, 'Warn About Mod Conflicts')
 - Load Profile: 2 new layouts, Split View and Shelves, in the new Layout drop-down
 - Load Profile (Split View and Shelves): make your own game categories and drag games into them. They fold, with Expand All and Collapse All buttons
