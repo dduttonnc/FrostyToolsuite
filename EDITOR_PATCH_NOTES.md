@@ -67,7 +67,7 @@ DAV:
 - Editor: property, link and event connections show names such as Vec3Interpolator.Out and Interface.OnFocus again instead of numbers, using the name list from J-Lyt's Editor. Names the list doesn't have still show as numbers. Saving is not changed
 
 MEA:
-- Editor: the Bundle Editor no longer crashes the same way on DefaultGeometryModifier and DynamicMorphHeadData assets (untested)
+- Editor: the Bundle Editor no longer crashes on DefaultGeometryModifier and DynamicMorphHeadData assets (untested)
 
 SWBF2:
 - Editor: saving a project with edited assets no longer crashes with 'Nullable object must have a value'. The same fix covers the other games of that generation, FIFA 18 to Battlefield V and NFS Heat (untested)
