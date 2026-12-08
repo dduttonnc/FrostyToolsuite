@@ -2,7 +2,7 @@
 
 Notes for three Frosty programs, each with its own version numbers, newest first:
 
-1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.8, v1.7.7.2, v1.7.7.1, v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
+1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.9-A3, v1.7.8, v1.7.7.2, v1.7.7.1, v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
 2. [J-Lyt's Frosty](#2-j-lyts-frosty): v1.0.7 builds
 3. [Original Frosty Toolsuite](#3-original-frosty-toolsuite): v1.0.0 to v1.0.6.4
 
@@ -14,12 +14,12 @@ Frosty Editor changes have their own notes: [EDITOR_PATCH_NOTES.md](https://gith
 
 One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilguard (DAV) and Mass Effect: Andromeda (MEA), also tested with Dead Space (2023), Star Wars Battlefront (2015), Star Wars Battlefront II (SWBF2), Mirror's Edge Catalyst and Need for Speed Unbound (NFS Unbound). https://github.com/dduttonnc/FrostyToolsuite
 
-Not released yet
+v1.7.9-A3 - 2026.12.08.1
 --------
-Small update. DAI: ModData is rebuilt once on the next launch, nothing to delete.
+Alpha build: some features and UI changes are untested or unfinished. Linux support is experimental, only for players who want to help test it. DAI: ModData is rebuilt once on the next launch, nothing to delete.
 
 New:
-- Linux (Proton or Wine, Steam Deck included), experimental and not tested on Linux yet: ModData's links to the game's files are made in a way that works there (hard links for files, Linux links for folders), so applying mods no longer stops with a links error
+- Linux (Proton or Wine, Steam Deck included), experimental and not tested on Linux yet, only for players who want to help test it: ModData's links to the game's files are made in a way that works there (hard links for files, Linux links for folders), so applying mods no longer stops with a links error
 - Linux: Scan also finds games in the Linux Steam libraries, and the log names the Wine and Proton versions Frosty runs on
 - New mod conflict warning: when two applied mods change the same meshes or textures and the winner replaces only part of the other (which can look like a mix of both in game), a box shows on Launch, Build/Rebuild ModData and Apply Mod(s). It groups the conflicts by what they change, shows which mod wins each file, and has a Turn Off button per mod and Ignore per conflict (remembered). Frosty never picks for you. Every conflict is also written to the log. Turn the box off with 'Warn About Mod Conflicts' (Options > Mods & ModData)
 - Load Profile window: new Layout drop-down with two new layouts, Split View and Shelves. Each has Simple and Detailed views, categories, a search box and an Untested mark on games nobody has tested yet. Original stays the default and looks and works as before. The window can't be made so small that it cuts off its buttons or the game's options
