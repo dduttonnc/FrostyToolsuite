@@ -1813,7 +1813,8 @@ namespace Frosty.ModSupport
                 FileInfo fi = new FileInfo(parent.m_fs.BasePath + parent.m_modDirName + "\\" + parent.m_patchPath + "\\" + catName + "\\cas_" + casFileIndex.ToString("D2") + ".cas");
                 Directory.CreateDirectory(fi.DirectoryName);
                 // [NFSU fix] never write through a link into the game's own cas file
-                if (fi.Exists && fi.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                // [Linux fix] under Wine it can be a hard link to the game's cas, which Create would overwrite
+                if (fi.Exists && (fi.Attributes.HasFlag(FileAttributes.ReparsePoint) || WineSupport.IsWine))
                     fi.Delete();
                 m_casWritten.Add(catName + "\\cas_" + casFileIndex.ToString("D2") + ".cas");
 

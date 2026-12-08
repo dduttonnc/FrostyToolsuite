@@ -234,12 +234,13 @@ namespace FsLocalizationPlugin
 
         public string GetString(string stringId)
         {
-            return GetString(HashStringId(stringId.ToUpper()));
+            // [Editor fix] string IDs keep their case, as in Frosty 1.0.6.3. Upper casing them missed IDs with lower case letters
+            return GetString(HashStringId(stringId));
         }
 
         public uint AddString(string id, string value)
         {
-            uint hash = HashStringId(id.ToUpper());
+            uint hash = HashStringId(id);
 
             loadedDatabase.AddString(hash, value);
             App.AssetManager.ModifyEbx(App.AssetManager.GetEbxEntry(loadedDatabase.FileGuid).Name, loadedDatabase);
@@ -261,7 +262,7 @@ namespace FsLocalizationPlugin
 
         public void SetString(string id, string value)
         {
-            SetString(HashStringId(id.ToUpper()), value);
+            SetString(HashStringId(id), value);
         }
 
         public void AddStringWindow()

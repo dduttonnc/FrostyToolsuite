@@ -19,6 +19,7 @@ using Frosty.Core.Commands;
 using Frosty.Core.Controls;
 using Frosty.Core.Converters;
 using Frosty.Core.Interfaces;
+using Frosty.Core.IO;
 using Frosty.Core.Legacy;
 using Frosty.Core.Mod;
 using Frosty.Core.Windows;
@@ -466,14 +467,10 @@ namespace FrostyEditor.Windows
                         App.PluginManager.RunPreLaunchActions(task.TaskLogger, PluginManagerType.Editor, cancelToken.Token);
 
                         task.Update("Exporting Mod");
-                        ExportMod(editorSettings, $"Mods/{ProfilesLibrary.ProfileName}/{editorModName}", true);
+                        ExportMod(editorSettings, $"Mods/{ProfilesLibrary.ProfileName}/{editorModName}", true, cancelToken.Token);
                         modPaths.Add(editorModName);
                         App.Logger.Log("Temporary editor mod saved to {0}", $"Mods/{ProfilesLibrary.ProfileName}/{editorModName}");
                         
-                        // allow cancelling in case of a big mod (will cancel after processing the mod)
-                        // @todo: add cancellation to different stages of mod exportation, to allow cancelling
-                        //        at any stage of a large mod
-
                         cancelToken.Token.ThrowIfCancellationRequested();
 
                         // Remove mods.json
@@ -525,9 +522,31 @@ namespace FrostyEditor.Windows
 
         public void ExportMod(ModSettings modSettings, string filename, bool bSilent)
         {
-            m_project.WriteToMod(filename, modSettings);
+            ExportMod(modSettings, filename, bSilent, CancellationToken.None);
+        }
+
+        // [Editor fix] the mod is written to a .part file first, so a cancelled or failed export keeps the mod that was there
+        public void ExportMod(ModSettings modSettings, string filename, bool bSilent, CancellationToken cancelToken)
+        {
+            string partFile = filename + ".part";
+            try
+            {
+                m_project.WriteToMod(partFile, modSettings, bSilent, cancelToken);
+                if (File.Exists(filename))
+                    File.Delete(filename);
+                File.Move(partFile, filename);
+            }
+            finally
+            {
+                if (File.Exists(partFile))
+                    File.Delete(partFile);
+            }
+
             if (!bSilent)
+            {
                 App.Logger.Log("Mod saved to {0}", filename);
+                App.Logger.Log("{0} uses mod format {1}, the one {2} reads", Path.GetFileName(filename), SaveFormat.Current.ModVersion, SaveFormat.Current.Reader);
+            }
         }
 
         private void newModMenuItem_Click(object sender, RoutedEventArgs e)
@@ -621,6 +640,7 @@ namespace FrostyEditor.Windows
 
             // clear all modifications
             App.AssetManager.Reset();
+            Frosty.Core.App.WhitelistedBundles.Clear();
             ResetItemsSources();
 
             // create a new blank project
@@ -747,15 +767,23 @@ namespace FrostyEditor.Windows
             {
                 if (newProject.LoadError != null)
                 {
-                    // [DAI fix] the load already reverted every open edit, so continue with a blank project
-                    App.Logger.LogError("Could not read project {0} ({1}). Nothing was loaded.", filename, newProject.LoadError);
-                    RemoveAllTabs();
-                    ResetItemsSources();
-                    m_project = new FrostyProject();
-                    UpdateWindowTitle();
-                    UpdateDiscordState();
-                    dataExplorer.ShowOnlyModified = false;
-                    legacyExplorer.ShowOnlyModified = false;
+                    App.Logger.LogError("Could not open project {0}: {1}. Nothing was loaded.", filename, newProject.LoadError.TrimEnd('.'));
+                    if (newProject.EditsReverted)
+                    {
+                        // [DAI fix] the load already reverted every open edit, so continue with a blank project
+                        RemoveAllTabs();
+                        ResetItemsSources();
+                        m_project = new FrostyProject();
+                        UpdateWindowTitle();
+                        UpdateDiscordState();
+                        dataExplorer.ShowOnlyModified = false;
+                        legacyExplorer.ShowOnlyModified = false;
+                    }
+
+                    string reason = newProject.LoadError.TrimEnd('.');
+                    reason = char.ToUpper(reason[0]) + reason.Substring(1);
+                    FrostyMessageBox.Show(string.Format("Could not open {0}.\n\n{1}.\n\n{2}", Path.GetFileName(filename), reason,
+                        newProject.EditsReverted ? "Nothing was loaded." : "What you had open has not been changed."), "Frosty Editor");
                 }
                 else if (ProfilesLibrary.DataVersion != newProject.gameVersion) //user loaded project for different game
                 {

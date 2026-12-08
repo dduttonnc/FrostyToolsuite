@@ -3,6 +3,7 @@ using Frosty.Core.Controls;
 using Frosty.Core.Windows;
 using FrostyEditor.Windows;
 using System;
+using System.Threading;
 using System.Windows;
 using System.Windows.Input;
 
@@ -51,7 +52,20 @@ namespace FrostyEditor.Commands
                 if (sfd.ShowDialog())
                 {
                     string filename = sfd.FileName;
-                    FrostyTaskWindow.Show("Saving Mod", "", (task) => { mainWin.ExportMod(mainWin.Project.GetModSettings(), filename, false); });
+
+                    // [Editor fix] Cancel stops the export, as in Frosty 1.0.6.3
+                    CancellationTokenSource cancelToken = new CancellationTokenSource();
+                    FrostyTaskWindow.Show("Saving Mod", "", (task) =>
+                    {
+                        try
+                        {
+                            mainWin.ExportMod(mainWin.Project.GetModSettings(), filename, false, cancelToken.Token);
+                        }
+                        catch (OperationCanceledException)
+                        {
+                            App.Logger.Log("Mod export cancelled, nothing was written to {0}", System.IO.Path.GetFileName(filename));
+                        }
+                    }, showCancelButton: true, cancelCallback: (task) => cancelToken.Cancel());
                 }
             }
         }

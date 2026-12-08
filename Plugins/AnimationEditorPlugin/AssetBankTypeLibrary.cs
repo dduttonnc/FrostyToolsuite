@@ -25,6 +25,8 @@ namespace AnimationEditorPlugin
                     FileInfo srcFi = new FileInfo("AssetBankTmpProfiles/" + ProfilesLibrary.SDKFilename + ".dll");
                     FileInfo dstFi = new FileInfo("AssetBankProfiles/" + ProfilesLibrary.SDKFilename + ".dll");
 
+                    // [Editor fix] nothing else makes this folder, and without it the second load of the game crashed
+                    Directory.CreateDirectory(dstFi.DirectoryName);
                     File.Delete(dstFi.FullName);
                     File.Move(srcFi.FullName, dstFi.FullName);
 

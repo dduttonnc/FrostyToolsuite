@@ -835,6 +835,7 @@ namespace FrostyModManager
                     {
                         if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace))
                             FrostyModExecutor.SaveAddOnFiles(fs.BasePath, di.FullName);
+                        WineSupport.PrepareDelete(di.FullName);
                         di.Delete(true);
                     }
                     catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
@@ -999,6 +1000,12 @@ namespace FrostyModManager
                 return;
             }
 
+            if (!CheckModConflicts("Launch"))
+            {
+                App.Logger.Log("Launch Cancelled");
+                return;
+            }
+
             int retCode = ApplyMods(false, false, out _);
 
             // [DAI fix] Diagnostic Logging: how the game runs and exits
@@ -1155,6 +1162,7 @@ namespace FrostyModManager
             {
                 try
                 {
+                    WineSupport.PrepareDelete(modDataPath);
                     Directory.Delete(modDataPath, true);
                     return;
                 }
@@ -1177,6 +1185,9 @@ namespace FrostyModManager
         private void BuildModData(bool force)
         {
             if (!ConfirmIfGameStarting())
+                return;
+
+            if (!force && !CheckModConflicts("Build ModData"))
                 return;
 
             Stopwatch watch = Stopwatch.StartNew();
@@ -3803,6 +3814,8 @@ namespace FrostyModManager
 
             // Re-run filter since we might be filtering on applied mods.
             RefreshFilter();
+
+            CheckModConflicts(null, selected);
         }
 
         private void SelectedProfile_AppliedModsUpdated(object sender, RoutedEventArgs e)

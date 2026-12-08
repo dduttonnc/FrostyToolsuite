@@ -862,8 +862,21 @@ namespace Frosty.ModSupport
                                     }
                                     foreach (AssetInfo info in chunkAssetInfo)
                                     {
-                                        if (modifiedBundle.Remove.Chunks.Contains(info.Id))
-                                            info.Removed = true;
+                                        if (!modifiedBundle.Remove.Chunks.Contains(info.Id) || info.Removed)
+                                            continue;
+
+                                        // [DAI fix] chunk meta isn't in chunk order here; drop the removed chunk's own meta, not the one at its position
+                                        if (parent.m_removedChunkHashes.TryGetValue(info.Id, out int h32) && (info.Meta == null || info.Meta.GetValue<int>("h32") != h32))
+                                        {
+                                            AssetInfo owner = chunkAssetInfo.Find(o => o != info && !o.Removed && o.Meta != null && o.Meta.GetValue<int>("h32") == h32);
+                                            if (owner != null)
+                                            {
+                                                DbObject meta = owner.Meta;
+                                                owner.Meta = info.Meta;
+                                                info.Meta = meta;
+                                            }
+                                        }
+                                        info.Removed = true;
                                     }
 
                                     // now add in custom modifications

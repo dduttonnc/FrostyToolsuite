@@ -761,6 +761,17 @@ namespace FrostyModManager.Windows
         private static List<string> GetSteamLibraries()
         {
             List<string> libraries = new List<string>();
+
+            // [Linux fix] under Proton the registry only knows Proton's own Steam folder, not the real libraries
+            if (WineSupport.IsWine)
+            {
+                foreach (string library in WineSupport.SteamLibraries().Distinct(StringComparer.OrdinalIgnoreCase))
+                {
+                    App.Logger?.Log("Scan: Linux Steam library {0}", library);
+                    libraries.Add(library);
+                }
+            }
+
             try
             {
                 string steamPath = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string;

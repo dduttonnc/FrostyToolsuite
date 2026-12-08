@@ -221,7 +221,7 @@ namespace Frosty.ModSupport
         private string m_patchPath = "Patch";
         private bool m_hasPatchFolder = true;
         private bool m_hasUpdateFolder = true;
-        private bool m_useAltSymLink = Config.Get<bool>("UseAltSymLink", false);
+        private bool m_useAltSymLink = Config.Get<bool>("UseAltSymLink", false) && !WineSupport.IsWine;
 
         public ILogger Logger { get => m_logger; set => m_logger = value; }
 
@@ -1121,14 +1121,32 @@ namespace Frosty.ModSupport
 
             string magic = mod.GetValue<string>("magic");
             int ver = int.Parse(magic.Replace("FBMODV", ""));
+            bool isConvertedDaimod = IsDai && mod.GetValue<string>("description", "").StartsWith("(Converted from .daimod)");
+
+            DbObject resourceList = mod.GetValue<DbObject>("resources");
+            List<DbObject> resources = new List<DbObject>();
+            foreach (DbObject resource in resourceList)
+                resources.Add(resource);
+            LegacyResourceData[] resourceData = ReadLegacyResourceData(modPath, resources);
+
+            HashSet<int> sharedChunks = new HashSet<int>();
+            HashSet<int> keptGameChunks = new HashSet<int>();
+            if (isConvertedDaimod)
+                DaiReuseGameChunkIds(resources, resourceData, sharedChunks, keptGameChunks);
 
             // obtain bundles to modify
-            DbObject resourceList = mod.GetValue<DbObject>("resources");
+            HashSet<int> modifiedIds = new HashSet<int>();
+            HashSet<Tuple<int, int>> listedActions = new HashSet<Tuple<int, int>>();
             foreach (DbObject action in mod.GetValue<DbObject>("actions"))
             {
                 int bundle = Fnv1.HashString(action.GetValue<string>("bundle").ToLower());
                 string actionType = action.GetValue<string>("type");
                 int resourceId = action.GetValue<int>("resourceId");
+
+                if (actionType == "remove" && keptGameChunks.Contains(resourceId))
+                    continue;
+                if (actionType == "add" && sharedChunks.Contains(resourceId) && bundle != s_chunksBundleHash)
+                    actionType = "modify";
 
                 if (bundle == s_chunksBundleHash && !IsDai)
                 {
@@ -1140,6 +1158,10 @@ namespace Frosty.ModSupport
 
                 ModBundleInfo modBundle = m_modifiedBundles[bundle];
                 DbObject resource = resourceList[resourceId] as DbObject;
+
+                listedActions.Add(Tuple.Create(bundle, resourceId));
+                if (actionType == "modify" && bundle != s_chunksBundleHash)
+                    modifiedIds.Add(resourceId);
 
                 string resName = resource.GetValue<string>("name");
                 string resType = resource.GetValue<string>("type");
@@ -1173,15 +1195,46 @@ namespace Frosty.ModSupport
                 }
             }
 
+            // [DAI fix] old mods and converted .daimods list only the bundles their author knew, which leaves out DLC areas
+            if (IsDai)
+            {
+                foreach (int resourceId in modifiedIds)
+                {
+                    DbObject resource = resourceList[resourceId] as DbObject;
+                    string resName = resource.GetValue<string>("name");
+                    string resType = resource.GetValue<string>("type");
+
+                    AssetEntry original = null;
+                    switch (resType)
+                    {
+                        case "ebx": original = m_am.GetEbxEntry(resName); break;
+                        case "res": original = m_am.GetResEntry(resName); break;
+                        case "chunk": original = m_am.GetChunkEntry(new Guid(resName)); break;
+                    }
+                    if (original == null)
+                        continue;
+
+                    foreach (int bid in original.Bundles)
+                    {
+                        int bundle = HashBundle(m_am.GetBundleEntry(bid));
+                        if (listedActions.Contains(Tuple.Create(bundle, resourceId)))
+                            continue;
+
+                        ModBundleInfo modBundle = m_modifiedBundles.GetOrAdd(bundle, new ModBundleInfo() { Name = bundle });
+                        switch (resType)
+                        {
+                            case "ebx": modBundle.Modify.AddEbx(resName); break;
+                            case "res": modBundle.Modify.AddRes(resName); break;
+                            case "chunk": modBundle.Modify.AddChunk(new Guid(resName)); break;
+                        }
+                    }
+                }
+            }
+
             // [MEA fix] old mods store whole texture chunks; split them at the header's first mip like the importer does
             Dictionary<Guid, LegacyTextureLayout> textureLayouts = ProfilesLibrary.IsLoaded(ProfileVersion.MassEffectAndromeda)
                 ? ReadLegacyTextureLayouts(modPath, resourceList)
                 : new Dictionary<Guid, LegacyTextureLayout>();
-
-            List<DbObject> resources = new List<DbObject>();
-            foreach (DbObject resource in resourceList)
-                resources.Add(resource);
-            LegacyResourceData[] resourceData = ReadLegacyResourceData(modPath, resources);
 
             // obtain resources to modify
             for (int resourceIndex = 0; resourceIndex < resources.Count; resourceIndex++)
@@ -1378,6 +1431,16 @@ namespace Frosty.ModSupport
                     if (entry.LogicalOffset == 0 && entry.RangeStart == 0 && textureLayouts.TryGetValue(entry.Id, out LegacyTextureLayout layout))
                         SplitLegacyTextureChunk(layout, buffer, entry);
 
+                    // [DAI fix] split .daimod textures break up close or on Low; keep them whole, as DAI Mod Manager does
+                    if (isConvertedDaimod && entry.LogicalOffset != 0 && entry.RangeStart != 0)
+                    {
+                        entry.LogicalSize += entry.LogicalOffset;
+                        entry.LogicalOffset = 0;
+                        entry.RangeStart = 0;
+                        entry.RangeEnd = (uint)entry.Size;
+                        entry.FirstMip = 0;
+                    }
+
                     entry.Sha1 = resourceData[resourceIndex].GetSha1();
 
                     m_modifiedChunks.TryAdd(entry.Id, entry);
@@ -1535,6 +1598,14 @@ namespace Frosty.ModSupport
 
             DiagnosticLog.Log($"{(CheckOnly ? "Launch check" : BuildOnly ? "Build" : "Launch")}: pack '{modPackName}', ModData {modDataPath}, changed game files go under {m_patchPath}, extra arguments '{additionalArgs}', {modPaths.Length} mods applied");
 
+            // [Linux fix] Wine deletes or rewrites the game's own file through a Linux file link, and Frosty never makes those, so any found are removed first
+            if (WineSupport.IsWine && Directory.Exists(modDataPath))
+            {
+                List<string> removedLinks = WineSupport.RemoveFileLinks(modDataPath);
+                if (removedLinks.Count > 0)
+                    App.Logger.Log("Linux: removed {0} Linux file link(s) from ModData left by another tool, first one {1}", removedLinks.Count, removedLinks[0]);
+            }
+
             if (ProfilesLibrary.IsLoaded(ProfileVersion.Madden20))
             {
                 string lcuPath = Environment.ExpandEnvironmentVariables(@"%ProgramData%\Frostbite\Madden NFL 20");
@@ -1656,7 +1727,10 @@ namespace Frosty.ModSupport
                 if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace) && Directory.Exists(modDataPath))
                     SaveAddOnFiles(m_fs.BasePath, modDataPath);
                 if (oldModData != null && Directory.Exists(oldModData))
+                {
+                    WineSupport.PrepareDelete(oldModData);
                     Directory.Delete(oldModData, true);
+                }
             }
 
             cancelToken.ThrowIfCancellationRequested();
@@ -1917,7 +1991,11 @@ namespace Frosty.ModSupport
                         {
                             try
                             {
-                                shaderCacheLink.Delete();
+                                // [Linux fix] Wine can't remove a Linux folder link itself
+                                if (WineSupport.IsWine)
+                                    WineSupport.RemoveLink(shaderCacheLinkPath);
+                                else
+                                    shaderCacheLink.Delete();
                             }
                             catch
                             {
@@ -1989,14 +2067,19 @@ namespace Frosty.ModSupport
                     else if (repairingLinks)
                         reason = "Some of ModData's links to the game's files are missing, so they will be made again.";
 
-                    FrostyMessageBox.Show(reason + "\r\n\r\nShortly you will be prompted for elevated privileges, this is required to create symbolic links between the original data and the new modified data. Please ensure that you accept this to avoid any issues.", "Frosty Toolsuite");
+                    // [Linux fix] Wine has no elevation prompt to accept
+                    if (!WineSupport.IsWine)
+                        FrostyMessageBox.Show(reason + "\r\n\r\nShortly you will be prompted for elevated privileges, this is required to create symbolic links between the original data and the new modified data. Please ensure that you accept this to avoid any issues.", "Frosty Toolsuite");
                     if (!RunSymbolicLinkProcess(cmdArgs))
                     {
-                        FrostyMessageBox.Show("Frosty needs to generate symbolic links, please ensure that you accept this so you don't have to regenerate ModData.", "Frosty Toolsuite");
+                        if (!WineSupport.IsWine)
+                            FrostyMessageBox.Show("Frosty needs to generate symbolic links, please ensure that you accept this so you don't have to regenerate ModData.", "Frosty Toolsuite");
                         if (!RunSymbolicLinkProcess(cmdArgs))
                         {
-                            Directory.Delete(modDataPath, true);
-                            FrostyMessageBox.Show(LinkFailedMessage, "Frosty Toolsuite");
+                            // [Linux fix] left for the next launch to rebuild, so nothing is deleted while links may still be appearing
+                            if (!WineSupport.IsWine)
+                                Directory.Delete(modDataPath, true);
+                            FrostyMessageBox.Show(WineSupport.IsWine ? LinuxLinkFailedMessage : LinkFailedMessage, "Frosty Toolsuite");
                             return -1;
                         }
                     }
@@ -2439,11 +2522,14 @@ namespace Frosty.ModSupport
                     {
                         // [DAI fix] ModData missing these links was saved as finished, so the game started without them on every launch after
                         DiagnosticLog.Log("Some of those links could not be created");
-                        FrostyMessageBox.Show("Frosty needs to generate symbolic links, please ensure that you accept this so you don't have to regenerate ModData.", "Frosty Toolsuite");
+                        if (!WineSupport.IsWine)
+                            FrostyMessageBox.Show("Frosty needs to generate symbolic links, please ensure that you accept this so you don't have to regenerate ModData.", "Frosty Toolsuite");
                         if (!RunSymbolicLinkProcess(cmdArgs))
                         {
-                            Directory.Delete(modDataPath, true);
-                            FrostyMessageBox.Show(LinkFailedMessage, "Frosty Toolsuite");
+                            // [Linux fix] left for the next launch to rebuild, so nothing is deleted while links may still be appearing
+                            if (!WineSupport.IsWine)
+                                Directory.Delete(modDataPath, true);
+                            FrostyMessageBox.Show(WineSupport.IsWine ? LinuxLinkFailedMessage : LinkFailedMessage, "Frosty Toolsuite");
                             return -1;
                         }
                     }
@@ -2959,7 +3045,12 @@ namespace Frosty.ModSupport
             // a folder link here (left by a manual test) would put the DLLs into the game's own x64 folder
             DirectoryInfo x64Folder = new DirectoryInfo(Path.Combine(modDataPath, "x64"));
             if (x64Folder.Exists && x64Folder.Attributes.HasFlag(FileAttributes.ReparsePoint))
-                x64Folder.Delete(false);
+            {
+                if (WineSupport.IsWine)
+                    WineSupport.RemoveLink(x64Folder.FullName);
+                else
+                    x64Folder.Delete(false);
+            }
 
             string listPath = Path.Combine(modDataPath, LinkedFilesListName);
             bool firstRun = !File.Exists(listPath);
@@ -4001,6 +4092,8 @@ namespace Frosty.ModSupport
             DirectoryInfo di = new DirectoryInfo(modPath);
             if (di.Exists)
             {
+                // [Linux fix] deleting a Linux file link from here would delete the game's file, so links go first (they're made again below)
+                WineSupport.PrepareDelete(modPath);
                 RecursiveDeleteFiles(modPath);
                 foreach (string catalog in m_fs.Catalogs)
                 {
@@ -4074,7 +4167,10 @@ namespace Frosty.ModSupport
                 {
                     // SWBF2 new layout requires completely rebuilding ModData from scratch
                     if (deleteOld)
+                    {
+                        WineSupport.PrepareDelete(modPathParent);
                         Directory.Delete(modPathParent, true);
+                    }
                     else
                         oldModData = modPathParent;
                     return false;
@@ -4084,7 +4180,10 @@ namespace Frosty.ModSupport
             if (modHead != patchHead)
             {
                 if (deleteOld)
+                {
+                    WineSupport.PrepareDelete(modPathParent);
                     Directory.Delete(modPathParent, true);
+                }
                 else
                     oldModData = modPathParent;
                 return false;
@@ -4113,6 +4212,11 @@ namespace Frosty.ModSupport
                 {
                     if (create)
                         Directory.CreateDirectory(Path.Combine(modDataPath, name));
+                }
+                else if (existing.Name != name && WineSupport.IsWine && existing.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                {
+                    // [Linux fix] renaming a Linux folder link under Wine would move the game's own folder
+                    WineSupport.RemoveLink(existing.FullName);
                 }
                 else if (existing.Name != name)
                 {
@@ -4160,6 +4264,24 @@ namespace Frosty.ModSupport
 
             lock (s_linkLock)
             {
+                // [Linux fix] Wine can't remove Linux folder links, so all links go first
+                if (WineSupport.IsWine)
+                {
+                    try
+                    {
+                        WineSupport.PrepareDelete(target);
+                    }
+                    catch (IOException e)
+                    {
+                        App.Logger.Log("Delete ModData: {0}", e.Message);
+                        failed.Add(target);
+                        return failed;
+                    }
+                    folder.Refresh();
+                    if (!folder.Exists)
+                        return failed;
+                }
+
                 if (folder.Attributes.HasFlag(FileAttributes.ReparsePoint))
                 {
                     TryDelete(folder, null, failed);
@@ -4263,6 +4385,14 @@ namespace Frosty.ModSupport
         {
             if (!folder.Exists)
                 return;
+
+            if (WineSupport.IsWine)
+            {
+                WineSupport.PrepareDelete(folder.FullName);
+                folder.Refresh();
+                if (!folder.Exists)
+                    return;
+            }
 
             if (folder.Attributes.HasFlag(FileAttributes.ReparsePoint))
             {
@@ -4380,6 +4510,8 @@ namespace Frosty.ModSupport
             return links;
         }
 
+        private const string LinuxLinkFailedMessage = "One or more links to the game's files could not be made.\r\n\r\nOn Linux the game must be on a Linux drive (ext4 or btrfs, like the Steam Deck's own drive or an SD card formatted by SteamOS). Drives formatted as exFAT or FAT32 can't hold links.\r\n\r\nTurn on Diagnostic Logging in Options, try again and send the log from Frosty's Logs folder.";
+
         private const string LinkFailedMessage = "One or more symbolic links could not be created. Restart Frosty as Administrator and make sure the game's drive is formatted as NTFS (not exFAT).\r\n\r\nIf it still fails, turn on Alternate SymLink Method in Options and run Frosty as Administrator.";
 
         // a link counts only while what it points to is still there
@@ -4427,7 +4559,9 @@ namespace Frosty.ModSupport
                 FileAttributes attributes = File.GetAttributes(path);
                 if (attributes.HasFlag(FileAttributes.ReparsePoint))
                 {
-                    if (attributes.HasFlag(FileAttributes.Directory))
+                    if (attributes.HasFlag(FileAttributes.Directory) && WineSupport.IsWine)
+                        WineSupport.RemoveLink(path);
+                    else if (attributes.HasFlag(FileAttributes.Directory))
                         Directory.Delete(path, false);
                     else
                         File.Delete(path);
@@ -4444,6 +4578,9 @@ namespace Frosty.ModSupport
 
         private bool RunSymbolicLinkProcess(List<SymLinkStruct> cmdArgs)
         {
+            if (WineSupport.IsWine)
+                return RunLinuxLinks(cmdArgs);
+
             using (TextWriter writer = new StreamWriter(new FileStream(AppDomain.CurrentDomain.BaseDirectory + "\\run.bat", FileMode.Create)))
             {
                 foreach (SymLinkStruct arg in cmdArgs)
@@ -4467,6 +4604,39 @@ namespace Frosty.ModSupport
             }
 
             return true;
+        }
+
+        // [Linux fix] no cmd mklink under Wine: file links are hard links, folder links Linux links
+        private bool RunLinuxLinks(List<SymLinkStruct> cmdArgs)
+        {
+            if (DiagnosticLog.Enabled)
+                DiagnosticLog.Log($"Linux: game folder {WineSupport.ToUnixPath(m_fs.BasePath)} on {WineSupport.DescribeFileSystem(m_fs.BasePath)}");
+            List<string> errors = new List<string>();
+
+            foreach (SymLinkStruct link in cmdArgs.Where(l => !l.isFolder))
+            {
+                if (!File.Exists(link.dest) && !WineSupport.CreateHardLink(link.dest, link.src, out int error))
+                    errors.Add($"hard link {link.dest}: error {error}");
+            }
+
+            List<SymLinkStruct> folders = cmdArgs.Where(l => l.isFolder).ToList();
+            if (folders.Count > 0)
+            {
+                if (!WineSupport.CreateFolderLinks(folders.Select(l => new KeyValuePair<string, string>(l.dest, l.src)).ToList(), out string folderErrors))
+                    errors.Add("folder links not made: " + folderErrors);
+                else if (!string.IsNullOrEmpty(folderErrors))
+                    errors.Add(folderErrors);
+            }
+
+            List<SymLinkStruct> missing = cmdArgs.Where(l => l.isFolder ? !Directory.Exists(l.dest) : !File.Exists(l.dest)).ToList();
+            App.Logger.Log("Linux: made {0} of {1} links to the game's files ({2} folder links)", cmdArgs.Count - missing.Count, cmdArgs.Count, folders.Count);
+            if (missing.Count > 0)
+                App.Logger.Log("Linux: {0} link(s) missing, first one {1}", missing.Count, missing[0].dest);
+            foreach (string error in errors)
+                App.Logger.Log("Linux: {0}", error);
+            foreach (SymLinkStruct link in missing)
+                DiagnosticLog.Log($"  missing link {WineSupport.ToUnixPath(link.dest)} -> {WineSupport.ToUnixPath(link.src)}");
+            return missing.Count == 0;
         }
 
         public static void ExecuteProcess(string processName, string args = "", bool waitForExit = false, bool asAdmin = false, Dictionary<string, string> env = null)
@@ -4519,6 +4689,9 @@ namespace Frosty.ModSupport
             public HashSet<int> ChunkBundles;
         }
 
+        // [DAI fix] name hash of each game chunk a texture swap removes, to find its chunk meta in DLC bundles
+        private ConcurrentDictionary<Guid, int> m_removedChunkHashes = new ConcurrentDictionary<Guid, int>();
+
         // the game keeps at most one chunk per texture in a bundle; keep the one the winning header points at
         private void ReconcileTextureChunks()
         {
@@ -4561,7 +4734,10 @@ namespace Frosty.ModSupport
                     else if (m_modifiedChunks.ContainsKey(tex.ChunkId) || tex.ChunkBundles.Contains(bundle.Name))
                     {
                         if (tex.OriginalChunkId != Guid.Empty)
+                        {
                             bundle.Remove.Chunks.Add(tex.OriginalChunkId);
+                            m_removedChunkHashes[tex.OriginalChunkId] = (int)tex.NameHash;
+                        }
                         if (!tex.ChunkBundles.Contains(bundle.Name) && bundle.Add.Chunks.Add(tex.ChunkId))
                             added.Add(tex.ChunkId);
                     }
@@ -4757,6 +4933,66 @@ namespace Frosty.ModSupport
         {
             using (CasReader reader = new CasReader(new MemoryStream(data)))
                 return reader.Read();
+        }
+
+        // [DAI fix] a .daimod moves each texture to a new chunk id, which shows garbage on Low and Very Low; keep the game's id instead
+        private void DaiReuseGameChunkIds(List<DbObject> resources, LegacyResourceData[] data, HashSet<int> sharedChunks, HashSet<int> keptGameChunks)
+        {
+            Dictionary<Guid, int> added = new Dictionary<Guid, int>();
+            Dictionary<Guid, int> removed = new Dictionary<Guid, int>();
+            for (int i = 0; i < resources.Count; i++)
+            {
+                if (resources[i].GetValue<string>("type") != "chunk" || !Guid.TryParse(resources[i].GetValue<string>("name"), out Guid id))
+                    continue;
+                if (resources[i].GetValue<bool>("isRemoval", false))
+                    removed[id] = i;
+                else
+                    added[id] = i;
+            }
+
+            HashSet<Guid> used = new HashSet<Guid>();
+            for (int i = 0; i < resources.Count; i++)
+            {
+                DbObject resource = resources[i];
+                if (resource.GetValue<string>("type") != "res" || (uint)resource.GetValue<int>("resType") != (uint)ResourceType.DxTexture || data[i]?.Buffer == null)
+                    continue;
+
+                try
+                {
+                    byte[] header;
+                    using (CasReader reader = new CasReader(new MemoryStream(data[i].Buffer)))
+                        header = reader.Read();
+                    if (header == null || header.Length < 44)
+                        continue;
+
+                    ResAssetEntry original = m_am.GetResEntry(resource.GetValue<string>("name"));
+                    if (original == null)
+                        continue;
+
+                    Guid gameId;
+                    using (NativeReader reader = new NativeReader(m_am.GetRes(original)))
+                        gameId = ReadDaiTextureChunkId(reader.ReadToEnd());
+
+                    Guid modId = ReadDaiTextureChunkId(header);
+                    if (modId == gameId || gameId == Guid.Empty || m_am.GetChunkEntry(gameId) == null || added.ContainsKey(gameId)
+                        || !added.TryGetValue(modId, out int chunkIndex) || !removed.TryGetValue(gameId, out int removalIndex) || !used.Add(gameId))
+                        continue;
+
+                    Array.Copy(gameId.ToByteArray(), 0, header, 28, 16);
+                    byte[] buffer = Utils.CompressFile(header);
+                    data[i].Buffer = buffer;
+                    data[i].Sha1 = Utils.GenerateSha1(buffer);
+                    resource.SetValue("compressedSize", (long)buffer.Length);
+                    resource.SetValue("sha1", data[i].Sha1);
+
+                    resources[chunkIndex].SetValue("name", gameId.ToString());
+                    sharedChunks.Add(chunkIndex);
+                    keptGameChunks.Add(removalIndex);
+                }
+                catch (Exception)
+                {
+                }
+            }
         }
 
         // DAI texture header: chunk id at 28, name hash (the chunk meta's h32) at 108
