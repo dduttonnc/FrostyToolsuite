@@ -107,6 +107,14 @@
             </ListView.Resources>
             <ListView.View>
                 <GridView>
+                    <GridViewColumn x:Name="priorityColumn" Header="Priority" Width="74">
+                        <GridViewColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Path=PriorityText}" HorizontalAlignment="Right" Margin="0,0,8,0" Foreground="{DynamicResource FontColor}"
+                                           ToolTip="When files edit the same asset, the copy from the file with the lowest number starts ticked"/>
+                            </DataTemplate>
+                        </GridViewColumn.CellTemplate>
+                    </GridViewColumn>
                     <GridViewColumn x:Name="orderColumn" Header="A-Z" Width="58"/>
                     <GridViewColumn x:Name="assetColumn" Header="Asset" Width="420">
                         <GridViewColumn.CellTemplate>

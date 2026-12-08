@@ -24,6 +24,10 @@ namespace FrostyEditor.Windows
             public bool IsWarning { get; internal set; }
             public bool IsProject { get; set; }
 
+            // [Editor fix] files are numbered in import order, 1 being the one whose copy starts ticked in a clash
+            public int Priority { get; set; }
+            public string PriorityText => Priority > 0 ? Priority.ToString() : "";
+
             public event PropertyChangedEventHandler PropertyChanged;
             protected void Changed(params string[] names)
             {
@@ -230,7 +234,8 @@ namespace FrostyEditor.Windows
         private GridViewColumn sortColumn;
         private bool sortDescending;
         private readonly List<FolderRow> leftOutRows = new List<FolderRow>();
-        private bool? filesAscending;
+        private GridViewColumn fileSortColumn;
+        private bool filesAscending;
 
         // leftOut: projects that can't be imported, with the reason, shown at the bottom of the list
         // folderNote: for Import Folder, says whether subfolders were taken and where that is set
@@ -248,6 +253,11 @@ namespace FrostyEditor.Windows
             several = imports.Count + leftOut.Count > 1;
             for (int i = 0; i < imports.Count; i++)
                 BuildTree(imports[i], i, several);
+            if (several)
+            {
+                for (int i = 0; i < imports.Count; i++)
+                    roots[i].Priority = imports.Count - i;
+            }
             LinkRivals();
             foreach (KeyValuePair<string, string> project in leftOut)
                 leftOutRows.Add(new FolderRow(project.Key, System.IO.Path.GetFileNameWithoutExtension(project.Key)) { Owner = this, IsProject = true, IsExpanded = false, Note = project.Value, NoteTip = project.Value, IsWarning = true });
@@ -292,7 +302,7 @@ namespace FrostyEditor.Windows
             int shared = rows.Where(r => r.Rivals.Count > 0).Select(r => r.FullName).Distinct(StringComparer.OrdinalIgnoreCase).Count();
             List<string> clashes = new List<string>();
             if (shared > 0)
-                clashes.Add(string.Format("{0} edited by more than one of these files. Only one copy can be used: the file lower in the list starts ticked, and ticking another copy uses that one instead. Sorting the list doesn't change which copy is used.",
+                clashes.Add(string.Format("{0} edited by more than one of these files. Only one copy can be used: the copy from the file with the lowest Priority number starts ticked, and ticking another copy uses that one instead. Sorting the list doesn't change which copy is used.",
                     shared == 1 ? "1 asset is" : shared + " assets are"));
             if (conflicts > 0)
                 clashes.Add(string.Format("{0} also edited in your project and {1} your edits unless you tick {2}.",
@@ -315,7 +325,10 @@ namespace FrostyEditor.Windows
 
             // the file order column only means something with several files
             if (!several)
+            {
                 ((GridView)itemList.View).Columns.Remove(orderColumn);
+                ((GridView)itemList.View).Columns.Remove(priorityColumn);
+            }
 
             string[] widths = Config.Get("ImportColumnWidths", "").Split(',');
             GridViewColumn[] sized = { assetColumn, typeColumn, statusColumn };
@@ -518,13 +531,17 @@ namespace FrostyEditor.Windows
             if (!(e.OriginalSource is GridViewColumnHeader header) || header.Column == null)
                 return;
 
-            // [Editor fix] puts the files themselves in name order; which copy of a shared asset is used stays as ticked
-            if (header.Column == orderColumn)
+            // [Editor fix] puts the files themselves in name or priority order; which copy of a shared asset is used stays as ticked
+            if (header.Column == orderColumn || header.Column == priorityColumn)
             {
-                filesAscending = filesAscending != true;
-                orderColumn.Header = filesAscending == true ? "A-Z ▲" : "Z-A ▼";
-                List<Node> files = roots.Except(leftOutRows).ToList();
-                files = (filesAscending == true ? files.OrderBy(n => n.Label, StringComparer.OrdinalIgnoreCase) : files.OrderByDescending(n => n.Label, StringComparer.OrdinalIgnoreCase)).ToList();
+                filesAscending = header.Column != fileSortColumn || !filesAscending;
+                fileSortColumn = header.Column;
+                bool byName = fileSortColumn == orderColumn;
+                orderColumn.Header = !byName ? "A-Z" : filesAscending ? "A-Z ▲" : "Z-A ▼";
+                priorityColumn.Header = byName ? "Priority" : filesAscending ? "Priority ▲" : "Priority ▼";
+                List<Node> files = (byName ? roots.Except(leftOutRows).OrderBy(n => n.Label, StringComparer.OrdinalIgnoreCase) : roots.Except(leftOutRows).OrderBy(n => n.Priority)).ToList();
+                if (!filesAscending)
+                    files.Reverse();
                 roots.Clear();
                 roots.AddRange(files);
                 roots.AddRange(leftOutRows);
