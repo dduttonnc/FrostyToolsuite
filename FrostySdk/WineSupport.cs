@@ -1,0 +1,397 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+
+namespace FrostySdk
+{
+    // [Linux fix] Proton 10 makes no Windows links and Wine deletes the target of a deleted Linux file link: file links are hard links, folder links Linux ones
+    public static class WineSupport
+    {
+        private static readonly Lazy<string> s_version = new Lazy<string>(ReadVersion);
+
+        public static bool IsWine => s_version.Value != null;
+        public static string Version => s_version.Value;
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+        private static extern IntPtr GetModuleHandleW(string moduleName);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Ansi, BestFitMapping = false)]
+        private static extern IntPtr GetProcAddress(IntPtr module, string procName);
+
+        [DllImport("kernel32.dll")]
+        private static extern IntPtr GetProcessHeap();
+
+        [DllImport("kernel32.dll")]
+        private static extern bool HeapFree(IntPtr heap, uint flags, IntPtr memory);
+
+        [DllImport("kernel32.dll", EntryPoint = "wine_get_unix_file_name", CharSet = CharSet.Unicode, CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr WineGetUnixFileName(string dosPath);
+
+        [DllImport("kernel32.dll", EntryPoint = "wine_get_dos_file_name", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr WineGetDosFileName(byte[] unixPath);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern bool CreateProcessW(string applicationName, StringBuilder commandLine, IntPtr processAttributes, IntPtr threadAttributes,
+            bool inheritHandles, uint creationFlags, IntPtr environment, string currentDirectory, ref StartupInfo startupInfo, out ProcessInformation processInformation);
+
+        [DllImport("kernel32.dll", EntryPoint = "CreateHardLinkW", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern bool CreateHardLinkNative(string fileName, string existingFileName, IntPtr securityAttributes);
+
+        [DllImport("kernel32.dll")]
+        private static extern uint WaitForSingleObject(IntPtr handle, uint milliseconds);
+
+        [DllImport("kernel32.dll")]
+        private static extern bool CloseHandle(IntPtr handle);
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate IntPtr WineGetVersion();
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate void WineGetHostVersion(out IntPtr sysName, out IntPtr release);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct StartupInfo
+        {
+            public int cb;
+            public IntPtr reserved, desktop, title;
+            public int x, y, xSize, ySize, xCountChars, yCountChars, fillAttribute, flags;
+            public short showWindow, reserved2Size;
+            public IntPtr reserved2, stdInput, stdOutput, stdError;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct ProcessInformation
+        {
+            public IntPtr process, thread;
+            public int processId, threadId;
+        }
+
+        private const uint CreateNoWindow = 0x08000000;
+
+        private static string ReadVersion()
+        {
+            try
+            {
+                IntPtr proc = GetProcAddress(GetModuleHandleW("ntdll.dll"), "wine_get_version");
+                if (proc == IntPtr.Zero)
+                    return null;
+                IntPtr text = Marshal.GetDelegateForFunctionPointer<WineGetVersion>(proc)();
+                return text == IntPtr.Zero ? "(unknown version)" : Marshal.PtrToStringAnsi(text);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        public static string Describe()
+        {
+            string host = "Linux";
+            try
+            {
+                IntPtr proc = GetProcAddress(GetModuleHandleW("ntdll.dll"), "wine_get_host_version");
+                if (proc != IntPtr.Zero)
+                {
+                    Marshal.GetDelegateForFunctionPointer<WineGetHostVersion>(proc)(out IntPtr sysName, out IntPtr release);
+                    host = $"{Marshal.PtrToStringAnsi(sysName)} {Marshal.PtrToStringAnsi(release)}";
+                }
+            }
+            catch (Exception)
+            {
+            }
+
+            string proton = null;
+            try
+            {
+                string compatData = Environment.GetEnvironmentVariable("STEAM_COMPAT_DATA_PATH");
+                string versionFile = string.IsNullOrEmpty(compatData) ? null : ToWindowsPath(compatData.TrimEnd('/') + "/version");
+                if (versionFile != null && File.Exists(versionFile))
+                    proton = File.ReadAllText(versionFile).Trim();
+                else if (!string.IsNullOrEmpty(compatData))
+                    proton = "unknown version";
+            }
+            catch (Exception)
+            {
+            }
+
+            bool steamDeck = Environment.GetEnvironmentVariable("SteamDeck") == "1";
+            return $"Linux: running on {host} through Wine {Version}"
+                + (proton != null ? $", Proton {proton}" : ", not started by Steam (no Proton found)")
+                + (steamDeck ? ", Steam Deck" : "")
+                + ". ModData links to the game's files are hard links, folder links are Linux symbolic links.";
+        }
+
+        public static string ToUnixPath(string path)
+        {
+            IntPtr buffer;
+            try
+            {
+                buffer = WineGetUnixFileName(Path.GetFullPath(path).TrimEnd('\\', '/'));
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+            if (buffer == IntPtr.Zero)
+                return null;
+            try
+            {
+                int length = 0;
+                while (Marshal.ReadByte(buffer, length) != 0)
+                    length++;
+                byte[] bytes = new byte[length];
+                Marshal.Copy(buffer, bytes, 0, length);
+                return Encoding.UTF8.GetString(bytes);
+            }
+            finally
+            {
+                HeapFree(GetProcessHeap(), 0, buffer);
+            }
+        }
+
+        public static string ToWindowsPath(string unixPath)
+        {
+            IntPtr buffer = WineGetDosFileName(Encoding.UTF8.GetBytes(unixPath + "\0"));
+            if (buffer == IntPtr.Zero)
+                return null;
+            try
+            {
+                return Marshal.PtrToStringUni(buffer);
+            }
+            finally
+            {
+                HeapFree(GetProcessHeap(), 0, buffer);
+            }
+        }
+
+        public static bool CreateHardLink(string link, string target, out int error)
+        {
+            bool made = CreateHardLinkNative(link, target, IntPtr.Zero);
+            error = made ? 0 : Marshal.GetLastWin32Error();
+            return made;
+        }
+
+        // key: the link, value: what it points to. False only when no link could be tried at all
+        public static bool CreateFolderLinks(IList<KeyValuePair<string, string>> links, out string errors)
+        {
+            List<string> commands = new List<string>();
+            List<string> skipped = new List<string>();
+            foreach (KeyValuePair<string, string> link in links)
+            {
+                string linkPath = ToUnixPath(link.Key);
+                string target = ToUnixPath(link.Value);
+                if (linkPath == null || target == null)
+                {
+                    skipped.Add($"no Linux path for {(linkPath == null ? link.Key : link.Value)}");
+                    continue;
+                }
+
+                // only an old link is replaced, never a real file or folder
+                string l = Quote(linkPath);
+                commands.Add($"[ -L {l} ] && rm -f -- {l}; if [ -e {l} ]; then echo \"already exists, not a link: \"{l} >&2; else t=$(readlink -f -- {Quote(target)}) || t={Quote(target)}; ln -s -- \"$t\" {l}; fi");
+            }
+
+            errors = null;
+            if (commands.Count > 0 && !RunShell(commands, out _, out _, out errors))
+                return false;
+            if (skipped.Count > 0)
+                errors = string.Join("\n", skipped) + (string.IsNullOrEmpty(errors) ? "" : "\n" + errors);
+            return true;
+        }
+
+        // removes Linux links in and under a folder so a delete from Windows code never reaches the game; throws IOException if any are left
+        public static void PrepareDelete(string path)
+        {
+            if (!IsWine || string.IsNullOrEmpty(path))
+                return;
+
+            string unixPath = ToUnixPath(path);
+            if (unixPath == null)
+                throw new IOException($"Linux: no Linux path for {path}, not deleted");
+
+            string p = Quote(unixPath);
+            string[] commands =
+            {
+                $"if [ -L {p} ]; then rm -f -- {p}; elif [ -d {p} ]; then find {p} -type l -exec rm -f -- {{}} +; fi",
+                $"[ ! -L {p} ] && {{ [ ! -d {p} ] || [ -z \"$(find {p} -type l | head -n 1)\" ]; }}"
+            };
+            if (!RunShell(commands, out _, out int status, out string errors) || status != 0)
+            {
+                DiagnosticLog.Log($"Linux: could not remove the links in {unixPath} ({errors}), so it is not deleted");
+                throw new IOException($"Linux links in {path} could not be removed, so it was not deleted. {errors}");
+            }
+        }
+
+        // ModData never gets Linux file links from Frosty, so any found are another tool's and are removed before Frosty touches those files
+        public static List<string> RemoveFileLinks(string folder)
+        {
+            List<string> removed = new List<string>();
+            string unixPath = ToUnixPath(folder);
+            if (unixPath == null)
+                return removed;
+            string p = Quote(unixPath);
+            if (RunShell(new[] { $"[ ! -d {p} ] || find {p} -type l ! -exec test -d {{}} \\; -print -exec rm -f -- {{}} \\;" }, out string output, out _, out string errors) && output != null)
+                removed.AddRange(output.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries));
+            if (!string.IsNullOrEmpty(errors))
+                DiagnosticLog.Log($"Linux: checking {unixPath} for file links: {errors}");
+            return removed;
+        }
+
+        public static bool RemoveLink(string path)
+        {
+            string unixPath = ToUnixPath(path);
+            if (unixPath == null)
+                return false;
+            string p = Quote(unixPath);
+            return RunShell(new[] { $"[ -L {p} ] && rm -f -- {p}", $"[ ! -L {p} ]" }, out _, out int status, out _) && status == 0;
+        }
+
+        // e.g. ext2/ext3 for ext4, exfat, btrfs: links can't be made on exfat or vfat
+        public static string DescribeFileSystem(string path)
+        {
+            string unixPath = ToUnixPath(path);
+            if (unixPath == null || !RunShell(new[] { $"stat -f -c %T -- {Quote(unixPath)}" }, out string output, out _, out _))
+                return "unknown";
+            return string.IsNullOrWhiteSpace(output) ? "unknown" : output.Trim();
+        }
+
+        // native Steam's libraries, as Windows paths (the registry in Frosty's own prefix doesn't know them)
+        public static List<string> SteamLibraries()
+        {
+            List<string> roots = new List<string>();
+            List<string> libraries = new List<string>();
+            try
+            {
+                string client = Environment.GetEnvironmentVariable("STEAM_COMPAT_CLIENT_INSTALL_PATH");
+                if (!string.IsNullOrEmpty(client))
+                    roots.Add(ToWindowsPath(client));
+
+                string home = Environment.GetEnvironmentVariable("WINEHOMEDIR");
+                if (!string.IsNullOrEmpty(home) && home.StartsWith(@"\??\") && home.Length > 6 && home[5] == ':')
+                {
+                    home = home.Substring(4);
+                    roots.Add(Path.Combine(home, ".local", "share", "Steam"));
+                    roots.Add(Path.Combine(home, ".steam", "steam"));
+                    roots.Add(Path.Combine(home, ".var", "app", "com.valvesoftware.Steam", ".local", "share", "Steam"));
+                }
+
+                foreach (string root in roots)
+                {
+                    if (root == null || !Directory.Exists(root))
+                        continue;
+                    libraries.Add(root);
+
+                    string libraryFile = Path.Combine(root, "steamapps", "libraryfolders.vdf");
+                    if (!File.Exists(libraryFile))
+                        continue;
+                    foreach (Match match in Regex.Matches(File.ReadAllText(libraryFile), "\"path\"\\s+\"(/[^\"]*)\""))
+                    {
+                        string library = ToWindowsPath(match.Groups[1].Value.Replace("\\\\", "\\"));
+                        if (library != null)
+                            libraries.Add(library);
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                DiagnosticLog.Log($"Linux: could not read the Steam library list ({e.Message})");
+            }
+            return libraries;
+        }
+
+        private static string Quote(string text) => "'" + text.Replace("'", "'\\''") + "'";
+
+        // Wine starts a Linux program with no process handle, so the script writes its last command's exit status to a file when done
+        private static bool RunShell(IList<string> commands, out string output, out int status, out string errors)
+        {
+            output = null;
+            errors = null;
+            status = -1;
+            string folder = Path.Combine(Path.GetTempPath(), "FrostyLinux");
+            string name = Guid.NewGuid().ToString("N");
+            string script = Path.Combine(folder, name + ".sh");
+            string outFile = Path.Combine(folder, name + ".out");
+            string errFile = Path.Combine(folder, name + ".err");
+            string doneFile = Path.Combine(folder, name + ".done");
+            bool timedOut = false;
+
+            try
+            {
+                Directory.CreateDirectory(folder);
+                string shell = ToWindowsPath("/bin/sh");
+                string unixScript = ToUnixPath(script);
+                string unixOut = ToUnixPath(outFile);
+                string unixErr = ToUnixPath(errFile);
+                string unixDone = ToUnixPath(doneFile);
+                if (shell == null || unixScript == null || unixOut == null || unixErr == null || unixDone == null)
+                {
+                    errors = "could not find /bin/sh or the temp folder from Wine";
+                    return false;
+                }
+
+                StringBuilder text = new StringBuilder();
+                text.Append($"exec >{Quote(unixOut)} 2>{Quote(unixErr)}\n");
+                text.Append("unset LD_PRELOAD\n");
+                foreach (string command in commands)
+                    text.Append(command).Append('\n');
+                text.Append($"echo $? >{Quote(unixDone)}.tmp && mv -f {Quote(unixDone)}.tmp {Quote(unixDone)}\n");
+                File.WriteAllText(script, text.ToString(), new UTF8Encoding(false));
+
+                StartupInfo startupInfo = new StartupInfo { cb = Marshal.SizeOf(typeof(StartupInfo)) };
+                StringBuilder commandLine = new StringBuilder($"\"{shell}\" \"{unixScript}\"");
+                if (!CreateProcessW(shell, commandLine, IntPtr.Zero, IntPtr.Zero, false, CreateNoWindow, IntPtr.Zero, null, ref startupInfo, out ProcessInformation info))
+                {
+                    errors = $"could not start /bin/sh (error {Marshal.GetLastWin32Error()})";
+                    return false;
+                }
+
+                int timeout = 60000 + 100 * commands.Count;
+                if (info.process != IntPtr.Zero)
+                {
+                    WaitForSingleObject(info.process, (uint)timeout);
+                    CloseHandle(info.process);
+                }
+                if (info.thread != IntPtr.Zero)
+                    CloseHandle(info.thread);
+
+                for (int waited = 0; !File.Exists(doneFile) && waited < timeout; waited += 25)
+                    Thread.Sleep(25);
+
+                output = File.Exists(outFile) ? File.ReadAllText(outFile) : null;
+                errors = File.Exists(errFile) ? File.ReadAllText(errFile).Trim() : null;
+                if (!File.Exists(doneFile))
+                {
+                    errors = "the Linux script did not finish in time" + (string.IsNullOrEmpty(errors) ? "" : ": " + errors);
+                    timedOut = true;
+                    return false;
+                }
+                if (!int.TryParse(File.ReadAllText(doneFile).Trim(), out status))
+                    status = -1;
+                return true;
+            }
+            catch (Exception e)
+            {
+                errors = e.Message;
+                return false;
+            }
+            finally
+            {
+                // a script still running keeps its files
+                foreach (string file in timedOut ? new string[0] : new[] { script, outFile, errFile, doneFile, doneFile + ".tmp" })
+                {
+                    try
+                    {
+                        File.Delete(file);
+                    }
+                    catch (Exception)
+                    {
+                    }
+                }
+            }
+        }
+    }
+}

@@ -835,6 +835,7 @@ namespace FrostyModManager
                     {
                         if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace))
                             FrostyModExecutor.SaveAddOnFiles(fs.BasePath, di.FullName);
+                        WineSupport.PrepareDelete(di.FullName);
                         di.Delete(true);
                     }
                     catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
@@ -1161,6 +1162,7 @@ namespace FrostyModManager
             {
                 try
                 {
+                    WineSupport.PrepareDelete(modDataPath);
                     Directory.Delete(modDataPath, true);
                     return;
                 }
