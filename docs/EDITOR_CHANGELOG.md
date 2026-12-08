@@ -2,7 +2,7 @@
 
 The detail behind [EDITOR_PATCH_NOTES.md](../EDITOR_PATCH_NOTES.md): what changed in the code and which files. Same three sections, newest first:
 
-1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.8, v1.7.7.1, v1.7.6, v1.7.5, v1.7.1 and v1.7
+1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.9-A3, v1.7.8, v1.7.7.1, v1.7.6, v1.7.5, v1.7.1 and v1.7
 2. [J-Lyt's Frosty](#2-j-lyts-frosty): v1.0.7 builds
 3. [Original Frosty Toolsuite](#3-original-frosty-toolsuite): v1.0.0 to v1.0.6.4
 
@@ -12,7 +12,9 @@ Mod Manager changes, and changes the two programs share, are in [CHANGELOG.md](C
 
 Code changes are marked with a `[DAI fix]` comment (`[MEA fix]`, `[DS fix]`, `[SWBF2 fix]` and `[MEC fix]` for those games' own changes).
 
-## Not released yet
+## 1.7.9-A3
+
+Tag `2026.12.08.1`. The Editor was not released in this version.
 
 ### New
 - Project save: `ProjectFileWriter` writes any layout of the `ProjectFormat` table and `FrostyProject.Save` goes through it. `SaveFormat.Current` picks project 14 as 1.0.6.x wrote it and mod version 5 for DAI and MEA, the newest for every other game or when `AlwaysSaveNewestFormat` (Options > Editor) is on. What the layout can't hold (mod page link, superbundles a chunk was added to, plugin custom actions) goes in a block after the custom actions, where other Editors stop reading. `ProjectFile.ReadExtra` reads it back (`FrostyPlugin/IO/ProjectFileWriter.cs` (new), `FrostyPlugin/IO/SaveFormat.cs` (new), `FrostyPlugin/IO/ProjectFile.cs`, `FrostyPlugin/IO/ProjectFormat.cs`, `FrostyPlugin/FrostyProject.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyPlugin/FrostyCore.csproj`)

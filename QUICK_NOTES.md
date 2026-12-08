@@ -8,12 +8,12 @@ Tested games: DAI, DAV, MEA, Dead Space (2023), Star Wars Battlefront (2015), SW
 
 Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
-## Not released yet
+## 1.7.9-A3
 
-DAI: ModData is rebuilt once on the next launch, nothing to delete.
+Alpha build: some features and UI changes are untested or unfinished. Linux support is experimental, only for players who want to help test it. DAI: ModData is rebuilt once on the next launch, nothing to delete.
 
 ### New
-- Linux (Proton, Steam Deck): applying mods should work now (experimental, untested on Linux)
+- Linux (Proton, Steam Deck): applying mods should work now (experimental and untested, only for players who want to help test it)
 - Linux: Scan finds your Steam games
 - New warning when two applied mods change the same outfit or character and would show as a mix of both. Turn one off or choose Ignore (Options > Mods & ModData, 'Warn About Mod Conflicts')
 - Load Profile: 2 new layouts, Split View and Shelves, in the new Layout drop-down
@@ -51,6 +51,7 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 - Shows '(2015)' after its name so it isn't mixed up with the 2004 game
 
 ### Bug fixes
+- Stopping a mod apply (X or Esc) no longer crashes Frosty, and it asks first
 - A mod for another game now says which game it's for when you add it
 - Mods for another game in a game's Mods folder are moved to the right game's folder at startup
 - Windows Defender is less likely to flag the Mod Manager as a Trojan when DatapathFix is installed

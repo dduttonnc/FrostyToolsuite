@@ -2,7 +2,7 @@
 
 The detail behind [PATCH_NOTES.md](../PATCH_NOTES.md): what changed in the code and which files. Same three sections, newest first:
 
-1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.8, v1.7.7.2, v1.7.7.1, v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
+1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.9-A3, v1.7.8, v1.7.7.2, v1.7.7.1, v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
 2. [J-Lyt's Frosty](#2-j-lyts-frosty): v1.0.7 builds
 3. [Original Frosty Toolsuite](#3-original-frosty-toolsuite): v1.0.0 to v1.0.6.4
 
@@ -12,7 +12,9 @@ Frosty Editor changes are in [EDITOR_CHANGELOG.md](EDITOR_CHANGELOG.md).
 
 Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[DS fix]`, `[SWBF2 fix]`, `[MEC fix]`, `[NFSU fix]` and `[SWBF fix]` for those games' own changes, `[Linux fix]` for Wine and Proton).
 
-## Not released yet
+## 1.7.9-A3
+
+Tag `2026.12.08.1`. Data numbers: DAI ModData 6 -> 9.
 
 ### New
 - Linux under Wine/Proton (`WineSupport.IsWine`, from ntdll `wine_get_version`): ModData file links are hard links and folder links are Linux symbolic links made by a `/bin/sh` script, since Proton 10's `CreateSymbolicLinkW` is a stub and Wine deletes the target when a Linux file link is deleted. Linux links under a folder are removed before each ModData delete (the delete is refused if that fails), Scan reads the Linux Steam libraries, log lines name Wine/Proton. Untested on Linux (`FrostySdk/WineSupport.cs` (new), `FrostyModSupport/FrostyModExecutor.cs`, `FrostyModSupport/Actions/CasModExecutor.cs`, `FrostyModManager/Windows/PrelaunchWindow2.xaml.cs`, `FrostyModManager/App.xaml.cs`, `FrostyModManager/Windows/MainWindow.xaml.cs`, `FrostyPlugin/Windows/ManageModDataWindow.xaml.cs`, `FrostyPlugin/DiagnosticReport.cs`)
