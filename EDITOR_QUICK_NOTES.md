@@ -37,7 +37,7 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 - With no room to split an outfit, the import offers to move the weights of its least used bones onto the bones next to them. It names them and asks first
 - The DAI import settings only show when DAI is loaded
 - .daimods with a configuration script are refused. Install them with the Mod Manager
-- Imported textures keep the game's own chunk and stay whole, like DAI Mod Manager
+- Imported textures keep the game's own chunk and stay whole, like DAI Mod Manager. Older projects are fixed when opened
 
 ### DAV
 - Connections show names such as Out and OnFocus again instead of numbers

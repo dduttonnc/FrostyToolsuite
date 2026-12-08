@@ -104,12 +104,21 @@ namespace Frosty.Core
         {
             filename = inFilename;
 
+            bool binary;
             using (FileStream stream = new FileStream(inFilename, FileMode.Open, FileAccess.Read))
             {
-                if (ProjectFile.IsBinaryProject(stream))
-                    return InternalLoad(stream);
+                binary = ProjectFile.IsBinaryProject(stream);
+                if (binary && !InternalLoad(stream))
+                    return false;
             }
-            return LegacyLoad(inFilename);
+            if (!binary && !LegacyLoad(inFilename))
+                return false;
+
+            // [DAI fix]
+            int moved = DaiTextureChunks.MoveToGameChunks();
+            if (moved > 0)
+                App.Logger.Log("Moved {0} textures from older Editors onto the game's own chunks so they work on Low and Very Low. Save the project to keep this.", moved);
+            return true;
         }
 
         // [DAI fix] set when a project could not be read

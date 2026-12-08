@@ -736,6 +736,11 @@ namespace Frosty.Core
                     snapshot.Entry.IsDirty = true;
             }
 
+            // [DAI fix]
+            int moved = DaiTextureChunks.MoveToGameChunks();
+            if (moved > 0)
+                App.Logger.Log("Moved {0} imported textures onto the game's own chunks so they work on Low and Very Low.", moved);
+
             foreach ((ProjectImport Import, List<Item> Items) part in parts)
             {
                 if (part.Import.pluginOffset < 0 || !part.Items.Any(i => i.Status == ItemStatus.Plugin))

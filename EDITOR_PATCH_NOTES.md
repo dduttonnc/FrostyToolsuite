@@ -61,7 +61,7 @@ DAI:
 - Editor: when the game's mesh has no empty section to split into, the import can move the weights of the few least used bones onto the bones next to them, the same last step the Mod Manager uses. It names the bones and asks first
 - Editor: when an outfit is left over the limit, a box lists what still uses more than 63 bones, names the bones each part uses least and says what to change in Blender
 - Editor: a .daimod with a configuration script (settings you pick when it is installed) is refused with a message, and so is the official patch. Install those with the Mod Manager
-- Editor: imported textures keep the game's own chunk and stay whole, the way DAI Mod Manager writes them. Textures in mods made by older Editors are moved back onto the game's chunk when the mod is imported, and textures split by older Editors are written whole when a mod is exported
+- Editor: imported textures keep the game's own chunk and stay whole, the way DAI Mod Manager writes them. Textures in mods made by older Editors are moved back onto the game's chunk when the mod is imported, and textures split by older Editors are written whole when a mod is exported. Projects from older Editors get the same move when they are opened or imported. The log says how many textures moved; save the project to keep it
 
 DAV:
 - Editor: property, link and event connections show names such as Vec3Interpolator.Out and Interface.OnFocus again instead of numbers, using the name list from J-Lyt's Editor. Names the list doesn't have still show as numbers. Saving is not changed
