@@ -53,7 +53,7 @@ namespace FrostyModManager
                 if (!V2FlatList)
                     view.GroupDescriptions.Add(groups);
                 v2Sort.Grouping = V2FlatList ? null : modCategories;
-                view.CustomSort = v2 ? (IComparer)v2Sort : modCategories;
+                view.CustomSort = AvailableModsSort(v2 ? (IComparer)v2Sort : modCategories);
             }
 
             GongSolutions.Wpf.DragDrop.DragDrop.SetIsDragSource(availableModsList, modCategories.Manual);
@@ -719,8 +719,13 @@ namespace FrostyModManager
             IFrostyMod a = x as IFrostyMod;
             IFrostyMod b = y as IFrostyMod;
 
-            int result = Manual ? ComparePaths(CategoryOf(a), CategoryOf(b)) : string.Compare(CategoryOf(a), CategoryOf(b), StringComparison.CurrentCultureIgnoreCase);
+            int result = CompareCategories(a, b);
             return (result != 0) ? result : string.Compare(a?.ModDetails?.Title, b?.ModDetails?.Title, StringComparison.CurrentCulture);
+        }
+
+        public int CompareCategories(IFrostyMod a, IFrostyMod b)
+        {
+            return Manual ? ComparePaths(CategoryOf(a), CategoryOf(b)) : string.Compare(CategoryOf(a), CategoryOf(b), StringComparison.CurrentCultureIgnoreCase);
         }
     }
 

@@ -60,10 +60,10 @@ namespace FrostyModManager
             Frosty.Core.App.Version = version + " - " + Frosty.Core.App.BuildVersion;
 
             Frosty.Core.App.IsEditor = false;
-            Frosty.Core.App.Title = "Frosty Mod Manager";
+            Frosty.Core.App.Title = "Universal Frosty Mod Manager";
 
             Logger = new FrostyLogger();
-            Logger.Log("Frosty Mod Manager v{0}", Frosty.Core.App.Version);
+            Logger.Log("Universal Frosty Mod Manager v{0}", Frosty.Core.App.Version);
             if (WineSupport.IsWine)
                 Logger.Log(WineSupport.Describe());
 
@@ -94,7 +94,7 @@ namespace FrostyModManager
             DiagnosticLog.Detail("Unhandled error: " + exp);
             TrayIcon.Remove();
 
-            FrostyExceptionBox.Show(exp, "Frosty Mod Manager");
+            FrostyExceptionBox.Show(exp, "Universal Frosty Mod Manager");
             Environment.Exit(0);
         }
 
@@ -169,7 +169,7 @@ namespace FrostyModManager
                 {
                     if (e.Args.Length < 2)
                     {
-                        FrostyMessageBox.Show("-launch argument found, but missing profile name", "Frosty Mod Manager");
+                        FrostyMessageBox.Show("-launch argument found, but missing profile name", "Universal Frosty Mod Manager");
                         Current.Shutdown();
                         return;
                     }

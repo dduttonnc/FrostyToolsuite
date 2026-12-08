@@ -145,6 +145,17 @@ namespace FrostyModManager
             Changed();
         }
 
+        // Clear New: every mod at once
+        internal bool Clear()
+        {
+            if (names.Count == 0)
+                return false;
+
+            names.Clear();
+            Changed();
+            return true;
+        }
+
         internal bool Remove(IEnumerable<IFrostyMod> mods)
         {
             if (!enabled || names.Count == 0)

@@ -207,7 +207,7 @@ namespace FrostyModManager
                 else
                 {
                     newValue = defValue;
-                    FrostyMessageBox.Show("Invalid value entered for \"" + name + "\", using the default instead", "Frosty Mod Manager");
+                    FrostyMessageBox.Show("Invalid value entered for \"" + name + "\", using the default instead", "Universal Frosty Mod Manager");
                 }
 
                 tb.Text = newValue.ToString();
@@ -257,7 +257,7 @@ namespace FrostyModManager
                 else
                 {
                     newValue = defValue;
-                    FrostyMessageBox.Show("Invalid value entered for \"" + name + "\", using the default instead", "Frosty Mod Manager");
+                    FrostyMessageBox.Show("Invalid value entered for \"" + name + "\", using the default instead", "Universal Frosty Mod Manager");
                 }
 
                 tb.Text = newValue.ToString("F3");
@@ -423,7 +423,7 @@ namespace FrostyModManager
                 if (!TryParseColor(tb.Text, out DAIMod.Color newValue))
                 {
                     newValue = def;
-                    FrostyMessageBox.Show("Invalid colour entered for \"" + name + "\", using the default instead", "Frosty Mod Manager");
+                    FrostyMessageBox.Show("Invalid colour entered for \"" + name + "\", using the default instead", "Universal Frosty Mod Manager");
                 }
 
                 tb.Text = newValue.ToString();

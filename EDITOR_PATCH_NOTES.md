@@ -14,6 +14,13 @@ Mod Manager changes, and changes the two programs share, are in [PATCH_NOTES.md]
 
 Frosty Editor changes. Changes it shares with the Mod Manager (game support, cache, applying mods, launching) are in PATCH_NOTES.md. https://github.com/dduttonnc/FrostyToolsuite
 
+Not released yet
+--------
+The Editor was not released in this version. The changes below will be in the first Editor release.
+
+UI:
+- Frosty Mod Manager is now Universal Frosty Mod Manager and the Frosty Editor is now Universal Frosty Editor, with a new winter moon icon on the program, title bars and taskbar. The program files keep their names, so shortcuts still work
+
 v1.7.9-A3 - 2026.12.08.1
 --------
 The Editor was not released in this version. The changes below will be in the first Editor release.

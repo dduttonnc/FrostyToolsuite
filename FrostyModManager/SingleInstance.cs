@@ -39,9 +39,9 @@ namespace FrostyModManager
             Application.Current.ShutdownMode = ShutdownMode.OnExplicitShutdown;
             try
             {
-                if (FrostyMessageBox.Show(Question(others), "Frosty Mod Manager", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+                if (FrostyMessageBox.Show(Question(others), "Universal Frosty Mod Manager", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
                 {
-                    App.Logger.Log("Frosty Mod Manager is already running, closing this copy");
+                    App.Logger.Log("Universal Frosty Mod Manager is already running, closing this copy");
                     return false;
                 }
 
@@ -50,11 +50,11 @@ namespace FrostyModManager
 
                 if (others.Any(id => !WaitForExit(id, 2000)))
                 {
-                    FrostyMessageBox.Show("The other copy of Frosty Mod Manager couldn't be ended. It may be running as administrator.\r\n\r\nClose it yourself and start Frosty again.", "Frosty Mod Manager");
+                    FrostyMessageBox.Show("The other copy of Universal Frosty Mod Manager couldn't be ended. It may be running as administrator.\r\n\r\nClose it yourself and start Frosty again.", "Universal Frosty Mod Manager");
                     return false;
                 }
 
-                App.Logger.Log("Ended the copy of Frosty Mod Manager that was already running");
+                App.Logger.Log("Ended the copy of Universal Frosty Mod Manager that was already running");
 
                 // the other copy saves its settings as it closes
                 try
@@ -77,8 +77,8 @@ namespace FrostyModManager
         {
             bool one = others.Count == 1;
             string text = one
-                ? "Frosty Mod Manager is already running."
-                : $"{others.Count} other copies of Frosty Mod Manager are already running.";
+                ? "Universal Frosty Mod Manager is already running."
+                : $"{others.Count} other copies of Universal Frosty Mod Manager are already running.";
 
             if (others.Any(id => InstanceMarks.IsSet(InstanceMarks.ApplyingMods, id)))
                 text += $"\r\n\r\n{(one ? "It" : "One of them")} is applying mods right now. Ending it stops that part way, and ModData may have to be rebuilt.";
@@ -175,7 +175,7 @@ namespace FrostyModManager
             }
             catch (Exception e) when (e is Win32Exception || e is InvalidOperationException || e is NotSupportedException)
             {
-                App.Logger.LogWarning("The other copy of Frosty Mod Manager couldn't be ended: {0}", e.Message);
+                App.Logger.LogWarning("The other copy of Universal Frosty Mod Manager couldn't be ended: {0}", e.Message);
             }
         }
 

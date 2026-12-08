@@ -35,11 +35,11 @@ namespace FrostyModManager
                 if (File.Exists(path))
                     Process.Start("explorer.exe", $"/select,\"{path}\"");
                 else
-                    FrostyMessageBox.Show($"\"{name}\" is no longer in its folder.\r\n\r\n{Path.GetDirectoryName(path)}", "Frosty Mod Manager");
+                    FrostyMessageBox.Show($"\"{name}\" is no longer in its folder.\r\n\r\n{Path.GetDirectoryName(path)}", "Universal Frosty Mod Manager");
             }
             catch (Exception ex)
             {
-                FrostyMessageBox.Show($"The folder could not be opened.\r\n\r\n{path}\r\n\r\n{ex.Message}", "Frosty Mod Manager");
+                FrostyMessageBox.Show($"The folder could not be opened.\r\n\r\n{path}\r\n\r\n{ex.Message}", "Universal Frosty Mod Manager");
             }
         }
 

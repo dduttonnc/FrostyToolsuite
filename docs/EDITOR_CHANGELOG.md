@@ -12,6 +12,13 @@ Mod Manager changes, and changes the two programs share, are in [CHANGELOG.md](C
 
 Code changes are marked with a `[DAI fix]` comment (`[MEA fix]`, `[DS fix]`, `[SWBF2 fix]` and `[MEC fix]` for those games' own changes).
 
+## Not released yet
+
+The Editor was not released in this version.
+
+### UI
+- Rename to Universal Frosty Editor: window titles, message box captions, About, crash box, log, Discord status, splash and assembly title. Exe name unchanged. New `AppIcon.ico` (`FrostyEditor/AppIcon.ico`, `FrostyPlugin/AppIcon.ico`, `FrostyEditor/Windows/SplashWindow.xaml`, `FrostyPlugin/App.cs` and the files with captions)
+
 ## 1.7.9-A3
 
 Tag `2026.12.08.1`. The Editor was not released in this version.

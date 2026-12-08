@@ -509,6 +509,8 @@
         <Grid Grid.Row="4" Background="{DynamicResource SurfaceAltBrush}" >
             <StackPanel x:Name="OriginalRememberRow" HorizontalAlignment="Left" Orientation="Horizontal">
                 <CheckBox x:Name="RememberProfileCheckBox" VerticalAlignment="Center" IsChecked="False" Content="Remember Profile" ToolTip="Automatically load profile when starting the Mod Manager." Padding="4, 0, 0, 1" Margin="8,0,0,0" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                <!-- [DAI fix] the tested / untested / not supported list -->
+                <Button Content="Supported Games" Height="22" Padding="10,0" Margin="14,0,0,0" VerticalAlignment="Center" Click="SupportedGamesButton_Click" ToolTip="Which games are tested, untested or not supported in this version of Frosty."/>
             </StackPanel>
             <!-- [DAI fix] Simple view: shown while Dragon Age Inquisition is the clicked game -->
             <StackPanel x:Name="OriginalOptionsRow" HorizontalAlignment="Right" Orientation="Horizontal">
@@ -718,6 +720,7 @@
                         </StackPanel>
                         <StackPanel x:Name="V3FooterLeft" Orientation="Horizontal" VerticalAlignment="Center">
                             <CheckBox VerticalAlignment="Center" Content="Remember Profile" ToolTip="Automatically load profile when starting the Mod Manager." Padding="4,0,0,1" Foreground="{DynamicResource SecondaryFontBrush}" IsChecked="{Binding IsChecked, ElementName=RememberProfileCheckBox, Mode=TwoWay}"/>
+                            <Button Content="Supported Games" Height="28" Padding="10,0" Margin="14,0,0,0" Click="SupportedGamesButton_Click" ToolTip="Which games are tested, untested or not supported in this version of Frosty."/>
                         </StackPanel>
                     </DockPanel>
                 </Border>
@@ -741,7 +744,8 @@
                             <ComboBoxItem Content="Split View"/>
                             <ComboBoxItem Content="Shelves"/>
                         </ComboBox>
-                        <Button Height="28" Padding="10,0" Margin="10,0,0,0" Click="AddConfigurationButton_OnClick" ToolTip="Add a game by picking its .exe file.">
+                        <Button Content="Supported Games" Height="28" Padding="10,0" Margin="10,0,0,0" Click="SupportedGamesButton_Click" ToolTip="Which games are tested, untested or not supported in this version of Frosty."/>
+                        <Button Height="28" Padding="10,0" Margin="6,0,0,0" Click="AddConfigurationButton_OnClick" ToolTip="Add a game by picking its .exe file.">
                             <StackPanel Orientation="Horizontal"><Viewbox Width="13" Height="13"><Path Style="{StaticResource LpGlyph}" Data="{StaticResource LpPlus}"/></Viewbox><TextBlock Text="Add Game" Margin="6,0,0,0" VerticalAlignment="Center"/></StackPanel>
                         </Button>
                         <Button Width="30" Height="28" Margin="6,0,0,0" Padding="0" Tag="Game" Click="MoreButton_Click" ToolTip="Modify, Remove, Open Folder, Scan, Restore Backup and CPU Threads">

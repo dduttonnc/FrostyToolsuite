@@ -6,7 +6,7 @@
         xmlns:ctrl2="clr-namespace:Frosty.Controls;assembly=FrostyControls"
         xmlns:ctrl="clr-namespace:FrostyModManager.Controls"
         mc:Ignorable="d"
-        Title="Frosty Editor" SizeToContent="Height" Width="600" WindowStyle="None" AllowsTransparency="True"
+        Title="Universal Frosty Mod Manager" SizeToContent="Height" Width="600" WindowStyle="None" AllowsTransparency="True"
         WindowStartupLocation="CenterScreen" ResizeMode="NoResize" Background="Transparent"
         Loaded="Window_Loaded" Icon="/FrostyCore;component/AppIcon.ico">
 

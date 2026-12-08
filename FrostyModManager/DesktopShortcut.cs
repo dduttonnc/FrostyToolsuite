@@ -33,7 +33,7 @@ namespace FrostyModManager
             try
             {
                 string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), name + ".lnk");
-                if (File.Exists(path) && FrostyMessageBox.Show($"\"{name}\" is already on your desktop.\r\n\r\nReplace it?", "Frosty Mod Manager", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+                if (File.Exists(path) && FrostyMessageBox.Show($"\"{name}\" is already on your desktop.\r\n\r\nReplace it?", "Universal Frosty Mod Manager", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
                     return;
 
                 string frosty = Assembly.GetEntryAssembly().Location;
@@ -59,12 +59,12 @@ namespace FrostyModManager
                 }
 
                 App.Logger.Log("Desktop shortcut created: {0}", path);
-                FrostyMessageBox.Show($"\"{name}\" was added to your desktop.\r\n\r\nIt launches {game} with the \"{pack}\" pack. If ModData needs building, the Mod Manager opens first, builds it and then launches the game.", "Frosty Mod Manager");
+                FrostyMessageBox.Show($"\"{name}\" was added to your desktop.\r\n\r\nIt launches {game} with the \"{pack}\" pack. If ModData needs building, the Mod Manager opens first, builds it and then launches the game.", "Universal Frosty Mod Manager");
             }
             catch (Exception e)
             {
                 App.Logger.LogError("The desktop shortcut couldn't be created: {0}", e.Message);
-                FrostyMessageBox.Show($"The desktop shortcut couldn't be created.\r\n\r\n{e.Message}", "Frosty Mod Manager");
+                FrostyMessageBox.Show($"The desktop shortcut couldn't be created.\r\n\r\n{e.Message}", "Universal Frosty Mod Manager");
             }
         }
 
@@ -73,7 +73,7 @@ namespace FrostyModManager
         {
             host = new Window
             {
-                Title = "Frosty Mod Manager",
+                Title = "Universal Frosty Mod Manager",
                 Icon = BitmapFrame.Create(new Uri("pack://application:,,,/FrostyCore;component/AppIcon.ico")),
                 Width = 1,
                 Height = 1,
@@ -96,7 +96,7 @@ namespace FrostyModManager
             {
                 App.Logger.LogError("Launch from the desktop shortcut failed: {0}", e.Message);
                 DiagnosticLog.Log("Launch from the desktop shortcut failed: " + e);
-                FrostyMessageBox.Show($"The game couldn't be launched.\r\n\r\n{e.Message}", "Frosty Mod Manager");
+                FrostyMessageBox.Show($"The game couldn't be launched.\r\n\r\n{e.Message}", "Universal Frosty Mod Manager");
                 Exit();
             }
         }
@@ -111,12 +111,12 @@ namespace FrostyModManager
         // true while Frosty has more to do: it waits for the game to close or the Mod Manager is opening
         private static bool Launch(string profile, string pack)
         {
-            string shortcutHelp = "Open Frosty Mod Manager, pick the game and use Tools > Create Desktop Shortcut to make a new shortcut.";
+            string shortcutHelp = "Open Universal Frosty Mod Manager, pick the game and use Tools > Create Desktop Shortcut to make a new shortcut.";
 
             profile = Config.GameProfiles.FirstOrDefault(x => x.Equals(profile, StringComparison.OrdinalIgnoreCase)) ?? profile;
             if (!Config.GameProfiles.Contains(profile))
             {
-                FrostyMessageBox.Show($"{profile} isn't set up in Frosty any more, so this shortcut can't launch it.\r\n\r\n{shortcutHelp}", "Frosty Mod Manager");
+                FrostyMessageBox.Show($"{profile} isn't set up in Frosty any more, so this shortcut can't launch it.\r\n\r\n{shortcutHelp}", "Universal Frosty Mod Manager");
                 return false;
             }
             ProfilesLibrary.SelectProfile(profile);
@@ -130,17 +130,17 @@ namespace FrostyModManager
             string gameExe = GameExe(profile);
             if (!File.Exists(gameExe))
             {
-                FrostyMessageBox.Show($"{game} wasn't found where Frosty expects it:\r\n\r\n{gameExe}\r\n\r\nIf the game was moved or uninstalled, open Frosty Mod Manager, select the game in the Load Profile window and click Modify to point it at the new folder. This shortcut then works again.", "Frosty Mod Manager");
+                FrostyMessageBox.Show($"{game} wasn't found where Frosty expects it:\r\n\r\n{gameExe}\r\n\r\nIf the game was moved or uninstalled, open Frosty Mod Manager, select the game in the Load Profile window and click Modify to point it at the new folder. This shortcut then works again.", "Universal Frosty Mod Manager");
                 return false;
             }
 
             if (!Config.EnumerateKeys(ConfigScope.Pack).Contains(pack))
             {
-                FrostyMessageBox.Show($"The pack \"{pack}\" this shortcut launches is no longer in Frosty for {game}. It may have been renamed or removed.\r\n\r\n{shortcutHelp}", "Frosty Mod Manager");
+                FrostyMessageBox.Show($"The pack \"{pack}\" this shortcut launches is no longer in Frosty for {game}. It may have been renamed or removed.\r\n\r\n{shortcutHelp}", "Universal Frosty Mod Manager");
                 return false;
             }
 
-            host.Title = $"Frosty Mod Manager - {game}";
+            host.Title = $"Universal Frosty Mod Manager - {game}";
             App.Logger.Log("Launching {0} with pack {1} from a desktop shortcut", game, pack);
 
             if (!QuickLaunch.EndOtherGames(profile, game, Config.GameProfiles.Select(x => new KeyValuePair<string, string>(x, ProductName(x)))))

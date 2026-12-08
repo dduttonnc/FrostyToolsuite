@@ -12,6 +12,23 @@ Frosty Editor changes are in [EDITOR_CHANGELOG.md](EDITOR_CHANGELOG.md).
 
 Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[DS fix]`, `[SWBF2 fix]`, `[MEC fix]`, `[NFSU fix]` and `[SWBF fix]` for those games' own changes, `[Linux fix]` for Wine and Proton).
 
+## Not released yet
+
+### New
+- `SupportedGamesWindow` lists every `ProfilesLibrary.ProfileKeys` profile as Supported (`PrelaunchWindow2.IsTested`), Not Supported (`IsNotSupported`, reason from `NotSupportedShort`) or Untested. Button in all three layouts (`FrostyModManager/Windows/SupportedGamesWindow.xaml`, `FrostyModManager/Windows/SupportedGamesWindow.xaml.cs`, `FrostyModManager/Windows/PrelaunchWindow2.xaml`, `FrostyModManager/Windows/PrelaunchWindow2.xaml.cs`, `FrostySdk/ProfilesLibrary.cs`)
+
+### UI
+- Rename to Universal Frosty Mod Manager / Editor: window titles, message box captions, tray, About, crash box, log, splash and assembly title. Exe names unchanged. New 16 to 256 px `AppIcon.ico` (`FrostyModManager/AppIcon.ico`, `FrostyPlugin/AppIcon.ico`, `FrostyEditor/AppIcon.ico`, `FrostyModManager/Controls/SplashHeader.xaml`, `FrostyPlugin/App.cs` and the files with captions)
+- UIv2 with the category list off: `ShowV2Columns` puts the UIv1 `GridView`, item style and Reset Column Widths back (`FrostyModManager/Windows/MainWindow.UIv2.cs`)
+
+### QoL
+- Column sort: `GridViewColumnHeader.Click` cycles ascending, descending, off. `ModColumnSort` sorts inside the category (`ModCategoryGrouping.CompareCategories`), global `AvailableModsSort` (`FrostyModManager/Windows/MainWindow.ListTools.cs`, `FrostyModManager/Windows/MainWindow.ModList.cs`, `FrostyModManager/Windows/MainWindow.xaml`)
+- Filter: `TextChanged` restarts a 250 ms timer that runs `RefreshFilter` (global `FilterAsYouType`, default on). Esc clears. The clear on `LostFocus` is gone, so Apply keeps the text (`FrostyModManager/Windows/MainWindow.ListTools.cs`, `FrostyModManager/Windows/MainWindow.xaml.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`)
+- `clearNewButton` calls `NewMods.Clear`, shown while `NewMods.AnyNew`. Apply Mod(s) and double-click run `ClearNewMods` on the applied mods (`FrostyModManager/Windows/MainWindow.NewMods.cs`, `FrostyModManager/Windows/MainWindow.ListTools.cs`, `FrostyModManager/Windows/MainWindow.xaml.cs`)
+
+### DAV
+- `rootDescriptionFilterButton` keeps mods where `HasRootDescription` (the mod or a collection member has `HasRootResource`). Shown only while a mod has it (`FrostyModManager/Windows/MainWindow.ListTools.cs`, `FrostyModManager/Windows/MainWindow.xaml`)
+
 ## 1.7.9-A3
 
 Tag `2026.12.08.1`. Data numbers: DAI ModData 6 -> 9.

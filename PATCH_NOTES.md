@@ -14,6 +14,27 @@ Frosty Editor changes have their own notes: [EDITOR_PATCH_NOTES.md](https://gith
 
 One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilguard (DAV) and Mass Effect: Andromeda (MEA), also tested with Dead Space (2023), Star Wars Battlefront (2015), Star Wars Battlefront II (SWBF2), Mirror's Edge Catalyst and Need for Speed Unbound (NFS Unbound). https://github.com/dduttonnc/FrostyToolsuite
 
+Not released yet
+--------
+Small update: Frosty has a new name and icon, and the mod list is easier to search and sort. Nothing to delete or rebuild.
+
+New:
+- Load Profile window: new Supported Games button (in every layout) lists which games are tested, untested or not supported in this version
+
+UI:
+- Frosty Mod Manager is now Universal Frosty Mod Manager and the Frosty Editor is now Universal Frosty Editor, with a new winter moon icon on the program, title bars and taskbar. The program files keep their names, so shortcuts still work
+- UI Version 2: with Categories turned off, the Mod Collection has the same columns as UI Version 1, and they sort the same way
+
+QoL:
+- Available Mods: click a column title (Title, Version, Applied, Flags or Link) to sort by it inside each category. Click again to reverse it and a third time for the normal order. It's remembered
+- The Filter box filters while you type, no Enter needed, and Esc clears it. Turn off 'Filter As You Type' (Options > Main Window) to press Enter like before
+- Applying a mod no longer clears the Filter box
+- New Clear New button next to the Filter box clears every New mark at once (badges, bold categories and the *). It shows while there are new mods
+- Applying a mod clears its New mark
+
+DAV:
+- New filter button next to the Filter box shows only mods that change the root description file (the file icon in the Flags column), to find mods that may not work together
+
 v1.7.9-A3 - 2026.12.08.1
 --------
 Alpha build: some features and UI changes are untested or unfinished. Linux support is experimental, only for players who want to help test it. DAI: ModData is rebuilt once on the next launch, nothing to delete.

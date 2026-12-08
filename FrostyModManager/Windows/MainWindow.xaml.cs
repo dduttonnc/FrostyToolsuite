@@ -474,6 +474,7 @@ namespace FrostyModManager
             InitFloatingPanes();
             LoadColumnWidths();
             InitUIv2();
+            InitListTools();
         }
 
         private void FrostyWindow_FrostyLoaded(object sender, EventArgs e)
@@ -481,7 +482,7 @@ namespace FrostyModManager
             (App.Logger as FrostyLogger).AddBinding(tb, TextBox.TextProperty);
 
             Config.Save();
-            Title = "Frosty Mod Manager - " + Frosty.Core.App.Version + " (" + ProfilesLibrary.DisplayName + ")";
+            Title = "Universal Frosty Mod Manager - " + Frosty.Core.App.Version + " (" + ProfilesLibrary.DisplayName + ")";
             startupHead = fs.Head;
 
             LoadMenuExtensions();
@@ -638,7 +639,7 @@ namespace FrostyModManager
                 int index = packs.FindIndex((FrostyPack a) => a.Name.Equals(App.LaunchProfile, StringComparison.OrdinalIgnoreCase));
                 if (index == -1)
                 {
-                    FrostyMessageBox.Show(string.Format("Unable to find pack with name {0}. Launch request cancelled", App.LaunchProfile), "Frosty Mod Manager");
+                    FrostyMessageBox.Show(string.Format("Unable to find pack with name {0}. Launch request cancelled", App.LaunchProfile), "Universal Frosty Mod Manager");
                     App.LaunchGameImmediately = false;
                 }
                 else
@@ -715,7 +716,7 @@ namespace FrostyModManager
             if (Environment.CurrentDirectory.Contains("OneDrive"))
             {
                 SystemSounds.Exclamation.Play();
-                FrostyMessageBox.Show($"Your Frosty Mod Manager installation is located within OneDrive.\n\n{Environment.CurrentDirectory}\n\nThis is known to cause issues when creating symbolic links for ModData. Please move your installation to another location.", "Frosty Mod Manager");
+                FrostyMessageBox.Show($"Your Frosty Mod Manager installation is located within OneDrive.\n\n{Environment.CurrentDirectory}\n\nThis is known to cause issues when creating symbolic links for ModData. Please move your installation to another location.", "Universal Frosty Mod Manager");
             }
 
             CheckGameFlags();
@@ -784,7 +785,7 @@ namespace FrostyModManager
 
             if (keyName != null && keyName.Contains("DISABLEDXMAXIMIZEDWINDOWEDMODE"))
             {
-                FrostyMessageBox.Show($"\"Disable full-screen optimisations\" is enabled for '{processName}'\n\nThis is known to cause issues when launching the game with Frosty. Please disable it prior to launch.", "Frosty Mod Manager");
+                FrostyMessageBox.Show($"\"Disable full-screen optimisations\" is enabled for '{processName}'\n\nThis is known to cause issues when launching the game with Frosty. Please disable it prior to launch.", "Universal Frosty Mod Manager");
             }
         }
 
@@ -817,11 +818,11 @@ namespace FrostyModManager
         {
             if (packsComboBox.Items.Count == 1)
             {
-                FrostyMessageBox.Show("There must be at least one active pack", "Frosty Mod Manager");
+                FrostyMessageBox.Show("There must be at least one active pack", "Universal Frosty Mod Manager");
                 return;
             }
 
-            if (FrostyMessageBox.Show("Are you sure you want to delete this pack?", "Frosty Mod Manager", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
+            if (FrostyMessageBox.Show("Are you sure you want to delete this pack?", "Universal Frosty Mod Manager", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
             {
                 Config.Remove(selectedPack.Name, ConfigScope.Pack);
                 packs.Remove(selectedPack);
@@ -841,7 +842,7 @@ namespace FrostyModManager
                     catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
                     {
                         App.Logger.LogWarning("ModData for this pack could not be deleted ({0})", ex.Message);
-                        FrostyMessageBox.Show($"The pack was deleted, but its ModData folder could not be removed. Close the game if it's running, then delete it in Tools > Manage ModData.\r\n\r\n{ex.Message}", "Frosty Mod Manager");
+                        FrostyMessageBox.Show($"The pack was deleted, but its ModData folder could not be removed. Close the game if it's running, then delete it in Tools > Manage ModData.\r\n\r\n{ex.Message}", "Universal Frosty Mod Manager");
                     }
                 }
 
@@ -1434,7 +1435,7 @@ namespace FrostyModManager
                 return true;
 
             string ago = (seconds < 2) ? "just now" : $"{(int)seconds} seconds ago";
-            return FrostyMessageBox.Show($"{ProfilesLibrary.DisplayName} was launched {ago} and may still be starting.\r\n\r\nContinue anyway?", "Frosty Mod Manager", MessageBoxButton.YesNo) == MessageBoxResult.Yes;
+            return FrostyMessageBox.Show($"{ProfilesLibrary.DisplayName} was launched {ago} and may still be starting.\r\n\r\nContinue anyway?", "Universal Frosty Mod Manager", MessageBoxButton.YesNo) == MessageBoxResult.Yes;
         }
 
         #endregion
@@ -1468,7 +1469,7 @@ namespace FrostyModManager
 
             // the X counts as Cancel
             bool dontAskAgain = false;
-            MessageBoxResult answer = FrostyMessageBox.Show(text, "Frosty Mod Manager", MessageBoxButton.YesNoCancel, ref dontAskAgain);
+            MessageBoxResult answer = FrostyMessageBox.Show(text, "Universal Frosty Mod Manager", MessageBoxButton.YesNoCancel, ref dontAskAgain);
             if (answer != MessageBoxResult.Yes && answer != MessageBoxResult.No)
                 return false;
 
@@ -1580,7 +1581,7 @@ namespace FrostyModManager
             appliedModsList.Items.Refresh();
             UpdateNotInstalled();
 
-            FrostyMessageBox.Show("Mod(s) has been successfully uninstalled", "Frosty Mod Manager");
+            FrostyMessageBox.Show("Mod(s) has been successfully uninstalled", "Universal Frosty Mod Manager");
         }
 
         // [DAI fix] -2 (another game) now also covers new-format mods, and modProfile names that game
@@ -2435,7 +2436,7 @@ namespace FrostyModManager
             if (!mods.Any(DaiOfficialPatch.Is))
                 return false;
 
-            FrostyMessageBox.Show($"{DaiOfficialPatch.Title} by {DaiOfficialPatch.Author} can't be applied.\r\n\r\n{DaiOfficialPatch.Reason}\r\n\r\nRemove it from Available Mods with Remove Mod(s).", "Frosty Mod Manager");
+            FrostyMessageBox.Show($"{DaiOfficialPatch.Title} by {DaiOfficialPatch.Author} can't be applied.\r\n\r\n{DaiOfficialPatch.Reason}\r\n\r\nRemove it from Available Mods with Remove Mod(s).", "Universal Frosty Mod Manager");
             return true;
         }
 
@@ -2470,7 +2471,7 @@ namespace FrostyModManager
                 ? $"\r\n\r\nIts files couldn't be moved. Close anything using them, or delete them from the Mods folder:\r\n{string.Join("\r\n", failed)}"
                 : $"\r\n\r\nIts files are kept in:\r\n{folder}";
             text += "\r\n\r\nIf ModData was built with it, build ModData again.";
-            FrostyMessageBox.Show(text, "Frosty Mod Manager");
+            FrostyMessageBox.Show(text, "Universal Frosty Mod Manager");
         }
 
         private static bool DaiCheckProfile(string displayName, List<ImportErrorInfo> errors)
@@ -2576,7 +2577,7 @@ namespace FrostyModManager
             {
                 // imported before Reconfigure existed: ask for the original, pre-fill from the description
                 if (FrostyMessageBox.Show("Frosty doesn't have a copy of the original .daimod for \"" + title + "\", because it was imported before Reconfigure was added.\r\n\r\n" +
-                    "Choose the original .daimod file now? Frosty keeps a copy, so you only need to do this once.", "Frosty Mod Manager", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+                    "Choose the original .daimod file now? Frosty keeps a copy, so you only need to do this once.", "Universal Frosty Mod Manager", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
                     return;
 
                 OpenFileDialog ofd = new OpenFileDialog
@@ -2597,25 +2598,25 @@ namespace FrostyModManager
             {
                 if (!DaiReadHeader(sourcePath, out daimodTitle, out hasScript))
                 {
-                    FrostyMessageBox.Show(Path.GetFileName(sourcePath) + " is not a valid DAI mod.", "Frosty Mod Manager");
+                    FrostyMessageBox.Show(Path.GetFileName(sourcePath) + " is not a valid DAI mod.", "Universal Frosty Mod Manager");
                     return;
                 }
             }
             catch (Exception e)
             {
-                FrostyMessageBox.Show("Could not read " + Path.GetFileName(sourcePath) + ": " + e.Message, "Frosty Mod Manager");
+                FrostyMessageBox.Show("Could not read " + Path.GetFileName(sourcePath) + ": " + e.Message, "Universal Frosty Mod Manager");
                 return;
             }
 
             if (!hasScript)
             {
-                FrostyMessageBox.Show("\"" + title + "\" has no settings to configure.", "Frosty Mod Manager");
+                FrostyMessageBox.Show("\"" + title + "\" has no settings to configure.", "Universal Frosty Mod Manager");
                 return;
             }
 
             if (legacyDescription != null && !string.IsNullOrEmpty(daimodTitle) && daimodTitle != title)
             {
-                if (FrostyMessageBox.Show("The file you chose is \"" + daimodTitle + "\", not \"" + title + "\". Use it anyway?", "Frosty Mod Manager", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+                if (FrostyMessageBox.Show("The file you chose is \"" + daimodTitle + "\", not \"" + title + "\". Use it anyway?", "Universal Frosty Mod Manager", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
                     return;
             }
 
@@ -2692,7 +2693,7 @@ namespace FrostyModManager
             }
             else if (newMod != null)
             {
-                FrostyMessageBox.Show("\"" + title + "\" has been reconfigured. Its load order and enabled state are unchanged.", "Frosty Mod Manager");
+                FrostyMessageBox.Show("\"" + title + "\" has been reconfigured. Its load order and enabled state are unchanged.", "Universal Frosty Mod Manager");
             }
         }
 
@@ -3586,7 +3587,7 @@ namespace FrostyModManager
                     // focus on tab item
                     appliedModsTabItem.IsSelected = true;
 
-                    FrostyMessageBox.Show("Pack has been successfully imported", "Frosty Mod Manager");
+                    FrostyMessageBox.Show("Pack has been successfully imported", "Universal Frosty Mod Manager");
                 }
             }
 
@@ -3641,7 +3642,7 @@ namespace FrostyModManager
             }
             catch
             {
-                FrostyMessageBox.Show($"{modsPath} could not be found.", "Frosty Mod Manager", MessageBoxButton.OK);
+                FrostyMessageBox.Show($"{modsPath} could not be found.", "Universal Frosty Mod Manager", MessageBoxButton.OK);
             }
         }
 
@@ -3653,7 +3654,7 @@ namespace FrostyModManager
             }
             catch
             {
-                FrostyMessageBox.Show($"{Frosty.Core.App.GlobalSettingsPath}/manager_config.json could not be found.", "Frosty Mod Manager", MessageBoxButton.OK);
+                FrostyMessageBox.Show($"{Frosty.Core.App.GlobalSettingsPath}/manager_config.json could not be found.", "Universal Frosty Mod Manager", MessageBoxButton.OK);
             }
         }
 
@@ -3677,7 +3678,7 @@ namespace FrostyModManager
             }
             catch (Exception ex)
             {
-                FrostyMessageBox.Show($"The Logs folder could not be opened.\r\n\r\n{folder}\r\n\r\n{ex.Message}", "Frosty Mod Manager");
+                FrostyMessageBox.Show($"The Logs folder could not be opened.\r\n\r\n{folder}\r\n\r\n{ex.Message}", "Universal Frosty Mod Manager");
             }
         }
 
@@ -3689,7 +3690,7 @@ namespace FrostyModManager
             }
             catch
             {
-                FrostyMessageBox.Show($"{Frosty.Core.App.GlobalSettingsPath}/editor_config.json could not be found.", "Frosty Mod Manager", MessageBoxButton.OK);
+                FrostyMessageBox.Show($"{Frosty.Core.App.GlobalSettingsPath}/editor_config.json could not be found.", "Universal Frosty Mod Manager", MessageBoxButton.OK);
             }
         }
 
@@ -3789,6 +3790,7 @@ namespace FrostyModManager
             if (DaiRefuseOfficialPatch(new[] { selectedMod }))
                 return;
             selectedPack.AddMod(selectedMod);
+            ClearNewMods(new[] { selectedMod });
             appliedModsList.Items.Refresh();
 
             // focus on tab item
@@ -3806,6 +3808,7 @@ namespace FrostyModManager
 
             foreach (IFrostyMod mod in selected)
                 selectedPack.AddMod(mod);
+            ClearNewMods(selected);
 
             appliedModsList.Items.Refresh();
 
@@ -4099,22 +4102,6 @@ namespace FrostyModManager
             tb.ScrollToEnd();
         }
 
-        private void availableModsFilter_KeyUp(object sender, KeyEventArgs e)
-        {
-            if (e.Key == Key.Enter)
-                RefreshFilter();
-        }
-
-        private void availableModsFilter_LostFocus(object sender, RoutedEventArgs e)
-        {
-            //RefreshFilter();
-            // J-Lyt | RefreshFilter() is no longer applied on focus loss. If the textbox contains text when focus is lost, the textbox is cleared.
-            if (availableModsFilterTextBox.Text != "")
-            {
-                availableModsFilterTextBox.Text = "";
-            }
-        }
-
         private void RefreshFilter()
         {
             Func<IFrostyMod, bool> nameFilter = a =>
@@ -4142,7 +4129,9 @@ namespace FrostyModManager
             };
 
             // [DAI fix] Not Installed rows have their own filter and aren't counted
-            availableModsList.Items.Filter = new Predicate<object>((object a) => a is NotInstalledMod notInstalled ? NotInstalledFilter(notInstalled) : appliedOrNotFilter((IFrostyMod)a) && nameFilter((IFrostyMod)a) && V2CategoryMatch((IFrostyMod)a));
+            UpdateRootDescriptionButton();
+            bool rootOnly = rootDescriptionFilterButton.IsChecked == true;
+            availableModsList.Items.Filter = new Predicate<object>((object a) => a is NotInstalledMod notInstalled ? NotInstalledFilter(notInstalled) : appliedOrNotFilter((IFrostyMod)a) && nameFilter((IFrostyMod)a) && V2CategoryMatch((IFrostyMod)a) && (!rootOnly || HasRootDescription((IFrostyMod)a)));
             UpdateV2Counts();
             int shownMods = availableModsList.Items.Count - availableModsList.Items.OfType<NotInstalledMod>().Count();
 
@@ -4150,6 +4139,10 @@ namespace FrostyModManager
             if (availableModsFilterTextBox.Text != "")
             {
                 availableModsStatusBar.Text = string.Format("{0} Filtered Mod(s)", shownMods);
+            }
+            else if (rootOnly)
+            {
+                availableModsStatusBar.Text = string.Format("{0} Mod(s) With the Root Description File", shownMods);
             }
             else if (appliedModsFilterButton.IsChecked.GetValueOrDefault())
             {
@@ -4234,6 +4227,7 @@ namespace FrostyModManager
             OptionsWindow win = new OptionsWindow();
             win.ShowDialog();
             ApplyLayoutAndPanes();
+            UpdateFilterWatermark();
             GroupAvailableMods();
             InputFoldersChanged(inputFolders);
             ApplyHighlightNewMods();
@@ -4301,13 +4295,13 @@ namespace FrostyModManager
                 catch
                 {
                     App.Logger.LogError($"{file} has failed to export.");
-                    FrostyMessageBox.Show("Failed to Export Pack", "Frosty Mod Manager");
+                    FrostyMessageBox.Show("Failed to Export Pack", "Universal Frosty Mod Manager");
                     File.Delete(filename);
                 }
 #endif
             });
 
-            if (zipped && FrostyMessageBox.Show($"{file} has been exported successfully.\n\nDo you wish to open the export folder?", "Frosty Mod Manager", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
+            if (zipped && FrostyMessageBox.Show($"{file} has been exported successfully.\n\nDo you wish to open the export folder?", "Universal Frosty Mod Manager", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
             {
                 Process.Start(filepath);
             }
@@ -4353,6 +4347,7 @@ namespace FrostyModManager
 
             IFrostyMod selectedMod = collectionModsList.SelectedItem as IFrostyMod;
             selectedPack.AddMod(selectedMod);
+            ClearNewMods(new[] { selectedMod });
             appliedModsList.Items.Refresh();
 
             // focus on tab item

@@ -114,7 +114,9 @@ namespace FrostyModManager
             MoveTo(availableModsFilterTextBox, v2SearchHost, 0);
             SetV2(availableModsFilterTextBox, HeightProperty, 28.0);
             SetV2(availableModsFilterTextBox, PaddingProperty, new Thickness(4, 0, 26, 0));
-            SetV2(availableModsFilterTextBox, FrostyWatermarkTextBox.WatermarkTextProperty, "Search mods, then press Enter");
+            SetV2(availableModsFilterTextBox, FrostyWatermarkTextBox.WatermarkTextProperty, FilterAsYouType ? "Search mods" : "Search mods, then press Enter");
+            MoveTo(clearNewButton, v2FilterHost);
+            SetV2(clearNewButton, MarginProperty, new Thickness(0, 0, 8, 0));
             MoveTo(availableExpandAllButton, v2FilterHost);
             MoveTo(availableCollapseAllButton, v2FilterHost);
             SetV2(availableExpandAllButton, MarginProperty, new Thickness(0, 0, 4, 0));
@@ -124,6 +126,8 @@ namespace FrostyModManager
             MoveTo(appliedModsFilterButton, v2FilterHost);
             MoveTo(notAppliedModsFilterButton, v2FilterHost);
             SetV2(notAppliedModsFilterButton, MarginProperty, new Thickness(4, 0, 0, 0));
+            MoveTo(rootDescriptionFilterButton, v2FilterHost);
+            SetV2(rootDescriptionFilterButton, MarginProperty, new Thickness(4, 0, 0, 0));
             MoveTo(availableModsList, v2LibraryListHost);
             MoveTo(notInstalledDrawer, v2DrawerHost);
             SetV2(availableModsList, ListView.ViewProperty, null);
@@ -535,6 +539,18 @@ namespace FrostyModManager
             availableCollapseAllButton.Visibility = availableExpandAllButton.Visibility;
             if (!v2CategoryListOn)
                 v2Category = null;
+            if (v2)
+                ShowV2Columns(!v2CategoryListOn);
+        }
+
+        // [DAI fix] with Categories off, the Mod Collection uses the UIv1 columns, so they can sort the list
+        private void ShowV2Columns(bool columns)
+        {
+            availableModsList.View = columns ? availableGridView : null;
+            availableModsList.ItemTemplate = columns ? null : (DataTemplate)FindResource("V2LibraryRowTemplate");
+            availableModsList.ItemContainerStyle = (Style)FindResource(columns ? "ModTooltipListViewItemStyle" : "V2LibraryItemStyle");
+            ScrollViewer.SetHorizontalScrollBarVisibility(availableModsList, columns ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled);
+            resetColumnsMenuItem.Visibility = columns ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private void v2FoldersToggle_Click(object sender, RoutedEventArgs e)
@@ -559,6 +575,9 @@ namespace FrostyModManager
             if (!v2)
                 return;
 
+            // a column sort would hide the change
+            columnSort.Column = null;
+            Config.Add(ColumnSortKey, "");
             Config.Add(SortKey, v2Sort.Mode);
             if (availableModsList.ItemsSource != null)
                 GroupAvailableMods();
