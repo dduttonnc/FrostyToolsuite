@@ -86,6 +86,7 @@ Frosty has a new name and icon. Linux support is experimental, only for players 
 - Applied Mods: a mod dropped below the last mod moves to the bottom instead of leaving a stuck copy on screen
 - UI Version 2: Plugins page details were too dark to read
 - Double-clicking a small window's title bar, or just below it, no longer makes it jump to full screen
+- Applied Mods (Top wins): a dragged mod lands where the line shows
 - The main window no longer opens small in a corner after you closed it maximized
 
 ## 1.7.8

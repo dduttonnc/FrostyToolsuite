@@ -16,6 +16,7 @@
         <conv:BooleanToVisibilityConverter x:Key="booleanToVisibilityConverter"/>
         <local:ModAppliedConverter x:Key="ModAppliedConverter"/>
         <local:AppliedModsDropHandler x:Key="AppliedModsDropHandler"/>
+        <local:AppliedDropInfoBuilder x:Key="AppliedDropInfoBuilder"/>
         <local:AvailableModsDropHandler x:Key="AvailableModsDropHandler"/>
         <local:ModListDragHandler x:Key="ModListDragHandler"/>
         <local:ModGroupHeaderConverter x:Key="ModGroupHeaderConverter"/>
@@ -1533,7 +1534,7 @@
 
                                     <!-- [DAI fix] drop space under the last mod -->
                                     <Border Grid.Row="1" Background="Transparent" DragOver="appliedModsSpace_DragOver" Drop="appliedModsSpace_Drop"/>
-                                    <ListBox x:Name="appliedModsList" Grid.Row="1" dd:DragDrop.IsDragSource="True" dd:DragDrop.IsDropTarget="True" dd:DragDrop.UseDefaultDragAdorner="True" dd:DragDrop.DragHandler="{StaticResource ModListDragHandler}" dd:DragDrop.DropHandler="{StaticResource AppliedModsDropHandler}" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="appliedModsList_SelectionChanged" ContextMenuOpening="appliedModsList_ContextMenuOpening" MouseDoubleClick="appliedModsList_MouseDoubleClick" SelectionMode="Extended" VerticalAlignment="Top">
+                                    <ListBox x:Name="appliedModsList" Grid.Row="1" dd:DragDrop.IsDragSource="True" dd:DragDrop.IsDropTarget="True" dd:DragDrop.UseDefaultDragAdorner="True" dd:DragDrop.DragHandler="{StaticResource ModListDragHandler}" dd:DragDrop.DropHandler="{StaticResource AppliedModsDropHandler}" dd:DragDrop.DropInfoBuilder="{StaticResource AppliedDropInfoBuilder}" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="appliedModsList_SelectionChanged" ContextMenuOpening="appliedModsList_ContextMenuOpening" MouseDoubleClick="appliedModsList_MouseDoubleClick" SelectionMode="Extended" VerticalAlignment="Top">
                                         <!-- [DAI fix] Reconfigure... -->
                                         <ListBox.ContextMenu>
                                             <ContextMenu>

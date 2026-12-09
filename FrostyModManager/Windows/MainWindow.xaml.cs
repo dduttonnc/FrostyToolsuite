@@ -57,6 +57,13 @@ namespace FrostyModManager
     
     public class AppliedModsDropHandler : DefaultDropHandler
     {
+        public override void DragOver(IDropInfo dropInfo)
+        {
+            base.DragOver(dropInfo);
+            if (dropInfo is AppliedDropInfo applied && applied.LineRow != null && dropInfo.DropTargetAdorner == DropTargetAdorners.Insert)
+                dropInfo.DropTargetAdorner = typeof(AppliedInsertionAdorner);
+        }
+
         public override void Drop(IDropInfo dropInfo)
         {
             Window mainWindow = Application.Current.MainWindow;
@@ -69,6 +76,80 @@ namespace FrostyModManager
                 (mainWindow as MainWindow)?.AppliedModsDropped(blocks, dropInfo.Data);
             (mainWindow as MainWindow)?.selectedPack.Refresh();
             (mainWindow as MainWindow)?.appliedModsList.Items.Refresh();
+        }
+    }
+
+    // [DAI fix] Top wins shows the pack upside down (rows docked from the bottom), so the drop and its line follow the half of the row under the mouse
+    public class AppliedDropInfoBuilder : IDropInfoBuilder
+    {
+        public IDropInfo CreateDropInfo(object sender, DragEventArgs e, IDragInfo dragInfo, EventType eventType) => new AppliedDropInfo(sender, e, dragInfo, eventType);
+    }
+
+    public class AppliedDropInfo : DropInfo
+    {
+        public FrameworkElement LineRow { get; }
+        public bool LineAtBottom { get; }
+
+        public AppliedDropInfo(object sender, DragEventArgs e, IDragInfo dragInfo, EventType eventType)
+            : base(sender, e, dragInfo, eventType)
+        {
+            bool after = InsertPosition.HasFlag(RelativeInsertPosition.AfterTargetItem);
+            bool before = InsertPosition.HasFlag(RelativeInsertPosition.BeforeTargetItem);
+            if (!(sender is ItemsControl list) || VisualTargetOrientation != Orientation.Vertical || (!after && !before))
+                return;
+
+            int row = after ? InsertIndex - 1 : InsertIndex;
+            if (!(list.ItemContainerGenerator.ContainerFromIndex(row) is FrameworkElement container) || DockPanel.GetDock(container) != Dock.Bottom)
+                return;
+
+            bool lowerHalf = e.GetPosition(container).Y > container.ActualHeight / 2;
+            InsertIndex = lowerHalf ? row : row + 1;
+            InsertPosition = (InsertPosition & RelativeInsertPosition.TargetItemCenter) | (lowerHalf ? RelativeInsertPosition.BeforeTargetItem : RelativeInsertPosition.AfterTargetItem);
+            LineRow = container;
+            LineAtBottom = lowerHalf;
+        }
+    }
+
+    public class AppliedInsertionAdorner : DropTargetAdorner
+    {
+        public AppliedInsertionAdorner(UIElement adornedElement, IDropInfo dropInfo)
+            : base(adornedElement, dropInfo)
+        {
+        }
+
+        protected override void OnRender(DrawingContext drawingContext)
+        {
+            if (!(DropInfo is AppliedDropInfo info) || info.LineRow == null || !info.LineRow.IsVisible)
+                return;
+
+            Point corner = info.LineRow.TranslatePoint(new Point(0, info.LineAtBottom ? info.LineRow.ActualHeight : 0), AdornedElement);
+            double width = info.LineRow.ActualWidth;
+            if (info.TargetScrollViewer != null && info.TargetScrollViewer.ScrollableWidth != 0)
+                width = Math.Min(width, info.TargetScrollViewer.ViewportWidth);
+
+            Point left = new Point(Math.Max(0, corner.X), corner.Y);
+            Point right = new Point(corner.X + width, corner.Y);
+            drawingContext.DrawLine(Pen, left, right);
+            DrawTriangle(drawingContext, left, 0);
+            DrawTriangle(drawingContext, right, 180);
+        }
+
+        private void DrawTriangle(DrawingContext drawingContext, Point origin, double rotation)
+        {
+            drawingContext.PushTransform(new TranslateTransform(origin.X, origin.Y));
+            drawingContext.PushTransform(new RotateTransform(rotation));
+            drawingContext.DrawGeometry(Pen.Brush, null, Triangle);
+            drawingContext.Pop();
+            drawingContext.Pop();
+        }
+
+        private static readonly Geometry Triangle = MakeTriangle();
+
+        private static Geometry MakeTriangle()
+        {
+            Geometry triangle = Geometry.Parse("M5,0 L0,-5 L0,5 Z");
+            triangle.Freeze();
+            return triangle;
         }
     }
 
