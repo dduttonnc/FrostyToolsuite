@@ -53,7 +53,7 @@ namespace Frosty.Core.Windows
                         writer.WriteLine(entry.Name);
                 }
 
-                FrostyMessageBox.Show("Successfully exported Patch Summary", "Frosty Editor");
+                FrostyMessageBox.Show("Successfully exported Patch Summary", "Universal Frosty Editor");
             }
         }
 

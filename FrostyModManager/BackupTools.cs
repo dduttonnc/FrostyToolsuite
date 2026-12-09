@@ -755,7 +755,7 @@ namespace FrostyModManager
                     using (process)
                     {
                         if (process.Id != self)
-                            return (name == "FrostyEditor") ? "the Editor" : "the other Frosty Mod Manager (it may be waiting in the background for a game to close)";
+                            return (name == "FrostyEditor") ? "the Editor" : "the other Universal Frosty Mod Manager (it may be waiting in the background for a game to close)";
                     }
                 }
             }

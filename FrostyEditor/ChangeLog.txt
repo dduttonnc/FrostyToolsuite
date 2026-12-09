@@ -3,6 +3,47 @@
 ============================================================
 One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilguard (DAV) and Mass Effect: Andromeda (MEA), also tested with Dead Space (2023), Star Wars Battlefront (2015), Star Wars Battlefront II (SWBF2), Mirror's Edge Catalyst and Need for Speed Unbound (NFS Unbound). https://github.com/dduttonnc/FrostyToolsuite
 
+Not released yet
+--------
+Small update: Frosty has a new name and icon, the mod list is easier to search and sort, and Garden Warfare 2 can be loaded again with an anti-cheat warning. Nothing to delete or rebuild.
+
+New:
+- Load Profile window: new Supported Games button (in every layout) lists which games are tested, untested or not supported in this version
+
+UI:
+- Frosty Mod Manager is now Universal Frosty Mod Manager and the Frosty Editor is now Universal Frosty Editor, with a new winter moon icon on the program, title bars and taskbar. The program files keep their names, so shortcuts still work
+- UI Version 2: with Categories turned off, the Mod Collection has the same columns as UI Version 1, and they sort the same way
+- The logo in the top left of the main window and the Load Profile window is the new moon too, drawn in your theme's colors
+- UI Version 1: new Themes menu between Tools and Help. Pick a theme there, or switch between UI Version 1 and 2
+- UI Version 2: the Theme drop-down can also switch between UI Version 1 and 2
+- Options: Main Window and Mods & ModData have smaller groups inside them (Mod Lists and Mod Folders). Every group starts folded once, except Launch, so the window is easier to read. After that your folds are remembered as before
+
+QoL:
+- Available Mods: click a column title (Title, Version, Applied, Flags or Link) to sort by it inside each category. Click again to reverse it and a third time for the normal order. It's remembered
+- The Filter box filters while you type, no Enter needed, and Esc clears it. Turn off 'Filter As You Type' (Options > Main Window) to press Enter like before
+- Applying a mod no longer clears the Filter box
+- New Clear New button next to the Filter box clears every New mark at once (badges, bold categories and the *). It shows while there are new mods
+- Applying a mod clears its New mark
+- Applied Mods right-click: new Unapply, the same as the X button. The mod stays installed
+- The Untested and anti-cheat warnings have a 'Don't warn me again for this game' box. Turn them all back on with 'Show Turned Off Warnings Again' (Options > Mods & ModData)
+- The Filter and the Applied filters update by themselves when mods are applied or removed, and when files are added to or deleted from your Input Mod Folders (they're read again when you switch back to Frosty)
+- 'Find Applied Mods in Available Mods' (Options > Main Window) is now on by default
+
+Performance:
+- Available Mods only draws the rows on screen, so sorting, filtering and scrolling stay quick with hundreds of mods
+
+General:
+- Games with anti-cheat that aren't 100% online, like Plants vs Zombies Garden Warfare 2, can be loaded again. They have an Anti-cheat label in the Load Profile window and a warning before mods are applied (Launch, Build ModData and desktop shortcuts). Frosty never bypasses anti-cheat, so it may still stop mods from loading. Online-only games stay Not Supported
+
+DAV:
+- New filter button next to the Filter box shows only mods that need a custom swap library: mods that change the root description file (the file icon in the Flags column)
+- These mods are listed together in a Needs Custom Swap Library group at the top of Available Mods. Each works on its own, but two or more need a custom swap library or bodies can turn invisible in game, so the group and the filter button only show when two or more are installed. UI Version 2 lists it under All Mods in the categories pane. Right-click the group to rename it or open Naerys's guide to making a custom swap library (also linked next to the group's name and in the warning). Turn off 'Needs Custom Swap Library Group' (Options > Main Window) to keep them in their categories
+- Launch and Build ModData warn when two or more applied mods change the root description file, list them and say they need a custom swap library. When the mod conflict box shows too, it's all in one box. Tick 'Don't warn me again for this game' to turn it off
+- The Dex Mods tab shows for every Veilguard player now. Without DAVExtender (Dex) installed it says so and links to Dex's Nexus Mods page. With Dex but no Dex mods in the pack, it says how they get there
+
+Bug Fixes:
+- UI Version 2: the Author, Plugin file and Version on the Plugins page were too dark to read
+
 v1.7.9-A3 - 2026.12.08.1
 --------
 Alpha build: some features and UI changes are untested or unfinished. Linux support is experimental, only for players who want to help test it. DAI: ModData is rebuilt once on the next launch, nothing to delete.

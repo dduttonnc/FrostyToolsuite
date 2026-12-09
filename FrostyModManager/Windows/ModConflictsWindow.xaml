@@ -4,7 +4,7 @@
         xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
         Title="Mod Conflicts" Height="520" Width="760"
         ResizeMode="CanResize" MinHeight="320" MinWidth="560" WindowStartupLocation="CenterOwner"
-        Icon="/FrostyModManager;component/AppIcon.ico">
+        Icon="/FrostyModManager;component/AppIcon.ico" ShowAppLogo="True">
     <Grid Background="{DynamicResource WindowBackground}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -12,7 +12,29 @@
             <RowDefinition Height="38"/>
         </Grid.RowDefinitions>
 
-        <TextBlock x:Name="introText" Margin="12,10,12,8" TextWrapping="Wrap" Foreground="{DynamicResource FontColor}"/>
+        <StackPanel>
+            <!-- [DAV fix] the swap library warning, when it's due at the same time -->
+            <Border x:Name="swapPanel" Margin="12,10,12,0" Padding="10,8" Background="{DynamicResource ListBackground}" BorderBrush="{DynamicResource WarningBrush}" BorderThickness="1" Visibility="Collapsed">
+                <StackPanel>
+                    <TextBlock Text="Custom Swap Library Needed" FontWeight="SemiBold" Foreground="{DynamicResource HeaderFontBrush}"/>
+                    <TextBlock x:Name="swapText" Margin="0,4,0,4" TextWrapping="Wrap" Foreground="{DynamicResource FontColor}"/>
+                    <ItemsControl x:Name="swapList" Margin="12,0,0,4">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding StringFormat={}&#x2022;  {0}}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource HeaderFontBrush}" Margin="0,1"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock x:Name="swapLinkBlock" Margin="0,0,0,4" Visibility="Collapsed">
+                        <Hyperlink Click="swapLink_Click" Foreground="{DynamicResource AccentBrush}" TextDecorations="{x:Null}" FocusVisualStyle="{x:Null}">How to make a custom swap library</Hyperlink>
+                    </TextBlock>
+                    <CheckBox x:Name="swapDontWarnCheckBox" Margin="0,2,0,0" Foreground="{DynamicResource FontColor}" ToolTip="Bring it back with Show Turned Off Warnings Again (Options > Mods &amp; ModData)">
+                        <TextBlock Text="Don't warn me again about the swap library for this game" Margin="4,-1,0,0" Foreground="{DynamicResource FontColor}"/>
+                    </CheckBox>
+                </StackPanel>
+            </Border>
+            <TextBlock x:Name="introText" Margin="12,10,12,8" TextWrapping="Wrap" Foreground="{DynamicResource FontColor}"/>
+        </StackPanel>
 
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <ItemsControl x:Name="groupsList" Margin="12,0,12,8">

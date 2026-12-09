@@ -194,10 +194,10 @@ namespace Frosty.Core.Controls
                     sb.AppendLine("Failed to retrieve OS Information.");
                 }
 
-                string AppText = "Frosty Editor v";
+                string AppText = "Universal Frosty Editor v";
 
                 if (!App.IsEditor)
-                    AppText = "Frosty Mod Manager v";
+                    AppText = "Universal Frosty Mod Manager v";
 
                 sb.Append("App=");
                 sb.AppendLine(AppText + App.Version.Replace(" (Developer)", ""));
@@ -258,10 +258,10 @@ namespace Frosty.Core.Controls
                     sb.AppendLine("Failed to retrieve OS Information.");
                 }
 
-                string AppText = "Frosty Editor v";
+                string AppText = "Universal Frosty Editor v";
 
                 if (!App.IsEditor)
-                    AppText = "Frosty Mod Manager v";
+                    AppText = "Universal Frosty Mod Manager v";
 
                 sb.Append("App=");
                 sb.AppendLine(AppText + App.Version.Replace(" (Developer)", ""));

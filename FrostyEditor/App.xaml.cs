@@ -57,7 +57,7 @@ namespace FrostyEditor
             Environment.CurrentDirectory = AppDomain.CurrentDomain.BaseDirectory;
 
             Logger = new FrostyLogger();
-            Logger.Log("Frosty Editor v{0}", Frosty.Core.App.Version);
+            Logger.Log("Universal Frosty Editor v{0}", Frosty.Core.App.Version);
 
             FileUnblocker.UnblockDirectory(".\\");
             AppDomain.CurrentDomain.AssemblyResolve += CurrentDomain_AssemblyResolve;
@@ -100,7 +100,7 @@ namespace FrostyEditor
 
             Exception exp = e.Exception;
 
-            FrostyExceptionBox.Show(exp, "Frosty Editor");
+            FrostyExceptionBox.Show(exp, "Universal Frosty Editor");
             Environment.Exit(0);
         }
 
@@ -152,7 +152,7 @@ namespace FrostyEditor
                 state = state,
                 startTimestamp = startTime,
                 largeImageKey = "frostylogobig",
-                largeImageText = "Frosty Editor v" + Frosty.Core.App.Version.Replace(" (Developer)", "")
+                largeImageText = "Universal Frosty Editor v" + Frosty.Core.App.Version.Replace(" (Developer)", "")
             };
 
             if (Current.MainWindow is MainWindow && !enabled)

@@ -6,7 +6,7 @@
                            xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
                            xmlns:dd="urn:gong-wpf-dragdrop"
                            xmlns:local="clr-namespace:FrostyModManager.Windows"
-                           Icon="/FrostyCore;component/AppIcon.ico"
+                           Icon="/FrostyCore;component/AppIcon.ico" ShowAppLogo="True"
                            mc:Ignorable="d"
                            Title="Load Profile" Height="400" Width="740" MinHeight="250" MinWidth="740" Loaded="Window_Loaded" Closing="Window_Closing"
                            ResizeMode="CanResize" WindowStartupLocation="CenterScreen" SnapsToDevicePixels="True">
@@ -308,6 +308,9 @@
                 <Ellipse Grid.Column="2" Width="8" Height="8" Margin="6,0,2,0" VerticalAlignment="Center" Fill="{DynamicResource WarningBrush}" ToolTip="Untested" Visibility="{Binding Converter={StaticResource UntestedVisibility}}"/>
             </Grid>
             <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Path=AntiCheat}" Value="True">
+                    <Setter TargetName="Name" Property="Text" Value="{Binding Path=ListName}"/>
+                </DataTrigger>
                 <DataTrigger Binding="{Binding Path=NotSupported}" Value="True">
                     <Setter TargetName="Img" Property="Opacity" Value="0.45"/>
                     <Setter TargetName="Name" Property="Foreground" Value="{DynamicResource SecondaryFontBrush}"/>
@@ -351,6 +354,9 @@
                 <TextBlock x:Name="Name" Text="{Binding Path=GameName}" Foreground="{DynamicResource FontColor}" Margin="0,4,0,0" FontSize="10.5" TextAlignment="Center" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="29"/>
             </StackPanel>
             <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Path=AntiCheat}" Value="True">
+                    <Setter TargetName="Name" Property="Text" Value="{Binding Path=ListName}"/>
+                </DataTrigger>
                 <DataTrigger Binding="{Binding Path=NotSupported}" Value="True">
                     <Setter TargetName="Img" Property="Opacity" Value="0.45"/>
                     <Setter TargetName="Name" Property="Foreground" Value="{DynamicResource SecondaryFontBrush}"/>
@@ -509,6 +515,8 @@
         <Grid Grid.Row="4" Background="{DynamicResource SurfaceAltBrush}" >
             <StackPanel x:Name="OriginalRememberRow" HorizontalAlignment="Left" Orientation="Horizontal">
                 <CheckBox x:Name="RememberProfileCheckBox" VerticalAlignment="Center" IsChecked="False" Content="Remember Profile" ToolTip="Automatically load profile when starting the Mod Manager." Padding="4, 0, 0, 1" Margin="8,0,0,0" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                <!-- [DAI fix] the tested / untested / not supported list -->
+                <Button Content="Supported Games" Height="22" Padding="10,0" Margin="14,0,0,0" VerticalAlignment="Center" Click="SupportedGamesButton_Click" ToolTip="Which games are tested, untested or not supported in this version of Frosty."/>
             </StackPanel>
             <!-- [DAI fix] Simple view: shown while Dragon Age Inquisition is the clicked game -->
             <StackPanel x:Name="OriginalOptionsRow" HorizontalAlignment="Right" Orientation="Horizontal">
@@ -651,6 +659,10 @@
                                         <Border x:Name="V3StatusBack" Opacity="0.16" CornerRadius="8"/>
                                         <TextBlock x:Name="V3StatusText" FontSize="10.5" FontWeight="SemiBold" Margin="7,1,7,2"/>
                                     </Grid>
+                                    <Grid x:Name="V3AntiCheatBadge" Margin="0,0,6,4" Visibility="Collapsed" ToolTip="This game uses EA's anti-cheat. Frosty warns before mods are applied and never bypasses anti-cheat.">
+                                        <Border Background="{DynamicResource WarningBrush}" Opacity="0.16" CornerRadius="8"/>
+                                        <TextBlock Text="Anti-cheat" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource WarningBrush}" Margin="7,1,7,2"/>
+                                    </Grid>
                                     <Border x:Name="V3CategoryBadge" Style="{StaticResource LpCountBadge}" Margin="0,0,6,4" Padding="7,1,7,2">
                                         <TextBlock x:Name="V3CategoryText" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource BadgeForegroundBrush}"/>
                                     </Border>
@@ -718,6 +730,7 @@
                         </StackPanel>
                         <StackPanel x:Name="V3FooterLeft" Orientation="Horizontal" VerticalAlignment="Center">
                             <CheckBox VerticalAlignment="Center" Content="Remember Profile" ToolTip="Automatically load profile when starting the Mod Manager." Padding="4,0,0,1" Foreground="{DynamicResource SecondaryFontBrush}" IsChecked="{Binding IsChecked, ElementName=RememberProfileCheckBox, Mode=TwoWay}"/>
+                            <Button Content="Supported Games" Height="28" Padding="10,0" Margin="14,0,0,0" Click="SupportedGamesButton_Click" ToolTip="Which games are tested, untested or not supported in this version of Frosty."/>
                         </StackPanel>
                     </DockPanel>
                 </Border>
@@ -741,7 +754,8 @@
                             <ComboBoxItem Content="Split View"/>
                             <ComboBoxItem Content="Shelves"/>
                         </ComboBox>
-                        <Button Height="28" Padding="10,0" Margin="10,0,0,0" Click="AddConfigurationButton_OnClick" ToolTip="Add a game by picking its .exe file.">
+                        <Button Content="Supported Games" Height="28" Padding="10,0" Margin="10,0,0,0" Click="SupportedGamesButton_Click" ToolTip="Which games are tested, untested or not supported in this version of Frosty."/>
+                        <Button Height="28" Padding="10,0" Margin="6,0,0,0" Click="AddConfigurationButton_OnClick" ToolTip="Add a game by picking its .exe file.">
                             <StackPanel Orientation="Horizontal"><Viewbox Width="13" Height="13"><Path Style="{StaticResource LpGlyph}" Data="{StaticResource LpPlus}"/></Viewbox><TextBlock Text="Add Game" Margin="6,0,0,0" VerticalAlignment="Center"/></StackPanel>
                         </Button>
                         <Button Width="30" Height="28" Margin="6,0,0,0" Padding="0" Tag="Game" Click="MoreButton_Click" ToolTip="Modify, Remove, Open Folder, Scan, Restore Backup and CPU Threads">

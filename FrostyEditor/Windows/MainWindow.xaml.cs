@@ -321,7 +321,7 @@ namespace FrostyEditor.Windows
         {
             if (ProfilesLibrary.HasLoadedProfile)
             {
-                Title = "Frosty Editor - " + Frosty.Core.App.Version + " (" + ProfilesLibrary.DisplayName + ") ";
+                Title = "Universal Frosty Editor - " + Frosty.Core.App.Version + " (" + ProfilesLibrary.DisplayName + ") ";
 
                 if (ProfilesLibrary.EnableExecution)
                     Title += "[" + m_project.DisplayName + "]";
@@ -330,7 +330,7 @@ namespace FrostyEditor.Windows
             }
             else
             {
-                Title = "Frosty Editor - " + Frosty.Core.App.Version;
+                Title = "Universal Frosty Editor - " + Frosty.Core.App.Version;
             }
         }
 
@@ -582,7 +582,7 @@ namespace FrostyEditor.Windows
             if (Environment.CurrentDirectory.Contains("OneDrive"))
             {
                 SystemSounds.Exclamation.Play();
-                FrostyMessageBox.Show($"Your Frosty Editor installation is located within OneDrive.\n\n{Environment.CurrentDirectory.ToString()}\n\nThis is known to cause issues when creating symbolic links for ModData. Please move your installation to another location.", "Frosty Editor");
+                FrostyMessageBox.Show($"Your Frosty Editor installation is located within OneDrive.\n\n{Environment.CurrentDirectory.ToString()}\n\nThis is known to cause issues when creating symbolic links for ModData. Please move your installation to another location.", "Universal Frosty Editor");
             }
 
             CheckGameFlags();
@@ -601,7 +601,7 @@ namespace FrostyEditor.Windows
 
             if (keyName != null && keyName.Contains("DISABLEDXMAXIMIZEDWINDOWEDMODE"))
             {
-                FrostyMessageBox.Show($"\"Disable full-screen optimisations\" is enabled for '{processName}'\n\nThis is known to cause issues when launching the game with Frosty. Please disable it prior to launch.", "Frosty Editor");
+                FrostyMessageBox.Show($"\"Disable full-screen optimisations\" is enabled for '{processName}'\n\nThis is known to cause issues when launching the game with Frosty. Please disable it prior to launch.", "Universal Frosty Editor");
             }
         }
 
@@ -621,7 +621,7 @@ namespace FrostyEditor.Windows
 
             if (m_project.IsDirty)
             {
-                MessageBoxResult result = FrostyMessageBox.Show("Do you wish to save changes to " + m_project.DisplayName + "?", "Frosty Editor", MessageBoxButton.YesNoCancel);
+                MessageBoxResult result = FrostyMessageBox.Show("Do you wish to save changes to " + m_project.DisplayName + "?", "Universal Frosty Editor", MessageBoxButton.YesNoCancel);
                 if (result == MessageBoxResult.Cancel)
                     return;
 
@@ -669,7 +669,7 @@ namespace FrostyEditor.Windows
             
             if (m_project.IsDirty)
             {
-                MessageBoxResult result = FrostyMessageBox.Show("Do you wish to save changes to " + m_project.DisplayName + "?", "Frosty Editor", MessageBoxButton.YesNoCancel);
+                MessageBoxResult result = FrostyMessageBox.Show("Do you wish to save changes to " + m_project.DisplayName + "?", "Universal Frosty Editor", MessageBoxButton.YesNoCancel);
                 switch (result)
                 {
                     case MessageBoxResult.Cancel:
@@ -783,7 +783,7 @@ namespace FrostyEditor.Windows
                     string reason = newProject.LoadError.TrimEnd('.');
                     reason = char.ToUpper(reason[0]) + reason.Substring(1);
                     FrostyMessageBox.Show(string.Format("Could not open {0}.\n\n{1}.\n\n{2}", Path.GetFileName(filename), reason,
-                        newProject.EditsReverted ? "Nothing was loaded." : "What you had open has not been changed."), "Frosty Editor");
+                        newProject.EditsReverted ? "Nothing was loaded." : "What you had open has not been changed."), "Universal Frosty Editor");
                 }
                 else if (ProfilesLibrary.DataVersion != newProject.gameVersion) //user loaded project for different game
                 {
@@ -915,7 +915,7 @@ namespace FrostyEditor.Windows
             }
             catch (Exception)
             {
-                FrostyMessageBox.Show("Unable to open asset", "Frosty Editor");
+                FrostyMessageBox.Show("Unable to open asset", "Universal Frosty Editor");
                 return;
             }
 
@@ -1072,7 +1072,7 @@ namespace FrostyEditor.Windows
             }
             catch
             {
-                FrostyMessageBox.Show($"{Frosty.Core.App.GlobalSettingsPath}/manager_config.json could not be found.", "Frosty Editor", MessageBoxButton.OK);
+                FrostyMessageBox.Show($"{Frosty.Core.App.GlobalSettingsPath}/manager_config.json could not be found.", "Universal Frosty Editor", MessageBoxButton.OK);
             }
         }
 
@@ -1084,7 +1084,7 @@ namespace FrostyEditor.Windows
             }
             catch
             {
-                FrostyMessageBox.Show($"{Frosty.Core.App.GlobalSettingsPath}/editor_config.json could not be found.", "Frosty Editor", MessageBoxButton.OK);
+                FrostyMessageBox.Show($"{Frosty.Core.App.GlobalSettingsPath}/editor_config.json could not be found.", "Universal Frosty Editor", MessageBoxButton.OK);
             }
         }
 
@@ -1092,7 +1092,7 @@ namespace FrostyEditor.Windows
         {
             if (m_project.IsDirty)
             {
-                MessageBoxResult result = FrostyMessageBox.Show("Do you wish to save changes to " + m_project.DisplayName + "?", "Frosty Editor", MessageBoxButton.YesNo);
+                MessageBoxResult result = FrostyMessageBox.Show("Do you wish to save changes to " + m_project.DisplayName + "?", "Universal Frosty Editor", MessageBoxButton.YesNo);
                 if (result == MessageBoxResult.Yes)
                 {
                     if (SaveProject(false))
@@ -1667,7 +1667,7 @@ namespace FrostyEditor.Windows
                 return MessageBoxResult.None;
             }
 
-            MessageBoxResult saveQuestionResult = FrostyMessageBox.Show("Do you wish to save changes to " + m_project.DisplayName + "?", "Frosty Editor", MessageBoxButton.YesNoCancel);
+            MessageBoxResult saveQuestionResult = FrostyMessageBox.Show("Do you wish to save changes to " + m_project.DisplayName + "?", "Universal Frosty Editor", MessageBoxButton.YesNoCancel);
 
             // check if the user wishes to save the project
             if (saveQuestionResult == MessageBoxResult.Yes)
@@ -1742,7 +1742,7 @@ namespace FrostyEditor.Windows
                     // check if the recent project no longer exists
                     if (!File.Exists(recentProject))
                     {
-                        FrostyMessageBox.Show("The selected project does not exist.", "Frosty Editor");
+                        FrostyMessageBox.Show("The selected project does not exist.", "Universal Frosty Editor");
 
                         // refresh the displayed recent projects to accommodate for the missing project
                         RefreshRecentProjects();

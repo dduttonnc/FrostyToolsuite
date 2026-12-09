@@ -32,7 +32,7 @@ namespace Frosty.Core
         public static readonly bool ShowDiscordLinks = true;
 
         public static bool IsEditor = true;
-        public static string Title = "Frosty Editor";
+        public static string Title = "Universal Frosty Editor";
 
         public static string Version = "";
         public static readonly int MinorVersion = 1;
@@ -67,7 +67,7 @@ namespace Frosty.Core
 
             if (!IsEditor && !ProfilesLibrary.EnableExecution)
             {
-                FrostyMessageBox.Show("The selected profile is a read-only profile, and therefore cannot be loaded in the mod manager", "Frosty Mod Manager");
+                FrostyMessageBox.Show("The selected profile is a read-only profile, and therefore cannot be loaded in the mod manager", "Universal Frosty Mod Manager");
                 return false;
             }
             

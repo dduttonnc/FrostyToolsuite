@@ -186,7 +186,7 @@ namespace FrostyModManager.Windows
                     KeyPromptWindow keyPromptWin = new KeyPromptWindow();
                     if (keyPromptWin.ShowDialog() == false)
                     {
-                        FrostyMessageBox.Show("Encryption key not entered. Unable to load profile.", "Frosty Mod Manager");
+                        FrostyMessageBox.Show("Encryption key not entered. Unable to load profile.", "Universal Frosty Mod Manager");
                         Close();
                         return;
                     }
@@ -212,7 +212,7 @@ namespace FrostyModManager.Windows
                 catch
                 {
                     File.Delete(ProfilesLibrary.CacheName + ".key");
-                    FrostyMessageBox.Show("Encryption key is invalid. Unable to load profile.", "Frosty Mod Manager");
+                    FrostyMessageBox.Show("Encryption key is invalid. Unable to load profile.", "Universal Frosty Mod Manager");
                     Close();
                     return;
                 }
@@ -233,7 +233,7 @@ namespace FrostyModManager.Windows
                     catch
                     {
                         File.Delete(ProfilesLibrary.CacheName + ".key");
-                        FrostyMessageBox.Show("Encryption key is invalid. Unable to load profile.", "Frosty Mod Manager");
+                        FrostyMessageBox.Show("Encryption key is invalid. Unable to load profile.", "Universal Frosty Mod Manager");
                         Close();
                         return;
                     }
@@ -295,7 +295,9 @@ namespace FrostyModManager.Windows
             {
                 var skipSdkUpdate = new List<ProfileVersion>
                 {
-                    ProfileVersion.Anthem
+                    ProfileVersion.Anthem,
+                    // [GW2 fix] its anti-cheat stops the SDK dump, so the bundled SDK is used
+                    ProfileVersion.PlantsVsZombiesGardenWarfare2
                 };
 
                 // requires updating

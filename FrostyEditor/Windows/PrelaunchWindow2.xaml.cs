@@ -34,7 +34,7 @@ namespace FrostyEditor.Windows
             // load profiles
             if (!ProfilesLibrary.SelectProfile(profile))
             {
-                FrostyMessageBox.Show("There was an error when trying to load game using specified profile.", "Frosty Editor");
+                FrostyMessageBox.Show("There was an error when trying to load game using specified profile.", "Universal Frosty Editor");
                 Close();
                 return;
             }
@@ -91,7 +91,7 @@ namespace FrostyEditor.Windows
                         return;
                     }
 
-                    FrostyMessageBox.Show(string.Format("{0} is a {1} project.\n\nPick that game, or add it to the list, to open the project.", Path.GetFileName(App.LaunchArgs), ProfilesLibrary.FindDisplayName(projectProfile)), "Frosty Editor");
+                    FrostyMessageBox.Show(string.Format("{0} is a {1} project.\n\nPick that game, or add it to the list, to open the project.", Path.GetFileName(App.LaunchArgs), ProfilesLibrary.FindDisplayName(projectProfile)), "Universal Frosty Editor");
                     return;
                 }
             }
@@ -107,7 +107,7 @@ namespace FrostyEditor.Windows
 
                     if (defaultConfiguration == null)
                     {
-                        FrostyMessageBox.Show("There was an error when trying to load game using specified profile.", "Frosty Editor");
+                        FrostyMessageBox.Show("There was an error when trying to load game using specified profile.", "Universal Frosty Editor");
                         return;
                     }
                     
@@ -166,7 +166,7 @@ namespace FrostyEditor.Windows
 
             if (ofd.ShowDialog() == false)
             {
-                FrostyMessageBox.Show("No game executable chosen.", "Frosty Editor");
+                FrostyMessageBox.Show("No game executable chosen.", "Universal Frosty Editor");
                 return;
             }
 
@@ -175,7 +175,7 @@ namespace FrostyEditor.Windows
             // try to load game profile
             if (!ProfilesLibrary.HasProfile(fi.Name.Remove(fi.Name.Length - 4)))
             {
-                FrostyMessageBox.Show("There was an error when trying to load game using specified profile.", "Frosty Editor");
+                FrostyMessageBox.Show("There was an error when trying to load game using specified profile.", "Universal Frosty Editor");
                 return;
             }
 
@@ -184,7 +184,7 @@ namespace FrostyEditor.Windows
             {
                 if (configuration.ProfileName == fi.Name.Remove(fi.Name.Length - 4))
                 {
-                    FrostyMessageBox.Show($"{configuration.GameName} already has a profile.", "Frosty Editor");
+                    FrostyMessageBox.Show($"{configuration.GameName} already has a profile.", "Universal Frosty Editor");
                     return;
                 }
             }
@@ -258,7 +258,7 @@ namespace FrostyEditor.Windows
 
         private void RemoveConfigurationButton_OnClick(object sender, RoutedEventArgs e)
         {
-            if (FrostyMessageBox.Show("Are you sure you want to remove this profile?", "Frosty Editor", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
+            if (FrostyMessageBox.Show("Are you sure you want to remove this profile?", "Universal Frosty Editor", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
             {
                 FrostyConfiguration selectedItem = ConfigurationListView.SelectedItem as FrostyConfiguration;
 
@@ -274,7 +274,7 @@ namespace FrostyEditor.Windows
 
         private void ModifyConfigurationButton_OnClick(object sender, RoutedEventArgs e)
         {
-            if (FrostyMessageBox.Show("Are you sure you want to change the game path for this profile?", "Frosty Editor", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
+            if (FrostyMessageBox.Show("Are you sure you want to change the game path for this profile?", "Universal Frosty Editor", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
             {
                 FrostyConfiguration selectedItem = ConfigurationListView.SelectedItem as FrostyConfiguration;
 
@@ -326,7 +326,7 @@ namespace FrostyEditor.Windows
 
             if (ofd.ShowDialog() == false)
             {
-                FrostyMessageBox.Show("No game executable chosen.", "Frosty Editor");
+                FrostyMessageBox.Show("No game executable chosen.", "Universal Frosty Editor");
                 return;
             }
 
@@ -335,7 +335,7 @@ namespace FrostyEditor.Windows
             // try to load game profile
             if (!ProfilesLibrary.HasProfile(profile))
             {
-                FrostyMessageBox.Show("There was an error when trying to load game using specified profile.", "Frosty Editor");
+                FrostyMessageBox.Show("There was an error when trying to load game using specified profile.", "Universal Frosty Editor");
                 return;
             }
             

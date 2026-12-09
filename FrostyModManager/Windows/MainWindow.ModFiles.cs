@@ -35,11 +35,11 @@ namespace FrostyModManager
                 if (File.Exists(path))
                     Process.Start("explorer.exe", $"/select,\"{path}\"");
                 else
-                    FrostyMessageBox.Show($"\"{name}\" is no longer in its folder.\r\n\r\n{Path.GetDirectoryName(path)}", "Frosty Mod Manager");
+                    FrostyMessageBox.Show($"\"{name}\" is no longer in its folder.\r\n\r\n{Path.GetDirectoryName(path)}", "Universal Frosty Mod Manager");
             }
             catch (Exception ex)
             {
-                FrostyMessageBox.Show($"The folder could not be opened.\r\n\r\n{path}\r\n\r\n{ex.Message}", "Frosty Mod Manager");
+                FrostyMessageBox.Show($"The folder could not be opened.\r\n\r\n{path}\r\n\r\n{ex.Message}", "Universal Frosty Mod Manager");
             }
         }
 
@@ -57,7 +57,7 @@ namespace FrostyModManager
         // only for the player's own clicks and arrow keys, not selections made in code
         private void FollowAppliedSelection()
         {
-            if (!appliedModsList.IsKeyboardFocusWithin || appliedModsList.SelectedItems.Count != 1 || !Config.Get<bool>(FollowSelectionKey, false))
+            if (!appliedModsList.IsKeyboardFocusWithin || appliedModsList.SelectedItems.Count != 1 || !Config.Get<bool>(FollowSelectionKey, true))
                 return;
 
             IFrostyMod mod = (appliedModsList.SelectedItem as FrostyAppliedMod)?.Mod;
@@ -71,14 +71,14 @@ namespace FrostyModManager
                 return;
 
             if (V2FlatList && !V2CategoryMatch(mod))
-                SelectV2Category(modCategories.CategoryOf(mod));
+                SelectV2Category(modCategories.GroupOf(mod));
 
             // hidden by the Filter box or the applied filter buttons
             if (!availableModsList.Items.Contains(mod))
                 return;
 
             if (!V2FlatList)
-                UnfoldModGroup(modCategories.CategoryOf(mod));
+                UnfoldModGroup(modCategories.GroupOf(mod));
 
             SelectForCode(mod);
             Dispatcher.BeginInvoke(new Action(() => availableModsList.ScrollIntoView(mod)), DispatcherPriority.Loaded);

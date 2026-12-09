@@ -27,7 +27,7 @@ namespace Frosty.Core.Controls.Editors
 
                 if (!ulong.TryParse(strValue, NumberStyles.AllowHexSpecifier, null, out ulong tmpValue))
                 {
-                    FrostyMessageBox.Show("Value not in the correct format for a Resource reference", "Frosty Editor");
+                    FrostyMessageBox.Show("Value not in the correct format for a Resource reference", "Universal Frosty Editor");
                     return (ResourceRef)item.Value;
                 }
 
@@ -37,7 +37,7 @@ namespace Frosty.Core.Controls.Editors
                 ResAssetEntry res = App.AssetManager.GetResEntry(tmpValue);
                 if (res == null)
                 {
-                    FrostyMessageBox.Show("Unable to locate resource with the following id: " + tmpValue.ToString("X16"), "Frosty Editor");
+                    FrostyMessageBox.Show("Unable to locate resource with the following id: " + tmpValue.ToString("X16"), "Universal Frosty Editor");
                     return (ResourceRef)item.Value;
                 }
 

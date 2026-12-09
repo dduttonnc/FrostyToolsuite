@@ -47,14 +47,14 @@ namespace FrostyModManager.Windows
             
             if (string.IsNullOrWhiteSpace(profileName))
             {
-                FrostyMessageBox.Show("Pack name cannot be empty", "Frosty Mod Manager");
+                FrostyMessageBox.Show("Pack name cannot be empty", "Universal Frosty Mod Manager");
                 return;
             }
 
             // [DAI fix] checked after trimming, so "Default " can't make a second Default pack; a rename only clashes with the other packs
             if (packs.Any(s => s.Name != currentName && string.Equals(s.Name, profileName, StringComparison.OrdinalIgnoreCase)))
             {
-                FrostyMessageBox.Show("A pack with this name already exists", "Frosty Mod Manager");
+                FrostyMessageBox.Show("A pack with this name already exists", "Universal Frosty Mod Manager");
                 return;
             }
 
