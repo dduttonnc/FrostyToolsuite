@@ -863,7 +863,7 @@ namespace Frosty.Core.Windows
         // [DAV fix] read by the Mod Manager's Available Mods grouping
         [Category("Interface")]
         [DisplayName("Needs Custom Swap Library Group")]
-        [Description("Veilguard mods that change the root description file are listed together in their own group at the top of Available Mods, instead of in their categories. Each works on its own, but two or more together need a custom swap library, or bodies can turn invisible in game. The group only shows when two or more mods like this are installed. Right-click it to rename it. Turn off to keep these mods in their categories. On by default.")]
+        [Description("Veilguard mods that change the root description file are also listed together in their own group at the top of Available Mods, and stay in their categories too. Each works on its own, but two or more together need a custom swap library, or bodies can turn invisible in game. The group only shows when two or more mods like this are installed. Right-click it to rename it. Turn off to hide the group. On by default.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool RootDescriptionGroup { get; set; } = true;
 
@@ -1328,17 +1328,6 @@ namespace Frosty.Core.Windows
                 if (WindowState == WindowState.Maximized)
                     WindowState = WindowState.Normal;
             };
-            SourceInitialized += (s, e) => System.Windows.Interop.HwndSource.FromHwnd(new System.Windows.Interop.WindowInteropHelper(this).Handle)?.AddHook(IgnoreTitleDoubleClick);
-        }
-
-        // [DAI fix] a title bar double-click did nothing useful: the window maximized and snapped straight back
-        private static IntPtr IgnoreTitleDoubleClick(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
-        {
-            const int WM_NCLBUTTONDBLCLK = 0x00A3;
-            const int HTCAPTION = 2;
-            if (msg == WM_NCLBUTTONDBLCLK && wParam.ToInt32() == HTCAPTION)
-                handled = true;
-            return IntPtr.Zero;
         }
 
         // [DAI fix] the window is resizable and keeps its size between sessions

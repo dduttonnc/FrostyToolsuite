@@ -577,14 +577,33 @@ namespace FrostyModManager
         private void ApplyV2CategoryList()
         {
             v2FoldersToggle.IsChecked = v2CategoryListOn;
-            v2SidebarColumn.Width = new GridLength(v2CategoryListOn ? 190 : 0);
+            v2SidebarColumn.Width = new GridLength(v2CategoryListOn ? Math.Max(V2SidebarMinWidth, Config.Get<double>(V2SidebarWidthKey, 190)) : 0);
             v2Sidebar.Visibility = v2CategoryListOn ? Visibility.Visible : Visibility.Collapsed;
+            v2SidebarGrip.Visibility = v2Sidebar.Visibility;
             availableExpandAllButton.Visibility = v2CategoryListOn ? Visibility.Collapsed : Visibility.Visible;
             availableCollapseAllButton.Visibility = availableExpandAllButton.Visibility;
             if (!v2CategoryListOn)
                 v2Category = null;
             if (v2)
                 ShowV2Columns(!v2CategoryListOn);
+        }
+
+        // [DAI fix] the categories list can be made wider, and keeps its width
+        private const string V2SidebarWidthKey = "V2CategoriesWidth";
+        private const double V2SidebarMinWidth = 150;
+
+        private void v2SidebarGrip_DragDelta(object sender, System.Windows.Controls.Primitives.DragDeltaEventArgs e)
+        {
+            Grid grid = (Grid)v2Sidebar.Parent;
+            double max = Math.Max(V2SidebarMinWidth, grid.ActualWidth - v2DrawerHost.ActualWidth - 250);
+            double width = Math.Max(V2SidebarMinWidth, Math.Min(v2SidebarColumn.ActualWidth + e.HorizontalChange, max));
+            v2SidebarColumn.Width = new GridLength(width);
+        }
+
+        private void v2SidebarGrip_DragCompleted(object sender, System.Windows.Controls.Primitives.DragCompletedEventArgs e)
+        {
+            Config.Add(V2SidebarWidthKey, v2SidebarColumn.Width.Value);
+            Config.Save();
         }
 
         // [DAI fix] with Categories off, the Mod Collection uses the UIv1 columns, so they can sort the list
@@ -633,8 +652,10 @@ namespace FrostyModManager
             if (!V2FlatList || v2Category == null)
                 return true;
 
-            // [DAV fix] GroupOf: mods in the Needs Custom Swap Library entry leave their category, like the grouped list
-            string category = modCategories.GroupOf(mod);
+            // [DAV fix] mods in the Needs Custom Swap Library entry stay in their own category too
+            if (IsRootDescriptionGroup(v2Category))
+                return modCategories.InRootGroup(mod);
+            string category = modCategories.CategoryOf(mod);
             return ModCategoryGrouping.Nested
                 ? ModCategoryGrouping.IsSameOrInside(category, v2Category)
                 : string.Equals(category, v2Category, StringComparison.OrdinalIgnoreCase);
@@ -652,7 +673,10 @@ namespace FrostyModManager
             bool tree = ModCategoryGrouping.Nested && paths.Any(path => ModCategoryGrouping.Depth(path) > 1);
 
             // [DAI fix] Highlight New Mods
-            List<string> newCategories = availableMods.Where(NewMods.Current.IsNew).Select(mod => modCategories.GroupOf(mod)).ToList();
+            List<IFrostyMod> newMods = availableMods.Where(NewMods.Current.IsNew).ToList();
+            List<string> newCategories = newMods.Select(mod => modCategories.CategoryOf(mod)).ToList();
+            if (newMods.Any(modCategories.InRootGroup))
+                newCategories.Add(ModCategoryGrouping.RootDescriptionCategory);
             bool HasNew(string path) => newCategories.Any(category => ModCategoryGrouping.Nested ? ModCategoryGrouping.IsSameOrInside(category, path) : string.Equals(category, path, StringComparison.OrdinalIgnoreCase));
 
             List<V2Category> list = new List<V2Category> { new V2Category(null, "All Mods", availableMods.Count, 0) { IsNew = newCategories.Count > 0 } };
@@ -668,8 +692,8 @@ namespace FrostyModManager
                     continue;
 
                 int count = ModCategoryGrouping.Nested
-                    ? availableMods.Count(mod => ModCategoryGrouping.IsSameOrInside(modCategories.GroupOf(mod), path))
-                    : availableMods.Count(mod => string.Equals(modCategories.GroupOf(mod), path, StringComparison.OrdinalIgnoreCase));
+                    ? availableMods.Count(mod => ModCategoryGrouping.IsSameOrInside(modCategories.CategoryOf(mod), path))
+                    : availableMods.Count(mod => string.Equals(modCategories.CategoryOf(mod), path, StringComparison.OrdinalIgnoreCase));
                 int depth = ModCategoryGrouping.Nested ? ModCategoryGrouping.Depth(path) - 1 : 0;
                 bool hasChildren = tree && paths.Any(child => IsInside(child, path));
                 list.Add(new V2Category(path, ModCategoryGrouping.Nested ? ModCategoryGrouping.LastPart(path) : path, count, depth, tree, hasChildren, hasChildren && V2Folded(path)) { IsNew = HasNew(path) });
