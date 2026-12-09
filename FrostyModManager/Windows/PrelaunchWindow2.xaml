@@ -475,13 +475,6 @@
                 <TextBlock x:Name="ProfilePathTextBlock" Foreground="{DynamicResource SecondaryFontBrush}" FontSize="10" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
             <StackPanel x:Name="OriginalHeaderOptions" Grid.Column="1" Orientation="Horizontal" Margin="0,8,8,8">
-                <!-- [DAI fix] picks the Load Profile layout: Original, Split View or Shelves -->
-                <TextBlock Text="Layout:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
-                <ComboBox x:Name="LayoutComboBox" Width="100" Height="24" Margin="6,0,12,0" Padding="4,2,4,2" ToolTip="How the Load Profile window looks." SelectionChanged="LayoutComboBox_SelectionChanged">
-                    <ComboBoxItem Content="Original"/>
-                    <ComboBoxItem Content="Split View"/>
-                    <ComboBoxItem Content="Shelves"/>
-                </ComboBox>
                 <!-- [DAI fix] the Load Profile View option, switched without reopening the window -->
                 <TextBlock Text="View:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
                 <ComboBox x:Name="ViewComboBox" Width="85" Height="24" Margin="6,0,12,0" Padding="4,2,4,2" SelectionChanged="ViewComboBox_SelectionChanged">
@@ -498,6 +491,14 @@
                 <!-- [DAI fix] the CPU Threads option, so it can be changed before the cache is built -->
                 <TextBlock Text="CPU Threads:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
                 <ComboBox x:Name="ThreadsComboBox" Width="100" Height="24" Margin="6,0,0,0" Padding="4,2,4,2" SelectionChanged="ThreadsComboBox_SelectionChanged"/>
+                <!-- [DAI fix] picks the Load Profile layout: Original, Split View or Shelves; last, like in Shelves -->
+                <Border Width="1" Height="20" Margin="12,0,12,0" Background="{DynamicResource DividerBrush}"/>
+                <TextBlock Text="Layout:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                <ComboBox x:Name="LayoutComboBox" Width="100" Height="24" Margin="6,0,0,0" Padding="4,2,4,2" ToolTip="How the Load Profile window looks." SelectionChanged="LayoutComboBox_SelectionChanged">
+                    <ComboBoxItem Content="Original"/>
+                    <ComboBoxItem Content="Split View"/>
+                    <ComboBoxItem Content="Shelves"/>
+                </ComboBox>
             </StackPanel>
         </Grid>
 
