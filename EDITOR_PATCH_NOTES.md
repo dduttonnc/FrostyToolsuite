@@ -66,6 +66,7 @@ QoL:
 - Editor (DAI and DAV): 'Single Depth Section' is now called 'Don't Fix Stretched Shadows' in the import window. It works the same, unticked is still the fix
 - Editor (DAI and DAV): importing with a 'Don't Fix' box ticked asks first and explains what can happen in game
 - Editor: importing a mesh with the wrong skeleton now names the missing bone and says to pick the skeleton it was exported with, instead of 'Index was out of range'
+- Editor (DAI): the mesh export and import windows fill in the skeleton from the race code in the mesh's name (hm, hf, em, ef, dm, df, qm, qf, cm). You can still change it. New 'Pick Skeleton From Mesh Name' (Options > Mesh Options, on by default) turns it off
 - Editor: number boxes take sums again, as in Frosty 1.0.6.3. Type 2*3+1 or 90/4 and press Enter
 - Editor: rotations show as X, Y, Z angles again, as in Frosty 1.0.6.3. Editing a transform no longer changes a rotation that turns on more than one axis
 - Editor: new 'Show Rotations As Yaw, Pitch, Roll' (Options > Editor, off by default) shows rotations the way this Editor did before
