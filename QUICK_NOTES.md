@@ -84,7 +84,8 @@ Frosty has a new name and icon. Linux support is experimental, only for players 
 - Windows Defender is less likely to flag the Mod Manager as a Trojan when DatapathFix is installed
 - Applied Mods: a mod dropped below the last mod moves to the bottom instead of leaving a stuck copy on screen
 - UI Version 2: Plugins page details were too dark to read
-- Double-clicking just below a small window's title bar no longer makes it jump to full screen
+- Double-clicking a small window's title bar, or just below it, no longer makes it jump to full screen
+- The main window no longer opens small in a corner after you closed it maximized
 
 ## 1.7.8
 

@@ -389,6 +389,15 @@ namespace Frosty.Controls
             
             Loaded += FrostyWindow_Initialized;
             ContentRendered += (sender, e) => FrostyLoaded?.Invoke(sender, e);
+            SizeChanged += (sender, e) => RefreshMaximizedMargin();
+            LocationChanged += (sender, e) => RefreshMaximizedMargin();
+        }
+
+        // [DAI fix] a window maximized before it shows got its margin from the normal size, so the content sat small in one corner
+        private void RefreshMaximizedMargin()
+        {
+            if (windowBorder != null && WindowState == WindowState.Maximized)
+                BindingOperations.GetBindingExpression(windowBorder, Grid.MarginProperty)?.UpdateTarget();
         }
 
         // [DAI fix] height of the title bar in the template; below it is the window's content, not the caption

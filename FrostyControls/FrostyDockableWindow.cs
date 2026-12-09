@@ -1,4 +1,6 @@
-﻿using System.Windows;
+﻿using System;
+using System.Windows;
+using System.Windows.Interop;
 
 namespace Frosty.Controls
 {
@@ -24,5 +26,21 @@ namespace Frosty.Controls
         }
 
         protected override double CaptionAreaHeight => 22;
+
+        // [DAI fix] these windows have no maximize button, so a title bar double-click maximized them by accident
+        protected override void OnSourceInitialized(EventArgs e)
+        {
+            base.OnSourceInitialized(e);
+            HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(IgnoreTitleDoubleClick);
+        }
+
+        private static IntPtr IgnoreTitleDoubleClick(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+        {
+            const int WM_NCLBUTTONDBLCLK = 0x00A3;
+            const int HTCAPTION = 2;
+            if (msg == WM_NCLBUTTONDBLCLK && wParam.ToInt32() == HTCAPTION)
+                handled = true;
+            return IntPtr.Zero;
+        }
     }
 }

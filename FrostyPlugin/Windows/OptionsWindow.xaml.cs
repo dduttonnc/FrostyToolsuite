@@ -1328,17 +1328,6 @@ namespace Frosty.Core.Windows
                 if (WindowState == WindowState.Maximized)
                     WindowState = WindowState.Normal;
             };
-            SourceInitialized += (s, e) => System.Windows.Interop.HwndSource.FromHwnd(new System.Windows.Interop.WindowInteropHelper(this).Handle)?.AddHook(IgnoreTitleDoubleClick);
-        }
-
-        // [DAI fix] a title bar double-click did nothing useful: the window maximized and snapped straight back
-        private static IntPtr IgnoreTitleDoubleClick(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
-        {
-            const int WM_NCLBUTTONDBLCLK = 0x00A3;
-            const int HTCAPTION = 2;
-            if (msg == WM_NCLBUTTONDBLCLK && wParam.ToInt32() == HTCAPTION)
-                handled = true;
-            return IntPtr.Zero;
         }
 
         // [DAI fix] the window is resizable and keeps its size between sessions
