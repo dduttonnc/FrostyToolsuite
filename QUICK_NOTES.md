@@ -87,6 +87,7 @@ Frosty has a new name and icon. Linux support is experimental, only for players 
 - UI Version 2: Plugins page details were too dark to read
 - Double-clicking a small window's title bar, or just below it, no longer makes it jump to full screen
 - Applied Mods (Top wins): a dragged mod lands where the line shows
+- UI Version 2: the Resource column no longer shrinks when 'Show conflicts only' is turned off and on
 - The main window no longer opens small in a corner after you closed it maximized
 
 ## 1.7.8
