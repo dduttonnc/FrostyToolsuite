@@ -1173,12 +1173,15 @@
                             </ctrl:FrostyTabItem>
                             <!-- DAVExtender(Dex) Mods -->
                             <ctrl:FrostyTabItem x:Name="dexTabItem" Header="DAVExtender(Dex) Mods" Visibility="Collapsed">
-                                <Grid>
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="*"/>
-                                    </Grid.RowDefinitions>
+                                <DockPanel x:Name="dexPagePanel">
+                                    <StackPanel DockPanel.Dock="Top" Margin="12,8,12,8">
+                                        <TextBlock x:Name="dexHintText" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryFontBrush}" Margin="0,0,0,4"/>
+                                        <TextBlock>
+                                            <Hyperlink Click="dexInstall_Click" Foreground="{DynamicResource AccentBrush}" TextDecorations="{x:Null}" FocusVisualStyle="{x:Null}">DAVExtender (Dex) on Nexus Mods</Hyperlink>
+                                        </TextBlock>
+                                    </StackPanel>
 
-                                    <ListView x:Name="LoadedDEXMods" Grid.Row="1">
+                                    <ListView x:Name="LoadedDEXMods">
                                         <ListView.View>
                                             <ctrl:FrostyAutoSizedGridView>
                                                 <GridView.Columns>
@@ -1231,7 +1234,7 @@
                                             </ctrl:FrostyAutoSizedGridView>
                                         </ListView.View>
                                     </ListView>
-                                </Grid>
+                                </DockPanel>
                             </ctrl:FrostyTabItem>
                             <!-- Installed Plugins -->
                             <ctrl:FrostyTabItem Header="Installed Plugins">
@@ -2038,11 +2041,11 @@
                                         <RowDefinition Height="26"/>
                                     </Grid.RowDefinitions>
                                     <TextBlock Text="Author" Foreground="{DynamicResource SecondaryFontBrush}"/>
-                                    <TextBlock Grid.Column="1" Text="{Binding Path=Author}" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding Path=Author}" Foreground="{DynamicResource FontColor}" TextTrimming="CharacterEllipsis"/>
                                     <TextBlock Grid.Row="1" Text="Plugin file" Foreground="{DynamicResource SecondaryFontBrush}"/>
-                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Path=FileName}" FontFamily="Consolas" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Path=FileName}" FontFamily="Consolas" Foreground="{DynamicResource FontColor}" TextTrimming="CharacterEllipsis"/>
                                     <TextBlock Grid.Row="2" Text="Version" Foreground="{DynamicResource SecondaryFontBrush}"/>
-                                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Path=Version}"/>
+                                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Path=Version}" Foreground="{DynamicResource FontColor}"/>
                                 </Grid>
                             </StackPanel>
                         </ScrollViewer>

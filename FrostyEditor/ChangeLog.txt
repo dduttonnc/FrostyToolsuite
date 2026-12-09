@@ -39,6 +39,10 @@ DAV:
 - New filter button next to the Filter box shows only mods that need a custom swap library: mods that change the root description file (the file icon in the Flags column)
 - These mods are listed together in a Needs Custom Swap Library group at the top of Available Mods. Each works on its own, but two or more need a custom swap library or bodies can turn invisible in game, so the group and the filter button only show when two or more are installed. UI Version 2 lists it under All Mods in the categories pane. Right-click the group to rename it or open Naerys's guide to making a custom swap library (also linked next to the group's name and in the warning). Turn off 'Needs Custom Swap Library Group' (Options > Main Window) to keep them in their categories
 - Launch and Build ModData warn when two or more applied mods change the root description file, list them and say they need a custom swap library. When the mod conflict box shows too, it's all in one box. Tick 'Don't warn me again for this game' to turn it off
+- The Dex Mods tab shows for every Veilguard player now. Without DAVExtender (Dex) installed it says so and links to Dex's Nexus Mods page. With Dex but no Dex mods in the pack, it says how they get there
+
+Bug Fixes:
+- UI Version 2: the Author, Plugin file and Version on the Plugins page were too dark to read
 
 v1.7.9-A3 - 2026.12.08.1
 --------

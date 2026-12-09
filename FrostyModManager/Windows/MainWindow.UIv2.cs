@@ -162,7 +162,7 @@ namespace FrostyModManager
 
             // other pages
             MoveTo(tb, v2LogHost);
-            MoveTo(LoadedDEXMods, v2DexHost);
+            MoveTo(dexPagePanel, v2DexHost);
 
             // Tools menu entries that only make sense in UIv1
             SetV2(resetColumnsMenuItem, VisibilityProperty, Visibility.Collapsed);

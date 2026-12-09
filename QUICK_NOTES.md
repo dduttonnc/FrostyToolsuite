@@ -44,6 +44,10 @@ Small update: Frosty has a new name and icon, the mod list is easier to search a
 - Filter button to show only mods that need a custom swap library (when two or more are installed)
 - Those mods get their own Needs Custom Swap Library group at the top of Available Mods (UI Version 2: in the categories pane), with a link to Naerys's swap library guide. Right-click to rename it (Options > Main Window to turn it off)
 - Warning on Launch when two or more of them are applied
+- Dex Mods tab shows even without Dex, with a link to get it and a hint when it's empty
+
+### Bug fixes
+- UI Version 2: Plugins page details were too dark to read
 
 ## 1.7.9-A3
 
