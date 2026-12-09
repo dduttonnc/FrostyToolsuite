@@ -66,6 +66,7 @@ namespace Frosty.Core.Controls.Editors
 
         public string ListTitle { get; set; } = "Folders";
         public string ListHint { get; set; } = "";
+        public System.Func<string, string> FolderCheck { get; set; }
 
         private void UpdateBrowseToolTip()
         {
@@ -112,7 +113,7 @@ namespace Frosty.Core.Controls.Editors
         {
             if (MultipleFolders)
             {
-                Frosty.Core.Windows.FolderListWindow list = new Frosty.Core.Windows.FolderListWindow(ListTitle, ListHint, FolderList) { Owner = Window.GetWindow(this) };
+                Frosty.Core.Windows.FolderListWindow list = new Frosty.Core.Windows.FolderListWindow(ListTitle, ListHint, FolderList) { Owner = Window.GetWindow(this), FolderCheck = FolderCheck };
                 if (list.ShowDialog() == true)
                     Text = string.Join("; ", list.Folders);
                 return;
