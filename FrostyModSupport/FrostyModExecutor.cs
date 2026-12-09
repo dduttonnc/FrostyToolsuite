@@ -3674,6 +3674,12 @@ namespace Frosty.ModSupport
                         folders.Push(folder);
                     else if (item is FileInfo fi)
                     {
+                        // [Linux fix] under Wine the links to the game's files are hard links
+                        if (WineSupport.IsWine && GetLinkCount(fi.FullName) > 1)
+                        {
+                            links++;
+                            continue;
+                        }
                         written.Add(fi);
                         writtenBytes += fi.Length;
                     }
