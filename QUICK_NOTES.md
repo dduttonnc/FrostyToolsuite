@@ -15,6 +15,7 @@ Frosty has a new name and icon. Linux support is experimental, only for players 
 ### New
 - Linux (Proton, Steam Deck): applying mods should work now (experimental, only tested with DAV on a Steam Deck so far, for players who want to help test it)
 - Linux: Scan finds your Steam games
+- Linux: no Steam launch options needed any more. Remove the WINEDLLOVERRIDES one if you added it (not tested yet)
 - New warning when two applied mods change the same outfit or character and would show as a mix of both. Turn one off or choose Ignore (Options > Mods & ModData, 'Warn About Mod Conflicts')
 - Load Profile: 2 new layouts, Split View and Shelves, in the new Layout drop-down
 - Load Profile (Split View and Shelves): make your own game categories and drag games into them. They fold, with Expand All and Collapse All buttons

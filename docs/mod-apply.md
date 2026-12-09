@@ -81,7 +81,8 @@ After ModData is ready (or was already up to date):
 - Every game except DAI, BF4, NFS 2015 and NFS Rivals: Frosty's `CryptBase.dll` (`FrostyModSupport/ThirdParty`) is copied into the game folder, and an old `bcrypt.dll` there is deleted. It's the signature bypass that lets these games accept modified data. **We haven't documented how it works inside.**
 - DAV: the `version.dll` early loader (`StartupShim`), see [dav-and-mea.md](dav-and-mea.md).
 - Mirror's Edge Catalyst: the offline fix, when it's on.
-- `LaunchGame` starts `<profile key>.exe -dataPath "<ModData\pack>"` plus the game's command line arguments. Steam copies of DAI and MEA (a `steam_appid.txt` in the game folder, DatapathFix off) and the 'Launch Game Using Steam Protocol' option go through `steam://run/<app id>//<args>/` instead.
+- Linux (Proton): Wine swaps a DLL it also ships (cryptbase, version) for its own copy unless told otherwise, so `WineLaunch` sets `HKCU\Software\Wine\AppDefaults\<exe>\DllOverrides` to `native,builtin` for them. Frosty's own prefix gets it through the registry. For a Steam copy the game runs in `steamapps\compatdata\<app id>\pfx`, so the same key is added to the end of that prefix's `user.reg` (Wine merges a key that appears twice; the file is backed up once as `user.reg.frosty-backup`). If that prefix doesn't exist yet, Frosty asks the player to start the game once from Steam.
+- `LaunchGame` starts `<profile key>.exe -dataPath "<ModData\pack>"` plus the game's command line arguments. Steam copies of DAI and MEA (a `steam_appid.txt` in the game folder, DatapathFix off) and the 'Launch Game Using Steam Protocol' option go through `steam://run/<app id>//<args>/` instead. Under Proton, so do Steam copies of any game (an `appmanifest` in a Linux Steam library, DatapathFix and Launch Platform off): Proton's steam.exe passes the link to Linux Steam, which starts the game in its own prefix with its own saves.
 
 ## Logs
 
