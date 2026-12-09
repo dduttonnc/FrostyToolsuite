@@ -698,7 +698,7 @@
                     <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0">
                         <Grid Background="{DynamicResource ListBackground}">
                             <Grid.RowDefinitions>
-                                <RowDefinition Height="32"/>
+                                <RowDefinition x:Name="filterRow" Height="32"/>
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition x:Name="propertiesRow"/>
                                 <RowDefinition x:Name="classViewRow" Height="80"/>

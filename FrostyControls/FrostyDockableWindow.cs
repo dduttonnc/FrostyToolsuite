@@ -22,5 +22,7 @@ namespace Frosty.Controls
         public FrostyDockableWindow()
         {
         }
+
+        protected override double CaptionAreaHeight => 22;
     }
 }
