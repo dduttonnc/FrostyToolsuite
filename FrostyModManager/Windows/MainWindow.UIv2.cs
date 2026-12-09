@@ -1,4 +1,4 @@
-using Frosty.Controls;
+﻿using Frosty.Controls;
 using Frosty.Core;
 using Frosty.Core.Mod;
 using Frosty.Core.Windows;
@@ -114,7 +114,9 @@ namespace FrostyModManager
             MoveTo(availableModsFilterTextBox, v2SearchHost, 0);
             SetV2(availableModsFilterTextBox, HeightProperty, 28.0);
             SetV2(availableModsFilterTextBox, PaddingProperty, new Thickness(4, 0, 26, 0));
-            SetV2(availableModsFilterTextBox, FrostyWatermarkTextBox.WatermarkTextProperty, "Search mods, then press Enter");
+            SetV2(availableModsFilterTextBox, FrostyWatermarkTextBox.WatermarkTextProperty, FilterAsYouType ? "Search mods" : "Search mods, then press Enter");
+            MoveTo(clearNewButton, v2FilterHost);
+            SetV2(clearNewButton, MarginProperty, new Thickness(0, 0, 8, 0));
             MoveTo(availableExpandAllButton, v2FilterHost);
             MoveTo(availableCollapseAllButton, v2FilterHost);
             SetV2(availableExpandAllButton, MarginProperty, new Thickness(0, 0, 4, 0));
@@ -124,6 +126,8 @@ namespace FrostyModManager
             MoveTo(appliedModsFilterButton, v2FilterHost);
             MoveTo(notAppliedModsFilterButton, v2FilterHost);
             SetV2(notAppliedModsFilterButton, MarginProperty, new Thickness(4, 0, 0, 0));
+            MoveTo(rootDescriptionFilterButton, v2FilterHost);
+            SetV2(rootDescriptionFilterButton, MarginProperty, new Thickness(4, 0, 0, 0));
             MoveTo(availableModsList, v2LibraryListHost);
             MoveTo(notInstalledDrawer, v2DrawerHost);
             SetV2(availableModsList, ListView.ViewProperty, null);
@@ -502,14 +506,55 @@ namespace FrostyModManager
         private void v2ThemeButton_Click(object sender, RoutedEventArgs e)
         {
             ContextMenu menu = new ContextMenu { PlacementTarget = (UIElement)sender, Placement = PlacementMode.Bottom };
+            FillThemeMenu(menu.Items);
+            menu.IsOpen = true;
+        }
+
+        // [DAI fix] the UIv1 Themes menu shows the same list as the UIv2 Theme drop-down
+        private void themesMenuItem_SubmenuOpened(object sender, RoutedEventArgs e)
+        {
+            if (e.OriginalSource == themesMenuItem)
+                FillThemeMenu(themesMenuItem.Items);
+        }
+
+        private void FillThemeMenu(ItemCollection items)
+        {
+            items.Clear();
             for (int i = 0; i < FrostyThemeManager.ThemeNames.Length; i++)
             {
                 string name = FrostyThemeManager.ThemeNames[i];
                 MenuItem item = new MenuItem { Header = FrostyThemeManager.ThemeDisplayNames[i], IsChecked = name == FrostyThemeManager.CurrentTheme };
                 item.Click += (s, a) => PickTheme(name);
-                menu.Items.Add(item);
+                items.Add(item);
             }
-            menu.IsOpen = true;
+
+            items.Add(new Separator());
+            items.Add(new MenuItem { Header = "UI Layout", IsEnabled = false, FontWeight = FontWeights.SemiBold });
+            string current = IsUIv2Wanted ? "UIv2" : "UIv1";
+            string[] layouts = { "UIv1", "UIv2" };
+            string[] headers = { "UI Version 1", "UI Version 2 (experimental)" };
+            for (int i = 0; i < layouts.Length; i++)
+            {
+                string layout = layouts[i];
+                MenuItem item = new MenuItem { Header = headers[i], IsChecked = layout == current };
+                item.Click += (s, a) => PickLayout(layout);
+                items.Add(item);
+            }
+        }
+
+        // the same switch as Options > Theme > Layout; waits for the menu to close, since the switch moves the controls
+        private void PickLayout(string layout)
+        {
+            if ((layout == "UIv2") == IsUIv2Wanted)
+                return;
+            Config.Add(LayoutKey, layout);
+            Config.Save();
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                ApplyLayoutAndPanes();
+                UpdateFilterWatermark();
+                GroupAvailableMods();
+            }), DispatcherPriority.Background);
         }
 
         // during Dragon Age Day the event theme would win, so a pick here also sets the event's theme
@@ -535,6 +580,19 @@ namespace FrostyModManager
             availableCollapseAllButton.Visibility = availableExpandAllButton.Visibility;
             if (!v2CategoryListOn)
                 v2Category = null;
+            if (v2)
+                ShowV2Columns(!v2CategoryListOn);
+        }
+
+        // [DAI fix] with Categories off, the Mod Collection uses the UIv1 columns, so they can sort the list
+        private void ShowV2Columns(bool columns)
+        {
+            availableModsList.View = columns ? availableGridView : null;
+            availableModsList.ItemTemplate = columns ? null : (DataTemplate)FindResource("V2LibraryRowTemplate");
+            availableModsList.ItemContainerStyle = (Style)FindResource(columns ? "ModTooltipListViewItemStyle" : "V2LibraryItemStyle");
+            ScrollViewer.SetHorizontalScrollBarVisibility(availableModsList, columns ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled);
+            resetColumnsMenuItem.Visibility = columns ? Visibility.Visible : Visibility.Collapsed;
+            BuildOnlyVisibleRows();
         }
 
         private void v2FoldersToggle_Click(object sender, RoutedEventArgs e)
@@ -559,6 +617,9 @@ namespace FrostyModManager
             if (!v2)
                 return;
 
+            // a column sort would hide the change
+            columnSort.Column = null;
+            Config.Add(ColumnSortKey, "");
             Config.Add(SortKey, v2Sort.Mode);
             if (availableModsList.ItemsSource != null)
                 GroupAvailableMods();
@@ -958,9 +1019,7 @@ namespace FrostyModManager
 
             if (Grouping is ModCategoryGrouping groups)
             {
-                string first = groups.CategoryOf(a);
-                string second = groups.CategoryOf(b);
-                int category = ModCategoryGrouping.Nested ? ModCategoryGrouping.ComparePaths(first, second) : string.Compare(first, second, StringComparison.CurrentCultureIgnoreCase);
+                int category = groups.CompareCategories(a, b);
                 if (category != 0)
                     return category;
             }

@@ -8,6 +8,36 @@ Tested games: DAI, DAV, MEA, Dead Space (2023), Star Wars Battlefront (2015), SW
 
 Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
+## Not released yet
+
+Small update: Frosty has a new name and icon, and the mod list is easier to search and sort. Nothing to delete or rebuild.
+
+### New
+- Supported Games button in the Load Profile window
+
+### UI
+- New name and icon: Universal Frosty Mod Manager and Universal Frosty Editor
+- UI Version 2: with Categories off, the mod list has sortable columns
+- The top left logo is the new moon, in your theme's colors
+- UI Version 1: new Themes menu to pick a theme or switch UI version
+- UI Version 2: the Theme drop-down can switch UI version too
+- Options: smaller groups inside Main Window and Mods & ModData, and every group starts folded once except Launch
+
+### QoL
+- Click a column title in Available Mods to sort by it
+- The Filter box filters as you type, and Esc clears it
+- Applying a mod keeps your Filter text
+- Clear New button clears every New mark at once
+- Applying a mod clears its New mark
+- Applied Mods right-click: Unapply, the same as the X button
+
+### Performance
+- Sorting and filtering stay quick with hundreds of mods
+
+### DAV
+- Filter button to show only mods that change the root description file
+- Mods that change the root description file get their own group at the top of Available Mods (Options > Main Window to turn it off)
+
 ## 1.7.9-A3
 
 Alpha build: some features and UI changes are untested or unfinished. Linux support is experimental, only for players who want to help test it. DAI: ModData is rebuilt once on the next launch, nothing to delete.

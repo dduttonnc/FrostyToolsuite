@@ -91,7 +91,7 @@
             </StackPanel>
 
             <TextBlock x:Name="failMessage" Text="" Foreground="{DynamicResource ErrorBrush}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0 0 0 40"/>
-            <TextBlock x:Name="successMessage" Text="SDK was successfully created. Click finish to restart the Frosty Editor" Foreground="{DynamicResource SuccessBrush}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0 0 0 40" Visibility="Collapsed"/>
+            <TextBlock x:Name="successMessage" Text="SDK was successfully created. Click finish to restart the Universal Frosty Editor" Foreground="{DynamicResource SuccessBrush}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0 0 0 40" Visibility="Collapsed"/>
             
             <Border Grid.Row="1" Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0">
                 <Grid Margin="4,3,4,4">

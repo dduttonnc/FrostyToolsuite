@@ -8,7 +8,7 @@
         xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
         xmlns:conv="clr-namespace:Frosty.Core.Converters;assembly=FrostyCore"
         mc:Ignorable="d"
-        Title="Frosty Mod Manager" Height="750" Width="1000"
+        Title="Universal Frosty Mod Manager" Height="750" Width="1000"
         Icon="/FrostyModManager;component/AppIcon.ico"
         FrostyLoaded="FrostyWindow_FrostyLoaded" Closing="FrostyWindow_Closing" AllowDrop="True" DragOver="FrostyWindow_DragOver" Drop="FrostyWindow_Drop">
 
@@ -405,6 +405,28 @@
                 </DataTrigger>
             </Style.Triggers>
         </Style>
+        <Style x:Key="FilterIconStyle" TargetType="{x:Type Rectangle}">
+            <Setter Property="Fill" Value="{DynamicResource IconBrush}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType={x:Type ToggleButton}}}" Value="True">
+                    <Setter Property="Fill" Value="{DynamicResource AccentBrush}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- [DAI fix] arrow on the Available Mods column that sorts the list -->
+        <DataTemplate x:Key="SortedUpHeaderTemplate">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{Binding}"/>
+                <Path Data="M0,4 L4,0 L8,4" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.5" Width="8" Height="5" Margin="5,0,0,0" VerticalAlignment="Center"/>
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="SortedDownHeaderTemplate">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{Binding}"/>
+                <Path Data="M0,0 L4,4 L8,0" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.5" Width="8" Height="5" Margin="5,0,0,0" VerticalAlignment="Center"/>
+            </StackPanel>
+        </DataTemplate>
 
     </ctrl:FrostyWindow.Resources>
 
@@ -477,8 +499,12 @@
                     <!-- [DAI fix] the Available Mods columns go back to their default widths -->
                     <MenuItem x:Name="resetColumnsMenuItem" Header="Reset Column Widths" Click="resetColumnsMenuItem_Click"/>
                 </MenuItem>
+                <!-- [DAI fix] themes and UI layout, filled when it opens -->
+                <MenuItem x:Name="themesMenuItem" Header="Themes" Height="26" SubmenuOpened="themesMenuItem_SubmenuOpened">
+                    <MenuItem Header="Theme"/>
+                </MenuItem>
                 <MenuItem x:Name="helpMenuItem" Header="Help" Height="26">
-                    <MenuItem x:Name="aboutMenuItem" Header="About Frosty Mod Manager" Click="aboutMenuItem_Click"/>
+                    <MenuItem x:Name="aboutMenuItem" Header="About Universal Frosty Mod Manager" Click="aboutMenuItem_Click"/>
                 </MenuItem>
             </Menu>
 
@@ -900,20 +926,31 @@
                                             <TextBlock Text="&#xE711;"
                                                        Style="{StaticResource FilterGlyphStyle}" />
                                         </ToggleButton>
+                                        <!-- [DAI fix] shown while a mod changes the root description file (Veilguard) -->
+                                        <ToggleButton x:Name="rootDescriptionFilterButton" Width="28" Height="26" Margin="0,0,6,0" Visibility="Collapsed" Click="rootDescriptionFilterButton_Click"
+                                                      ToolTip="Show only mods that change the root description file.&#x0a;Mods that change it may not work together.">
+                                            <Rectangle Width="14" Height="14" Style="{StaticResource FilterIconStyle}">
+                                                <Rectangle.OpacityMask>
+                                                    <ImageBrush ImageSource="{DynamicResource BlankFileTypeIcon}" Stretch="Uniform"/>
+                                                </Rectangle.OpacityMask>
+                                            </Rectangle>
+                                        </ToggleButton>
                                         <!-- [DAI fix] Expand All and Collapse All for the categories -->
                                         <Button x:Name="availableCollapseAllButton" Width="28" Height="26" Margin="4,0,0,0" DockPanel.Dock="Right" Click="availableCollapseAll_Click" ToolTip="Collapse all categories"><Path Data="M1,5 L5,1 L9,5 M1,10 L5,6 L9,10" Stroke="{DynamicResource IconBrush}" StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="11" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"/></Button>
                                         <Button x:Name="availableExpandAllButton" Width="28" Height="26" Margin="6,0,0,0" DockPanel.Dock="Right" Click="availableExpandAll_Click" ToolTip="Expand all categories"><Path Data="M1,1 L5,5 L9,1 M1,6 L5,10 L9,6" Stroke="{DynamicResource IconBrush}" StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="11" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"/></Button>
+                                        <!-- [DAI fix] Highlight New Mods: clears every New mark at once -->
+                                        <Button x:Name="clearNewButton" Height="26" Padding="10,0" Margin="6,0,0,0" DockPanel.Dock="Right" Visibility="Collapsed" Click="clearNewButton_Click" Content="Clear New" ToolTip="Clear every New mark: the New badges, the bold categories and the * after their counts."/>
                                         <ctrl:FrostyWatermarkTextBox x:Name="availableModsFilterTextBox"
                                                                      WatermarkText="Filter"
                                                                      BorderThickness="1"
                                                                      Height="26"
                                                                      Margin="0"
                                                                      VerticalContentAlignment="Center"
-                                                                     KeyUp="availableModsFilter_KeyUp"
-                                                                     LostFocus="availableModsFilter_LostFocus"/>
+                                                                     TextChanged="availableModsFilter_TextChanged"
+                                                                     KeyUp="availableModsFilter_KeyUp"/>
                                     </DockPanel>
 
-                                    <ListView x:Name="availableModsList" Grid.Row="2" Grid.Column="1" ItemContainerStyle="{StaticResource ModTooltipListViewItemStyle}" MouseDoubleClick="availableModsList_MouseDoubleClick" PreviewMouseLeftButtonDown="availableModsList_PreviewMouseLeftButtonDown" SelectionChanged="availableModsList_SelectionChanged" ContextMenuOpening="availableModsList_ContextMenuOpening" FocusManager.IsFocusScope="True" dd:DragDrop.UseDefaultDragAdorner="True" dd:DragDrop.DragHandler="{StaticResource ModListDragHandler}" dd:DragDrop.DropHandler="{StaticResource AvailableModsDropHandler}">
+                                    <ListView x:Name="availableModsList" Grid.Row="2" Grid.Column="1" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.VirtualizationMode="Standard" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.CanContentScroll="True" ItemContainerStyle="{StaticResource ModTooltipListViewItemStyle}" MouseDoubleClick="availableModsList_MouseDoubleClick" PreviewMouseLeftButtonDown="availableModsList_PreviewMouseLeftButtonDown" SelectionChanged="availableModsList_SelectionChanged" ContextMenuOpening="availableModsList_ContextMenuOpening" FocusManager.IsFocusScope="True" dd:DragDrop.UseDefaultDragAdorner="True" dd:DragDrop.DragHandler="{StaticResource ModListDragHandler}" dd:DragDrop.DropHandler="{StaticResource AvailableModsDropHandler}">
                                         <!-- [DAI fix] Reconfigure... -->
                                         <ListView.ContextMenu>
                                             <ContextMenu>
@@ -1491,6 +1528,10 @@
                                         <!-- [DAI fix] Reconfigure... -->
                                         <ListBox.ContextMenu>
                                             <ContextMenu>
+                                                <MenuItem x:Name="appliedModsUnapplyMenuItem" Header="Unapply"
+                                                          ToolTip="Take it out of the Applied Mods list, like the X button. The mod stays installed."
+                                                          Click="removeButton_Click" />
+                                                <Separator x:Name="appliedModsUnapplySeparator"/>
                                                 <MenuItem x:Name="appliedModsShowInFolderMenuItem" Header="Show in Folder"
                                                           ToolTip="Open the mods folder with this mod's file selected"
                                                           Click="appliedModsShowInFolderMenuItem_Click" />

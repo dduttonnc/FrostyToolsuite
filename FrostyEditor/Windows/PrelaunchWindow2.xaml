@@ -4,7 +4,7 @@
                            xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
                            xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
                            xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
-                           Icon="/FrostyCore;component/AppIcon.ico"
+                           Icon="/FrostyCore;component/AppIcon.ico" ShowAppLogo="True"
                            mc:Ignorable="d"
                            Title="Load Profile" Height="250" Width="400" Loaded="Window_Loaded"
                            ResizeMode="NoResize" WindowStartupLocation="CenterScreen" SnapsToDevicePixels="True">

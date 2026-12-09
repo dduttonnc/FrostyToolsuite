@@ -14,6 +14,36 @@ Frosty Editor changes have their own notes: [EDITOR_PATCH_NOTES.md](https://gith
 
 One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilguard (DAV) and Mass Effect: Andromeda (MEA), also tested with Dead Space (2023), Star Wars Battlefront (2015), Star Wars Battlefront II (SWBF2), Mirror's Edge Catalyst and Need for Speed Unbound (NFS Unbound). https://github.com/dduttonnc/FrostyToolsuite
 
+Not released yet
+--------
+Small update: Frosty has a new name and icon, and the mod list is easier to search and sort. Nothing to delete or rebuild.
+
+New:
+- Load Profile window: new Supported Games button (in every layout) lists which games are tested, untested or not supported in this version
+
+UI:
+- Frosty Mod Manager is now Universal Frosty Mod Manager and the Frosty Editor is now Universal Frosty Editor, with a new winter moon icon on the program, title bars and taskbar. The program files keep their names, so shortcuts still work
+- UI Version 2: with Categories turned off, the Mod Collection has the same columns as UI Version 1, and they sort the same way
+- The logo in the top left of the main window and the Load Profile window is the new moon too, drawn in your theme's colors
+- UI Version 1: new Themes menu between Tools and Help. Pick a theme there, or switch between UI Version 1 and 2
+- UI Version 2: the Theme drop-down can also switch between UI Version 1 and 2
+- Options: Main Window and Mods & ModData have smaller groups inside them (Mod Lists and Mod Folders). Every group starts folded once, except Launch, so the window is easier to read. After that your folds are remembered as before
+
+QoL:
+- Available Mods: click a column title (Title, Version, Applied, Flags or Link) to sort by it inside each category. Click again to reverse it and a third time for the normal order. It's remembered
+- The Filter box filters while you type, no Enter needed, and Esc clears it. Turn off 'Filter As You Type' (Options > Main Window) to press Enter like before
+- Applying a mod no longer clears the Filter box
+- New Clear New button next to the Filter box clears every New mark at once (badges, bold categories and the *). It shows while there are new mods
+- Applying a mod clears its New mark
+- Applied Mods right-click: new Unapply, the same as the X button. The mod stays installed
+
+Performance:
+- Available Mods only draws the rows on screen, so sorting, filtering and scrolling stay quick with hundreds of mods
+
+DAV:
+- New filter button next to the Filter box shows only mods that change the root description file (the file icon in the Flags column), to find mods that may not work together
+- Mods that change the root description file are listed together in a Root Description File group at the top of Available Mods. Turn off 'Root Description File Group' (Options > Main Window) to keep them in their categories
+
 v1.7.9-A3 - 2026.12.08.1
 --------
 Alpha build: some features and UI changes are untested or unfinished. Linux support is experimental, only for players who want to help test it. DAI: ModData is rebuilt once on the next launch, nothing to delete.

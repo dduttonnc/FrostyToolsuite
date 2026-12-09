@@ -27,7 +27,7 @@ namespace FrostyEditor.Commands
         {
             if (App.AssetManager.GetModifiedCount() == 0)
             {
-                MessageBoxResult result = FrostyMessageBox.Show("This project file has no modified assets. Do you wish to export anyway?", "Frosty Editor", MessageBoxButton.YesNo);
+                MessageBoxResult result = FrostyMessageBox.Show("This project file has no modified assets. Do you wish to export anyway?", "Universal Frosty Editor", MessageBoxButton.YesNo);
 
                 if (result == MessageBoxResult.Yes)
                 {

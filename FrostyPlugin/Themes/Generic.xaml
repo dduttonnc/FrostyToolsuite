@@ -640,7 +640,7 @@
                             <ContentControl.Padding>
                                 <MultiBinding Converter="{StaticResource FrostyArrayPaddingIncreaser}">
                                     <Binding Path="Padding" RelativeSource="{RelativeSource AncestorType={x:Type ContentControl}}"/>
-                                    <Binding Path="IsCategory"/>
+                                    <Binding Path="KeepsChildPadding"/>
                                 </MultiBinding>
                             </ContentControl.Padding>
                             <ItemsPresenter x:Name="ItemsHost" UseLayoutRounding="True" Visibility="Collapsed" KeyboardNavigation.IsTabStop="False"/>
@@ -661,6 +661,9 @@
                             <Setter TargetName="g1" Property="Visibility" Value="Collapsed"/>
                             <Setter TargetName="PART_Value" Property="Visibility" Value="Collapsed"/>
                             <Setter TargetName="g2" Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Path=IsSubCategory}" Value="True">
+                            <Setter TargetName="g2" Property="Margin" Value="14,0,0,0"/>
                         </DataTrigger>
                         <MultiDataTrigger>
                             <MultiDataTrigger.Conditions>

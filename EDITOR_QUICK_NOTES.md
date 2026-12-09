@@ -6,6 +6,15 @@ DAI = Dragon Age: Inquisition, DAV = Dragon Age: The Veilguard, MEA = Mass Effec
 
 Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
+## Not released yet
+
+The Editor was not released in this version. These changes will be in the first Editor release.
+
+### UI
+- New name and icon: Universal Frosty Editor
+- The top left logo is the new moon, in your theme's colors
+- Options: every group starts folded once except Launch
+
 ## 1.7.9-A3
 
 The Editor was not released in this version. These changes will be in the first Editor release.
