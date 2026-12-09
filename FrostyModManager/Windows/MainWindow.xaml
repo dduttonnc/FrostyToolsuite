@@ -982,7 +982,7 @@
                                                         <GridViewColumn.CellTemplate>
                                                             <DataTemplate>
                                                                 <!-- [DAI fix] a mod in a subcategory moves right with its header; the other columns stay put -->
-                                                                <Grid Margin="{Binding Converter={StaticResource ModGroupHeaderConverter}, ConverterParameter=indent}">
+                                                                <Grid Margin="{Binding DataContext.Name, RelativeSource={RelativeSource AncestorType={x:Type GroupItem}}, Converter={StaticResource ModGroupHeaderConverter}, ConverterParameter=indent, FallbackValue='0,0,16,0'}">
                                                                     <Expander x:Name="modsExpander" IsExpanded="False">
                                                                         <Border BorderThickness="1" BorderBrush="{DynamicResource DividerBrush}" Margin="16, 0, -97, 2">
                                                                             <ListView x:Name="collectionModsList" ItemsSource="{Binding Path=Mods}" ItemContainerStyle="{StaticResource ModTooltipListViewItemStyle}" MouseDoubleClick="collectionModsList_MouseDoubleClick" ScrollViewer.HorizontalScrollBarVisibility="Disabled" PreviewMouseWheel="ScrollViewer_PreviewMouseWheel" LostFocus="collectionModsList_LostFocus">
@@ -1905,6 +1905,24 @@
                                     </ListBox>
                                 </DockPanel>
                             </Border>
+                            <!-- [DAI fix] drag the categories' right edge to make the list wider -->
+                            <Thumb x:Name="v2SidebarGrip" Width="6" Margin="0,1,-3,0" HorizontalAlignment="Right" Panel.ZIndex="1" Cursor="SizeWE" ToolTip="Drag to make the categories wider or narrower" DragDelta="v2SidebarGrip_DragDelta" DragCompleted="v2SidebarGrip_DragCompleted">
+                                <Thumb.Template>
+                                    <ControlTemplate TargetType="{x:Type Thumb}">
+                                        <Border Background="Transparent">
+                                            <Rectangle x:Name="line" Width="2" HorizontalAlignment="Center" Fill="Transparent"/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="line" Property="Fill" Value="{DynamicResource AccentBrush}"/>
+                                            </Trigger>
+                                            <Trigger Property="IsDragging" Value="True">
+                                                <Setter TargetName="line" Property="Fill" Value="{DynamicResource AccentBrush}"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Thumb.Template>
+                            </Thumb>
                             <!-- [DAI fix] the Not Installed drawer opens here, between the categories and the mods -->
                             <Border x:Name="v2DrawerHost" Grid.Column="1" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0"/>
                             <Border x:Name="v2LibraryListHost" Grid.Column="2" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0"/>

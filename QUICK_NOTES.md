@@ -30,6 +30,7 @@ Frosty has a new name and icon. Linux support is experimental, only for players 
 - UI Version 2: subcategories in the category list fold, with Expand All and Collapse All buttons
 - Options: smaller groups inside Main Window and Mods & ModData, and every group starts folded once except Launch
 - UI Version 2: new Options layout with a sidebar and a search box
+- UI Version 2: drag the category list's right edge to resize it (remembered)
 
 ### QoL
 - Not Supported games always sit in their own locked category
@@ -69,7 +70,7 @@ Frosty has a new name and icon. Linux support is experimental, only for players 
 
 ### DAV
 - Filter button to show only mods that need a custom swap library (when two or more are installed)
-- Those mods get their own Needs Custom Swap Library group at the top of Available Mods (UI Version 2: in the categories pane), with a link to Naerys's swap library guide. Right-click to rename it (Options > Main Window to turn it off)
+- Those mods also show in a Needs Custom Swap Library group at the top of Available Mods, and stay in their categories (UI Version 2: in the categories pane), with a link to Naerys's swap library guide. Right-click to rename it (Options > Main Window to turn it off)
 - Warning on Launch when two or more of them are applied
 - Dex Mods tab shows even without Dex, with a link to get it and a hint when it's empty
 

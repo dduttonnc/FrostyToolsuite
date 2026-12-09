@@ -1553,7 +1553,7 @@ namespace FrostyModManager
         private void uninstallModButton_Click(object sender, RoutedEventArgs e)
         {
             // Copy the selected items into a separate list to avoid modifying the collection while iterating.
-            foreach (IFrostyMod mod in availableModsList.SelectedItems.OfType<IFrostyMod>().ToList())
+            foreach (IFrostyMod mod in availableModsList.SelectedItems.OfType<IFrostyMod>().Distinct().ToList())
             {
                 FileInfo fi = new FileInfo(mod.Path);
 
@@ -2719,7 +2719,7 @@ namespace FrostyModManager
             bool install = notInstalled.Count > 0;
             bool showFile = HasModFile(mod) || (notInstalled.Count == 1 && availableModsList.SelectedItems.Count == 1);
             bool reconfigure = mod != null && DaiCanReconfigure(mod);
-            int installed = availableModsList.SelectedItems.OfType<IFrostyMod>().Count();
+            int installed = availableModsList.SelectedItems.OfType<IFrostyMod>().Distinct().Count();
             availableModsRemoveMenuItem.Visibility = installed > 0 ? Visibility.Visible : Visibility.Collapsed;
             availableModsRemoveMenuItem.Header = installed > 1 ? $"Remove {installed} Mods" : "Remove Mod";
             availableModsInstallMenuItem.Visibility = install ? Visibility.Visible : Visibility.Collapsed;
@@ -2755,7 +2755,7 @@ namespace FrostyModManager
         // [DAI fix] the Remove Mod(s) button from the right-click menu, which asks first
         private void availableModsRemoveMenuItem_Click(object sender, RoutedEventArgs e)
         {
-            List<IFrostyMod> mods = availableModsList.SelectedItems.OfType<IFrostyMod>().ToList();
+            List<IFrostyMod> mods = availableModsList.SelectedItems.OfType<IFrostyMod>().Distinct().ToList();
             if (mods.Count == 0)
                 return;
 
@@ -3821,7 +3821,7 @@ namespace FrostyModManager
 
         private void addModButton_Click(object sender, RoutedEventArgs e)
         {
-            List<IFrostyMod> selected = availableModsList.SelectedItems.OfType<IFrostyMod>().ToList();
+            List<IFrostyMod> selected = availableModsList.SelectedItems.OfType<IFrostyMod>().Distinct().ToList();
             if (DaiRefuseOfficialPatch(selected) && selected.All(DaiOfficialPatch.Is))
                 return;
 
@@ -4153,7 +4153,8 @@ namespace FrostyModManager
             bool rootOnly = rootDescriptionFilterButton.IsChecked == true;
             availableModsList.Items.Filter = new Predicate<object>((object a) => a is NotInstalledMod notInstalled ? NotInstalledFilter(notInstalled) : appliedOrNotFilter((IFrostyMod)a) && nameFilter((IFrostyMod)a) && V2CategoryMatch((IFrostyMod)a) && (!rootOnly || HasRootDescription((IFrostyMod)a)));
             UpdateV2Counts();
-            int shownMods = availableModsList.Items.Count - availableModsList.Items.OfType<NotInstalledMod>().Count();
+            // a mod in the swap library group is listed twice
+            int shownMods = availableModsList.Items.OfType<IFrostyMod>().Distinct().Count();
 
             // J-Lyt | Changed text based on applied filter.
             if (availableModsFilterTextBox.Text != "")
