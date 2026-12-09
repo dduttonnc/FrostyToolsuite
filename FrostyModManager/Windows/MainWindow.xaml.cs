@@ -4150,6 +4150,40 @@ namespace FrostyModManager
             Dispatcher.BeginInvoke((Action)(() => tabControl.SelectedItem = conflictsTabItem));
             conflictsListView.ItemsSource = totalResourceList;
             conflictsListView.SelectedIndex = 0;
+            FitResourceColumnLater(columns[0]);
+        }
+
+        private GridViewColumn resourceColumnToFit;
+        private bool resourceColumnHooked;
+
+        // [DAI fix] GridView sizes an auto column on its first layout only, and in UIv2 that pass could miss the rows
+        private void FitResourceColumnLater(GridViewColumn column)
+        {
+            resourceColumnToFit = column;
+            if (!resourceColumnHooked)
+            {
+                resourceColumnHooked = true;
+                conflictsListView.IsVisibleChanged += (s, e) =>
+                {
+                    if (conflictsListView.IsVisible)
+                        Dispatcher.BeginInvoke((Action)FitResourceColumn, System.Windows.Threading.DispatcherPriority.ContextIdle);
+                };
+            }
+            Dispatcher.BeginInvoke((Action)FitResourceColumn, System.Windows.Threading.DispatcherPriority.ContextIdle);
+        }
+
+        private void FitResourceColumn()
+        {
+            GridViewColumn column = resourceColumnToFit;
+            if (column == null || !conflictsListView.IsVisible)
+                return;
+
+            resourceColumnToFit = null;
+            if (!(conflictsListView.View is GridView gv) || !gv.Columns.Contains(column) || !double.IsNaN(column.Width))
+                return;
+
+            column.Width = column.ActualWidth;
+            column.Width = double.NaN;
         }
 
         private void AddResourceAction(List<ModResourceInfo> totalResourceList, string modName, string modTitle, string resourceName, string resourceType, ModPrimaryActionType type)
