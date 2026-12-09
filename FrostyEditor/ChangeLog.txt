@@ -28,6 +28,8 @@ QoL:
 - The Untested and anti-cheat warnings have a 'Don't warn me again for this game' box. Turn them all back on with 'Show Turned Off Warnings Again' (Options > Mods & ModData)
 - The Filter and the Applied filters update by themselves when mods are applied or removed, and when files are added to or deleted from your Input Mod Folders (they're read again when you switch back to Frosty)
 - 'Find Applied Mods in Available Mods' (Options > Main Window) is now on by default
+- Hold Shift while the Mod Manager starts to pick another game when Remember Profile Choice is on, the same as in the Editor
+- Input Mod Folders can't be set to Frosty's own Mods folder or a folder in it, since the mods there are already installed
 
 Performance:
 - Available Mods only draws the rows on screen, so sorting, filtering and scrolling stay quick with hundreds of mods

@@ -33,6 +33,8 @@ Small update: Frosty has a new name and icon, the mod list is easier to search a
 - 'Don't warn me again for this game' on the Untested and anti-cheat warnings (Options to bring them back)
 - Filters update by themselves when mods or your Input Mod Folders change
 - 'Find Applied Mods in Available Mods' is on by default
+- Hold Shift while the Mod Manager starts to pick another game when Remember Profile is on
+- Input Mod Folders can't be set to Frosty's own Mods folder
 
 ### Performance
 - Sorting and filtering stay quick with hundreds of mods

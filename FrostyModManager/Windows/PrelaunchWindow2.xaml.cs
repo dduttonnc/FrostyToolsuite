@@ -520,7 +520,7 @@ namespace FrostyModManager.Windows
                 new DragonAgeDayWindow { Owner = this }.ShowDialog();
             }
 
-            if (Config.Get<bool>("UseDefaultProfile2", false))
+            if (Config.Get<bool>("UseDefaultProfile2", false) && !App.ShiftAtStart && !App.ShiftHeld())
             {
                 string defaultConfigurationName = Config.Get<string>("DefaultProfile2", null);
 
