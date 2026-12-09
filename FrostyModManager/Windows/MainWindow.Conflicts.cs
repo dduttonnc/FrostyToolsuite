@@ -1,5 +1,6 @@
 ﻿using Frosty.Core;
 using Frosty.Core.Mod;
+using FrostySdk;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -34,6 +35,38 @@ namespace FrostyModManager
             }, action) { Owner = this };
             win.ShowDialog();
             return action == null || win.Continue;
+        }
+
+        // [DAV fix] one mod that changes the root description file works; two or more need a custom swap library
+        private bool CheckSwapLibrary(string action)
+        {
+            if (selectedPack == null || App.LaunchGameImmediately)
+                return true;
+
+            List<string> mods = new List<string>();
+            foreach (FrostyAppliedMod applied in selectedPack.AppliedMods.Where(applied => applied.IsFound && applied.IsEnabled && applied.Mod != null))
+            {
+                if (applied.Mod is FrostyModCollection collection)
+                    mods.AddRange(collection.Mods.Where(mod => mod.ModDetails.HasRootResource).Select(mod => mod.ModDetails.Title));
+                else if (applied.Mod.ModDetails.HasRootResource)
+                    mods.Add(applied.Mod.ModDetails.Title);
+            }
+            if (mods.Count < 2)
+                return true;
+
+            return GameWarnings.Confirm(this, GameWarnings.SwapLibrary, ProfilesLibrary.ProfileName, "Custom Swap Library Needed",
+                $"These {mods.Count} applied mods all change the root description file. One of them works on its own, but together they can make bodies invisible in game unless you make a custom swap library for them.\r\n\r\nTo use only one of them, turn the others off in Applied Mods.",
+                mods, action, "Cancel", SwapLibraryTutorial != null ? "How to make a custom swap library" : null, OpenSwapLibraryTutorial);
+        }
+
+        // [DAI fix] Frosty never gets around anti-cheat; the player is told before mods are applied
+        private bool CheckAntiCheat(string action)
+        {
+            string profile = ProfilesLibrary.ProfileName;
+            if (App.LaunchGameImmediately || !Windows.PrelaunchWindow2.HasAntiCheat(profile))
+                return true;
+
+            return GameWarnings.Confirm(this, GameWarnings.AntiCheat, profile, "Anti-cheat", Windows.PrelaunchWindow2.AntiCheatWarning(ProfilesLibrary.DisplayName), null, action);
         }
     }
 }

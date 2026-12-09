@@ -184,6 +184,7 @@
     <Compile Include="DEXManifest.cs" />
     <Compile Include="FrostyAppliedMod.cs" />
     <Compile Include="ModConflicts.cs" />
+    <Compile Include="GameWarnings.cs" />
     <Compile Include="BackupTools.cs" />
     <Compile Include="DaiOfficialPatch.cs" />
     <Compile Include="GameNames.cs" />
@@ -201,6 +202,9 @@
     </Compile>
     <Compile Include="Windows\SeparatorWindow.xaml.cs">
       <DependentUpon>SeparatorWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Windows\GameWarningWindow.xaml.cs">
+      <DependentUpon>GameWarningWindow.xaml</DependentUpon>
     </Compile>
     <Compile Include="Windows\SupportedGamesWindow.xaml.cs">
       <DependentUpon>SupportedGamesWindow.xaml</DependentUpon>
@@ -229,6 +233,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Windows\SeparatorWindow.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Windows\GameWarningWindow.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>

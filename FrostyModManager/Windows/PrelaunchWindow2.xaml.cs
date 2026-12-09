@@ -181,7 +181,7 @@ namespace FrostyModManager.Windows
 
         private void LaunchGameButton_OnClick(object sender, RoutedEventArgs e)
         {
-            if (ConfigurationListView.SelectedItem is FrostyConfiguration configuration && !BlockNotSupported(configuration) && ConfirmUntested(configuration))
+            if (ConfigurationListView.SelectedItem is FrostyConfiguration configuration && !BlockNotSupported(configuration) && ConfirmUntested(configuration) && ConfirmAntiCheat(configuration))
                 LaunchGame(configuration.ProfileName);
         }
 
@@ -628,7 +628,7 @@ namespace FrostyModManager.Windows
 
             // create
             Config.AddGame(fi.Name.Remove(fi.Name.Length - 4), fi.DirectoryName);
-            configurations.Add(new FrostyConfiguration(fi.Name.Remove(fi.Name.Length - 4)) { NotSupported = IsNotSupported(fi.Name.Remove(fi.Name.Length - 4)) });
+            configurations.Add(new FrostyConfiguration(fi.Name.Remove(fi.Name.Length - 4)) { NotSupported = IsNotSupported(fi.Name.Remove(fi.Name.Length - 4)), AntiCheat = HasAntiCheat(fi.Name.Remove(fi.Name.Length - 4)) });
             Config.Save();
 
             ConfigurationListView.Items.Refresh();
@@ -697,7 +697,7 @@ namespace FrostyModManager.Windows
                             return false;
 
                         Config.AddGame(profileName, fi.DirectoryName);
-                        configurations.Add(new FrostyConfiguration(profileName) { NotSupported = IsNotSupported(profileName) });
+                        configurations.Add(new FrostyConfiguration(profileName) { NotSupported = IsNotSupported(profileName), AntiCheat = HasAntiCheat(profileName) });
                         return true;
                     });
                     if (added)
@@ -838,7 +838,7 @@ namespace FrostyModManager.Windows
                 {
                     try
                     {
-                        configurations.Add(new FrostyConfiguration(profile) { NotSupported = IsNotSupported(profile) });
+                        configurations.Add(new FrostyConfiguration(profile) { NotSupported = IsNotSupported(profile), AntiCheat = HasAntiCheat(profile) });
                     }
                     catch (FileNotFoundException)
                     {
@@ -903,18 +903,30 @@ namespace FrostyModManager.Windows
         }
 
         // [DAI fix] online-only games that will never get mod support: Garden Warfare, Anthem, NFS Edge, Battlefield 2042
-        private static readonly string[] notSupportedProfiles = { "PVZ.Main_Win64_Retail", "Anthem", "NFSOL", "BF2042", "GW2.Main_Win64_Retail" };
+        private static readonly string[] notSupportedProfiles = { "PVZ.Main_Win64_Retail", "Anthem", "NFSOL", "BF2042" };
 
-        // [GW2 fix] GW2's EA AntiCheat refuses Frosty's mod loader
+        // [GW2 fix] games with single player that use EA's anti-cheat: they load, with a warning. Frosty never gets around anti-cheat
         private static readonly string[] antiCheatProfiles = { "GW2.Main_Win64_Retail" };
 
         public static bool IsNotSupported(string profile) => profile != null && notSupportedProfiles.Contains(profile, StringComparer.OrdinalIgnoreCase);
 
-        public static string NotSupportedReason(string profile) => profile != null && antiCheatProfiles.Contains(profile, StringComparer.OrdinalIgnoreCase)
-            ? "Its anti-cheat blocks Frosty's mod loader, so Frosty can't load mods for it."
-            : "It's an online-only game, so Frosty won't load mods for it.";
+        public static string NotSupportedReason(string profile) => "It's an online-only game, so Frosty won't load mods for it.";
 
-        internal static string NotSupportedShort(string profile) => profile != null && antiCheatProfiles.Contains(profile, StringComparer.OrdinalIgnoreCase) ? "anti-cheat" : "online only";
+        internal static string NotSupportedShort(string profile) => "online only";
+
+        public static bool HasAntiCheat(string profile) => profile != null && antiCheatProfiles.Contains(profile, StringComparer.OrdinalIgnoreCase);
+
+        public static string AntiCheatWarning(string gameName)
+        {
+            return $"{gameName} uses EA's anti-cheat (Javelin). Mods may not load, and running modified files could put your EA account at risk. Frosty does not bypass or disable anti-cheat.\r\n\r\nContinue at your own risk?";
+        }
+
+        private bool ConfirmAntiCheat(FrostyConfiguration configuration)
+        {
+            if (!HasAntiCheat(configuration.ProfileName))
+                return true;
+            return GameWarnings.Confirm(this, GameWarnings.AntiCheat, configuration.ProfileName, "Anti-cheat", AntiCheatWarning(configuration.GameName), null, "Launch");
+        }
 
         private void SupportedGamesButton_Click(object sender, RoutedEventArgs e)
         {
@@ -935,12 +947,13 @@ namespace FrostyModManager.Windows
 
         internal static bool IsTested(string profile) => profile != null && testedProfiles.Contains(profile, StringComparer.OrdinalIgnoreCase);
 
-        private static bool ConfirmUntested(FrostyConfiguration configuration)
+        // [DAI fix] "Don't warn me again for this game" turns it off for that game
+        private bool ConfirmUntested(FrostyConfiguration configuration)
         {
             if (IsTested(configuration.ProfileName))
                 return true;
 
-            return FrostyMessageBox.Show($"{configuration.GameName} hasn't been tested with this version of Frosty.\n\nTested games: Dragon Age\u2122: Inquisition, Dragon Age\u2122: The Veilguard, Mass Effect\u2122: Andromeda, Dead Space\u2122, STAR WARS\u2122 Battlefront\u2122 (2015), STAR WARS\u2122 Battlefront\u2122 II, Mirror's Edge\u2122 Catalyst and Need for Speed\u2122 Unbound\n\nDo you wish to continue anyway?", "Untested Profile", MessageBoxButton.YesNo) == MessageBoxResult.Yes;
+            return GameWarnings.Confirm(this, GameWarnings.Untested, configuration.ProfileName, "Untested Profile", $"{configuration.GameName} hasn't been tested with this version of Frosty.\n\nTested games: Dragon Age\u2122: Inquisition, Dragon Age\u2122: The Veilguard, Mass Effect\u2122: Andromeda, Dead Space\u2122, STAR WARS\u2122 Battlefront\u2122 (2015), STAR WARS\u2122 Battlefront\u2122 II, Mirror's Edge\u2122 Catalyst and Need for Speed\u2122 Unbound\n\nDo you wish to continue anyway?", null, "Yes", "No");
         }
 
         private async Task ScanGames()

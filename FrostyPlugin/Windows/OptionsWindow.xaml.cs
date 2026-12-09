@@ -699,7 +699,7 @@ namespace Frosty.Core.Windows
         private static readonly string[][] categoryLayout =
         {
             new[] { "Launch", nameof(UseSteamProtocol), nameof(EarlyModLoader), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(PostLaunchBehavior), nameof(CommandLineArgs) },
-            new[] { "Mods & ModData", nameof(ConfirmStopApply), nameof(WarnModConflicts), nameof(MaxCasFileSize), nameof(UseAltSymLink) },
+            new[] { "Mods & ModData", nameof(ConfirmStopApply), nameof(WarnModConflicts), nameof(ShowWarningsAgain), nameof(MaxCasFileSize), nameof(UseAltSymLink) },
             new[] { "Mods & ModData/Mod Folders", nameof(UseCustomModsDirectory), nameof(CustomModsDirectory), nameof(InputModFolders), nameof(KeepDrawerOpen) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
             new[] { "Theme", nameof(Layout), nameof(Theme), nameof(IconSet), nameof(FontSize), nameof(ColumnDividers), nameof(CenterPaneArt) },
@@ -732,6 +732,16 @@ namespace Frosty.Core.Windows
         [Description("Shows a box when you launch, build ModData or apply a mod and two applied mods change the same meshes or textures, with the winner replacing only part of the other. Turn mods off or ignore the conflict there. Conflicts are always written to the log.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool WarnModConflicts { get; set; } = true;
+
+        // [DAI fix] the way back for "Don't warn me again for this game"
+        [Category("Mods & ModData")]
+        [DisplayName("Show Turned Off Warnings Again")]
+        [Description("Tick and save to bring back every warning you turned off with \"Don't warn me again for this game\": the Untested game, anti-cheat and custom swap library warnings, for every game.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool ShowWarningsAgain { get; set; } = false;
+
+        // keys the Mod Manager keeps the turned off warnings in, one list of profiles each
+        public static readonly string[] TurnedOffWarningKeys = { "NoWarnUntested", "NoWarnAntiCheat", "NoWarnSwapLibrary" };
 
         // [DAI fix] off gives the old behaviour: any number of Mod Managers can run
         [Category("Interface")]
@@ -822,9 +832,9 @@ namespace Frosty.Core.Windows
         // [DAI fix] read by the Mod Manager when the Applied Mods selection changes
         [Category("Interface")]
         [DisplayName("Find Applied Mods in Available Mods")]
-        [Description("Clicking a mod in Applied Mods also selects it in Available Mods, opening its category and scrolling to it. Mods hidden by the Filter box are skipped. Off by default.")]
+        [Description("Clicking a mod in Applied Mods also selects it in Available Mods, opening its category and scrolling to it. Mods hidden by the Filter box are skipped. On by default.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
-        public bool FollowSelection { get; set; } = false;
+        public bool FollowSelection { get; set; } = true;
 
         // [DAI fix] read by the Mod Manager's category headers
         [Category("Interface")]
@@ -840,10 +850,10 @@ namespace Frosty.Core.Windows
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool FilterAsYouType { get; set; } = true;
 
-        // [DAI fix] read by the Mod Manager's Available Mods grouping
+        // [DAV fix] read by the Mod Manager's Available Mods grouping
         [Category("Interface")]
-        [DisplayName("Root Description File Group")]
-        [Description("Mods that change the root description file (the Has Root Description File flag, seen on Veilguard mods) are listed together in their own group at the top of Available Mods, instead of in their categories. The group only shows when a mod has the flag. Turn off to keep them in their categories. On by default.")]
+        [DisplayName("Needs Custom Swap Library Group")]
+        [Description("Veilguard mods that change the root description file are listed together in their own group at the top of Available Mods, instead of in their categories. One of them works on its own; two or more together need a custom swap library, or bodies can turn invisible in game. The group only shows when a mod like this is installed. Right-click it to rename it. Turn off to keep these mods in their categories. On by default.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool RootDescriptionGroup { get; set; } = true;
 
@@ -997,7 +1007,7 @@ namespace Frosty.Core.Windows
             KeepDrawerOpen = Config.Get<bool>("NotInstalledDrawerKeepOpen", false);
             ModTooltips = Config.Get<bool>("ModTooltips", true);
             ManualCategories = Config.Get<bool>("ManualModCategories", false);
-            FollowSelection = Config.Get<bool>("AppliedSelectsAvailable", false);
+            FollowSelection = Config.Get<bool>("AppliedSelectsAvailable", true);
             HighlightNewMods = Config.Get<bool>("HighlightNewMods", true);
             FilterAsYouType = Config.Get<bool>("FilterAsYouType", true);
             RootDescriptionGroup = Config.Get<bool>("RootDescriptionGroup", true);
@@ -1055,6 +1065,12 @@ namespace Frosty.Core.Windows
             Config.Add("SingleInstance", SingleInstance);
             Config.Add("ConfirmStopApply", ConfirmStopApply);
             Config.Add("WarnModConflicts", WarnModConflicts);
+            if (ShowWarningsAgain)
+            {
+                foreach (string key in TurnedOffWarningKeys)
+                    Config.Add(key, "");
+                ShowWarningsAgain = false;
+            }
             Config.Add("DragonAgeDaySplash", DragonAgeDaySplash);
             Config.Add("LogWrap", LogWrap);
             Config.Add("FloatingPanes", FloatingPanes);

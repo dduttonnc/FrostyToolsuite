@@ -57,7 +57,7 @@ namespace FrostyModManager
         // only for the player's own clicks and arrow keys, not selections made in code
         private void FollowAppliedSelection()
         {
-            if (!appliedModsList.IsKeyboardFocusWithin || appliedModsList.SelectedItems.Count != 1 || !Config.Get<bool>(FollowSelectionKey, false))
+            if (!appliedModsList.IsKeyboardFocusWithin || appliedModsList.SelectedItems.Count != 1 || !Config.Get<bool>(FollowSelectionKey, true))
                 return;
 
             IFrostyMod mod = (appliedModsList.SelectedItem as FrostyAppliedMod)?.Mod;

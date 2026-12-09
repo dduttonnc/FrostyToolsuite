@@ -5,7 +5,7 @@ One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilgu
 
 Not released yet
 --------
-Small update: Frosty has a new name and icon, and the mod list is easier to search and sort. Nothing to delete or rebuild.
+Small update: Frosty has a new name and icon, the mod list is easier to search and sort, and Garden Warfare 2 can be loaded again with an anti-cheat warning. Nothing to delete or rebuild.
 
 New:
 - Load Profile window: new Supported Games button (in every layout) lists which games are tested, untested or not supported in this version
@@ -25,13 +25,20 @@ QoL:
 - New Clear New button next to the Filter box clears every New mark at once (badges, bold categories and the *). It shows while there are new mods
 - Applying a mod clears its New mark
 - Applied Mods right-click: new Unapply, the same as the X button. The mod stays installed
+- The Untested and anti-cheat warnings have a 'Don't warn me again for this game' box. Turn them all back on with 'Show Turned Off Warnings Again' (Options > Mods & ModData)
+- The Filter and the Applied filters update by themselves when mods are applied or removed, and when files are added to or deleted from your Input Mod Folders (they're read again when you switch back to Frosty)
+- 'Find Applied Mods in Available Mods' (Options > Main Window) is now on by default
 
 Performance:
 - Available Mods only draws the rows on screen, so sorting, filtering and scrolling stay quick with hundreds of mods
 
+General:
+- Games with anti-cheat that aren't 100% online, like Plants vs Zombies Garden Warfare 2, can be loaded again. They have an Anti-cheat label in the Load Profile window and a warning before mods are applied (Launch, Build ModData and desktop shortcuts). Frosty never bypasses anti-cheat, so it may still stop mods from loading. Online-only games stay Not Supported
+
 DAV:
-- New filter button next to the Filter box shows only mods that change the root description file (the file icon in the Flags column), to find mods that may not work together
-- Mods that change the root description file are listed together in a Root Description File group at the top of Available Mods. Turn off 'Root Description File Group' (Options > Main Window) to keep them in their categories
+- New filter button next to the Filter box shows only mods that need a custom swap library: mods that change the root description file (the file icon in the Flags column)
+- These mods are listed together in a Needs Custom Swap Library group at the top of Available Mods. One of them works on its own, but two or more need a custom swap library or bodies can turn invisible in game. Right-click the group to rename it. Turn off 'Needs Custom Swap Library Group' (Options > Main Window) to keep them in their categories
+- Launch and Build ModData warn when two or more applied mods change the root description file, list them and say they need a custom swap library. Tick 'Don't warn me again for this game' to turn it off
 
 v1.7.9-A3 - 2026.12.08.1
 --------

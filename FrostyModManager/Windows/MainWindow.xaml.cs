@@ -1001,7 +1001,7 @@ namespace FrostyModManager
                 return;
             }
 
-            if (!CheckModConflicts("Launch"))
+            if (!CheckAntiCheat("Launch") || !CheckModConflicts("Launch") || !CheckSwapLibrary("Launch"))
             {
                 App.Logger.Log("Launch Cancelled");
                 return;
@@ -1188,7 +1188,7 @@ namespace FrostyModManager
             if (!ConfirmIfGameStarting())
                 return;
 
-            if (!force && !CheckModConflicts("Build ModData"))
+            if (!CheckAntiCheat("Build ModData") || (!force && !CheckModConflicts("Build ModData")) || !CheckSwapLibrary("Build ModData"))
                 return;
 
             Stopwatch watch = Stopwatch.StartNew();
@@ -1709,10 +1709,11 @@ namespace FrostyModManager
 #endif
             }
 
-            // [DAI fix] legacy-format mods have no resource list
-            foreach (BaseModResource resource in mod.NewFormat ? mod.Resources : Enumerable.Empty<BaseModResource>())
+            // [DAI fix] legacy-format mods have no resource list; [DAV fix] the files come from SwapLibraryFiles
+            string[] swapLibraryFiles = SwapLibraryFilesForGame();
+            foreach (BaseModResource resource in mod.NewFormat && swapLibraryFiles.Length > 0 ? mod.Resources : Enumerable.Empty<BaseModResource>())
             {
-                if (resource.Type == ModResourceType.Ebx && resource.Name.Equals("levels/root/rootlevel/rootlevel/description"))
+                if (resource.Type == ModResourceType.Ebx && swapLibraryFiles.Contains(resource.Name))
                 {
                     mod.ModDetails.HasRootResource = true;
                     break;
@@ -3828,6 +3829,7 @@ namespace FrostyModManager
 
         private void SelectedProfile_AppliedModsUpdated(object sender, RoutedEventArgs e)
         {
+            AppliedModsChangedForFilter();
             UpdateAppliedCategories();
             UpdateV2Counts();
             if (tabControl.SelectedItem.Equals(conflictsTabItem))
@@ -4147,7 +4149,7 @@ namespace FrostyModManager
             }
             else if (rootOnly)
             {
-                availableModsStatusBar.Text = string.Format("{0} Mod(s) With the Root Description File", shownMods);
+                availableModsStatusBar.Text = string.Format("{0} Mod(s) That Need a Custom Swap Library", shownMods);
             }
             else if (appliedModsFilterButton.IsChecked.GetValueOrDefault())
             {

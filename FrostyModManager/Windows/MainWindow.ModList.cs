@@ -315,6 +315,13 @@ namespace FrostyModManager
                 menu.Items.Add(new Separator { Tag = CategoryMenuTag });
             }
 
+            // [DAV fix] the Needs Custom Swap Library group, in either category mode
+            if (IsRootDescriptionGroup(header))
+            {
+                AddRootGroupItems(menu.Items);
+                menu.Items.Add(new Separator { Tag = CategoryMenuTag });
+            }
+
             if (manual)
             {
                 if (container is ListViewItem && availableModsList.SelectedItems.OfType<IFrostyMod>().Any())
@@ -699,8 +706,9 @@ namespace FrostyModManager
             return all;
         }
 
-        // [DAI fix] mods that change the root description file get their own group at the top (Options > Main Window)
-        public const string RootDescriptionCategory = "Root Description File";
+        // [DAV fix] mods that change the root description file get their own group at the top (Options > Main Window);
+        // the player can rename it, so it's grouped under a name no category can have and shown as MainWindow.RootGroupName
+        public const string RootDescriptionCategory = "<Root Description>";
         public bool RootGroup { get; set; }
         public bool InRootGroup(IFrostyMod mod) => RootGroup && MainWindow.HasRootDescription(mod);
         public string GroupOf(IFrostyMod mod) => InRootGroup(mod) ? RootDescriptionCategory : CategoryOf(mod);
@@ -758,6 +766,12 @@ namespace FrostyModManager
             bool nested = ModCategoryGrouping.Nested && path != null;
             if (parameter as string == "margin")
                 return new Thickness(6 + (nested ? 18 * (ModCategoryGrouping.Depth(path) - 1) : 0), 5, 0, 3);
+            if (parameter as string == "tip")
+                return path == ModCategoryGrouping.RootDescriptionCategory ? MainWindow.SwapLibraryGroupTip : null;
+            if (parameter as string == "swapLink")
+                return path == ModCategoryGrouping.RootDescriptionCategory && MainWindow.SwapLibraryTutorial != null ? Visibility.Visible : Visibility.Collapsed;
+            if (path == ModCategoryGrouping.RootDescriptionCategory)
+                return MainWindow.RootGroupName;
             return nested ? ModCategoryGrouping.LastPart(path) : value;
         }
 
@@ -778,6 +792,8 @@ namespace FrostyModManager
 
             // [DAI fix] Highlight New Mods
             string star = NewModGroupConverter.HasNew(group, values.Length > 2 ? values[2] as ItemCollection : null) ? "*" : "";
+            if (path == ModCategoryGrouping.RootDescriptionCategory)
+                return $"{MainWindow.RootGroupName} ({group.ItemCount}{star})";
             if (!ModCategoryGrouping.Nested || path == null)
                 return $"{group.Name} ({group.ItemCount}{star})";
 

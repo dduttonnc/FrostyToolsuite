@@ -10,7 +10,7 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 ## Not released yet
 
-Small update: Frosty has a new name and icon, and the mod list is easier to search and sort. Nothing to delete or rebuild.
+Small update: Frosty has a new name and icon, the mod list is easier to search and sort, and Garden Warfare 2 can be loaded again with an anti-cheat warning. Nothing to delete or rebuild.
 
 ### New
 - Supported Games button in the Load Profile window
@@ -30,13 +30,20 @@ Small update: Frosty has a new name and icon, and the mod list is easier to sear
 - Clear New button clears every New mark at once
 - Applying a mod clears its New mark
 - Applied Mods right-click: Unapply, the same as the X button
+- 'Don't warn me again for this game' on the Untested and anti-cheat warnings (Options to bring them back)
+- Filters update by themselves when mods or your Input Mod Folders change
+- 'Find Applied Mods in Available Mods' is on by default
 
 ### Performance
 - Sorting and filtering stay quick with hundreds of mods
 
+### General
+- Games with anti-cheat that aren't 100% online, like Garden Warfare 2, load again with a warning and an Anti-cheat label. Frosty never bypasses anti-cheat
+
 ### DAV
-- Filter button to show only mods that change the root description file
-- Mods that change the root description file get their own group at the top of Available Mods (Options > Main Window to turn it off)
+- Filter button to show only mods that need a custom swap library
+- Those mods get their own Needs Custom Swap Library group at the top of Available Mods. Right-click to rename it (Options > Main Window to turn it off)
+- Warning on Launch when two or more of them are applied
 
 ## 1.7.9-A3
 

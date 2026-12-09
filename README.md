@@ -22,7 +22,8 @@ This version runs Dragon Age: Inquisition, Dragon Age: The Veilguard and Mass Ef
 Other games the original Frosty supports can still be picked, with an 'untested' warning first.
 This version will never support 100% online games. However, some online games with single player modes may be supported in the future. 
 Online only games (Plants vs Zombies Garden Warfare, Anthem, Need for Speed Edge and Battlefield 2042) are marked Not Supported and can't be loaded.
-Plants vs Zombies Garden Warfare 2, and other games, whose anti-cheat blocks Frosty's mod loader are currently Not Supported, but may be supported in the future. 
+Frosty can mod games with online parts using single player mods, but it will never bypass anti-cheat itself.
+Games with anti-cheat that aren't 100% online, like Plants vs Zombies Garden Warfare 2, can be loaded with a warning first. Their anti-cheat may stop mods from loading.
 
 ## Release
 

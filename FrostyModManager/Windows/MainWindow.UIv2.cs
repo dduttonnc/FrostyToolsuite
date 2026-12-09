@@ -529,7 +529,10 @@ namespace FrostyModManager
             }
 
             items.Add(new Separator());
-            items.Add(new MenuItem { Header = "UI Layout", IsEnabled = false, FontWeight = FontWeights.SemiBold });
+            // a title, not a choice; a disabled item would draw it in the dim disabled color
+            MenuItem title = new MenuItem { Header = "UI Layout", FontWeight = FontWeights.SemiBold, IsHitTestVisible = false, Focusable = false };
+            title.SetResourceReference(ForegroundProperty, "HeaderFontBrush");
+            items.Add(title);
             string current = IsUIv2Wanted ? "UIv2" : "UIv1";
             string[] layouts = { "UIv1", "UIv2" };
             string[] headers = { "UI Version 1", "UI Version 2 (experimental)" };

@@ -1,5 +1,6 @@
 using Frosty.Core;
 using Frosty.Core.Mod;
+using FrostySdk;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -14,7 +15,7 @@ using System.Windows.Threading;
 
 namespace FrostyModManager
 {
-    // [DAI fix] Available Mods: filter while typing, the Root Description File filter and sorting by column
+    // [DAI fix] Available Mods: filter while typing, the Needs Custom Swap Library filter and sorting by column
     public partial class MainWindow
     {
         internal const string FilterAsYouTypeKey = "FilterAsYouType";
@@ -34,8 +35,37 @@ namespace FrostyModManager
             availableModsList.AddHandler(GridViewColumnHeader.ClickEvent, new RoutedEventHandler(AvailableColumnHeader_Click));
             NewMods.Current.PropertyChanged += (s, e) => UpdateClearNewButton();
             availableModsList.Loaded += (s, e) => BuildOnlyVisibleRows();
+            Activated += (s, e) => ReadInputFoldersOnReturn();
             UpdateFilterWatermark();
         }
+
+        #region -- Live filters --
+
+        private bool filterRefreshQueued;
+
+        // the Applied filters and the Applied column sort follow the pack; many changes at once refresh once
+        private void AppliedModsChangedForFilter()
+        {
+            bool applied = appliedModsFilterButton.IsChecked == true || notAppliedModsFilterButton.IsChecked == true || columnSort.Column == "Applied";
+            if (!applied || filterRefreshQueued || availableModsList.ItemsSource == null)
+                return;
+
+            filterRefreshQueued = true;
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                filterRefreshQueued = false;
+                RefreshFilter();
+            }), DispatcherPriority.Background);
+        }
+
+        // files deleted from or added to the input folders while Frosty was in the background; the list updates if anything changed
+        private void ReadInputFoldersOnReturn()
+        {
+            if (inputSources != null && !inputScanning && InputFolders.Count > 0 && (DateTime.Now - lastInputScan).TotalSeconds > 5)
+                StartInputModScan();
+        }
+
+        #endregion
 
         // the theme's GridView template turns content scrolling off, so the list built every row on each sort or filter;
         // with it back on only the rows on screen are built (the list keeps pixel scrolling)
@@ -92,13 +122,91 @@ namespace FrostyModManager
         }
 
         private const string RootGroupKey = "RootDescriptionGroup";
+        private const string RootGroupNameKey = "RootDescriptionGroupName";
+        internal const string DefaultRootGroupName = "Needs Custom Swap Library";
         private static bool RootDescriptionGroupOn => Config.Get<bool>(RootGroupKey, true);
         private static bool IsRootDescriptionGroup(string name) => name == ModCategoryGrouping.RootDescriptionCategory;
+
+        // [DAV fix] the player can rename the group; an empty name goes back to the default
+        internal static string RootGroupName
+        {
+            get
+            {
+                string name = Config.Get<string>(RootGroupNameKey, "");
+                return string.IsNullOrWhiteSpace(name) ? DefaultRootGroupName : name;
+            }
+        }
+
+        internal const string SwapLibraryGroupTip = "These mods change the root description file. One of them on its own works.\nTwo or more together can make bodies invisible in game, unless you make a custom swap library for them.\n\nRight-click to rename this group. Turn it off in Options > Main Window > Mod Lists.";
+
+        // [DAV fix] Naerys's guide to making a custom swap library; null hides the links
+        internal static readonly string SwapLibraryTutorial = null;
+
+        // [DAV fix] ebx that two applied mods can't both change without a custom swap library; another game is one more line
+        private static readonly Dictionary<ProfileVersion, string[]> SwapLibraryFiles = new Dictionary<ProfileVersion, string[]>
+        {
+            { ProfileVersion.DragonAgeTheVeilguard, new[] { "levels/root/rootlevel/rootlevel/description" } },
+        };
+
+        internal static string[] SwapLibraryFilesForGame()
+        {
+            return SwapLibraryFiles.Where(pair => ProfilesLibrary.IsLoaded(pair.Key)).SelectMany(pair => pair.Value).ToArray();
+        }
 
         internal static bool HasRootDescription(IFrostyMod mod)
         {
             return mod?.ModDetails != null && (mod.ModDetails.HasRootResource || (mod is FrostyModCollection collection && collection.Mods.Any(m => m.ModDetails.HasRootResource)));
         }
+
+        private void RenameRootGroup()
+        {
+            string name = AskCategoryName("Rename Group", RootGroupName);
+            if (name == null || name == RootGroupName)
+                return;
+
+            Config.Add(RootGroupNameKey, name == DefaultRootGroupName ? "" : name);
+            Config.Save();
+            GroupAvailableMods();
+        }
+
+        // the group can be renamed but not deleted; it's turned off in Options
+        private void AddRootGroupItems(ItemCollection items)
+        {
+            items.Add(CategoryMenuItem("Rename Group...", RenameRootGroup));
+            MenuItem reset = CategoryMenuItem("Use the Default Name", () =>
+            {
+                Config.Add(RootGroupNameKey, "");
+                Config.Save();
+                GroupAvailableMods();
+            });
+            reset.IsEnabled = RootGroupName != DefaultRootGroupName;
+            reset.ToolTip = "Names the group " + DefaultRootGroupName + " again.";
+            ToolTipService.SetShowOnDisabled(reset, true);
+            items.Add(reset);
+            MenuItem delete = CategoryMenuItem("Delete Group", null);
+            delete.IsEnabled = false;
+            delete.ToolTip = "This group is made by Frosty, so it can't be deleted.\nTo turn it off, untick " + DefaultRootGroupName + " Group in Options > Main Window > Mod Lists.";
+            ToolTipService.SetShowOnDisabled(delete, true);
+            items.Add(delete);
+            if (SwapLibraryTutorial != null)
+                items.Add(CategoryMenuItem("How to Make a Custom Swap Library", OpenSwapLibraryTutorial));
+        }
+
+        internal static void OpenSwapLibraryTutorial()
+        {
+            if (SwapLibraryTutorial == null)
+                return;
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(SwapLibraryTutorial) { UseShellExecute = true });
+            }
+            catch (Exception e)
+            {
+                App.Logger.Log("Couldn't open {0} ({1})", SwapLibraryTutorial, e.Message);
+            }
+        }
+
+        private void SwapLibraryLink_Click(object sender, RoutedEventArgs e) => OpenSwapLibraryTutorial();
 
         // only shown while a mod has the flag, so other games don't get an empty filter
         private void UpdateRootDescriptionButton()

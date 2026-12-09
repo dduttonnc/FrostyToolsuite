@@ -17,7 +17,9 @@ namespace Frosty.Core
         public string GameName { get; private set; }
         public string Platform { get; }
         public bool NotSupported { get; set; }
-        public string ListName => NotSupported ? GameName + " (Not Supported)" : GameName;
+        // [GW2 fix] set by the Mod Manager for games that use anti-cheat
+        public bool AntiCheat { get; set; }
+        public string ListName => NotSupported ? GameName + " (Not Supported)" : AntiCheat ? GameName + " (Anti-cheat)" : GameName;
 
         public string Location => Platform != null ? Platform + " \u00B7 " + GamePath : GamePath;
 
