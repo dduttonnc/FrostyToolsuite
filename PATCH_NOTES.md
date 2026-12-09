@@ -22,7 +22,7 @@ New:
 - Linux (Proton or Wine, Steam Deck included), experimental and only tested with DAV (Steam) on a Steam Deck so far, for players who want to help test it: ModData's links to the game's files are made in a way that works there (hard links for files, Linux links for folders), so applying mods no longer stops with a links error
 - Linux: Scan also finds games in the Linux Steam libraries, and the log names the Wine and Proton versions Frosty runs on
 - New mod conflict warning: when two applied mods change the same meshes or textures and the winner replaces only part of the other (which can look like a mix of both in game), a box shows on Launch, Build/Rebuild ModData and Apply Mod(s). It groups the conflicts by what they change, shows which mod wins each file, and has a Turn Off button per mod and Ignore per conflict (remembered). Frosty never picks for you. Every conflict is also written to the log. Turn the box off with 'Warn About Mod Conflicts' (Options > Mods & ModData)
-- Load Profile window: new Layout drop-down with two new layouts, Split View and Shelves. Each has Simple and Detailed views, categories, a search box and an Untested mark on games nobody has tested yet. Original stays the default and looks and works as before. The window can't be made so small that it cuts off its buttons or the game's options
+- Load Profile window: new Layout drop-down with two new layouts, Split View and Shelves. Each has Simple and Detailed views, categories, a search box and an Untested mark on games nobody has tested yet. Original stays the default and looks and works as before. Its top bar is in the same order as Shelves, with Layout and Supported Games on the right. The window can't be made so small that it cuts off its buttons or the game's options
 - Load Profile window, Split View and Shelves layouts: make your own game categories (the folder button, or right-click the list) and drag games into them. Categories fold and unfold, with Expand All and Collapse All buttons. They're remembered and part of Backup and Restore. Online-only games always sit in a locked Not Supported category. Delete your categories to get the plain list back
 - Load Profile window: new Supported Games button (in every layout) lists which games are tested, untested or not supported in this version
 - New 'Input Mod Folders (experimental)' option (Options > Mods & ModData): pick one or more folders where you keep downloaded mods. Their .zip, .7z, .rar, .fbmod and .daimod files for the loaded game that aren't installed yet show in a Not Installed category at the bottom of Available Mods. Double-click one, or select several and right-click > Install, to install them. The folders are read in the background after Frosty opens, so startup doesn't wait, and only new or changed files are opened again. The category starts folded each time Frosty opens
@@ -36,6 +36,7 @@ UI:
 - UI Version 2: subcategories in the category list fold and unfold. Click the arrow, double-click the category or use the Left and Right keys. New Expand All and Collapse All buttons above the list
 - Options: Main Window and Mods & ModData have smaller groups inside them (Mod Lists and Mod Folders). Every group starts folded once, except Launch, so the window is easier to read. After that your folds are remembered as before
 - UI Version 2: Options has a new layout, with its groups listed on the left under a search box and the picked group's settings on the right. Turn off 'Options Sidebar' (Options > Theme) for the page with tabs. UI Version 1 keeps the page with tabs
+- UI Version 2: drag the right edge of the category list to make it wider or narrower. The width is remembered
 
 QoL:
 - Load Profile window, Split View and Shelves: put categories in your own order by dragging a category's header, or with Move Category Up and Down on its right-click menu. Sort only orders the games inside each category
@@ -75,7 +76,7 @@ DAI:
 
 DAV:
 - New filter button next to the Filter box shows only mods that need a custom swap library: mods that change the root description file (the file icon in the Flags column)
-- These mods are listed together in a Needs Custom Swap Library group at the top of Available Mods. Each works on its own, but two or more need a custom swap library or bodies can turn invisible in game, so the group and the filter button only show when two or more are installed. UI Version 2 lists it under All Mods in the categories pane. Right-click the group to rename it or open Naerys's guide to making a custom swap library (also linked next to the group's name and in the warning). Turn off 'Needs Custom Swap Library Group' (Options > Main Window) to keep them in their categories
+- These mods are also listed together in a Needs Custom Swap Library group at the top of Available Mods, and stay in their own categories too. Each works on its own, but two or more need a custom swap library or bodies can turn invisible in game, so the group and the filter button only show when two or more are installed. UI Version 2 lists it under All Mods in the categories pane. Right-click the group to rename it or open Naerys's guide to making a custom swap library (also linked next to the group's name and in the warning). Turn off 'Needs Custom Swap Library Group' (Options > Main Window) to hide the group
 - Launch and Build ModData warn when two or more applied mods change the root description file, list them and say they need a custom swap library. When the mod conflict box shows too, it's all in one box. Tick 'Don't warn me again for this game' to turn it off
 - The Dex Mods tab shows for every Veilguard player now. Without DAVExtender (Dex) installed it says so and links to Dex's Nexus Mods page. With Dex but no Dex mods in the pack, it says how they get there
 
@@ -91,7 +92,10 @@ Bug Fixes:
 - Windows Defender is less likely to flag the Mod Manager as a Trojan (Bearfoos). The DatapathFix plugin now only loads for games that have it turned on, and saving Options no longer rewrites its exe unless its settings changed
 - Applied Mods: a mod dropped below the last mod in the list no longer leaves a copy of its row stuck on screen. It now moves to the bottom of the list
 - UI Version 2: the Author, Plugin file and Version on the Plugins page were too dark to read
-- Options and other small windows: a double-click just below the title bar was taken as a title bar double-click, which made the window jump to full screen and back. Double-clicking the Options title bar does nothing now
+- Options, Load Profile and other small windows: a double-click just below the title bar was taken as a title bar double-click, which made the window jump to full screen and back. Double-clicking the title bar of these windows does nothing now
+- Applied Mods in Top wins: a dragged mod could land on the other side of the line shown while dragging, and the line jumped between rows. It now always lands where the line is
+- UI Version 2: the Resource column on the Resources tab no longer shrinks to a sliver after 'Show conflicts only' is turned off and on again
+- The main window, when it was closed maximized, opened the next time with everything drawn small in one corner of the screen
 
 v1.7.8 - 2026.12.02.1
 --------

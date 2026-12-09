@@ -57,6 +57,13 @@ namespace FrostyModManager
     
     public class AppliedModsDropHandler : DefaultDropHandler
     {
+        public override void DragOver(IDropInfo dropInfo)
+        {
+            base.DragOver(dropInfo);
+            if (dropInfo is AppliedDropInfo applied && applied.LineRow != null && dropInfo.DropTargetAdorner == DropTargetAdorners.Insert)
+                dropInfo.DropTargetAdorner = typeof(AppliedInsertionAdorner);
+        }
+
         public override void Drop(IDropInfo dropInfo)
         {
             Window mainWindow = Application.Current.MainWindow;
@@ -69,6 +76,80 @@ namespace FrostyModManager
                 (mainWindow as MainWindow)?.AppliedModsDropped(blocks, dropInfo.Data);
             (mainWindow as MainWindow)?.selectedPack.Refresh();
             (mainWindow as MainWindow)?.appliedModsList.Items.Refresh();
+        }
+    }
+
+    // [DAI fix] Top wins shows the pack upside down (rows docked from the bottom), so the drop and its line follow the half of the row under the mouse
+    public class AppliedDropInfoBuilder : IDropInfoBuilder
+    {
+        public IDropInfo CreateDropInfo(object sender, DragEventArgs e, IDragInfo dragInfo, EventType eventType) => new AppliedDropInfo(sender, e, dragInfo, eventType);
+    }
+
+    public class AppliedDropInfo : DropInfo
+    {
+        public FrameworkElement LineRow { get; }
+        public bool LineAtBottom { get; }
+
+        public AppliedDropInfo(object sender, DragEventArgs e, IDragInfo dragInfo, EventType eventType)
+            : base(sender, e, dragInfo, eventType)
+        {
+            bool after = InsertPosition.HasFlag(RelativeInsertPosition.AfterTargetItem);
+            bool before = InsertPosition.HasFlag(RelativeInsertPosition.BeforeTargetItem);
+            if (!(sender is ItemsControl list) || VisualTargetOrientation != Orientation.Vertical || (!after && !before))
+                return;
+
+            int row = after ? InsertIndex - 1 : InsertIndex;
+            if (!(list.ItemContainerGenerator.ContainerFromIndex(row) is FrameworkElement container) || DockPanel.GetDock(container) != Dock.Bottom)
+                return;
+
+            bool lowerHalf = e.GetPosition(container).Y > container.ActualHeight / 2;
+            InsertIndex = lowerHalf ? row : row + 1;
+            InsertPosition = (InsertPosition & RelativeInsertPosition.TargetItemCenter) | (lowerHalf ? RelativeInsertPosition.BeforeTargetItem : RelativeInsertPosition.AfterTargetItem);
+            LineRow = container;
+            LineAtBottom = lowerHalf;
+        }
+    }
+
+    public class AppliedInsertionAdorner : DropTargetAdorner
+    {
+        public AppliedInsertionAdorner(UIElement adornedElement, IDropInfo dropInfo)
+            : base(adornedElement, dropInfo)
+        {
+        }
+
+        protected override void OnRender(DrawingContext drawingContext)
+        {
+            if (!(DropInfo is AppliedDropInfo info) || info.LineRow == null || !info.LineRow.IsVisible)
+                return;
+
+            Point corner = info.LineRow.TranslatePoint(new Point(0, info.LineAtBottom ? info.LineRow.ActualHeight : 0), AdornedElement);
+            double width = info.LineRow.ActualWidth;
+            if (info.TargetScrollViewer != null && info.TargetScrollViewer.ScrollableWidth != 0)
+                width = Math.Min(width, info.TargetScrollViewer.ViewportWidth);
+
+            Point left = new Point(Math.Max(0, corner.X), corner.Y);
+            Point right = new Point(corner.X + width, corner.Y);
+            drawingContext.DrawLine(Pen, left, right);
+            DrawTriangle(drawingContext, left, 0);
+            DrawTriangle(drawingContext, right, 180);
+        }
+
+        private void DrawTriangle(DrawingContext drawingContext, Point origin, double rotation)
+        {
+            drawingContext.PushTransform(new TranslateTransform(origin.X, origin.Y));
+            drawingContext.PushTransform(new RotateTransform(rotation));
+            drawingContext.DrawGeometry(Pen.Brush, null, Triangle);
+            drawingContext.Pop();
+            drawingContext.Pop();
+        }
+
+        private static readonly Geometry Triangle = MakeTriangle();
+
+        private static Geometry MakeTriangle()
+        {
+            Geometry triangle = Geometry.Parse("M5,0 L0,-5 L0,5 Z");
+            triangle.Freeze();
+            return triangle;
         }
     }
 
@@ -1553,7 +1634,7 @@ namespace FrostyModManager
         private void uninstallModButton_Click(object sender, RoutedEventArgs e)
         {
             // Copy the selected items into a separate list to avoid modifying the collection while iterating.
-            foreach (IFrostyMod mod in availableModsList.SelectedItems.OfType<IFrostyMod>().ToList())
+            foreach (IFrostyMod mod in availableModsList.SelectedItems.OfType<IFrostyMod>().Distinct().ToList())
             {
                 FileInfo fi = new FileInfo(mod.Path);
 
@@ -2719,7 +2800,7 @@ namespace FrostyModManager
             bool install = notInstalled.Count > 0;
             bool showFile = HasModFile(mod) || (notInstalled.Count == 1 && availableModsList.SelectedItems.Count == 1);
             bool reconfigure = mod != null && DaiCanReconfigure(mod);
-            int installed = availableModsList.SelectedItems.OfType<IFrostyMod>().Count();
+            int installed = availableModsList.SelectedItems.OfType<IFrostyMod>().Distinct().Count();
             availableModsRemoveMenuItem.Visibility = installed > 0 ? Visibility.Visible : Visibility.Collapsed;
             availableModsRemoveMenuItem.Header = installed > 1 ? $"Remove {installed} Mods" : "Remove Mod";
             availableModsInstallMenuItem.Visibility = install ? Visibility.Visible : Visibility.Collapsed;
@@ -2755,7 +2836,7 @@ namespace FrostyModManager
         // [DAI fix] the Remove Mod(s) button from the right-click menu, which asks first
         private void availableModsRemoveMenuItem_Click(object sender, RoutedEventArgs e)
         {
-            List<IFrostyMod> mods = availableModsList.SelectedItems.OfType<IFrostyMod>().ToList();
+            List<IFrostyMod> mods = availableModsList.SelectedItems.OfType<IFrostyMod>().Distinct().ToList();
             if (mods.Count == 0)
                 return;
 
@@ -3821,7 +3902,7 @@ namespace FrostyModManager
 
         private void addModButton_Click(object sender, RoutedEventArgs e)
         {
-            List<IFrostyMod> selected = availableModsList.SelectedItems.OfType<IFrostyMod>().ToList();
+            List<IFrostyMod> selected = availableModsList.SelectedItems.OfType<IFrostyMod>().Distinct().ToList();
             if (DaiRefuseOfficialPatch(selected) && selected.All(DaiOfficialPatch.Is))
                 return;
 
@@ -4069,6 +4150,40 @@ namespace FrostyModManager
             Dispatcher.BeginInvoke((Action)(() => tabControl.SelectedItem = conflictsTabItem));
             conflictsListView.ItemsSource = totalResourceList;
             conflictsListView.SelectedIndex = 0;
+            FitResourceColumnLater(columns[0]);
+        }
+
+        private GridViewColumn resourceColumnToFit;
+        private bool resourceColumnHooked;
+
+        // [DAI fix] GridView sizes an auto column on its first layout only, and in UIv2 that pass could miss the rows
+        private void FitResourceColumnLater(GridViewColumn column)
+        {
+            resourceColumnToFit = column;
+            if (!resourceColumnHooked)
+            {
+                resourceColumnHooked = true;
+                conflictsListView.IsVisibleChanged += (s, e) =>
+                {
+                    if (conflictsListView.IsVisible)
+                        Dispatcher.BeginInvoke((Action)FitResourceColumn, System.Windows.Threading.DispatcherPriority.ContextIdle);
+                };
+            }
+            Dispatcher.BeginInvoke((Action)FitResourceColumn, System.Windows.Threading.DispatcherPriority.ContextIdle);
+        }
+
+        private void FitResourceColumn()
+        {
+            GridViewColumn column = resourceColumnToFit;
+            if (column == null || !conflictsListView.IsVisible)
+                return;
+
+            resourceColumnToFit = null;
+            if (!(conflictsListView.View is GridView gv) || !gv.Columns.Contains(column) || !double.IsNaN(column.Width))
+                return;
+
+            column.Width = column.ActualWidth;
+            column.Width = double.NaN;
         }
 
         private void AddResourceAction(List<ModResourceInfo> totalResourceList, string modName, string modTitle, string resourceName, string resourceType, ModPrimaryActionType type)
@@ -4153,7 +4268,8 @@ namespace FrostyModManager
             bool rootOnly = rootDescriptionFilterButton.IsChecked == true;
             availableModsList.Items.Filter = new Predicate<object>((object a) => a is NotInstalledMod notInstalled ? NotInstalledFilter(notInstalled) : appliedOrNotFilter((IFrostyMod)a) && nameFilter((IFrostyMod)a) && V2CategoryMatch((IFrostyMod)a) && (!rootOnly || HasRootDescription((IFrostyMod)a)));
             UpdateV2Counts();
-            int shownMods = availableModsList.Items.Count - availableModsList.Items.OfType<NotInstalledMod>().Count();
+            // a mod in the swap library group is listed twice
+            int shownMods = availableModsList.Items.OfType<IFrostyMod>().Distinct().Count();
 
             // J-Lyt | Changed text based on applied filter.
             if (availableModsFilterTextBox.Text != "")
