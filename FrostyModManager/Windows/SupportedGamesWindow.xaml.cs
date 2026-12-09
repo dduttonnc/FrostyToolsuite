@@ -20,7 +20,7 @@ namespace FrostyModManager.Windows
             List<string> untested = known.Except(tested).Except(notSupported).ToList();
 
             AddSection("Supported", "SuccessBrush", "Tested with this version of Frosty.", tested, null);
-            AddSection("Untested", "WarningBrush", "Frosty can load these, but nobody has tested them with this version yet. Frosty shows a warning before loading one.", untested, null);
+            AddSection("Untested", "WarningBrush", "Frosty can load these, but nobody has tested them with this version yet. Frosty shows a warning before loading one. Games marked anti-cheat also get a warning before mods are applied: Frosty never bypasses anti-cheat.", untested, profile => PrelaunchWindow2.HasAntiCheat(profile) ? "anti-cheat" : null);
             AddSection("Not Supported", "SecondaryFontBrush", "Frosty won't load mods for these.", notSupported, PrelaunchWindow2.NotSupportedShort);
         }
 

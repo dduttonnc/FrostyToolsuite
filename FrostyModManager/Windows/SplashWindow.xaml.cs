@@ -295,7 +295,9 @@ namespace FrostyModManager.Windows
             {
                 var skipSdkUpdate = new List<ProfileVersion>
                 {
-                    ProfileVersion.Anthem
+                    ProfileVersion.Anthem,
+                    // [GW2 fix] its anti-cheat stops the SDK dump, so the bundled SDK is used
+                    ProfileVersion.PlantsVsZombiesGardenWarfare2
                 };
 
                 // requires updating

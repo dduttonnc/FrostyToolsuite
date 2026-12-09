@@ -127,6 +127,9 @@ namespace FrostyModManager
                 FrostyMessageBox.Show($"{game} isn't supported. {PrelaunchWindow2.NotSupportedReason(profile)}", "Not Supported");
                 return false;
             }
+            // [GW2 fix] same anti-cheat warning as the Mod Manager's Launch
+            if (PrelaunchWindow2.HasAntiCheat(profile) && !GameWarnings.Confirm(null, GameWarnings.AntiCheat, profile, "Anti-cheat", PrelaunchWindow2.AntiCheatWarning(game), null, "Launch"))
+                return false;
             string gameExe = GameExe(profile);
             if (!File.Exists(gameExe))
             {

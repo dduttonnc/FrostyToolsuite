@@ -308,6 +308,9 @@
                 <Ellipse Grid.Column="2" Width="8" Height="8" Margin="6,0,2,0" VerticalAlignment="Center" Fill="{DynamicResource WarningBrush}" ToolTip="Untested" Visibility="{Binding Converter={StaticResource UntestedVisibility}}"/>
             </Grid>
             <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Path=AntiCheat}" Value="True">
+                    <Setter TargetName="Name" Property="Text" Value="{Binding Path=ListName}"/>
+                </DataTrigger>
                 <DataTrigger Binding="{Binding Path=NotSupported}" Value="True">
                     <Setter TargetName="Img" Property="Opacity" Value="0.45"/>
                     <Setter TargetName="Name" Property="Foreground" Value="{DynamicResource SecondaryFontBrush}"/>
@@ -351,6 +354,9 @@
                 <TextBlock x:Name="Name" Text="{Binding Path=GameName}" Foreground="{DynamicResource FontColor}" Margin="0,4,0,0" FontSize="10.5" TextAlignment="Center" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="29"/>
             </StackPanel>
             <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Path=AntiCheat}" Value="True">
+                    <Setter TargetName="Name" Property="Text" Value="{Binding Path=ListName}"/>
+                </DataTrigger>
                 <DataTrigger Binding="{Binding Path=NotSupported}" Value="True">
                     <Setter TargetName="Img" Property="Opacity" Value="0.45"/>
                     <Setter TargetName="Name" Property="Foreground" Value="{DynamicResource SecondaryFontBrush}"/>
@@ -652,6 +658,10 @@
                                     <Grid x:Name="V3StatusBadge" Margin="0,0,6,4">
                                         <Border x:Name="V3StatusBack" Opacity="0.16" CornerRadius="8"/>
                                         <TextBlock x:Name="V3StatusText" FontSize="10.5" FontWeight="SemiBold" Margin="7,1,7,2"/>
+                                    </Grid>
+                                    <Grid x:Name="V3AntiCheatBadge" Margin="0,0,6,4" Visibility="Collapsed" ToolTip="This game uses EA's anti-cheat. Frosty warns before mods are applied and never bypasses anti-cheat.">
+                                        <Border Background="{DynamicResource WarningBrush}" Opacity="0.16" CornerRadius="8"/>
+                                        <TextBlock Text="Anti-cheat" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource WarningBrush}" Margin="7,1,7,2"/>
                                     </Grid>
                                     <Border x:Name="V3CategoryBadge" Style="{StaticResource LpCountBadge}" Margin="0,0,6,4" Padding="7,1,7,2">
                                         <TextBlock x:Name="V3CategoryText" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource BadgeForegroundBrush}"/>

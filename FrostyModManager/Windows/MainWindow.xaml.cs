@@ -462,6 +462,7 @@ namespace FrostyModManager
         private uint startupHead;
         private DateTime lastLaunch = DateTime.MinValue;
         private bool restarting;
+        private bool dexInstalled;
 
         public MainWindow()
         {
@@ -682,24 +683,30 @@ namespace FrostyModManager
             }
 
             // [DAI fix] Veilguard only: d3d11.dll alone (e.g. ReShade) showed the Dex menu and tab for DAI and MEA
-            if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard) && (File.Exists($"{fs.BasePath}d3d11.dll") || File.Exists($"{fs.BasePath}DAVE.asi")))
+            // [DAI fix] the Dex page shows without Dex too, so players can find where to get it
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard))
             {
+                dexInstalled = File.Exists($"{fs.BasePath}d3d11.dll") || File.Exists($"{fs.BasePath}DAVE.asi");
                 RefreshDexMods();
 
                 dexTabItem.Visibility = Visibility.Visible;
                 v2DexTab.Visibility = Visibility.Visible;
                 dexHeader.Visibility = Visibility.Visible;
-                dexInstall.Header = "Installed";
-                dexInstall.IsEnabled = false;
 
-                string d3d11 = "d3d11.dll";
-
-                if (File.Exists($"{fs.BasePath}DAVE.asi"))
+                if (dexInstalled)
                 {
-                    d3d11 = "DAVE.asi";
-                }
+                    dexInstall.Header = "Installed";
+                    dexInstall.IsEnabled = false;
 
-                App.Logger.Log($"DAVExtender(Dex) is installed: {fs.BasePath}{d3d11}");
+                    string d3d11 = "d3d11.dll";
+
+                    if (File.Exists($"{fs.BasePath}DAVE.asi"))
+                    {
+                        d3d11 = "DAVE.asi";
+                    }
+
+                    App.Logger.Log($"DAVExtender(Dex) is installed: {fs.BasePath}{d3d11}");
+                }
             }
 
             LoadedPluginsList.ItemsSource = App.PluginManager.LoadedPlugins;
@@ -775,6 +782,12 @@ namespace FrostyModManager
             }
 
             LoadedDEXMods.ItemsSource = activeMods;
+
+            if (!dexInstalled)
+                dexHintText.Text = "DAVExtender (Dex) isn't installed. Dex mods need it to run. Get it from its Nexus Mods page and follow the install steps there, then restart Frosty.";
+            else if (activeMods.Count == 0)
+                dexHintText.Text = "No Dex mods in this pack yet. Dex mods show here once they're turned on in the pack and you Launch or Build ModData. Mods with a Dex part have a zip icon under Flags in the mod list.";
+            dexHintText.Visibility = !dexInstalled || activeMods.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private static void CheckGameFlags()
@@ -1001,7 +1014,7 @@ namespace FrostyModManager
                 return;
             }
 
-            if (!CheckModConflicts("Launch"))
+            if (!CheckAntiCheat("Launch") || !CheckModConflicts("Launch", null, true))
             {
                 App.Logger.Log("Launch Cancelled");
                 return;
@@ -1188,7 +1201,7 @@ namespace FrostyModManager
             if (!ConfirmIfGameStarting())
                 return;
 
-            if (!force && !CheckModConflicts("Build ModData"))
+            if (!CheckAntiCheat("Build ModData") || !(force ? CheckSwapLibrary("Build ModData", SwapLibraryWarningMods()) : CheckModConflicts("Build ModData", null, true)))
                 return;
 
             Stopwatch watch = Stopwatch.StartNew();
@@ -1709,10 +1722,11 @@ namespace FrostyModManager
 #endif
             }
 
-            // [DAI fix] legacy-format mods have no resource list
-            foreach (BaseModResource resource in mod.NewFormat ? mod.Resources : Enumerable.Empty<BaseModResource>())
+            // [DAI fix] legacy-format mods have no resource list; [DAV fix] the files come from SwapLibraryFiles
+            string[] swapLibraryFiles = SwapLibraryFilesForGame();
+            foreach (BaseModResource resource in mod.NewFormat && swapLibraryFiles.Length > 0 ? mod.Resources : Enumerable.Empty<BaseModResource>())
             {
-                if (resource.Type == ModResourceType.Ebx && resource.Name.Equals("levels/root/rootlevel/rootlevel/description"))
+                if (resource.Type == ModResourceType.Ebx && swapLibraryFiles.Contains(resource.Name))
                 {
                     mod.ModDetails.HasRootResource = true;
                     break;
@@ -3828,6 +3842,7 @@ namespace FrostyModManager
 
         private void SelectedProfile_AppliedModsUpdated(object sender, RoutedEventArgs e)
         {
+            AppliedModsChangedForFilter();
             UpdateAppliedCategories();
             UpdateV2Counts();
             if (tabControl.SelectedItem.Equals(conflictsTabItem))
@@ -4147,7 +4162,7 @@ namespace FrostyModManager
             }
             else if (rootOnly)
             {
-                availableModsStatusBar.Text = string.Format("{0} Mod(s) With the Root Description File", shownMods);
+                availableModsStatusBar.Text = string.Format("{0} Mod(s) That Need a Custom Swap Library", shownMods);
             }
             else if (appliedModsFilterButton.IsChecked.GetValueOrDefault())
             {
