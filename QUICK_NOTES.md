@@ -42,7 +42,7 @@ Small update: Frosty has a new name and icon, the mod list is easier to search a
 
 ### DAV
 - Filter button to show only mods that need a custom swap library (when two or more are installed)
-- Those mods get their own Needs Custom Swap Library group at the top of Available Mods. Right-click to rename it (Options > Main Window to turn it off)
+- Those mods get their own Needs Custom Swap Library group at the top of Available Mods (UI Version 2: in the categories pane), with a link to Naerys's swap library guide. Right-click to rename it (Options > Main Window to turn it off)
 - Warning on Launch when two or more of them are applied
 
 ## 1.7.9-A3

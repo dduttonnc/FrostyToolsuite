@@ -140,7 +140,7 @@ namespace FrostyModManager
         internal const string SwapLibraryGroupTip = "These mods change the root description file. Each works on its own.\nTwo or more together can make bodies invisible in game, unless you make a custom swap library for them.\n\nRight-click to rename this group. Turn it off in Options > Main Window > Mod Lists.";
 
         // [DAV fix] Naerys's guide to making a custom swap library; null hides the links
-        internal static readonly string SwapLibraryTutorial = null;
+        internal static readonly string SwapLibraryTutorial = "https://docs.google.com/document/d/1inMfihu0ggXNoQXVdvcVrsWen15ybKA4u3g_7F1Zm-A/edit?tab=t.0";
 
         // [DAV fix] ebx that two applied mods can't both change without a custom swap library; another game is one more line
         private static readonly Dictionary<ProfileVersion, string[]> SwapLibraryFiles = new Dictionary<ProfileVersion, string[]>
@@ -166,7 +166,7 @@ namespace FrostyModManager
 
         private bool NeedsSwapLibrary => availableMods != null && SwapLibraryModCount(availableMods) >= 2;
 
-        private bool RootGroupWanted => RootDescriptionGroupOn && !V2FlatList && NeedsSwapLibrary;
+        private bool RootGroupWanted => RootDescriptionGroupOn && NeedsSwapLibrary;
 
         private void RenameRootGroup()
         {

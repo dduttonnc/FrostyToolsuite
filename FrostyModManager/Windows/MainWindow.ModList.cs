@@ -39,7 +39,7 @@ namespace FrostyModManager
 
             // no property name: the converter gets the mod itself
             PropertyGroupDescription groups = new PropertyGroupDescription(null, modCategories, StringComparison.OrdinalIgnoreCase);
-            if (modCategories.RootGroup)
+            if (modCategories.RootGroup && !V2FlatList)
                 groups.GroupNames.Add(ModCategoryGrouping.RootDescriptionCategory);
             if (modCategories.Manual)
             {

@@ -71,7 +71,7 @@ namespace FrostyModManager
                 return;
 
             if (V2FlatList && !V2CategoryMatch(mod))
-                SelectV2Category(modCategories.CategoryOf(mod));
+                SelectV2Category(modCategories.GroupOf(mod));
 
             // hidden by the Filter box or the applied filter buttons
             if (!availableModsList.Items.Contains(mod))

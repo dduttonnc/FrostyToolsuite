@@ -633,7 +633,8 @@ namespace FrostyModManager
             if (!V2FlatList || v2Category == null)
                 return true;
 
-            string category = modCategories.CategoryOf(mod);
+            // [DAV fix] GroupOf: mods in the Needs Custom Swap Library entry leave their category, like the grouped list
+            string category = modCategories.GroupOf(mod);
             return ModCategoryGrouping.Nested
                 ? ModCategoryGrouping.IsSameOrInside(category, v2Category)
                 : string.Equals(category, v2Category, StringComparison.OrdinalIgnoreCase);
@@ -651,18 +652,24 @@ namespace FrostyModManager
             bool tree = ModCategoryGrouping.Nested && paths.Any(path => ModCategoryGrouping.Depth(path) > 1);
 
             // [DAI fix] Highlight New Mods
-            List<string> newCategories = availableMods.Where(NewMods.Current.IsNew).Select(mod => modCategories.CategoryOf(mod)).ToList();
+            List<string> newCategories = availableMods.Where(NewMods.Current.IsNew).Select(mod => modCategories.GroupOf(mod)).ToList();
             bool HasNew(string path) => newCategories.Any(category => ModCategoryGrouping.Nested ? ModCategoryGrouping.IsSameOrInside(category, path) : string.Equals(category, path, StringComparison.OrdinalIgnoreCase));
 
             List<V2Category> list = new List<V2Category> { new V2Category(null, "All Mods", availableMods.Count, 0) { IsNew = newCategories.Count > 0 } };
+            // [DAV fix] Needs Custom Swap Library, under All Mods
+            if (modCategories.RootGroup)
+            {
+                string root = ModCategoryGrouping.RootDescriptionCategory;
+                list.Add(new V2Category(root, RootGroupName, availableMods.Count(modCategories.InRootGroup), 0, tree, false, false) { IsNew = HasNew(root) });
+            }
             foreach (string path in paths)
             {
                 if (tree && paths.Any(parent => V2Folded(parent) && IsInside(path, parent)))
                     continue;
 
                 int count = ModCategoryGrouping.Nested
-                    ? availableMods.Count(mod => ModCategoryGrouping.IsSameOrInside(modCategories.CategoryOf(mod), path))
-                    : availableMods.Count(mod => string.Equals(modCategories.CategoryOf(mod), path, StringComparison.OrdinalIgnoreCase));
+                    ? availableMods.Count(mod => ModCategoryGrouping.IsSameOrInside(modCategories.GroupOf(mod), path))
+                    : availableMods.Count(mod => string.Equals(modCategories.GroupOf(mod), path, StringComparison.OrdinalIgnoreCase));
                 int depth = ModCategoryGrouping.Nested ? ModCategoryGrouping.Depth(path) - 1 : 0;
                 bool hasChildren = tree && paths.Any(child => IsInside(child, path));
                 list.Add(new V2Category(path, ModCategoryGrouping.Nested ? ModCategoryGrouping.LastPart(path) : path, count, depth, tree, hasChildren, hasChildren && V2Folded(path)) { IsNew = HasNew(path) });
@@ -844,6 +851,11 @@ namespace FrostyModManager
             {
                 menu.Items.Add(CategoryMenuItem("Open in Drawer", OpenNotInstalledDrawer));
                 menu.Items.Add(CategoryMenuItem("Read Input Folders Again", ReadInputFoldersAgain));
+                return;
+            }
+            if (IsRootDescriptionGroup(path))
+            {
+                AddRootGroupItems(menu.Items);
                 return;
             }
 
@@ -1072,7 +1084,7 @@ namespace FrostyModManager
             window = Application.Current.MainWindow as MainWindow;
             category = (dropInfo.TargetItem as V2Category)?.Path;
             mods = dropInfo.Data is IFrostyMod single ? new List<IFrostyMod> { single } : (dropInfo.Data as IEnumerable)?.OfType<IFrostyMod>().ToList();
-            return window != null && window.ManualCategories && category != null && mods != null && mods.Count > 0;
+            return window != null && window.ManualCategories && category != null && category != ModCategoryGrouping.RootDescriptionCategory && mods != null && mods.Count > 0;
         }
 
         public override void DragOver(IDropInfo dropInfo)
