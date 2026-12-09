@@ -32,14 +32,14 @@ namespace FrostyModManager
 
             LoadManualCategories();
             modCategories.Manual = ManualCategories;
-            modCategories.RootGroup = RootDescriptionGroupOn && !V2FlatList;
+            modCategories.RootGroup = RootGroupWanted;
             ModCategoryGrouping.Nested = modCategories.Manual;
             ModCategoryGrouping.Current = modCategories;
             modCategories.Update(availableMods);
 
             // no property name: the converter gets the mod itself
             PropertyGroupDescription groups = new PropertyGroupDescription(null, modCategories, StringComparison.OrdinalIgnoreCase);
-            if (modCategories.RootGroup && availableMods.Any(HasRootDescription))
+            if (modCategories.RootGroup)
                 groups.GroupNames.Add(ModCategoryGrouping.RootDescriptionCategory);
             if (modCategories.Manual)
             {

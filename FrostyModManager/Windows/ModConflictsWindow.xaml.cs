@@ -1,5 +1,6 @@
 ﻿using Frosty.Controls;
 using Frosty.Core;
+using FrostySdk;
 using System;
 using System.Collections.Generic;
 using System.Windows;
@@ -11,16 +12,20 @@ namespace FrostyModManager
         private readonly Func<List<ModConflictGroup>> find;
         private readonly Action modsChanged;
         private readonly string action;
+        private readonly Func<List<string>> findSwap;
 
         public bool Continue { get; private set; }
 
         // action is what happens on Continue ("Launch", "Build ModData"), or null when there is nothing to go on to
-        public ModConflictsWindow(List<ModConflictGroup> groups, Func<List<ModConflictGroup>> inFind, Action inModsChanged, string inAction)
+        // inFindSwap: the mods for the swap library warning, null when it isn't shown
+        public ModConflictsWindow(List<ModConflictGroup> groups, Func<List<ModConflictGroup>> inFind, Action inModsChanged, string inAction, Func<List<string>> inFindSwap = null)
         {
             InitializeComponent();
             find = inFind;
             modsChanged = inModsChanged;
             action = inAction;
+            findSwap = inFindSwap;
+            swapLinkBlock.Visibility = MainWindow.SwapLibraryTutorial != null ? Visibility.Visible : Visibility.Collapsed;
 
             if (action == null)
             {
@@ -39,6 +44,14 @@ namespace FrostyModManager
 
         private void Show(List<ModConflictGroup> groups)
         {
+            List<string> swapMods = findSwap?.Invoke();
+            swapPanel.Visibility = swapMods != null ? Visibility.Visible : Visibility.Collapsed;
+            if (swapMods != null)
+            {
+                swapText.Text = MainWindow.SwapLibraryWarning(swapMods.Count);
+                swapList.ItemsSource = swapMods;
+            }
+
             groupsList.ItemsSource = groups;
             introText.Text = (groups.Count == 0)
                 ? "No conflicts left."
@@ -73,9 +86,13 @@ namespace FrostyModManager
             }
         }
 
+        private void swapLink_Click(object sender, RoutedEventArgs e) => MainWindow.OpenSwapLibraryTutorial();
+
         private void continueButton_Click(object sender, RoutedEventArgs e)
         {
             SaveChoice();
+            if (swapPanel.Visibility == Visibility.Visible && swapDontWarnCheckBox.IsChecked == true)
+                GameWarnings.TurnOff(GameWarnings.SwapLibrary, ProfilesLibrary.ProfileName);
             Continue = true;
             Close();
         }

@@ -1001,7 +1001,7 @@ namespace FrostyModManager
                 return;
             }
 
-            if (!CheckAntiCheat("Launch") || !CheckModConflicts("Launch") || !CheckSwapLibrary("Launch"))
+            if (!CheckAntiCheat("Launch") || !CheckModConflicts("Launch", null, true))
             {
                 App.Logger.Log("Launch Cancelled");
                 return;
@@ -1188,7 +1188,7 @@ namespace FrostyModManager
             if (!ConfirmIfGameStarting())
                 return;
 
-            if (!CheckAntiCheat("Build ModData") || (!force && !CheckModConflicts("Build ModData")) || !CheckSwapLibrary("Build ModData"))
+            if (!CheckAntiCheat("Build ModData") || !(force ? CheckSwapLibrary("Build ModData", SwapLibraryWarningMods()) : CheckModConflicts("Build ModData", null, true)))
                 return;
 
             Stopwatch watch = Stopwatch.StartNew();

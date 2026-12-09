@@ -20,7 +20,7 @@ namespace FrostyModManager
 
         internal static bool IsTurnedOff(string key, string profile) => profile != null && TurnedOff(key).Contains(profile);
 
-        private static void TurnOff(string key, string profile)
+        internal static void TurnOff(string key, string profile)
         {
             HashSet<string> profiles = TurnedOff(key);
             if (profile == null || !profiles.Add(profile))

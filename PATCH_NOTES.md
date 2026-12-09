@@ -48,8 +48,8 @@ General:
 
 DAV:
 - New filter button next to the Filter box shows only mods that need a custom swap library: mods that change the root description file (the file icon in the Flags column)
-- These mods are listed together in a Needs Custom Swap Library group at the top of Available Mods. One of them works on its own, but two or more need a custom swap library or bodies can turn invisible in game. Right-click the group to rename it. Turn off 'Needs Custom Swap Library Group' (Options > Main Window) to keep them in their categories
-- Launch and Build ModData warn when two or more applied mods change the root description file, list them and say they need a custom swap library. Tick 'Don't warn me again for this game' to turn it off
+- These mods are listed together in a Needs Custom Swap Library group at the top of Available Mods. Each works on its own, but two or more need a custom swap library or bodies can turn invisible in game, so the group and the filter button only show when two or more are installed. Right-click the group to rename it. Turn off 'Needs Custom Swap Library Group' (Options > Main Window) to keep them in their categories
+- Launch and Build ModData warn when two or more applied mods change the root description file, list them and say they need a custom swap library. When the mod conflict box shows too, it's all in one box. Tick 'Don't warn me again for this game' to turn it off
 
 v1.7.9-A3 - 2026.12.08.1
 --------

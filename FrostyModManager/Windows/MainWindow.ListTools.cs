@@ -137,7 +137,7 @@ namespace FrostyModManager
             }
         }
 
-        internal const string SwapLibraryGroupTip = "These mods change the root description file. One of them on its own works.\nTwo or more together can make bodies invisible in game, unless you make a custom swap library for them.\n\nRight-click to rename this group. Turn it off in Options > Main Window > Mod Lists.";
+        internal const string SwapLibraryGroupTip = "These mods change the root description file. Each works on its own.\nTwo or more together can make bodies invisible in game, unless you make a custom swap library for them.\n\nRight-click to rename this group. Turn it off in Options > Main Window > Mod Lists.";
 
         // [DAV fix] Naerys's guide to making a custom swap library; null hides the links
         internal static readonly string SwapLibraryTutorial = null;
@@ -157,6 +157,16 @@ namespace FrostyModManager
         {
             return mod?.ModDetails != null && (mod.ModDetails.HasRootResource || (mod is FrostyModCollection collection && collection.Mods.Any(m => m.ModDetails.HasRootResource)));
         }
+
+        // [DAV fix] one such mod works on its own, so the group and filter only show for two or more
+        private static int SwapLibraryModCount(IEnumerable<IFrostyMod> mods)
+        {
+            return mods.Sum(mod => mod is FrostyModCollection collection ? collection.Mods.Count(m => m.ModDetails.HasRootResource) : (mod?.ModDetails?.HasRootResource == true ? 1 : 0));
+        }
+
+        private bool NeedsSwapLibrary => availableMods != null && SwapLibraryModCount(availableMods) >= 2;
+
+        private bool RootGroupWanted => RootDescriptionGroupOn && !V2FlatList && NeedsSwapLibrary;
 
         private void RenameRootGroup()
         {
@@ -208,13 +218,15 @@ namespace FrostyModManager
 
         private void SwapLibraryLink_Click(object sender, RoutedEventArgs e) => OpenSwapLibraryTutorial();
 
-        // only shown while a mod has the flag, so other games don't get an empty filter
+        // only shown while two or more mods have the flag; the group follows installs and removals
         private void UpdateRootDescriptionButton()
         {
-            bool any = availableMods != null && availableMods.Any(HasRootDescription);
-            if (!any)
+            bool needed = NeedsSwapLibrary;
+            if (!needed)
                 rootDescriptionFilterButton.IsChecked = false;
-            rootDescriptionFilterButton.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
+            rootDescriptionFilterButton.Visibility = needed ? Visibility.Visible : Visibility.Collapsed;
+            if (foldedModGroups != null && RootGroupWanted != modCategories.RootGroup)
+                Dispatcher.BeginInvoke(new Action(GroupAvailableMods), DispatcherPriority.Background);
         }
 
         private void rootDescriptionFilterButton_Click(object sender, RoutedEventArgs e) => RefreshFilter();

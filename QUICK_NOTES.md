@@ -41,7 +41,7 @@ Small update: Frosty has a new name and icon, the mod list is easier to search a
 - Games with anti-cheat that aren't 100% online, like Garden Warfare 2, load again with a warning and an Anti-cheat label. Frosty never bypasses anti-cheat
 
 ### DAV
-- Filter button to show only mods that need a custom swap library
+- Filter button to show only mods that need a custom swap library (when two or more are installed)
 - Those mods get their own Needs Custom Swap Library group at the top of Available Mods. Right-click to rename it (Options > Main Window to turn it off)
 - Warning on Launch when two or more of them are applied
 
