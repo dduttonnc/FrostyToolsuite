@@ -17,6 +17,7 @@ UI:
 - UI Version 1: new Themes menu between Tools and Help. Pick a theme there, or switch between UI Version 1 and 2
 - UI Version 2: the Theme drop-down can also switch between UI Version 1 and 2
 - Options: Main Window and Mods & ModData have smaller groups inside them (Mod Lists and Mod Folders). Every group starts folded once, except Launch, so the window is easier to read. After that your folds are remembered as before
+- UI Version 2: Options has a new layout, with its groups listed on the left under a search box and the picked group's settings on the right. Turn off 'Options Sidebar' (Options > Theme) for the page with tabs. UI Version 1 keeps the page with tabs
 
 QoL:
 - Available Mods: click a column title (Title, Version, Applied, Flags or Link) to sort by it inside each category. Click again to reverse it and a third time for the normal order. It's remembered
@@ -45,6 +46,7 @@ DAV:
 
 Bug Fixes:
 - UI Version 2: the Author, Plugin file and Version on the Plugins page were too dark to read
+- Options and other small windows: a double-click just below the title bar was taken as a title bar double-click, which made the window jump to full screen and back. Double-clicking the Options title bar does nothing now
 
 v1.7.9-A3 - 2026.12.08.1
 --------

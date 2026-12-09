@@ -1684,7 +1684,9 @@ namespace Frosty.Core.Controls
             filterInProgressBorder = GetTemplateChild(PART_FilterInProgresBorder) as Border;
             filterProgressBar = GetTemplateChild(PART_FilterProgressBar) as ProgressBar;
 
-            tv.ItemsSource = items;
+            tv.ItemsSource = (IEnumerable)shownView ?? items;
+            filterRow = GetTemplateChild("filterRow") as RowDefinition;
+            UpdateFilterBar();
             expandAllButton = GetTemplateChild("PART_ExpandAllButton") as Button;
             collapseAllButton = GetTemplateChild("PART_CollapseAllButton") as Button;
             if (expandAllButton != null)
@@ -1723,8 +1725,23 @@ namespace Frosty.Core.Controls
         }
 
         private async void FilterBox_LostFocus(object sender, RoutedEventArgs e)
-        {            
-            string filterText = filterBox.Text;
+        {
+            await RunFilter(filterBox.Text);
+        }
+
+        // [DAI fix] lets the Options window's sidebar search filter every page
+        public Task FilterAsync(string filterText)
+        {
+            if (filterBox == null)
+                ApplyTemplate();
+            if (filterBox == null)
+                return Task.CompletedTask;
+            filterBox.Text = filterText;
+            return RunFilter(filterText);
+        }
+
+        private async Task RunFilter(string filterText)
+        {
             if (filterText == FilterText)
                 return;
 
@@ -1824,7 +1841,7 @@ namespace Frosty.Core.Controls
             if (items == null)
                 return;
 
-            foreach (FrostyPropertyGridItemData item in items)
+            foreach (FrostyPropertyGridItemData item in items.Where(IsShown))
             {
                 if (item.IsCategory)
                 {
@@ -1887,7 +1904,11 @@ namespace Frosty.Core.Controls
         {
             if (collapsedBeforeFilter != null)
                 return new List<string>(collapsedBeforeFilter);
+            return ReadCollapsedRows();
+        }
 
+        private List<string> ReadCollapsedRows()
+        {
             List<string> collapsed = new List<string>();
             if (items == null)
                 return collapsed;
@@ -1928,6 +1949,60 @@ namespace Frosty.Core.Controls
             }
         }
 
+        // [DAI fix] set by the Options window's sidebar: hides the filter bar, which the sidebar replaces
+        public bool FilterBarVisible
+        {
+            get => filterBarVisible;
+            set { filterBarVisible = value; UpdateFilterBar(); }
+        }
+
+        private bool filterBarVisible = true;
+        private RowDefinition filterRow;
+
+        private void UpdateFilterBar()
+        {
+            if (filterRow != null)
+                filterRow.Height = new GridLength(filterBarVisible ? 32 : 0);
+        }
+
+        // the top level groups, with IsHidden set by the last filter
+        public IEnumerable<FrostyPropertyGridItemData> Categories => (IEnumerable<FrostyPropertyGridItemData>)items ?? FrostyPropertyGridItemData.EmptyList;
+
+        private ICollection<string> shownCategories;
+        private ListCollectionView shownView;
+
+        private bool IsShown(FrostyPropertyGridItemData item) => shownCategories == null || shownCategories.Contains(item.DisplayName);
+
+        // [DAI fix] the Options window's sidebar shows only some groups of a page; null shows them all
+        public void ShowCategories(ICollection<string> names)
+        {
+            if (items == null)
+                return;
+
+            // rows are made again when they show, so they take their fold from the item
+            List<string> collapsed = ReadCollapsedRows();
+            foreach (FrostyPropertyGridItemData item in items.Where(item => item.IsCategory))
+            {
+                if (tv?.ItemContainerGenerator.ContainerFromItem(item) == null)
+                    continue;
+                item.IsExpanded = !collapsed.Contains(item.DisplayName);
+                foreach (FrostyPropertyGridItemData sub in SubCategories(item))
+                    sub.IsExpanded = !collapsed.Contains(item.DisplayName + "/" + sub.DisplayName);
+            }
+
+            shownCategories = names;
+            if (shownView == null)
+            {
+                shownView = new ListCollectionView(items) { Filter = item => IsShown((FrostyPropertyGridItemData)item) };
+                if (tv != null)
+                    tv.ItemsSource = shownView;
+            }
+            else
+            {
+                shownView.Refresh();
+            }
+        }
+
         // [DAI fix] every group and sub group, as GetCollapsedCategories names them
         public List<string> GetCategoryNames()
         {
@@ -1952,7 +2027,7 @@ namespace Frosty.Core.Controls
                 items.Add(ti);
 
             if (tv != null)
-                tv.ItemsSource = items;
+                tv.ItemsSource = (IEnumerable)shownView ?? items;
         }
 
         protected virtual FrostyPropertyGridItemData[] ProcessClassWithCategories(object value)

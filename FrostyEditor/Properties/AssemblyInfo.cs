@@ -52,7 +52,7 @@ using System.Windows.Markup;
 // [assembly: AssemblyVersion("1.0.*")]
 [assembly: AssemblyVersion("1.0.7.0")]
 [assembly: AssemblyFileVersion("1.7.9.0")]
-[assembly: AssemblyInformationalVersion("1.7.9-A3")]
+[assembly: AssemblyInformationalVersion("1.7.9")]
 
 #if FROSTY_DEVELOPER
 [assembly: XmlnsDefinition("FrostyDeveloper", "FrostyEditor.Controls")]

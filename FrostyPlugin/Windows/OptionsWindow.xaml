@@ -5,16 +5,16 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
         mc:Ignorable="d"
-        Title="Options" Height="720" Width="680" MinHeight="400" MinWidth="520" Loaded="OptionsWindow_Loaded" Closing="OptionsWindow_Closing"
+        Title="Options" Height="720" Width="680" MinHeight="400" MinWidth="520" Loaded="OptionsWindow_Loaded" Closing="OptionsWindow_Closing" PreviewKeyDown="OptionsWindow_PreviewKeyDown"
         ResizeMode="CanResize" WindowStartupLocation="CenterScreen" SnapsToDevicePixels="True">
     <Grid Background="{DynamicResource WindowBackground}">
         <Grid.RowDefinitions>
-            <RowDefinition Height="38"/>
+            <RowDefinition x:Name="bannerRow" Height="38"/>
             <RowDefinition/>
             <RowDefinition Height="38"/>
         </Grid.RowDefinitions>
 
-        <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
+        <Border x:Name="banner" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                 <TextBlock Text="&#xE946;" FontFamily="{DynamicResource IconFontFamily}" FontSize="14" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,1,8,0"/>
                 <TextBlock Text="Some options will require a restart of Frosty before becoming active" DockPanel.Dock="Bottom" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="3" Foreground="{DynamicResource SecondaryFontBrush}" FontSize="16" FontFamily="Global User Interface"/>
@@ -22,6 +22,48 @@
         </Border>
 
         <ctrl:FrostyTabControl x:Name="optionsTabControl" Grid.Row="1"/>
+
+        <!-- [DAI fix] UI Version 2's page: groups on the left, the picked one's settings on the right -->
+        <Grid x:Name="sidebarRoot" Grid.Row="1" Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="176"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Border Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,1,0">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top" Margin="8,8,8,4">
+                        <ctrl:FrostyWatermarkTextBox x:Name="sidebarSearchBox" WatermarkText="Search" BorderThickness="1" Height="26" VerticalContentAlignment="Center" ToolTip="Searches every setting's name and description (Ctrl+F). Esc clears it." TextChanged="sidebarSearchBox_TextChanged" PreviewKeyDown="sidebarSearchBox_PreviewKeyDown"/>
+                        <Viewbox Width="13" Height="13" HorizontalAlignment="Right" Margin="0,0,8,0" IsHitTestVisible="False">
+                            <Path Data="M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0Z M21 21l-4.3-4.3" Width="24" Height="24" Stroke="{DynamicResource IconBrush}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                        </Viewbox>
+                    </Grid>
+                    <TextBlock DockPanel.Dock="Bottom" Text="Some options need a restart of Frosty." TextWrapping="Wrap" FontSize="11" Margin="10,6,10,8" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                    <ListBox x:Name="sidebarList" IsSynchronizedWithCurrentItem="False" Background="Transparent" Padding="6,0,6,4" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="sidebarList_SelectionChanged">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="{x:Type ListBoxItem}" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                <Setter Property="Padding" Value="10,4,6,4"/>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Path=Name}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource FontColor}"/>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                        <ListBox.GroupStyle>
+                            <GroupStyle>
+                                <GroupStyle.HeaderTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Path=Name}" FontSize="10.5" FontWeight="SemiBold" Margin="4,10,0,3" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                                    </DataTemplate>
+                                </GroupStyle.HeaderTemplate>
+                            </GroupStyle>
+                        </ListBox.GroupStyle>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+            <Grid x:Name="sidebarPageHost" Grid.Column="1"/>
+            <TextBlock x:Name="sidebarNoMatch" Grid.Column="1" Text="No settings match the search." HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}" Visibility="Collapsed"/>
+        </Grid>
 
         <Border Grid.Row="2" Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0">
             <Grid Margin="8,7,8,8">

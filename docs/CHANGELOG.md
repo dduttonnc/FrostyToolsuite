@@ -23,6 +23,7 @@ Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[
 - Title bar logo: new `AppLogoMoon` (two `EllipseGeometry`, Exclude) and `AppLogoFlake` geometries drawn with `AccentGradientBrush` and `IconBrush` in the `FrostyWindow` template. `FrostyDockableWindow.ShowAppLogo` shows it instead of the window's icon, set on the Load Profile, profile select, key prompt, install errors and mod conflicts windows (`FrostyControls/Themes/Generic.xaml`, `FrostyControls/FrostyDockableWindow.cs` and those windows' .xaml)
 - `FillThemeMenu` builds the UIv2 Theme drop-down and the new UIv1 `themesMenuItem`: themes, then a UI Layout section that sets `UILayout` and runs `ApplyLayoutAndPanes` once the menu closes (`FrostyModManager/Windows/MainWindow.UIv2.cs`, `FrostyModManager/Windows/MainWindow.xaml`)
 - Property grid sub groups: a layout row named 'Group/Sub' puts its settings in a sub group (`IsSubCategory`, indented with `KeepsChildPadding`). Folding, Expand/Collapse All and the remembered folds include them as 'Group/Sub'. Options uses it for Main Window/Mod Lists and Mods & ModData/Mod Folders. Global `OptionsFoldedOnce`: the first open folds every group except Launch (`FrostyPlugin/Controls/FrostyPropertyGrid.cs`, `FrostyPlugin/Themes/Generic.xaml`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`)
+- UIv2 Options sidebar: global `OptionsSidebar` (default on, Options > Theme) with `UILayout` UIv2 hides the tabs and shows `sidebarList` (entries from `managerEntries`, game pages, plugin pages) and one grid per page. `FrostyPropertyGrid.ShowCategories` shows the entry's groups through a `ListCollectionView`, `FilterAsync` lets the search filter every page, `FilterBarVisible` hides the grid's filter row. Own size and fold keys (`OptionsSidebarWindowWidth/Height`, `OptionsSidebarFoldedGroups`), last entry in `OptionsSidebarPage` (`FrostyPlugin/Windows/OptionsWindow.Sidebar.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyPlugin/Controls/FrostyPropertyGrid.cs`, `FrostyPlugin/Themes/Generic.xaml`, `FrostyPlugin/FrostyCore.csproj`)
 
 ### QoL
 - Column sort: `GridViewColumnHeader.Click` cycles ascending, descending, off. `ModColumnSort` sorts inside the category (`ModCategoryGrouping.CompareCategories`), global `AvailableModsSort` (`FrostyModManager/Windows/MainWindow.ListTools.cs`, `FrostyModManager/Windows/MainWindow.ModList.cs`, `FrostyModManager/Windows/MainWindow.xaml`)
@@ -50,6 +51,7 @@ Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[
 
 ### Bug fixes
 - UIv2 Plugins page: the detail values had no `Foreground` and inherited a dark one. They use `FontColor` now (`FrostyModManager/Windows/MainWindow.xaml`)
+- `WindowChrome.CaptionHeight` was 32 for every window, so the 10 px under the 22 px `FrostyDockableWindow` title bar acted as the caption. New `CaptionAreaHeight` (32, dockable 22) sets it and the right edge hit test. Options ignores `WM_NCLBUTTONDBLCLK` on the caption (`FrostyControls/FrostyWindow.cs`, `FrostyControls/FrostyDockableWindow.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`)
 
 ## 1.7.9-A3
 
