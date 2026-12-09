@@ -82,6 +82,7 @@ Bug Fixes:
 - Applied Mods: a mod dropped below the last mod in the list no longer leaves a copy of its row stuck on screen. It now moves to the bottom of the list
 - UI Version 2: the Author, Plugin file and Version on the Plugins page were too dark to read
 - Options, Load Profile and other small windows: a double-click just below the title bar was taken as a title bar double-click, which made the window jump to full screen and back. Double-clicking the title bar of these windows does nothing now
+- Applied Mods in Top wins: a dragged mod could land on the other side of the line shown while dragging, and the line jumped between rows. It now always lands where the line is
 - The main window, when it was closed maximized, opened the next time with everything drawn small in one corner of the screen
 
 v1.7.8 - 2026.12.02.1
