@@ -499,6 +499,10 @@
                     <!-- [DAI fix] the Available Mods columns go back to their default widths -->
                     <MenuItem x:Name="resetColumnsMenuItem" Header="Reset Column Widths" Click="resetColumnsMenuItem_Click"/>
                 </MenuItem>
+                <!-- [DAI fix] themes and UI layout, filled when it opens -->
+                <MenuItem x:Name="themesMenuItem" Header="Themes" Height="26" SubmenuOpened="themesMenuItem_SubmenuOpened">
+                    <MenuItem Header="Theme"/>
+                </MenuItem>
                 <MenuItem x:Name="helpMenuItem" Header="Help" Height="26">
                     <MenuItem x:Name="aboutMenuItem" Header="About Universal Frosty Mod Manager" Click="aboutMenuItem_Click"/>
                 </MenuItem>
@@ -946,7 +950,7 @@
                                                                      KeyUp="availableModsFilter_KeyUp"/>
                                     </DockPanel>
 
-                                    <ListView x:Name="availableModsList" Grid.Row="2" Grid.Column="1" ItemContainerStyle="{StaticResource ModTooltipListViewItemStyle}" MouseDoubleClick="availableModsList_MouseDoubleClick" PreviewMouseLeftButtonDown="availableModsList_PreviewMouseLeftButtonDown" SelectionChanged="availableModsList_SelectionChanged" ContextMenuOpening="availableModsList_ContextMenuOpening" FocusManager.IsFocusScope="True" dd:DragDrop.UseDefaultDragAdorner="True" dd:DragDrop.DragHandler="{StaticResource ModListDragHandler}" dd:DragDrop.DropHandler="{StaticResource AvailableModsDropHandler}">
+                                    <ListView x:Name="availableModsList" Grid.Row="2" Grid.Column="1" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.VirtualizationMode="Standard" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.CanContentScroll="True" ItemContainerStyle="{StaticResource ModTooltipListViewItemStyle}" MouseDoubleClick="availableModsList_MouseDoubleClick" PreviewMouseLeftButtonDown="availableModsList_PreviewMouseLeftButtonDown" SelectionChanged="availableModsList_SelectionChanged" ContextMenuOpening="availableModsList_ContextMenuOpening" FocusManager.IsFocusScope="True" dd:DragDrop.UseDefaultDragAdorner="True" dd:DragDrop.DragHandler="{StaticResource ModListDragHandler}" dd:DragDrop.DropHandler="{StaticResource AvailableModsDropHandler}">
                                         <!-- [DAI fix] Reconfigure... -->
                                         <ListView.ContextMenu>
                                             <ContextMenu>
@@ -1524,6 +1528,10 @@
                                         <!-- [DAI fix] Reconfigure... -->
                                         <ListBox.ContextMenu>
                                             <ContextMenu>
+                                                <MenuItem x:Name="appliedModsUnapplyMenuItem" Header="Unapply"
+                                                          ToolTip="Take it out of the Applied Mods list, like the X button. The mod stays installed."
+                                                          Click="removeButton_Click" />
+                                                <Separator x:Name="appliedModsUnapplySeparator"/>
                                                 <MenuItem x:Name="appliedModsShowInFolderMenuItem" Header="Show in Folder"
                                                           ToolTip="Open the mods folder with this mod's file selected"
                                                           Click="appliedModsShowInFolderMenuItem_Click" />

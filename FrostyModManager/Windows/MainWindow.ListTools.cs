@@ -33,7 +33,20 @@ namespace FrostyModManager
             columnSort.IsApplied = mod => selectedPack != null && selectedPack.AppliedMods.Exists(x => x.ModName == mod.ModDetails.Title);
             availableModsList.AddHandler(GridViewColumnHeader.ClickEvent, new RoutedEventHandler(AvailableColumnHeader_Click));
             NewMods.Current.PropertyChanged += (s, e) => UpdateClearNewButton();
+            availableModsList.Loaded += (s, e) => BuildOnlyVisibleRows();
             UpdateFilterWatermark();
+        }
+
+        // the theme's GridView template turns content scrolling off, so the list built every row on each sort or filter;
+        // with it back on only the rows on screen are built (the list keeps pixel scrolling)
+        private void BuildOnlyVisibleRows()
+        {
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                ScrollViewer viewer = FindDescendant<ScrollViewer>(availableModsList);
+                if (viewer?.Template?.FindName("PART_ScrollContentPresenter", viewer) is ScrollContentPresenter presenter && !presenter.CanContentScroll)
+                    presenter.CanContentScroll = true;
+            }), DispatcherPriority.Loaded);
         }
 
         #region -- Filter --
@@ -77,6 +90,10 @@ namespace FrostyModManager
             string start = v2 ? "Search mods" : "Filter";
             availableModsFilterTextBox.WatermarkText = FilterAsYouType ? start : start + ", then press Enter";
         }
+
+        private const string RootGroupKey = "RootDescriptionGroup";
+        private static bool RootDescriptionGroupOn => Config.Get<bool>(RootGroupKey, true);
+        private static bool IsRootDescriptionGroup(string name) => name == ModCategoryGrouping.RootDescriptionCategory;
 
         internal static bool HasRootDescription(IFrostyMod mod)
         {
@@ -141,7 +158,10 @@ namespace FrostyModManager
 
             Config.Add(ColumnSortKey, columnSort.Column == null ? "" : columnSort.Column + (columnSort.Descending ? "|desc" : "|asc"));
             Config.Save();
-            GroupAvailableMods();
+
+            // only the order changes, so the groups aren't rebuilt
+            ListCollectionView view = (ListCollectionView)CollectionViewSource.GetDefaultView(availableModsList.ItemsSource);
+            view.CustomSort = AvailableModsSort(v2 ? (IComparer)v2Sort : modCategories);
         }
 
         private IComparer AvailableModsSort(IComparer normal)

@@ -18,6 +18,8 @@ The Editor was not released in this version.
 
 ### UI
 - Rename to Universal Frosty Editor: window titles, message box captions, About, crash box, log, Discord status, splash and assembly title. Exe name unchanged. New `AppIcon.ico` (`FrostyEditor/AppIcon.ico`, `FrostyPlugin/AppIcon.ico`, `FrostyEditor/Windows/SplashWindow.xaml`, `FrostyPlugin/App.cs` and the files with captions)
+- Title bar logo: the theme-colored moon (`AppLogoMoon`, `AppLogoFlake`) in the `FrostyWindow` template, and `ShowAppLogo` on the Editor's Load Profile window (`FrostyControls/Themes/Generic.xaml`, `FrostyControls/FrostyDockableWindow.cs`, `FrostyEditor/Windows/PrelaunchWindow2.xaml`)
+- Options: global `OptionsFoldedOnce` folds every group except Launch on the first open (`FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyPlugin/Controls/FrostyPropertyGrid.cs`)
 
 ## 1.7.9-A3
 

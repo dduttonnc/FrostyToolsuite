@@ -6,7 +6,7 @@
         xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
         mc:Ignorable="d"
         Title="Enter Key" Height="244" Width="305"
-        ResizeMode="NoResize" Icon="/FrostyCore;component/AppIcon.ico"
+        ResizeMode="NoResize" Icon="/FrostyCore;component/AppIcon.ico" ShowAppLogo="True"
         WindowStartupLocation="CenterScreen">
     
     <Grid Background="{DynamicResource WindowBackground}">

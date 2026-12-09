@@ -4,7 +4,7 @@
         xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
         Title="Mod Conflicts" Height="520" Width="760"
         ResizeMode="CanResize" MinHeight="320" MinWidth="560" WindowStartupLocation="CenterOwner"
-        Icon="/FrostyModManager;component/AppIcon.ico">
+        Icon="/FrostyModManager;component/AppIcon.ico" ShowAppLogo="True">
     <Grid Background="{DynamicResource WindowBackground}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>

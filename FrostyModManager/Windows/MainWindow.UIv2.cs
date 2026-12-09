@@ -1,4 +1,4 @@
-using Frosty.Controls;
+﻿using Frosty.Controls;
 using Frosty.Core;
 using Frosty.Core.Mod;
 using Frosty.Core.Windows;
@@ -506,14 +506,55 @@ namespace FrostyModManager
         private void v2ThemeButton_Click(object sender, RoutedEventArgs e)
         {
             ContextMenu menu = new ContextMenu { PlacementTarget = (UIElement)sender, Placement = PlacementMode.Bottom };
+            FillThemeMenu(menu.Items);
+            menu.IsOpen = true;
+        }
+
+        // [DAI fix] the UIv1 Themes menu shows the same list as the UIv2 Theme drop-down
+        private void themesMenuItem_SubmenuOpened(object sender, RoutedEventArgs e)
+        {
+            if (e.OriginalSource == themesMenuItem)
+                FillThemeMenu(themesMenuItem.Items);
+        }
+
+        private void FillThemeMenu(ItemCollection items)
+        {
+            items.Clear();
             for (int i = 0; i < FrostyThemeManager.ThemeNames.Length; i++)
             {
                 string name = FrostyThemeManager.ThemeNames[i];
                 MenuItem item = new MenuItem { Header = FrostyThemeManager.ThemeDisplayNames[i], IsChecked = name == FrostyThemeManager.CurrentTheme };
                 item.Click += (s, a) => PickTheme(name);
-                menu.Items.Add(item);
+                items.Add(item);
             }
-            menu.IsOpen = true;
+
+            items.Add(new Separator());
+            items.Add(new MenuItem { Header = "UI Layout", IsEnabled = false, FontWeight = FontWeights.SemiBold });
+            string current = IsUIv2Wanted ? "UIv2" : "UIv1";
+            string[] layouts = { "UIv1", "UIv2" };
+            string[] headers = { "UI Version 1", "UI Version 2 (experimental)" };
+            for (int i = 0; i < layouts.Length; i++)
+            {
+                string layout = layouts[i];
+                MenuItem item = new MenuItem { Header = headers[i], IsChecked = layout == current };
+                item.Click += (s, a) => PickLayout(layout);
+                items.Add(item);
+            }
+        }
+
+        // the same switch as Options > Theme > Layout; waits for the menu to close, since the switch moves the controls
+        private void PickLayout(string layout)
+        {
+            if ((layout == "UIv2") == IsUIv2Wanted)
+                return;
+            Config.Add(LayoutKey, layout);
+            Config.Save();
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                ApplyLayoutAndPanes();
+                UpdateFilterWatermark();
+                GroupAvailableMods();
+            }), DispatcherPriority.Background);
         }
 
         // during Dragon Age Day the event theme would win, so a pick here also sets the event's theme
@@ -551,6 +592,7 @@ namespace FrostyModManager
             availableModsList.ItemContainerStyle = (Style)FindResource(columns ? "ModTooltipListViewItemStyle" : "V2LibraryItemStyle");
             ScrollViewer.SetHorizontalScrollBarVisibility(availableModsList, columns ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled);
             resetColumnsMenuItem.Visibility = columns ? Visibility.Visible : Visibility.Collapsed;
+            BuildOnlyVisibleRows();
         }
 
         private void v2FoldersToggle_Click(object sender, RoutedEventArgs e)
@@ -977,9 +1019,7 @@ namespace FrostyModManager
 
             if (Grouping is ModCategoryGrouping groups)
             {
-                string first = groups.CategoryOf(a);
-                string second = groups.CategoryOf(b);
-                int category = ModCategoryGrouping.Nested ? ModCategoryGrouping.ComparePaths(first, second) : string.Compare(first, second, StringComparison.CurrentCultureIgnoreCase);
+                int category = groups.CompareCategories(a, b);
                 if (category != 0)
                     return category;
             }

@@ -699,11 +699,13 @@ namespace Frosty.Core.Windows
         private static readonly string[][] categoryLayout =
         {
             new[] { "Launch", nameof(UseSteamProtocol), nameof(EarlyModLoader), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(PostLaunchBehavior), nameof(CommandLineArgs) },
-            new[] { "Mods & ModData", nameof(UseCustomModsDirectory), nameof(CustomModsDirectory), nameof(InputModFolders), nameof(KeepDrawerOpen), nameof(MaxCasFileSize), nameof(UseAltSymLink), nameof(ConfirmStopApply), nameof(WarnModConflicts) },
+            new[] { "Mods & ModData", nameof(ConfirmStopApply), nameof(WarnModConflicts), nameof(MaxCasFileSize), nameof(UseAltSymLink) },
+            new[] { "Mods & ModData/Mod Folders", nameof(UseCustomModsDirectory), nameof(CustomModsDirectory), nameof(InputModFolders), nameof(KeepDrawerOpen) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
             new[] { "Theme", nameof(Layout), nameof(Theme), nameof(IconSet), nameof(FontSize), nameof(ColumnDividers), nameof(CenterPaneArt) },
             new[] { "Dragon Age Day", nameof(DragonAgeDayTheme), nameof(DragonAgeDaySplash) },
-            new[] { "Main Window", nameof(FloatingPanes), nameof(MovePanesTogether), nameof(ToolbarTools), nameof(ShortcutButton), nameof(ModTooltips), nameof(FollowSelection), nameof(HighlightNewMods), nameof(FilterAsYouType), nameof(ManualCategories), nameof(LogWrap), nameof(SmoothResize) },
+            new[] { "Main Window", nameof(FloatingPanes), nameof(MovePanesTogether), nameof(ToolbarTools), nameof(ShortcutButton), nameof(LogWrap), nameof(SmoothResize) },
+            new[] { "Main Window/Mod Lists", nameof(ModTooltips), nameof(FollowSelection), nameof(HighlightNewMods), nameof(FilterAsYouType), nameof(RootDescriptionGroup), nameof(ManualCategories) },
             new[] { "Startup and Loading", nameof(RememberChoice), nameof(SingleInstance), nameof(ProfileView), nameof(ProgressView) },
             new[] { "Performance", nameof(WorkerPriority), nameof(WorkerThreads) },
             new[] { "Updates", nameof(UpdateCheck) },
@@ -837,6 +839,13 @@ namespace Frosty.Core.Windows
         [Description("The Available Mods list is filtered while you type in the Filter box. Esc clears it. Turn off to filter only when you press Enter, as before. On by default.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool FilterAsYouType { get; set; } = true;
+
+        // [DAI fix] read by the Mod Manager's Available Mods grouping
+        [Category("Interface")]
+        [DisplayName("Root Description File Group")]
+        [Description("Mods that change the root description file (the Has Root Description File flag, seen on Veilguard mods) are listed together in their own group at the top of Available Mods, instead of in their categories. The group only shows when a mod has the flag. Turn off to keep them in their categories. On by default.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool RootDescriptionGroup { get; set; } = true;
 
         public static void ApplyModTooltips()
         {
@@ -991,6 +1000,7 @@ namespace Frosty.Core.Windows
             FollowSelection = Config.Get<bool>("AppliedSelectsAvailable", false);
             HighlightNewMods = Config.Get<bool>("HighlightNewMods", true);
             FilterAsYouType = Config.Get<bool>("FilterAsYouType", true);
+            RootDescriptionGroup = Config.Get<bool>("RootDescriptionGroup", true);
             ToolbarTools = Config.Get<bool>("ToolbarTools", true);
             ShortcutButton = Config.Get<bool>("ShortcutButton", true);
             CenterPaneArt = Config.Get<bool>("CenterPaneArt", false);
@@ -1038,6 +1048,7 @@ namespace Frosty.Core.Windows
             Config.Add("AppliedSelectsAvailable", FollowSelection);
             Config.Add("HighlightNewMods", HighlightNewMods);
             Config.Add("FilterAsYouType", FilterAsYouType);
+            Config.Add("RootDescriptionGroup", RootDescriptionGroup);
             Config.Add("ToolbarTools", ToolbarTools);
             Config.Add("ShortcutButton", ShortcutButton);
             Config.Add("CenterPaneArt", CenterPaneArt);
@@ -1341,6 +1352,8 @@ namespace Frosty.Core.Windows
 
         // [DAI fix] folded groups are remembered, as "page/group" entries
         private const string FoldedGroupsKey = "OptionsFoldedGroups";
+        // [DAI fix] once for everyone: every group starts folded except Launch, then the folds are remembered as before
+        private const string FoldedOnceKey = "OptionsFoldedOnce";
 
         private string GetFoldedGroups()
         {
@@ -1356,6 +1369,7 @@ namespace Frosty.Core.Windows
         private void LoadPages()
         {
             string[] foldedGroups = Config.Get<string>(FoldedGroupsKey, "").Split('|');
+            bool foldOnce = !Config.Get<bool>(FoldedOnceKey, false);
 
             // Add default settings
             if (App.PluginManager.IsManagerType(PluginManagerType.Editor))
@@ -1389,8 +1403,18 @@ namespace Frosty.Core.Windows
                     Content = pg
                 };
                 string page = ti.Header + "/";
-                pg.SetCollapsedCategories(foldedGroups.Where(group => group.StartsWith(page)).Select(group => group.Substring(page.Length)).ToList());
+                if (foldOnce)
+                    pg.SetCollapsedCategories(pg.GetCategoryNames().Where(group => group != "Launch").ToList());
+                else
+                    pg.SetCollapsedCategories(foldedGroups.Where(group => group.StartsWith(page)).Select(group => group.Substring(page.Length)).ToList());
                 optionsTabControl.Items.Add(ti);
+            }
+
+            if (foldOnce)
+            {
+                Config.Add(FoldedOnceKey, true);
+                Config.Add(FoldedGroupsKey, GetFoldedGroups());
+                Config.Save();
             }
 
             optionsTabControl.SelectedIndex = 0;

@@ -12,6 +12,8 @@ The Editor was not released in this version. These changes will be in the first 
 
 ### UI
 - New name and icon: Universal Frosty Editor
+- The top left logo is the new moon, in your theme's colors
+- Options: every group starts folded once except Launch
 
 ## 1.7.9-A3
 

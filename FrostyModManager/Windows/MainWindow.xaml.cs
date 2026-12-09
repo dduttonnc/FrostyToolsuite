@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
@@ -2724,12 +2724,17 @@ namespace FrostyModManager
             bool reconfigure = mod != null && DaiCanReconfigure(mod);
             // [DAI fix] Expand All and Collapse All show when the pack has categories
             bool categories = selectedPack != null && selectedPack.AppliedMods.Any(applied => applied.IsSeparator);
+            // [DAI fix] Unapply does what the X button does
+            int unapply = appliedModsList.SelectedItems.OfType<FrostyAppliedMod>().Count(applied => !applied.IsSeparator);
+            appliedModsUnapplyMenuItem.Visibility = unapply > 0 ? Visibility.Visible : Visibility.Collapsed;
+            appliedModsUnapplyMenuItem.Header = unapply > 1 ? $"Unapply {unapply} Mods" : "Unapply";
+            appliedModsUnapplySeparator.Visibility = (unapply > 0 && (showFile || reconfigure || categories)) ? Visibility.Visible : Visibility.Collapsed;
             appliedModsShowInFolderMenuItem.Visibility = showFile ? Visibility.Visible : Visibility.Collapsed;
             appliedModsReconfigureMenuItem.Visibility = reconfigure ? Visibility.Visible : Visibility.Collapsed;
             appliedModsFoldSeparator.Visibility = ((showFile || reconfigure) && categories) ? Visibility.Visible : Visibility.Collapsed;
-            foreach (MenuItem item in appliedModsList.ContextMenu.Items.OfType<MenuItem>().Where(item => item != appliedModsReconfigureMenuItem && item != appliedModsShowInFolderMenuItem))
+            foreach (MenuItem item in appliedModsList.ContextMenu.Items.OfType<MenuItem>().Where(item => item != appliedModsReconfigureMenuItem && item != appliedModsShowInFolderMenuItem && item != appliedModsUnapplyMenuItem))
                 item.Visibility = categories ? Visibility.Visible : Visibility.Collapsed;
-            if (!showFile && !reconfigure && !categories)
+            if (unapply == 0 && !showFile && !reconfigure && !categories)
                 e.Handled = true;
         }
 

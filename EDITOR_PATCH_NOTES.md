@@ -20,6 +20,8 @@ The Editor was not released in this version. The changes below will be in the fi
 
 UI:
 - Frosty Mod Manager is now Universal Frosty Mod Manager and the Frosty Editor is now Universal Frosty Editor, with a new winter moon icon on the program, title bars and taskbar. The program files keep their names, so shortcuts still work
+- The logo in the top left of the Editor and its Load Profile window is the new moon too, drawn in your theme's colors
+- Options: every group starts folded once, except Launch, so the window is easier to read. After that your folds are remembered as before
 
 v1.7.9-A3 - 2026.12.08.1
 --------

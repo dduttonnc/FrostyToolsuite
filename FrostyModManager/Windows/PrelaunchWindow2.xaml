@@ -6,7 +6,7 @@
                            xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
                            xmlns:dd="urn:gong-wpf-dragdrop"
                            xmlns:local="clr-namespace:FrostyModManager.Windows"
-                           Icon="/FrostyCore;component/AppIcon.ico"
+                           Icon="/FrostyCore;component/AppIcon.ico" ShowAppLogo="True"
                            mc:Ignorable="d"
                            Title="Load Profile" Height="400" Width="740" MinHeight="250" MinWidth="740" Loaded="Window_Loaded" Closing="Window_Closing"
                            ResizeMode="CanResize" WindowStartupLocation="CenterScreen" SnapsToDevicePixels="True">

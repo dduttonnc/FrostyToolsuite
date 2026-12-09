@@ -20,14 +20,22 @@ Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[
 ### UI
 - Rename to Universal Frosty Mod Manager / Editor: window titles, message box captions, tray, About, crash box, log, splash and assembly title. Exe names unchanged. New 16 to 256 px `AppIcon.ico` (`FrostyModManager/AppIcon.ico`, `FrostyPlugin/AppIcon.ico`, `FrostyEditor/AppIcon.ico`, `FrostyModManager/Controls/SplashHeader.xaml`, `FrostyPlugin/App.cs` and the files with captions)
 - UIv2 with the category list off: `ShowV2Columns` puts the UIv1 `GridView`, item style and Reset Column Widths back (`FrostyModManager/Windows/MainWindow.UIv2.cs`)
+- Title bar logo: new `AppLogoMoon` (two `EllipseGeometry`, Exclude) and `AppLogoFlake` geometries drawn with `AccentGradientBrush` and `IconBrush` in the `FrostyWindow` template. `FrostyDockableWindow.ShowAppLogo` shows it instead of the window's icon, set on the Load Profile, profile select, key prompt, install errors and mod conflicts windows (`FrostyControls/Themes/Generic.xaml`, `FrostyControls/FrostyDockableWindow.cs` and those windows' .xaml)
+- `FillThemeMenu` builds the UIv2 Theme drop-down and the new UIv1 `themesMenuItem`: themes, then a UI Layout section that sets `UILayout` and runs `ApplyLayoutAndPanes` once the menu closes (`FrostyModManager/Windows/MainWindow.UIv2.cs`, `FrostyModManager/Windows/MainWindow.xaml`)
+- Property grid sub groups: a layout row named 'Group/Sub' puts its settings in a sub group (`IsSubCategory`, indented with `KeepsChildPadding`). Folding, Expand/Collapse All and the remembered folds include them as 'Group/Sub'. Options uses it for Main Window/Mod Lists and Mods & ModData/Mod Folders. Global `OptionsFoldedOnce`: the first open folds every group except Launch (`FrostyPlugin/Controls/FrostyPropertyGrid.cs`, `FrostyPlugin/Themes/Generic.xaml`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`)
 
 ### QoL
 - Column sort: `GridViewColumnHeader.Click` cycles ascending, descending, off. `ModColumnSort` sorts inside the category (`ModCategoryGrouping.CompareCategories`), global `AvailableModsSort` (`FrostyModManager/Windows/MainWindow.ListTools.cs`, `FrostyModManager/Windows/MainWindow.ModList.cs`, `FrostyModManager/Windows/MainWindow.xaml`)
 - Filter: `TextChanged` restarts a 250 ms timer that runs `RefreshFilter` (global `FilterAsYouType`, default on). Esc clears. The clear on `LostFocus` is gone, so Apply keeps the text (`FrostyModManager/Windows/MainWindow.ListTools.cs`, `FrostyModManager/Windows/MainWindow.xaml.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`)
 - `clearNewButton` calls `NewMods.Clear`, shown while `NewMods.AnyNew`. Apply Mod(s) and double-click run `ClearNewMods` on the applied mods (`FrostyModManager/Windows/MainWindow.NewMods.cs`, `FrostyModManager/Windows/MainWindow.ListTools.cs`, `FrostyModManager/Windows/MainWindow.xaml.cs`)
+- Applied Mods menu: `appliedModsUnapplyMenuItem` runs `removeButton_Click`, shown when a mod (not a category row) is selected (`FrostyModManager/Windows/MainWindow.xaml`, `FrostyModManager/Windows/MainWindow.xaml.cs`)
+
+### Performance
+- Available Mods virtualizes: `IsVirtualizingWhenGrouping`, Standard mode, pixel scroll, and `BuildOnlyVisibleRows` turns `CanContentScroll` back on for the GridView `ScrollContentPresenter` (the theme template sets it off). `ModGroup_Loaded` sets each group's fold both ways from `foldedModGroups`, since a group is built again when it scrolls back. A column click only sets `CustomSort` (`FrostyModManager/Windows/MainWindow.ListTools.cs`, `FrostyModManager/Windows/MainWindow.ModList.cs`, `FrostyModManager/Windows/MainWindow.UIv2.cs`, `FrostyModManager/Windows/MainWindow.xaml`)
 
 ### DAV
 - `rootDescriptionFilterButton` keeps mods where `HasRootDescription` (the mod or a collection member has `HasRootResource`). Shown only while a mod has it (`FrostyModManager/Windows/MainWindow.ListTools.cs`, `FrostyModManager/Windows/MainWindow.xaml`)
+- `ModCategoryGrouping.GroupOf` puts `HasRootDescription` mods in a 'Root Description File' group, first in `CompareCategories` and in `GroupNames`, while global `RootDescriptionGroup` (default on) and the list is grouped. Manual categories can't move mods into it or rename it (`FrostyModManager/Windows/MainWindow.ModList.cs`, `FrostyModManager/Windows/MainWindow.ListTools.cs`, `FrostyModManager/Windows/MainWindow.ModFiles.cs`, `FrostyModManager/Windows/MainWindow.UIv2.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`)
 
 ## 1.7.9-A3
 
