@@ -2,7 +2,7 @@
 
 The detail behind [EDITOR_PATCH_NOTES.md](../EDITOR_PATCH_NOTES.md): what changed in the code and which files. Same three sections, newest first:
 
-1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.9-A3, v1.7.8, v1.7.7.1, v1.7.6, v1.7.5, v1.7.1 and v1.7
+1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.8, v1.7.7.1, v1.7.6, v1.7.5, v1.7.1 and v1.7
 2. [J-Lyt's Frosty](#2-j-lyts-frosty): v1.0.7 builds
 3. [Original Frosty Toolsuite](#3-original-frosty-toolsuite): v1.0.0 to v1.0.6.4
 
@@ -16,21 +16,15 @@ Code changes are marked with a `[DAI fix]` comment (`[MEA fix]`, `[DS fix]`, `[S
 
 The Editor was not released in this version.
 
-### UI
-- Rename to Universal Frosty Editor: window titles, message box captions, About, crash box, log, Discord status, splash and assembly title. Exe name unchanged. New `AppIcon.ico` (`FrostyEditor/AppIcon.ico`, `FrostyPlugin/AppIcon.ico`, `FrostyEditor/Windows/SplashWindow.xaml`, `FrostyPlugin/App.cs` and the files with captions)
-- Title bar logo: the theme-colored moon (`AppLogoMoon`, `AppLogoFlake`) in the `FrostyWindow` template, and `ShowAppLogo` on the Editor's Load Profile window (`FrostyControls/Themes/Generic.xaml`, `FrostyControls/FrostyDockableWindow.cs`, `FrostyEditor/Windows/PrelaunchWindow2.xaml`)
-- Options: global `OptionsFoldedOnce` folds every group except Launch on the first open (`FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyPlugin/Controls/FrostyPropertyGrid.cs`)
-
-## 1.7.9-A3
-
-Tag `2026.12.08.1`. The Editor was not released in this version.
-
 ### New
 - Project save: `ProjectFileWriter` writes any layout of the `ProjectFormat` table and `FrostyProject.Save` goes through it. `SaveFormat.Current` picks project 14 as 1.0.6.x wrote it and mod version 5 for DAI and MEA, the newest for every other game or when `AlwaysSaveNewestFormat` (Options > Editor) is on. What the layout can't hold (mod page link, superbundles a chunk was added to, plugin custom actions) goes in a block after the custom actions, where other Editors stop reading. `ProjectFile.ReadExtra` reads it back (`FrostyPlugin/IO/ProjectFileWriter.cs` (new), `FrostyPlugin/IO/SaveFormat.cs` (new), `FrostyPlugin/IO/ProjectFile.cs`, `FrostyPlugin/IO/ProjectFormat.cs`, `FrostyPlugin/FrostyProject.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyPlugin/FrostyCore.csproj`)
 - Mod export: `FrostyModWriter` follows `SaveFormat`. Version 5 mods are written as 1.0.6.3 wrote them: no Dex name or Dex resource, no superbundle list on chunks, res and chunk flags set its way, no plugin custom assets. Save and export log the format used (`FrostyPlugin/IO/FrostyModWriter.cs`, `FrostyEditor/Windows/MainWindow.xaml.cs`)
 
 ### UI
+- Rename to Universal Frosty Editor: window titles, message box captions, About, crash box, log, Discord status, splash and assembly title. Exe name unchanged. New `AppIcon.ico` (`FrostyEditor/AppIcon.ico`, `FrostyPlugin/AppIcon.ico`, `FrostyEditor/Windows/SplashWindow.xaml`, `FrostyPlugin/App.cs` and the files with captions)
+- Title bar logo: the theme-colored moon (`AppLogoMoon`, `AppLogoFlake`) in the `FrostyWindow` template, and `ShowAppLogo` on the Editor's Load Profile window (`FrostyControls/Themes/Generic.xaml`, `FrostyControls/FrostyDockableWindow.cs`, `FrostyEditor/Windows/PrelaunchWindow2.xaml`)
 - Mesh import window: other games get `FrostyMeshImportSettingsOtherGames` (Skeleton, Single Depth Section, Kill Depth Sections, general wording). `FrostyMeshImportSettings` with Keep Sections Whole and the 63-bone wording is shown for DAI only. The importer still reads one settings object.
+- Options: global `OptionsFoldedOnce` folds every group except Launch on the first open (`FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyPlugin/Controls/FrostyPropertyGrid.cs`)
 
 ### QoL
 - Number boxes: text that is not a plain number is solved with `DataTable.Compute` (`TrySolve`, `ParseNumber`). Whole number types drop the fraction. Int and uint boxes keep hex and name hashing. The numpad * key no longer reaches the tree while a box has focus (`FrostyPlugin/Controls/Editors/FrostyNumberEditor.cs`, `FrostyPlugin/Controls/FrostyPropertyGrid.cs`)
