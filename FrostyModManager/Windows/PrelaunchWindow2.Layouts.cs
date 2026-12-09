@@ -243,6 +243,7 @@ namespace FrostyModManager.Windows
                 V3StatusText.Text = v3.NotSupported ? "Not Supported" : IsTested(v3.ProfileName) ? "Tested" : "Untested";
                 V3StatusText.SetResourceReference(TextBlock.ForegroundProperty, status);
                 V3StatusBack.SetResourceReference(Border.BackgroundProperty, status);
+                V3AntiCheatBadge.Visibility = v3.AntiCheat ? Visibility.Visible : Visibility.Collapsed;
                 V3StatusBadge.ToolTip = v3.NotSupported ? NotSupportedReason(v3.ProfileName) : IsTested(v3.ProfileName) ? "Tested with this version of Frosty." : "Nobody has tested this game with this version of Frosty yet.";
 
                 bool grouped = ConfigurationListView.Items.GroupDescriptions.Count > 0;

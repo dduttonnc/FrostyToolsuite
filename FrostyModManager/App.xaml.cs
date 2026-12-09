@@ -41,6 +41,14 @@ namespace FrostyModManager
         public static bool LaunchAfterLoad { get; set; }
         public static string LaunchArgs { get; private set; }
 
+        // [DAI fix] Shift held at start shows the game list even when a game is remembered
+        public static bool ShiftAtStart { get; private set; }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern short GetAsyncKeyState(int key);
+
+        public static bool ShiftHeld() => (GetAsyncKeyState(0x10) & 0x8000) != 0;
+
         public static PluginManager PluginManager { get => Frosty.Core.App.PluginManager; private set => Frosty.Core.App.PluginManager = value; }
         public static NotificationManager NotificationManager { get => Frosty.Core.App.NotificationManager; private set => Frosty.Core.App.NotificationManager = value; }
 
@@ -60,10 +68,12 @@ namespace FrostyModManager
             Frosty.Core.App.Version = version + " - " + Frosty.Core.App.BuildVersion;
 
             Frosty.Core.App.IsEditor = false;
-            Frosty.Core.App.Title = "Frosty Mod Manager";
+            Frosty.Core.App.Title = "Universal Frosty Mod Manager";
 
             Logger = new FrostyLogger();
-            Logger.Log("Frosty Mod Manager v{0}", Frosty.Core.App.Version);
+            Logger.Log("Universal Frosty Mod Manager v{0}", Frosty.Core.App.Version);
+            if (WineSupport.IsWine)
+                Logger.Log(WineSupport.Describe());
 
             FileUnblocker.UnblockDirectory(".\\");
             AppDomain.CurrentDomain.AssemblyResolve += CurrentDomain_AssemblyResolve;
@@ -92,7 +102,7 @@ namespace FrostyModManager
             DiagnosticLog.Detail("Unhandled error: " + exp);
             TrayIcon.Remove();
 
-            FrostyExceptionBox.Show(exp, "Frosty Mod Manager");
+            FrostyExceptionBox.Show(exp, "Universal Frosty Mod Manager");
             Environment.Exit(0);
         }
 
@@ -127,6 +137,8 @@ namespace FrostyModManager
 
         private void Application_Startup(object sender, StartupEventArgs e)
         {
+            ShiftAtStart = ShiftHeld();
+
             if (!File.Exists($"{Frosty.Core.App.GlobalSettingsPath}/manager_config.json"))
             {
                 Config.UpgradeConfigs();
@@ -167,7 +179,7 @@ namespace FrostyModManager
                 {
                     if (e.Args.Length < 2)
                     {
-                        FrostyMessageBox.Show("-launch argument found, but missing profile name", "Frosty Mod Manager");
+                        FrostyMessageBox.Show("-launch argument found, but missing profile name", "Universal Frosty Mod Manager");
                         Current.Shutdown();
                         return;
                     }

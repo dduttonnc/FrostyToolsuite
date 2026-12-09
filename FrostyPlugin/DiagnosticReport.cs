@@ -81,6 +81,8 @@ namespace Frosty.Core
         private static void LogSystem()
         {
             DiagnosticLog.Log($"Frosty {App.Version}, running from {AppDomain.CurrentDomain.BaseDirectory} ({DescribeDrive(AppDomain.CurrentDomain.BaseDirectory)})");
+            if (WineSupport.IsWine)
+                DiagnosticLog.Log($"{WineSupport.Describe()} Frosty's folder on Linux: {WineSupport.ToUnixPath(AppDomain.CurrentDomain.BaseDirectory)}");
 
             string windows = Environment.OSVersion.VersionString;
             using (RegistryKey key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion"))

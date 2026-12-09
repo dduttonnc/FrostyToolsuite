@@ -160,7 +160,7 @@ namespace FrostyModManager
         {
             List<string> files = mods.Select(mod => mod.Path).Where(File.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             if (files.Count < mods.Count)
-                FrostyMessageBox.Show("Some of these files are no longer in your input folders. Opening Not Installed again reads the folders again.", "Frosty Mod Manager");
+                FrostyMessageBox.Show("Some of these files are no longer in your input folders. Opening Not Installed again reads the folders again.", "Universal Frosty Mod Manager");
             if (files.Count > 0)
                 InstallMods(files.ToArray());
         }

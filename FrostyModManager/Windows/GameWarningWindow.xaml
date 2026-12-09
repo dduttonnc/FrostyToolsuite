@@ -1,0 +1,40 @@
+﻿<ctrl:FrostyDockableWindow x:Class="FrostyModManager.GameWarningWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
+        Width="520" SizeToContent="Height" ResizeMode="NoResize" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Icon="/FrostyModManager;component/AppIcon.ico" ShowAppLogo="True">
+    <!-- [DAI fix] a warning with "Don't warn me again for this game" -->
+    <Grid Background="{DynamicResource WindowBackground}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="38"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock x:Name="messageText" Margin="14,12,14,10" TextWrapping="Wrap" Foreground="{DynamicResource FontColor}"/>
+
+        <ItemsControl x:Name="itemsList" Grid.Row="1" Margin="26,0,14,10" Visibility="Collapsed">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <TextBlock Text="{Binding StringFormat={}&#x2022;  {0}}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource HeaderFontBrush}" Margin="0,1"/>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <TextBlock x:Name="linkBlock" Grid.Row="2" Margin="14,0,14,12" Visibility="Collapsed">
+            <Hyperlink x:Name="link" Click="link_Click" Foreground="{DynamicResource AccentBrush}" TextDecorations="{x:Null}" FocusVisualStyle="{x:Null}"/>
+        </TextBlock>
+
+        <Border Grid.Row="3" Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0">
+            <DockPanel LastChildFill="False">
+                <CheckBox x:Name="dontWarnCheckBox" DockPanel.Dock="Left" VerticalAlignment="Center" Margin="12,0,0,0" Foreground="{DynamicResource FontColor}" ToolTip="Bring it back with Show Turned Off Warnings Again (Options > Mods &amp; ModData)">
+                    <TextBlock Text="Don't warn me again for this game" Margin="4,-1,0,0" Foreground="{DynamicResource FontColor}"/>
+                </CheckBox>
+                <Button x:Name="cancelButton" DockPanel.Dock="Right" Content="Cancel" MinWidth="75" Padding="10,0" Margin="0,7,8,8" Click="cancelButton_Click" IsCancel="True"/>
+                <Button x:Name="continueButton" DockPanel.Dock="Right" Content="Continue" MinWidth="90" Padding="10,0" Margin="8,7,8,8" Click="continueButton_Click" Style="{StaticResource AccentButtonStyle}"/>
+            </DockPanel>
+        </Border>
+    </Grid>
+</ctrl:FrostyDockableWindow>

@@ -451,6 +451,9 @@ namespace Frosty.Core.Controls
             }
         }
         public bool IsCategory { get => _isCategory; set => _isCategory = value; }
+        // [DAI fix] a group inside a group ("Main Window/Mod Lists" in a layout); its settings are indented
+        public bool IsSubCategory { get; set; }
+        public bool KeepsChildPadding => IsCategory && !IsSubCategory;
         public bool IsExpanded { get => _isExpanded; set { _isExpanded = value; NotifyPropertyChanged(); } }
         public bool IsModified
         {
@@ -1824,8 +1827,17 @@ namespace Frosty.Core.Controls
             foreach (FrostyPropertyGridItemData item in items)
             {
                 if (item.IsCategory)
+                {
                     SetCategoryExpanded(item, expanded);
+                    foreach (FrostyPropertyGridItemData sub in SubCategories(item))
+                        sub.IsExpanded = expanded;
+                }
             }
+        }
+
+        private static IEnumerable<FrostyPropertyGridItemData> SubCategories(FrostyPropertyGridItemData item)
+        {
+            return item.Children.Where(child => child.IsSubCategory);
         }
 
         private List<string> collapsedBeforeFilter;
@@ -1840,7 +1852,11 @@ namespace Frosty.Core.Controls
                 foreach (FrostyPropertyGridItemData item in items)
                 {
                     if (item.IsCategory)
+                    {
                         SetCategoryExpanded(item, true);
+                        foreach (FrostyPropertyGridItemData sub in SubCategories(item))
+                            sub.IsExpanded = true;
+                    }
                 }
             }
             else if (collapsedBeforeFilter != null)
@@ -1849,6 +1865,11 @@ namespace Frosty.Core.Controls
                 {
                     if (item.IsCategory && collapsedBeforeFilter.Contains(item.DisplayName))
                         SetCategoryExpanded(item, false);
+                    foreach (FrostyPropertyGridItemData sub in SubCategories(item))
+                    {
+                        if (collapsedBeforeFilter.Contains(item.DisplayName + "/" + sub.DisplayName))
+                            sub.IsExpanded = false;
+                    }
                 }
                 collapsedBeforeFilter = null;
             }
@@ -1880,6 +1901,12 @@ namespace Frosty.Core.Controls
                 TreeViewItem row = tv?.ItemContainerGenerator.ContainerFromItem(item) as TreeViewItem;
                 if (!(row?.IsExpanded ?? item.IsExpanded))
                     collapsed.Add(item.DisplayName);
+                foreach (FrostyPropertyGridItemData sub in SubCategories(item))
+                {
+                    TreeViewItem subRow = row?.ItemContainerGenerator.ContainerFromItem(sub) as TreeViewItem;
+                    if (!(subRow?.IsExpanded ?? sub.IsExpanded))
+                        collapsed.Add(item.DisplayName + "/" + sub.DisplayName);
+                }
             }
             return collapsed;
         }
@@ -1893,7 +1920,27 @@ namespace Frosty.Core.Controls
             {
                 if (item.IsCategory && names.Contains(item.DisplayName))
                     item.IsExpanded = false;
+                foreach (FrostyPropertyGridItemData sub in SubCategories(item))
+                {
+                    if (names.Contains(item.DisplayName + "/" + sub.DisplayName))
+                        sub.IsExpanded = false;
+                }
             }
+        }
+
+        // [DAI fix] every group and sub group, as GetCollapsedCategories names them
+        public List<string> GetCategoryNames()
+        {
+            List<string> names = new List<string>();
+            if (items == null)
+                return names;
+
+            foreach (FrostyPropertyGridItemData item in items.Where(item => item.IsCategory))
+            {
+                names.Add(item.DisplayName);
+                names.AddRange(SubCategories(item).Select(sub => item.DisplayName + "/" + sub.DisplayName));
+            }
+            return names;
         }
 
         protected void SetItems(FrostyPropertyGridItemData[] inItems)
@@ -1974,8 +2021,10 @@ namespace Frosty.Core.Controls
                 if (layoutPosition != int.MaxValue)
                     category = layout[layoutPosition / 1000][0];
 
-                if (!categories.ContainsKey(category))
-                    categories.Add(category, new FrostyPropertyGridItemData(category));
+                int slash = category.IndexOf('/');
+                string rootCategory = slash > 0 ? category.Substring(0, slash) : category;
+                if (!categories.ContainsKey(rootCategory))
+                    categories.Add(rootCategory, new FrostyPropertyGridItemData(rootCategory));
 
                 string name = pi.Name;
                 if (attributes.GetCustomAttribute<FrostySdk.Attributes.DisplayNameAttribute>() != null)
@@ -2013,7 +2062,7 @@ namespace Frosty.Core.Controls
                     subItem.MetaData.AddRange(attributes.GetCustomAttributes<EditorMetaDataAttribute>());
                     subItem.Attributes.AddRange(attributes.GetCustomAttributes<Attribute>());
 
-                    categories[category].Children.Add(subItem);
+                    GetLayoutGroup(categories, category).Children.Add(subItem);
                     rootChild.Children.Add(subItem);
                 }
             }
@@ -2021,6 +2070,23 @@ namespace Frosty.Core.Controls
             if (layout != null)
                 return categories.OrderBy(kv => GetLayoutCategoryIndex(layout, kv.Key)).Select(kv => kv.Value).ToArray();
             return categories.Values.ToArray();
+        }
+
+        private static FrostyPropertyGridItemData GetLayoutGroup(SortedDictionary<string, FrostyPropertyGridItemData> categories, string category)
+        {
+            int slash = category.IndexOf('/');
+            if (slash <= 0)
+                return categories[category];
+
+            FrostyPropertyGridItemData root = categories[category.Substring(0, slash)];
+            string subName = category.Substring(slash + 1);
+            FrostyPropertyGridItemData sub = root.Children.FirstOrDefault(child => child.IsSubCategory && child.DisplayName == subName);
+            if (sub == null)
+            {
+                sub = new FrostyPropertyGridItemData(subName) { IsSubCategory = true };
+                root.Children.Add(sub);
+            }
+            return sub;
         }
 
         // category index * 1000 + position in it; int.MaxValue when not listed

@@ -1,4 +1,5 @@
-﻿using Ookii.Dialogs.Wpf;
+﻿using Frosty.Controls;
+using Ookii.Dialogs.Wpf;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -15,6 +16,9 @@ namespace Frosty.Core.Windows
     public partial class FolderListWindow
     {
         public List<string> Folders => folders.Select(folder => folder.Path).ToList();
+
+        // returns why a folder can't be added, or null
+        public Func<string, string> FolderCheck { get; set; }
 
         private readonly ObservableCollection<FolderRow> folders;
 
@@ -43,7 +47,16 @@ namespace Frosty.Core.Windows
             VistaFolderBrowserDialog dialog = new VistaFolderBrowserDialog();
             if (!string.IsNullOrEmpty(start) && Directory.Exists(start))
                 dialog.SelectedPath = start.TrimEnd('\\') + "\\";
-            return dialog.ShowDialog(this) == true ? dialog.SelectedPath : null;
+            if (dialog.ShowDialog(this) != true)
+                return null;
+
+            string problem = FolderCheck?.Invoke(dialog.SelectedPath);
+            if (problem != null)
+            {
+                FrostyMessageBox.Show(problem, Title);
+                return null;
+            }
+            return dialog.SelectedPath;
         }
 
         private bool IsListed(string path, FolderRow except = null)

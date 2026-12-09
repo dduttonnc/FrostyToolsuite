@@ -231,7 +231,7 @@ namespace FrostyModManager.Windows
                 if (!IsBuiltInCategory(name))
                     return name;
 
-                FrostyMessageBox.Show($"\"{name}\" is a category Frosty makes itself. Please pick another name.", "Frosty Mod Manager");
+                FrostyMessageBox.Show($"\"{name}\" is a category Frosty makes itself. Please pick another name.", "Universal Frosty Mod Manager");
                 current = name;
             }
         }
@@ -261,7 +261,7 @@ namespace FrostyModManager.Windows
 
             if (!SameCategory(newName, oldName) && categoryNames.Any(x => SameCategory(x, newName)))
             {
-                FrostyMessageBox.Show($"There's already a category called \"{newName}\".", "Frosty Mod Manager");
+                FrostyMessageBox.Show($"There's already a category called \"{newName}\".", "Universal Frosty Mod Manager");
                 return;
             }
 

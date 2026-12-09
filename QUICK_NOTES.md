@@ -10,9 +10,54 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 ## Not released yet
 
-DAI: ModData is rebuilt once on the next launch, nothing to delete.
+Small update: Frosty has a new name and icon, the mod list is easier to search and sort, and Garden Warfare 2 can be loaded again with an anti-cheat warning. Nothing to delete or rebuild.
 
 ### New
+- Supported Games button in the Load Profile window
+
+### UI
+- New name and icon: Universal Frosty Mod Manager and Universal Frosty Editor
+- UI Version 2: with Categories off, the mod list has sortable columns
+- The top left logo is the new moon, in your theme's colors
+- UI Version 1: new Themes menu to pick a theme or switch UI version
+- UI Version 2: the Theme drop-down can switch UI version too
+- Options: smaller groups inside Main Window and Mods & ModData, and every group starts folded once except Launch
+
+### QoL
+- Click a column title in Available Mods to sort by it
+- The Filter box filters as you type, and Esc clears it
+- Applying a mod keeps your Filter text
+- Clear New button clears every New mark at once
+- Applying a mod clears its New mark
+- Applied Mods right-click: Unapply, the same as the X button
+- 'Don't warn me again for this game' on the Untested and anti-cheat warnings (Options to bring them back)
+- Filters update by themselves when mods or your Input Mod Folders change
+- 'Find Applied Mods in Available Mods' is on by default
+- Hold Shift while the Mod Manager starts to pick another game when Remember Profile is on
+- Input Mod Folders can't be set to Frosty's own Mods folder
+
+### Performance
+- Sorting and filtering stay quick with hundreds of mods
+
+### General
+- Games with anti-cheat that aren't 100% online, like Garden Warfare 2, load again with a warning and an Anti-cheat label. Frosty never bypasses anti-cheat
+
+### DAV
+- Filter button to show only mods that need a custom swap library (when two or more are installed)
+- Those mods get their own Needs Custom Swap Library group at the top of Available Mods (UI Version 2: in the categories pane), with a link to Naerys's swap library guide. Right-click to rename it (Options > Main Window to turn it off)
+- Warning on Launch when two or more of them are applied
+- Dex Mods tab shows even without Dex, with a link to get it and a hint when it's empty
+
+### Bug fixes
+- UI Version 2: Plugins page details were too dark to read
+
+## 1.7.9-A3
+
+Alpha build: some features and UI changes are untested or unfinished. Linux support is experimental, only for players who want to help test it. DAI: ModData is rebuilt once on the next launch, nothing to delete.
+
+### New
+- Linux (Proton, Steam Deck): applying mods should work now (experimental and untested, only for players who want to help test it)
+- Linux: Scan finds your Steam games
 - New warning when two applied mods change the same outfit or character and would show as a mix of both. Turn one off or choose Ignore (Options > Mods & ModData, 'Warn About Mod Conflicts')
 - Load Profile: 2 new layouts, Split View and Shelves, in the new Layout drop-down
 - Load Profile (Split View and Shelves): make your own game categories and drag games into them. They fold, with Expand All and Collapse All buttons
@@ -49,6 +94,7 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 - Shows '(2015)' after its name so it isn't mixed up with the 2004 game
 
 ### Bug fixes
+- Stopping a mod apply (X or Esc) no longer crashes Frosty, and it asks first
 - A mod for another game now says which game it's for when you add it
 - Mods for another game in a game's Mods folder are moved to the right game's folder at startup
 - Windows Defender is less likely to flag the Mod Manager as a Trojan when DatapathFix is installed

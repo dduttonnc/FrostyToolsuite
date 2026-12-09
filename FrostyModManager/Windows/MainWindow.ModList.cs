@@ -32,12 +32,15 @@ namespace FrostyModManager
 
             LoadManualCategories();
             modCategories.Manual = ManualCategories;
+            modCategories.RootGroup = RootGroupWanted;
             ModCategoryGrouping.Nested = modCategories.Manual;
             ModCategoryGrouping.Current = modCategories;
             modCategories.Update(availableMods);
 
             // no property name: the converter gets the mod itself
             PropertyGroupDescription groups = new PropertyGroupDescription(null, modCategories, StringComparison.OrdinalIgnoreCase);
+            if (modCategories.RootGroup && !V2FlatList)
+                groups.GroupNames.Add(ModCategoryGrouping.RootDescriptionCategory);
             if (modCategories.Manual)
             {
                 // named up front so a category without mods is still shown
@@ -53,7 +56,7 @@ namespace FrostyModManager
                 if (!V2FlatList)
                     view.GroupDescriptions.Add(groups);
                 v2Sort.Grouping = V2FlatList ? null : modCategories;
-                view.CustomSort = v2 ? (IComparer)v2Sort : modCategories;
+                view.CustomSort = AvailableModsSort(v2 ? (IComparer)v2Sort : modCategories);
             }
 
             GongSolutions.Wpf.DragDrop.DragDrop.SetIsDragSource(availableModsList, modCategories.Manual);
@@ -112,7 +115,7 @@ namespace FrostyModManager
 
         internal void AssignModsToCategory(IEnumerable<IFrostyMod> mods, string category)
         {
-            if (!ManualCategories || string.IsNullOrWhiteSpace(category) || IsNotInstalledGroup(category))
+            if (!ManualCategories || string.IsNullOrWhiteSpace(category) || IsNotInstalledGroup(category) || IsRootDescriptionGroup(category))
                 return;
 
             bool changed = false;
@@ -312,6 +315,13 @@ namespace FrostyModManager
                 menu.Items.Add(new Separator { Tag = CategoryMenuTag });
             }
 
+            // [DAV fix] the Needs Custom Swap Library group, in either category mode
+            if (IsRootDescriptionGroup(header))
+            {
+                AddRootGroupItems(menu.Items);
+                menu.Items.Add(new Separator { Tag = CategoryMenuTag });
+            }
+
             if (manual)
             {
                 if (container is ListViewItem && availableModsList.SelectedItems.OfType<IFrostyMod>().Any())
@@ -323,7 +333,7 @@ namespace FrostyModManager
                     DisableForNotInstalled(move, notInstalled);
                     menu.Items.Add(move);
                 }
-                else if (header != null && !notInstalled)
+                else if (header != null && !notInstalled && !IsRootDescriptionGroup(header))
                 {
                     AddCategoryItems(menu.Items, header);
                 }
@@ -430,8 +440,9 @@ namespace FrostyModManager
                 return;
             if (IsNotInstalledGroup(name))
                 NotInstalledGroupLoaded(expander);
-            else if (availableModsFilterTextBox.Text == "" && foldedModGroups.Contains(name))
-                expander.IsExpanded = false;
+            else
+                // only the groups on screen are built, and one built again can come back with an old state, so it's set both ways
+                expander.IsExpanded = availableModsFilterTextBox.Text != "" || !foldedModGroups.Contains(name);
             UpdateSubcategoryVisibility();
         }
 
@@ -695,7 +706,14 @@ namespace FrostyModManager
             return all;
         }
 
-        public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => value is NotInstalledMod ? InputMods.Category : CategoryOf(value as IFrostyMod);
+        // [DAV fix] mods that change the root description file get their own group at the top (Options > Main Window);
+        // the player can rename it, so it's grouped under a name no category can have and shown as MainWindow.RootGroupName
+        public const string RootDescriptionCategory = "<Root Description>";
+        public bool RootGroup { get; set; }
+        public bool InRootGroup(IFrostyMod mod) => RootGroup && MainWindow.HasRootDescription(mod);
+        public string GroupOf(IFrostyMod mod) => InRootGroup(mod) ? RootDescriptionCategory : CategoryOf(mod);
+
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => value is NotInstalledMod ? InputMods.Category : GroupOf(value as IFrostyMod);
 
         // [DAI fix] Not Installed rows always come last
         public static int CompareNotInstalled(object x, object y, out bool handled)
@@ -719,8 +737,17 @@ namespace FrostyModManager
             IFrostyMod a = x as IFrostyMod;
             IFrostyMod b = y as IFrostyMod;
 
-            int result = Manual ? ComparePaths(CategoryOf(a), CategoryOf(b)) : string.Compare(CategoryOf(a), CategoryOf(b), StringComparison.CurrentCultureIgnoreCase);
+            int result = CompareCategories(a, b);
             return (result != 0) ? result : string.Compare(a?.ModDetails?.Title, b?.ModDetails?.Title, StringComparison.CurrentCulture);
+        }
+
+        public int CompareCategories(IFrostyMod a, IFrostyMod b)
+        {
+            bool rootA = InRootGroup(a);
+            bool rootB = InRootGroup(b);
+            if (rootA || rootB)
+                return rootA == rootB ? 0 : (rootA ? -1 : 1);
+            return Manual ? ComparePaths(CategoryOf(a), CategoryOf(b)) : string.Compare(CategoryOf(a), CategoryOf(b), StringComparison.CurrentCultureIgnoreCase);
         }
     }
 
@@ -731,7 +758,7 @@ namespace FrostyModManager
         {
             if (parameter as string == "indent")
             {
-                string category = (ModCategoryGrouping.Nested && value is IFrostyMod mod) ? ModCategoryGrouping.Current?.CategoryOf(mod) : null;
+                string category = (ModCategoryGrouping.Nested && value is IFrostyMod mod) ? ModCategoryGrouping.Current?.GroupOf(mod) : null;
                 return new Thickness(18 * Math.Max(0, ModCategoryGrouping.Depth(category) - 1), 0, 16, 0);
             }
 
@@ -739,6 +766,12 @@ namespace FrostyModManager
             bool nested = ModCategoryGrouping.Nested && path != null;
             if (parameter as string == "margin")
                 return new Thickness(6 + (nested ? 18 * (ModCategoryGrouping.Depth(path) - 1) : 0), 5, 0, 3);
+            if (parameter as string == "tip")
+                return path == ModCategoryGrouping.RootDescriptionCategory ? MainWindow.SwapLibraryGroupTip : null;
+            if (parameter as string == "swapLink")
+                return path == ModCategoryGrouping.RootDescriptionCategory && MainWindow.SwapLibraryTutorial != null ? Visibility.Visible : Visibility.Collapsed;
+            if (path == ModCategoryGrouping.RootDescriptionCategory)
+                return MainWindow.RootGroupName;
             return nested ? ModCategoryGrouping.LastPart(path) : value;
         }
 
@@ -759,6 +792,8 @@ namespace FrostyModManager
 
             // [DAI fix] Highlight New Mods
             string star = NewModGroupConverter.HasNew(group, values.Length > 2 ? values[2] as ItemCollection : null) ? "*" : "";
+            if (path == ModCategoryGrouping.RootDescriptionCategory)
+                return $"{MainWindow.RootGroupName} ({group.ItemCount}{star})";
             if (!ModCategoryGrouping.Nested || path == null)
                 return $"{group.Name} ({group.ItemCount}{star})";
 
@@ -779,7 +814,7 @@ namespace FrostyModManager
             window = Application.Current.MainWindow as MainWindow;
             category = dropInfo.TargetGroup?.Name as string;
             mods = dropInfo.Data is IFrostyMod single ? new List<IFrostyMod> { single } : (dropInfo.Data as IEnumerable)?.OfType<IFrostyMod>().ToList();
-            return window != null && window.ManualCategories && category != null && mods != null && mods.Count > 0;
+            return window != null && window.ManualCategories && category != null && category != ModCategoryGrouping.RootDescriptionCategory && mods != null && mods.Count > 0;
         }
 
         public override void DragOver(IDropInfo dropInfo)

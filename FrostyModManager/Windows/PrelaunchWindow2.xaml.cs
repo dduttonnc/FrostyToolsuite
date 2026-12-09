@@ -153,7 +153,7 @@ namespace FrostyModManager.Windows
             // load profiles
             if (!ProfilesLibrary.SelectProfile(profile))
             {
-                FrostyMessageBox.Show("There was an error when trying to load game using specified profile.", "Frosty Mod Manager");
+                FrostyMessageBox.Show("There was an error when trying to load game using specified profile.", "Universal Frosty Mod Manager");
                 Close();
                 return;
             }
@@ -181,7 +181,7 @@ namespace FrostyModManager.Windows
 
         private void LaunchGameButton_OnClick(object sender, RoutedEventArgs e)
         {
-            if (ConfigurationListView.SelectedItem is FrostyConfiguration configuration && !BlockNotSupported(configuration) && ConfirmUntested(configuration))
+            if (ConfigurationListView.SelectedItem is FrostyConfiguration configuration && !BlockNotSupported(configuration) && ConfirmUntested(configuration) && ConfirmAntiCheat(configuration))
                 LaunchGame(configuration.ProfileName);
         }
 
@@ -194,7 +194,7 @@ namespace FrostyModManager.Windows
 
             if (mods.Count == 0 && !confirmed)
             {
-                MessageBoxResult answer = FrostyMessageBox.Show($"Are you sure you want to launch the game with 0 mods?\r\n\r\nPack \"{pack}\" has no mods turned on. No opens the Mod Manager for {ProfilesLibrary.DisplayName} instead.", "Frosty Mod Manager", MessageBoxButton.YesNo);
+                MessageBoxResult answer = FrostyMessageBox.Show($"Are you sure you want to launch the game with 0 mods?\r\n\r\nPack \"{pack}\" has no mods turned on. No opens the Mod Manager for {ProfilesLibrary.DisplayName} instead.", "Universal Frosty Mod Manager", MessageBoxButton.YesNo);
                 if (answer == MessageBoxResult.No)
                     OpenModManager(profile, false);
                 if (answer != MessageBoxResult.Yes)
@@ -265,7 +265,7 @@ namespace FrostyModManager.Windows
 
             if (!Directory.Exists(configuration.GamePath))
             {
-                FrostyMessageBox.Show($"The folder for {configuration.GameName} could not be found.\r\n\r\n{configuration.GamePath}", "Frosty Mod Manager");
+                FrostyMessageBox.Show($"The folder for {configuration.GameName} could not be found.\r\n\r\n{configuration.GamePath}", "Universal Frosty Mod Manager");
                 return;
             }
             Process.Start("explorer.exe", $"\"{configuration.GamePath.TrimEnd('\\')}\"");
@@ -520,7 +520,7 @@ namespace FrostyModManager.Windows
                 new DragonAgeDayWindow { Owner = this }.ShowDialog();
             }
 
-            if (Config.Get<bool>("UseDefaultProfile2", false))
+            if (Config.Get<bool>("UseDefaultProfile2", false) && !App.ShiftAtStart && !App.ShiftHeld())
             {
                 string defaultConfigurationName = Config.Get<string>("DefaultProfile2", null);
 
@@ -530,7 +530,7 @@ namespace FrostyModManager.Windows
 
                     if (defaultConfiguration == null)
                     {
-                        FrostyMessageBox.Show("There was an error when trying to load game using specified profile.", "Frosty Mod Manager");
+                        FrostyMessageBox.Show("There was an error when trying to load game using specified profile.", "Universal Frosty Mod Manager");
                         return;
                     }
                     if (BlockNotSupported(defaultConfiguration))
@@ -603,7 +603,7 @@ namespace FrostyModManager.Windows
 
             if (ofd.ShowDialog() == false)
             {
-                FrostyMessageBox.Show("No game executable chosen.", "Frosty Mod Manager");
+                FrostyMessageBox.Show("No game executable chosen.", "Universal Frosty Mod Manager");
                 return;
             }
 
@@ -612,7 +612,7 @@ namespace FrostyModManager.Windows
             // try to load game profile
             if (!ProfilesLibrary.HasProfile(fi.Name.Remove(fi.Name.Length - 4)))
             {
-                FrostyMessageBox.Show("There was an error when trying to load game using specified profile.", "Frosty Mod Manager");
+                FrostyMessageBox.Show("There was an error when trying to load game using specified profile.", "Universal Frosty Mod Manager");
                 return;
             }
 
@@ -621,14 +621,14 @@ namespace FrostyModManager.Windows
             {
                 if (configuration.ProfileName == fi.Name.Remove(fi.Name.Length - 4))
                 {
-                    FrostyMessageBox.Show($"{configuration.GameName} already has a profile.", "Frosty Mod Manager");
+                    FrostyMessageBox.Show($"{configuration.GameName} already has a profile.", "Universal Frosty Mod Manager");
                     return;
                 }
             }
 
             // create
             Config.AddGame(fi.Name.Remove(fi.Name.Length - 4), fi.DirectoryName);
-            configurations.Add(new FrostyConfiguration(fi.Name.Remove(fi.Name.Length - 4)) { NotSupported = IsNotSupported(fi.Name.Remove(fi.Name.Length - 4)) });
+            configurations.Add(new FrostyConfiguration(fi.Name.Remove(fi.Name.Length - 4)) { NotSupported = IsNotSupported(fi.Name.Remove(fi.Name.Length - 4)), AntiCheat = HasAntiCheat(fi.Name.Remove(fi.Name.Length - 4)) });
             Config.Save();
 
             ConfigurationListView.Items.Refresh();
@@ -697,7 +697,7 @@ namespace FrostyModManager.Windows
                             return false;
 
                         Config.AddGame(profileName, fi.DirectoryName);
-                        configurations.Add(new FrostyConfiguration(profileName) { NotSupported = IsNotSupported(profileName) });
+                        configurations.Add(new FrostyConfiguration(profileName) { NotSupported = IsNotSupported(profileName), AntiCheat = HasAntiCheat(profileName) });
                         return true;
                     });
                     if (added)
@@ -761,6 +761,17 @@ namespace FrostyModManager.Windows
         private static List<string> GetSteamLibraries()
         {
             List<string> libraries = new List<string>();
+
+            // [Linux fix] under Proton the registry only knows Proton's own Steam folder, not the real libraries
+            if (WineSupport.IsWine)
+            {
+                foreach (string library in WineSupport.SteamLibraries().Distinct(StringComparer.OrdinalIgnoreCase))
+                {
+                    App.Logger?.Log("Scan: Linux Steam library {0}", library);
+                    libraries.Add(library);
+                }
+            }
+
             try
             {
                 string steamPath = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string;
@@ -790,7 +801,7 @@ namespace FrostyModManager.Windows
 
         private void RemoveConfigurationButton_OnClick(object sender, RoutedEventArgs e)
         {
-            if (FrostyMessageBox.Show("Are you sure you want to remove this profile?", "Frosty Mod Manager", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
+            if (FrostyMessageBox.Show("Are you sure you want to remove this profile?", "Universal Frosty Mod Manager", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
             {
                 FrostyConfiguration selectedItem = ConfigurationListView.SelectedItem as FrostyConfiguration;
 
@@ -807,7 +818,7 @@ namespace FrostyModManager.Windows
         
         private void ModifyConfigurationButton_OnClick(object sender, RoutedEventArgs e)
         {
-            if (FrostyMessageBox.Show("Are you sure you want to change the game path for this profile?", "Frosty Mod Manager", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
+            if (FrostyMessageBox.Show("Are you sure you want to change the game path for this profile?", "Universal Frosty Mod Manager", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
             {
                 FrostyConfiguration selectedItem = ConfigurationListView.SelectedItem as FrostyConfiguration;
 
@@ -827,7 +838,7 @@ namespace FrostyModManager.Windows
                 {
                     try
                     {
-                        configurations.Add(new FrostyConfiguration(profile) { NotSupported = IsNotSupported(profile) });
+                        configurations.Add(new FrostyConfiguration(profile) { NotSupported = IsNotSupported(profile), AntiCheat = HasAntiCheat(profile) });
                     }
                     catch (FileNotFoundException)
                     {
@@ -862,7 +873,7 @@ namespace FrostyModManager.Windows
 
             if (ofd.ShowDialog() == false)
             {
-                FrostyMessageBox.Show("No game executable chosen.", "Frosty Mod Manager");
+                FrostyMessageBox.Show("No game executable chosen.", "Universal Frosty Mod Manager");
                 return;
             }
 
@@ -871,7 +882,7 @@ namespace FrostyModManager.Windows
             // try to load game profile
             if (!ProfilesLibrary.HasProfile(profile))
             {
-                FrostyMessageBox.Show("There was an error when trying to load game using specified profile.", "Frosty Mod Manager");
+                FrostyMessageBox.Show("There was an error when trying to load game using specified profile.", "Universal Frosty Mod Manager");
                 return;
             }
             
@@ -892,16 +903,35 @@ namespace FrostyModManager.Windows
         }
 
         // [DAI fix] online-only games that will never get mod support: Garden Warfare, Anthem, NFS Edge, Battlefield 2042
-        private static readonly string[] notSupportedProfiles = { "PVZ.Main_Win64_Retail", "Anthem", "NFSOL", "BF2042", "GW2.Main_Win64_Retail" };
+        private static readonly string[] notSupportedProfiles = { "PVZ.Main_Win64_Retail", "Anthem", "NFSOL", "BF2042" };
 
-        // [GW2 fix] GW2's EA AntiCheat refuses Frosty's mod loader
+        // [GW2 fix] games with single player that use EA's anti-cheat: they load, with a warning. Frosty never gets around anti-cheat
         private static readonly string[] antiCheatProfiles = { "GW2.Main_Win64_Retail" };
 
         public static bool IsNotSupported(string profile) => profile != null && notSupportedProfiles.Contains(profile, StringComparer.OrdinalIgnoreCase);
 
-        public static string NotSupportedReason(string profile) => profile != null && antiCheatProfiles.Contains(profile, StringComparer.OrdinalIgnoreCase)
-            ? "Its anti-cheat blocks Frosty's mod loader, so Frosty can't load mods for it."
-            : "It's an online-only game, so Frosty won't load mods for it.";
+        public static string NotSupportedReason(string profile) => "It's an online-only game, so Frosty won't load mods for it.";
+
+        internal static string NotSupportedShort(string profile) => "online only";
+
+        public static bool HasAntiCheat(string profile) => profile != null && antiCheatProfiles.Contains(profile, StringComparer.OrdinalIgnoreCase);
+
+        public static string AntiCheatWarning(string gameName)
+        {
+            return $"{gameName} uses EA's anti-cheat (Javelin). Mods may not load, and running modified files could put your EA account at risk. Frosty does not bypass or disable anti-cheat.\r\n\r\nContinue at your own risk?";
+        }
+
+        private bool ConfirmAntiCheat(FrostyConfiguration configuration)
+        {
+            if (!HasAntiCheat(configuration.ProfileName))
+                return true;
+            return GameWarnings.Confirm(this, GameWarnings.AntiCheat, configuration.ProfileName, "Anti-cheat", AntiCheatWarning(configuration.GameName), null, "Launch");
+        }
+
+        private void SupportedGamesButton_Click(object sender, RoutedEventArgs e)
+        {
+            new SupportedGamesWindow { Owner = this }.ShowDialog();
+        }
 
         private static bool BlockNotSupported(FrostyConfiguration configuration)
         {
@@ -917,12 +947,13 @@ namespace FrostyModManager.Windows
 
         internal static bool IsTested(string profile) => profile != null && testedProfiles.Contains(profile, StringComparer.OrdinalIgnoreCase);
 
-        private static bool ConfirmUntested(FrostyConfiguration configuration)
+        // [DAI fix] "Don't warn me again for this game" turns it off for that game
+        private bool ConfirmUntested(FrostyConfiguration configuration)
         {
             if (IsTested(configuration.ProfileName))
                 return true;
 
-            return FrostyMessageBox.Show($"{configuration.GameName} hasn't been tested with this version of Frosty.\n\nTested games: Dragon Age\u2122: Inquisition, Dragon Age\u2122: The Veilguard, Mass Effect\u2122: Andromeda, Dead Space\u2122, STAR WARS\u2122 Battlefront\u2122 (2015), STAR WARS\u2122 Battlefront\u2122 II, Mirror's Edge\u2122 Catalyst and Need for Speed\u2122 Unbound\n\nDo you wish to continue anyway?", "Untested Profile", MessageBoxButton.YesNo) == MessageBoxResult.Yes;
+            return GameWarnings.Confirm(this, GameWarnings.Untested, configuration.ProfileName, "Untested Profile", $"{configuration.GameName} hasn't been tested with this version of Frosty.\n\nTested games: Dragon Age\u2122: Inquisition, Dragon Age\u2122: The Veilguard, Mass Effect\u2122: Andromeda, Dead Space\u2122, STAR WARS\u2122 Battlefront\u2122 (2015), STAR WARS\u2122 Battlefront\u2122 II, Mirror's Edge\u2122 Catalyst and Need for Speed\u2122 Unbound\n\nDo you wish to continue anyway?", null, "Yes", "No");
         }
 
         private async Task ScanGames()

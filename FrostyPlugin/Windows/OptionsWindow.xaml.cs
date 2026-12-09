@@ -46,6 +46,16 @@ namespace Frosty.Core.Windows
     {
     }
 
+    // [DAI fix] the Input Mod Folders list refuses Frosty's own Mods folder
+    public class FrostyInputModFoldersEditor : FrostyFolderListEditor
+    {
+        protected override void CustomizeEditor(FrostyFolderPathControl editor, FrostyPropertyGridItemData item)
+        {
+            base.CustomizeEditor(editor, item);
+            editor.FolderCheck = folder => ModManagerOptionsData.InputFolderProblem(folder, Config.Get("UseCustomModsDirectory", false), Config.Get("CustomModsDirectory", ""));
+        }
+    }
+
     // [DAI fix] the settings on this class are used by both tools; SharedConfig keeps them the same in the Mod Manager and the Editor
     public abstract class BaseOptionsData : OptionsExtension
     {
@@ -708,11 +718,13 @@ namespace Frosty.Core.Windows
         private static readonly string[][] categoryLayout =
         {
             new[] { "Launch", nameof(UseSteamProtocol), nameof(EarlyModLoader), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(PostLaunchBehavior), nameof(CommandLineArgs) },
-            new[] { "Mods & ModData", nameof(UseCustomModsDirectory), nameof(CustomModsDirectory), nameof(InputModFolders), nameof(KeepDrawerOpen), nameof(MaxCasFileSize), nameof(UseAltSymLink), nameof(ConfirmStopApply), nameof(WarnModConflicts) },
+            new[] { "Mods & ModData", nameof(ConfirmStopApply), nameof(WarnModConflicts), nameof(ShowWarningsAgain), nameof(MaxCasFileSize), nameof(UseAltSymLink) },
+            new[] { "Mods & ModData/Mod Folders", nameof(UseCustomModsDirectory), nameof(CustomModsDirectory), nameof(InputModFolders), nameof(KeepDrawerOpen) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
             new[] { "Theme", nameof(Layout), nameof(Theme), nameof(IconSet), nameof(FontSize), nameof(ColumnDividers), nameof(CenterPaneArt) },
             new[] { "Dragon Age Day", nameof(DragonAgeDayTheme), nameof(DragonAgeDaySplash) },
-            new[] { "Main Window", nameof(FloatingPanes), nameof(MovePanesTogether), nameof(ToolbarTools), nameof(ShortcutButton), nameof(ModTooltips), nameof(FollowSelection), nameof(HighlightNewMods), nameof(ManualCategories), nameof(LogWrap), nameof(SmoothResize) },
+            new[] { "Main Window", nameof(FloatingPanes), nameof(MovePanesTogether), nameof(ToolbarTools), nameof(ShortcutButton), nameof(LogWrap), nameof(SmoothResize) },
+            new[] { "Main Window/Mod Lists", nameof(ModTooltips), nameof(FollowSelection), nameof(HighlightNewMods), nameof(FilterAsYouType), nameof(RootDescriptionGroup), nameof(ManualCategories) },
             new[] { "Startup and Loading", nameof(RememberChoice), nameof(SingleInstance), nameof(ProfileView), nameof(ProgressView) },
             new[] { "Performance", nameof(WorkerPriority), nameof(WorkerThreads) },
             new[] { "Updates", nameof(UpdateCheck) },
@@ -722,7 +734,7 @@ namespace Frosty.Core.Windows
 
         [Category("Interface")]
         [DisplayName("Remember Profile Choice")]
-        [Description("If true, the last chosen profile will be automatically loaded when starting the Mod Manager.")]
+        [Description("If true, the last chosen profile will be automatically loaded when starting the Mod Manager. Hold Shift while the Mod Manager starts to pick another game.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool RememberChoice { get; set; } = false;
 
@@ -740,10 +752,20 @@ namespace Frosty.Core.Windows
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool WarnModConflicts { get; set; } = true;
 
+        // [DAI fix] the way back for "Don't warn me again for this game"
+        [Category("Mods & ModData")]
+        [DisplayName("Show Turned Off Warnings Again")]
+        [Description("Tick and save to bring back every warning you turned off with \"Don't warn me again for this game\": the Untested game, anti-cheat and custom swap library warnings, for every game.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool ShowWarningsAgain { get; set; } = false;
+
+        // keys the Mod Manager keeps the turned off warnings in, one list of profiles each
+        public static readonly string[] TurnedOffWarningKeys = { "NoWarnUntested", "NoWarnAntiCheat", "NoWarnSwapLibrary" };
+
         // [DAI fix] off gives the old behaviour: any number of Mod Managers can run
         [Category("Interface")]
         [DisplayName("Single Instance")]
-        [Description("Only one Frosty Mod Manager runs at a time. Starting a second one asks whether to end the one already running. Desktop shortcuts still launch while Frosty is open. Turn off to run several at once.")]
+        [Description("Only one Universal Frosty Mod Manager runs at a time. Starting a second one asks whether to end the one already running. Desktop shortcuts still launch while Frosty is open. Turn off to run several at once.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool SingleInstance { get; set; } = true;
 
@@ -798,7 +820,7 @@ namespace Frosty.Core.Windows
         [Category("Mods & ModData")]
         [DisplayName("Input Mod Folders (experimental)")]
         [Description("Folders where you keep mods you've downloaded, like your Downloads folder. Their .zip, .7z, .rar, .fbmod and .daimod files for this game that aren't installed yet show in a Not Installed category at the bottom of Available Mods. Double-click one, or right-click it and pick Install, to install it.\r\n\r\nThe folders (and the folders in them) are read in the background after Frosty opens, so it never waits for them. Only new or changed files are opened again. The category starts folded each time.\r\n\r\nThe folder button opens the folder list, where you can add, change or remove folders one at a time. The X removes them all. Empty turns it off.")]
-        [Editor(typeof(FrostyFolderListEditor))]
+        [Editor(typeof(FrostyInputModFoldersEditor))]
         public string InputModFolders { get; set; } = "";
 
         // [DAI fix] read by the Mod Manager's Not Installed drawer
@@ -829,16 +851,30 @@ namespace Frosty.Core.Windows
         // [DAI fix] read by the Mod Manager when the Applied Mods selection changes
         [Category("Interface")]
         [DisplayName("Find Applied Mods in Available Mods")]
-        [Description("Clicking a mod in Applied Mods also selects it in Available Mods, opening its category and scrolling to it. Mods hidden by the Filter box are skipped. Off by default.")]
+        [Description("Clicking a mod in Applied Mods also selects it in Available Mods, opening its category and scrolling to it. Mods hidden by the Filter box are skipped. On by default.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
-        public bool FollowSelection { get; set; } = false;
+        public bool FollowSelection { get; set; } = true;
 
         // [DAI fix] read by the Mod Manager's category headers
         [Category("Interface")]
         [DisplayName("Highlight New Mods")]
-        [Description("A category holding a mod you just installed shows in bold with a * after its count, like Armor (7*), until you click that mod. Categories it sits in are highlighted too, so you can follow it down. On by default.")]
+        [Description("A category holding a mod you just installed shows in bold with a * after its count, like Armor (7*), until you click or apply that mod. Categories it sits in are highlighted too, so you can follow it down. Clear New next to the Filter box clears them all. On by default.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool HighlightNewMods { get; set; } = true;
+
+        // [DAI fix] read by the Mod Manager's Filter box; off gives the old Enter to filter
+        [Category("Interface")]
+        [DisplayName("Filter As You Type")]
+        [Description("The Available Mods list is filtered while you type in the Filter box. Esc clears it. Turn off to filter only when you press Enter, as before. On by default.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool FilterAsYouType { get; set; } = true;
+
+        // [DAV fix] read by the Mod Manager's Available Mods grouping
+        [Category("Interface")]
+        [DisplayName("Needs Custom Swap Library Group")]
+        [Description("Veilguard mods that change the root description file are listed together in their own group at the top of Available Mods, instead of in their categories. Each works on its own, but two or more together need a custom swap library, or bodies can turn invisible in game. The group only shows when two or more mods like this are installed. Right-click it to rename it. Turn off to keep these mods in their categories. On by default.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool RootDescriptionGroup { get; set; } = true;
 
         public static void ApplyModTooltips()
         {
@@ -990,8 +1026,10 @@ namespace Frosty.Core.Windows
             KeepDrawerOpen = Config.Get<bool>("NotInstalledDrawerKeepOpen", false);
             ModTooltips = Config.Get<bool>("ModTooltips", true);
             ManualCategories = Config.Get<bool>("ManualModCategories", false);
-            FollowSelection = Config.Get<bool>("AppliedSelectsAvailable", false);
+            FollowSelection = Config.Get<bool>("AppliedSelectsAvailable", true);
             HighlightNewMods = Config.Get<bool>("HighlightNewMods", true);
+            FilterAsYouType = Config.Get<bool>("FilterAsYouType", true);
+            RootDescriptionGroup = Config.Get<bool>("RootDescriptionGroup", true);
             ToolbarTools = Config.Get<bool>("ToolbarTools", true);
             ShortcutButton = Config.Get<bool>("ShortcutButton", true);
             CenterPaneArt = Config.Get<bool>("CenterPaneArt", false);
@@ -1038,12 +1076,20 @@ namespace Frosty.Core.Windows
             Config.Add("ManualModCategories", ManualCategories);
             Config.Add("AppliedSelectsAvailable", FollowSelection);
             Config.Add("HighlightNewMods", HighlightNewMods);
+            Config.Add("FilterAsYouType", FilterAsYouType);
+            Config.Add("RootDescriptionGroup", RootDescriptionGroup);
             Config.Add("ToolbarTools", ToolbarTools);
             Config.Add("ShortcutButton", ShortcutButton);
             Config.Add("CenterPaneArt", CenterPaneArt);
             Config.Add("SingleInstance", SingleInstance);
             Config.Add("ConfirmStopApply", ConfirmStopApply);
             Config.Add("WarnModConflicts", WarnModConflicts);
+            if (ShowWarningsAgain)
+            {
+                foreach (string key in TurnedOffWarningKeys)
+                    Config.Add(key, "");
+                ShowWarningsAgain = false;
+            }
             Config.Add("DragonAgeDaySplash", DragonAgeDaySplash);
             Config.Add("LogWrap", LogWrap);
             Config.Add("FloatingPanes", FloatingPanes);
@@ -1083,8 +1129,35 @@ namespace Frosty.Core.Windows
                     }
                 }
             }
-            
+
+            foreach (string folder in (InputModFolders ?? "").Split(';').Select(folder => folder.Trim()).Where(folder => folder != ""))
+            {
+                string problem = InputFolderProblem(folder, UseCustomModsDirectory, CustomModsDirectory);
+                if (problem != null)
+                {
+                    FrostyMessageBox.Show(problem, "Input Mod Folders");
+                    return false;
+                }
+            }
+
             return true;
+        }
+
+        // [DAI fix] mods in Frosty's Mods folder are already installed, so it can't be an Input Mod Folder
+        public static string InputFolderProblem(string folder, bool useCustomMods, string customMods)
+        {
+            try
+            {
+                string mods = Path.GetFullPath(useCustomMods && Directory.Exists(customMods) ? customMods : "Mods").TrimEnd('\\', '/');
+                string full = Path.GetFullPath(folder).TrimEnd('\\', '/');
+                if (full.Equals(mods, StringComparison.OrdinalIgnoreCase) || full.StartsWith(mods + "\\", StringComparison.OrdinalIgnoreCase))
+                    return $"Frosty's Mods folder, or a folder in it, can't be an Input Mod Folder. The mods there are already installed and show in Available Mods.\r\n\r\n{full}";
+            }
+            catch
+            {
+                // a path Windows can't read is left to the folder scan, which skips it
+            }
+            return null;
         }
     }
 
@@ -1341,6 +1414,8 @@ namespace Frosty.Core.Windows
 
         // [DAI fix] folded groups are remembered, as "page/group" entries
         private const string FoldedGroupsKey = "OptionsFoldedGroups";
+        // [DAI fix] once for everyone: every group starts folded except Launch, then the folds are remembered as before
+        private const string FoldedOnceKey = "OptionsFoldedOnce";
 
         private string GetFoldedGroups()
         {
@@ -1356,6 +1431,7 @@ namespace Frosty.Core.Windows
         private void LoadPages()
         {
             string[] foldedGroups = Config.Get<string>(FoldedGroupsKey, "").Split('|');
+            bool foldOnce = !Config.Get<bool>(FoldedOnceKey, false);
 
             // Add default settings
             if (App.PluginManager.IsManagerType(PluginManagerType.Editor))
@@ -1389,8 +1465,18 @@ namespace Frosty.Core.Windows
                     Content = pg
                 };
                 string page = ti.Header + "/";
-                pg.SetCollapsedCategories(foldedGroups.Where(group => group.StartsWith(page)).Select(group => group.Substring(page.Length)).ToList());
+                if (foldOnce)
+                    pg.SetCollapsedCategories(pg.GetCategoryNames().Where(group => group != "Launch").ToList());
+                else
+                    pg.SetCollapsedCategories(foldedGroups.Where(group => group.StartsWith(page)).Select(group => group.Substring(page.Length)).ToList());
                 optionsTabControl.Items.Add(ti);
+            }
+
+            if (foldOnce)
+            {
+                Config.Add(FoldedOnceKey, true);
+                Config.Add(FoldedGroupsKey, GetFoldedGroups());
+                Config.Save();
             }
 
             optionsTabControl.SelectedIndex = 0;

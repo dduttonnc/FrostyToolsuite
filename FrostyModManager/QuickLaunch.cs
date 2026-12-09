@@ -179,7 +179,7 @@ namespace FrostyModManager
                     if (checking)
                         result = Result.NeedsBuild;
                     else
-                        FrostyMessageBox.Show($"The game couldn't be launched.\r\n\r\n{e.Message}", "Frosty Mod Manager");
+                        FrostyMessageBox.Show($"The game couldn't be launched.\r\n\r\n{e.Message}", "Universal Frosty Mod Manager");
                 }
             }, showCancelButton: true, cancelCallback: (task) => cancelToken.Cancel());
 

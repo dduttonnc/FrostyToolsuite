@@ -8,7 +8,7 @@
         xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
         xmlns:conv="clr-namespace:Frosty.Core.Converters;assembly=FrostyCore"
         mc:Ignorable="d"
-        Title="Frosty Mod Manager" Height="750" Width="1000"
+        Title="Universal Frosty Mod Manager" Height="750" Width="1000"
         Icon="/FrostyModManager;component/AppIcon.ico"
         FrostyLoaded="FrostyWindow_FrostyLoaded" Closing="FrostyWindow_Closing" AllowDrop="True" DragOver="FrostyWindow_DragOver" Drop="FrostyWindow_Drop">
 
@@ -58,38 +58,44 @@
                             <Expander.Template>
                                 <ControlTemplate TargetType="{x:Type Expander}">
                                     <DockPanel>
-                                        <ToggleButton x:Name="HeaderSite" HorizontalAlignment="Left" ContentTemplate="{TemplateBinding HeaderTemplate}" Content="{TemplateBinding Header}" DockPanel.Dock="Top" Foreground="{TemplateBinding Foreground}" FontWeight="SemiBold" FontStyle="{TemplateBinding FontStyle}" FontStretch="{TemplateBinding FontStretch}" FontSize="{TemplateBinding FontSize}" FontFamily="{TemplateBinding FontFamily}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" Margin="{Binding Name, Converter={StaticResource ModGroupHeaderConverter}, ConverterParameter=margin}" MinWidth="0" MinHeight="0" Padding="{TemplateBinding Padding}" VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}">
-                                            <!-- [DAI fix] Highlight New Mods -->
-                                            <ToggleButton.Tag>
-                                                <MultiBinding Converter="{StaticResource NewModGroupConverter}">
-                                                    <Binding/>
-                                                    <Binding Path="Items" RelativeSource="{RelativeSource AncestorType=ListView}"/>
-                                                    <Binding Path="Version" Source="{x:Static local:NewMods.Current}"/>
-                                                    <Binding Path="ItemCount"/>
-                                                </MultiBinding>
-                                            </ToggleButton.Tag>
-                                            <ToggleButton.Template>
-                                                <ControlTemplate TargetType="{x:Type ToggleButton}">
-                                                    <StackPanel Orientation="Horizontal" Background="Transparent">
-                                                        <Border Background="Transparent" Height="16" Width="16">
-                                                            <TextBlock x:Name="ExpandPath" Text="&#xE76C;" FontFamily="{DynamicResource IconFontFamily}" FontSize="9" FontWeight="Normal" Foreground="{DynamicResource ButtonImage}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                        </Border>
+                                        <!-- [DAV fix] the Needs Custom Swap Library group gets a link to a guide next to its name -->
+                                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Top">
+                                            <ToggleButton x:Name="HeaderSite" HorizontalAlignment="Left" ContentTemplate="{TemplateBinding HeaderTemplate}" Content="{TemplateBinding Header}" ToolTip="{Binding Name, Converter={StaticResource ModGroupHeaderConverter}, ConverterParameter=tip}" Foreground="{TemplateBinding Foreground}" FontWeight="SemiBold" FontStyle="{TemplateBinding FontStyle}" FontStretch="{TemplateBinding FontStretch}" FontSize="{TemplateBinding FontSize}" FontFamily="{TemplateBinding FontFamily}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" Margin="{Binding Name, Converter={StaticResource ModGroupHeaderConverter}, ConverterParameter=margin}" MinWidth="0" MinHeight="0" Padding="{TemplateBinding Padding}" VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}">
+                                                <!-- [DAI fix] Highlight New Mods -->
+                                                <ToggleButton.Tag>
+                                                    <MultiBinding Converter="{StaticResource NewModGroupConverter}">
+                                                        <Binding/>
+                                                        <Binding Path="Items" RelativeSource="{RelativeSource AncestorType=ListView}"/>
+                                                        <Binding Path="Version" Source="{x:Static local:NewMods.Current}"/>
+                                                        <Binding Path="ItemCount"/>
+                                                    </MultiBinding>
+                                                </ToggleButton.Tag>
+                                                <ToggleButton.Template>
+                                                    <ControlTemplate TargetType="{x:Type ToggleButton}">
+                                                        <StackPanel Orientation="Horizontal" Background="Transparent">
+                                                            <Border Background="Transparent" Height="16" Width="16">
+                                                                <TextBlock x:Name="ExpandPath" Text="&#xE76C;" FontFamily="{DynamicResource IconFontFamily}" FontSize="9" FontWeight="Normal" Foreground="{DynamicResource ButtonImage}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                            </Border>
 
-                                                        <ContentPresenter x:Name="HeaderText" Margin="4 0 0 0" VerticalAlignment="Center" TextElement.Foreground="{DynamicResource SecondaryFontBrush}"/>
-                                                    </StackPanel>
+                                                            <ContentPresenter x:Name="HeaderText" Margin="4 0 0 0" VerticalAlignment="Center" TextElement.Foreground="{DynamicResource SecondaryFontBrush}"/>
+                                                        </StackPanel>
 
-                                                    <ControlTemplate.Triggers>
-                                                        <Trigger Property="IsChecked" Value="True">
-                                                            <Setter Property="Text" TargetName="ExpandPath" Value="&#xE70D;"/>
-                                                        </Trigger>
-                                                        <Trigger Property="Tag" Value="new">
-                                                            <Setter Property="TextElement.FontWeight" TargetName="HeaderText" Value="Bold"/>
-                                                            <Setter Property="TextElement.Foreground" TargetName="HeaderText" Value="{DynamicResource FontColor}"/>
-                                                        </Trigger>
-                                                    </ControlTemplate.Triggers>
-                                                </ControlTemplate>
-                                            </ToggleButton.Template>
-                                        </ToggleButton>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsChecked" Value="True">
+                                                                <Setter Property="Text" TargetName="ExpandPath" Value="&#xE70D;"/>
+                                                            </Trigger>
+                                                            <Trigger Property="Tag" Value="new">
+                                                                <Setter Property="TextElement.FontWeight" TargetName="HeaderText" Value="Bold"/>
+                                                                <Setter Property="TextElement.Foreground" TargetName="HeaderText" Value="{DynamicResource FontColor}"/>
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </ToggleButton.Template>
+                                            </ToggleButton>
+                                            <TextBlock Margin="10,5,0,3" VerticalAlignment="Center" Visibility="{Binding Name, Converter={StaticResource ModGroupHeaderConverter}, ConverterParameter=swapLink}">
+                                                <Hyperlink Click="SwapLibraryLink_Click" Foreground="{DynamicResource AccentBrush}" TextDecorations="{x:Null}" FocusVisualStyle="{x:Null}">How to make a custom swap library</Hyperlink>
+                                            </TextBlock>
+                                        </StackPanel>
 
                                         <ContentPresenter x:Name="ExpandSite" ContentTemplate="{TemplateBinding ContentTemplate}" Content="{TemplateBinding Content}" ContentStringFormat="{TemplateBinding ContentStringFormat}" DockPanel.Dock="Bottom" Focusable="False" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" Margin="{TemplateBinding Padding}" Visibility="Collapsed" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
                                     </DockPanel>
@@ -405,6 +411,28 @@
                 </DataTrigger>
             </Style.Triggers>
         </Style>
+        <Style x:Key="FilterIconStyle" TargetType="{x:Type Rectangle}">
+            <Setter Property="Fill" Value="{DynamicResource IconBrush}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType={x:Type ToggleButton}}}" Value="True">
+                    <Setter Property="Fill" Value="{DynamicResource AccentBrush}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- [DAI fix] arrow on the Available Mods column that sorts the list -->
+        <DataTemplate x:Key="SortedUpHeaderTemplate">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{Binding}"/>
+                <Path Data="M0,4 L4,0 L8,4" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.5" Width="8" Height="5" Margin="5,0,0,0" VerticalAlignment="Center"/>
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="SortedDownHeaderTemplate">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{Binding}"/>
+                <Path Data="M0,0 L4,4 L8,0" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.5" Width="8" Height="5" Margin="5,0,0,0" VerticalAlignment="Center"/>
+            </StackPanel>
+        </DataTemplate>
 
     </ctrl:FrostyWindow.Resources>
 
@@ -477,8 +505,12 @@
                     <!-- [DAI fix] the Available Mods columns go back to their default widths -->
                     <MenuItem x:Name="resetColumnsMenuItem" Header="Reset Column Widths" Click="resetColumnsMenuItem_Click"/>
                 </MenuItem>
+                <!-- [DAI fix] themes and UI layout, filled when it opens -->
+                <MenuItem x:Name="themesMenuItem" Header="Themes" Height="26" SubmenuOpened="themesMenuItem_SubmenuOpened">
+                    <MenuItem Header="Theme"/>
+                </MenuItem>
                 <MenuItem x:Name="helpMenuItem" Header="Help" Height="26">
-                    <MenuItem x:Name="aboutMenuItem" Header="About Frosty Mod Manager" Click="aboutMenuItem_Click"/>
+                    <MenuItem x:Name="aboutMenuItem" Header="About Universal Frosty Mod Manager" Click="aboutMenuItem_Click"/>
                 </MenuItem>
             </Menu>
 
@@ -900,20 +932,31 @@
                                             <TextBlock Text="&#xE711;"
                                                        Style="{StaticResource FilterGlyphStyle}" />
                                         </ToggleButton>
+                                        <!-- [DAV fix] shown while a mod changes the root description file -->
+                                        <ToggleButton x:Name="rootDescriptionFilterButton" Width="28" Height="26" Margin="0,0,6,0" Visibility="Collapsed" Click="rootDescriptionFilterButton_Click"
+                                                      ToolTip="Show only the mods that need a custom swap library:&#x0a;they change the root description file.&#x0a;One works on its own. Two or more together can make&#x0a;bodies invisible in game without a custom swap library.">
+                                            <Rectangle Width="14" Height="14" Style="{StaticResource FilterIconStyle}">
+                                                <Rectangle.OpacityMask>
+                                                    <ImageBrush ImageSource="{DynamicResource BlankFileTypeIcon}" Stretch="Uniform"/>
+                                                </Rectangle.OpacityMask>
+                                            </Rectangle>
+                                        </ToggleButton>
                                         <!-- [DAI fix] Expand All and Collapse All for the categories -->
                                         <Button x:Name="availableCollapseAllButton" Width="28" Height="26" Margin="4,0,0,0" DockPanel.Dock="Right" Click="availableCollapseAll_Click" ToolTip="Collapse all categories"><Path Data="M1,5 L5,1 L9,5 M1,10 L5,6 L9,10" Stroke="{DynamicResource IconBrush}" StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="11" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"/></Button>
                                         <Button x:Name="availableExpandAllButton" Width="28" Height="26" Margin="6,0,0,0" DockPanel.Dock="Right" Click="availableExpandAll_Click" ToolTip="Expand all categories"><Path Data="M1,1 L5,5 L9,1 M1,6 L5,10 L9,6" Stroke="{DynamicResource IconBrush}" StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="11" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"/></Button>
+                                        <!-- [DAI fix] Highlight New Mods: clears every New mark at once -->
+                                        <Button x:Name="clearNewButton" Height="26" Padding="10,0" Margin="6,0,0,0" DockPanel.Dock="Right" Visibility="Collapsed" Click="clearNewButton_Click" Content="Clear New" ToolTip="Clear every New mark: the New badges, the bold categories and the * after their counts."/>
                                         <ctrl:FrostyWatermarkTextBox x:Name="availableModsFilterTextBox"
                                                                      WatermarkText="Filter"
                                                                      BorderThickness="1"
                                                                      Height="26"
                                                                      Margin="0"
                                                                      VerticalContentAlignment="Center"
-                                                                     KeyUp="availableModsFilter_KeyUp"
-                                                                     LostFocus="availableModsFilter_LostFocus"/>
+                                                                     TextChanged="availableModsFilter_TextChanged"
+                                                                     KeyUp="availableModsFilter_KeyUp"/>
                                     </DockPanel>
 
-                                    <ListView x:Name="availableModsList" Grid.Row="2" Grid.Column="1" ItemContainerStyle="{StaticResource ModTooltipListViewItemStyle}" MouseDoubleClick="availableModsList_MouseDoubleClick" PreviewMouseLeftButtonDown="availableModsList_PreviewMouseLeftButtonDown" SelectionChanged="availableModsList_SelectionChanged" ContextMenuOpening="availableModsList_ContextMenuOpening" FocusManager.IsFocusScope="True" dd:DragDrop.UseDefaultDragAdorner="True" dd:DragDrop.DragHandler="{StaticResource ModListDragHandler}" dd:DragDrop.DropHandler="{StaticResource AvailableModsDropHandler}">
+                                    <ListView x:Name="availableModsList" Grid.Row="2" Grid.Column="1" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.VirtualizationMode="Standard" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.CanContentScroll="True" ItemContainerStyle="{StaticResource ModTooltipListViewItemStyle}" MouseDoubleClick="availableModsList_MouseDoubleClick" PreviewMouseLeftButtonDown="availableModsList_PreviewMouseLeftButtonDown" SelectionChanged="availableModsList_SelectionChanged" ContextMenuOpening="availableModsList_ContextMenuOpening" FocusManager.IsFocusScope="True" dd:DragDrop.UseDefaultDragAdorner="True" dd:DragDrop.DragHandler="{StaticResource ModListDragHandler}" dd:DragDrop.DropHandler="{StaticResource AvailableModsDropHandler}">
                                         <!-- [DAI fix] Reconfigure... -->
                                         <ListView.ContextMenu>
                                             <ContextMenu>
@@ -1096,7 +1139,7 @@
                                                                         </Rectangle>
                                                                     </Grid>
                                                                     <Grid Grid.Column="{Binding Path=ModDetails.GridColumn}" Margin="0,6,0,0" Visibility="{Binding Path=ModDetails.HasRootResource, Converter={StaticResource booleanToVisibilityConverter}}">
-                                                                        <Rectangle Width="14" Height="14" HorizontalAlignment="Left" VerticalAlignment="Top" Opacity="0.75" Fill="{DynamicResource IconBrush}" ToolTip="Has Root Description File">
+                                                                        <Rectangle Width="14" Height="14" HorizontalAlignment="Left" VerticalAlignment="Top" Opacity="0.75" Fill="{DynamicResource IconBrush}" ToolTip="Has Root Description File&#x0a;With another mod like this, it needs a custom swap library.">
                                                                             <Rectangle.OpacityMask>
                                                                                 <ImageBrush ImageSource="{DynamicResource BlankFileTypeIcon}" Stretch="Uniform"/>
                                                                             </Rectangle.OpacityMask>
@@ -1130,12 +1173,15 @@
                             </ctrl:FrostyTabItem>
                             <!-- DAVExtender(Dex) Mods -->
                             <ctrl:FrostyTabItem x:Name="dexTabItem" Header="DAVExtender(Dex) Mods" Visibility="Collapsed">
-                                <Grid>
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="*"/>
-                                    </Grid.RowDefinitions>
+                                <DockPanel x:Name="dexPagePanel">
+                                    <StackPanel DockPanel.Dock="Top" Margin="12,8,12,8">
+                                        <TextBlock x:Name="dexHintText" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryFontBrush}" Margin="0,0,0,4"/>
+                                        <TextBlock>
+                                            <Hyperlink Click="dexInstall_Click" Foreground="{DynamicResource AccentBrush}" TextDecorations="{x:Null}" FocusVisualStyle="{x:Null}">DAVExtender (Dex) on Nexus Mods</Hyperlink>
+                                        </TextBlock>
+                                    </StackPanel>
 
-                                    <ListView x:Name="LoadedDEXMods" Grid.Row="1">
+                                    <ListView x:Name="LoadedDEXMods">
                                         <ListView.View>
                                             <ctrl:FrostyAutoSizedGridView>
                                                 <GridView.Columns>
@@ -1188,7 +1234,7 @@
                                             </ctrl:FrostyAutoSizedGridView>
                                         </ListView.View>
                                     </ListView>
-                                </Grid>
+                                </DockPanel>
                             </ctrl:FrostyTabItem>
                             <!-- Installed Plugins -->
                             <ctrl:FrostyTabItem Header="Installed Plugins">
@@ -1491,6 +1537,10 @@
                                         <!-- [DAI fix] Reconfigure... -->
                                         <ListBox.ContextMenu>
                                             <ContextMenu>
+                                                <MenuItem x:Name="appliedModsUnapplyMenuItem" Header="Unapply"
+                                                          ToolTip="Take it out of the Applied Mods list, like the X button. The mod stays installed."
+                                                          Click="removeButton_Click" />
+                                                <Separator x:Name="appliedModsUnapplySeparator"/>
                                                 <MenuItem x:Name="appliedModsShowInFolderMenuItem" Header="Show in Folder"
                                                           ToolTip="Open the mods folder with this mod's file selected"
                                                           Click="appliedModsShowInFolderMenuItem_Click" />
@@ -1991,11 +2041,11 @@
                                         <RowDefinition Height="26"/>
                                     </Grid.RowDefinitions>
                                     <TextBlock Text="Author" Foreground="{DynamicResource SecondaryFontBrush}"/>
-                                    <TextBlock Grid.Column="1" Text="{Binding Path=Author}" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding Path=Author}" Foreground="{DynamicResource FontColor}" TextTrimming="CharacterEllipsis"/>
                                     <TextBlock Grid.Row="1" Text="Plugin file" Foreground="{DynamicResource SecondaryFontBrush}"/>
-                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Path=FileName}" FontFamily="Consolas" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Path=FileName}" FontFamily="Consolas" Foreground="{DynamicResource FontColor}" TextTrimming="CharacterEllipsis"/>
                                     <TextBlock Grid.Row="2" Text="Version" Foreground="{DynamicResource SecondaryFontBrush}"/>
-                                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Path=Version}"/>
+                                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Path=Version}" Foreground="{DynamicResource FontColor}"/>
                                 </Grid>
                             </StackPanel>
                         </ScrollViewer>

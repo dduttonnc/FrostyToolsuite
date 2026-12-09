@@ -1621,7 +1621,7 @@ namespace Frosty.Core.Viewport
                                 }
                                 else
                                 {
-                                    if (FrostyMessageBox.Show(errorString, "Frosty Editor", MessageBoxButton.YesNo) == MessageBoxResult.No)
+                                    if (FrostyMessageBox.Show(errorString, "Universal Frosty Editor", MessageBoxButton.YesNo) == MessageBoxResult.No)
                                         repeat = false;
                                     break;
                                 }
