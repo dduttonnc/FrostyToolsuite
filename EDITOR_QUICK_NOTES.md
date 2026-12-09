@@ -10,17 +10,13 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 The Editor was not released in this version. These changes will be in the first Editor release.
 
+### New
+- DAI and MEA: projects and mods are saved so Frosty 1.0.6 can open them. Turn on 'Always Save In The Newest Format' (Options > Editor) for the old way
+
 ### UI
 - New name and icon: Universal Frosty Editor
 - The top left logo is the new moon, in your theme's colors
 - Options: every group starts folded once except Launch
-
-## 1.7.9-A3
-
-The Editor was not released in this version. These changes will be in the first Editor release.
-
-### New
-- DAI and MEA: projects and mods are saved so Frosty 1.0.6 can open them. Turn on 'Always Save In The Newest Format' (Options > Editor) for the old way
 
 ### QoL
 - DAI and DAV: 'Single Depth Section' is now 'Don't Fix Stretched Shadows' in the import window. Unticked is still the fix

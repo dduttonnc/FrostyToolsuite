@@ -2,7 +2,7 @@
 
 Editor notes for three Frosty programs, each with its own version numbers, newest first:
 
-1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.9-A3, v1.7.8, v1.7.7.2, v1.7.7.1, v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
+1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.8, v1.7.7.2, v1.7.7.1, v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
 2. [J-Lyt's Frosty](#2-j-lyts-frosty): v1.0.7 builds
 3. [Original Frosty Toolsuite](#3-original-frosty-toolsuite): v1.0.0 to v1.0.6.4
 
@@ -17,15 +17,6 @@ Frosty Editor changes. Changes it shares with the Mod Manager (game support, cac
 Not released yet
 --------
 The Editor was not released in this version. The changes below will be in the first Editor release.
-
-UI:
-- Frosty Mod Manager is now Universal Frosty Mod Manager and the Frosty Editor is now Universal Frosty Editor, with a new winter moon icon on the program, title bars and taskbar. The program files keep their names, so shortcuts still work
-- The logo in the top left of the Editor and its Load Profile window is the new moon too, drawn in your theme's colors
-- Options: every group starts folded once, except Launch, so the window is easier to read. After that your folds are remembered as before
-
-v1.7.9-A3 - 2026.12.08.1
---------
-The Editor was not released in this version. The changes below will be in the first Editor release.
 DAI outfits with too many bones are split on import.
 
 New:
@@ -35,8 +26,11 @@ New:
 - Editor: the log says which project format a save used and which mod format an export used, and which Frosty reads it
 
 UI:
+- Frosty Mod Manager is now Universal Frosty Mod Manager and the Frosty Editor is now Universal Frosty Editor, with a new winter moon icon on the program, title bars and taskbar. The program files keep their names, so shortcuts still work
+- The logo in the top left of the Editor and its Load Profile window is the new moon too, drawn in your theme's colors
 - Editor: the Dragon Age Inquisition settings and wording in the mesh import window only show when Dragon Age Inquisition is loaded. Other games see their own settings as before
 - Editor: with 'Set as Default Installation' on, .fbproject files get their own icon, and the registry is only written when something changed
+- Options: every group starts folded once, except Launch, so the window is easier to read. After that your folds are remembered as before
 
 QoL:
 - Editor (DAI and DAV): 'Single Depth Section' is now called 'Don't Fix Stretched Shadows' in the import window. It works the same, unticked is still the fix
