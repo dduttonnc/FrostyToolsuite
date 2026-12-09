@@ -1,0 +1,212 @@
+using Frosty.Core.Controls;
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Input;
+using System.Windows.Threading;
+
+namespace Frosty.Core.Windows
+{
+    // [DAI fix] UI Version 2's Options page: groups in a sidebar, the picked one's settings on the right
+    public partial class OptionsWindow
+    {
+        public class SidebarEntry
+        {
+            public string Name { get; set; }
+            public string Group { get; set; }
+            public FrostyPropertyGrid Grid { get; set; }
+            // null shows the whole page
+            public string[] Categories { get; set; }
+
+            public bool HasMatch => Grid.Categories.Any(c => !c.IsHidden && (Categories == null || Categories.Contains(c.DisplayName)));
+        }
+
+        private const string ManagerGroup = "MOD MANAGER";
+        private const string GameGroup = "GAME";
+        private const string PluginGroup = "PLUGINS";
+        private const string SidebarPageKey = "OptionsSidebarPage";
+
+        // sidebar entries for the Mod Manager page: name, then the groups of ModManagerOptionsData it shows
+        private static readonly string[][] managerEntries =
+        {
+            new[] { "Launch & Startup", "Launch", "Startup and Loading" },
+            new[] { "Mods", "Mods & ModData" },
+            new[] { "Main Window", "Main Window" },
+            new[] { "Appearance", "Theme", "Dragon Age Day" },
+            new[] { "System", "Performance", "Logging", "Updates" },
+        };
+
+        private static readonly Type[] gamePageTypes = { typeof(DaiPatchVersionOptionsData), typeof(DeadSpaceOptionsData), typeof(MirrorsEdgeOptionsData) };
+
+        private bool sidebar;
+        private string SizeKey => sidebar ? "OptionsSidebarWindow" : "OptionsWindow";
+        private readonly ObservableCollection<SidebarEntry> sidebarEntries = new ObservableCollection<SidebarEntry>();
+        private ListCollectionView sidebarView;
+        private SidebarEntry pickedEntry;
+        private string openedSidebarPage;
+        private DispatcherTimer searchTimer;
+        private bool searching;
+        private bool selectingForSearch;
+        private string searchText = "";
+
+        private void SetUpSidebar()
+        {
+            sidebar = !App.PluginManager.IsManagerType(PluginManagerType.Editor) && ModManagerOptionsData.UsesOptionsSidebar();
+            if (!sidebar)
+                return;
+
+            bannerRow.Height = new GridLength(0);
+            banner.Visibility = Visibility.Collapsed;
+            optionsTabControl.Visibility = Visibility.Collapsed;
+            sidebarRoot.Visibility = Visibility.Visible;
+            Width = 780;
+            Height = 600;
+            MinWidth = 600;
+
+            sidebarView = new ListCollectionView(sidebarEntries);
+            sidebarView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(SidebarEntry.Group)));
+            sidebarView.Filter = entry => searchText.Length == 0 || ((SidebarEntry)entry).HasMatch;
+            sidebarList.ItemsSource = sidebarView;
+
+            searchTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+            searchTimer.Tick += SearchTimer_Tick;
+            openedSidebarPage = Config.Get<string>(SidebarPageKey, "");
+        }
+
+        private void AddSidebarPage(string header, FrostyPropertyGrid pg, OptionsExtension optionData)
+        {
+            pg.Visibility = Visibility.Collapsed;
+            sidebarPageHost.Children.Add(pg);
+
+            if (!(optionData is ModManagerOptionsData))
+            {
+                string group = gamePageTypes.Contains(optionData.GetType()) ? GameGroup : PluginGroup;
+                sidebarEntries.Add(new SidebarEntry { Name = header, Group = group, Grid = pg });
+                return;
+            }
+
+            // every group of the page gets an entry, the ones not in the table their own
+            List<string> groups = pg.GetCategoryNames().Where(name => !name.Contains("/")).ToList();
+            foreach (string[] row in managerEntries)
+            {
+                string[] shown = row.Skip(1).Where(groups.Contains).ToArray();
+                if (shown.Length > 0)
+                    sidebarEntries.Add(new SidebarEntry { Name = row[0], Group = ManagerGroup, Grid = pg, Categories = shown });
+            }
+            foreach (string name in groups.Where(name => !managerEntries.Any(row => row.Skip(1).Contains(name))))
+                sidebarEntries.Add(new SidebarEntry { Name = name, Group = ManagerGroup, Grid = pg, Categories = new[] { name } });
+        }
+
+        private void ClearSidebar()
+        {
+            pickedEntry = null;
+            sidebarEntries.Clear();
+            sidebarPageHost.Children.Clear();
+        }
+
+        private void ReselectSidebar(string name)
+        {
+            SidebarEntry entry = sidebarView.Cast<SidebarEntry>().FirstOrDefault(e => e.Name == name) ?? sidebarView.Cast<SidebarEntry>().FirstOrDefault();
+            sidebarList.SelectedItem = entry;
+            if (searchText.Length > 0)
+                RestartSearch();
+        }
+
+        private void sidebarList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (!(sidebarList.SelectedItem is SidebarEntry entry))
+                return;
+
+            if (!selectingForSearch)
+                pickedEntry = entry;
+            ShowEntry(entry);
+        }
+
+        private void ShowEntry(SidebarEntry entry)
+        {
+            foreach (FrostyPropertyGrid pg in sidebarPageHost.Children)
+                pg.Visibility = (pg == entry?.Grid) ? Visibility.Visible : Visibility.Collapsed;
+            entry?.Grid.ShowCategories(entry.Categories);
+        }
+
+        private bool SaveSidebarPage()
+        {
+            if (!sidebar || pickedEntry == null || pickedEntry.Name == openedSidebarPage)
+                return false;
+            Config.Add(SidebarPageKey, pickedEntry.Name);
+            return true;
+        }
+
+        private void OptionsWindow_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (sidebar && e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
+            {
+                sidebarSearchBox.Focus();
+                sidebarSearchBox.SelectAll();
+                e.Handled = true;
+            }
+        }
+
+        private void sidebarSearchBox_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Escape && sidebarSearchBox.Text.Length > 0)
+            {
+                sidebarSearchBox.Text = "";
+                e.Handled = true;
+            }
+        }
+
+        private void sidebarSearchBox_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            RestartSearch();
+        }
+
+        private void RestartSearch()
+        {
+            if (searchTimer == null)
+                return;
+            searchTimer.Stop();
+            searchTimer.Start();
+        }
+
+        private async void SearchTimer_Tick(object sender, EventArgs e)
+        {
+            searchTimer.Stop();
+            if (searching)
+            {
+                // try again once the running search is done; the pages may have been reloaded
+                searchTimer.Start();
+                return;
+            }
+
+            // typing goes on while the pages filter, so go again until the text stays the same
+            searching = true;
+            string text;
+            do
+            {
+                text = sidebarSearchBox.Text.Trim();
+                foreach (FrostyPropertyGrid pg in pages.Select(page => page.Value).ToList())
+                    await pg.FilterAsync(text);
+            }
+            while (text != sidebarSearchBox.Text.Trim());
+            searching = false;
+
+            searchText = text;
+            sidebarView.Refresh();
+
+            // the player's own pick comes back when the search is cleared
+            SidebarEntry entry = (pickedEntry != null && sidebarView.Contains(pickedEntry)) ? pickedEntry : sidebarView.Cast<SidebarEntry>().FirstOrDefault();
+            selectingForSearch = true;
+            sidebarList.SelectedItem = entry;
+            selectingForSearch = false;
+
+            sidebarNoMatch.Visibility = (entry == null) ? Visibility.Visible : Visibility.Collapsed;
+            sidebarPageHost.Visibility = (entry == null) ? Visibility.Collapsed : Visibility.Visible;
+            ShowEntry(entry);
+        }
+    }
+}

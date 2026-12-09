@@ -22,6 +22,7 @@ Small update: Frosty has a new name and icon, the mod list is easier to search a
 - UI Version 1: new Themes menu to pick a theme or switch UI version
 - UI Version 2: the Theme drop-down can switch UI version too
 - Options: smaller groups inside Main Window and Mods & ModData, and every group starts folded once except Launch
+- UI Version 2: new Options layout with a sidebar and a search box
 
 ### QoL
 - Click a column title in Available Mods to sort by it
@@ -50,6 +51,7 @@ Small update: Frosty has a new name and icon, the mod list is easier to search a
 
 ### Bug fixes
 - UI Version 2: Plugins page details were too dark to read
+- Double-clicking just below a small window's title bar no longer makes it jump to full screen
 
 ## 1.7.9-A3
 

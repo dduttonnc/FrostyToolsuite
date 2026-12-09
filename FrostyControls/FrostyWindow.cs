@@ -383,13 +383,16 @@ namespace Frosty.Controls
                 GlassFrameThickness = new Thickness(1),
                 UseAeroCaptionButtons = false,
                 CornerRadius = new CornerRadius(0),
-                CaptionHeight = 32
+                CaptionHeight = CaptionAreaHeight
             };
             WindowChrome.SetWindowChrome(this, chrome);
             
             Loaded += FrostyWindow_Initialized;
             ContentRendered += (sender, e) => FrostyLoaded?.Invoke(sender, e);
         }
+
+        // [DAI fix] height of the title bar in the template; below it is the window's content, not the caption
+        protected virtual double CaptionAreaHeight => 32;
 
         // [DAI fix] dragging the left or top edge showed the old frame at the new place (ghosting), and the X covered the top right corner
         public static bool SmoothResize { get; set; } = true;
@@ -477,7 +480,7 @@ namespace Frosty.Controls
 
             if (y < rect.top + grip)
                 return (x >= rect.right - corner) ? HTTOPRIGHT : ((x < rect.left + corner) ? HTTOPLEFT : HTTOP);
-            if (x >= rect.right - grip && y < rect.top + (int)Math.Round(32 * FrostyFontScale.Scale * winDpiScale.DpiScaleY))
+            if (x >= rect.right - grip && y < rect.top + (int)Math.Round(CaptionAreaHeight * FrostyFontScale.Scale * winDpiScale.DpiScaleY))
                 return (y < rect.top + corner) ? HTTOPRIGHT : HTRIGHT;
             return 0;
         }
