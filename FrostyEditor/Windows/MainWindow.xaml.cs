@@ -920,7 +920,7 @@ namespace FrostyEditor.Windows
             {
                 FrostyMessageBox.Show(subfolders
                     ? string.Format("There are no projects or mods in {0} or its subfolders.", dialog.SelectedPath)
-                    : string.Format("There are no projects or mods in {0}.\n\nThose in its subfolders are left out. To include them, turn on Import Folder Includes Subfolders in Options > Editor.", dialog.SelectedPath), "Frosty Editor");
+                    : string.Format("There are no projects or mods in {0}.\n\nThose in its subfolders are left out. To include them, turn on Import Folder Includes Subfolders in Options > Editor.", dialog.SelectedPath), "Universal Frosty Editor");
                 return;
             }
             ImportProjects(files, string.Format(subfolders
@@ -993,12 +993,12 @@ namespace FrostyEditor.Windows
                 if (leftOut.Count > 12)
                     reasons += string.Format("\n... and {0} more, see the log.", leftOut.Count - 12);
                 FrostyMessageBox.Show(string.Format("{0}\n\n{1}\n\nYour project has not been changed.",
-                    files.Count == 1 ? "Could not import " + Path.GetFileName(files[0]) + "." : "None of these " + ImportKind(files) + " can be imported.", files.Count == 1 ? leftOut[0].Value + "." : reasons), "Frosty Editor");
+                    files.Count == 1 ? "Could not import " + Path.GetFileName(files[0]) + "." : "None of these " + ImportKind(files) + " can be imported.", files.Count == 1 ? leftOut[0].Value + "." : reasons), "Universal Frosty Editor");
                 return;
             }
 
             // with several projects the warning shows on the project's row instead
-            if (files.Count == 1 && imports[0].Warning != null && FrostyMessageBox.Show(imports[0].Warning + "\n\nImport it anyway?", "Frosty Editor", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+            if (files.Count == 1 && imports[0].Warning != null && FrostyMessageBox.Show(imports[0].Warning + "\n\nImport it anyway?", "Universal Frosty Editor", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
                 return;
 
             bool canBackup = m_project.Filename != "" || m_project.IsDirty;
@@ -1063,7 +1063,7 @@ namespace FrostyEditor.Windows
             if (error != null)
             {
                 App.Logger.LogError("Could not import {0}: {1}. Your project has not been changed.", title, error);
-                FrostyMessageBox.Show(string.Format("Could not import {0}.\n\n{1}.\n\nYour project has not been changed.", title, char.ToUpper(error[0]) + error.Substring(1)), "Frosty Editor");
+                FrostyMessageBox.Show(string.Format("Could not import {0}.\n\n{1}.\n\nYour project has not been changed.", title, char.ToUpper(error[0]) + error.Substring(1)), "Universal Frosty Editor");
                 return;
             }
 
@@ -1108,7 +1108,7 @@ namespace FrostyEditor.Windows
             App.Logger.Log("{0}", summary.Replace("\n\n", " "));
             App.NotificationManager.Show(parts.Count == 1 ? string.Format("{0} has been merged", title) : string.Format("{0} have been merged", title));
             FrostyMessageBox.Show(string.Format("{0} successfully.\n\n{1}\n\nSave your project to keep the result.",
-                parts.Count == 1 ? title + " has been merged" : title + " have been merged", summary), "Frosty Editor");
+                parts.Count == 1 ? title + " has been merged" : title + " have been merged", summary), "Universal Frosty Editor");
         }
 
         // next to the project, or in the Autosave folder when it was never saved
