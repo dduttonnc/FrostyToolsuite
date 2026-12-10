@@ -85,6 +85,9 @@ Star Wars Battlefront (2015):
 - Star Wars Battlefront (2015) is now a tested game. The Mod Manager no longer asks 'Untested Profile' when it's picked. The Editor still does (EA app only, Steam/Epic untested)
 - Star Wars Battlefront (2015) has '(2015)' after its name everywhere in the Mod Manager and Editor, so it isn't mixed up with the 2004 game. Its settings and mods stay as they are
 
+Mirror's Edge Catalyst:
+- Frosty no longer includes xpawelsky's offline fix, because antivirus programs flag it as a false positive. Get it from https://github.com/xpawelsky/me-catalyst-offline-menu-fix and follow its install steps. Launch tells you when it's missing, and a fix that's already in the game folder keeps working
+
 Bug Fixes:
 - Cancelling a mod apply (the X button or Esc) no longer crashes the Mod Manager. It waits for the apply to stop, and the unfinished ModData is rebuilt on the next launch
 - A mod made for another game now says which game it's for when you add it, instead of 'not a valid Frosty Mod', 'Archive contains no installable mods' or nothing at all. This covers .fbmod and .daimod files, mods inside .zip, .7z and .rar files, and drag and drop

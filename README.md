@@ -15,7 +15,7 @@ This version runs Dragon Age: Inquisition, Dragon Age: The Veilguard and Mass Ef
 * Dead Space (2023) (EA app, Steam)
 * Star Wars Battlefront (2015) (EA app)
 * Star Wars Battlefront II (EA app)
-* Mirror's Edge Catalyst (EA app, offline fix included)
+* Mirror's Edge Catalyst (EA app, needs xpawelsky's offline fix)
 * Need for Speed Unbound (EA app, single player only)
 * Untested platforms like EA, Steam, or Epic does not mean not supported. It just means the team lacked ownership to test on that platform or hasn't had the chance to test on that platform. However, in theory, FMM should work with that game/platform.
 
@@ -54,7 +54,7 @@ This is a merge of multiple forks with multiple bug fixes, performance enhanceme
 * **Original Frosty Toolsuite**: GalaxyMan2015 and the Frosty team, https://github.com/CadeEvs/FrostyToolsuite
 * **Frosty for Dragon Age: The Veilguard**: J-Lyt, https://github.com/J-Lyt/FrostyToolsuite
 * **Dead Space (2023) mod support**: based on HarGabt's Frosty 1.0.7 fork, https://github.com/HarGabt/FrostyToolsuite
-* **Mirror's Edge Catalyst offline fix**: xpawelsky, https://github.com/xpawelsky/me-catalyst-offline-menu-fix
+* **Mirror's Edge Catalyst offline fix** (not included, get it from the link): xpawelsky, https://github.com/xpawelsky/me-catalyst-offline-menu-fix
 * **Bioware Localization plugin**: KrrKs
 * **Contributors along the way**: Mophead, Wannkunstbeikor, Brawltendo, Dyvinia, Zhpete, NoOneOfSignificance, AllyJaxx, MrJTGaming, Wavebend, CosmicDreamsofCode
 * **Frosty Toolsuite v2**, the next generation, is at https://github.com/FrostyToolsuite/FrostyToolsuite
@@ -69,10 +69,8 @@ The full list is in the About window of the Mod Manager and Editor.
 
 ## License
 
-The Content, Name, Code, and all assets (except the icon sets and the Mirror's Edge Catalyst offline fix) are licensed under a Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International License. This version is published with permission from the Frosty team.
+The Content, Name, Code, and all assets (except the icon sets) are licensed under a Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International License. This version is published with permission from the Frosty team.
 
 The icons from Lucide, and the `FrostyLucide.ttf` icon font built from them, keep their own license (ISC, and MIT for the ones that came from Feather). The full text is in `FrostyModManager/ThirdParty/Lucide-LICENSE.txt`, and in the `ThirdParty` folder of a release.
 
 The other icon sets, and the `Frosty<set>.ttf` icon fonts built from them, keep their own licenses too: Tabler Icons, Phosphor Icons and Ionicons are MIT, Material Design Icons is Apache 2.0. The Material icons were made into a font and resized, nothing else was changed. The full texts are next to the Lucide one (`Tabler-LICENSE.txt`, `Phosphor-LICENSE.txt`, `Material-LICENSE.txt`, `Ionicons-LICENSE.txt`).
-
-The Mirror's Edge Catalyst offline fix DLL is built from [xpawelsky's me-catalyst-offline-menu-fix](https://github.com/xpawelsky/me-catalyst-offline-menu-fix) (MIT) and uses MinHook (BSD 2-Clause). Both license texts are in `FrostyModSupport/ThirdParty/MecOfflineFix/LICENSE.txt`, and in the `ThirdParty\MecOfflineFix` folder of a release.
