@@ -12,6 +12,14 @@ Frosty Editor changes are in [EDITOR_CHANGELOG.md](EDITOR_CHANGELOG.md).
 
 Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[DS fix]`, `[SWBF2 fix]`, `[MEC fix]`, `[NFSU fix]` and `[SWBF fix]` for those games' own changes, `[Linux fix]` for Wine and Proton).
 
+## Not released yet
+
+No data numbers changed.
+
+### SWBF2
+- `SdkUpdateWindow` also tries the type list registration pattern for SWBF2, since the first pattern is gone from the December 2026 exe (`FrostyPlugin/Windows/SdkUpdateWindow.xaml.cs`)
+- ShaderBlockDepot reads and writes block type 5 (`ShaderParamNameBlock`), whose parameter name tables stay shared between blocks on save, relocations included. Unknown block types throw (`Plugins/MeshSetPlugin/Resources/ShaderBlockDepot.cs`)
+
 ## 1.7.9
 
 Tag `2026.12.10.1`. Data numbers: DAI ModData 6 -> 10.
