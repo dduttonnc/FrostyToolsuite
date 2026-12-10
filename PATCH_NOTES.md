@@ -100,6 +100,7 @@ Bug Fixes:
 - Applied Mods in Top wins: a dragged mod could land on the other side of the line shown while dragging, and the line jumped between rows. It now always lands where the line is
 - UI Version 2: the Resource column on the Resources tab no longer shrinks to a sliver after 'Show conflicts only' is turned off and on again
 - The main window, when it was closed maximized, opened the next time with everything drawn small in one corner of the screen
+- Category names with an underscore, like _Graphics, now show the underscore in the Move to Category menus of Available Mods and the Load Profile window. The lists already sorted them right. Reported by flowersforthemachines
 
 v1.7.8 - 2026.12.02.1
 --------

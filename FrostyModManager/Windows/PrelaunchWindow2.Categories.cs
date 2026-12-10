@@ -449,7 +449,7 @@ namespace FrostyModManager.Windows
                     foreach (string name in categoryNames.Append(UncategorizedCategory))
                     {
                         string target = name;
-                        MenuItem item = new MenuItem { Header = target, IsChecked = SameCategory(category, target), IsEnabled = !SameCategory(category, target) };
+                        MenuItem item = new MenuItem { Header = MainWindow.MenuText(target), IsChecked = SameCategory(category, target), IsEnabled = !SameCategory(category, target) };
                         item.Click += (s, a) => MoveToCategory(game, target);
                         move.Items.Add(item);
                     }

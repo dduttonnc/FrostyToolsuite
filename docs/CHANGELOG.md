@@ -89,6 +89,7 @@ Data numbers: DAI ModData 6 -> 9.
 - Applied Mods drag and drop in Top wins: rows are docked from the bottom, but gong works in list order, so the drop landed past the shown line and the line jumped. `AppliedDropInfoBuilder` makes `AppliedDropInfo`, which sets the insert index from the half of the row under the mouse, and `AppliedInsertionAdorner` draws the line on that edge (`FrostyModManager/Windows/MainWindow.xaml.cs`, `FrostyModManager/Windows/MainWindow.xaml`)
 - Resources tab: GridView sizes an auto column on its first layout only, which could miss the rows in UIv2. `FitResourceColumn` resets the Resource column to auto once the list is shown, so it fits the names again (`FrostyModManager/Windows/MainWindow.xaml.cs`)
 - `WindowStateToThicknessConverter` reads the window rect when `WindowState` changes, so a window maximized before it showed kept its normal rect as the `WindowBorder` margin. `RefreshMaximizedMargin` updates it on `SizeChanged` and `LocationChanged` while maximized (`FrostyControls/FrostyWindow.cs`)
+- Move to Category menus: WPF menu headers take a single `_` as an access key and hide it, so category names go through `MainWindow.MenuText`, which doubles each `_`. Also the Load Profile category menu. Reported by flowersforthemachines (`FrostyModManager/Windows/MainWindow.ModList.cs`, `FrostyModManager/Windows/PrelaunchWindow2.Categories.cs`)
 
 ## 1.7.8
 
