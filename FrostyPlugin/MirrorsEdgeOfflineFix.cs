@@ -5,7 +5,7 @@ using System.Text;
 
 namespace Frosty.Core
 {
-    // [MEC fix] the game hangs at start on EA's shut down servers; xpawelsky's fix DLL (ThirdParty\MecOfflineFix) makes those server calls fail at once
+    // [MEC fix] the game hangs at start on EA's shut down servers; xpawelsky's fix DLL (no longer shipped: antivirus false positives) makes those calls fail at once
     public static class MirrorsEdgeOfflineFix
     {
         public const string EnabledKey = "MirrorsEdgeOfflineFix";
@@ -13,21 +13,35 @@ namespace Frosty.Core
         private const string DllName = "Engine.BuildInfo_Win64_retail.dll";
         private const string OriginalName = "Engine.BuildInfo_Win64_retail_original.dll";
 
+        public const string DownloadUrl = "https://github.com/xpawelsky/me-catalyst-offline-menu-fix";
+
         public static bool Enabled => Config.Get<bool>(EnabledKey, true, ConfigScope.Game);
+
+        private static string LocalCopy => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ThirdParty", "MecOfflineFix", DllName);
+
+        public static bool HasLocalCopy => File.Exists(LocalCopy);
+
+        public static bool IsInstalled(string gamePath)
+        {
+            string gameDll = Path.Combine(gamePath, DllName);
+            try
+            {
+                return File.Exists(gameDll) && IsFix(gameDll);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                return false;
+            }
+        }
 
         public static void Install(string gamePath)
         {
-            string source = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ThirdParty", "MecOfflineFix", DllName);
+            string source = LocalCopy;
             string gameDll = Path.Combine(gamePath, DllName);
             string original = Path.Combine(gamePath, OriginalName);
 
             try
             {
-                if (!File.Exists(source))
-                {
-                    App.Logger.LogWarning("Offline Server Fix not installed: ThirdParty\\MecOfflineFix\\" + DllName + " is missing from Frosty's folder");
-                    return;
-                }
                 if (!File.Exists(gameDll))
                 {
                     App.Logger.LogWarning("Offline Server Fix not installed: " + DllName + " was not found in the game folder");
@@ -39,6 +53,11 @@ namespace Frosty.Core
                     if (!File.Exists(original))
                         App.Logger.LogWarning("Offline Server Fix: " + OriginalName + " is missing from the game folder, the game may not start. Repair the game to get it back");
                     DiagnosticLog.Log("Offline Server Fix is already in the game folder");
+                    return;
+                }
+                if (!File.Exists(source))
+                {
+                    App.Logger.LogWarning("Offline Server Fix isn't in the game folder, so the game may get stuck on the server warning. Get xpawelsky's fix from " + DownloadUrl);
                     return;
                 }
 

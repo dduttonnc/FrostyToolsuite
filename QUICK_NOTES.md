@@ -15,6 +15,7 @@ Frosty has a new name and icon. Linux support is experimental, only for players 
 ### New
 - Linux (Proton, Steam Deck): applying mods should work now (experimental, only tested with DAV on a Steam Deck so far, for players who want to help test it)
 - Linux: Scan finds your Steam games
+- Linux: no Steam launch options needed any more. Remove the WINEDLLOVERRIDES one if you added it (not tested yet)
 - New warning when two applied mods change the same outfit or character and would show as a mix of both. Turn one off or choose Ignore (Options > Mods & ModData, 'Warn About Mod Conflicts')
 - Load Profile: 2 new layouts, Split View and Shelves, in the new Layout drop-down
 - Load Profile (Split View and Shelves): make your own game categories and drag games into them. They fold, with Expand All and Collapse All buttons
@@ -77,6 +78,9 @@ Frosty has a new name and icon. Linux support is experimental, only for players 
 ### Star Wars Battlefront (2015)
 - Now a tested game, with no 'hasn't been tested' message (EA app only, Steam/Epic untested)
 - Shows '(2015)' after its name so it isn't mixed up with the 2004 game
+
+### Mirror's Edge Catalyst
+- The offline fix is no longer included. Get it from xpawelsky's GitHub page (https://github.com/xpawelsky/me-catalyst-offline-menu-fix). Launch tells you when it's missing
 
 ### Bug fixes
 - Stopping a mod apply (X or Esc) no longer crashes Frosty, and it asks first

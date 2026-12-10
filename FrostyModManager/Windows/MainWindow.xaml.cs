@@ -1095,7 +1095,7 @@ namespace FrostyModManager
                 return;
             }
 
-            if (!CheckAntiCheat("Launch") || !CheckModConflicts("Launch", null, true))
+            if (!CheckAntiCheat("Launch") || !CheckMecOfflineFix("Launch") || !CheckModConflicts("Launch", null, true))
             {
                 App.Logger.Log("Launch Cancelled");
                 return;

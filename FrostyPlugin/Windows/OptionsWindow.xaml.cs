@@ -746,12 +746,12 @@ namespace Frosty.Core.Windows
         // [DAI fix] the way back for "Don't warn me again for this game"
         [Category("Mods & ModData")]
         [DisplayName("Show Turned Off Warnings Again")]
-        [Description("Tick and save to bring back every warning you turned off with \"Don't warn me again for this game\": the Untested game, anti-cheat and custom swap library warnings, for every game.")]
+        [Description("Tick and save to bring back every warning you turned off with \"Don't warn me again for this game\": the Untested game, anti-cheat, custom swap library and Mirror's Edge Catalyst offline fix warnings, for every game.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool ShowWarningsAgain { get; set; } = false;
 
         // keys the Mod Manager keeps the turned off warnings in, one list of profiles each
-        public static readonly string[] TurnedOffWarningKeys = { "NoWarnUntested", "NoWarnAntiCheat", "NoWarnSwapLibrary" };
+        public static readonly string[] TurnedOffWarningKeys = { "NoWarnUntested", "NoWarnAntiCheat", "NoWarnSwapLibrary", "NoWarnMecOfflineFix" };
 
         // [DAI fix] off gives the old behaviour: any number of Mod Managers can run
         [Category("Interface")]
@@ -1288,7 +1288,7 @@ namespace Frosty.Core.Windows
     {
         [Category("Launch")]
         [DisplayName("Offline Server Fix")]
-        [Description("EA shut down the game's servers, and the game gets stuck on the server warning when it starts. When on, Frosty puts a small fix (by xpawelsky) in the game folder on launch, so OK on the warning works. It stays there, so the game also starts from the EA app. When off, the game's own file is put back.")]
+        [Description("EA shut down the game's servers, and the game gets stuck on the server warning when it starts. xpawelsky's offline fix gets it past the warning. Frosty no longer includes it: get it from xpawelsky's GitHub page and install it in the game folder. When on, Launch tells you if it's missing (or installs it, if its dll is in Frosty's ThirdParty\\MecOfflineFix folder). When off, the fix is taken out of the game folder and the game's own file is put back.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool OfflineFix { get; set; } = true;
 

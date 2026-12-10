@@ -10,6 +10,7 @@ Frosty has a new name and icon. Linux support is experimental, only for players 
 New:
 - Linux (Proton or Wine, Steam Deck included), experimental and only tested with DAV (Steam) on a Steam Deck so far, for players who want to help test it: ModData's links to the game's files are made in a way that works there (hard links for files, Linux links for folders), so applying mods no longer stops with a links error
 - Linux: Scan also finds games in the Linux Steam libraries, and the log names the Wine and Proton versions Frosty runs on
+- Linux (Proton): no Steam launch options needed. Launch tells Proton to use Frosty's mod loader files in the game folder, and Steam copies start through Steam. Remove any WINEDLLOVERRIDES launch option you added for Frosty (not tested yet)
 - New mod conflict warning: when two applied mods change the same meshes or textures and the winner replaces only part of the other (which can look like a mix of both in game), a box shows on Launch, Build/Rebuild ModData and Apply Mod(s). It groups the conflicts by what they change, shows which mod wins each file, and has a Turn Off button per mod and Ignore per conflict (remembered). Frosty never picks for you. Every conflict is also written to the log. Turn the box off with 'Warn About Mod Conflicts' (Options > Mods & ModData)
 - Load Profile window: new Layout drop-down with two new layouts, Split View and Shelves. Each has Simple and Detailed views, categories, a search box and an Untested mark on games nobody has tested yet. Original stays the default and looks and works as before. Its top bar is in the same order as Shelves, with Layout and Supported Games on the right. The window can't be made so small that it cuts off its buttons or the game's options
 - Load Profile window, Split View and Shelves layouts: make your own game categories (the folder button, or right-click the list) and drag games into them. Categories fold and unfold, with Expand All and Collapse All buttons. They're remembered and part of Backup and Restore. Online-only games always sit in a locked Not Supported category. Delete your categories to get the plain list back
@@ -72,6 +73,9 @@ DAV:
 Star Wars Battlefront (2015):
 - Star Wars Battlefront (2015) is now a tested game. The Mod Manager no longer asks 'Untested Profile' when it's picked. The Editor still does (EA app only, Steam/Epic untested)
 - Star Wars Battlefront (2015) has '(2015)' after its name everywhere in the Mod Manager and Editor, so it isn't mixed up with the 2004 game. Its settings and mods stay as they are
+
+Mirror's Edge Catalyst:
+- Frosty no longer includes xpawelsky's offline fix, because antivirus programs flag it as a false positive. Get it from https://github.com/xpawelsky/me-catalyst-offline-menu-fix and follow its install steps. Launch tells you when it's missing, and a fix that's already in the game folder keeps working
 
 Bug Fixes:
 - Cancelling a mod apply (the X button or Esc) no longer crashes the Mod Manager. It waits for the apply to stop, and the unfinished ModData is rebuilt on the next launch
