@@ -471,6 +471,7 @@ namespace Frosty.Core
             }
 
             ReuseGameTextureChunks(mod, removedChunks);
+            ReuseGameMeshChunks(mod, removedChunks);
 
             if (numRemoved > 0)
                 mod.LeftOut.Add(string.Format("{0} asset{1} the mod removes from bundles: a project can't remove assets", numRemoved, numRemoved == 1 ? "" : "s"));
@@ -562,6 +563,124 @@ namespace Frosty.Core
                 mod.File.AddedChunks.RemoveAll(a => a.Id == modId);
                 removedChunks?.Remove(gameId);
             }
+        }
+
+        // [DAI fix] a .daimod's new mesh chunks never reach the DLC bundles holding the mesh (Black Emporium freeze); each LOD goes back on the game's chunk, as the Editor's own mesh import writes it
+        private static void ReuseGameMeshChunks(ModContents mod, HashSet<Guid> removedChunks)
+        {
+            if (!DaiTextureChunks.IsDai)
+                return;
+
+            List<Tuple<ProjectFile.ResRecord, ResAssetEntry, byte[], Guid[], long[]>> meshes = new List<Tuple<ProjectFile.ResRecord, ResAssetEntry, byte[], Guid[], long[]>>();
+            Dictionary<Guid, int> uses = new Dictionary<Guid, int>();
+            foreach (ProjectFile.ResRecord res in mod.File.Res.Where(r => r.IsModified && r.Sha1 != Sha1.Zero))
+            {
+                ResAssetEntry gameRes = App.AssetManager.GetResEntry(res.Name);
+                if (gameRes == null || gameRes.ResType != (uint)ResourceType.MeshSet)
+                    continue;
+
+                try
+                {
+                    byte[] mesh = Decompress(mod.Load(res.Data));
+                    Guid[] ids = ReadMeshChunkIds(mesh, out long[] lods);
+                    foreach (Guid id in ids.Where(i => i != Guid.Empty).Distinct())
+                        uses[id] = uses.TryGetValue(id, out int count) ? count + 1 : 1;
+                    meshes.Add(Tuple.Create(res, gameRes, mesh, ids, lods));
+                }
+                catch (Exception)
+                {
+                }
+            }
+
+            HashSet<Guid> taken = new HashSet<Guid>();
+            foreach (Tuple<ProjectFile.ResRecord, ResAssetEntry, byte[], Guid[], long[]> item in meshes)
+            {
+                ProjectFile.ResRecord res = item.Item1;
+                ResAssetEntry gameRes = item.Item2;
+                byte[] mesh = item.Item3;
+                Guid[] modIds = item.Item4;
+                long[] modLods = item.Item5;
+
+                Guid[] gameIds;
+                try
+                {
+                    using (Stream stream = App.AssetManager.GetOriginalAsset(gameRes))
+                    {
+                        if (stream == null)
+                            continue;
+                        using (NativeReader reader = new NativeReader(stream))
+                            gameIds = ReadMeshChunkIds(reader.ReadToEnd(), out _);
+                    }
+                }
+                catch (Exception)
+                {
+                    continue;
+                }
+
+                // every LOD on a new chunk has to move, or the mesh stays as the mod has it
+                List<int> moves = new List<int>();
+                HashSet<Guid> seen = new HashSet<Guid>();
+                bool canMove = true;
+                for (int i = 0; i < modIds.Length && canMove; i++)
+                {
+                    Guid modId = modIds[i], gameId = gameIds[i];
+                    if (modId == gameId)
+                    {
+                        canMove = modId == Guid.Empty || seen.Add(modId);
+                        continue;
+                    }
+                    if (modId == Guid.Empty || gameId == Guid.Empty || !seen.Add(modId) || !seen.Add(gameId) || uses[modId] != 1 || taken.Contains(gameId)
+                        || mod.File.Chunks.Count(c => c.Id == modId && c.IsModified) != 1 || App.AssetManager.GetChunkEntry(gameId) == null
+                        || App.AssetManager.GetChunkEntry(modId) != null || mod.File.Chunks.Any(c => c.Id == gameId))
+                        canMove = false;
+                    else
+                        moves.Add(i);
+                }
+                if (!canMove || moves.Count == 0)
+                    continue;
+
+                foreach (int i in moves)
+                {
+                    Guid modId = modIds[i], gameId = gameIds[i];
+                    Array.Copy(gameId.ToByteArray(), 0, mesh, modLods[i] + 88, 16);
+
+                    ProjectFile.ChunkRecord chunk = mod.File.Chunks.First(c => c.Id == modId && c.IsModified);
+                    chunk.Id = gameId;
+                    mod.File.AddedChunks.RemoveAll(a => a.Id == modId);
+                    removedChunks.Remove(gameId);
+                    taken.Add(gameId);
+
+                    // the chunk follows the game's layout; only bundles the mod adds the mesh itself to keep it
+                    if (mod.Bundles.TryGetValue(chunk, out List<string> bundles))
+                        mod.Bundles[chunk] = bundles.Where(b => !gameRes.Bundles.Contains(App.AssetManager.GetBundleId(b))).ToList();
+                }
+
+                byte[] data = Utils.CompressFile(mesh);
+                mod.Replace(res.Data, data);
+                res.Sha1 = Utils.GenerateSha1(data);
+            }
+        }
+
+        // DAI mesh: six LOD offsets at 32, each LOD's chunk id at 88. Empty where there is no LOD
+        private static Guid[] ReadMeshChunkIds(byte[] mesh, out long[] lods)
+        {
+            Guid[] ids = new Guid[6];
+            lods = new long[6];
+            if (mesh == null || mesh.Length < 80)
+                return ids;
+
+            for (int i = 0; i < 6; i++)
+            {
+                long lod = BitConverter.ToInt64(mesh, 32 + i * 8);
+                if (lod <= 0 || lod > mesh.Length - 104)
+                    continue;
+
+                byte[] id = new byte[16];
+                Array.Copy(mesh, lod + 88, id, 0, 16);
+                ids[i] = new Guid(id);
+                lods[i] = lod;
+            }
+            return ids;
         }
 
         // links rows together (res to its ebx, chunks to their owner by name hash), and keeps only bundles the game doesn't have the asset in

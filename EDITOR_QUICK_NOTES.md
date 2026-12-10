@@ -45,6 +45,7 @@ The Editor was not released in this version. These changes will be in the first 
 - The DAI import settings only show when DAI is loaded
 - .daimods with a configuration script are refused. Install them with the Mod Manager
 - Imported textures keep the game's own chunk and stay whole, like DAI Mod Manager. Older projects are fixed when opened
+- Hair and other models from an imported .daimod keep the game's own chunks, so they no longer freeze the Black Emporium
 - Mesh export and import pick the skeleton from the mesh's name. Untick 'Pick Skeleton From Mesh Name' (Options > Mesh Options) for the old way
 
 ### DAV
