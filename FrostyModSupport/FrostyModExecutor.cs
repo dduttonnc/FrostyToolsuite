@@ -2802,10 +2802,11 @@ namespace Frosty.ModSupport
             cancelToken.ThrowIfCancellationRequested();
 
             // DAI and NFS dont require bcrypt
-            if (!ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition,
+            bool usesCryptBase = !ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition,
                 ProfileVersion.Battlefield4,
                 ProfileVersion.NeedForSpeed,
-                ProfileVersion.NeedForSpeedRivals))
+                ProfileVersion.NeedForSpeedRivals);
+            if (usesCryptBase)
             {
                 // delete old useless bcrypt
                 if (File.Exists(m_fs.BasePath + "bcrypt.dll"))
@@ -2856,6 +2857,13 @@ namespace Frosty.ModSupport
             {
                 LogDiagnostics(() => ModDataDiagnostics.CheckLinks(modDataPath));
                 LogDiagnostics(() => ModDataDiagnostics.CheckRewrittenFiles(m_fs, modDataPath));
+            }
+
+            // [Linux fix] Wine uses its own cryptbase/version.dll unless told to use the game folder's
+            if (WineSupport.IsWine && usesCryptBase && !PrepareWineDlls(m_fs.BasePath, m_modDirName))
+            {
+                App.Logger.Log("Launch cancelled");
+                return -1;
             }
 
             // launch the game (redirecting to the modPath directory)
@@ -3569,12 +3577,18 @@ namespace Frosty.ModSupport
                 && File.Exists(Path.Combine(basePath, "steam_appid.txt"))
                 && !Config.Get<bool>("DatapathFixEnabled", false);
 
-            if (steamCopy || Config.Get<bool>("UseSteamProtocol", false))
+            // [Linux fix] Steam copies start through Steam, so the game runs in its own Proton setup with its saves
+            string linuxSteamAppId = null;
+            if (WineSupport.IsWine && !Config.Get<bool>("DatapathFixEnabled", false)
+                && !Config.Get("PlatformLaunchingEnabled", false, ConfigScope.Game))
+                WineLaunch.FindSteamApp(basePath, out linuxSteamAppId, out _);
+
+            if (steamCopy || Config.Get<bool>("UseSteamProtocol", false) || linuxSteamAppId != null)
             {
                 string steamAppIdFilePath = Path.Combine(basePath, "steam_appid.txt");
-                string steamAppId = null;
+                string steamAppId = linuxSteamAppId;
 
-                if (File.Exists(steamAppIdFilePath))
+                if (steamAppId == null && File.Exists(steamAppIdFilePath))
                 {
                     steamAppId = File.ReadLines(steamAppIdFilePath).FirstOrDefault();
                 }
@@ -3591,9 +3605,18 @@ namespace Frosty.ModSupport
 
                     App.Logger.Log($"Launch: {arguments}");
                     App.Logger.Log($"Encoded: {encodedArguments}");
-                    DiagnosticLog.Log($"Launching through Steam ({(steamCopy ? "Steam copy of DAI or MEA" : "Launch Game Using Steam Protocol option")}): steam://run/{steamAppId}//{encodedArguments}/");
+                    DiagnosticLog.Log($"Launching through Steam ({(steamCopy ? "Steam copy of DAI or MEA" : linuxSteamAppId != null ? "Steam copy on Linux" : "Launch Game Using Steam Protocol option")}): steam://run/{steamAppId}//{encodedArguments}/");
 
-                    Process.Start($"steam://run/{steamAppId}//{encodedArguments}/");
+                    try
+                    {
+                        Process.Start($"steam://run/{steamAppId}//{encodedArguments}/");
+                    }
+                    catch (Exception ex) when (linuxSteamAppId != null)
+                    {
+                        // [Linux fix] no steam:// handler in this Wine setup
+                        DiagnosticLog.Log($"Linux: could not start the game through Steam ({ex.Message}), starting the exe directly: \"{gameExecutable}\" {dataPathArgument}");
+                        ExecuteProcess(gameExecutable, dataPathArgument);
+                    }
                 }
                 else
                 {
@@ -3674,6 +3697,12 @@ namespace Frosty.ModSupport
                         folders.Push(folder);
                     else if (item is FileInfo fi)
                     {
+                        // [Linux fix] under Wine the links to the game's files are hard links
+                        if (WineSupport.IsWine && GetLinkCount(fi.FullName) > 1)
+                        {
+                            links++;
+                            continue;
+                        }
                         written.Add(fi);
                         writtenBytes += fi.Length;
                     }
@@ -4508,6 +4537,39 @@ namespace Frosty.ModSupport
             }
 
             return links;
+        }
+
+        // [Linux fix] false when the game can't start with mods yet
+        private static bool PrepareWineDlls(string basePath, string modDirName)
+        {
+            List<string> dlls = new List<string> { "cryptbase" };
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard) && Config.Get<bool>("EarlyModLoader", true))
+                dlls.Add("version");
+            string exeName = ProfilesLibrary.ProfileName + ".exe";
+
+            string line = WineLaunch.PreferGameFolderDlls(exeName, dlls);
+            App.Logger.Log(line);
+            DiagnosticLog.Log(line);
+
+            // Dead Space always starts from ModData in Frosty's own Proton setup
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace) || !WineLaunch.FindSteamApp(basePath, out string appId, out string steamApps))
+                return true;
+
+            WineLaunch.PrefixResult result = WineLaunch.PreferGameFolderDllsInSteamPrefix(steamApps, appId, exeName, dlls, out string detail);
+            App.Logger.Log(detail);
+            DiagnosticLog.Log(detail);
+
+            if (result == WineLaunch.PrefixResult.NoPrefix)
+            {
+                return FrostyMessageBox.Show("Steam hasn't set up Proton for this game yet, so the mods may not load.\r\n\r\nStart the game once from Steam without mods, get to the main menu and quit. Then click Launch in Frosty again.\r\n\r\nLaunch anyway?",
+                    "Frosty Toolsuite", System.Windows.MessageBoxButton.YesNo) == System.Windows.MessageBoxResult.Yes;
+            }
+            if (result == WineLaunch.PrefixResult.Failed)
+            {
+                FrostyMessageBox.Show("Frosty couldn't change the game's Proton settings, so the mods may not load.\r\n\r\nIf they don't, add this to the game's Launch Options in Steam (right-click the game > Properties) and start the game from Steam:\r\n\r\n"
+                    + WineLaunch.SteamLaunchOptions(dlls, modDirName), "Frosty Toolsuite");
+            }
+            return true;
         }
 
         private const string LinuxLinkFailedMessage = "One or more links to the game's files could not be made.\r\n\r\nOn Linux the game must be on a Linux drive (ext4 or btrfs, like the Steam Deck's own drive or an SD card formatted by SteamOS). Drives formatted as exFAT or FAT32 can't hold links.\r\n\r\nTurn on Diagnostic Logging in Options, try again and send the log from Frosty's Logs folder.";

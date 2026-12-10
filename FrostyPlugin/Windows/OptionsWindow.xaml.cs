@@ -721,7 +721,7 @@ namespace Frosty.Core.Windows
             new[] { "Mods & ModData", nameof(ConfirmStopApply), nameof(WarnModConflicts), nameof(ShowWarningsAgain), nameof(MaxCasFileSize), nameof(UseAltSymLink) },
             new[] { "Mods & ModData/Mod Folders", nameof(UseCustomModsDirectory), nameof(CustomModsDirectory), nameof(InputModFolders), nameof(KeepDrawerOpen) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
-            new[] { "Theme", nameof(Layout), nameof(Theme), nameof(IconSet), nameof(FontSize), nameof(ColumnDividers), nameof(CenterPaneArt) },
+            new[] { "Theme", nameof(Layout), nameof(OptionsSidebar), nameof(Theme), nameof(IconSet), nameof(FontSize), nameof(ColumnDividers), nameof(CenterPaneArt) },
             new[] { "Dragon Age Day", nameof(DragonAgeDayTheme), nameof(DragonAgeDaySplash) },
             new[] { "Main Window", nameof(FloatingPanes), nameof(MovePanesTogether), nameof(ToolbarTools), nameof(ShortcutButton), nameof(LogWrap), nameof(SmoothResize) },
             new[] { "Main Window/Mod Lists", nameof(ModTooltips), nameof(FollowSelection), nameof(HighlightNewMods), nameof(FilterAsYouType), nameof(RootDescriptionGroup), nameof(ManualCategories) },
@@ -755,12 +755,12 @@ namespace Frosty.Core.Windows
         // [DAI fix] the way back for "Don't warn me again for this game"
         [Category("Mods & ModData")]
         [DisplayName("Show Turned Off Warnings Again")]
-        [Description("Tick and save to bring back every warning you turned off with \"Don't warn me again for this game\": the Untested game, anti-cheat and custom swap library warnings, for every game.")]
+        [Description("Tick and save to bring back every warning you turned off with \"Don't warn me again for this game\": the Untested game, anti-cheat, custom swap library and Mirror's Edge Catalyst offline fix warnings, for every game.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool ShowWarningsAgain { get; set; } = false;
 
         // keys the Mod Manager keeps the turned off warnings in, one list of profiles each
-        public static readonly string[] TurnedOffWarningKeys = { "NoWarnUntested", "NoWarnAntiCheat", "NoWarnSwapLibrary" };
+        public static readonly string[] TurnedOffWarningKeys = { "NoWarnUntested", "NoWarnAntiCheat", "NoWarnSwapLibrary", "NoWarnMecOfflineFix" };
 
         // [DAI fix] off gives the old behaviour: any number of Mod Managers can run
         [Category("Interface")]
@@ -872,7 +872,7 @@ namespace Frosty.Core.Windows
         // [DAV fix] read by the Mod Manager's Available Mods grouping
         [Category("Interface")]
         [DisplayName("Needs Custom Swap Library Group")]
-        [Description("Veilguard mods that change the root description file are listed together in their own group at the top of Available Mods, instead of in their categories. Each works on its own, but two or more together need a custom swap library, or bodies can turn invisible in game. The group only shows when two or more mods like this are installed. Right-click it to rename it. Turn off to keep these mods in their categories. On by default.")]
+        [Description("Veilguard mods that change the root description file are also listed together in their own group at the top of Available Mods, and stay in their categories too. Each works on its own, but two or more together need a custom swap library, or bodies can turn invisible in game. The group only shows when two or more mods like this are installed. Right-click it to rename it. Turn off to hide the group. On by default.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool RootDescriptionGroup { get; set; } = true;
 
@@ -1001,6 +1001,15 @@ namespace Frosty.Core.Windows
 
         private static readonly List<string> layoutValues = new List<string>() { "UIv1", "UIv2" };
 
+        // [DAI fix] off gives UI Version 2 the classic Options page with tabs
+        [Category("Interface")]
+        [DisplayName("Options Sidebar")]
+        [Description("In UI Version 2, this Options window lists its groups on the left, with a search box, and shows the picked group's settings on the right. Turn off for the classic page with tabs. UI Version 1 always uses the classic page. The change shows the next time Options opens.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool OptionsSidebar { get; set; } = true;
+
+        public static bool UsesOptionsSidebar() => Config.Get<string>("UILayout", "UIv1") == "UIv2" && Config.Get<bool>("OptionsSidebar", true);
+
         // [DAI fix] off is the single window; the Mod Manager switches when Options closes
         [Category("Interface")]
         [DisplayName("Floating Panes")]
@@ -1040,6 +1049,7 @@ namespace Frosty.Core.Windows
             LogWrap = Config.Get<bool>("LogWrap", true);
             FloatingPanes = Config.Get<bool>("FloatingPanes", false);
             MovePanesTogether = Config.Get<bool>("FloatingPanesMoveTogether", false);
+            OptionsSidebar = Config.Get<bool>("OptionsSidebar", true);
 
             Layout = new CustomComboData<string, string>(layoutValues, new List<string>() { "UI Version 1 (default)", "UI Version 2 (experimental)" });
             Layout.SelectedIndex = Math.Max(0, layoutValues.IndexOf(Config.Get<string>("UILayout", "UIv1")));
@@ -1095,6 +1105,7 @@ namespace Frosty.Core.Windows
             Config.Add("FloatingPanes", FloatingPanes);
             Config.Add("FloatingPanesMoveTogether", MovePanesTogether);
             Config.Add("UILayout", Layout.SelectedValue);
+            Config.Add("OptionsSidebar", OptionsSidebar);
             Config.Add("IconSet", IconSet.SelectedValue);
             Config.Add("FontSize", FontSize.SelectedValue);
             ApplyIconSet();
@@ -1286,7 +1297,7 @@ namespace Frosty.Core.Windows
     {
         [Category("Launch")]
         [DisplayName("Offline Server Fix")]
-        [Description("EA shut down the game's servers, and the game gets stuck on the server warning when it starts. When on, Frosty puts a small fix (by xpawelsky) in the game folder on launch, so OK on the warning works. It stays there, so the game also starts from the EA app. When off, the game's own file is put back.")]
+        [Description("EA shut down the game's servers, and the game gets stuck on the server warning when it starts. xpawelsky's offline fix gets it past the warning. Frosty no longer includes it: get it from xpawelsky's GitHub page and install it in the game folder. When on, Launch tells you if it's missing (or installs it, if its dll is in Frosty's ThirdParty\\MecOfflineFix folder). When off, the fix is taken out of the game folder and the game's own file is put back.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool OfflineFix { get; set; } = true;
 
@@ -1312,10 +1323,12 @@ namespace Frosty.Core.Windows
     public partial class OptionsWindow
     {
         private List<OptionsExtension> optionDataList = new List<OptionsExtension>();
+        private List<KeyValuePair<string, FrostyPropertyGrid>> pages = new List<KeyValuePair<string, FrostyPropertyGrid>>();
 
         public OptionsWindow()
         {
             InitializeComponent();
+            SetUpSidebar();
             RestoreSize();
 
             // no maximize button; a title bar double-click would maximize past the screen edges
@@ -1341,8 +1354,8 @@ namespace Frosty.Core.Windows
         private void RestoreSize()
         {
             Rect workArea = SystemParameters.WorkArea;
-            int width = Config.Get<int>("OptionsWindowWidth", 0);
-            int height = Config.Get<int>("OptionsWindowHeight", 0);
+            int width = Config.Get<int>(SizeKey + "Width", 0);
+            int height = Config.Get<int>(SizeKey + "Height", 0);
 
             if (width > 0)
                 Width = Math.Max(MinWidth, Math.Min(width, workArea.Width));
@@ -1370,8 +1383,8 @@ namespace Frosty.Core.Windows
 
             if (WindowState == WindowState.Normal && (Math.Abs(width - openedSize.Width) > slack || Math.Abs(height - openedSize.Height) > slack))
             {
-                Config.Add("OptionsWindowWidth", width);
-                Config.Add("OptionsWindowHeight", height);
+                Config.Add(SizeKey + "Width", width);
+                Config.Add(SizeKey + "Height", height);
                 changed = true;
             }
 
@@ -1389,6 +1402,9 @@ namespace Frosty.Core.Windows
                 changed = true;
             }
 
+            if (SaveSidebarPage())
+                changed = true;
+
             if (changed)
                 Config.Save();
 
@@ -1405,33 +1421,36 @@ namespace Frosty.Core.Windows
         private void SharedConfig_Changed(object sender, EventArgs e)
         {
             int selected = optionsTabControl.SelectedIndex;
+            string selectedEntry = pickedEntry?.Name;
             Config.Add(FoldedGroupsKey, GetFoldedGroups());
             optionDataList.Clear();
+            pages.Clear();
             optionsTabControl.Items.Clear();
+            ClearSidebar();
             LoadPages();
-            optionsTabControl.SelectedIndex = Math.Max(0, Math.Min(selected, optionsTabControl.Items.Count - 1));
+            if (sidebar)
+                ReselectSidebar(selectedEntry);
+            else
+                optionsTabControl.SelectedIndex = Math.Max(0, Math.Min(selected, optionsTabControl.Items.Count - 1));
         }
 
-        // [DAI fix] folded groups are remembered, as "page/group" entries
-        private const string FoldedGroupsKey = "OptionsFoldedGroups";
+        // [DAI fix] folded groups are remembered, as "page/group" entries; the sidebar page keeps its own
+        private string FoldedGroupsKey => sidebar ? "OptionsSidebarFoldedGroups" : "OptionsFoldedGroups";
         // [DAI fix] once for everyone: every group starts folded except Launch, then the folds are remembered as before
         private const string FoldedOnceKey = "OptionsFoldedOnce";
 
         private string GetFoldedGroups()
         {
             List<string> folded = new List<string>();
-            foreach (FrostyTabItem ti in optionsTabControl.Items)
-            {
-                if (ti.Content is FrostyPropertyGrid pg)
-                    folded.AddRange(pg.GetCollapsedCategories().Select(group => ti.Header + "/" + group));
-            }
+            foreach (var page in pages)
+                folded.AddRange(page.Value.GetCollapsedCategories().Select(group => page.Key + "/" + group));
             return string.Join("|", folded);
         }
 
         private void LoadPages()
         {
             string[] foldedGroups = Config.Get<string>(FoldedGroupsKey, "").Split('|');
-            bool foldOnce = !Config.Get<bool>(FoldedOnceKey, false);
+            bool foldOnce = !sidebar && !Config.Get<bool>(FoldedOnceKey, false);
 
             // Add default settings
             if (App.PluginManager.IsManagerType(PluginManagerType.Editor))
@@ -1455,21 +1474,22 @@ namespace Frosty.Core.Windows
             {
                 optionData.Load();
 
-                FrostyPropertyGrid pg = new FrostyPropertyGrid() { Object = optionData, DescriptionResizable = true, FilterDisplayText = true, FoldButtons = true };
+                FrostyPropertyGrid pg = new FrostyPropertyGrid() { Object = optionData, DescriptionResizable = true, FilterDisplayText = true, FoldButtons = !sidebar, FilterBarVisible = !sidebar };
                 pg.MarkSaved();
                 pg.SetBinding(FrostyPropertyGrid.DescriptionHeightProperty, new Binding(nameof(DescriptionHeight)) { Source = this, Mode = BindingMode.TwoWay });
 
-                FrostyTabItem ti = new FrostyTabItem
-                {
-                    Header = new OptionsDisplayNameToStringConverter().Convert(optionData, null, null, null),
-                    Content = pg
-                };
-                string page = ti.Header + "/";
+                string header = (string)new OptionsDisplayNameToStringConverter().Convert(optionData, null, null, null);
+                string page = header + "/";
                 if (foldOnce)
                     pg.SetCollapsedCategories(pg.GetCategoryNames().Where(group => group != "Launch").ToList());
                 else
                     pg.SetCollapsedCategories(foldedGroups.Where(group => group.StartsWith(page)).Select(group => group.Substring(page.Length)).ToList());
-                optionsTabControl.Items.Add(ti);
+                pages.Add(new KeyValuePair<string, FrostyPropertyGrid>(header, pg));
+
+                if (sidebar)
+                    AddSidebarPage(header, pg, optionData);
+                else
+                    optionsTabControl.Items.Add(new FrostyTabItem { Header = header, Content = pg });
             }
 
             if (foldOnce)
@@ -1479,7 +1499,10 @@ namespace Frosty.Core.Windows
                 Config.Save();
             }
 
-            optionsTabControl.SelectedIndex = 0;
+            if (sidebar)
+                ReselectSidebar(Config.Get<string>(SidebarPageKey, ""));
+            else
+                optionsTabControl.SelectedIndex = 0;
         }
 
         private void cancelButton_Click(object sender, RoutedEventArgs e)
@@ -1499,8 +1522,8 @@ namespace Frosty.Core.Windows
             if (!SaveOptions())
                 return;
 
-            foreach (FrostyTabItem ti in optionsTabControl.Items)
-                (ti.Content as FrostyPropertyGrid)?.MarkSaved();
+            foreach (var page in pages)
+                page.Value.MarkSaved();
         }
 
         private bool SaveOptions()

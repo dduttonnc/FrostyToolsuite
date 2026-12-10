@@ -10,10 +10,17 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 ## Not released yet
 
-Small update: Frosty has a new name and icon, the mod list is easier to search and sort, and Garden Warfare 2 can be loaded again with an anti-cheat warning. Nothing to delete or rebuild.
+Frosty has a new name and icon. Linux support is experimental, only for players who want to help test it. DAI: ModData is rebuilt once on the next launch, nothing to delete.
 
 ### New
+- Linux (Proton, Steam Deck): applying mods should work now (experimental, only tested with DAV on a Steam Deck so far, for players who want to help test it)
+- Linux: Scan finds your Steam games
+- Linux: no Steam launch options needed any more. Remove the WINEDLLOVERRIDES one if you added it (not tested yet)
+- New warning when two applied mods change the same outfit or character and would show as a mix of both. Turn one off or choose Ignore (Options > Mods & ModData, 'Warn About Mod Conflicts')
+- Load Profile: 2 new layouts, Split View and Shelves, in the new Layout drop-down
+- Load Profile (Split View and Shelves): make your own game categories and drag games into them. They fold, with Expand All and Collapse All buttons
 - Supported Games button in the Load Profile window
+- Input Mod Folders (experimental): mods in your download folders that aren't installed show in a Not Installed category. Double-click or right-click to install (Options > Mods & ModData)
 
 ### UI
 - New name and icon: Universal Frosty Mod Manager and Universal Frosty Editor
@@ -21,9 +28,23 @@ Small update: Frosty has a new name and icon, the mod list is easier to search a
 - The top left logo is the new moon, in your theme's colors
 - UI Version 1: new Themes menu to pick a theme or switch UI version
 - UI Version 2: the Theme drop-down can switch UI version too
+- UI Version 2: subcategories in the category list fold, with Expand All and Collapse All buttons
 - Options: smaller groups inside Main Window and Mods & ModData, and every group starts folded once except Launch
+- UI Version 2: new Options layout with a sidebar and a search box
+- UI Version 2: drag the category list's right edge to resize it (remembered)
 
 ### QoL
+- Not Supported games always sit in their own locked category
+- Drag category headers to put categories in your own order, or use Move Category Up and Down
+- New 'Manual' sort in Load Profile: drag games into the order you want
+- Mod tooltips and details show the mod's file name
+- Right-click a mod and pick Show in Folder to find its file
+- Option to have a mod clicked in Applied Mods found in Available Mods too (Options > Main Window, on by default)
+- Input Mod Folders can be added, changed or removed one at a time
+- Not Installed can open in a drawer that slides out on the left (right-click > Open in Drawer). Drag its edge to resize it
+- Option to keep that drawer open all the time (Options > Mods & ModData)
+- Right-click a mod > Remove Mod to remove it
+- Categories with a newly installed mod show in bold with a *, and the mod has a 'New' badge, until you click it (Options > Main Window, 'Highlight New Mods')
 - Click a column title in Available Mods to sort by it
 - The Filter box filters as you type, and Esc clears it
 - Applying a mod keeps your Filter text
@@ -32,7 +53,6 @@ Small update: Frosty has a new name and icon, the mod list is easier to search a
 - Applied Mods right-click: Unapply, the same as the X button
 - 'Don't warn me again for this game' on the Untested and anti-cheat warnings (Options to bring them back)
 - Filters update by themselves when mods or your Input Mod Folders change
-- 'Find Applied Mods in Available Mods' is on by default
 - Hold Shift while the Mod Manager starts to pick another game when Remember Profile is on
 - Input Mod Folders can't be set to Frosty's own Mods folder
 
@@ -40,48 +60,8 @@ Small update: Frosty has a new name and icon, the mod list is easier to search a
 - Sorting and filtering stay quick with hundreds of mods
 
 ### General
-- Games with anti-cheat that aren't 100% online, like Garden Warfare 2, load again with a warning and an Anti-cheat label. Frosty never bypasses anti-cheat
-
-### DAV
-- Filter button to show only mods that need a custom swap library (when two or more are installed)
-- Those mods get their own Needs Custom Swap Library group at the top of Available Mods (UI Version 2: in the categories pane), with a link to Naerys's swap library guide. Right-click to rename it (Options > Main Window to turn it off)
-- Warning on Launch when two or more of them are applied
-- Dex Mods tab shows even without Dex, with a link to get it and a hint when it's empty
-
-### Bug fixes
-- UI Version 2: Plugins page details were too dark to read
-
-## 1.7.9-A3
-
-Alpha build: some features and UI changes are untested or unfinished. Linux support is experimental, only for players who want to help test it. DAI: ModData is rebuilt once on the next launch, nothing to delete.
-
-### New
-- Linux (Proton, Steam Deck): applying mods should work now (experimental and untested, only for players who want to help test it)
-- Linux: Scan finds your Steam games
-- New warning when two applied mods change the same outfit or character and would show as a mix of both. Turn one off or choose Ignore (Options > Mods & ModData, 'Warn About Mod Conflicts')
-- Load Profile: 2 new layouts, Split View and Shelves, in the new Layout drop-down
-- Load Profile (Split View and Shelves): make your own game categories and drag games into them. They fold, with Expand All and Collapse All buttons
-- Input Mod Folders (experimental): mods in your download folders that aren't installed show in a Not Installed category. Double-click or right-click to install (Options > Mods & ModData)
-
-### UI
-- UI Version 2: subcategories in the category list fold, with Expand All and Collapse All buttons
-
-### QoL
-- Not Supported games always sit in their own locked category
-- Drag category headers to put categories in your own order, or use Move Category Up and Down
-- New 'Manual' sort in Load Profile: drag games into the order you want
-- Mod tooltips and details show the mod's file name
-- Right-click a mod and pick Show in Folder to find its file
-- Option to have a mod clicked in Applied Mods found in Available Mods too (Options > Main Window, off by default)
-- Input Mod Folders can be added, changed or removed one at a time
-- Not Installed can open in a drawer that slides out on the left (right-click > Open in Drawer). Drag its edge to resize it
-- Option to keep that drawer open all the time (Options > Mods & ModData)
-- Right-click a mod > Remove Mod to remove it
-- Categories with a newly installed mod show in bold with a *, and the mod has a 'New' badge, until you click it (Options > Main Window, 'Highlight New Mods')
-
-### General
 - Online-only games Frosty will never support (Garden Warfare, Anthem, NFS Edge, Battlefield 2042) show '(Not Supported)' and can't be loaded
-- Garden Warfare 2 is Not Supported too: its anti-cheat blocks Frosty's mod loader
+- Games with anti-cheat that aren't 100% online, like Garden Warfare 2, load with a warning and an Anti-cheat label. Frosty never bypasses anti-cheat
 
 ### DAI
 - Converted .daimod mods now work in DLC areas: complexions no longer freeze the Black Emporium, and retextures show in Trespasser
@@ -89,9 +69,18 @@ Alpha build: some features and UI changes are untested or unfinished. Linux supp
 - A leftover 'Official Patch' by Bioware mod can't be applied. If it was applied, it's taken off with a message saying why
 - Backup leaves it out and Restore no longer brings it back
 
+### DAV
+- Filter button to show only mods that need a custom swap library (when two or more are installed)
+- Those mods also show in a Needs Custom Swap Library group at the top of Available Mods, and stay in their categories (UI Version 2: in the categories pane), with a link to Naerys's swap library guide. Right-click to rename it (Options > Main Window to turn it off)
+- Warning on Launch when two or more of them are applied
+- Dex Mods tab shows even without Dex, with a link to get it and a hint when it's empty
+
 ### Star Wars Battlefront (2015)
 - Now a tested game, with no 'hasn't been tested' message (EA app only, Steam/Epic untested)
 - Shows '(2015)' after its name so it isn't mixed up with the 2004 game
+
+### Mirror's Edge Catalyst
+- The offline fix is no longer included. Get it from xpawelsky's GitHub page (https://github.com/xpawelsky/me-catalyst-offline-menu-fix). Launch tells you when it's missing
 
 ### Bug fixes
 - Stopping a mod apply (X or Esc) no longer crashes Frosty, and it asks first
@@ -99,6 +88,11 @@ Alpha build: some features and UI changes are untested or unfinished. Linux supp
 - Mods for another game in a game's Mods folder are moved to the right game's folder at startup
 - Windows Defender is less likely to flag the Mod Manager as a Trojan when DatapathFix is installed
 - Applied Mods: a mod dropped below the last mod moves to the bottom instead of leaving a stuck copy on screen
+- UI Version 2: Plugins page details were too dark to read
+- Double-clicking a small window's title bar, or just below it, no longer makes it jump to full screen
+- Applied Mods (Top wins): a dragged mod lands where the line shows
+- UI Version 2: the Resource column no longer shrinks when 'Show conflicts only' is turned off and on
+- The main window no longer opens small in a corner after you closed it maximized
 
 ## 1.7.8
 

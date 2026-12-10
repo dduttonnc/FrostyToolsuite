@@ -12,6 +12,7 @@ namespace FrostyModManager
         internal const string Untested = "NoWarnUntested";
         internal const string AntiCheat = "NoWarnAntiCheat";
         internal const string SwapLibrary = "NoWarnSwapLibrary";
+        internal const string MecOfflineFix = "NoWarnMecOfflineFix";
 
         private static HashSet<string> TurnedOff(string key)
         {

@@ -215,6 +215,9 @@
     <Compile Include="Windows\ManageModDataWindow.xaml.cs">
       <DependentUpon>ManageModDataWindow.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Windows\OptionsWindow.Sidebar.cs">
+      <DependentUpon>OptionsWindow.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Windows\OptionsWindow.xaml.cs">
       <DependentUpon>OptionsWindow.xaml</DependentUpon>
     </Compile>
