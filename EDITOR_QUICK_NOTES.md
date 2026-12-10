@@ -11,6 +11,8 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 The Editor was not released in this version. These changes will be in the first Editor release.
 
 ### New
+- Import Project and Import Folder (toolbar and File menu) bring the edits of other projects into the open one. Pick several projects or a whole folder of them, choose what comes over in one list, and your own edits are kept unless you tick them. Projects from early Frosty Editors import too
+- Import Project also takes mods (.fbmod, and .daimod for DAI), and File > Open opens a mod as a new project. Its edits come in as normal edits you can change and export. Click a column title in the import list to sort it, and tick Fit Columns to size the columns to fit
 - DAI and MEA: projects and mods are saved so Frosty 1.0.6 can open them. Turn on 'Always Save In The Newest Format' (Options > Editor) for the old way
 
 ### UI
@@ -41,9 +43,15 @@ The Editor was not released in this version. These changes will be in the first 
 - Imported outfits with too many bones no longer shoot out into spikes in game. Tick 'Don't Fix Exploding Outfits' in the import window for the old way
 - With no room to split an outfit, the import offers to move the weights of its least used bones onto the bones next to them. It names them and asks first
 - The DAI import settings only show when DAI is loaded
+- .daimods with a configuration script are refused. Install them with the Mod Manager
+- Imported textures keep the game's own chunk and stay whole, like DAI Mod Manager. Older projects are fixed when opened
+- Mesh export and import pick the skeleton from the mesh's name. Untick 'Pick Skeleton From Mesh Name' (Options > Mesh Options) for the old way
 
 ### DAV
 - Connections show names such as Out and OnFocus again instead of numbers
+
+### Star Wars Battlefront (2015)
+- Opening an UnlockDataCollection asset no longer crashes (untested)
 
 ### SWBF2
 - The Editor no longer crashes the second time the game is loaded
@@ -54,6 +62,11 @@ The Editor was not released in this version. These changes will be in the first 
 - Sounds made of several segments play right
 - Importing a localized string list only changes the strings you edited
 - The mesh viewer's camera works right after saving with Ctrl+S
+- The Bundle Editor no longer crashes on cloth assets in DAI and other older games
+- Duplicate now works on cloth assets in DAI and other older games
+- Duplicate now works on pathfinding assets in DAI and other older games
+- Exporting a VersionData asset as text no longer crashes in older games (untested)
+- Find & Replace in the mesh variation database no longer crashes on shaders in DAI and MEA
 
 ## 1.7.8
 

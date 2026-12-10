@@ -56,6 +56,7 @@ This is a merge of multiple forks with multiple bug fixes, performance enhanceme
 * **Dead Space (2023) mod support**: based on HarGabt's Frosty 1.0.7 fork, https://github.com/HarGabt/FrostyToolsuite
 * **Mirror's Edge Catalyst offline fix** (not included, get it from the link): xpawelsky, https://github.com/xpawelsky/me-catalyst-offline-menu-fix
 * **Bioware Localization plugin**: KrrKs
+* **Mesh Variation Database plugin**: J-Lyt, https://github.com/J-Lyt/MeshVariationDbPlugin. We use a fork with two Find & Replace fixes for older games, https://github.com/dduttonnc/MeshVariationDbPlugin
 * **Contributors along the way**: Mophead, Wannkunstbeikor, Brawltendo, Dyvinia, Zhpete, NoOneOfSignificance, AllyJaxx, MrJTGaming, Wavebend, CosmicDreamsofCode
 * **Frosty Toolsuite v2**, the next generation, is at https://github.com/FrostyToolsuite/FrostyToolsuite
 * **Icons** on the Build ModData and Advanced tools, and the Mod Manager's Lucide icon set: Lucide, https://lucide.dev
@@ -72,5 +73,7 @@ The full list is in the About window of the Mod Manager and Editor.
 The Content, Name, Code, and all assets (except the icon sets) are licensed under a Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International License. This version is published with permission from the Frosty team.
 
 The icons from Lucide, and the `FrostyLucide.ttf` icon font built from them, keep their own license (ISC, and MIT for the ones that came from Feather). The full text is in `FrostyModManager/ThirdParty/Lucide-LICENSE.txt`, and in the `ThirdParty` folder of a release.
+
+The Mesh Variation Database plugin (`Plugins/MeshVariationDbPlugin`) keeps its own license, GPL-3. The full text is in its `LICENSE` file.
 
 The other icon sets, and the `Frosty<set>.ttf` icon fonts built from them, keep their own licenses too: Tabler Icons, Phosphor Icons and Ionicons are MIT, Material Design Icons is Apache 2.0. The Material icons were made into a font and resized, nothing else was changed. The full texts are next to the Lucide one (`Tabler-LICENSE.txt`, `Phosphor-LICENSE.txt`, `Material-LICENSE.txt`, `Ionicons-LICENSE.txt`).

@@ -615,7 +615,8 @@ namespace FrostyEditor.Windows
             legacyExplorer.ItemsSource = App.AssetManager.EnumerateCustomAssets("legacy");
         }
 
-        private void NewProject()
+        // false when the user cancelled
+        private bool NewProject()
         {
             m_autoSaveTimer?.Stop();
 
@@ -623,7 +624,10 @@ namespace FrostyEditor.Windows
             {
                 MessageBoxResult result = FrostyMessageBox.Show("Do you wish to save changes to " + m_project.DisplayName + "?", "Universal Frosty Editor", MessageBoxButton.YesNoCancel);
                 if (result == MessageBoxResult.Cancel)
-                    return;
+                {
+                    m_autoSaveTimer?.Start();
+                    return false;
+                }
 
                 if (result == MessageBoxResult.Yes)
                 {
@@ -657,16 +661,48 @@ namespace FrostyEditor.Windows
             legacyExplorer.ShowOnlyModified = false;
 
             m_autoSaveTimer?.Start();
+            return true;
+        }
+
+        // [Editor fix] a mod opens as a new project holding its edits and details
+        private void OpenMod(string path)
+        {
+            if (!NewProject())
+                return;
+
+            ImportProjects(new List<string> { path }, null, import =>
+            {
+                ModSettings settings = m_project.ModSettings;
+                if (!string.IsNullOrEmpty(import.ModTitle))
+                    settings.Title = import.ModTitle;
+                if (!string.IsNullOrEmpty(import.ModAuthor))
+                    settings.Author = import.ModAuthor;
+                if (!string.IsNullOrEmpty(import.ModCategory))
+                    settings.Category = import.ModCategory;
+                if (!string.IsNullOrEmpty(import.ModVersion))
+                    settings.Version = import.ModVersion;
+                if (!string.IsNullOrEmpty(import.ModDescription))
+                    settings.Description = import.ModDescription;
+                if (!string.IsNullOrEmpty(import.ModLink))
+                    settings.Link = import.ModLink;
+                UpdateWindowTitle();
+            });
         }
 
         private void openModMenuItem_Click(object sender, RoutedEventArgs e)
         {
             bool savePrevProject = false;
-            FrostyOpenFileDialog ofd = new FrostyOpenFileDialog("Open Project", "*.fbproject (Frosty Project)|*.fbproject", "Project");
+            FrostyOpenFileDialog ofd = new FrostyOpenFileDialog("Open Project or Mod", ImportFilter, "Project");
 
             if (!ofd.ShowDialog())
-                return; 
-            
+                return;
+
+            if (ProjectImport.IsModFile(ofd.FileName))
+            {
+                OpenMod(ofd.FileName);
+                return;
+            }
+
             if (m_project.IsDirty)
             {
                 MessageBoxResult result = FrostyMessageBox.Show("Do you wish to save changes to " + m_project.DisplayName + "?", "Universal Frosty Editor", MessageBoxButton.YesNoCancel);
@@ -823,6 +859,268 @@ namespace FrostyEditor.Windows
             }
 
             m_autoSaveTimer?.Start();
+        }
+
+        // [Editor fix] brings the edits of other projects into the open one
+        private void importProjectMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            FrostyOpenFileDialog ofd = new FrostyOpenFileDialog("Import Project or Mod", ImportFilter, "Project") { Multiselect = true };
+            if (!ofd.ShowDialog())
+                return;
+
+            ImportProjects(ofd.FileNames.OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList());
+        }
+
+        // [Editor fix] mods import like projects; .daimod is DAI only
+        private static bool ImportsDaimods => ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition);
+        private static string ImportFilter => ImportsDaimods
+            ? "Projects and mods|*.fbproject;*.fbmod;*.daimod|*.fbproject (Frosty Project)|*.fbproject|*.fbmod (Frosty Mod)|*.fbmod|*.daimod (DAI Mod)|*.daimod"
+            : "Projects and mods|*.fbproject;*.fbmod|*.fbproject (Frosty Project)|*.fbproject|*.fbmod (Frosty Mod)|*.fbmod";
+
+        private static bool IsImportable(string path)
+        {
+            string ext = Path.GetExtension(path).ToLowerInvariant();
+            return ext == ".fbproject" || ext == ".fbmod" || (ext == ".daimod" && ImportsDaimods);
+        }
+
+        // "projects", "mods" or "files" for a mix of both
+        private static string ImportKind(IEnumerable<string> paths)
+        {
+            int mods = paths.Count(ProjectImport.IsModFile);
+            return mods == 0 ? "projects" : mods == paths.Count() ? "mods" : "files";
+        }
+
+        // [Editor fix] every project in a folder (and its subfolders when the option is on), in one go
+        private void importFolderMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            bool subfolders = Config.Get("ImportFolderSubfolders", false);
+            FrostyOpenFolderDialog dialog = new FrostyOpenFolderDialog(subfolders ? "Import every project and mod in a folder and its subfolders" : "Import every project and mod in a folder", "Project");
+            if (!dialog.ShowDialog())
+                return;
+
+            List<string> files = new List<string>();
+            void Walk(string folder)
+            {
+                try
+                {
+                    files.AddRange(Directory.GetFiles(folder).Where(IsImportable).OrderBy(f => f, StringComparer.OrdinalIgnoreCase));
+                    if (!subfolders)
+                        return;
+                    foreach (string sub in Directory.GetDirectories(folder).OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
+                        Walk(sub);
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    App.Logger.LogWarning("Could not look in {0}: {1}", folder, ex.Message);
+                }
+            }
+            Walk(dialog.SelectedPath);
+
+            if (files.Count == 0)
+            {
+                FrostyMessageBox.Show(subfolders
+                    ? string.Format("There are no projects or mods in {0} or its subfolders.", dialog.SelectedPath)
+                    : string.Format("There are no projects or mods in {0}.\n\nThose in its subfolders are left out. To include them, turn on Import Folder Includes Subfolders in Options > Editor.", dialog.SelectedPath), "Universal Frosty Editor");
+                return;
+            }
+            ImportProjects(files, string.Format(subfolders
+                ? "Projects and mods from {0} and all its subfolders. To only take the folder itself, untick Import Folder Includes Subfolders in Options > Editor."
+                : "Projects and mods from {0} only, its subfolders are left out. To include them, tick Import Folder Includes Subfolders in Options > Editor.", dialog.SelectedPath));
+        }
+
+        // imported runs after a successful import of a single project or mod
+        private void ImportProjects(List<string> files, string folderNote = null, Action<ProjectImport> imported = null)
+        {
+            m_autoSaveTimer?.Stop();
+            try
+            {
+                ImportProjectsNow(files, folderNote, imported);
+            }
+            finally
+            {
+                m_autoSaveTimer?.Start();
+            }
+        }
+
+        private void ImportProjectsNow(List<string> files, string folderNote, Action<ProjectImport> imported)
+        {
+            List<ProjectImport> imports = new List<ProjectImport>();
+            List<KeyValuePair<string, string>> leftOut = new List<KeyValuePair<string, string>>();
+
+            void OpenAll(Action<string, double> progress)
+            {
+                for (int i = 0; i < files.Count; i++)
+                {
+                    string name = Path.GetFileName(files[i]);
+                    progress?.Invoke(name, i * 100.0 / files.Count);
+                    try
+                    {
+                        ProjectImport import = ProjectImport.Open(files[i], m_project.Filename);
+                        if (import.Missing.Count > 0)
+                        {
+                            string names = string.Join(", ", import.Missing.Take(10));
+                            if (import.Missing.Count > 10)
+                                names += string.Format(" and {0} more", import.Missing.Count - 10);
+                            App.Logger.LogWarning("{0} has edits to assets that {1} does not have. They can't be imported: {2}", name, ProfilesLibrary.DisplayName, names);
+                        }
+                        foreach (string reason in import.LeftOut)
+                            App.Logger.LogWarning("{0}: left out {1}", name, reason);
+
+                        if (import.Items.Count == 0)
+                            leftOut.Add(new KeyValuePair<string, string>(files[i], "It has no edits that can be imported into this project"));
+                        else
+                            imports.Add(import);
+                    }
+                    catch (Exception ex)
+                    {
+                        string reason = ex.Message.TrimEnd('.');
+                        if (!(ex is InvalidDataException || ex is IOException || ex is UnauthorizedAccessException))
+                            reason = "it could not be read: " + reason;
+                        App.Logger.LogError("Could not import {0}: {1}", files[i], reason);
+                        leftOut.Add(new KeyValuePair<string, string>(files[i], char.ToUpper(reason[0]) + reason.Substring(1)));
+                    }
+                }
+            }
+
+            if (files.Count == 1)
+                OpenAll(null);
+            else
+                FrostyTaskWindow.Show(ImportKind(files) == "mods" ? "Reading Mods" : ImportKind(files) == "files" ? "Reading Files" : "Reading Projects", "", (task) => OpenAll((status, progress) => task.Update(status, progress)));
+
+            if (imports.Count == 0)
+            {
+                string reasons = string.Join("\n", leftOut.Take(12).Select(p => string.Format("{0}: {1}.", Path.GetFileName(p.Key), p.Value)));
+                if (leftOut.Count > 12)
+                    reasons += string.Format("\n... and {0} more, see the log.", leftOut.Count - 12);
+                FrostyMessageBox.Show(string.Format("{0}\n\n{1}\n\nYour project has not been changed.",
+                    files.Count == 1 ? "Could not import " + Path.GetFileName(files[0]) + "." : "None of these " + ImportKind(files) + " can be imported.", files.Count == 1 ? leftOut[0].Value + "." : reasons), "Universal Frosty Editor");
+                return;
+            }
+
+            // with several projects the warning shows on the project's row instead
+            if (files.Count == 1 && imports[0].Warning != null && FrostyMessageBox.Show(imports[0].Warning + "\n\nImport it anyway?", "Universal Frosty Editor", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+                return;
+
+            bool canBackup = m_project.Filename != "" || m_project.IsDirty;
+            string backupText = "Save a backup of my project first";
+            string backupTip = "Saves your project as it is now next to it, with '- before import' added to the name, before anything is imported";
+            if (m_project.Filename == "" && canBackup)
+            {
+                backupText += " (it was never saved, so the backup goes in the Autosave folder)";
+                backupTip = string.Format("Saves your project as it is now in {0}, before anything is imported", m_autoSaveDir.FullName);
+            }
+            else if (!canBackup)
+            {
+                backupText += " (not needed: this new project has no edits yet)";
+                backupTip = "A new project with no edits has nothing to back up";
+            }
+
+            ImportProjectWindow win = new ImportProjectWindow(imports, leftOut, canBackup, backupText, backupTip, folderNote);
+            if (win.ShowDialog() != true)
+                return;
+
+            List<(ProjectImport Import, List<ProjectImport.Item> Items)> parts = imports
+                .Select(i => (i, win.Chosen(i).ToList()))
+                .Where(p => p.Item2.Count > 0)
+                .ToList();
+            HashSet<ProjectImport.Item> chosen = new HashSet<ProjectImport.Item>(parts.SelectMany(p => p.Items));
+
+            // an open editor would keep working on the edits the import replaces
+            HashSet<string> changed = new HashSet<string>(parts.SelectMany(p => p.Import.ChangedEbx(p.Items)), StringComparer.OrdinalIgnoreCase);
+            foreach (FrostyTabItem tab in TabControl.Items.OfType<FrostyTabItem>().ToList())
+            {
+                if (tab.Content is FrostyAssetEditor editor && editor.AssetEntry != null && changed.Contains(editor.AssetEntry.Name))
+                    ShutdownEditorAndRemoveTab(editor, tab);
+            }
+
+            string title = parts.Count == 1 ? parts[0].Import.DisplayName : string.Format("{0} {1}", parts.Count, ImportKind(parts.Select(p => p.Import.FilePath)));
+            string backup = win.MakeBackup ? GetImportBackupName() : null;
+            ProjectImport.Result result = null;
+            string error = null;
+
+            FrostyTaskWindow.Show("Importing Project", title, (task) =>
+            {
+                try
+                {
+                    if (backup != null)
+                    {
+                        task.Update("Saving a backup of your project");
+                        if (m_project.IsDirty || m_project.Filename == "")
+                            m_project.Save(backup, false);
+                        else
+                            File.Copy(m_project.Filename, backup);
+                    }
+
+                    task.Update("Importing project...", 0);
+                    result = ProjectImport.Apply(parts, (status, progress) => task.Update(status, progress));
+                }
+                catch (Exception e)
+                {
+                    error = e.Message.TrimEnd('.');
+                }
+            });
+
+            if (error != null)
+            {
+                App.Logger.LogError("Could not import {0}: {1}. Your project has not been changed.", title, error);
+                FrostyMessageBox.Show(string.Format("Could not import {0}.\n\n{1}.\n\nYour project has not been changed.", title, char.ToUpper(error[0]) + error.Substring(1)), "Universal Frosty Editor");
+                return;
+            }
+
+            if (parts.Count == 1)
+                imported?.Invoke(parts[0].Import);
+
+            if (result.AddedAssets)
+                ResetItemsSources();
+            // [Editor fix] rebuild the folders as opening a project does, so 'Show only modified' lists the imported assets
+            foreach (FrostyDataExplorer explorer in new[] { dataExplorer, legacyExplorer })
+            {
+                if (explorer.ShowOnlyModified)
+                {
+                    explorer.ShowOnlyModified = false;
+                    explorer.ShowOnlyModified = true;
+                }
+                explorer.RefreshItems();
+            }
+            RefreshTabs();
+            UpdateWindowTitle();
+            UpdateDiscordState();
+
+            foreach (string warning in result.Warnings)
+                App.Logger.LogWarning("{0}", warning);
+
+            // your own edit is kept when neither its row nor a row of another project that edits it was taken
+            int kept = imports.SelectMany(i => i.Items).Count(i => i.Status == ProjectImport.ItemStatus.AlsoEdited && !chosen.Contains(i) && !i.SharedWith.Any(chosen.Contains));
+            string summary = string.Format("{0} {1} imported.", result.Imported, result.Imported == 1 ? "item was" : "items were");
+            if (kept > 0)
+                summary += string.Format(" {0} of your own edits {1} kept.", kept, kept == 1 ? "was" : "were");
+            if (leftOut.Count > 0)
+                summary += string.Format("\n\n{0} could not be imported, see the log for why.", leftOut.Count == 1 ? Path.GetFileName(leftOut[0].Key) : leftOut.Count + " " + ImportKind(leftOut.Select(p => p.Key)));
+            int modLeftOut = parts.Sum(p => p.Import.LeftOut.Count);
+            if (modLeftOut > 0)
+                summary += string.Format("\n\n{0} of the {1} edits can't be held in a project and {2} left out, see the log.", modLeftOut,
+                    parts.Count(p => p.Import.LeftOut.Count > 0) == 1 ? "mod's" : "mods'", modLeftOut == 1 ? "was" : "were");
+            if (backup != null)
+                summary += string.Format("\n\nA backup of your project from before the import was saved as {0}.", m_project.Filename == "" ? backup : Path.GetFileName(backup));
+
+            foreach ((ProjectImport Import, List<ProjectImport.Item> Items) part in parts)
+                App.Logger.Log("Imported {0} items from {1} into {2}", part.Items.Count, part.Import.FilePath, m_project.DisplayName);
+            App.Logger.Log("{0}", summary.Replace("\n\n", " "));
+            App.NotificationManager.Show(parts.Count == 1 ? string.Format("{0} has been merged", title) : string.Format("{0} have been merged", title));
+            FrostyMessageBox.Show(string.Format("{0} successfully.\n\n{1}\n\nSave your project to keep the result.",
+                parts.Count == 1 ? title + " has been merged" : title + " have been merged", summary), "Universal Frosty Editor");
+        }
+
+        // next to the project, or in the Autosave folder when it was never saved
+        private string GetImportBackupName()
+        {
+            string folder = m_project.Filename != "" ? Path.GetDirectoryName(m_project.Filename) : m_autoSaveDir.FullName;
+            Directory.CreateDirectory(folder);
+            string baseName = Path.GetFileNameWithoutExtension(m_project.DisplayName) + " - before import";
+            string path = Path.Combine(folder, baseName + ".fbproject");
+            for (int i = 2; File.Exists(path); i++)
+                path = Path.Combine(folder, string.Format("{0} ({1}).fbproject", baseName, i));
+            return path;
         }
 
         private bool SaveProject(bool forceSaveAs)

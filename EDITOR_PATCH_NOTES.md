@@ -20,6 +20,10 @@ The Editor was not released in this version. The changes below will be in the fi
 DAI outfits with too many bones are split on import.
 
 New:
+- Editor: new Import Project and Import Folder (toolbar buttons and File menu) bring the edits of other projects into the one you have open. Pick several projects, or a folder to take every project in it (and in its subfolders, if you turn that on in Options), and they all show in one list before anything changes. Whole folders can be ticked at once. Assets edited in both projects keep your edits unless you tick them, and when two of the imported projects edit the same asset you pick which one is used. Projects saved by early Frosty Editors are converted as they are read, so they can be imported without opening and saving them first. A backup of your project can be saved first, even if it was never saved. If an import fails, your project is left as it was
+- Editor: Import Project and Import Folder also take mods (.fbmod, and .daimod when Dragon Age Inquisition is loaded). The mod's edits come into your project as normal edits, so you can change them and export your own mod. The list shows the mod's title and author. Click a column title in the list to sort by it, again to reverse. The Priority column numbers the files, 1 being the one whose copy starts ticked when files edit the same asset. It and the A-Z column put the files themselves in that order, and Fit Columns sizes the columns to what is in them (untick it to get your own widths back). When two files edit the same asset, a note in yellow at the top says how to pick which one is used
+- Editor: File > Open opens a mod too. It starts a new project, brings the mod's edits in and fills in its title, author, version, category, description and link for the export
+- Editor: edits a project can't hold are left out of an imported mod and the log names them: removed assets, edits a plugin saved in its own mod format, game files outside the bundles, and .daimod patch deltas. A mod converted by the Mod Manager (the old mod format) is refused. Import the original .daimod instead
 - Editor (DAI and MEA): projects are saved in the format Frosty Editor 1.0.6 opens, and exported mods in the format its Mod Manager reads. Other games save as before
 - Editor: new 'Always Save In The Newest Format' (Options > Editor, off by default) saves every game in this Editor's newest format, the way it did before
 - Editor (DAI and MEA): the mod page link and edits from plugins Frosty 1.0.6 can't read stay in the project for this Editor. Those plugin edits are left out of the exported mod, and the log names them
@@ -36,6 +40,7 @@ QoL:
 - Editor (DAI and DAV): 'Single Depth Section' is now called 'Don't Fix Stretched Shadows' in the import window. It works the same, unticked is still the fix
 - Editor (DAI and DAV): importing with a 'Don't Fix' box ticked asks first and explains what can happen in game
 - Editor: importing a mesh with the wrong skeleton now names the missing bone and says to pick the skeleton it was exported with, instead of 'Index was out of range'
+- Editor (DAI): the mesh export and import windows fill in the skeleton from the race code in the mesh's name (hm, hf, em, ef, dm, df, qm, qf, cm). You can still change it. New 'Pick Skeleton From Mesh Name' (Options > Mesh Options, on by default) turns it off
 - Editor: number boxes take sums again, as in Frosty 1.0.6.3. Type 2*3+1 or 90/4 and press Enter
 - Editor: rotations show as X, Y, Z angles again, as in Frosty 1.0.6.3. Editing a transform no longer changes a rotation that turns on more than one axis
 - Editor: new 'Show Rotations As Yaw, Pitch, Roll' (Options > Editor, off by default) shows rotations the way this Editor did before
@@ -60,9 +65,17 @@ DAI:
 - Editor for modders: leave the new 'Don't Fix Exploding Outfits' unticked (the default) in the import window so the Editor tries the split. Tick it to keep each part in one piece as before
 - Editor: when the game's mesh has no empty section to split into, the import can move the weights of the few least used bones onto the bones next to them, the same last step the Mod Manager uses. It names the bones and asks first
 - Editor: when an outfit is left over the limit, a box lists what still uses more than 63 bones, names the bones each part uses least and says what to change in Blender
+- Editor: a .daimod with a configuration script (settings you pick when it is installed) is refused with a message, and so is the official patch. Install those with the Mod Manager
+- Editor: imported textures keep the game's own chunk and stay whole, the way DAI Mod Manager writes them. Textures in mods made by older Editors are moved back onto the game's chunk when the mod is imported, and textures split by older Editors are written whole when a mod is exported. Projects from older Editors get the same move when they are opened or imported. The log says how many textures moved; save the project to keep it
 
 DAV:
 - Editor: property, link and event connections show names such as Vec3Interpolator.Out and Interface.OnFocus again instead of numbers, using the name list from J-Lyt's Editor. Names the list doesn't have still show as numbers. Saving is not changed
+
+MEA:
+- Editor: the Bundle Editor no longer crashes on DefaultGeometryModifier and DynamicMorphHeadData assets (untested)
+
+Star Wars Battlefront (2015):
+- Editor: opening an UnlockDataCollection asset no longer crashes, the game has no arcade unlock list (untested)
 
 SWBF2:
 - Editor: saving a project with edited assets no longer crashes with 'Nullable object must have a value'. The same fix covers the other games of that generation, FIFA 18 to Battlefield V and NFS Heat (untested)
@@ -77,6 +90,12 @@ Bug Fixes:
 - Editor: importing a localized string list no longer doubles the quote marks in the text
 - Editor: importing a localized string list only changes the strings that differ from the game. Unchanged strings were all marked as edited before, line breaks were lost, and the log counted them as added
 - Editor: the mesh viewer's camera no longer drifts backwards after saving with Ctrl+S while a mesh is open. Holding the left mouse button moves you forward again
+- Editor: Add to Bundle and Remove from Bundle in the Bundle Editor no longer crash on cloth assets in DAI and other older games ('does not contain a definition for ClothAssetResource'). The cloth data now goes into the bundle with the asset
+- Editor: Duplicate now works on cloth assets in DAI and other older games. Before, it logged 'Failed to duplicate' and left a half-made copy that shared the original's cloth data
+- Editor: Duplicate now works on pathfinding assets (PathfindingBlobAsset) in DAI and other older games. Before, it logged 'Failed to duplicate' and left a half-made copy. Each of the asset's blobs gets its own copy
+- Editor: exporting a VersionData asset as text no longer crashes in older games that have no data branch id. DAI and MEA have no VersionData asset, so they were never affected (untested)
+- Editor: Find & Replace in the mesh variation database no longer crashes on shaders in DAI, MEA and other older games, which have no shader ids there. It now says only namehashes can be replaced
+- Editor: Find & Replace in the mesh variation database says 'no namehashes' instead of 'no shaders' when a namehash isn't found
 
 v1.7.8 - 2026.12.02.1
 --------
