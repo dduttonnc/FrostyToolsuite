@@ -7,9 +7,9 @@ Not released yet
 --------
 SWBF2 works again after the December 2026 game patch.
 
-SWBF2:
-- The SDK can be rebuilt again after the December 2026 game patch. It used to stop with 'Unable to find the first type info offset' (limited testing, EA app only, Steam/Epic untested)
-- Mods that change meshes the December 2026 game patch updated (mostly on Geonosis and Felucia, and props) apply again instead of failing (limited testing, EA app only, Steam/Epic untested)
+Bug Fixes:
+- SWBF2: the SDK can be rebuilt again after the December 2026 game patch. It used to stop with 'Unable to find the first type info offset' (limited testing, EA app only, Steam/Epic untested)
+- SWBF2: mods that change meshes the December 2026 game patch updated (mostly on Geonosis and Felucia, and props) apply again instead of failing (limited testing, EA app only, Steam/Epic untested)
 
 v1.7.9 - 2026.12.10.1
 --------

@@ -12,9 +12,9 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 SWBF2 works again after the December 2026 game patch.
 
-### SWBF2
-- The SDK rebuild works again after the December 2026 game patch (EA app only, Steam/Epic untested)
-- Mods that change meshes the patch updated apply again (EA app only, Steam/Epic untested)
+### Bug fixes
+- SWBF2: the SDK rebuild works again after the December 2026 game patch (EA app only, Steam/Epic untested)
+- SWBF2: mods that change meshes the patch updated apply again (EA app only, Steam/Epic untested)
 
 ## 1.7.9
 
