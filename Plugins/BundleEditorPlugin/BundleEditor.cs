@@ -16,6 +16,21 @@ using FrostySdk;
 
 namespace BundleEditPlugin
 {
+    // Res field names differ per game: null if this game's type has none or the res isn't found
+    internal static class LinkedRes
+    {
+        public static ResAssetEntry Get(EbxAssetEntry entry, params string[] fields)
+        {
+            object root = App.AssetManager.GetEbx(entry).RootObject;
+            foreach (string field in fields)
+            {
+                if (root.GetType().GetProperty(field)?.GetValue(root) is FrostySdk.Ebx.ResourceRef resRef)
+                    return App.AssetManager.GetResEntry(resRef);
+            }
+            return null;
+        }
+    }
+
     #region RemoveFromBundleExtension
     public class RemoveMeshExtension : RemoveFromBundleExtension
     {
@@ -63,10 +78,10 @@ namespace BundleEditPlugin
         {
             base.RemoveFromBundle(entry, bentry);
 
-            EbxAsset asset = App.AssetManager.GetEbx(entry);
-            dynamic clothWrappingAsset = asset.RootObject;
+            ResAssetEntry resEntry = LinkedRes.Get(entry, "ClothWrappingAssetResource");
+            if (resEntry == null)
+                return;
 
-            ResAssetEntry resEntry = App.AssetManager.GetResEntry(clothWrappingAsset.ClothWrappingAssetResource);
             resEntry.AddedBundles.Remove(App.AssetManager.GetBundleId(bentry));
             
             entry.LinkAsset(resEntry);
@@ -81,10 +96,10 @@ namespace BundleEditPlugin
         {
             base.RemoveFromBundle(entry, bentry);
 
-            EbxAsset asset = App.AssetManager.GetEbx(entry);
-            dynamic clothAsset = asset.RootObject;
+            ResAssetEntry resEntry = LinkedRes.Get(entry, "ClothAssetResource", "HavokClothResource");
+            if (resEntry == null)
+                return;
 
-            ResAssetEntry resEntry = App.AssetManager.GetResEntry(clothAsset.ClothAssetResource);
             resEntry.AddedBundles.Remove(App.AssetManager.GetBundleId(bentry));
             
             entry.LinkAsset(resEntry);
@@ -99,10 +114,10 @@ namespace BundleEditPlugin
         {
             base.RemoveFromBundle(entry, bentry);
 
-            EbxAsset asset = App.AssetManager.GetEbx(entry);
-            dynamic clothColliderSetAsset = asset.RootObject;
+            ResAssetEntry resEntry = LinkedRes.Get(entry, "ClothColliderSetAssetResource");
+            if (resEntry == null)
+                return;
 
-            ResAssetEntry resEntry = App.AssetManager.GetResEntry(clothColliderSetAsset.ClothColliderSetAssetResource);
             resEntry.AddedBundles.Remove(App.AssetManager.GetBundleId(bentry));
 
             entry.LinkAsset(resEntry);
@@ -117,10 +132,10 @@ namespace BundleEditPlugin
         {
             base.RemoveFromBundle(entry, bentry);
 
-            EbxAsset asset = App.AssetManager.GetEbx(entry);
-            dynamic defaultGeometryModifierAsset = asset.RootObject;
+            ResAssetEntry resEntry = LinkedRes.Get(entry, "SourceSpaceResource");
+            if (resEntry == null)
+                return;
 
-            ResAssetEntry resEntry = App.AssetManager.GetResEntry(defaultGeometryModifierAsset.SourceSpaceResource);
             resEntry.AddedBundles.Remove(App.AssetManager.GetBundleId(bentry));
 
             entry.LinkAsset(resEntry);
@@ -135,10 +150,10 @@ namespace BundleEditPlugin
         {
             base.RemoveFromBundle(entry, bentry);
 
-            EbxAsset asset = App.AssetManager.GetEbx(entry);
-            dynamic dynamicMorphHeadDataAsset = asset.RootObject;
+            ResAssetEntry resEntry = LinkedRes.Get(entry, "MeshWrapRemappingResource");
+            if (resEntry == null)
+                return;
 
-            ResAssetEntry resEntry = App.AssetManager.GetResEntry(dynamicMorphHeadDataAsset.MeshWrapRemappingResource);
             resEntry.AddedBundles.Remove(App.AssetManager.GetBundleId(bentry));
 
             entry.LinkAsset(resEntry);
@@ -356,10 +371,10 @@ namespace BundleEditPlugin
         {
             base.AddToBundle(entry, bentry);
 
-            EbxAsset asset = App.AssetManager.GetEbx(entry);
-            dynamic clothWrappingAsset = asset.RootObject;
+            ResAssetEntry resEntry = LinkedRes.Get(entry, "ClothWrappingAssetResource");
+            if (resEntry == null)
+                return;
 
-            ResAssetEntry resEntry = App.AssetManager.GetResEntry(clothWrappingAsset.ClothWrappingAssetResource);
             resEntry.AddToBundle(App.AssetManager.GetBundleId(bentry));
             
             entry.LinkAsset(resEntry);
@@ -374,10 +389,10 @@ namespace BundleEditPlugin
         {
             base.AddToBundle(entry, bentry);
 
-            EbxAsset asset = App.AssetManager.GetEbx(entry);
-            dynamic clothAsset = asset.RootObject;
+            ResAssetEntry resEntry = LinkedRes.Get(entry, "ClothAssetResource", "HavokClothResource");
+            if (resEntry == null)
+                return;
 
-            ResAssetEntry resEntry = App.AssetManager.GetResEntry(clothAsset.ClothAssetResource);
             resEntry.AddToBundle(App.AssetManager.GetBundleId(bentry));
             
             entry.LinkAsset(resEntry);
@@ -392,10 +407,10 @@ namespace BundleEditPlugin
         {
             base.AddToBundle(entry, bentry);
 
-            EbxAsset asset = App.AssetManager.GetEbx(entry);
-            dynamic clothColliderSetAsset = asset.RootObject;
+            ResAssetEntry resEntry = LinkedRes.Get(entry, "ClothColliderSetAssetResource");
+            if (resEntry == null)
+                return;
 
-            ResAssetEntry resEntry = App.AssetManager.GetResEntry(clothColliderSetAsset.ClothColliderSetAssetResource);
             resEntry.AddToBundle(App.AssetManager.GetBundleId(bentry));
 
             entry.LinkAsset(resEntry);
@@ -410,10 +425,10 @@ namespace BundleEditPlugin
         {
             base.AddToBundle(entry, bentry);
 
-            EbxAsset asset = App.AssetManager.GetEbx(entry);
-            dynamic defaultGeometryModifierAsset = asset.RootObject;
+            ResAssetEntry resEntry = LinkedRes.Get(entry, "SourceSpaceResource");
+            if (resEntry == null)
+                return;
 
-            ResAssetEntry resEntry = App.AssetManager.GetResEntry(defaultGeometryModifierAsset.SourceSpaceResource);
             resEntry.AddToBundle(App.AssetManager.GetBundleId(bentry));
 
             entry.LinkAsset(resEntry);
@@ -428,10 +443,10 @@ namespace BundleEditPlugin
         {
             base.AddToBundle(entry, bentry);
 
-            EbxAsset asset = App.AssetManager.GetEbx(entry);
-            dynamic dynamicMorphHeadDataAsset = asset.RootObject;
+            ResAssetEntry resEntry = LinkedRes.Get(entry, "MeshWrapRemappingResource");
+            if (resEntry == null)
+                return;
 
-            ResAssetEntry resEntry = App.AssetManager.GetResEntry(dynamicMorphHeadDataAsset.MeshWrapRemappingResource);
             resEntry.AddToBundle(App.AssetManager.GetBundleId(bentry));
 
             entry.LinkAsset(resEntry);

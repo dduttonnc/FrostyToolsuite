@@ -9,7 +9,7 @@ AllyJaxx
 MrJTGaming
 Wavebend
 CosmicDreamsofCode
-J-Lyt (DAV version)
+J-Lyt (DAV version, Mesh Variation Database plugin)
 HarGabt (Dead Space support, from his 1.0.7 fork)
 xpawelsky (Mirror's Edge Catalyst offline fix)
 KrrKs (Bioware Localization plugin)

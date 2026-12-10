@@ -316,6 +316,55 @@ namespace MeshSetPlugin
         }
     }
 
+    // [DAI fix] DAI mesh names carry their race code (hm_, bdy_em_, uni_hf_, mh_qf_), which names the skeleton
+    public static class DaiSkeletonPicker
+    {
+        private static readonly Dictionary<string, string> skeletons = new Dictionary<string, string>
+        {
+            { "hm", "DA3/Animation/Humanoid/Human/AdultMale/hm_skeleton" },
+            { "hf", "DA3/Animation/Humanoid/Human/AdultFemale/hf_skeleton" },
+            { "em", "DA3/Animation/Humanoid/Elf/AdultMale/em_skeleton" },
+            { "ef", "DA3/Animation/Humanoid/Elf/AdultFemale/ef_skeleton" },
+            { "dm", "DA3/Animation/Humanoid/Dwarf/AdultMale/dm_skeleton" },
+            { "df", "DA3/Animation/Humanoid/Dwarf/AdultFemale/df_skeleton" },
+            { "qm", "DA3/Animation/Humanoid/Qunari/AdultMale/qm_skeleton" },
+            { "qf", "DA3/Animation/Humanoid/Qunari/AdultFemale/qf_skeleton" },
+            { "cm", "DA3/Animation/Humanoid/Human/Child/ChildMale/cm_skeleton" }
+        };
+
+        public static string Pick(string meshName, string lastUsed)
+        {
+            if (!ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition) || !Config.Get<bool>("MeshSetPickDaiSkeleton", true, ConfigScope.Game))
+            {
+                return lastUsed;
+            }
+
+            string[] parts = meshName.Substring(meshName.LastIndexOf('/') + 1).ToLower().Split('_');
+
+            // creatures (c_hm_hurlock, c_qm_hurlockalpha) can have their own skeleton
+            if (parts[0] == "c")
+            {
+                return lastUsed;
+            }
+
+            for (int i = 0; i < parts.Length && i < 3; i++)
+            {
+                if (skeletons.TryGetValue(parts[i], out string name))
+                {
+                    EbxAssetEntry entry = App.AssetManager.GetEbxEntry(name);
+                    if (entry == null)
+                    {
+                        App.Logger.LogWarning("No skeleton found for '{0}' in the mesh name, using the last one", parts[i]);
+                        return lastUsed;
+                    }
+                    App.Logger.Log("Skeleton picked from the mesh name: {0}", entry.Filename);
+                    return entry.Name;
+                }
+            }
+            return lastUsed;
+        }
+    }
+
     [DisplayName("Mesh Import Settings")]
     [Description("Click a setting to see what it does. If you're not sure, leave both 'Don't Fix' boxes unticked.")]
     public class FrostyMeshImportSettings
@@ -1543,7 +1592,7 @@ namespace MeshSetPlugin
 
             if (settings is SkinnedMeshExportSettings exportSettings)
             {
-                exportSettings.SkeletonAsset = skeleton;
+                exportSettings.SkeletonAsset = DaiSkeletonPicker.Pick(AssetEntry.Name, skeleton);
             }
 
             // show settings box
@@ -1749,6 +1798,7 @@ namespace MeshSetPlugin
 
                 if (m_meshSet.Type == MeshType.MeshType_Skinned)
                 {
+                    settings.SkeletonAsset = DaiSkeletonPicker.Pick(AssetEntry.Name, skeleton);
                     if (ShowImportSettings(settings) == MessageBoxResult.OK)
                     {
                         bOk = true;

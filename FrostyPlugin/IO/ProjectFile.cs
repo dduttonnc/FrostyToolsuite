@@ -168,6 +168,12 @@ namespace Frosty.Core.IO
         {
         }
 
+        // [Editor fix] an index filled in by hand, for projects from early Editors that have no binary layout
+        internal static ProjectFile CreateEmpty(string profile)
+        {
+            return new ProjectFile { Format = ProjectFormat.Frosty106Layout, Profile = profile };
+        }
+
         public static bool IsBinaryProject(Stream stream)
         {
             long start = stream.Position;
