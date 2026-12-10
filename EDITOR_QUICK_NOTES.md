@@ -6,7 +6,7 @@ DAI = Dragon Age: Inquisition, DAV = Dragon Age: The Veilguard, MEA = Mass Effec
 
 Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
-## Not released yet
+## 1.7.9
 
 The Editor was not released in this version. These changes will be in the first Editor release.
 

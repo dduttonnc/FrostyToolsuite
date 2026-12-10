@@ -3,7 +3,7 @@
 ============================================================
 One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilguard (DAV) and Mass Effect: Andromeda (MEA), also tested with Dead Space (2023), Star Wars Battlefront (2015), Star Wars Battlefront II (SWBF2), Mirror's Edge Catalyst and Need for Speed Unbound (NFS Unbound). https://github.com/dduttonnc/FrostyToolsuite
 
-Not released yet
+v1.7.9 - 2026.12.10.1
 --------
 Frosty has a new name and icon. Linux support is experimental, only for players who want to help test it. DAI: ModData is rebuilt once on the next launch, nothing to delete.
 

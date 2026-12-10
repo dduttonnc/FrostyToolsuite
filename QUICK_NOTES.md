@@ -8,7 +8,7 @@ Tested games: DAI, DAV, MEA, Dead Space (2023), Star Wars Battlefront (2015), SW
 
 Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
-## Not released yet
+## 1.7.9
 
 Frosty has a new name and icon. Linux support is experimental, only for players who want to help test it. DAI: ModData is rebuilt once on the next launch, nothing to delete.
 

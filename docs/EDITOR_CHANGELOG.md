@@ -2,7 +2,7 @@
 
 The detail behind [EDITOR_PATCH_NOTES.md](../EDITOR_PATCH_NOTES.md): what changed in the code and which files. Same three sections, newest first:
 
-1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.8, v1.7.7.1, v1.7.6, v1.7.5, v1.7.1 and v1.7
+1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.9, v1.7.8, v1.7.7.1, v1.7.6, v1.7.5, v1.7.1 and v1.7
 2. [J-Lyt's Frosty](#2-j-lyts-frosty): v1.0.7 builds
 3. [Original Frosty Toolsuite](#3-original-frosty-toolsuite): v1.0.0 to v1.0.6.4
 
@@ -12,9 +12,9 @@ Mod Manager changes, and changes the two programs share, are in [CHANGELOG.md](C
 
 Code changes are marked with a `[DAI fix]` comment (`[MEA fix]`, `[DS fix]`, `[SWBF2 fix]` and `[MEC fix]` for those games' own changes).
 
-## Not released yet
+## 1.7.9
 
-The Editor was not released in this version.
+Tag `2026.12.10.1`. The Editor was not released in this version.
 
 ### New
 - Import Project: `ProjectImport.Open` reads the chosen project with `ProjectFile` (no data yet), groups each ebx with the res, chunks and legacy files it links, and marks each group New, Edited, edited in both, or can't import (an added asset whose id another asset uses). `ImportProjectWindow` lists the groups as a folder tree (single-folder chains shown as one row) with tick boxes; a folder box ticks everything under it that matches the filter and shows a partly ticked state; edited-in-both rows start unticked. `Apply` reads and parses every chosen edit first, then merges them (data replaced, bundles and links added to), keeping a snapshot of each entry it touches so a failure puts everything back and drops the assets and bundles it added. Plugin custom actions with items are loaded last by the plugins, empty ones are skipped. Older binary projects (9 to 11) warn and leave legacy file edits out; DbObject projects are refused. Several projects (multi-select, or Import Folder: every .fbproject in a folder, subfolders too when Options > Editor > Import Folder Includes Subfolders is on (config ImportFolderSubfolders, off by default), `FrostyOpenFolderDialog`) open in one window with a top node each; projects that can't be imported are listed there with the reason. `ProjectImport.FindShared` marks rows of two imported projects that write the same ebx, res, chunk, legacy file or added id: only one of them can be ticked, the later project starts ticked (neither when your project edits it too). `ProjectImport.Apply` reads all chosen projects first and merges them in list order with one rollback for all. Projects from early Editors (DbObject, formats 2 to 8) are turned into a `ProjectFile` index by `ReadEarlyProject`, following `FrostyProject.LegacyLoad` (compressed ebx before 7, one link in 2, chunk hashes before 8); their data is read again from the file at Import, which is never written. Ones that add superbundles are still refused. Tabs of changed assets are closed first; optional backup via `Save(path, false)` or a file copy, into the Autosave folder for a project that was never saved (`FrostyPlugin/ProjectImport.cs` (new), `FrostyPlugin/Controls/FrostyFileDialogs.cs`, `FrostyEditor/Windows/ImportProjectWindow.xaml` (new), `FrostyEditor/Windows/MainWindow.xaml`, `FrostyEditor/Windows/MainWindow.xaml.cs`, `FrostyPlugin/FrostyProject.cs`)

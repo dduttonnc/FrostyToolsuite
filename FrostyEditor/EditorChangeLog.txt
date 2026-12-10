@@ -3,7 +3,7 @@
 ============================================================
 Frosty Editor changes. Changes it shares with the Mod Manager (game support, cache, applying mods, launching) are in PATCH_NOTES.md. https://github.com/dduttonnc/FrostyToolsuite
 
-Not released yet
+v1.7.9 - 2026.12.10.1
 --------
 The Editor was not released in this version. The changes below will be in the first Editor release.
 DAI outfits with too many bones are split on import.
