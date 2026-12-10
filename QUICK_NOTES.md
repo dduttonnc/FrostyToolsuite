@@ -8,7 +8,7 @@ Tested games: DAI, DAV, MEA, Dead Space (2023), Star Wars Battlefront (2015), SW
 
 Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
-## Not released yet
+## 1.7.9
 
 Frosty has a new name and icon. Linux support is experimental, only for players who want to help test it. DAI: ModData is rebuilt once on the next launch, nothing to delete.
 
@@ -65,6 +65,7 @@ Frosty has a new name and icon. Linux support is experimental, only for players 
 
 ### DAI
 - Converted .daimod mods now work in DLC areas: complexions no longer freeze the Black Emporium, and retextures show in Trespasser
+- Converted .daimod hair and other model mods no longer freeze the Black Emporium
 - Converted .daimod textures no longer break up close, far away or on Low and Very Low texture quality
 - A leftover 'Official Patch' by Bioware mod can't be applied. If it was applied, it's taken off with a message saying why
 - Backup leaves it out and Restore no longer brings it back
@@ -93,6 +94,7 @@ Frosty has a new name and icon. Linux support is experimental, only for players 
 - Applied Mods (Top wins): a dragged mod lands where the line shows
 - UI Version 2: the Resource column no longer shrinks when 'Show conflicts only' is turned off and on
 - The main window no longer opens small in a corner after you closed it maximized
+- Move to Category menus show the _ in names like _Graphics
 
 ## 1.7.8
 

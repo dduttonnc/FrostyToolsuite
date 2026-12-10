@@ -496,7 +496,27 @@ namespace TexturePlugin
                                 }
 
                                 // modify chunk
-                                if (ProfilesLibrary.MustAddChunks && chunkEntry.Bundles.Count == 0 && !chunkEntry.IsAdded)
+                                if (DaiTextureChunks.IsDai)
+                                {
+                                    // [DAI fix] keep the game's chunk id and the texture whole
+                                    if (chunkEntry.IsAdded)
+                                    {
+                                        // imported by an older Editor onto a new chunk: move it back to the game's
+                                        ChunkAssetEntry gameChunk = App.AssetManager.GetChunkEntry(DaiTextureChunks.GameChunkId(resEntry));
+                                        if (gameChunk != null)
+                                        {
+                                            resEntry.LinkedAssets.Remove(chunkEntry);
+                                            App.AssetManager.RevertAsset(chunkEntry);
+                                            m_textureAsset.ChunkId = gameChunk.Id;
+                                            chunkEntry = gameChunk;
+                                        }
+                                    }
+
+                                    App.AssetManager.ModifyChunk(m_textureAsset.ChunkId, buffer, ((newTextureAsset.Flags & TextureFlags.OnDemandLoaded) != 0 || newTextureAsset.Type != TextureType.TT_2d) ? null : newTextureAsset);
+                                    if (chunkEntry.ModifiedEntry != null)
+                                        DaiTextureChunks.KeepWhole(chunkEntry.ModifiedEntry, buffer.Length);
+                                }
+                                else if (ProfilesLibrary.MustAddChunks && chunkEntry.Bundles.Count == 0 && !chunkEntry.IsAdded)
                                 {
                                     // DAI requires adding new chunks if in chunks bundle
                                     List<int> sbIds = chunkEntry.SuperBundles;

@@ -398,7 +398,7 @@ namespace FrostyModManager
             {
                 string target = path;
                 Action move = () => AssignModsToCategory(availableModsList.SelectedItems.OfType<IFrostyMod>().Distinct().ToList(), target);
-                MenuItem item = CategoryMenuItem(ModCategoryGrouping.LastPart(path), null);
+                MenuItem item = CategoryMenuItem(MenuText(ModCategoryGrouping.LastPart(path)), null);
                 bool hasSubs = all.Any(other => SameCategory(ModCategoryGrouping.ParentOf(other), path));
                 bool canAdd = ModCategoryGrouping.Depth(path) < MaxCategoryDepth;
                 if (!hasSubs && !canAdd)
@@ -407,7 +407,7 @@ namespace FrostyModManager
                 }
                 else
                 {
-                    item.Items.Add(CategoryMenuItem(ModCategoryGrouping.LastPart(path), move));
+                    item.Items.Add(CategoryMenuItem(MenuText(ModCategoryGrouping.LastPart(path)), move));
                     if (hasSubs)
                     {
                         item.Items.Add(new Separator());
@@ -422,6 +422,9 @@ namespace FrostyModManager
                 parentItem.Items.Add(item);
             }
         }
+
+        // [DAI fix] menus treat "_" as a shortcut marker, so a name's own underscores are doubled to show them
+        internal static string MenuText(string name) => name?.Replace("_", "__");
 
         private static MenuItem CategoryMenuItem(string header, Action click)
         {

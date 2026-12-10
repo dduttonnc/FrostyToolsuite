@@ -1229,6 +1229,8 @@ namespace Frosty.ModSupport
                         }
                     }
                 }
+
+                DaiCarryMeshChunks(resources, resourceData, modifiedIds, listedActions);
             }
 
             // [MEA fix] old mods store whole texture chunks; split them at the header's first mip like the importer does
@@ -1915,7 +1917,10 @@ namespace Frosty.ModSupport
 
                 // [DAI fix] texture mods that overlap, or old .daimod conversions without their remove steps, left extra chunks in bundles
                 if (IsDai)
+                {
                     ReconcileTextureChunks();
+                    KeepWinningMeshChunks();
+                }
 
                 if (IsDai && DaiShadowRepairOn)
                     RepairDaiShadowSections();
@@ -4751,7 +4756,7 @@ namespace Frosty.ModSupport
             public HashSet<int> ChunkBundles;
         }
 
-        // [DAI fix] name hash of each game chunk a texture swap removes, to find its chunk meta in DLC bundles
+        // [DAI fix] name hash of each game chunk a texture or mesh swap removes, to find its chunk meta in DLC bundles
         private ConcurrentDictionary<Guid, int> m_removedChunkHashes = new ConcurrentDictionary<Guid, int>();
 
         // the game keeps at most one chunk per texture in a bundle; keep the one the winning header points at
@@ -5055,6 +5060,148 @@ namespace Frosty.ModSupport
                 {
                 }
             }
+        }
+
+        // [DAI fix] a .daimod gives a mesh new chunks but lists only the bundles its author knew; the other bundles with the mesh need the same chunk swap
+        private void DaiCarryMeshChunks(List<DbObject> resources, LegacyResourceData[] data, HashSet<int> modifiedIds, HashSet<Tuple<int, int>> listedActions)
+        {
+            Dictionary<Guid, int> added = new Dictionary<Guid, int>();
+            Dictionary<Guid, int> removed = new Dictionary<Guid, int>();
+            for (int i = 0; i < resources.Count; i++)
+            {
+                if (resources[i].GetValue<string>("type") != "chunk" || !Guid.TryParse(resources[i].GetValue<string>("name"), out Guid id))
+                    continue;
+                if (resources[i].GetValue<bool>("isRemoval", false))
+                    removed[id] = i;
+                else
+                    added[id] = i;
+            }
+            if (added.Count == 0 && removed.Count == 0)
+                return;
+
+            // chunks the mod puts into a bundle itself, not only into the game's chunk list
+            HashSet<int> bundled = new HashSet<int>();
+            foreach (Tuple<int, int> action in listedActions)
+            {
+                if (action.Item1 != s_chunksBundleHash)
+                    bundled.Add(action.Item2);
+            }
+
+            foreach (int resourceId in modifiedIds)
+            {
+                DbObject resource = resources[resourceId];
+                if (resource.GetValue<string>("type") != "res" || (uint)resource.GetValue<int>("resType") != (uint)ResourceType.MeshSet || data[resourceId]?.Buffer == null)
+                    continue;
+
+                ResAssetEntry original = m_am.GetResEntry(resource.GetValue<string>("name"));
+                if (original == null)
+                    continue;
+
+                List<Guid> modIds, gameIds;
+                try
+                {
+                    modIds = ReadDaiMeshChunkIds(DecompressArchiveData(data[resourceId].Buffer));
+                    using (NativeReader reader = new NativeReader(m_am.GetRes(original)))
+                        gameIds = ReadDaiMeshChunkIds(reader.ReadToEnd());
+                }
+                catch (Exception)
+                {
+                    continue;
+                }
+
+                // chunk meta in a bundle carries the mesh's name hash
+                int nameHash = Fnv1.HashString(original.Name.ToLower());
+                List<Guid> oldIds = gameIds.FindAll(id => !modIds.Contains(id) && removed.ContainsKey(id));
+                List<Guid> newIds = modIds.FindAll(id => !gameIds.Contains(id) && added.TryGetValue(id, out int index) && bundled.Contains(index));
+                foreach (Guid id in oldIds)
+                    m_removedChunkHashes[id] = nameHash;
+
+                int carried = 0;
+                foreach (int bid in original.Bundles)
+                {
+                    int bundle = HashBundle(m_am.GetBundleEntry(bid));
+                    if (listedActions.Contains(Tuple.Create(bundle, resourceId)))
+                        continue;
+
+                    carried++;
+                    ModBundleInfo modBundle = m_modifiedBundles.GetOrAdd(bundle, new ModBundleInfo() { Name = bundle });
+                    foreach (Guid id in oldIds)
+                    {
+                        if (!listedActions.Contains(Tuple.Create(bundle, removed[id])) && GetChunkBundleHashes(id).Contains(bundle))
+                            modBundle.Remove.AddChunk(id);
+                    }
+                    foreach (Guid id in newIds)
+                    {
+                        if (listedActions.Contains(Tuple.Create(bundle, added[id])))
+                            continue;
+                        if (GetChunkBundleHashes(id).Contains(bundle))
+                            modBundle.Modify.AddChunk(id);
+                        else
+                            modBundle.Add.AddChunk(id);
+                    }
+                }
+
+                if (carried > 0 && (oldIds.Count > 0 || newIds.Count > 0))
+                    DiagnosticLog.Log($"Mesh chunks: {original.Name} gets {newIds.Count} new and loses {oldIds.Count} old chunk(s) in {carried} bundle(s) the mod doesn't list");
+            }
+        }
+
+        // [DAI fix] one mod's chunk removal must not take a chunk the winning mesh still uses
+        private void KeepWinningMeshChunks()
+        {
+            HashSet<Guid> removed = new HashSet<Guid>();
+            foreach (ModBundleInfo bundle in m_modifiedBundles.Values)
+                removed.UnionWith(bundle.Remove.Chunks);
+            if (removed.Count == 0)
+                return;
+
+            HashSet<Guid> used = new HashSet<Guid>();
+            foreach (ResAssetEntry res in m_modifiedRes.Values)
+            {
+                if (res.ResType != (uint)ResourceType.MeshSet || res.ExtraData != null || !m_archiveData.TryGetValue(res.Sha1, out ArchiveInfo info))
+                    continue;
+
+                try
+                {
+                    foreach (Guid id in ReadDaiMeshChunkIds(DecompressArchiveData(info.Data)))
+                    {
+                        if (removed.Contains(id))
+                            used.Add(id);
+                    }
+                }
+                catch (Exception)
+                {
+                }
+            }
+            if (used.Count == 0)
+                return;
+
+            // a remove with an add of the same id is a replace and stays
+            foreach (ModBundleInfo bundle in m_modifiedBundles.Values)
+                bundle.Remove.Chunks.RemoveWhere(id => used.Contains(id) && !bundle.Add.Chunks.Contains(id));
+            DiagnosticLog.Log($"Mesh chunks: kept {used.Count} game chunk(s) a mod removes, the winning mesh uses them");
+        }
+
+        // DAI mesh: six LOD offsets at 32, each LOD's chunk id at 88
+        private static List<Guid> ReadDaiMeshChunkIds(byte[] res)
+        {
+            List<Guid> ids = new List<Guid>();
+            if (res == null || res.Length < 80)
+                return ids;
+
+            for (int i = 0; i < 6; i++)
+            {
+                long lod = BitConverter.ToInt64(res, 32 + i * 8);
+                if (lod <= 0 || lod > res.Length - 104)
+                    continue;
+
+                byte[] guidBytes = new byte[16];
+                Array.Copy(res, lod + 88, guidBytes, 0, 16);
+                Guid id = new Guid(guidBytes);
+                if (id != Guid.Empty && !ids.Contains(id))
+                    ids.Add(id);
+            }
+            return ids;
         }
 
         // DAI texture header: chunk id at 28, name hash (the chunk meta's h32) at 108

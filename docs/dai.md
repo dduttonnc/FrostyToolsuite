@@ -84,6 +84,8 @@ A legacy .fbmod or converted .daimod lists the bundles it changes itself, and .d
 
 For DAI, `ProcessLegacyModResources` now adds a Modify for every other game bundle that holds an asset the mod modifies, taken from the cache. Native (v4+) .fbmods always worked this way.
 
+A .daimod also gives a changed mesh brand-new chunk ids: it removes the game's mesh chunks from the bundles it lists and adds its own there. The Modify above only carries the mesh itself, so an unlisted bundle got a mesh pointing at chunks it doesn't hold, which froze the Black Emporium with converted hair mods. `DaiCarryMeshChunks` repeats the chunk swap in every unlisted bundle that holds the mesh. A DAI mesh has up to six LODs (offsets at 32 in the res) and each LOD's chunk id is at 88 in the LOD. The game keeps only the smaller LODs' chunks in bundles, and the largest ones are in chunks0 alone. A mesh chunk's meta `h32` is the hash of the mesh name.
+
 ## Binary superbundles
 
 - Bundle headers are big-endian (`BaseBinarySbReader`). Chunk ids in them are stored in RFC 4122 order, while a texture header stores its chunk id in .NET `Guid` order, so the same id has different bytes in the two places (`NativeReader.ReadGuid` with `Endian.Big`).
