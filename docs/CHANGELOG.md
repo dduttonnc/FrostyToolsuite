@@ -17,7 +17,7 @@ Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[
 No data numbers changed.
 
 ### Bug fixes
-- SWBF2: `SdkUpdateWindow` also tries the type list registration pattern for SWBF2, since the first pattern is gone from the December 2026 exe (`FrostyPlugin/Windows/SdkUpdateWindow.xaml.cs`)
+- SWBF2: `SdkUpdateWindow` also tries the type list registration pattern, since the first one is gone from the December 2026 exe. Function types named with their signature become `Delegate_<guid>`, and SDK compile errors always go to Errors.txt (`FrostyPlugin/Windows/SdkUpdateWindow.xaml.cs`, `FrostyPlugin/Sdk/ClassesSdkCreator.cs`)
 - SWBF2: ShaderBlockDepot reads and writes block type 5 (`ShaderParamNameBlock`), whose parameter name tables stay shared between blocks on save, relocations included. Unknown block types throw (`Plugins/MeshSetPlugin/Resources/ShaderBlockDepot.cs`)
 
 ## 1.7.9
