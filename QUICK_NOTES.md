@@ -79,6 +79,9 @@ Frosty has a new name and icon. Linux support is experimental, only for players 
 - Now a tested game, with no 'hasn't been tested' message (EA app only, Steam/Epic untested)
 - Shows '(2015)' after its name so it isn't mixed up with the 2004 game
 
+### Mirror's Edge Catalyst
+- The offline fix is no longer included. Get it from xpawelsky's GitHub page (https://github.com/xpawelsky/me-catalyst-offline-menu-fix). Launch tells you when it's missing
+
 ### Bug fixes
 - Stopping a mod apply (X or Esc) no longer crashes Frosty, and it asks first
 - A mod for another game now says which game it's for when you add it

@@ -83,5 +83,30 @@ namespace FrostyModManager
 
             return GameWarnings.Confirm(this, GameWarnings.AntiCheat, profile, "Anti-cheat", Windows.PrelaunchWindow2.AntiCheatWarning(ProfilesLibrary.DisplayName), null, action);
         }
+
+        // [MEC fix] Frosty no longer includes the offline fix, so the player is told where to get it
+        private bool CheckMecOfflineFix(string action)
+        {
+            if (App.LaunchGameImmediately || !ProfilesLibrary.IsLoaded(ProfileVersion.MirrorsEdgeCatalyst) || !MirrorsEdgeOfflineFix.Enabled
+                || MirrorsEdgeOfflineFix.HasLocalCopy || MirrorsEdgeOfflineFix.IsInstalled(fs.BasePath))
+                return true;
+
+            return GameWarnings.Confirm(this, GameWarnings.MecOfflineFix, ProfilesLibrary.ProfileName, "Offline Fix Needed",
+                "Since EA shut down its servers, Mirror's Edge Catalyst gets stuck on the server warning when it starts. xpawelsky's offline fix gets it past the warning, and Frosty no longer includes it.\r\n\r\n"
+                + "Get it from the link below and follow its install steps, then launch again. Frosty leaves it in the game folder.",
+                null, action, "Cancel", "Get the offline fix (xpawelsky's GitHub page)", OpenMecOfflineFixPage);
+        }
+
+        private static void OpenMecOfflineFixPage()
+        {
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(MirrorsEdgeOfflineFix.DownloadUrl) { UseShellExecute = true });
+            }
+            catch (System.Exception e)
+            {
+                App.Logger.Log("Couldn't open {0} ({1})", MirrorsEdgeOfflineFix.DownloadUrl, e.Message);
+            }
+        }
     }
 }

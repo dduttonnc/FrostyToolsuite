@@ -1,6 +1,6 @@
 # Applying mods and ModData
 
-Frosty doesn't change the game's data files to apply mods. It does change a few files in the game folder at launch: the dlls listed under Launch, the Mirror's Edge Catalyst offline fix (replaces a game dll, keeping a backup), FIFA 17 to 20's `fifaconfig.exe`, and the DatapathFix plugin, which swaps the game's exe on some setups. It builds a copy of the changed data in `ModData\<pack>` inside the game folder, links the rest to the game's data, and starts the game with `-dataPath` pointing there.
+Frosty doesn't change the game's data files to apply mods. It does change a few files in the game folder at launch: the dlls listed under Launch, the Mirror's Edge Catalyst offline fix when the player put its dll in Frosty's folder (replaces a game dll, keeping a backup), FIFA 17 to 20's `fifaconfig.exe`, and the DatapathFix plugin, which swaps the game's exe on some setups. It builds a copy of the changed data in `ModData\<pack>` inside the game folder, links the rest to the game's data, and starts the game with `-dataPath` pointing there.
 
 Everything here is in `FrostyModSupport/FrostyModExecutor.cs` unless a file is named.
 
@@ -80,7 +80,7 @@ After ModData is ready (or was already up to date):
 - DAI: `DaiPatchVersion.WriteModDataManifest` writes ModData's package.mft (see [dai.md](dai.md)). This also runs for Build ModData.
 - Every game except DAI, BF4, NFS 2015 and NFS Rivals: Frosty's `CryptBase.dll` (`FrostyModSupport/ThirdParty`) is copied into the game folder, and an old `bcrypt.dll` there is deleted. It's the signature bypass that lets these games accept modified data. **We haven't documented how it works inside.**
 - DAV: the `version.dll` early loader (`StartupShim`), see [dav-and-mea.md](dav-and-mea.md).
-- Mirror's Edge Catalyst: the offline fix, when it's on.
+- Mirror's Edge Catalyst: the offline fix, when it's on. Frosty doesn't ship it any more (antivirus false positives), so it's only copied from `ThirdParty\MecOfflineFix` if the player put xpawelsky's dll there. Otherwise Launch warns when it isn't in the game folder (`MainWindow.CheckMecOfflineFix`).
 - Linux (Proton): Wine swaps a DLL it also ships (cryptbase, version) for its own copy unless told otherwise, so `WineLaunch` sets `HKCU\Software\Wine\AppDefaults\<exe>\DllOverrides` to `native,builtin` for them. Frosty's own prefix gets it through the registry. For a Steam copy the game runs in `steamapps\compatdata\<app id>\pfx`, so the same key is added to the end of that prefix's `user.reg` (Wine merges a key that appears twice; the file is backed up once as `user.reg.frosty-backup`). If that prefix doesn't exist yet, Frosty asks the player to start the game once from Steam.
 - `LaunchGame` starts `<profile key>.exe -dataPath "<ModData\pack>"` plus the game's command line arguments. Steam copies of DAI and MEA (a `steam_appid.txt` in the game folder, DatapathFix off) and the 'Launch Game Using Steam Protocol' option go through `steam://run/<app id>//<args>/` instead. Under Proton, so do Steam copies of any game (an `appmanifest` in a Linux Steam library, DatapathFix and Launch Platform off): Proton's steam.exe passes the link to Linux Steam, which starts the game in its own prefix with its own saves.
 
