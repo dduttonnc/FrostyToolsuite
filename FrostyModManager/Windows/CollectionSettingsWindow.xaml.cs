@@ -66,12 +66,12 @@ namespace FrostyModManager.Windows
         {
             if (modTitleTextBox.Text == "" || modAuthorTextBox.Text == "" || modCategoryTextBox.Text == "" || modVersionTextBox.Text == "")
             {
-                FrostyMessageBox.Show("Title, Author, Category and Version are mandatory fields", "Frosty Editor");
+                FrostyMessageBox.Show("Title, Author, Category and Version are mandatory fields", "Universal Frosty Mod Manager");
                 return;
             }
             if (modLinkTextBox.Text != "" && (!Uri.IsWellFormedUriString(modLinkTextBox.Text, UriKind.RelativeOrAbsolute) || (!modLinkTextBox.Text.Contains("nexusmods.com") && !modLinkTextBox.Text.Contains("moddb.com"))))
             {
-                FrostyMessageBox.Show("Link needs to be valid", "Frosty Editor");
+                FrostyMessageBox.Show("Link needs to be valid", "Universal Frosty Mod Manager");
                 return;
             }
 

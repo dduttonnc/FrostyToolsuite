@@ -2,14 +2,40 @@
 using Frosty.Core.Mod;
 using FrostySdk;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.IO;
 using System.Linq;
+using System.Windows;
 using System.Windows.Media;
 
 namespace FrostyModManager
 {
-    public class FrostyAppliedMod
+    public class FrostyAppliedMod : INotifyPropertyChanged
     {
+        public event PropertyChangedEventHandler PropertyChanged;
+
+        // [DAI fix] a separator is a category: it folds the rows shown under it, up to the next separator
+        public bool IsSeparator => Mod == null && BackupFileName != null && BackupFileName.EndsWith("_Separator");
+        public bool IsFolded { get; private set; }
+        public bool IsHiddenInCategory { get; private set; }
+        public int CategoryCount { get; private set; }
+
+        public Visibility RowVisibility => IsHiddenInCategory ? Visibility.Collapsed : Visibility.Visible;
+        public Visibility FoldVisibility => IsSeparator ? Visibility.Visible : Visibility.Collapsed;
+        public string FoldGlyph => IsFolded ? "\uE76C" : "\uE70D";
+        public string ModDisplayName => IsFolded ? $"{ModName}  ({CategoryCount})" : ModName;
+
+        public void SetCategoryState(bool folded, bool hidden, int count)
+        {
+            if (folded == IsFolded && hidden == IsHiddenInCategory && count == CategoryCount)
+                return;
+
+            IsFolded = folded;
+            IsHiddenInCategory = hidden;
+            CategoryCount = count;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
+        }
+
         public string ModName
         {
             get {

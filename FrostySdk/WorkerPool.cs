@@ -18,7 +18,8 @@ namespace FrostySdk
         private static int maxThreads = DefaultThreads;
         private static ThreadPriority priority = ThreadPriority.Lowest;
 
-        public static int DefaultThreads => Math.Max(1, Environment.ProcessorCount - 2);
+        // [DAI fix] every CPU thread (was two fewer)
+        public static int DefaultThreads => Environment.ProcessorCount;
 
         public static int MaxThreads => maxThreads;
 

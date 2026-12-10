@@ -15,7 +15,10 @@ namespace FrostyCore
         public string LogText { get { lock (sb) return sb.ToString(); } }
         private StringBuilder sb = new StringBuilder();
 
-        // [DAI fix] locked, since mods are applied on several threads; copied to the diagnostic log file when that's on
+        // [DAI fix] lets the plugin manager reword a plugin's log line
+        internal Func<string, string> TextOverride;
+
+        // [DAI fix] locked, since mods are applied on several threads; copied to the log files in Logs
         private void Append(string line)
         {
             lock (sb)
@@ -32,6 +35,10 @@ namespace FrostyCore
 
             if (attr != null)
                 category = "[" + attr.DisplayName + "] ";
+
+            Func<string, string> textOverride = TextOverride;
+            if (textOverride != null)
+                text = textOverride(text);
 
             Append(string.Format("[" + DateTime.Now.ToLongTimeString() + "]: " + category + text, vars));
         }

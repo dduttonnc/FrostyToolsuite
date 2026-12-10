@@ -13,7 +13,7 @@
         Icon="/FrostyCore;component/AppIcon.ico"
         Height="720" Width="1280"
         FrostyLoaded="FrostyWindow_Loaded" WindowState="Maximized"
-        Title="Frosty Editor"
+        Title="Universal Frosty Editor"
         Closing="FrostyWindow_Closing">
 
     <ctrl2:FrostyWindow.Resources>
@@ -29,7 +29,7 @@
         </ContextMenu>
     </ctrl2:FrostyWindow.Resources>
 
-    <Grid x:Name="mainGrid" Background="{StaticResource ListBackground}">
+    <Grid x:Name="mainGrid" Background="{DynamicResource ListBackground}">
         <Grid.RowDefinitions>
             <RowDefinition Height="22"/>
             <RowDefinition Height="26"/>
@@ -71,6 +71,20 @@
                         </MenuItem.Icon>
                     </MenuItem>
                     <Separator/>
+                    <MenuItem x:Name="ImportProjectMenuItem" Header="Import Project..." Height="22" ToolTip="Bring the edits of another project, or of a mod (.fbmod, .daimod), into this one" Click="importProjectMenuItem_Click">
+                        <MenuItem.Icon>
+                            <Image Source="/FrostyEditor;component/Images/Import.png" RenderOptions.BitmapScalingMode="Fant"/>
+                        </MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem x:Name="ImportFolderMenuItem" Header="Import Folder..." Height="22" ToolTip="Bring the edits of every project and mod in a folder into this one (subfolders too if turned on in Options > Editor)" Click="importFolderMenuItem_Click">
+                        <MenuItem.Icon>
+                            <Rectangle Width="16" Height="16" Fill="{DynamicResource FontColor}">
+                                <Rectangle.OpacityMask>
+                                    <ImageBrush ImageSource="/FrostyEditor;component/Images/OpenFolder.png"/>
+                                </Rectangle.OpacityMask>
+                            </Rectangle>
+                        </MenuItem.Icon>
+                    </MenuItem>
                     <MenuItem x:Name="ExportModMenuItem" Header="Export to Mod" Height="22" Command="{StaticResource exportModMenuItemCommand}" CommandParameter="{Binding RelativeSource={RelativeSource Mode=FindAncestor, AncestorType={x:Type Window}}}">
                         <MenuItem.Icon>
                             <Image Source="/FrostyEditor;component/Images/Compile.png" RenderOptions.BitmapScalingMode="Fant"/>
@@ -103,21 +117,21 @@
                     </MenuItem>
                 </MenuItem>
                 <MenuItem Header="Help" Height="22">
-                    <MenuItem x:Name="AboutMenuItem" Header="About Frosty Editor" Click="aboutMenuItem_Click"/>
+                    <MenuItem x:Name="AboutMenuItem" Header="About Universal Frosty Editor" Click="aboutMenuItem_Click"/>
                 </MenuItem>
             </Menu>
         </Grid>
 
-        <Grid Grid.Row="1" Background="{StaticResource ListBackground}">
+        <Grid Grid.Row="1" Background="{DynamicResource ListBackground}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
-            <Border BorderBrush="{StaticResource ControlBackground}" BorderThickness="2,0,2,0">
+            <Border BorderBrush="{DynamicResource ControlBackground}" BorderThickness="2,0,2,0">
                 <DockPanel Margin="1,1,1,1">
                     <!-- Editor -->
-                    <Border Background="{StaticResource ControlBackground}" HorizontalAlignment="Left" DockPanel.Dock="Left" RenderOptions.EdgeMode="Aliased">
+                    <Border Background="{DynamicResource ControlBackground}" HorizontalAlignment="Left" DockPanel.Dock="Left" RenderOptions.EdgeMode="Aliased">
                         <StackPanel Orientation="Horizontal" Margin="6,0,6,0">
                             <Button Margin="0,0,0,0" Height="20" Width="20" ToolTip="New Project" Click="newModMenuItem_Click">
                                 <Image Source="/FrostyEditor;component/Images/New.png" Width="16"/>
@@ -131,11 +145,21 @@
                             <Button Margin="4,0,0,0" Height="20" Width="20" ToolTip="Save Project As" Click="saveAsModMenuItem_Click">
                                 <Image Source="/FrostyEditor;component/Images/SaveAs.png" Width="16"/>
                             </Button>
+                            <Button Margin="4,0,0,0" Height="20" Width="20" ToolTip="Import Project or Mod" Click="importProjectMenuItem_Click">
+                                <Image Source="/FrostyEditor;component/Images/Import.png" Width="16"/>
+                            </Button>
+                            <Button Margin="4,0,0,0" Height="20" Width="20" ToolTip="Import Folder (every project and mod in a folder, subfolders too if turned on in Options > Editor)" Click="importFolderMenuItem_Click">
+                                <Rectangle Width="16" Height="16" Fill="{DynamicResource FontColor}">
+                                    <Rectangle.OpacityMask>
+                                        <ImageBrush ImageSource="/FrostyEditor;component/Images/OpenFolder.png"/>
+                                    </Rectangle.OpacityMask>
+                                </Rectangle>
+                            </Button>
                             <!--<Border Width="1" Background="#D0D0D0" Margin="8,3,2,3"/>-->
                         </StackPanel>
                     </Border>
                     <!-- Editor Toolbar -->
-                    <Border Background="{StaticResource ControlBackground}" Margin="1 0 0 0" DockPanel.Dock="Left" RenderOptions.EdgeMode="Aliased">
+                    <Border Background="{DynamicResource ControlBackground}" Margin="1 0 0 0" DockPanel.Dock="Left" RenderOptions.EdgeMode="Aliased">
                         <ItemsControl x:Name="EditorToolbarItems" Margin="2,1,6,1">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
@@ -176,7 +200,7 @@
                         </Border.Style>
                     </Border>
                     <!-- Asset Toolbar -->
-                    <Border Background="{StaticResource ControlBackground}" Margin="1 0 0 0" DockPanel.Dock="Left" RenderOptions.EdgeMode="Aliased">
+                    <Border Background="{DynamicResource ControlBackground}" Margin="1 0 0 0" DockPanel.Dock="Left" RenderOptions.EdgeMode="Aliased">
                         <ItemsControl x:Name="AssetEditorToolbarItems" Margin="2,1,6,1">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
@@ -217,7 +241,7 @@
                         </Border.Style>
                     </Border>
                     <!-- Launch -->
-                    <Border Background="{StaticResource ControlBackground}" Margin="1 0 0 0" DockPanel.Dock="Left" RenderOptions.EdgeMode="Aliased">
+                    <Border Background="{DynamicResource ControlBackground}" Margin="1 0 0 0" DockPanel.Dock="Left" RenderOptions.EdgeMode="Aliased">
                         <StackPanel Orientation="Horizontal" Margin="6,2,6,2">
                             <Button x:Name="LaunchButton" Margin="0" Click="launchButton_Click" ToolTip="Launch game with current project" IsEnabled="false">
                                 <StackPanel Orientation="Horizontal" Margin="4 0 4 0">
@@ -233,7 +257,7 @@
             </Border>
         </Grid>
 
-        <Border BorderBrush="{StaticResource ControlBackground}" BorderThickness="2,2,2,0" Grid.Row="2" >
+        <Border BorderBrush="{DynamicResource ControlBackground}" BorderThickness="2,2,2,0" Grid.Row="2" >
             <ctrl2:FrostyTabControl x:Name="TabControl" Margin="2,2,2,0" SelectionChanged="tabControl_SelectionChanged">
                 <ctrl2:FrostyTabControl.Style>
                     <Style TargetType="{x:Type ctrl2:FrostyTabControl}">
@@ -264,17 +288,17 @@
                                                 <RepeatButton Content="&lt;" x:Name="PART_ScrollLeft" Width="21">
                                                     <RepeatButton.Template>
                                                         <ControlTemplate TargetType="{x:Type RepeatButton}">
-                                                            <Border Background="{StaticResource ScrollbarBackground}">
-                                                                <Border x:Name="border" Background="{StaticResource ControlBackground}" Margin="1">
-                                                                    <Polygon Points="0,0 3.5,3.5 3.5,-3.5" Stroke="{StaticResource ButtonImage}" Fill="{StaticResource ButtonImage}" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="7,10,0,0"/>
+                                                            <Border Background="{DynamicResource ScrollbarBackground}">
+                                                                <Border x:Name="border" Background="{DynamicResource ControlBackground}" Margin="1">
+                                                                    <Polygon Points="0,0 3.5,3.5 3.5,-3.5" Stroke="{DynamicResource ButtonImage}" Fill="{DynamicResource ButtonImage}" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="7,10,0,0"/>
                                                                 </Border>
                                                             </Border>
                                                             <ControlTemplate.Triggers>
                                                                 <Trigger Property="IsMouseOver" Value="True">
-                                                                    <Setter Property="Background" TargetName="border" Value="{StaticResource ControlHighlight}"/>
+                                                                    <Setter Property="Background" TargetName="border" Value="{DynamicResource ControlHighlight}"/>
                                                                 </Trigger>
                                                                 <Trigger Property="IsPressed" Value="True">
-                                                                    <Setter Property="Background" TargetName="border" Value="{StaticResource ControlPressed}"/>
+                                                                    <Setter Property="Background" TargetName="border" Value="{DynamicResource ControlPressed}"/>
                                                                 </Trigger>
                                                             </ControlTemplate.Triggers>
                                                         </ControlTemplate>
@@ -286,17 +310,17 @@
                                                 <RepeatButton Content="&gt;" x:Name="PART_ScrollRight" Width="21">
                                                     <RepeatButton.Template>
                                                         <ControlTemplate TargetType="{x:Type RepeatButton}">
-                                                            <Border Background="{StaticResource ScrollbarBackground}">
-                                                                <Border x:Name="border" Background="{StaticResource ControlBackground}" Margin="1">
-                                                                    <Polygon Points="0,0 -3.5,3.5 -3.5,-3.5" Stroke="{StaticResource ButtonImage}" Fill="{StaticResource ButtonImage}" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="12,10,0,0"/>
+                                                            <Border Background="{DynamicResource ScrollbarBackground}">
+                                                                <Border x:Name="border" Background="{DynamicResource ControlBackground}" Margin="1">
+                                                                    <Polygon Points="0,0 -3.5,3.5 -3.5,-3.5" Stroke="{DynamicResource ButtonImage}" Fill="{DynamicResource ButtonImage}" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="12,10,0,0"/>
                                                                 </Border>
                                                             </Border>
                                                             <ControlTemplate.Triggers>
                                                                 <Trigger Property="IsMouseOver" Value="True">
-                                                                    <Setter Property="Background" TargetName="border" Value="{StaticResource ControlHighlight}"/>
+                                                                    <Setter Property="Background" TargetName="border" Value="{DynamicResource ControlHighlight}"/>
                                                                 </Trigger>
                                                                 <Trigger Property="IsPressed" Value="True">
-                                                                    <Setter Property="Background" TargetName="border" Value="{StaticResource ControlPressed}"/>
+                                                                    <Setter Property="Background" TargetName="border" Value="{DynamicResource ControlPressed}"/>
                                                                 </Trigger>
                                                             </ControlTemplate.Triggers>
                                                         </ControlTemplate>
@@ -349,17 +373,17 @@
                     </Style>
                 </ctrl2:FrostyTabControl.Resources>
                 <ctrl2:FrostyTabItem Header="Home Page" CloseButtonVisible="False" Icon="/FrostyEditor;component/Images/Home.png">
-                    <Grid Background="{StaticResource ControlBackground}">
+                    <Grid Background="{DynamicResource ControlBackground}">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="64"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
 
                         <!-- Multiplayer Warning -->
-                        <Grid Margin="2" Background="{StaticResource ListBackground}">
+                        <Grid Margin="2" Background="{DynamicResource ListBackground}">
                             <Grid Grid.Row="0" Margin="5">
                                 <Image Source="/FrostyEditor;component/Images/Warning.png" Width="32" HorizontalAlignment="Left" Margin="20,0,0,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="The developers do not support this tool being used to modify files that impact multiplayer in any way shape or form, and will not provide support to anyone who attempts this." Foreground="{StaticResource FontColor}" VerticalAlignment="Center" HorizontalAlignment="Left" TextWrapping="Wrap" TextAlignment="Left" Margin="80,0,50,0"/>
+                                <TextBlock Text="The developers do not support this tool being used to modify files that impact multiplayer in any way shape or form, and will not provide support to anyone who attempts this." Foreground="{DynamicResource FontColor}" VerticalAlignment="Center" HorizontalAlignment="Left" TextWrapping="Wrap" TextAlignment="Left" Margin="80,0,50,0"/>
                             </Grid>
                         </Grid>
 
@@ -376,70 +400,70 @@
                                     <RowDefinition Height="2*"/>
                                 </Grid.RowDefinitions>
 
-                                <Grid Grid.Row="0" Margin="2" Background="{StaticResource ListBackground}">
+                                <Grid Grid.Row="0" Margin="2" Background="{DynamicResource ListBackground}">
                                     <ScrollViewer Grid.Row="0" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Padding="4">
                                         <StackPanel Orientation="Vertical">
-                                            <TextBlock Text="Convenient Links" Foreground="{StaticResource FontColor}" Margin="8" FontWeight="Bold"/>
+                                            <TextBlock Text="Convenient Links" Foreground="{DynamicResource FontColor}" Margin="8" FontWeight="Bold"/>
                                             <!--<StackPanel Orientation="Horizontal" Margin="8,8,0,0">
-                                                <TextBlock Text="Frosty Website:" Foreground="{StaticResource FontColor}" Margin="0,0,20,0"/>
+                                                <TextBlock Text="Frosty Website:" Foreground="{DynamicResource FontColor}" Margin="0,0,20,0"/>
                                                 <TextBlock>
-                                                    <Hyperlink NavigateUri="http://www.frostytoolsuite.com" Foreground="{StaticResource FontColor}" RequestNavigate="hyperlink_RequestNavigate">
+                                                    <Hyperlink NavigateUri="http://www.frostytoolsuite.com" Foreground="{DynamicResource FontColor}" RequestNavigate="hyperlink_RequestNavigate">
                                                         http://www.frostytoolsuite.com
                                                     </Hyperlink>
                                                 </TextBlock>
                                             </StackPanel>-->
                                             <StackPanel x:Name="generalSupportPanel" Orientation="Horizontal" Margin="8,8,0,0" Visibility="Collapsed">
-                                                <TextBlock Text="This version (1.7+):" Foreground="{StaticResource FontColor}" Margin="0,0,20,0"/>
+                                                <TextBlock Text="This version (1.7+):" Foreground="{DynamicResource FontColor}" Margin="0,0,20,0"/>
                                                 <TextBlock>
-                                                    <Hyperlink NavigateUri="https://discord.gg/Fwxf3sxRu5" Foreground="{StaticResource FontColor}" RequestNavigate="hyperlink_RequestNavigate">
+                                                    <Hyperlink NavigateUri="https://discord.gg/Fwxf3sxRu5" Foreground="{DynamicResource FontColor}" RequestNavigate="hyperlink_RequestNavigate">
                                                         https://discord.gg/Fwxf3sxRu5
                                                     </Hyperlink>
                                                 </TextBlock>
                                             </StackPanel>
                                             <StackPanel x:Name="originalFrostyPanel" Orientation="Horizontal" Margin="8,8,0,0" Visibility="Collapsed">
-                                                <TextBlock Text="Original Frosty Toolsuite:" Foreground="{StaticResource FontColor}" Margin="0,0,20,0"/>
+                                                <TextBlock Text="Original Frosty Toolsuite:" Foreground="{DynamicResource FontColor}" Margin="0,0,20,0"/>
                                                 <TextBlock>
-                                                    <Hyperlink NavigateUri="https://discord.gg/sB8ZUAT" Foreground="{StaticResource FontColor}" RequestNavigate="hyperlink_RequestNavigate">
+                                                    <Hyperlink NavigateUri="https://discord.gg/sB8ZUAT" Foreground="{DynamicResource FontColor}" RequestNavigate="hyperlink_RequestNavigate">
                                                         https://discord.gg/sB8ZUAT
                                                     </Hyperlink>
                                                 </TextBlock>
                                             </StackPanel>
                                             <StackPanel Orientation="Horizontal" Margin="8,8,0,0">
-                                                <TextBlock Text="Frosty Source Code:" Foreground="{StaticResource FontColor}" Margin="0,0,20,0"/>
+                                                <TextBlock Text="Frosty Source Code:" Foreground="{DynamicResource FontColor}" Margin="0,0,20,0"/>
                                                 <TextBlock>
-                                                    <Hyperlink NavigateUri="https://github.com/CadeEvs/FrostyToolsuite" Foreground="{StaticResource FontColor}" RequestNavigate="hyperlink_RequestNavigate">
+                                                    <Hyperlink NavigateUri="https://github.com/CadeEvs/FrostyToolsuite" Foreground="{DynamicResource FontColor}" RequestNavigate="hyperlink_RequestNavigate">
                                                         https://github.com/CadeEvs/FrostyToolsuite
                                                     </Hyperlink>
                                                 </TextBlock>
                                             </StackPanel>
                                             <StackPanel Orientation="Horizontal" Margin="8,8,0,0">
-                                                <TextBlock Text="Intel® Texture Works Plugin for Photoshop:" Foreground="{StaticResource FontColor}" Margin="0,0,20,0"/>
+                                                <TextBlock Text="Intel® Texture Works Plugin for Photoshop:" Foreground="{DynamicResource FontColor}" Margin="0,0,20,0"/>
                                                 <TextBlock>
-                                                    <Hyperlink NavigateUri="https://software.intel.com/en-us/articles/intel-texture-works-plugin" Foreground="{StaticResource FontColor}" RequestNavigate="hyperlink_RequestNavigate">
+                                                    <Hyperlink NavigateUri="https://software.intel.com/en-us/articles/intel-texture-works-plugin" Foreground="{DynamicResource FontColor}" RequestNavigate="hyperlink_RequestNavigate">
                                                         https://software.intel.com/en-us/articles/intel-texture-works-plugin
                                                     </Hyperlink>
                                                 </TextBlock>
                                             </StackPanel>
                                             <StackPanel Orientation="Horizontal" Margin="8,8,0,0">
-                                                <TextBlock Text="GPUOpen-Tools/Compressonator:" Foreground="{StaticResource FontColor}" Margin="0,0,20,0"/>
+                                                <TextBlock Text="GPUOpen-Tools/Compressonator:" Foreground="{DynamicResource FontColor}" Margin="0,0,20,0"/>
                                                 <TextBlock>
-                                                    <Hyperlink NavigateUri="https://github.com/GPUOpen-Tools/Compressonator/releases" Foreground="{StaticResource FontColor}" RequestNavigate="hyperlink_RequestNavigate">
+                                                    <Hyperlink NavigateUri="https://github.com/GPUOpen-Tools/Compressonator/releases" Foreground="{DynamicResource FontColor}" RequestNavigate="hyperlink_RequestNavigate">
                                                         https://github.com/GPUOpen-Tools/Compressonator/releases
                                                     </Hyperlink>
                                                 </TextBlock>
                                             </StackPanel>
                                             <StackPanel Orientation="Horizontal" Margin="8,8,0,0">
-                                                <TextBlock Text="DirectX Texture Library:" Foreground="{StaticResource FontColor}" Margin="0,0,20,0"/>
+                                                <TextBlock Text="DirectX Texture Library:" Foreground="{DynamicResource FontColor}" Margin="0,0,20,0"/>
                                                 <TextBlock>
-                                                    <Hyperlink NavigateUri="https://github.com/Microsoft/DirectXTex/releases" Foreground="{StaticResource FontColor}" RequestNavigate="hyperlink_RequestNavigate">
+                                                    <Hyperlink NavigateUri="https://github.com/Microsoft/DirectXTex/releases" Foreground="{DynamicResource FontColor}" RequestNavigate="hyperlink_RequestNavigate">
                                                         https://github.com/Microsoft/DirectXTex/releases
                                                     </Hyperlink>
                                                 </TextBlock>
                                             </StackPanel>
                                             <StackPanel Orientation="Horizontal" Margin="8,8,0,0">
-                                                <TextBlock Text="DirectX End-User Runtime Web Installer:" Foreground="{StaticResource FontColor}" Margin="0,0,20,0"/>
+                                                <TextBlock Text="DirectX End-User Runtime Web Installer:" Foreground="{DynamicResource FontColor}" Margin="0,0,20,0"/>
                                                 <TextBlock>
-                                                    <Hyperlink NavigateUri="https://www.microsoft.com/en-au/download/details.aspx?id=35" Foreground="{StaticResource FontColor}" RequestNavigate="hyperlink_RequestNavigate">
+                                                    <Hyperlink NavigateUri="https://www.microsoft.com/en-au/download/details.aspx?id=35" Foreground="{DynamicResource FontColor}" RequestNavigate="hyperlink_RequestNavigate">
                                                         https://www.microsoft.com/en-au/download/details.aspx?id=35
                                                     </Hyperlink>
                                                 </TextBlock>
@@ -448,7 +472,7 @@
                                     </ScrollViewer>
                                 </Grid>
 
-                                <Grid Grid.Row="1" Margin="2" Background="{StaticResource ListBackground}">
+                                <Grid Grid.Row="1" Margin="2" Background="{DynamicResource ListBackground}">
                                     <ListView x:Name="LoadedPluginsList">
                                         <ListView.View>
                                             <ctrl2:FrostyAutoSizedGridView>
@@ -490,12 +514,12 @@
                             <GridSplitter HorizontalAlignment="Right" VerticalAlignment="Stretch" Width="3" Background="Transparent"/>
 
                             <!-- Changelog -->
-                            <Grid Grid.Column="1" Margin="2" Background="{StaticResource ListBackground}">
+                            <Grid Grid.Column="1" Margin="2" Background="{DynamicResource ListBackground}">
                                 <ScrollViewer  HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Padding="4">
                                     <StackPanel Orientation="Vertical">
-                                        <TextBlock Text="Change Log" Foreground="{StaticResource FontColor}" Margin="8" FontWeight="Bold"/>
+                                        <TextBlock Text="Change Log" Foreground="{DynamicResource FontColor}" Margin="8" FontWeight="Bold"/>
                                         <StackPanel Orientation="Vertical" Margin="8,8,0,0">
-                                            <TextBlock x:Name="changeLogTextBlock" Foreground="{StaticResource FontColor}" Text="{ext:Text 'ChangeLog.txt'}" FontFamily="Consolas" TextWrapping="Wrap" Margin="0,0,8,0"/>
+                                            <TextBlock x:Name="changeLogTextBlock" Foreground="{DynamicResource FontColor}" Text="{ext:Text 'EditorChangeLog.txt'}" FontFamily="Consolas" TextWrapping="Wrap" Margin="0,0,8,0"/>
                                         </StackPanel>
                                     </StackPanel>
                                 </ScrollViewer>
@@ -512,8 +536,8 @@
                 <ColumnDefinition/>
             </Grid.ColumnDefinitions>
 
-            <Border Background="{StaticResource ControlBackground}" Grid.Column="0">
-                <Grid Margin="2" Background="{StaticResource ListBackground}">
+            <Border Background="{DynamicResource ControlBackground}" Grid.Column="0">
+                <Grid Margin="2" Background="{DynamicResource ListBackground}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="5*"/>
                         <ColumnDefinition Width="13*"/>
@@ -542,9 +566,9 @@
                                                 <StackPanel>
                                                     <!-- Dockable Window Deco -->
                                                     <StackPanel x:Name="DockableBar" Height="13">
-                                                        <Border Background="#232323" Height="11"/>
-                                                        <Border Background="#1a1a1a" Height="1"/>
-                                                        <Border Background="#2f2f2f" Height="1"/>
+                                                        <Border Background="{DynamicResource SurfaceBrush}" Height="11"/>
+                                                        <Border Background="{DynamicResource SurfaceAltBrush}" Height="1"/>
+                                                        <Border Background="{DynamicResource DividerBrush}" Height="1"/>
                                                     </StackPanel>
 
                                                     <Grid>
@@ -556,8 +580,8 @@
                                                         </Grid.ColumnDefinitions>
 
                                                         <Grid Width="14" Height="20">
-                                                            <Border Background="#292929"/>
-                                                            <Path x:Name="dockingDeco" Data="{Binding Source={StaticResource DockingDeco}, Path=Data}" Height="20" Width="14" Fill="#454545" Margin="0,0,0,0" RenderTransformOrigin="0.5,0.5">
+                                                            <Border Background="{DynamicResource ListBackground}"/>
+                                                            <Path x:Name="dockingDeco" Data="{Binding Source={StaticResource DockingDeco}, Path=Data}" Height="20" Width="14" Fill="{DynamicResource ControlBackground}" Margin="0,0,0,0" RenderTransformOrigin="0.5,0.5">
                                                                 <Path.RenderTransform>
                                                                     <TransformGroup>
                                                                         <ScaleTransform/>
@@ -577,17 +601,17 @@
                                                             <RepeatButton Content="&lt;" x:Name="PART_ScrollLeft" Width="21">
                                                                 <RepeatButton.Template>
                                                                     <ControlTemplate TargetType="{x:Type RepeatButton}">
-                                                                        <Border Background="{StaticResource ScrollbarBackground}">
-                                                                            <Border x:Name="border" Background="{StaticResource ControlBackground}" Margin="1">
-                                                                                <Polygon Points="0,0 3.5,3.5 3.5,-3.5" Stroke="{StaticResource ButtonImage}" Fill="{StaticResource ButtonImage}" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="7,10,0,0"/>
+                                                                        <Border Background="{DynamicResource ScrollbarBackground}">
+                                                                            <Border x:Name="border" Background="{DynamicResource ControlBackground}" Margin="1">
+                                                                                <Polygon Points="0,0 3.5,3.5 3.5,-3.5" Stroke="{DynamicResource ButtonImage}" Fill="{DynamicResource ButtonImage}" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="7,10,0,0"/>
                                                                             </Border>
                                                                         </Border>
                                                                         <ControlTemplate.Triggers>
                                                                             <Trigger Property="IsMouseOver" Value="True">
-                                                                                <Setter Property="Background" TargetName="border" Value="{StaticResource ControlHighlight}"/>
+                                                                                <Setter Property="Background" TargetName="border" Value="{DynamicResource ControlHighlight}"/>
                                                                             </Trigger>
                                                                             <Trigger Property="IsPressed" Value="True">
-                                                                                <Setter Property="Background" TargetName="border" Value="{StaticResource ControlPressed}"/>
+                                                                                <Setter Property="Background" TargetName="border" Value="{DynamicResource ControlPressed}"/>
                                                                             </Trigger>
                                                                         </ControlTemplate.Triggers>
                                                                     </ControlTemplate>
@@ -599,17 +623,17 @@
                                                             <RepeatButton Content="&gt;" x:Name="PART_ScrollRight" Width="21">
                                                                 <RepeatButton.Template>
                                                                     <ControlTemplate TargetType="{x:Type RepeatButton}">
-                                                                        <Border Background="{StaticResource ScrollbarBackground}">
-                                                                            <Border x:Name="border" Background="{StaticResource ControlBackground}" Margin="1">
-                                                                                <Polygon Points="0,0 -3.5,3.5 -3.5,-3.5" Stroke="{StaticResource ButtonImage}" Fill="{StaticResource ButtonImage}" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="12,10,0,0"/>
+                                                                        <Border Background="{DynamicResource ScrollbarBackground}">
+                                                                            <Border x:Name="border" Background="{DynamicResource ControlBackground}" Margin="1">
+                                                                                <Polygon Points="0,0 -3.5,3.5 -3.5,-3.5" Stroke="{DynamicResource ButtonImage}" Fill="{DynamicResource ButtonImage}" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="12,10,0,0"/>
                                                                             </Border>
                                                                         </Border>
                                                                         <ControlTemplate.Triggers>
                                                                             <Trigger Property="IsMouseOver" Value="True">
-                                                                                <Setter Property="Background" TargetName="border" Value="{StaticResource ControlHighlight}"/>
+                                                                                <Setter Property="Background" TargetName="border" Value="{DynamicResource ControlHighlight}"/>
                                                                             </Trigger>
                                                                             <Trigger Property="IsPressed" Value="True">
-                                                                                <Setter Property="Background" TargetName="border" Value="{StaticResource ControlPressed}"/>
+                                                                                <Setter Property="Background" TargetName="border" Value="{DynamicResource ControlPressed}"/>
                                                                             </Trigger>
                                                                         </ControlTemplate.Triggers>
                                                                     </ControlTemplate>
@@ -656,7 +680,7 @@
                         </ctrl2:FrostyTabControl.Style>
 
                         <ctrl2:FrostyTabItem x:Name="dataExplorerTabItem" Icon="/FrostyEditor;component/Images/Database.png" Header="Data Explorer" CloseButtonVisible="False">
-                            <Border BorderBrush="{StaticResource ControlBackground}" BorderThickness="0,2,0,0">
+                            <Border BorderBrush="{DynamicResource ControlBackground}" BorderThickness="0,2,0,0">
                                 <core:FrostyDataExplorer x:Name="dataExplorer" SelectedAssetDoubleClick="dataExplorer_SelectedAssetDoubleClick" SelectionChanged="dataExplorer_SelectionChanged" BookmarkContext="Asset Bookmarks">
                                     <core:FrostyDataExplorer.AssetContextMenu>
                                         <ContextMenu>
@@ -692,7 +716,7 @@
                             </Border>
                         </ctrl2:FrostyTabItem>
                         <ctrl2:FrostyTabItem x:Name="legacyExplorerTabItem" Icon="/FrostyEditor;component/Images/Database.png" Header="Legacy Explorer" CloseButtonVisible="False" Visibility="Collapsed">
-                            <Border BorderBrush="{StaticResource ControlBackground}" BorderThickness="0,2,0,0">
+                            <Border BorderBrush="{DynamicResource ControlBackground}" BorderThickness="0,2,0,0">
                                 <core:FrostyDataExplorer x:Name="legacyExplorer" SelectedAssetDoubleClick="dataExplorer_SelectedAssetDoubleClick" MultiSelect="True" BookmarkContext="Legacy Bookmarks">
                                     <core:FrostyDataExplorer.AssetContextMenu>
                                         <ContextMenu>
@@ -723,7 +747,7 @@
                         </ctrl2:FrostyTabItem>
                     </ctrl2:FrostyTabControl>
 
-                    <ctrl2:FrostyDetachedTabControl Grid.Row="1" x:Name="explorerTabContent" Foreground="{StaticResource FontColor}" Grid.ColumnSpan="2"/>
+                    <ctrl2:FrostyDetachedTabControl Grid.Row="1" x:Name="explorerTabContent" Foreground="{DynamicResource FontColor}" Grid.ColumnSpan="2"/>
                 </Grid>
             </Border>
 
@@ -735,12 +759,12 @@
                     <RowDefinition Height="1*"/>
                 </Grid.RowDefinitions>
 
-                <ctrl2:FrostyDetachedTabControl x:Name="tabContent" Foreground="{StaticResource FontColor}"/>
+                <ctrl2:FrostyDetachedTabControl x:Name="tabContent" Foreground="{DynamicResource FontColor}"/>
 
                 <GridSplitter Grid.Row="0" Margin="0" VerticalAlignment="Bottom" HorizontalAlignment="Stretch" Height="3" ResizeDirection="Rows" Background="#00000000"/>
 
-                <Border Grid.Row="1" Background="{StaticResource ControlBackground}" RenderOptions.EdgeMode="Aliased">
-                    <Grid Margin="2" Background="{StaticResource ListBackground}">
+                <Border Grid.Row="1" Background="{DynamicResource ControlBackground}" RenderOptions.EdgeMode="Aliased">
+                    <Grid Margin="2" Background="{DynamicResource ListBackground}">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="33"/>
                             <RowDefinition Height="3*"/>
@@ -765,9 +789,9 @@
                                                     <StackPanel>
                                                         <!-- Dockable Window Deco -->
                                                         <StackPanel x:Name="DockableBar" Height="13">
-                                                            <Border Background="#232323" Height="11"/>
-                                                            <Border Background="#1a1a1a" Height="2"/>
-                                                            <Border Background="#2f2f2f" Height="1"/>
+                                                            <Border Background="{DynamicResource SurfaceBrush}" Height="11"/>
+                                                            <Border Background="{DynamicResource SurfaceAltBrush}" Height="2"/>
+                                                            <Border Background="{DynamicResource DividerBrush}" Height="1"/>
                                                         </StackPanel>
 
                                                         <Grid>
@@ -779,8 +803,8 @@
                                                             </Grid.ColumnDefinitions>
 
                                                             <Grid Width="14" Height="20">
-                                                                <Border Background="#292929"/>
-                                                                <Path x:Name="dockingDeco" Data="{Binding Source={StaticResource DockingDeco}, Path=Data}" Height="20" Width="14" Fill="#454545" Margin="0,0,0,0" RenderTransformOrigin="0.5,0.5">
+                                                                <Border Background="{DynamicResource ListBackground}"/>
+                                                                <Path x:Name="dockingDeco" Data="{Binding Source={StaticResource DockingDeco}, Path=Data}" Height="20" Width="14" Fill="{DynamicResource ControlBackground}" Margin="0,0,0,0" RenderTransformOrigin="0.5,0.5">
                                                                     <Path.RenderTransform>
                                                                         <TransformGroup>
                                                                             <ScaleTransform/>
@@ -800,17 +824,17 @@
                                                                 <RepeatButton Content="&lt;" x:Name="PART_ScrollLeft" Width="21">
                                                                     <RepeatButton.Template>
                                                                         <ControlTemplate TargetType="{x:Type RepeatButton}">
-                                                                            <Border Background="{StaticResource ScrollbarBackground}">
-                                                                                <Border x:Name="border" Background="{StaticResource ControlBackground}" Margin="1">
-                                                                                    <Polygon Points="0,0 3.5,3.5 3.5,-3.5" Stroke="{StaticResource ButtonImage}" Fill="{StaticResource ButtonImage}" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="7,10,0,0"/>
+                                                                            <Border Background="{DynamicResource ScrollbarBackground}">
+                                                                                <Border x:Name="border" Background="{DynamicResource ControlBackground}" Margin="1">
+                                                                                    <Polygon Points="0,0 3.5,3.5 3.5,-3.5" Stroke="{DynamicResource ButtonImage}" Fill="{DynamicResource ButtonImage}" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="7,10,0,0"/>
                                                                                 </Border>
                                                                             </Border>
                                                                             <ControlTemplate.Triggers>
                                                                                 <Trigger Property="IsMouseOver" Value="True">
-                                                                                    <Setter Property="Background" TargetName="border" Value="{StaticResource ControlHighlight}"/>
+                                                                                    <Setter Property="Background" TargetName="border" Value="{DynamicResource ControlHighlight}"/>
                                                                                 </Trigger>
                                                                                 <Trigger Property="IsPressed" Value="True">
-                                                                                    <Setter Property="Background" TargetName="border" Value="{StaticResource ControlPressed}"/>
+                                                                                    <Setter Property="Background" TargetName="border" Value="{DynamicResource ControlPressed}"/>
                                                                                 </Trigger>
                                                                             </ControlTemplate.Triggers>
                                                                         </ControlTemplate>
@@ -822,17 +846,17 @@
                                                                 <RepeatButton Content="&gt;" x:Name="PART_ScrollRight" Width="21">
                                                                     <RepeatButton.Template>
                                                                         <ControlTemplate TargetType="{x:Type RepeatButton}">
-                                                                            <Border Background="{StaticResource ScrollbarBackground}">
-                                                                                <Border x:Name="border" Background="{StaticResource ControlBackground}" Margin="1">
-                                                                                    <Polygon Points="0,0 -3.5,3.5 -3.5,-3.5" Stroke="{StaticResource ButtonImage}" Fill="{StaticResource ButtonImage}" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="12,10,0,0"/>
+                                                                            <Border Background="{DynamicResource ScrollbarBackground}">
+                                                                                <Border x:Name="border" Background="{DynamicResource ControlBackground}" Margin="1">
+                                                                                    <Polygon Points="0,0 -3.5,3.5 -3.5,-3.5" Stroke="{DynamicResource ButtonImage}" Fill="{DynamicResource ButtonImage}" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="12,10,0,0"/>
                                                                                 </Border>
                                                                             </Border>
                                                                             <ControlTemplate.Triggers>
                                                                                 <Trigger Property="IsMouseOver" Value="True">
-                                                                                    <Setter Property="Background" TargetName="border" Value="{StaticResource ControlHighlight}"/>
+                                                                                    <Setter Property="Background" TargetName="border" Value="{DynamicResource ControlHighlight}"/>
                                                                                 </Trigger>
                                                                                 <Trigger Property="IsPressed" Value="True">
-                                                                                    <Setter Property="Background" TargetName="border" Value="{StaticResource ControlPressed}"/>
+                                                                                    <Setter Property="Background" TargetName="border" Value="{DynamicResource ControlPressed}"/>
                                                                                 </Trigger>
                                                                             </ControlTemplate.Triggers>
                                                                         </ControlTemplate>
@@ -879,15 +903,15 @@
                             </ctrl2:FrostyTabControl.Style>
                             <ctrl2:FrostyTabItem Header="Log" CloseButtonVisible="False">
                                 <Grid>
-                                    <Border BorderBrush="{StaticResource ControlBackground}" RenderOptions.EdgeMode="Aliased" BorderThickness="0,2,0,0">
-                                        <TextBox x:Name="tb" FontFamily="Consolas" IsReadOnly="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Background="{StaticResource ListBackground}" TextChanged="logTextBox_TextChanged"/>
+                                    <Border BorderBrush="{DynamicResource ControlBackground}" RenderOptions.EdgeMode="Aliased" BorderThickness="0,2,0,0">
+                                        <TextBox x:Name="tb" FontFamily="Consolas" IsReadOnly="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Background="{DynamicResource ListBackground}" TextChanged="logTextBox_TextChanged"/>
                                     </Border>
                                 </Grid>
                             </ctrl2:FrostyTabItem>
                             <ctrl2:FrostyTabItem x:Name="BookmarkTabItem" Header="Bookmarks" CloseButtonVisible="False" Background="Transparent" Loaded="BookmarkTabItem_Loaded">
                                 <ctrl2:FrostyTabItem.Style>
                                     <Style TargetType="{x:Type ctrl2:FrostyTabItem}">
-                                        <Setter Property="Foreground" Value="{StaticResource FontColor}"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource FontColor}"/>
                                         <Setter Property="Padding" Value="6,0,6,0"/>
                                         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
                                         <Setter Property="VerticalContentAlignment" Value="Stretch"/>
@@ -896,7 +920,7 @@
                                                 <ControlTemplate TargetType="{x:Type ctrl2:FrostyTabItem}">
                                                     <Grid x:Name="templateRoot" SnapsToDevicePixels="True" Height="20">
                                                         <StackPanel Orientation="Horizontal">
-                                                            <Border x:Name="mainBorder" Background="{StaticResource ControlBackground}">
+                                                            <Border x:Name="mainBorder" Background="{DynamicResource ControlBackground}">
                                                                 <Grid>
                                                                     <Grid Margin="{TemplateBinding Padding}">
                                                                         <Grid.ColumnDefinitions>
@@ -914,7 +938,7 @@
                                                             </Border>
                                                             <Border Background="{TemplateBinding Background}"/>
 
-                                                            <Border x:Name="TabSeparatorDeco" Width="1" Height="22" Background="#1a1a1a"/>
+                                                            <Border x:Name="TabSeparatorDeco" Width="1" Height="22" Background="{DynamicResource SurfaceAltBrush}"/>
                                                         </StackPanel>
                                                     </Grid>
                                                     <ControlTemplate.Triggers>
@@ -926,8 +950,8 @@
                                                                 <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="false"/>
                                                                 <Condition Binding="{Binding TabStripPlacement, RelativeSource={RelativeSource AncestorType={x:Type TabControl}}}" Value="Top"/>
                                                             </MultiDataTrigger.Conditions>
-                                                            <Setter Property="Background" TargetName="mainBorder" Value="#292929"/>
-                                                            <Setter Property="Foreground" Value="#80F8F8F8"/>
+                                                            <Setter Property="Background" TargetName="mainBorder" Value="{DynamicResource ListBackground}"/>
+                                                            <Setter Property="Foreground" Value="{DynamicResource SecondaryFontBrush}"/>
                                                         </MultiDataTrigger>
                                                         <MultiDataTrigger>
                                                             <MultiDataTrigger.Conditions>
@@ -935,7 +959,7 @@
                                                                 <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="false"/>
                                                                 <Condition Binding="{Binding TabStripPlacement, RelativeSource={RelativeSource AncestorType={x:Type TabControl}}}" Value="Top"/>
                                                             </MultiDataTrigger.Conditions>
-                                                            <Setter Property="Background" TargetName="mainBorder" Value="#333333"/>
+                                                            <Setter Property="Background" TargetName="mainBorder" Value="{DynamicResource SubItemHighlight}"/>
                                                         </MultiDataTrigger>
                                                     </ControlTemplate.Triggers>
                                                 </ControlTemplate>
@@ -950,8 +974,8 @@
                                     </Grid.RowDefinitions>
 
                                     <!-- Backgrounds -->
-                                    <Border Grid.RowSpan="2" Background="{StaticResource ListBackground}" RenderOptions.EdgeMode="Aliased"/>
-                                    <Border Background="{StaticResource ControlBackground}" RenderOptions.EdgeMode="Aliased"/>
+                                    <Border Grid.RowSpan="2" Background="{DynamicResource ListBackground}" RenderOptions.EdgeMode="Aliased"/>
+                                    <Border Background="{DynamicResource ControlBackground}" RenderOptions.EdgeMode="Aliased"/>
 
                                     <StackPanel Orientation="Horizontal" Margin="0 0 3 0">
                                         <ComboBox x:Name="BookmarkContextPicker" Width="150" Margin="0,2,6,2" IsEditable="False" SelectionChanged="BookmarkContextPicker_SelectionChanged" Padding="4,2,4,2" IsEnabled="False">
@@ -975,7 +999,7 @@
                                         </Button>
                                         <Grid MinWidth="170">
 
-                                            <Border Grid.Column="0" Grid.ColumnSpan="2" Margin="0,2,2,2" BorderBrush="#868686" BorderThickness="1">
+                                            <Border Grid.Column="0" Grid.ColumnSpan="2" Margin="0,2,2,2" BorderBrush="{DynamicResource ControlBorderHoverBrush}" BorderThickness="1">
                                                 <ctrl2:FrostyWatermarkTextBox x:Name="BookmarkFilterTextBox" WatermarkText="Filter" Padding="4,2,4,2" TextChanged="BookmarkFilterTextBox_TextChanged"/>
                                             </Border>
 
@@ -993,9 +1017,6 @@
                                                 <Setter Property="Template">
                                                     <Setter.Value>
                                                         <ControlTemplate TargetType="{x:Type TreeViewItem}">
-                                                            <ControlTemplate.Resources>
-                                                                <SolidColorBrush x:Key="filterExclusionBrush" Color="#7D1C1C1C"/>
-                                                            </ControlTemplate.Resources>
                                                             <Grid Visibility="{Binding Path=IsVisible, Converter={StaticResource booleanToVisibilityConverter}}">
                                                                 <Grid.ColumnDefinitions>
                                                                     <ColumnDefinition MinWidth="19" Width="Auto"/>
@@ -1019,7 +1040,7 @@
                                                                         <ToggleButton.Template>
                                                                             <ControlTemplate TargetType="{x:Type ToggleButton}">
                                                                                 <Border Background="Transparent" Height="16" Padding="5" Width="16">
-                                                                                    <Path x:Name="ExpandPath" Fill="{StaticResource ControlPressed}" Stroke="{StaticResource ControlPressed}">
+                                                                                    <Path x:Name="ExpandPath" Fill="{DynamicResource ControlPressed}" Stroke="{DynamicResource ControlPressed}">
                                                                                         <Path.Data>
                                                                                             <PathGeometry Figures="M0,0 L0,6 L6,0 z"/>
                                                                                         </Path.Data>
@@ -1043,14 +1064,14 @@
                                                                     <Border Grid.Column="1" BorderThickness="0" SnapsToDevicePixels="True">
                                                                         <ContentPresenter x:Name="PART_Header" ContentSource="Header" VerticalAlignment="Stretch"/>
                                                                     </Border>
-                                                                    <Label x:Name="filterExclusion" Grid.ColumnSpan="3" Margin="-10000,0,0,0" Background="{StaticResource filterExclusionBrush}" Visibility="{Binding Path=IsFiltered, Converter={StaticResource booleanToVisibilityConverter}}"/>
+                                                                    <Label x:Name="filterExclusion" Grid.ColumnSpan="3" Margin="-10000,0,0,0" Background="{DynamicResource ListBackground}" Opacity="0.5" Visibility="{Binding Path=IsFiltered, Converter={StaticResource booleanToVisibilityConverter}}"/>
 
                                                                     <Grid.Style>
                                                                         <Style TargetType="{x:Type Grid}">
                                                                             <Setter Property="Background" Value="Transparent"/>
                                                                             <Style.Triggers>
                                                                                 <Trigger Property="IsMouseOver" Value="True">
-                                                                                    <Setter Property="Background" Value="#303030"/>
+                                                                                    <Setter Property="Background" Value="{DynamicResource SubItemHighlight}"/>
                                                                                 </Trigger>
                                                                             </Style.Triggers>
                                                                         </Style>
@@ -1066,7 +1087,7 @@
                                                                     <Setter Property="Visibility" TargetName="Expander" Value="Hidden"/>
                                                                 </Trigger>
                                                                 <Trigger Property="IsSelected" Value="True">
-                                                                    <Setter Property="Background" TargetName="Bd" Value="{StaticResource SubItemPressed}"/>
+                                                                    <Setter Property="Background" TargetName="Bd" Value="{DynamicResource SubItemPressed}"/>
                                                                 </Trigger>
                                                             </ControlTemplate.Triggers>
                                                         </ControlTemplate>
@@ -1087,7 +1108,7 @@
                                                     </StackPanel.InputBindings>
                                                     <Image x:Name="imageRect"  Grid.Column="0" Width="16" Height="16" Source="{Binding Path=Icon}" Margin="3,0,6,0"/>
                                                     <ctrl2:FrostyEditableLabel Text="{Binding Path=Name, Mode=TwoWay}" VerticalAlignment="Center" Margin="0,0,0,0" FontWeight="Bold" EditEnded="FrostyEditableLabel_EditEnded"/>
-                                                    <TextBlock x:Name="bookmarkPath" Text="{Binding Path=Text}" Foreground="{StaticResource FontColor}"  VerticalAlignment="Center" Margin="0,0,8,0" Opacity="0.5"/>
+                                                    <TextBlock x:Name="bookmarkPath" Text="{Binding Path=Text}" Foreground="{DynamicResource FontColor}"  VerticalAlignment="Center" Margin="0,0,8,0" Opacity="0.5"/>
                                                 </StackPanel>
                                                 <HierarchicalDataTemplate.Triggers>
                                                     <DataTrigger Binding="{Binding Path=Name}" Value="">
@@ -1101,14 +1122,14 @@
                             </ctrl2:FrostyTabItem>
                         </ctrl2:FrostyTabControl>
 
-                        <ctrl2:FrostyDetachedTabControl Grid.Row="1" x:Name="miscTabContent" Foreground="{StaticResource FontColor}" Grid.ColumnSpan="2"/>
+                        <ctrl2:FrostyDetachedTabControl Grid.Row="1" x:Name="miscTabContent" Foreground="{DynamicResource FontColor}" Grid.ColumnSpan="2"/>
                     </Grid>
                 </Border>
             </Grid>
         </Grid>
 
         <Grid Grid.Row="4">
-            <Border BorderThickness="2,0,2,2" BorderBrush="{StaticResource ControlBackground}" Background="#FF141414"/>
+            <Border BorderThickness="2,0,2,2" BorderBrush="{DynamicResource ControlBackground}" Background="{DynamicResource WindowBackground}"/>
         </Grid>
     </Grid>
 </ctrl2:FrostyWindow>   

@@ -17,25 +17,25 @@
         </ResourceDictionary>
     </Window.Resources>
 
-    <Grid Background="{StaticResource WindowBackground}">
+    <Grid Background="{DynamicResource WindowBackground}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="26"/>
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0" Background="{StaticResource ListBackground}">
+        <Grid Grid.Row="0" Background="{DynamicResource ListBackground}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="200"/>
                 <ColumnDefinition Width="150"/>
             </Grid.ColumnDefinitions>
-            <Label Grid.Column="0" x:Name="resourcesLabel" Content="Resources:" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="1,1,4,1" BorderBrush="{StaticResource ControlBackground}" BorderThickness="2"/>
-            <Label Grid.Column="1" x:Name="stringLabel" Content="All String Ids at that position:" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="1,1,4,1" BorderBrush="{StaticResource ControlBackground}" BorderThickness="2"/>
-            <Label Grid.Column="2" x:Name="charactersLabel" Content="Supported Characters:" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="1,1,4,1" BorderBrush="{StaticResource ControlBackground}" BorderThickness="2"/>
+            <Label Grid.Column="0" x:Name="resourcesLabel" Content="Resources:" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="1,1,4,1" BorderBrush="{DynamicResource ControlBackground}" BorderThickness="2"/>
+            <Label Grid.Column="1" x:Name="stringLabel" Content="All String Ids at that position:" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="1,1,4,1" BorderBrush="{DynamicResource ControlBackground}" BorderThickness="2"/>
+            <Label Grid.Column="2" x:Name="charactersLabel" Content="Supported Characters:" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="1,1,4,1" BorderBrush="{DynamicResource ControlBackground}" BorderThickness="2"/>
         </Grid>
 
-        <Grid Grid.Row="1" Background="{StaticResource ListBackground}">
+        <Grid Grid.Row="1" Background="{DynamicResource ListBackground}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="200"/>
@@ -43,28 +43,28 @@
             </Grid.ColumnDefinitions>
 
             <ListBox Grid.Column="0" x:Name="resourceList" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="2,2,2,2"  SelectionMode="Extended"
-                        BorderBrush="{StaticResource ControlBackground}" BorderThickness="2">
+                        BorderBrush="{DynamicResource ControlBackground}" BorderThickness="2">
                 <ListBox.CommandBindings>
                     <CommandBinding Command="ApplicationCommands.Copy" Executed="CopySelection"/>
                 </ListBox.CommandBindings>
             </ListBox>
             
             <ListBox Grid.Column="1" x:Name="stringIdList" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="2,2,2,2" SelectionMode="Extended"
-                        BorderBrush="{StaticResource ControlBackground}" BorderThickness="2">
+                        BorderBrush="{DynamicResource ControlBackground}" BorderThickness="2">
                 <ListBox.CommandBindings>
                     <CommandBinding Command="ApplicationCommands.Copy" Executed="CopySelection"/>
                 </ListBox.CommandBindings>
             </ListBox>
 
             <ListBox Grid.Column="2" x:Name="charactersList" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="2,2,2,2" SelectionMode="Extended"
-                         BorderBrush="{StaticResource ControlBackground}" BorderThickness="2">
+                         BorderBrush="{DynamicResource ControlBackground}" BorderThickness="2">
                 <ListBox.CommandBindings>
                     <CommandBinding Command="ApplicationCommands.Copy" Executed="CopySelection"/>
                 </ListBox.CommandBindings>
             </ListBox>
         </Grid>
 
-        <Grid Grid.Row="2" Background="{StaticResource WindowBackground}">
+        <Grid Grid.Row="2" Background="{DynamicResource WindowBackground}">
             <Button x:Name="PART_OkButton" Content="OK" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="2,2,2,2" Width="120"
                 ClickMode="Press" Click="OkButtonClicked" IsCancel="True"/>
         </Grid>

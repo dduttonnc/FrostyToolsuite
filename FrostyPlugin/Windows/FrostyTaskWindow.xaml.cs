@@ -30,6 +30,8 @@ namespace Frosty.Core.Windows
 
         private string details = "";
 
+        private readonly DetailsSizer detailsSizer = new DetailsSizer();
+
         public event PropertyChangedEventHandler PropertyChanged;
 
         /// <summary>
@@ -64,7 +66,7 @@ namespace Frosty.Core.Windows
             }
         }
 
-        // [DAI fix] the Detailed progress view's extra lines; the window grows while it isn't empty
+        // [DAI fix] the Detailed progress view's extra lines
         public string Details {
             get {
                 return details;
@@ -73,10 +75,14 @@ namespace Frosty.Core.Windows
                 if (value != details)
                 {
                     details = value ?? "";
+                    if (detailsSizer.Grow(details))
+                        NotifyPropertyChanged(nameof(DetailsRoom));
                     NotifyPropertyChanged();
                 }
             }
         }
+
+        public string DetailsRoom => detailsSizer.Text;
 
         public bool HasHeader { get; private set; }
 
@@ -107,7 +113,10 @@ namespace Frosty.Core.Windows
             TaskLogger = new FrostyTaskLogger(this);
             Loaded += FrostyTaskWindow_Loaded;
 
-            // [DAI fix] stay centered while the details make the window grow or shrink
+            // [DAI fix] also holds the height if a line comes out taller than the hidden ones
+            detailsPanel.SizeChanged += (s, e) => detailsPanel.MinHeight = Math.Max(detailsPanel.MinHeight, e.NewSize.Height);
+
+            // [DAI fix] stay centered while the details make the window grow
             SizeChanged += (s, e) =>
             {
                 if (e.PreviousSize.Width > 0 && e.PreviousSize.Height > 0)
@@ -146,8 +155,18 @@ namespace Frosty.Core.Windows
 
         private void CancelButton_Click(object sender, RoutedEventArgs e)
         {
+            // [DAI fix] Esc still came here after the button was disabled
+            if (!cancelButton.IsEnabled)
+                return;
+
             cancelButton.IsEnabled = false;
             _cancelCallback(this);
+        }
+
+        // [DAI fix] for a cancel callback that asked first and was told no
+        public void EnableCancel()
+        {
+            cancelButton.IsEnabled = true;
         }
 
         private async void FrostyTaskWindow_Loaded(object sender, RoutedEventArgs e)
@@ -158,6 +177,9 @@ namespace Frosty.Core.Windows
             });
 
             Application.Current.MainWindow.TaskbarItemInfo.ProgressState = TaskbarItemProgressState.None;
+
+            // [DAI fix] its animation would keep running after the window closes
+            taskProgressBar.IsIndeterminate = false;
 
             Close();
         }

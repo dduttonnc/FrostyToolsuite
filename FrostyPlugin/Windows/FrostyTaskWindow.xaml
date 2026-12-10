@@ -30,7 +30,7 @@
                                   ShadowDepth="3"
                                   Opacity="0.35" />
             </Border.Effect>
-            <!-- [DAI fix] splash width with a banner or while the Detailed progress view has lines to show -->
+            <!-- [DAI fix] splash width with a banner or once the Detailed progress view has lines to show -->
             <Border.Style>
                 <Style TargetType="{x:Type Border}">
                     <Setter Property="Width"
@@ -38,7 +38,7 @@
                     <Style.Triggers>
                         <MultiDataTrigger>
                             <MultiDataTrigger.Conditions>
-                                <Condition Binding="{Binding Path=Details, RelativeSource={RelativeSource AncestorType={x:Type local:FrostyTaskWindow}, Mode=FindAncestor}}"
+                                <Condition Binding="{Binding Path=DetailsRoom, RelativeSource={RelativeSource AncestorType={x:Type local:FrostyTaskWindow}, Mode=FindAncestor}}"
                                            Value="" />
                                 <Condition Binding="{Binding Path=HasHeader, RelativeSource={RelativeSource AncestorType={x:Type local:FrostyTaskWindow}, Mode=FindAncestor}}"
                                            Value="False" />
@@ -81,28 +81,34 @@
                                 Grid.Row="0"
                                 Visibility="Collapsed" />
 
-                <!-- [DAI fix] collapsed when empty, so the Simple view looks as before -->
-                <TextBlock x:Name="detailsTextBlock"
-                           Grid.Row="1"
-                           Text="{Binding Path=Details, RelativeSource={RelativeSource AncestorType={x:Type local:FrostyTaskWindow}, Mode=FindAncestor}}"
-                           Background="{DynamicResource WindowBackground}"
-                           Padding="30,4,4,4"
-                           FontSize="11"
-                           Foreground="{DynamicResource SecondaryFontBrush}"
-                           FontFamily="Global User Interface"
-                           TextTrimming="CharacterEllipsis">
-                    <TextBlock.Style>
-                        <Style TargetType="{x:Type TextBlock}">
+                <!-- [DAI fix] collapsed until the Detailed view has lines; the hidden text holds the height so the window never shrinks -->
+                <Grid x:Name="detailsPanel"
+                      Grid.Row="1"
+                      Background="{DynamicResource WindowBackground}">
+                    <Grid.Style>
+                        <Style TargetType="{x:Type Grid}">
                             <Style.Triggers>
-                                <Trigger Property="Text"
-                                         Value="">
+                                <DataTrigger Binding="{Binding Path=DetailsRoom, RelativeSource={RelativeSource AncestorType={x:Type local:FrostyTaskWindow}, Mode=FindAncestor}}"
+                                             Value="">
                                     <Setter Property="Visibility"
                                             Value="Collapsed" />
-                                </Trigger>
+                                </DataTrigger>
                             </Style.Triggers>
                         </Style>
-                    </TextBlock.Style>
-                </TextBlock>
+                    </Grid.Style>
+                    <TextBlock Text="{Binding Path=DetailsRoom, RelativeSource={RelativeSource AncestorType={x:Type local:FrostyTaskWindow}, Mode=FindAncestor}}"
+                               Visibility="Hidden"
+                               Padding="30,4,4,4"
+                               FontSize="11"
+                               FontFamily="Global User Interface" />
+                    <TextBlock x:Name="detailsTextBlock"
+                               Text="{Binding Path=Details, RelativeSource={RelativeSource AncestorType={x:Type local:FrostyTaskWindow}, Mode=FindAncestor}}"
+                               Padding="30,4,4,4"
+                               FontSize="11"
+                               Foreground="{DynamicResource SecondaryFontBrush}"
+                               FontFamily="Global User Interface"
+                               TextTrimming="CharacterEllipsis" />
+                </Grid>
 
                 <Grid Grid.Row="2"
                       Background="{DynamicResource SurfaceAltBrush}">

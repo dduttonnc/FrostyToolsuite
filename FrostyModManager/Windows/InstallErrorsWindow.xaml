@@ -8,7 +8,7 @@
         mc:Ignorable="d"
         Title="Installation Report" Height="360" Width="720"
         ResizeMode="NoResize" WindowStartupLocation="CenterOwner"
-        Icon="/FrostyModManager;component/AppIcon.ico">
+        Icon="/FrostyModManager;component/AppIcon.ico" ShowAppLogo="True">
     <ctrl:FrostyDockableWindow.Resources>
         <local:ModStatusToBitmapSourceConverter x:Key="modStatusToBitmapSourceConverter"/>
     </ctrl:FrostyDockableWindow.Resources>

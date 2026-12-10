@@ -34,6 +34,7 @@ namespace FrostyModManager.Windows
             private double progress;
             private string status;
             private string loadingList = "";
+            private readonly DetailsSizer loadingListSizer = new DetailsSizer();
             private bool detailed = ModManagerOptionsData.IsDetailedProgressView();
 
             public event PropertyChangedEventHandler PropertyChanged;
@@ -78,10 +79,14 @@ namespace FrostyModManager.Windows
                     if (value != loadingList)
                     {
                         loadingList = value;
+                        if (loadingListSizer.Grow(loadingList))
+                            NotifyPropertyChanged(nameof(LoadingListRoom));
                         NotifyPropertyChanged();
                     }
                 }
             }
+
+            public string LoadingListRoom => loadingListSizer.Text;
 
             public SplashWindowLogger(SplashWindow inParent)
             {
@@ -93,6 +98,10 @@ namespace FrostyModManager.Windows
                     Source = this
                 });
                 BindingOperations.SetBinding(parent.loadingListTextBlock, TextBlock.TextProperty, new Binding("LoadingList")
+                {
+                    Source = this
+                });
+                BindingOperations.SetBinding(parent.loadingListSizer, TextBlock.TextProperty, new Binding("LoadingListRoom")
                 {
                     Source = this
                 });
@@ -152,6 +161,9 @@ namespace FrostyModManager.Windows
         {
             InitializeComponent();
 
+            // [DAI fix] also holds the height if a line comes out taller than the hidden ones
+            loadingListPanel.SizeChanged += (s, e) => loadingListPanel.MinHeight = Math.Max(loadingListPanel.MinHeight, e.NewSize.Height);
+
             // [DAI fix] the window grows while data loads; keep it centered
             SizeChanged += (s, e) =>
             {
@@ -174,7 +186,7 @@ namespace FrostyModManager.Windows
                     KeyPromptWindow keyPromptWin = new KeyPromptWindow();
                     if (keyPromptWin.ShowDialog() == false)
                     {
-                        FrostyMessageBox.Show("Encryption key not entered. Unable to load profile.", "Frosty Editor");
+                        FrostyMessageBox.Show("Encryption key not entered. Unable to load profile.", "Universal Frosty Mod Manager");
                         Close();
                         return;
                     }
@@ -200,7 +212,7 @@ namespace FrostyModManager.Windows
                 catch
                 {
                     File.Delete(ProfilesLibrary.CacheName + ".key");
-                    FrostyMessageBox.Show("Encryption key is invalid. Unable to load profile.", "Frosty Editor");
+                    FrostyMessageBox.Show("Encryption key is invalid. Unable to load profile.", "Universal Frosty Mod Manager");
                     Close();
                     return;
                 }
@@ -221,7 +233,7 @@ namespace FrostyModManager.Windows
                     catch
                     {
                         File.Delete(ProfilesLibrary.CacheName + ".key");
-                        FrostyMessageBox.Show("Encryption key is invalid. Unable to load profile.", "Frosty Editor");
+                        FrostyMessageBox.Show("Encryption key is invalid. Unable to load profile.", "Universal Frosty Mod Manager");
                         Close();
                         return;
                     }
@@ -251,6 +263,20 @@ namespace FrostyModManager.Windows
                     File.Move(sbDataName, ".\\Caches\\" + fi.Name.Replace(".cache", ".sbdata"));
             }
 
+            // [DS fix] before the cache loads, so one built from another Frosty version's modded game files can be rebuilt
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace))
+            {
+                string gamePath = Config.Get<string>("GamePath", null, ConfigScope.Game);
+                Frosty.Core.DeadSpaceOtherFrosty.Result check = await Task.Run(() => Frosty.Core.DeadSpaceOtherFrosty.CheckOnLoad(gamePath));
+                if (check == Frosty.Core.DeadSpaceOtherFrosty.Result.CloseFrosty)
+                {
+                    Close();
+                    return;
+                }
+                if (check == Frosty.Core.DeadSpaceOtherFrosty.Result.RebuildCache)
+                    CacheTools.DeleteGameCache(ProfilesLibrary.CacheName);
+            }
+
             ILogger logger = new SplashWindowLogger(this);
             AssetManagerImportResult result = new AssetManagerImportResult();
 
@@ -258,14 +284,20 @@ namespace FrostyModManager.Windows
             DiagnosticReport.LogCacheFile("Cache before loading");
 
             // load data from game or cache
+            System.Diagnostics.Stopwatch loadWatch = System.Diagnostics.Stopwatch.StartNew();
             await LoadData(logger, KeyManager.Instance.GetKey("Key1"), result);
+            App.Logger.Log($"Loading the game data took {loadWatch.Elapsed.TotalSeconds:0.0}s ({WorkerPool.MaxThreads} CPU threads){(LoadTimings.CacheBuilt ? ", cache built" : "")}");
+            foreach (string line in LoadTimings.Report(WorkerPool.MaxThreads))
+                App.Logger.Log(line);
 
             // check to make sure SDK is up to date
             if (TypeLibrary.GetSdkVersion() != Frosty.Core.App.FileSystemManager.Head)
             {
                 var skipSdkUpdate = new List<ProfileVersion>
                 {
-                    ProfileVersion.Anthem
+                    ProfileVersion.Anthem,
+                    // [GW2 fix] its anti-cheat stops the SDK dump, so the bundled SDK is used
+                    ProfileVersion.PlantsVsZombiesGardenWarfare2
                 };
 
                 // requires updating
@@ -290,6 +322,10 @@ namespace FrostyModManager.Windows
             App.Logger.Log("Initialization complete");
             App.NotificationManager.Show("Initialization complete");
 
+            // [DAI fix] the managers kept this window in memory through its logger
+            Frosty.Core.App.AssetManager.ClearLogger();
+            Frosty.Core.App.ResourceManager.ClearLogger();
+
             Close();
         }
 
@@ -299,22 +335,29 @@ namespace FrostyModManager.Windows
             {
                 string basePath = Config.Get<string>("GamePath", null, ConfigScope.Game);
 
+                LoadTimings.Reset();
+                long stepStart = LoadTimings.Now;
                 Frosty.Core.App.FileSystemManager = new FileSystemManager(basePath);
                 foreach (FileSystemSource source in ProfilesLibrary.Sources)
                 {
                     Frosty.Core.App.FileSystemManager.AddSource(source.Path, source.SubDirs);
                 }
                 Frosty.Core.App.FileSystemManager.Initialize(key);
+                LoadTimings.Add(LoadTimings.Step.FileSystem, stepStart);
 
+                stepStart = LoadTimings.Now;
                 Frosty.Core.App.ResourceManager = new ResourceManager(Frosty.Core.App.FileSystemManager);
                 Frosty.Core.App.ResourceManager.SetLogger(logger);
                 Frosty.Core.App.ResourceManager.Initialize();
+                LoadTimings.Add(LoadTimings.Step.Catalogs, stepStart);
 
                 Frosty.Core.App.AssetManager = new AssetManager(Frosty.Core.App.FileSystemManager, Frosty.Core.App.ResourceManager);
 
                 // Initialize plugin extensions
+                stepStart = LoadTimings.Now;
                 TypeLibrary.Initialize();
                 App.PluginManager.Initialize();
+                LoadTimings.Add(LoadTimings.Step.TypesAndPlugins, stepStart);
 
                 // load legacy asset manager if profile uses legacy system
                 if (ProfilesLibrary.IsLoaded(ProfileVersion.Fifa17,

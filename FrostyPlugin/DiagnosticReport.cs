@@ -81,6 +81,8 @@ namespace Frosty.Core
         private static void LogSystem()
         {
             DiagnosticLog.Log($"Frosty {App.Version}, running from {AppDomain.CurrentDomain.BaseDirectory} ({DescribeDrive(AppDomain.CurrentDomain.BaseDirectory)})");
+            if (WineSupport.IsWine)
+                DiagnosticLog.Log($"{WineSupport.Describe()} Frosty's folder on Linux: {WineSupport.ToUnixPath(AppDomain.CurrentDomain.BaseDirectory)}");
 
             string windows = Environment.OSVersion.VersionString;
             using (RegistryKey key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion"))
@@ -215,7 +217,7 @@ namespace Frosty.Core
                 sources.Add(source.Path + (Directory.Exists(fs.BasePath + source.Path) ? "" : " (missing)"));
             DiagnosticLog.Log($"Data folders: {string.Join(", ", sources)}; {fs.SuperBundleCount} superbundles, {fs.Catalogs.Count()} catalogs");
 
-            string[] markers = { "steam_appid.txt", "steam_api64.dll", ".egstore", "EOSSDK-Win64-Shipping.dll", "__Installer", "CryptBase.dll", "bcrypt.dll", "d3d11.dll", "dxgi.dll", "dinput8.dll", "version.dll", "DAVE.asi", "DAVExtender", ProfilesLibrary.ProfileName + ".orig.exe", "DatapathFix.exe", "tmp" };
+            string[] markers = { "steam_appid.txt", "steam_api64.dll", ".egstore", "EOSSDK-Win64-Shipping.dll", "__Installer", "CryptBase.dll", "Engine.BuildInfo_Win64_retail_original.dll", "bcrypt.dll", "d3d11.dll", "dxgi.dll", "dinput8.dll", "version.dll", "DAVE.asi", "DAVExtender", ProfilesLibrary.ProfileName + ".orig.exe", "DatapathFix.exe", "tmp" };
             List<string> found = markers.Where(m => File.Exists(Path.Combine(fs.BasePath, m)) || Directory.Exists(Path.Combine(fs.BasePath, m))).ToList();
             string steamAppId = Path.Combine(fs.BasePath, "steam_appid.txt");
             if (File.Exists(steamAppId))
@@ -248,7 +250,7 @@ namespace Frosty.Core
 
             IEnumerable<string> values = global.Select(k => $"{k}={Config.Get<object>(k, null) ?? "(default)"}")
                 .Concat(game.Select(k => $"{k}={Config.Get<object>(k, null, ConfigScope.Game) ?? "(default)"}"));
-            DiagnosticLog.Log($"Settings ({Path.GetFullPath(App.GlobalSettingsPath + "/manager_config.json")}): {string.Join(", ", values)}");
+            DiagnosticLog.Log($"Settings ({Path.GetFullPath(App.GlobalSettingsPath + (App.IsEditor ? "/editor_config.json" : "/manager_config.json"))}{(SharedConfig.Enabled ? ", shared_config.json" : "")}): {string.Join(", ", values)}");
         }
 
         private static void LogModDataFolders()
@@ -267,7 +269,7 @@ namespace Frosty.Core
                 string dataPath = candidates.FirstOrDefault(c => File.Exists(Path.Combine(c, "mods.json"))) ?? candidates[0];
                 string modsJson = Path.Combine(dataPath, "mods.json");
                 string version = Path.Combine(dataPath, "moddata_version.txt");
-                DiagnosticLog.Log($"ModData pack '{pack.Name}': {pack.FullName}, made {pack.LastWriteTime:yyyy-MM-dd HH:mm}, mods.json {(File.Exists(modsJson) ? "found" : "missing")}, moddata_version {(File.Exists(version) ? File.ReadAllText(version).Trim() : "missing")}");
+                DiagnosticLog.Log($"ModData pack '{pack.Name}': {pack.FullName}, made {pack.LastWriteTime:yyyy-MM-dd HH:mm}, mods.json {(File.Exists(modsJson) ? "found" : "missing")}, moddata_version {(File.Exists(version) ? string.Join(", ", File.ReadAllLines(version).Select(l => l.Trim()).Where(l => l.Length > 0)) : "missing")}");
             }
         }
 

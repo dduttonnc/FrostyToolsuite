@@ -16,14 +16,14 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type local:FrostyLocalizedStringViewer}">
-                    <Grid Background="{StaticResource ControlBackground}">
+                    <Grid Background="{DynamicResource ControlBackground}">
                         <Grid Margin="2">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="26"/>
                                 <RowDefinition Height="*"/>
                             </Grid.RowDefinitions>
-                            <Grid Grid.Row="0" Background="{StaticResource ControlBackground}">
-                                <Border Background="{StaticResource ControlBackground}">
+                            <Grid Grid.Row="0" Background="{DynamicResource ControlBackground}">
+                                <Border Background="{DynamicResource ControlBackground}">
                                     <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
                                         <ComboBox  x:Name="PART_FilterType" ToolTip="Show only strings of a certain type" Width="200"/>
                                         <Button x:Name="PART_AddStringButton" ToolTip="Add a new string value" Margin="6,0,0,0">
@@ -93,7 +93,7 @@
                                 </Border>
                             </Grid>
 
-                            <Grid Grid.Row="1" Background="{StaticResource ListBackground}">
+                            <Grid Grid.Row="1" Background="{DynamicResource ListBackground}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="0.7*"/>
                                     <ColumnDefinition Width="2"/>
@@ -105,20 +105,20 @@
                                         <RowDefinition Height="26"/>
                                         <RowDefinition Height="*"/>
                                     </Grid.RowDefinitions>
-                                    <Grid Grid.Row= "0" Background="{StaticResource ControlBackground}">
+                                    <Grid Grid.Row= "0" Background="{DynamicResource ControlBackground}">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="65"/>
                                             <ColumnDefinition Width="2"/>
                                             <ColumnDefinition Width="*"/>
                                         </Grid.ColumnDefinitions>
                                         <TextBox Grid.Column ="0" x:Name="PART_FilterStringID" TextWrapping="Wrap" Padding="4" Text="" IsReadOnly="False" VerticalScrollBarVisibility="Disabled" />
-                                        <Border Grid.Column="1" Background="{StaticResource ControlBackground}"/>
+                                        <Border Grid.Column="1" Background="{DynamicResource ControlBackground}"/>
                                         <TextBox Grid.Column ="2" x:Name="PART_FilterText" TextWrapping="Wrap" Padding="4" Text="" IsReadOnly="False" VerticalScrollBarVisibility="Disabled" />
                                     </Grid>
                                     <ListBox Grid.Row ="1" x:Name="PART_StringIdList" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
                                 </Grid>
-                                <Border Grid.Column="1" Background="{StaticResource ControlBackground}"/>
-                                <Grid Grid.Column="2" Background="{StaticResource WindowBackground}">
+                                <Border Grid.Column="1" Background="{DynamicResource ControlBackground}"/>
+                                <Grid Grid.Column="2" Background="{DynamicResource WindowBackground}">
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="26"/>
                                         <RowDefinition Height="26"/>
@@ -127,7 +127,7 @@
                                     <TextBox Grid.Row ="0" x:Name="PART_LocalizedStringHash" TextWrapping="Wrap" Padding="4" Text="" IsReadOnly="True" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled"/>
                                     <Border Grid.Row="1" Margin="1">
                                         <DockPanel>
-                                            <Border Background="{StaticResource ControlBackground}" CornerRadius="2">
+                                            <Border Background="{DynamicResource ControlBackground}" CornerRadius="2">
                                                 <StackPanel VerticalAlignment="Center" Orientation="Horizontal" Margin="0,0,6,0">
                                                     <Button x:Name="PART_UpdateCurrentStringButton" ToolTip="Update Currently Selected String" Margin="6,0,0,0">
                                                         <Button.Content>

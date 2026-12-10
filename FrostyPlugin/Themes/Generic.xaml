@@ -640,7 +640,7 @@
                             <ContentControl.Padding>
                                 <MultiBinding Converter="{StaticResource FrostyArrayPaddingIncreaser}">
                                     <Binding Path="Padding" RelativeSource="{RelativeSource AncestorType={x:Type ContentControl}}"/>
-                                    <Binding Path="IsCategory"/>
+                                    <Binding Path="KeepsChildPadding"/>
                                 </MultiBinding>
                             </ContentControl.Padding>
                             <ItemsPresenter x:Name="ItemsHost" UseLayoutRounding="True" Visibility="Collapsed" KeyboardNavigation.IsTabStop="False"/>
@@ -661,6 +661,9 @@
                             <Setter TargetName="g1" Property="Visibility" Value="Collapsed"/>
                             <Setter TargetName="PART_Value" Property="Visibility" Value="Collapsed"/>
                             <Setter TargetName="g2" Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Path=IsSubCategory}" Value="True">
+                            <Setter TargetName="g2" Property="Margin" Value="14,0,0,0"/>
                         </DataTrigger>
                         <MultiDataTrigger>
                             <MultiDataTrigger.Conditions>
@@ -695,15 +698,20 @@
                     <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0">
                         <Grid Background="{DynamicResource ListBackground}">
                             <Grid.RowDefinitions>
-                                <RowDefinition Height="32"/>
+                                <RowDefinition x:Name="filterRow" Height="32"/>
                                 <RowDefinition Height="Auto"/>
-                                <RowDefinition/>
+                                <RowDefinition x:Name="propertiesRow"/>
                                 <RowDefinition x:Name="classViewRow" Height="80"/>
                             </Grid.RowDefinitions>
 
                             <DockPanel Grid.Row="0" LastChildFill="True">
                                 <Border Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1" Padding="4,3,4,4">
+                                    <DockPanel LastChildFill="True">
+                                    <!-- [DAI fix] Expand All and Collapse All, shown when FoldButtons is set -->
+                                    <Button x:Name="PART_CollapseAllButton" Width="26" Height="24" Margin="4,0,0,0" DockPanel.Dock="Right" ToolTip="Collapse all groups" Visibility="Collapsed"><Path Data="M1,5 L5,1 L9,5 M1,10 L5,6 L9,10" Stroke="{DynamicResource IconBrush}" StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="11" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"/></Button>
+                                    <Button x:Name="PART_ExpandAllButton" Width="26" Height="24" Margin="4,0,0,0" DockPanel.Dock="Right" ToolTip="Expand all groups" Visibility="Collapsed"><Path Data="M1,1 L5,5 L9,1 M1,6 L5,10 L9,6" Stroke="{DynamicResource IconBrush}" StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="11" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"/></Button>
                                     <ctrl:FrostyWatermarkTextBox x:Name="PART_FilterTextBox" WatermarkText="Filter" BorderThickness="1" Height="24" HorizontalAlignment="Stretch" VerticalContentAlignment="Center" Padding="4,0,0,0"/>
+                                    </DockPanel>
                                 </Border>
                             </DockPanel>
 
@@ -802,11 +810,32 @@
                                             <MultiBinding Converter="{StaticResource FrostyObjectTypeConverter}" ConverterParameter="Description">
                                                 <Binding Path="Object" RelativeSource="{RelativeSource TemplatedParent}" Mode="OneWay"/>
                                                 <Binding Path="SelectedItem" ElementName="tv" Mode="OneWay"/>
+                                                <!-- [DAI fix] only so the text refreshes when a dropdown's choice has its own description -->
+                                                <Binding Path="SelectedItem.Value" ElementName="tv" Mode="OneWay"/>
                                             </MultiBinding>
                                         </TextBox.Text>
                                     </TextBox>
                                 </Grid>
                             </Grid>
+
+                            <!-- [DAI fix] the description's top edge can be dragged to resize it where DescriptionResizable is on (the Options window) -->
+                            <GridSplitter x:Name="PART_DescriptionSplitter" Grid.Row="3" Height="4" VerticalAlignment="Top" HorizontalAlignment="Stretch" ResizeDirection="Rows" Background="Transparent" Focusable="False" Visibility="Collapsed">
+                                <GridSplitter.Template>
+                                    <ControlTemplate TargetType="{x:Type GridSplitter}">
+                                        <Border Background="{TemplateBinding Background}">
+                                            <Border x:Name="splitterLine" Height="2" VerticalAlignment="Top" Background="Transparent"/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter Property="Background" TargetName="splitterLine" Value="{DynamicResource AccentBrush}"/>
+                                            </Trigger>
+                                            <Trigger Property="IsDragging" Value="True">
+                                                <Setter Property="Background" TargetName="splitterLine" Value="{DynamicResource AccentBrush}"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </GridSplitter.Template>
+                            </GridSplitter>
 
                         </Grid>
                     </Border>
@@ -815,6 +844,15 @@
                             <Setter Property="Height" TargetName="classViewRow" Value="0"/>
                             <Setter Property="Visibility" TargetName="classViewGrid" Value="Collapsed"/>
                         </Trigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="DescriptionResizable" Value="True"/>
+                                <Condition Property="ClassViewVisible" Value="True"/>
+                            </MultiTrigger.Conditions>
+                            <Setter Property="Visibility" TargetName="PART_DescriptionSplitter" Value="Visible"/>
+                            <Setter Property="MinHeight" TargetName="propertiesRow" Value="60"/>
+                            <Setter Property="MinHeight" TargetName="classViewRow" Value="44"/>
+                        </MultiTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
@@ -1343,9 +1381,9 @@
 
     <Style TargetType="{x:Type editors:FrostyRotationControl}" BasedOn="{StaticResource {x:Type editors:FrostyVectorControl}}">
         <Setter Property="ControlType" Value="Vec3"/>
-        <Setter Property="XLabel" Value="Y"/>
-        <Setter Property="YLabel" Value="P"/>
-        <Setter Property="ZLabel" Value="R"/>
+        <Setter Property="XLabel" Value="X"/>
+        <Setter Property="YLabel" Value="Y"/>
+        <Setter Property="ZLabel" Value="Z"/>
     </Style>
 
     <!-- FrostyAssetListView -->
@@ -1458,7 +1496,7 @@
                             <RowDefinition Height="38"/>
                         </Grid.RowDefinitions>
 
-                        <local:FrostyPropertyGrid Grid.Row="0" x:Name="PART_PropertyGrid" ClassViewVisible="False" InitialWidth="*" Classes="{Binding Path=OptionsData, RelativeSource={RelativeSource AncestorType={x:Type local:FrostyImportExportBox}}}"/>
+                        <local:FrostyPropertyGrid Grid.Row="0" x:Name="PART_PropertyGrid" ClassViewVisible="{Binding Path=ShowDescriptions, RelativeSource={RelativeSource AncestorType={x:Type local:FrostyImportExportBox}}}" InitialWidth="*" Classes="{Binding Path=OptionsData, RelativeSource={RelativeSource AncestorType={x:Type local:FrostyImportExportBox}}}"/>
 
                         <Border Grid.Row="1" Background="{DynamicResource ListBackground}">
                             <Grid Margin="8">

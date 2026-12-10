@@ -520,7 +520,7 @@ namespace Frosty.Core.Controls.Editors
             if (count == 0)
             {
                 // display error on no types found
-                FrostyMessageBox.Show("No valid types found in asset, must be a subclass of '" + baseType.Name + "'", "Frosty Editor");
+                FrostyMessageBox.Show("No valid types found in asset, must be a subclass of '" + baseType.Name + "'", "Universal Frosty Editor");
             }
             else if (count == 1)
             {

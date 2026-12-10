@@ -127,7 +127,7 @@ namespace MeshSetPlugin
 
             if (settings is SkinnedMeshExportSettings exportSettings)
             {
-                exportSettings.SkeletonAsset = skeleton;
+                exportSettings.SkeletonAsset = DaiSkeletonPicker.Pick(entry.Name, skeleton);
             }
 
             outSettings = settings;

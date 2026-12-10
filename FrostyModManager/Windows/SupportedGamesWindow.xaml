@@ -1,0 +1,18 @@
+﻿<ctrl:FrostyDockableWindow x:Class="FrostyModManager.Windows.SupportedGamesWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
+        Title="Supported Games" Height="560" Width="460" MinHeight="300" MinWidth="360" ResizeMode="CanResize" WindowStartupLocation="CenterOwner">
+    <Grid Background="{DynamicResource WindowBackground}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel x:Name="sectionsPanel" Margin="18,14,18,14"/>
+        </ScrollViewer>
+        <Border Grid.Row="1" Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0">
+            <Button Content="Close" Height="26" Padding="16,0" Margin="8" HorizontalAlignment="Right" IsCancel="True" IsDefault="True" Click="closeButton_Click"/>
+        </Border>
+    </Grid>
+</ctrl:FrostyDockableWindow>

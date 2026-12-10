@@ -24,7 +24,7 @@ namespace Frosty.Core.Controls.Editors
 
                 if (!Guid.TryParse(strValue, out Guid tmpValue))
                 {
-                    FrostyMessageBox.Show("Value not in the correct format for a Guid", "Frosty Editor");
+                    FrostyMessageBox.Show("Value not in the correct format for a Guid", "Universal Frosty Editor");
                     return (Guid)item.Value;
                 }
 

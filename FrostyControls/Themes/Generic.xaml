@@ -6,15 +6,33 @@
                     xmlns:falpha="FrostyAlpha">
 
     <ResourceDictionary.MergedDictionaries>
-        <!-- Default colors; the Mod Manager adds the chosen theme on top at startup -->
+        <!-- Default colors; the chosen theme is added on top at startup -->
         <ResourceDictionary Source="/FrostyControls;component/Themes/Colors/Dark.xaml" />
     </ResourceDictionary.MergedDictionaries>
 
     <FontFamily x:Key="IconFontFamily">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+    <!-- [DAI fix] the Icons option replaces both: the Lucide font has no pixel hints, so it is drawn smooth -->
+    <TextRenderingMode x:Key="IconTextRenderingMode">Aliased</TextRenderingMode>
+
+    <!-- [DAI fix] lets FrostyIconTint redraw the small white icons on the light themes -->
+    <Style TargetType="{x:Type Image}">
+        <Setter Property="ctrl:FrostyIconTint.Enabled" Value="True"/>
+    </Style>
 
     <!-- Frosty Logo -->
     <Path x:Key="Icon"
           Data="M 66.669922 4.7421875 L 53.285156 18.126953 L 57.832031 35.804688 L 43.941406 28.482422 L 44.699219 43.380859 L 31.0625 30.501953 L 13.132812 35.046875 L 17.929688 54.494141 L 35.355469 58.533203 L 22.476562 67.119141 L 34.849609 74.443359 L 17.425781 79.494141 L 13.384766 97.171875 L 32.830078 102.98047 L 44.699219 90.353516 L 45.457031 105.75781 L 57.578125 99.193359 L 53.791016 117.62695 L 67.427734 129.49609 L 80.306641 115.10156 L 76.771484 98.181641 L 90.662109 104.74805 L 90.408203 91.869141 L 104.04492 104.24414 L 121.4707 99.697266 L 116.92578 80.503906 L 98.490234 75.201172 L 111.11719 67.119141 L 98.742188 59.796875 L 117.42969 54.746094 L 121.97656 37.068359 L 102.7832 30.753906 L 89.904297 43.634766 L 89.146484 27.976562 L 76.519531 34.542969 L 80.560547 17.117188 L 66.669922 4.7421875 z M 66.658203 25.910156 L 73.65625 37.314453 L 66.580078 62.201172 L 60.175781 37.300781 L 66.658203 25.910156 z M 31.072266 45.349609 L 44.464844 45.794922 L 63.214844 65.169922 L 38.125 58.027344 L 31.072266 45.349609 z M 88.75 46.509766 L 102.76758 47.3125 L 95.892578 58.384766 L 70.892578 64.455078 L 88.75 46.509766 z M 63.035156 68.830078 L 45.177734 87.3125 L 30.714844 87.3125 L 37.677734 75.349609 L 63.035156 68.830078 z M 71.160156 69.277344 L 95.982422 76.242188 L 103.48242 88.294922 L 89.822266 88.5625 L 71.160156 69.277344 z M 66.785156 71.419922 L 73.839844 96.330078 L 66.607422 108.02734 L 59.910156 95.974609 L 66.785156 71.419922 z" />
+
+    <!-- [DAI fix] Universal Frosty winter moon logo, drawn in the theme's colors -->
+    <CombinedGeometry x:Key="AppLogoMoon" GeometryCombineMode="Exclude">
+        <CombinedGeometry.Geometry1>
+            <EllipseGeometry Center="200,220" RadiusX="190" RadiusY="190" />
+        </CombinedGeometry.Geometry1>
+        <CombinedGeometry.Geometry2>
+            <EllipseGeometry Center="270,150" RadiusX="160" RadiusY="160" />
+        </CombinedGeometry.Geometry2>
+    </CombinedGeometry>
+    <PathGeometry x:Key="AppLogoFlake" Figures="M315,165L315,60M315,165L405.9,112.5M315,165L405.9,217.5M315,165L315,270M315,165L224.1,217.5M315,165L224.1,112.5" />
 
     <!-- Docking Deco -->
     <Path x:Key="DockingDeco"
@@ -2041,18 +2059,48 @@
                                 BorderBrush="{DynamicResource DividerBrush}"
                                 BorderThickness="0,0,0,1"
                                 IsHitTestVisible="False" />
+                        <!-- [DAI fix] wider grab area and a divider that shows in every theme; ColumnDividerOpacity is 0 when the Column Dividers option is off -->
                         <Thumb x:Name="PART_HeaderGripper"
                                HorizontalAlignment="Right"
-                               Margin="0,0,0,0">
+                               Width="9"
+                               Margin="0,0,-4,0">
                             <Thumb.Template>
                                 <ControlTemplate TargetType="{x:Type Thumb}">
-                                    <Grid Width="4"
-                                          Background="Transparent">
+                                    <Grid Background="Transparent"
+                                          SnapsToDevicePixels="True">
                                         <Border Width="1"
-                                                HorizontalAlignment="Right"
+                                                HorizontalAlignment="Center"
                                                 Background="{DynamicResource DividerBrush}"
                                                 Margin="0,5,0,5" />
+                                        <Grid Opacity="{DynamicResource ColumnDividerOpacity}">
+                                            <Border x:Name="Line"
+                                                    Width="1"
+                                                    HorizontalAlignment="Center"
+                                                    Background="{DynamicResource SecondaryFontBrush}"
+                                                    Opacity="0.7"
+                                                    Margin="0,4,0,4" />
+                                        </Grid>
                                     </Grid>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver"
+                                                 Value="True">
+                                            <Setter TargetName="Line"
+                                                    Property="Opacity"
+                                                    Value="1" />
+                                            <Setter TargetName="Line"
+                                                    Property="Margin"
+                                                    Value="0,2,0,2" />
+                                        </Trigger>
+                                        <Trigger Property="IsDragging"
+                                                 Value="True">
+                                            <Setter TargetName="Line"
+                                                    Property="Opacity"
+                                                    Value="1" />
+                                            <Setter TargetName="Line"
+                                                    Property="Margin"
+                                                    Value="0,2,0,2" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
                                 </ControlTemplate>
                             </Thumb.Template>
                         </Thumb>
@@ -3011,16 +3059,42 @@
                                         </Path.RenderTransform>
                                     </Path>
                                 </Grid>
+                                <!-- [DAI fix] Event art, placed by the theme file. Empty outside the Dragon Age Day themes -->
+                                <Grid x:Name="titlebarEventDeco"
+                                      ClipToBounds="True"
+                                      IsHitTestVisible="False"
+                                      Opacity="{DynamicResource EventDecoOpacity}">
+                                    <Canvas Width="520"
+                                            HorizontalAlignment="Right">
+                                        <Path Data="{DynamicResource EventDecoGeometry}"
+                                              Fill="{DynamicResource EventDecoBrush}" />
+                                        <Path Data="{DynamicResource EventDeco2Geometry}"
+                                              Fill="{DynamicResource EventDeco2Brush}" />
+                                        <Path Data="{DynamicResource EventDeco3Geometry}"
+                                              Fill="{DynamicResource EventDeco3Brush}" />
+                                        <Path Data="{DynamicResource EventDeco4Geometry}"
+                                              Fill="{DynamicResource EventDeco4Brush}" />
+                                        <Path Data="{DynamicResource EventDeco5Geometry}"
+                                              Fill="{DynamicResource EventDeco5Brush}" />
+                                    </Canvas>
+                                </Grid>
                                 <StackPanel Orientation="Horizontal"
                                             HorizontalAlignment="Left">
-                                    <Path x:Name="windowIcon"
-                                          Data="{Binding Source={StaticResource Icon}, Path=Data}"
-                                          Stretch="Uniform"
-                                          Height="22"
-                                          Width="22"
-                                          Fill="{DynamicResource AccentGradientBrush}"
-                                          Margin="6,0,0,0"
-                                          RenderOptions.BitmapScalingMode="HighQuality" />
+                                    <Viewbox x:Name="windowIcon"
+                                             Width="24"
+                                             Height="24"
+                                             Margin="5,0,0,0">
+                                        <Canvas Width="440"
+                                                Height="440">
+                                            <Path Data="{StaticResource AppLogoMoon}"
+                                                  Fill="{DynamicResource AccentGradientBrush}" />
+                                            <Path Data="{StaticResource AppLogoFlake}"
+                                                  Stroke="{DynamicResource IconBrush}"
+                                                  StrokeThickness="34"
+                                                  StrokeStartLineCap="Round"
+                                                  StrokeEndLineCap="Round" />
+                                        </Canvas>
+                                    </Viewbox>
                                     <!--<Image x:Name="windowIcon" Source="{Binding RelativeSource={RelativeSource Mode=FindAncestor, AncestorType={x:Type Window}}, Path=Icon}" Width="16" Height="16" HorizontalAlignment="Left" Margin="3,0,3,0" RenderOptions.BitmapScalingMode="HighQuality" />-->
                                     <TextBlock Text="{Binding RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type Window}}, Path=Title}"
                                                Foreground="{DynamicResource FontColor}"
@@ -3046,7 +3120,7 @@
                                             <TextBlock Text="&#xE921;"
                                                        FontFamily="{DynamicResource IconFontFamily}" FontSize="10px"
                                                        RenderOptions.ClearTypeHint="Auto"
-                                                       TextOptions.TextRenderingMode="Aliased"
+                                                       TextOptions.TextRenderingMode="{DynamicResource IconTextRenderingMode}"
                                                        TextOptions.TextFormattingMode="Display"/>
                                         </Button.Content>
                                     </Button>
@@ -3061,7 +3135,7 @@
                                             <TextBlock Text="&#xE922;"
                                                        FontFamily="{DynamicResource IconFontFamily}" FontSize="10px"
                                                        RenderOptions.ClearTypeHint="Auto"
-                                                       TextOptions.TextRenderingMode="Aliased"
+                                                       TextOptions.TextRenderingMode="{DynamicResource IconTextRenderingMode}"
                                                        TextOptions.TextFormattingMode="Display"/>
                                         </Button.Content>
                                     </Button>
@@ -3077,7 +3151,7 @@
                                             <TextBlock Text="&#xE923;"
                                                        FontFamily="{DynamicResource IconFontFamily}" FontSize="10px"
                                                        RenderOptions.ClearTypeHint="Auto"
-                                                       TextOptions.TextRenderingMode="Aliased"
+                                                       TextOptions.TextRenderingMode="{DynamicResource IconTextRenderingMode}"
                                                        TextOptions.TextFormattingMode="Display"/>
                                         </Button.Content>
                                     </Button>
@@ -3092,7 +3166,7 @@
                                             <TextBlock Text="&#xE8BB;"
                                                        FontFamily="{DynamicResource IconFontFamily}" FontSize="10px"
                                                        RenderOptions.ClearTypeHint="Auto"
-                                                       TextOptions.TextRenderingMode="Aliased"
+                                                       TextOptions.TextRenderingMode="{DynamicResource IconTextRenderingMode}"
                                                        TextOptions.TextFormattingMode="Display"/>
                                         </Button.Content>
                                     </Button>
@@ -3173,6 +3247,22 @@
                                                        HorizontalAlignment="Left"
                                                        Margin="3,0,3,0"
                                                        RenderOptions.BitmapScalingMode="HighQuality" />
+                                                <Viewbox x:Name="appLogo"
+                                                         Width="18"
+                                                         Height="18"
+                                                         Margin="2,0,2,0"
+                                                         Visibility="Collapsed">
+                                                    <Canvas Width="440"
+                                                            Height="440">
+                                                        <Path Data="{StaticResource AppLogoMoon}"
+                                                              Fill="{DynamicResource AccentGradientBrush}" />
+                                                        <Path Data="{StaticResource AppLogoFlake}"
+                                                              Stroke="{DynamicResource IconBrush}"
+                                                              StrokeThickness="34"
+                                                              StrokeStartLineCap="Round"
+                                                              StrokeEndLineCap="Round" />
+                                                    </Canvas>
+                                                </Viewbox>
                                                 <TextBlock x:Name="title"
                                                            Text="{Binding RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type Window}}, Path=Title}"
                                                            Margin="5,0,0,0"
@@ -3199,7 +3289,7 @@
                                                                FontFamily="{DynamicResource IconFontFamily}"
                                                                FontSize="9"
                                                                Margin="0,0,0,1"
-                                                               TextOptions.TextRenderingMode="Aliased"
+                                                               TextOptions.TextRenderingMode="{DynamicResource IconTextRenderingMode}"
                                                                TextOptions.TextFormattingMode="Display" />
                                                 </Button>
                                                 <Button x:Name="maximizeButton"
@@ -3241,6 +3331,15 @@
                             <Setter Property="Visibility"
                                     TargetName="windowIcon"
                                     Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="ShowAppLogo"
+                                 Value="True">
+                            <Setter Property="Visibility"
+                                    TargetName="windowIcon"
+                                    Value="Collapsed" />
+                            <Setter Property="Visibility"
+                                    TargetName="appLogo"
+                                    Value="Visible" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -3691,12 +3790,6 @@
                                                        VerticalAlignment="Center" />
                                         </Button>
                                     </Grid>
-                                    <Border x:Name="underline"
-                                            Height="2"
-                                            VerticalAlignment="Bottom"
-                                            Background="{DynamicResource AccentBrush}"
-                                            IsHitTestVisible="False"
-                                            Visibility="Collapsed" />
                                 </Grid>
                             </Border>
 
@@ -3764,9 +3857,6 @@
                             <Setter Property="BorderBrush"
                                     TargetName="mainBorder"
                                     Value="{DynamicResource AccentBrush}" />
-                            <Setter Property="Visibility"
-                                    TargetName="underline"
-                                    Value="Visible" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -3785,6 +3875,7 @@
                     <Grid Background="{DynamicResource SurfaceBrush}">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
                             <RowDefinition Height="38" />
                         </Grid.RowDefinitions>
 
@@ -3799,7 +3890,17 @@
                                        VerticalAlignment="Center" />
                         </Border>
 
-                        <Border Grid.Row="1"
+                        <!-- [DAI fix] only for questions shown with the rememberAction overload -->
+                        <CheckBox x:Name="PART_MessageBoxRemember"
+                                  Grid.Row="1"
+                                  Content="Don't ask again"
+                                  Margin="12,0,12,14"
+                                  HorizontalAlignment="Left"
+                                  Foreground="{DynamicResource FontColor}"
+                                  Visibility="Collapsed"
+                                  IsChecked="{Binding RememberActionResult, Mode=TwoWay, RelativeSource={RelativeSource AncestorType={x:Type ctrl:FrostyMessageBox}}}" />
+
+                        <Border Grid.Row="2"
                                 Background="{DynamicResource SurfaceAltBrush}"
                                 BorderBrush="{DynamicResource DividerBrush}"
                                 BorderThickness="0,1,0,0">
@@ -3850,6 +3951,12 @@
                     </Grid>
 
                     <DataTemplate.Triggers>
+                        <DataTrigger Binding="{Binding Path=RememberActionPrompt, RelativeSource={RelativeSource AncestorType={x:Type ctrl:FrostyMessageBox}}}"
+                                     Value="True">
+                            <Setter Property="Visibility"
+                                    TargetName="PART_MessageBoxRemember"
+                                    Value="Visible" />
+                        </DataTrigger>
                         <DataTrigger Binding="{Binding Path=Buttons, RelativeSource={RelativeSource AncestorType={x:Type ctrl:FrostyMessageBox}}}"
                                      Value="OKCancel">
                             <Setter Property="Visibility"
@@ -4160,22 +4267,6 @@
 		c-0.1,0.3-0.1,0.6-0.2,0.9c0,0.3-0.1,0.6-0.1,0.8c0,0.5-0.1,0.9-0.1,1.3C10,39.6,10,40,10,40z">
 
                                 </Path>
-                                <Canvas.Triggers>
-                                    <EventTrigger RoutedEvent="Loaded">
-                                        <EventTrigger.Actions>
-                                            <BeginStoryboard>
-                                                <Storyboard RepeatBehavior="Forever"
-                                                            AutoReverse="False">
-                                                    <DoubleAnimation Duration="0:0:0.8"
-                                                                     From="0"
-                                                                     To="360"
-                                                                     Storyboard.TargetName="path1"
-                                                                     Storyboard.TargetProperty="(Image.RenderTransform).(RotateTransform.Angle)" />
-                                                </Storyboard>
-                                            </BeginStoryboard>
-                                        </EventTrigger.Actions>
-                                    </EventTrigger>
-                                </Canvas.Triggers>
                             </Canvas>
                             <Canvas x:Name="path2"
                                     Width="80"
@@ -4196,22 +4287,6 @@
 		c0.4-0.6,0.7-1.2,1-1.8c0.3-0.6,0.6-1.2,0.8-1.8c0.2-0.6,0.4-1.1,0.5-1.7c0.1-0.5,0.2-1,0.3-1.5c0.1-0.4,0.1-0.8,0.1-1.2
 		c0-0.2,0-0.4,0.1-0.5c0-0.2,0-0.4,0-0.5c0-0.3,0-0.6,0-0.8c0-0.5,0-0.7,0-0.7c0-1.1,0.9-2,2-2s2,0.9,2,2C62,40,62,40.1,62,40.1z">
                                 </Path>
-                                <Canvas.Triggers>
-                                    <EventTrigger RoutedEvent="Loaded">
-                                        <EventTrigger.Actions>
-                                            <BeginStoryboard>
-                                                <Storyboard RepeatBehavior="Forever"
-                                                            AutoReverse="False">
-                                                    <DoubleAnimation Duration="0:0:0.6"
-                                                                     From="0"
-                                                                     To="-360"
-                                                                     Storyboard.TargetName="path2"
-                                                                     Storyboard.TargetProperty="(Image.RenderTransform).(RotateTransform.Angle)" />
-                                                </Storyboard>
-                                            </BeginStoryboard>
-                                        </EventTrigger.Actions>
-                                    </EventTrigger>
-                                </Canvas.Triggers>
                             </Canvas>
                         </Canvas>
                     </Viewbox>

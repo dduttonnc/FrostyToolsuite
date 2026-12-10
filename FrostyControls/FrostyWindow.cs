@@ -103,6 +103,9 @@ namespace Frosty.Controls
         [DllImport("user32", EntryPoint = "GetWindowRect")]
         public static extern bool GetWindowRect(IntPtr hWnd, ref RECT lpRect);
 
+        [DllImport("dwmapi.dll", EntryPoint = "DwmFlush")]
+        public static extern int DwmFlush();
+
         [DllImport("user32.dll", EntryPoint = "SetWindowPos", SetLastError = true)]
         public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, SetWindowPosFlags uFlags);
 
@@ -380,12 +383,115 @@ namespace Frosty.Controls
                 GlassFrameThickness = new Thickness(1),
                 UseAeroCaptionButtons = false,
                 CornerRadius = new CornerRadius(0),
-                CaptionHeight = 32
+                CaptionHeight = CaptionAreaHeight
             };
             WindowChrome.SetWindowChrome(this, chrome);
             
             Loaded += FrostyWindow_Initialized;
             ContentRendered += (sender, e) => FrostyLoaded?.Invoke(sender, e);
+            SizeChanged += (sender, e) => RefreshMaximizedMargin();
+            LocationChanged += (sender, e) => RefreshMaximizedMargin();
+        }
+
+        // [DAI fix] a window maximized before it shows got its margin from the normal size, so the content sat small in one corner
+        private void RefreshMaximizedMargin()
+        {
+            if (windowBorder != null && WindowState == WindowState.Maximized)
+                BindingOperations.GetBindingExpression(windowBorder, Grid.MarginProperty)?.UpdateTarget();
+        }
+
+        // [DAI fix] height of the title bar in the template; below it is the window's content, not the caption
+        protected virtual double CaptionAreaHeight => 32;
+
+        // [DAI fix] dragging the left or top edge showed the old frame at the new place (ghosting), and the X covered the top right corner
+        public static bool SmoothResize { get; set; } = true;
+
+        private const int WM_NCCALCSIZE = 0x0083;
+        private const int WM_NCHITTEST = 0x0084;
+        private const int WM_SIZING = 0x0214;
+        private const int WM_EXITSIZEMOVE = 0x0232;
+        private const int WVR_VALIDRECTS = 0x0400;
+        private const int WVR_REDRAW = 0x0300;
+        private const int HTRIGHT = 11;
+        private const int HTTOP = 12;
+        private const int HTTOPLEFT = 13;
+        private const int HTTOPRIGHT = 14;
+
+        // test switches: -resizetest1 only changes the client area, -resizetest2 only waits for the screen refresh
+        private static readonly int resizeTest = Array.IndexOf(Environment.GetCommandLineArgs(), "-resizetest1") >= 0 ? 1 : (Array.IndexOf(Environment.GetCommandLineArgs(), "-resizetest2") >= 0 ? 2 : 0);
+        private bool sizingLeftOrTop;
+
+        protected override void OnSourceInitialized(EventArgs e)
+        {
+            base.OnSourceInitialized(e);
+            // added after the window chrome's own hook, so this one gets each message first
+            (PresentationSource.FromVisual(this) as HwndSource)?.AddHook(ResizeWndProc);
+        }
+
+        private IntPtr ResizeWndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+        {
+            if (msg == WM_SIZING)
+            {
+                // WMSZ_LEFT, WMSZ_TOP, WMSZ_TOPLEFT, WMSZ_TOPRIGHT and WMSZ_BOTTOMLEFT move the window's top left corner
+                int edge = wParam.ToInt32();
+                sizingLeftOrTop = edge == 1 || edge == 3 || edge == 4 || edge == 5 || edge == 7;
+            }
+            else if (msg == WM_EXITSIZEMOVE)
+            {
+                sizingLeftOrTop = false;
+            }
+            else if (msg == WM_NCCALCSIZE)
+            {
+                if (SmoothResize && sizingLeftOrTop && wParam != IntPtr.Zero && WindowState == WindowState.Normal)
+                {
+                    // the new size starts right after a screen refresh, so the new frame has the most time to be ready
+                    if (resizeTest != 1)
+                        Native.DwmFlush();
+                    if (resizeTest == 2)
+                        return IntPtr.Zero;
+
+                    // known workaround: with a client area one pixel off the window, Windows shows the new size and the new frame together
+                    Native.RECT client = (Native.RECT)Marshal.PtrToStructure(lParam, typeof(Native.RECT));
+                    client.bottom += 1;
+                    Marshal.StructureToPtr(client, lParam, false);
+                    handled = true;
+                    return new IntPtr(WVR_VALIDRECTS | WVR_REDRAW);
+                }
+            }
+            else if (msg == WM_NCHITTEST)
+            {
+                int hit = TopRightHitTest(hwnd, lParam);
+                if (hit != 0)
+                {
+                    handled = true;
+                    return new IntPtr(hit);
+                }
+            }
+            return IntPtr.Zero;
+        }
+
+        // the top edge and the top right corner also resize where the caption buttons cover them
+        private int TopRightHitTest(IntPtr hwnd, IntPtr lParam)
+        {
+            if (WindowState != WindowState.Normal || (ResizeMode != ResizeMode.CanResize && ResizeMode != ResizeMode.CanResizeWithGrip))
+                return 0;
+
+            Native.RECT rect = new Native.RECT();
+            if (!Native.GetWindowRect(hwnd, ref rect))
+                return 0;
+
+            int x = unchecked((short)(lParam.ToInt64() & 0xFFFF));
+            int y = unchecked((short)((lParam.ToInt64() >> 16) & 0xFFFF));
+            int grip = (int)Math.Round(4 * winDpiScale.DpiScaleX);
+            int corner = grip * 3;
+            if (x < rect.left || x >= rect.right || y < rect.top || y >= rect.bottom)
+                return 0;
+
+            if (y < rect.top + grip)
+                return (x >= rect.right - corner) ? HTTOPRIGHT : ((x < rect.left + corner) ? HTTOPLEFT : HTTOP);
+            if (x >= rect.right - grip && y < rect.top + (int)Math.Round(CaptionAreaHeight * FrostyFontScale.Scale * winDpiScale.DpiScaleY))
+                return (y < rect.top + corner) ? HTTOPRIGHT : HTRIGHT;
+            return 0;
         }
 
         public override void OnApplyTemplate()

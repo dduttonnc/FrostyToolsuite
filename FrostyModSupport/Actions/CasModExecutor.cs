@@ -1451,9 +1451,13 @@ namespace Frosty.ModSupport
 
             public void ThreadPoolCallback(object threadContext)
             {
-                Interlocked.Exchange(ref startTicks, Stopwatch.GetTimestamp());
-                Run();
-                Interlocked.Exchange(ref startTicks, 0);
+                // [DAI fix] superbundles not started yet are skipped after a cancel
+                if (!parent.m_cancelToken.IsCancellationRequested)
+                {
+                    Interlocked.Exchange(ref startTicks, Stopwatch.GetTimestamp());
+                    Run();
+                    Interlocked.Exchange(ref startTicks, 0);
+                }
 
                 // are all threads done?
                 if (Interlocked.Decrement(ref parent.m_numTasks) == 0)
@@ -1808,6 +1812,10 @@ namespace Frosty.ModSupport
 
                 FileInfo fi = new FileInfo(parent.m_fs.BasePath + parent.m_modDirName + "\\" + parent.m_patchPath + "\\" + catName + "\\cas_" + casFileIndex.ToString("D2") + ".cas");
                 Directory.CreateDirectory(fi.DirectoryName);
+                // [NFSU fix] never write through a link into the game's own cas file
+                // [Linux fix] under Wine it can be a hard link to the game's cas, which Create would overwrite
+                if (fi.Exists && (fi.Attributes.HasFlag(FileAttributes.ReparsePoint) || WineSupport.IsWine))
+                    fi.Delete();
                 m_casWritten.Add(catName + "\\cas_" + casFileIndex.ToString("D2") + ".cas");
 
                 return new NativeWriter(new FileStream(fi.FullName, FileMode.Create));

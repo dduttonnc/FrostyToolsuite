@@ -201,7 +201,7 @@ namespace Frosty.Core.Windows
             AssetInstanceInfo selectedObj = instancesListView.SelectedItem as AssetInstanceInfo;
             if (selectedObj.Data == rootObject)
             {
-                FrostyMessageBox.Show("Cannot remove the primary instance", "Frosty Editor");
+                FrostyMessageBox.Show("Cannot remove the primary instance", "Universal Frosty Editor");
                 return;
             }
 

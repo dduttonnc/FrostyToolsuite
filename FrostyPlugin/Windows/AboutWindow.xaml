@@ -6,7 +6,7 @@
         xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
         xmlns:ext="clr-namespace:Frosty.Core"
         mc:Ignorable="d"
-        Title="About Frosty Editor" Height="450" Width="350"
+        Title="About Universal Frosty Editor" Height="450" Width="350"
         ResizeMode="NoResize" WindowStartupLocation="CenterScreen">
     
     <ctrl:FrostyWindow.Resources>

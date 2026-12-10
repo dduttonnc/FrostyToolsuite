@@ -148,7 +148,11 @@ namespace Frosty.Core
         {
             if (Current.Games.ContainsKey(profile))
             {
-                Current.Games.Remove(profile);
+                // [DAI fix] refilled in order, so a game added later goes last (the Load Profile list can sort by order added)
+                List<KeyValuePair<string, GameOptions>> rest = Current.Games.Where(g => g.Key != profile).ToList();
+                Current.Games.Clear();
+                foreach (KeyValuePair<string, GameOptions> game in rest)
+                    Current.Games.Add(game.Key, game.Value);
                 Save();
             }
         }
@@ -177,6 +181,8 @@ namespace Frosty.Core
                 // otherwise, types like collections, arrays, etc will cause an exception
                 Current[option, scope, profile] = JToken.FromObject(value);
             }
+
+            SharedConfig.Set(option, scope, profile ?? ProfilesLibrary.ProfileName, Current[option, scope, profile]);
         }
 
         /// <summary>
@@ -191,6 +197,8 @@ namespace Frosty.Core
                 Current.Games[profile ?? ProfilesLibrary.ProfileName].Remove(option, scope);
             else if (Current.GlobalOptions.ContainsKey(option))
                 Current.GlobalOptions.Remove(option);
+
+            SharedConfig.Set(option, scope, profile ?? ProfilesLibrary.ProfileName, null);
         }
 
         public static void Rename(string option, string newoption, ConfigScope scope = ConfigScope.Global, string profile = null) {
@@ -231,11 +239,16 @@ namespace Frosty.Core
         /// <param name="profile">The profile the option belongs to. If null, the currently active profile will be used.</param>
         public static T Get<T>(string option, T defaultValue, ConfigScope scope = ConfigScope.Global, string profile = null)
         {
-            // a game without its own value yet keeps the old shared value
-            if (IsPerGameOption(option, scope, profile) && Current[option, ConfigScope.Game, profile] != null)
-                scope = ConfigScope.Game;
+            // [DAI fix] settings shared by the Mod Manager and the Editor come from their one file
+            ConfigScope sharedScope = (scope == ConfigScope.Global && s_perGameOptions.Contains(option)) ? ConfigScope.Game : scope;
+            if (!SharedConfig.TryGet(option, sharedScope, profile ?? ProfilesLibrary.ProfileName, out object retrievedValue))
+            {
+                // a game without its own value yet keeps the old value stored for all games
+                if (IsPerGameOption(option, scope, profile) && Current[option, ConfigScope.Game, profile] != null)
+                    scope = ConfigScope.Game;
 
-            object retrievedValue = Current[option, scope, profile ?? ProfilesLibrary.ProfileName];
+                retrievedValue = Current[option, scope, profile ?? ProfilesLibrary.ProfileName];
+            }
 
             if (retrievedValue != null)
             {
@@ -252,8 +265,7 @@ namespace Frosty.Core
                 else
                 {
                     // if the retrieved value inherits IConvertible, use the Convert class for a conversion; otherwise, attempt to cast the value
-                    retrievedValue = Current[option, scope, profile ?? ProfilesLibrary.ProfileName];
-                    retrievedValue = retrievedValue is IConvertible ? (T)Convert.ChangeType(Current[option, scope, profile ?? ProfilesLibrary.ProfileName], typeof(T)) : (T)retrievedValue;
+                    retrievedValue = retrievedValue is IConvertible ? (T)Convert.ChangeType(retrievedValue, typeof(T)) : (T)retrievedValue;
                 }
             }
 
@@ -489,22 +501,31 @@ namespace Frosty.Core
             }
         }
 
+        // [DAI fix] set once a backup is restored, so the closing Mod Manager can't write its old settings over it
+        public static bool SkipSaves { get; set; }
+
         /// <summary>
         /// Serializes the configurable options to a json file.
         /// </summary>
         /// <param name="path">The output path of the configuration file.</param>
         public static void Save(string path = "")
         {
+            if (SkipSaves)
+                return;
+
             if (path == "")
                 path = App.PluginManager.ManagerType == PluginManagerType.Editor ? $"{App.GlobalSettingsPath}/editor_config.json" : $"{App.GlobalSettingsPath}/manager_config.json";
 
             if (!Directory.Exists(App.GlobalSettingsPath))
                 Directory.CreateDirectory(App.GlobalSettingsPath);
 
+            SharedConfig.StampOwn(Current);
             using (StreamWriter writer = new StreamWriter(path))
             {
                 writer.WriteLine(JsonConvert.SerializeObject(Current, Formatting.Indented));
             }
+
+            SharedConfig.Save();
         }
 
         /// <summary>
@@ -530,6 +551,11 @@ namespace Frosty.Core
                     Current = new Config();
                 }
             }
+
+            SharedConfig.Stop();
+            SharedConfig.Refresh(false);
+            if (SharedConfig.TookOwnChanges)
+                Save(path);
         }
     }
 }

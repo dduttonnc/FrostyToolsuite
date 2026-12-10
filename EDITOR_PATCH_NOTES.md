@@ -1,0 +1,1122 @@
+﻿# Frosty Editor patch notes
+
+Editor notes for three Frosty programs, each with its own version numbers, newest first:
+
+1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.9, v1.7.8, v1.7.7.2, v1.7.7.1, v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
+2. [J-Lyt's Frosty](#2-j-lyts-frosty): v1.0.7 builds
+3. [Original Frosty Toolsuite](#3-original-frosty-toolsuite): v1.0.0 to v1.0.6.4
+
+Frosty by dduttonnc is built on J-Lyt's Frosty, which is built on the original Frosty Toolsuite. The short version is in [EDITOR_QUICK_NOTES.md](EDITOR_QUICK_NOTES.md), and the full detail behind each change is in [docs/EDITOR_CHANGELOG.md](https://github.com/dduttonnc/FrostyToolsuite/blob/main/docs/EDITOR_CHANGELOG.md) on GitHub.
+
+Mod Manager changes, and changes the two programs share, are in [PATCH_NOTES.md](https://github.com/dduttonnc/FrostyToolsuite/blob/main/PATCH_NOTES.md) on GitHub.
+
+# 1. Frosty by dduttonnc
+
+Frosty Editor changes. Changes it shares with the Mod Manager (game support, cache, applying mods, launching) are in PATCH_NOTES.md. https://github.com/dduttonnc/FrostyToolsuite
+
+v1.7.9 - 2026.12.10.1
+--------
+The Editor was not released in this version. The changes below will be in the first Editor release.
+DAI outfits with too many bones are split on import.
+
+New:
+- Editor: new Import Project and Import Folder (toolbar buttons and File menu) bring the edits of other projects into the one you have open. Pick several projects, or a folder to take every project in it (and in its subfolders, if you turn that on in Options), and they all show in one list before anything changes. Whole folders can be ticked at once. Assets edited in both projects keep your edits unless you tick them, and when two of the imported projects edit the same asset you pick which one is used. Projects saved by early Frosty Editors are converted as they are read, so they can be imported without opening and saving them first. A backup of your project can be saved first, even if it was never saved. If an import fails, your project is left as it was
+- Editor: Import Project and Import Folder also take mods (.fbmod, and .daimod when Dragon Age Inquisition is loaded). The mod's edits come into your project as normal edits, so you can change them and export your own mod. The list shows the mod's title and author. Click a column title in the list to sort by it, again to reverse. The Priority column numbers the files, 1 being the one whose copy starts ticked when files edit the same asset. It and the A-Z column put the files themselves in that order, and Fit Columns sizes the columns to what is in them (untick it to get your own widths back). When two files edit the same asset, a note in yellow at the top says how to pick which one is used
+- Editor: File > Open opens a mod too. It starts a new project, brings the mod's edits in and fills in its title, author, version, category, description and link for the export
+- Editor: edits a project can't hold are left out of an imported mod and the log names them: removed assets, edits a plugin saved in its own mod format, game files outside the bundles, and .daimod patch deltas. A mod converted by the Mod Manager (the old mod format) is refused. Import the original .daimod instead
+- Editor (DAI and MEA): projects are saved in the format Frosty Editor 1.0.6 opens, and exported mods in the format its Mod Manager reads. Other games save as before
+- Editor: new 'Always Save In The Newest Format' (Options > Editor, off by default) saves every game in this Editor's newest format, the way it did before
+- Editor (DAI and MEA): the mod page link and edits from plugins Frosty 1.0.6 can't read stay in the project for this Editor. Those plugin edits are left out of the exported mod, and the log names them
+- Editor: the log says which project format a save used and which mod format an export used, and which Frosty reads it
+
+UI:
+- Frosty Mod Manager is now Universal Frosty Mod Manager and the Frosty Editor is now Universal Frosty Editor, with a new winter moon icon on the program, title bars and taskbar. The program files keep their names, so shortcuts still work
+- The logo in the top left of the Editor and its Load Profile window is the new moon too, drawn in your theme's colors
+- Editor: the Dragon Age Inquisition settings and wording in the mesh import window only show when Dragon Age Inquisition is loaded. Other games see their own settings as before
+- Editor: with 'Set as Default Installation' on, .fbproject files get their own icon, and the registry is only written when something changed
+- Options: every group starts folded once, except Launch, so the window is easier to read. After that your folds are remembered as before
+
+QoL:
+- Editor (DAI and DAV): 'Single Depth Section' is now called 'Don't Fix Stretched Shadows' in the import window. It works the same, unticked is still the fix
+- Editor (DAI and DAV): importing with a 'Don't Fix' box ticked asks first and explains what can happen in game
+- Editor: importing a mesh with the wrong skeleton now names the missing bone and says to pick the skeleton it was exported with, instead of 'Index was out of range'
+- Editor (DAI): the mesh export and import windows fill in the skeleton from the race code in the mesh's name (hm, hf, em, ef, dm, df, qm, qf, cm). You can still change it. New 'Pick Skeleton From Mesh Name' (Options > Mesh Options, on by default) turns it off
+- Editor: number boxes take sums again, as in Frosty 1.0.6.3. Type 2*3+1 or 90/4 and press Enter
+- Editor: rotations show as X, Y, Z angles again, as in Frosty 1.0.6.3. Editing a transform no longer changes a rotation that turns on more than one axis
+- Editor: new 'Show Rotations As Yaw, Pitch, Roll' (Options > Editor, off by default) shows rotations the way this Editor did before
+- Editor: a mod export can be cancelled. A cancelled or failed export no longer leaves a half written mod, and a mod that was already there is kept
+- Editor: SubWorldData and Pathfinding assets can be duplicated (from the Frosty 1.0.6.3 Duplication plugin)
+- Editor: the localized string list exports as UTF-8, as in Frosty 1.0.6.3, so other programs read it. Import reads the new and the old lists. Pick the UTF-16 file type in the save window for a list older Editors can import
+- Editor: opening a .fbproject from Explorer loads the project's own game without asking. If that game is not in the list, a box names the game it needs
+- Editor: holding Shift while the Editor starts shows the game list, even with Remember Profile on. Other Frosty Editors share this setting, so one of them could make this Editor start a game it couldn't load
+
+Performance:
+- Editor: the first start after a game update no longer sits for many minutes on 'Processing patch results'. Veilguard could take over 20 minutes
+
+General:
+- Editor: projects saved by the Dead Space and NFS Unbound Editor open. It uses the same project number as the Veilguard Editor for a different layout, so they read wrong before (not tested with a real project yet)
+- Editor: the edits inside a project are read by what they are, not by the project number, so projects from other 1.0.7 based Editors keep their edits (Battle for Neighborville untested)
+- Editor: a project that can't be opened is refused before anything changes, and a box says why (saved by a newer Editor, made for another game, damaged). What you had open stays as it was
+- Editor: a project with edits from a plugin you don't have still opens. The log names what was left out
+- Editor: when a project has edits to assets the game doesn't have (a missing DLC or patch, for example), the log names them. They were left out without a word before
+
+DAI:
+- Editor: an outfit section with more than 63 bones is split on import into the game's empty section of the same name, so coat tails and other parts don't shoot out into spikes in game
+- Editor for modders: leave the new 'Don't Fix Exploding Outfits' unticked (the default) in the import window so the Editor tries the split. Tick it to keep each part in one piece as before
+- Editor: when the game's mesh has no empty section to split into, the import can move the weights of the few least used bones onto the bones next to them, the same last step the Mod Manager uses. It names the bones and asks first
+- Editor: when an outfit is left over the limit, a box lists what still uses more than 63 bones, names the bones each part uses least and says what to change in Blender
+- Editor: a .daimod with a configuration script (settings you pick when it is installed) is refused with a message, and so is the official patch. Install those with the Mod Manager
+- Editor: imported textures keep the game's own chunk and stay whole, the way DAI Mod Manager writes them. Textures in mods made by older Editors are moved back onto the game's chunk when the mod is imported, and textures split by older Editors are written whole when a mod is exported. Projects from older Editors get the same move when they are opened or imported. The log says how many textures moved; save the project to keep it
+
+DAV:
+- Editor: property, link and event connections show names such as Vec3Interpolator.Out and Interface.OnFocus again instead of numbers, using the name list from J-Lyt's Editor. Names the list doesn't have still show as numbers. Saving is not changed
+
+MEA:
+- Editor: the Bundle Editor no longer crashes on DefaultGeometryModifier and DynamicMorphHeadData assets (untested)
+
+Star Wars Battlefront (2015):
+- Editor: opening an UnlockDataCollection asset no longer crashes, the game has no arcade unlock list (untested)
+
+SWBF2:
+- Editor: saving a project with edited assets no longer crashes with 'Nullable object must have a value'. The same fix covers the other games of that generation, FIFA 18 to Battlefield V and NFS Heat (untested)
+
+Bug Fixes:
+- Editor (Battlefront II, Battlefront 2015, Garden Warfare 2): loading the game a second time no longer crashes with 'Could not find a part of the path ... AssetBankProfiles'
+- Editor: a string ID box shows its text again after the asset is reverted
+- Editor (games other than the BioWare, FIFA and Madden ones): the text for a string ID typed with lower case letters is found
+- Editor: bundles added by one project no longer stay in the list when another project is opened or a new one is started
+- Editor for plugin makers: a plugin's bundle whitelist applies to launches from the Editor again, so only edited assets in the listed bundles are built into the test mod
+- Editor: sounds made of several segments play right. Each segment was followed by the rest of the file before
+- Editor: importing a localized string list no longer doubles the quote marks in the text
+- Editor: importing a localized string list only changes the strings that differ from the game. Unchanged strings were all marked as edited before, line breaks were lost, and the log counted them as added
+- Editor: the mesh viewer's camera no longer drifts backwards after saving with Ctrl+S while a mesh is open. Holding the left mouse button moves you forward again
+- Editor: Add to Bundle and Remove from Bundle in the Bundle Editor no longer crash on cloth assets in DAI and other older games ('does not contain a definition for ClothAssetResource'). The cloth data now goes into the bundle with the asset
+- Editor: Duplicate now works on cloth assets in DAI and other older games. Before, it logged 'Failed to duplicate' and left a half-made copy that shared the original's cloth data
+- Editor: Duplicate now works on pathfinding assets (PathfindingBlobAsset) in DAI and other older games. Before, it logged 'Failed to duplicate' and left a half-made copy. Each of the asset's blobs gets its own copy
+- Editor: exporting a VersionData asset as text no longer crashes in older games that have no data branch id. DAI and MEA have no VersionData asset, so they were never affected (untested)
+- Editor: Find & Replace in the mesh variation database no longer crashes on shaders in DAI, MEA and other older games, which have no shader ids there. It now says only namehashes can be replaced
+- Editor: Find & Replace in the mesh variation database says 'no namehashes' instead of 'no shaders' when a namehash isn't found
+
+v1.7.8 - 2026.12.02.1
+--------
+The Editor was not released in this version. The changes below will be in the first Editor release.
+The Editor now uses the settings saved in the Mod Manager for everything the two share.
+
+UI:
+- Editor: follows the Theme option. Changing the theme in the Mod Manager or the Editor changes both, right away when both are open
+- Editor: on the Light and Frosty themes the small white icons are drawn dark so they can be seen
+- Editor: the lines between list columns are easy to see in every theme, and easier to grab to resize a column. Turn off the new 'Column Dividers' option (Options > Interface) for the old faint lines. Shared with the Mod Manager
+- Editor: four new themes for Dragon Age Day, 'Dragon Age 1' to 'Dragon Age 4', with dragons and class icons in the title bar. From December 1 to December 4 the Editor shows the one picked in the new 'Dragon Age Day Theme' option (Options > Interface). Set it to Off to keep your own theme
+- Editor: much less ghosting (text shown twice or jumping) while dragging a window's left or top edge to resize it. If a window flashes black or lags while you resize it, turn off the new 'Smooth Window Resize' option (Options > Interface). Shared with the Mod Manager
+- Editor: the top right corner of a window can be grabbed to resize it. The close button used to cover it
+
+QoL:
+- Editor: the mesh import window shows a short description of the setting you click
+- Editor: a group you fold in Options stays folded the next time you open Options
+- Editor: the Filter box in Options also searches the names and descriptions you see
+- Editor: Expand All and Collapse All buttons beside the Filter box in Options
+
+General:
+- Editor: Options now has the Mod Manager's Launch, Mods & ModData, Logging, Interface, Performance and Updates settings, and they are shared. Change one in either program and both use it
+- Editor: the game pages (Dragon Age Inquisition, Dead Space, Mirror's Edge Catalyst) and the Launch Platform and DatapathFix settings are shared with the Mod Manager the same way
+- Editor: launching the game uses the Command Line Arguments option, like the Mod Manager
+- Editor: Diagnostic Logging and Automatic Log Cleanup work in the Editor too, with a Logs folder next to its exe
+- Editor: turn off the new 'Share Settings With Mod Manager' option (Options > Editor) to give the Editor its own settings again
+- Editor: its changes now have their own notes (EDITOR_PATCH_NOTES.md and EDITOR_QUICK_NOTES.md). The Change Log on the start page and the update window list Editor changes only
+
+DAI:
+- Editor: imported outfit meshes no longer cast long stretched shadows in game. The shadow is split on import so no piece has more than 63 bones
+- Editor for modders: leave 'Single Depth Section' unticked (the default) in the import window to get the split. Tick it for the old one piece shadow
+- Editor: the log warns when a piece of the mesh or its shadow still has more than 63 bones. If it does, use fewer bones or more materials
+- Editor: a mesh exported by the Editor can be imported straight back (was 'Mesh must be exported with at least one UV channel')
+- Editor: textures in mods exported from the Editor, or launched from it, were black with rainbow patches in game. Fixed
+
+Bug Fixes:
+- Editor: projects made with the 1.0.6.x Editor that have meshes or textures in them can be opened. They loaded wrong or not at all before
+- Editor: a project that can't be read stops with an error in the log and a blank project, it no longer loads forever
+- Editor: settings shared with the Mod Manager that you change in an older Frosty Editor are no longer put back when this Editor starts
+
+v1.7.7.2 - 2026.12.01.1
+--------
+The Editor was not released in this version.
+
+v1.7.7.1 - 2026.11.30.1
+--------
+The Editor was not released in this version. The changes below will be in the first Editor release.
+
+UI:
+- The Options window can be resized in the Mod Manager and Editor and opens at its last size. Its description panel can be resized too and keeps its height
+- Discord links are back in the About window and the Editor's start page, for this version (1.7+) and for the original Frosty. The Veilguard modding server link stays hidden
+
+Performance:
+- DAI, MEA and SWBF2 (and other games with the same ebx writer): 'Applying Handlers' is much faster with big plugin merges (64 s down to about 1.5 s), and so is saving in the Editor
+
+General:
+- Plugins made for Frosty 1.0.6.x load again (some may still fail). For SWBF2, copy Mophead's Swbf2 Gameplay Merger (Swbf2MergerPlugin.dll) from the old Frosty's Plugins folder (limited testing, EA app only, Steam/Epic untested)
+
+SWBF2:
+- The Mod Manager no longer asks 'Untested Profile' when the game is picked. The Editor still does (editing SWBF2 is untested)
+- Editor: projects saved with Frosty 1.0.6.3 open again
+
+Bug Fixes:
+- Editor, DAI, MEA and other older games: saved projects open with their edits again, including projects from Frosty 1.0.6.3
+- DAI, MEA and SWBF2: the last value in some lists is no longer zeroed when the Editor saves or exports, or when a plugin like the Gameplay Merger merges mods
+
+v1.7.6 - 2026.11.27.1
+--------
+The Editor was not released in this version. The changes below will be in the first Editor release.
+
+UI:
+- Mod Manager Options are sorted into groups (Launch, Mods & ModData, Logging, Interface, Performance, Updates), and 'Print Log' is now 'ModData Build Log' (Editor too). Saved settings are kept
+- The Mod Manager has a new look with five themes (Options > Interface > Theme): Dark (default), Light, Frosty, Dark Frosty and Original (classic greys). The Editor gets the Dark look
+
+QoL:
+- Launching while the game is stuck in the background now offers to end it, from the Editor too (anything unsaved in the game is lost). New 'Terminate Stuck Game' option (Options > Launch), on by default
+
+v1.7.5 - 2026.11.26.1
+--------
+The Editor was not released in this version. The changes below will be in the first Editor release.
+
+UI:
+- Applying mods gets a Detailed window like the cache window (always Detailed in the Editor). New 'Progress View' option (Options > Manager) sets both to Detailed (default) or Simple, the old one-line look
+
+Bug Fixes:
+- A plugin that fails while a game is launched no longer closes the Mod Manager or the Editor. The error is logged and the launch goes on
+
+v1.7.4 - 2026.11.25.1
+--------
+The Editor was not released in this version.
+
+v1.7.3 - 2026.11.24.3
+--------
+The Editor was not released in this version.
+
+v1.7.2 - 2026.11.24.2
+--------
+The Editor was not released in this version.
+
+v1.7.1 - 2026.11.24.1
+--------
+The Editor was not released in this version.
+
+v1.7 - 2026.11.21.1
+--------
+The Editor was not released in this version. The changes below will be in the first Editor release.
+Built on J-Lyt's Veilguard Frosty (v1.0.7 - 2026.08.21.0).
+
+General:
+- Version is now 1.7, in the Mod Manager and the Editor
+
+v1.0.6.4-dai.1 - 2026.11.19.0
+--------
+The Editor was not released in this version.
+
+# 2. J-Lyt's Frosty
+
+Frosty for Dragon Age: The Veilguard, built on the original Frosty's unreleased 1.0.7. Every version is v1.0.7 plus a build date. Mod Manager-only changes are in PATCH_NOTES.md. https://github.com/J-Lyt/FrostyToolsuite
+
+v1.0.7 - 2026.08.21.0
+--------
+Bug Fixes:
+- Fixed issue where ProjectReader/Writer did not use RIFF
+- Fixed issues with RIFF EBX assets
+- Fixed issue where duplicated meshes could cause the game to crash
+- Fixed exploding shadows on some meshes
+- Fixed issue where LODs would be imported with incorrect weights
+- Fixed issue where LODs would be imported with broken skinning
+
+Technical Changes:
+- SharedTypeDescriptors is no longer written to 'SharedTypeDescriptors.ebx'
+- Use reflection ids from 'SharedTypeDescriptors' when writing RIFF EBX assets
+
+v1.0.7 - 2026.03.25.1
+--------
+Improvements:
+- Added an alternate method of creating symbolic links for ModData (Tools > Options)
+- Added additional mesh export and import options
+
+Bug Fixes:
+- Fixed issue where the Editor would hang when reverting an added asset
+- Fixed issue where binary data was not used when importing .bin file
+- Fixed issue where depth sections for certain meshes would be created incorrectly (Exploding Shadows)
+- Fixed issue where width for 'FrostyImportExportBox' would initially cut off text
+
+Technical Changes:
+- Removed 'Patch' source from 'DragonAgeTheVeilguard' Profile
+- Updated FBX SDK to version '2020.3.9'
+
+v1.0.7 - 2026.02.01.0
+--------
+Bug Fixes:
+- Fixed issue where an asset with the same name but differing in location would fail to open if another asset with the same name was already open
+
+Plugin Changes:
+- Added 'MeshVariationDbPlugin' to Frosty Editor
+
+v1.0.7 - 2026.01.30.1
+--------
+Improvements:
+- Added Tooltips to 'Add' and 'Remove' buttons for the Marked Assets/Bundles feature
+
+Bug Fixes:
+- Fixed issue where 'Remove' buttons for the Marked Assets/Bundles feature were missing their commands
+
+Misc:
+- Changed order of buttons for the Marked Assets/Bundles feature
+
+v1.0.7 - 2026.01.30.0
+--------
+Improvements:
+- Added 'Marked Assets/Bundles' Feature to Bundle Editor
+- Added 'Open Unmodified' option to assets
+
+v1.0.7 - 2025.12.13.0
+--------
+Improvements:
+- Added Read and Write Support for Reflection IDs
+
+v1.0.7 - 2025.10.14.0
+--------
+Improvements:
+- Added "Remember Profile" CheckBox to game selection window
+
+Misc:
+- Updated Credits
+- Added 'App.Title' and replaced instances of "Frosty" and "Frosty Core"
+- Icon for Core Windows now change based on MainWindow Icon
+- Added Icon and minor style changes for KeyPromptWindow
+- When generating the SDK, the 'Finish' button will now restart the Editor/Mod Manager instead of closing it
+- Restored 'Select Game' option in 'File' MenuItem
+
+Technical Changes:
+- Changed Newtonsoft.Json to NuGet Package
+- Cleanup
+
+v1.0.7 - 2025.9.23.0
+--------
+Improvements:
+- Added 'Custom Autosave Directory' option within the Editor
+- Added option to modify game path for selected profile
+
+Bug Fixes:
+- Fixed issue where Editor would not load correctly if launched via .fbproject
+- Fixed issue where ContextMenu for FrostyPropertyGrid had an inconsistent style
+- Fixed issue where Editor/Mod Manager would crash if selection without a 'EbxClassMetaAttribute' was copied
+
+Misc:
+- If game path can not be found for a profile, the user will now be prompted to either update the game path or remove the profile.
+- Modified order for 'Discord RPC' options
+
+v1.0.7 - 2025.9.15.0
+--------
+Improvements:
+- Added 'Unify Assets' plugin that detects and replaces incompatible chunks within assets. (Allows incompatible assets from the Steam or EA version of the game to be compatible with both.)
+
+Misc:
+- Corrected DisplayName for 'Dragon Age™: The Veilguard'
+
+Plugin Changes:
+- [UnifyAssetsPlugin] Added Plugin
+
+v1.0.7 - 2025.9.7.0
+--------
+Bug Fixes:
+- Fixed issue where Editor/Mod Manager would crash if registry key could not be found
+
+v1.0.7 - 2025.9.6.0
+--------
+NOTE: Projects created or saved with this update will not be compatible with previous versions of Frosty. It is recommended that you back up your projects.
+
+Bug Fixes:
+- Fixed issue where 'UseDefaultProfile' would attempt to load if a profile was present in a config file
+- Fixed issue where some assets would fail to duplicate if they had more than one 'TypeInfoGuid' attribute
+- Fixed issue where Editor could crash when copying text to clipboard
+- Fixed issue where Editor/Mod Manager would crash when retrieving an empty string from a config file
+
+Misc:
+- Added MessageBox to alert user if game exe has 'Disable full-screen optimisations' enabled
+- Minor changes to descriptions within Options window
+- Increased size of 'Check for Updates' window
+
+Technical Changes:
+- Added additional invalid characters to validation
+- Removed restriction where only 'Dragon Age: The Veilguard' could be loaded
+- Changes to Default profile loading functionality
+
+v1.0.7 - 2025.6.22.0
+--------
+Improvements:
+- Config files for the Editor/Mod Manager can now be opened from: 'Open Config' under 'Tools'
+
+Technical Changes:
+- 'DragonAgeTheVeilguardSDK.dll' is now the only profile included with the Editor/Mod Manager
+- Added try-catch for PrintLog
+
+v1.0.7 - 2025.6.12.0
+--------
+NOTE: Projects created or saved with this update will not be compatible with previous versions of Frosty. It is recommended that you back up your projects.
+
+Improvements:
+- Added a new 'Recent Projects' MenuItem under File, which can store up to 10 recently opened projects.
+
+Bug Fixes:
+- Fixed issue where 'DiscordRPCHideAsset', 'DiscordRPCHideProject' and 'PrintLog' would always be enabled if not found in config file
+- Fixed issue where the 'Link' would not be read or written when exporting a mod
+
+Technical Changes:
+- Fixed an issue where the Config could not save values that are not a convertible or a JToken, i.e. Lists, Arrays, classes, etc.
+- Mod export validation clean-up
+
+Plugin Changes:
+- [DatapathFixPlugin] Plugin is now disabled by default
+- [DatapathFixPlugin] User will only be prompted to enable the plugin if the EA App version of 'Dragon Age: The Veilguard' is launched. (Will always be prompted for other games unless support is added.)
+
+v1.0.7 - 2025.6.3.0
+--------
+Improvements:
+- Added support for importing meshes that need tangent space compression
+- When an exception is generated, it will now be translated to English when possible.
+
+Bug Fixes:
+- Fixed issue where DiscordRPC would cause the editor to crash when reading the header of a null asset
+- Fixed issue where a duplicated mesh asset would be reverted after an invalid mesh import
+- Fixed issue where the editor would crash when opening an invalid duplicated asset
+
+Misc:
+- Set default skeleton for Dragon Age: The Veilguard
+- Added option to allow end-users to print log when creating ModData
+- Added MessageBox to alert user if Frosty installation is in OneDrive
+- Additional exception information will be added to the output (Type, HResult, message and source)
+- The end-users operating system information and which application the exception occurred on will be added to the exception
+- Added buttons 'Copy Exception', 'Copy Log' and 'Open Logs Folder' to the exception window
+
+Plugin Changes:
+- [TestPlugin] Re-added Plugin (Removed unintentionally from the previous release)
+
+v1.0.7 - 2025.5.15.0
+--------
+Bug Fixes:
+- Fixed issue where incorrect guids were assigned causing the editor to crash when saving certain ebx files
+
+Misc:
+- Update window will now only show the changelog for versions newer than the current version
+
+Technical Changes:
+- Added 'PathMap' to obscure local path in stacktrace
+
+Plugin Changes:
+- [DatapathFixPlugin] Added messagebox when launching game for the first time
+- [DatapathFixPlugin] Removed 'Check for Updates' Functionality
+- [DatapathFixPlugin] Added 'Dragon Age: The Veilguard' icon to Datapathfix.exe
+
+v1.0.7 - 2025.4.30.0
+--------
+Misc:
+- Various 'Check for Updates' Changes
+- Experimental workaround for .fbproject files that are being used by another process
+
+Plugin Changes:
+- Added 'DatapathFixPlugin' to Frosty Editor and Mod Manager
+
+v1.0.7 - 2025.4.24.0
+--------
+Improvements:
+- Additional options for DiscordRPC
+
+Bug Fixes:
+- Fixed issue where ModData would not be deleted when new game patch is detected.
+
+Misc:
+- Removed Frosty Website Link and Added link for 'Frosty DAV Modding' discord.
+
+Technical Changes:
+- Changed versioning to build date and revision
+
+Plugin Changes:
+- [SoundEditorPlugin] Updated 'System.Drawing.Common' Package to 4.7.2
+
+v1.0.7 - 2025.4.20.0
+--------
+Bug Fixes:
+- Fixed 'Remember Profile Choice' Option
+
+Misc:
+- Change geometry data for splash based on app
+
+Technical Changes:
+- Added additional versioning information
+- Moved AboutWindow to FrostyCore
+- Set Default MaxCasFileSize to 1GB
+
+
+v1.0.7 - 2025.4.13.0
+--------
+Improvements:
+- Validation has been added to the encryption key window to prevent invalid keys from being entered
+- Bookmarks will now save and load correctly
+- During mesh import, exceptions will be thrown when Vertex Groups are more than eight for any given vertex and when Weights for any given vertex are below 0.002
+- Minor QOL Improvements to applying mods
+
+Bug Fixes:
+- Fixed issue where temporary editor mods did not get removed
+- Fixed various crashing issues
+- Fix out of range exception when generating typeinfo.cache
+
+Misc:
+- The banner for the 'Dragon Age: The Veilguard' Profile has been changed
+
+Technical Changes:
+- Used HashSets instead of Lists
+- Moved manage ModData functionality to FrostyCore
+- Changed ealayer3.dll to release build
+- Fixes writing cat files
+- Removed 'BlankPlugin', 'LaunchPlatformPlugin' and 'TestPlugin'
+
+
+v1.0.7 - 2025.3.1.0
+--------
+Improvements:
+- .Bin Import/Export: Assets export to .bin by default instead of .xml. During import, you now have the option to only import the data, which keeps the original FileGuid and RootInstanceGuid
+- TexturePlugin: All supported image formats will be shown when importing textures
+- More mod categories have been added for export
+- Validation has been added during the mod export process
+- During mesh import, exceptions will be thrown if an issue is detected with your .fbx file
+- Improved support for plugins that use the 'ToolbarExtension'
+
+Bug Fixes:
+- Fixed issue where FirstMip/H32 data was not being stored for chunks
+- Fixed various bundle related issues
+- Fixed various crashing issues
+
+Options:
+- Added an option in the profile selection window to remove game profile
+
+Misc:
+- UI Fixes and Changes
+- Prevented the user from selecting any profile except Dragon Age: The Veilguard
+
+Plugin Changes:
+- Added support for additional assets to the BundleEditorPlugin and DuplicationPlugin
+- When duplicating an asset within the editor, you now have the option to add the duplicated asset to the bundles of the original asset
+
+v1.0.7 alpha5v4
+-----------------------
+New Features:
+- Added minor support for Mesh import
+- Added support for Localization modding & previewing (Revamped Bioware Localization Plugin)
+- Added support for Mesh previewing
+- Added support for Texture modding & previewing
+- Added minor support for Ebx modding
+
+Improvements:
+- Experimental: significantly improved data explorer responsiveness
+- Ebx: Added YAML export option
+- Ebx: Added option to export debug offsets (Tools->Options)
+- Bundle editor: support for extra types & remove from bundle command
+- Added relevant display names to the fbx export window
+
+Bug Fixes:
+- Fixed some crashing issues due to missing assets when rewriting bundles
+- Improved Profile Launch asynchronous logic
+- Fixed shader compilation not triggering at launch
+- Added crash prevention for registry scan errors
+- Added some fallback parameters for the mesh preview
+- Fixed a crashing issue related to duplicated meshes
+- Fixed default posing issue when importing fem meshes.
+
+Options:
+- Added an option in Tools -> Options to disable shader compilation at launch, for faster launching
+
+Misc:
+- When importing an ebx as .bin file, bypass the ebx writer entirely as a workaround to ebxwriter limitations
+
+# 3. Original Frosty Toolsuite
+
+The original Frosty Toolsuite by GalaxyMan2015 and the Frosty team. https://github.com/CadeEvs/FrostyToolsuite (1.0.6.4 had no changelog of its own, so its entry below is taken from the repository). Mod Manager-only changes are in PATCH_NOTES.md.
+
+v1.0.6.4
+--------
+- Added an icon for Steam shortcuts (#330)
+- Minor quality of life improvements when applying mods (#328)
+- Fixed property grid search crashes (#340)
+- Fixed issue when importing over a duplicated Atlas Texture (#334)
+- Fixed issue where EnumerateRes ignored added bundles (#331)
+- Fixed Remember Profile issue (#329)
+- Fixed thread unsafe HashSet when applying mods (#327)
+- Plugins are no longer compiled automatically, and fixed an xcopy issue (#337)
+
+v1.0.6.3
+--------
+- Improved performance of the EbxWriter
+- Added ReadOnly Star Wars Squadrons profile (#301)
+- Added full Battlefield V profile (#301)
+- Added whitelist option for bundles (#275)
+- Added Math expressions in number textboxes (#291)
+- Fixed launching issues on Steam
+- Fixed bundle adding for manifest games
+- Fixed crashing issues (#260, #261)
+- Fixed small UI inconsistencies (#265, #267, #268)
+- Fixed issue where editor mods didnt get removed (#274)
+- Changed Rotations from YPR to XYZ (#304)
+
+Plugin Changes
+- Added support for more types to the duplication and bundle editor plugins (#276, #277)
+- Added importing support for composite meshes (#262)
+- Added importing support for raw ealayer3 audio
+- Fixed crashing issues when adding meshes to bundles (#313)
+- Fixed crashing issue when exporting certain textures
+
+v1.0.6.3 (Beta 2)
+--------
+- Fixed crashing issues when launching
+- Added ReadOnly Star Wars Squadrons profile (#301)
+- Added full Battlefield V profile (#301)
+- Added Math expressions in number textboxes (#291)
+
+Plugin Changes
+- Fixed issue with mesh importing composite meshes
+- Fixed crashing issues when adding meshes to bundles (#313)
+
+v1.0.6.3 (Beta 1)
+--------
+- Fixed crashing issues (#260, #261)
+- Fixed small UI inconsistencies (#265, #267, #268)
+- Fixed launching issues on Steam
+- Fixed bundle adding for manifest games
+- Fixed issue where editor mods didnt get removed (#274)
+- Improved performance of the EbxWriter
+- Changed Rotations from YPR to XYZ (#304)
+- Added whitelist option for bundles (#275)
+
+Plugin Changes
+- Fixed crashing issue when exporting certain textures
+- Added importing support for composite meshes (#262)
+- Added support for more types to the duplication and bundle editor plugins (#276, #277)
+- Added importing support for raw ealayer3 audio
+
+v1.0.6.2
+--------
+- Fixed memory issue and writing of cat files
+- Fixed issue with bundle editing in older games
+- Fixed crashing issues
+- Improved Loaded Plugins List in Editor
+- Added filter to PointerRef Editor
+- Added Recent Projects to Editor
+
+Plugin Changes
+- Fixed MeshSetEditor inverted tangets
+- Fixed issues with DAI texture edits
+- Fixed issue with texture duplication
+- Fixed issues with rivals meshes and textures
+- Fixed issues with ealayer3 sounds
+- Updated BWLocalizationPlugin
+- Added CompositeMeshAsset part exporting
+
+v1.0.6.2 (Beta 2)
+--------
+- Fixed issue with bundle editing in older games (#240, #248)
+- Fixed crashing issues (#242)
+
+Plugin Changes
+- Fixed crash when the localization chunk doesnt exist but gets modified (#239)
+- Fixed issue with texture duplication (#243)
+- Fixed crash when loading sounds where one chunk doesnt exist (#245)
+- Fixed issues with rivals meshes and textures (#246)
+- Moved DifficultyWeaponTableData into its own plugin (#247)
+
+v1.0.6.2 (Beta 1)
+--------
+- Fixed memory issue and writing of cat files (#222)
+- Fixed about menu support link being cut off (#224)
+- Changed error text for loading a wrong project (#225)
+- Fixed issue with ealayer3 library (#235)
+
+Plugin Changes
+- Fixed crash when exporting textures (#223)
+- Added bundle box to Chunk/Res Editor (#226)
+- Fixed crash in BiowareLocalizationPlugin (#232)
+- Fixed issue for importing sounds (#236)
+
+v1.0.6.2 (Alpha 2)
+--------
+Plugin Changes
+- Fixed issue copying over to Mod Manager (#219)
+
+v1.0.6.2 (Alpha 1)
+--------
+- Improved Loaded Plugins List in Editor (#192)
+- Added filter to PointerRef Editor (#161)
+- Added Recent Projects to Editor (#174)
+- Added CompositeMeshAsset part exporting (#178)
+- Fixed cache being written twice (#167)
+- Fixed issues with DAI texture edits (#198)
+
+Plugin Changes
+- Added LaunchPlatformPlugin option for keeping platform open after game exit (#179)
+- Updated BWLocalizationPlugin (#211)
+- Fixed LaunchPlatformPlugin failing to launch Steam platform (#179)
+- Fixed MeshSetEditor inverted tangets (#155)
+- Fixed issue with importing over rigid meshes (#205)
+
+Technical Changes
+- Added additional information to update panel during cache writing (#167)
+- Fixed issues with CStringControl and FsLocalizationStringDatabase (#172)
+- Fixed issues with ealayer3 sounds (#214)
+
+v1.0.6.1
+--------
+- Fixed NFS: Heat profile being read only
+- Temporarily disabled Update Checker
+
+v1.0.6
+--------
+- Added plugin support
+- Added Sound Import functionality
+- Added Mesh Import functionality
+- Added Bundle Editor
+- Added TextureAsset duplication support (For some games)
+- Added "Copy Guid" button to PointerRef Property Grid items
+- Added cancel button to Mod Applying process
+- Added modding categories to Mod Export window
+- Added experimental NFS: Heat support
+- Added InitFS Viewer
+- Added Type Viewer
+- Added Localized String Editor
+- Added Scan for Games functionality to Prelaunch window
+- Added Refresh MeshVariations functionality
+- Added MeshVariation caching
+- Added TypeInfo caching
+- Added warnings for games containing EasyAntiCheat
+- Added BoxedValueRef editing functionality
+- Added a new Type Editor for Event/Property/Link Connections in the Property Grid
+- Moved location of the Editor and Explorer menu items (Moved from Tools to View)
+- Moved to json format for Frosty Editor and Mod Manager configs
+- Moved config files to local folder under AppData for global access between builds
+- Revamped Sound Editor
+- Revamped layout for Prelaunch window
+- Revamped Home Page
+- Redesigned theme
+
+Plugin Changes
+- Added TypeEditor extension
+- Added Menu extension
+- Added Tab extension
+- Added Option extension
+- Added Data Explorer Context Menu Item extension
+- Added Asset Definition extension
+- Added Localized String Database extension
+- Added ThirdPartyDll extension
+- Added Type Override extension
+- Added Custom Handler extension
+- Added Custom Asset Manager extension
+- Added Custom User Shader extension
+- Added Custom Type Field extension
+- Added Startup Action extension
+- Added ExecutionAction extension
+
+v1.0.6 (Beta 5)
+--------
+- Added "ModDb" support when setting links during mod export process
+- Fixed issues with Battlefield 1 mesh importing (#89)
+- Updated naming scheme for Flatten Hierarchy
+
+Technical Changes
+- Fixed RangeStart calculation for manifest chunks (#94)
+
+v1.0.6 (Beta 4)
+--------
+- Fixed update checking release versions
+
+v1.0.6 (Beta 3)
+--------
+- Added version checking functionality
+- Added missing SoundEditor plugin
+
+Technical Changes
+- Fixed compression loading issue
+- Fixed character crash issue (#52)
+- Fixed localization issue (#55)
+
+v1.0.6 (Beta 2)
+--------
+- Improved option descriptions (#42)
+- Fixed crashing issue when loading Garden Warfare 1 and 2 (#41)
+
+Technical Changes
+- Added missing PVZDeobfuscator to FrostySdk project (#41)
+- Improved version logic
+
+v1.0.6 (Beta 1)
+--------
+- Added caching for type info loading process (#31)
+- Added caching to MeshVariationDataBase loading process (#22)
+- Added drag and drop functionality for editor tabs in the Editor (#20)
+- Added InitFs reading support for Plants vs Zombies: Garden Warfare 1 and 2 (#11)
+- Added visual when hovering over tabs in the Editor (#8)
+- Added styling for ComboBox (#9)
+- Added source code link to convient links section in Editor (#18)
+- Revamped styling for cancel functionality during loading process (#37)
+- Modified DisplayModuleInId option to be false by default
+- Fixed InitFs loading for Need for Speed: Rivals, Need for Speed: Online, and Battlefield 4 (#10)
+- Fixed references under reference tab not updating until selection changes (#17)
+- Fixed numerous profile banners (#19)
+- Fixed ScalableEmitterDocument asset not using the correct icon (#6)
+- Fixed hard crashing when config gets corrupted
+- Fixed minor inconsistencies with UI
+
+Technical Changes
+- Added writing functionality for ulong (#17)
+- Added BC1_UNorm extended header for texture arrays (#17)
+- Fixed opening certain textures that use SRGB flags (#33)
+- Removed the reading and writing of int32 in Texture resource for Star Wars Battlefront II (#2)
+
+Plugin Changes
+- Added editor support for Localized Strings (#19)
+- Fixed crash when removing all additional meshes in scene (#19)
+- Fixed localized string export encoding (#1)
+- Fixed escaping of characters in exported localized strings which have both quotes and commas (#1)
+
+v1.0.6 (Alpha 5)
+--------
+- Config files are now stored in AppData
+- Fixed an issue where type overrides weren't appearing in non-categorized property grids
+- Fixed an issue where the Lua Editor wasn't open properly
+
+v1.0.6 (Alpha 4)
+--------
+- Separated "Loading Mods" and "Applying Handlers"
+- Added progress bar to "Applying Handlers"
+
+v1.0.6 (Alpha 3)
+--------
+- Added support for launching games on other platforms (EA Desktop, EpicGames, and Steam)
+- Added the ability for the Editor to apply exported mods located in "Mods/<selected_profile/"
+- Fixed an issue where an sdk couldn't be created for Battlefield V
+
+Plugin Support
+- Added "LaunchPlatformPlugin"
+- Added icon support for the Data Explorer Context Menu Item extension
+- Modified the CustomEditorExecution extension into ExecutionActions (Example within the TestPlugin project)
+
+v1.0.6 (Alpha 2)
+--------
+- Added TextureAsset duplication support (For some games)
+- Added "Copy Guid" button to PointerRef Property Grid items
+- Revamped Home Page
+- Revamped InitFs Explorer
+- Modified the PointerRefEditor objects list to prioritize objects with custom transient ids when sorting
+- Modified the location of the Editor and Explorer menu items (Moved from Tools to  View)
+- Modified the StructEditor's text to be a read-only Textbox instead of a TextBlock (Guids can now be selected again)
+- Modified SubWorldReferenceObjectData to use a PointerRef  (Bundle) instead of a string (BundleName) apart of TestPlugin
+- Modified the "Enter Key" window to specify the developers cannot provide the encryption key
+- Fixed an issue where the ModData cas files weren't getting deleted between launches
+- Fixed an issue where importing incorrect meshes through the MeshSetEditorPlugin would close the Editor instead of printing into the log
+- Fixed an issue where the PropertyGrid couldn't filter non-exportable guids
+- Fixed an issue where duplicated assets weren't getting assigned a new root instance guid
+- Fixed an issue where Plants Vs Zombies Garden Warfare 1 would crash on startup
+- Fixed an issue where assets couldn't be opened in the Legacy Explorer
+- Fixed an issue where the Chunk/Res Explorer had an inconsistent style
+- Fixed an issue where the Bundle Editor had an inconsistent style
+- Fixed an issue where the Legacy Database Editor had an inconsistent style
+- Fixed an issue where the Sound Editor's toolbar had an inconsistent style
+- Fixed an issue where the Sound Editor's properties panel couldn't be scaled
+- Fixed an issue where the Editor had visual artifacts due to an incorrect render edge mode
+
+Plugin Support
+- Moved duplication functionality to DuplicationPlugin
+- Moved GetUnmodifiedEbx() into GetEbx() as a bool parameter, "getUnmodifiedData", and defaults to false.
+- Added Custom Asset Manager extension
+- Added Custom User Shader extension
+- Added Custom Type Field extension
+- Added Startup Action extension
+- Added GetEbxByPrimaryInstanceGuid()
+- Added "Modification Reason" and "Index" parameters to ItemModifiedEventArgs
+- Modified the PluginValidForProfile and PluginNotValidForProfile to now take in the Profile Version instead of the Profile Name
+- Modified numerous functions and members to be virtual within DeferredRenderScreen2 (Can now be overridden through plugins)
+
+v1.0.6 (Alpha 1)
+--------
+- Added plugin support
+- Moved all editors to plugin system
+- Added Sound Import functionality
+- Added Mesh Import functionality
+- Added Bundle Editor
+- Added cancel button to Mod Applying process
+- Added modding categories to Mod Export window
+- Added experimental NFS: Heat support
+- Added InitFS Viewer
+- Added Type Viewer
+- Added Scan for Games functionality to Prelaunch window
+- Added Refresh MeshVariations functionality
+- Added warnings for games containing EasyAntiCheat
+- Added BoxedValueRef editing functionality
+- Added a new Type Editor for Event/Property/Link Connections in the Property Grid
+- Moved to json format for Frosty Editor config
+- Revamped Localized String Editor
+- Revamped Sound Editor
+- Revamped layout for Prelaunch window
+- Redesigned theme
+
+Plugin Support
+- Added TypeEditor extension
+- Added Menu extension
+- Added Tab extension
+- Added option extension
+- Added Data Explorer Context Menu Item extension
+- Added Asset Definition extension
+- Added Localized String Database extension
+- Added ThirdPartyDll extension
+- Added Type Override extension
+- Added Custom Handler extension
+
+v1.0.5.9
+--------
+ - Added Battlefield: Hardline profile
+ - Fix for FIFA20 launching issues
+
+v1.0.5.8
+--------
+ - Added Plants vs Zombies: Battle for Neighbourville Read Only profile
+ - Added the ability to update a games profile SDK when the game is updated
+ - Export settings for meshes will now remember the last skeleton used
+ - Added the ability to select the render device the viewport will use (From options)
+ - Added the ability to merge ShaderBlockDepot changes from multiple mods
+ - Fixed issue with exporting BFV meshes with skeletons
+
+v1.0.5.7
+--------
+- Added FIFA20 full profile
+- Updated SDK for SWBF2
+- Updated SDK for BFV
+- Updated SDK for Anthem
+- Fixed crash when attempting to load meshes in BFV
+
+v1.0.5.6
+--------
+- Added filtering to the property grid. Can filter by property name or by an internal/external guid
+- Fixed an issue where newer format EBX were not rewriting correctly
+- Fixed an issue where the editor would crash when trying to display an invalid reference
+- Fixed some more reference assigning issues
+
+v1.0.5.5
+--------
+- Fix for legacy db changes causing game to crash in Madden20
+- Fix for crashing when attempting to edit network registry assets
+- Small fix for ShaderBlockDepot boolean edits
+- Fix for extra / detection in duplicate asset filename
+
+v1.0.5.4
+--------
+- Added Madden20 full profile
+- Added Plants vs Zombies Garden Warfare read only profile
+- Added the ability to add and remove new root level instances to an ebx (via the View Instances dialog)
+- Added the ability to rename and duplicate instances via same dialog
+- Added the ability to copy and paste objects and arrays
+- Added the ability to duplicate an asset (and change its type) comes with a long list of caveats
+- Modifying mesh materials and object variations in SWBF2 will now update the appropriate ShaderBlockDepot files
+- Added more inline classes to SWBF2 profile
+- Fixed crash that would result when you saved at the same time an autosave was being performed
+- Fixed an issue that would result in the pitch in FIFA19 appearing white (as well as potentially other bundle related issues)
+- Fixed a couple of type info generation related issues for Mass Effect
+- Fixed an issue where the PointerRef dropdown box would appear cut off, not allowing you to scroll all the way to the bottom
+- Fixed setting a shader to null in a mesh material would result in a crash
+
+v1.0.5.3
+--------
+- Fix to numerous assets not being able to be opened
+
+v1.0.5.1
+--------
+- Fixed saving project with kit previewer open crashing
+- Fixed crash when exporting skinned meshes from Anthem
+- Fixed sound continuing to play when using the close all documents command
+
+v1.0.5
+------
+- Added a reference viewer, allowing the user to see where an asset is referenced and what it references
+- Added a bundle reference viewer, allowing the user to see what bundles an asset is in (was previously a right click to log option)
+- Added read only profile for Anthem
+- Added read only profile for Battlefield V
+- Added read only profile for Need for Speed Rivals
+- Added an experimental kit previewer for Fifa
+- Added the ability to bookmark legacy items
+- Added a few legacy asset editors/viewers (DB, DDS, BIG, AST, etc.)
+- Added a shader compilation system for the renderer allowing the end user to author their own shaders to use in place of the built in shader
+- Added experimental resource explorer, allowing the exporting and importing of raw res and chunk files
+- Added experimental localized string viewer with the ability to export all strings and ids to a csv file (no editing)
+- Added experimental ebx export to xml (found under tools)
+- Added discord RPC functionality
+- Added a linear transform editor that shows the position, rotation (as Yaw/Pitch/Roll) and scale
+- Added a patch summary window when a game has been updated showing which files have been added/modified/removed
+- Added an options window for configuring some basic Frosty options
+- Added the ability to view texture and variation db locations for each variation of a mesh material
+- Added FIFA19 full profile (editing now enabled)
+- Added a new skeleton picker (allows filtering and folders)
+- Added a branch tree view for conversations in DAI, MEA and Anthem, allowing the user to access previously inaccessible items
+- Exporting a composite mesh will now export any embedded composite part transforms
+- Improved start times of the application and apply times for most games
+- Moved legacy viewer for Fifa/Madden to the same location as the data explorer with a menu item to switch between the two
+- Revamped the property grid, allowing for increased functionality
+- Revamped the mesh renderer, better rendering, and more responsive
+- Fixed the save on close prompt, will cancel the close request if the user clicks the x instead of Yes or No
+- Fixed a crash when exporting uncompressed volume textures as non DDS formats
+- Fixed FIFA19 meshes exporting incorrectly
+- Updated SDKs to the latest patch version
+
+v1.0.4.5
+--------
+- Added a Battlefield4 profile
+- Added the ability to import/export textures (2d/array/cube) to and from PNG/TGA/HDR and DDS
+- Fixed an issue with Windows 10 update 1809 unable to launch modded games
+- Updated various SDKs to latest patch version
+- And other nice things
+
+v1.0.4.4
+--------
+ - Added a read-only FIFA19 profile
+ - Added Cubemap/Volume and Texture array import support
+ - Fixed a crash when viewing specific SWBF2 models
+ - Mouse over effects on list/tree controls now more consistent
+ - Fixed an issue where PVZ2 changes would cause the game to crash
+
+v1.0.4.3
+--------
+ - Added Madden NFL 19 profile
+ - Added Plants vs Zombies 2 profile
+ - Added Battlefield1 profile
+ - Fixed numerous frosty window issues and enabled DPI support
+ - Fixed crash with NFS16 and DAI when initially loading the data
+ - Fixed an issue where legacy file changes in Fifa/Madden were not being applied correctly on project load
+
+v1.0.4.2
+--------
+ - Fixed the modding process for Star Wars: Battlefront II after the latest patch changed the layout
+ - Added taskbar progress to all tasks with a progress bar
+ - Fixed issue with new projects with no modifications were being autosaved
+
+v1.0.4.1
+--------
+ - Can now load other language databases via config using category Init and key Language (some examples include English,Russian,SimplifiedChinese,TraditionalChinese,etc.)
+ - If language database for specified language does not exist, editor will not crash
+ - Fixed issue with BC5 textures being improperly exported
+
+v1.0.4
+------
+ - Config selection at launch
+ - SVG Preview/Import/Export
+ - AtlasTexture Preview/Import/Export
+ - DelayLoadBundle explorer for DAI
+ - IES Preview
+ - NFS Payback support
+ - Dialog paths saved to INI
+ - New mod export window
+ - Mod settings saved to project, mod author can also be set in INI to be used as default using category ModSettings and key Author
+ - Various prompts to save project if unsaved
+ - Autosave with options settable in INI using category Autosave and keys MaxCount and Period
+ - Various UI tweaks
+ - Auto hash text entered into int/uint fields and convert from hex if starting with 0x
+ - Ebx writing speed improvements per change
+ - Using actual Frostbite BRDF's in mesh preview renderer
+ - Some classes now have descriptions
+ - Saving project will correctly update open tab headers
+ - Copy/Paste for property grid for all basic object types
+ - Insert and RemoveAll added to list context menu
+ - Variation database now only loads when opening a mesh for the first time (speeds up initial loading)
+ - Prompt appears when opening an asset, instead of freezing UI on large assets
+ - Data is accessible and editable while the game is running
+ - “Find in Data Explorer” will now clear the Search Filter
+ - You can now double click a class to create it in the Class Selection window
+ - Filter auto focused on class selection window open
+ - Improvements to texture import logic
+
+v1.0.3.1
+--------
+- Fixed texture replacement crashing in SWBF2
+- Added verification for symbolic link creation, error produced if any failed to create.
+- Added the ability to create new VisualUnlockSkin/Part assets and MeshAndVariationPair assets
+- Fixed issue with ini file getting corrupted causing a crash, now ini is recreated (user must reselect executable)
+
+v1.0.3final
+-----------
+- Added Star Wars: Battlefront 2 game profile
+- Added Wireframe render mode to mesh preview
+- Filtering in data explorer now ignores case
+- Fixed bug with Fifa18 meshes crashing on preview
+- Updated SDKs for various games
+- Set bcrypt.dll to compile without any VC dependencies (may or may not fix peoples issues)
+
+v1.0.3alpha4
+------------
+- Added bookmark folders
+- Added bookmark renaming
+- Added Fifa18 game profile
+- Added scrollable tab control for the main tab panel (instead of stacking)
+- Added custom splash screen banners for each supported game
+- Added new task dialog, provides more feedback during import/export activities
+- Added new view modes for mesh preview (Base/Specular color, Normals, MaterialAO, Smoothness, Metallic, Reflectance, Reflections and Ambient)
+- Changes to mesh materials are now reflected dynamically in render viewport (For tints/colors that have been implemented in the shader)
+- Rendering improvements across all games (except NFS). Preview should now reflect game rendering more closely.
+- Fixed numerous issues with composite mesh previews and mesh preview state
+- Fixed sound preview to disable export/play buttons on unsupported sounds, and correctly reports sound has been exported
+- Moved back to v1.0.2b bcrypt.dll until issues can be resolved properly
+
+v1.0.3alpha3
+------------
+- Fixed bcrypt.dll compilation issues
+- Fixed issue with DAI infinite load when a specific bundle was edited
+- Fixed issue with DAI and insufficient memory, attempting to load localized texts
+- Fixed crash with previewing and exporting meshes in SWBF and Fifa17
+
+v1.0.3alpha2
+------------
+- Fixed out of date SDK used in MEA
+- Disabled non working import button from sounds
+- Packaged fifaconfig workaround with editor
+
+v1.0.3alpha
+-----------
+- Fixed an issue with compressing certain files (Compression Failed error)
+- LZ4 compression now used to compress data for games that use it (MEC, SWBF)
+- Drastically reduced time and storage capacity it take to apply mods for all games
+- Implemented new texture formats for preview and export
+- Added Searching/Filtering of assets in the data explorer
+- Added the ability to save bookmarks
+- Added more advanced asset editing capabilities, including class instantiation, and removing elements from the middle of arrays
+- Added mesh 3d preview (import to come)
+- Added sound preview and export (import to come)
+- Added lua asset editing (with lua compilation if required)
+- Added support for DragonAge, NeedForSpeed, Fifa17
+- Added rudimentary legacy file editing support for Fifa17
+
+v1.0.2a
+-------
+ - Fixed certain assets showing a blank properties page
+
+v1.0.2
+------
+- Array and ref editing added to property grid
+- Localized string parser and index editor for property grid added
+- Double click now expands property grid entry
+- Tabbing through property grid values should be more consistent
+- Unreferenced ebx classes can now be selected in the property grid for editing
+
+v1.0.1b
+-------
+- Relaxed the checks for importing textures as it was flagging even correct 2d textures as not
+
+v1.0.1a
+-------
+- Hotfix to not try and open a superbundle if it does not exist, but the toc does.
+
+v1.0.1
+------
+- All ThirdParty DLLs are now unblocked automatically
+- Ascii FBX, OBJ, and DAE options added to exporting meshes
+- Previewing and exporting 2d array, cubemap, 3d textures now work correctly
+- Disabled importing of 2d array, cubemap and 3d textures for now (original implementation would import them incorrectly)
+- Can view individual slices of multi dimensional textures using the slices combobox
+- Added an exception window for all unhandled global exceptions
+
+v1.0.0 (Public Release)
+-----------------------
+- First release

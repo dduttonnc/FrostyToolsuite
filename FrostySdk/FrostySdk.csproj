@@ -117,10 +117,15 @@
     <Compile Include="IO\EbxWriter.cs" />
     <Compile Include="IO\EbxYamlWriter.cs" />
     <Compile Include="IO\EbxXmlWriter.cs" />
+    <Compile Include="IO\CacheReadStream.cs" />
+    <Compile Include="IO\FileWindowStream.cs" />
     <Compile Include="IO\LegacyBinarySbReader.cs" />
+    <Compile Include="IO\LegacyDeltaSbReader.cs" />
     <Compile Include="IO\NativeReader.cs" />
     <Compile Include="DataVersions.cs" />
     <Compile Include="DiagnosticLog.cs" />
+    <Compile Include="WineSupport.cs" />
+    <Compile Include="WineLaunch.cs" />
     <Compile Include="HandlerTiming.cs" />
     <Compile Include="DbObject.cs" />
     <Compile Include="IO\NativeWriter.cs" />
@@ -135,6 +140,7 @@
     <Compile Include="Managers\FileSystemManager.cs" />
     <Compile Include="Managers\KeyManager.cs" />
     <Compile Include="Managers\Loaders\CasAssetLoader.cs" />
+    <Compile Include="Managers\Loaders\CasAssetLoader.Veilguard.cs" />
     <Compile Include="Managers\Loaders\EdgeAssetLoader.cs" />
     <Compile Include="Managers\Loaders\AnthemAssetLoader.cs" />
     <Compile Include="Managers\Loaders\PVZAssetLoader.cs" />
@@ -153,6 +159,8 @@
     <Compile Include="TypeLibrary.cs" />
     <Compile Include="Utils.cs" />
     <Compile Include="Utils\HuffmanDecoder.cs" />
+    <Compile Include="LoadTimings.cs" />
+    <Compile Include="MemoryPeak.cs" />
     <Compile Include="WorkerPool.cs" />
   </ItemGroup>
   <ItemGroup>

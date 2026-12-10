@@ -13,20 +13,16 @@ namespace FrostyModManager.Windows
     {
         public string ProfileName { get; set; }
         private List<FrostyPack> packs;
-        private bool isRename;
+        private string currentName;
 
-        public AddProfileWindow(string title, string button, List<FrostyPack> frostyPacks)
+        public AddProfileWindow(string title, string button, List<FrostyPack> frostyPacks, string renaming = null)
         {
             InitializeComponent();
 
             Title = title;
             addButton.Content = button;
             packs = frostyPacks;
-
-            if (title.Contains("Rename"))
-            {
-                isRename = true;
-            }
+            currentName = renaming;
 
             Window mainWin = Application.Current.MainWindow;
             if (mainWin != null)
@@ -47,21 +43,22 @@ namespace FrostyModManager.Windows
 
         private void addButton_Click(object sender, RoutedEventArgs e)
         {
-            string profileName = profileNameTextBox.Text;
+            string profileName = profileNameTextBox.Text.Trim();
             
             if (string.IsNullOrWhiteSpace(profileName))
             {
-                FrostyMessageBox.Show("Pack name cannot be empty", "Frosty Mod Manager");
+                FrostyMessageBox.Show("Pack name cannot be empty", "Universal Frosty Mod Manager");
                 return;
             }
 
-            if (!isRename && packs.Any(s => string.Equals(s.Name, profileName, StringComparison.OrdinalIgnoreCase)))
+            // [DAI fix] checked after trimming, so "Default " can't make a second Default pack; a rename only clashes with the other packs
+            if (packs.Any(s => s.Name != currentName && string.Equals(s.Name, profileName, StringComparison.OrdinalIgnoreCase)))
             {
-                FrostyMessageBox.Show("A pack with this name already exists", "Frosty Mod Manager");
+                FrostyMessageBox.Show("A pack with this name already exists", "Universal Frosty Mod Manager");
                 return;
             }
 
-            ProfileName = profileName.Trim();
+            ProfileName = profileName;
             DialogResult = true;
             Close();
         }

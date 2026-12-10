@@ -82,21 +82,29 @@ namespace FrostySdk.Managers
             }
         }
 
+        internal class LoadPipeline<TToc> : LoadPipeline<TToc, DbObject>
+        {
+            public LoadPipeline(AssetManager inParent, IList<string> inNames, Func<int, TToc> inReadToc, Func<TToc, int> inBundleCount, Func<TToc, int, int, DbObject[]> inReadBundles, int inBatchSize = 64)
+                : base(inParent, inNames, inReadToc, inBundleCount, inReadBundles, inBatchSize)
+            {
+            }
+        }
+
         // [DAI fix] shared by the loaders: tocs and bundles are read ahead on the worker pool and handed back in load order
-        internal class LoadPipeline<TToc>
+        internal class LoadPipeline<TToc, TBundle>
         {
             private class BundleBatch
             {
                 public int SbIndex;
                 public int Start;
-                public Task<DbObject[]> Task;
+                public Task<TBundle[]> Task;
             }
 
             private readonly AssetManager parent;
             private readonly IList<string> names;
             private readonly Func<int, TToc> readToc;
             private readonly Func<TToc, int> bundleCount;
-            private readonly Func<TToc, int, int, DbObject[]> readBundles;
+            private readonly Func<TToc, int, int, TBundle[]> readBundles;
             private readonly Task<TToc>[] tocs;
             private readonly int tocWindow;
             private readonly int maxBatches;
@@ -107,7 +115,7 @@ namespace FrostySdk.Managers
             private int nextStart;
 
             // readToc and readBundles run on worker threads and must only read
-            public LoadPipeline(AssetManager inParent, IList<string> inNames, Func<int, TToc> inReadToc, Func<TToc, int> inBundleCount, Func<TToc, int, int, DbObject[]> inReadBundles, int inBatchSize = 64)
+            public LoadPipeline(AssetManager inParent, IList<string> inNames, Func<int, TToc> inReadToc, Func<TToc, int> inBundleCount, Func<TToc, int, int, TBundle[]> inReadBundles, int inBatchSize = 64)
             {
                 parent = inParent;
                 names = inNames;
@@ -126,13 +134,16 @@ namespace FrostySdk.Managers
 
             public TToc WaitToc(int sbIndex)
             {
+                LoadTimings.BeginSuperBundle(names[sbIndex]);
                 Pump(sbIndex);
+                long start = LoadTimings.Now;
                 TToc toc = tocs[sbIndex].GetAwaiter().GetResult();
+                LoadTimings.Add(LoadTimings.Step.WaitTocs, start);
                 Pump(sbIndex);
                 return toc;
             }
 
-            public DbObject[] WaitBatch(int sbIndex, int start)
+            public TBundle[] WaitBatch(int sbIndex, int start)
             {
                 if (batches.Count == 0)
                     Pump(sbIndex);
@@ -141,6 +152,7 @@ namespace FrostySdk.Managers
                 Debug.Assert(batch.SbIndex == sbIndex && batch.Start == start);
 
                 // keep scheduling while a toc that is holding up later batches finishes
+                long waitStart = LoadTimings.Now;
                 while (!batch.Task.IsCompleted)
                 {
                     Task toc = BlockingToc();
@@ -152,7 +164,8 @@ namespace FrostySdk.Managers
                 }
 
                 batches.Dequeue();
-                DbObject[] parsed = batch.Task.GetAwaiter().GetResult();
+                TBundle[] parsed = batch.Task.GetAwaiter().GetResult();
+                LoadTimings.Add(LoadTimings.Step.WaitWorkers, waitStart);
                 Pump(sbIndex);
                 return parsed;
             }
@@ -169,7 +182,13 @@ namespace FrostySdk.Managers
                 while (nextToc < names.Count && nextToc < sbIndex + tocWindow)
                 {
                     int i = nextToc++;
-                    tocs[i] = WorkerPool.Run(() => readToc(i));
+                    tocs[i] = WorkerPool.Run(() =>
+                    {
+                        long start = LoadTimings.Now;
+                        TToc toc = readToc(i);
+                        LoadTimings.Add(LoadTimings.Step.WorkTocs, start);
+                        return toc;
+                    });
                 }
 
                 while (batches.Count < maxBatches && nextSb < nextToc && tocs[nextSb].IsCompleted)
@@ -189,7 +208,13 @@ namespace FrostySdk.Managers
                     {
                         SbIndex = nextSb,
                         Start = start,
-                        Task = WorkerPool.Run(() => readBundles(toc, start, count))
+                        Task = WorkerPool.Run(() =>
+                        {
+                            long workStart = LoadTimings.Now;
+                            TBundle[] parsed = readBundles(toc, start, count);
+                            LoadTimings.Add(LoadTimings.Step.WorkParse, workStart);
+                            return parsed;
+                        })
                     });
                     nextStart += count;
                 }

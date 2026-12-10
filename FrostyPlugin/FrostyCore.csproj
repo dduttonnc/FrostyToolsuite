@@ -148,6 +148,7 @@
     <Compile Include="Extensions\TextExtension.cs" />
     <Compile Include="Extensions\ToolbarExtension.cs" />
     <Compile Include="FrostyConfiguration.cs" />
+    <Compile Include="DetailsSizer.cs" />
     <Compile Include="FrostyLogger.cs" />
     <Compile Include="FrostyProfileTaskWindowLogger.cs" />
     <Compile Include="FrostyTaskLogger.cs" />
@@ -165,6 +166,10 @@
     <Compile Include="IO\FrostyModReader.cs" />
     <Compile Include="IO\FrostyModWriter.cs" />
     <Compile Include="IO\MemoryReader.cs" />
+    <Compile Include="IO\ProjectFile.cs" />
+    <Compile Include="IO\ProjectFileWriter.cs" />
+    <Compile Include="IO\ProjectFormat.cs" />
+    <Compile Include="IO\SaveFormat.cs" />
     <Compile Include="Mod\BaseModResource.cs" />
     <Compile Include="Mod\BundleModResource.cs" />
     <Compile Include="Mod\ChunkResource.cs" />
@@ -188,6 +193,7 @@
     <Compile Include="Mod\RuntimeResources.cs" />
     <Compile Include="Mod\RuntimeResResource.cs" />
     <Compile Include="Sdk\FBTypes\Bf2042.cs" />
+    <Compile Include="SharedConfig.cs" />
     <Compile Include="TypeExtensions.cs" />
     <Compile Include="Utils\HalfUtils.cs" />
     <Compile Include="Utils\UpdateCheckerUtils.cs" />
@@ -209,6 +215,9 @@
     <Compile Include="Windows\ManageModDataWindow.xaml.cs">
       <DependentUpon>ManageModDataWindow.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Windows\OptionsWindow.Sidebar.cs">
+      <DependentUpon>OptionsWindow.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Windows\OptionsWindow.xaml.cs">
       <DependentUpon>OptionsWindow.xaml</DependentUpon>
     </Compile>
@@ -228,7 +237,10 @@
     <Compile Include="Commands\ItemDoubleClickCommand.cs" />
     <Compile Include="Config.cs" />
     <Compile Include="DaiPatchVersion.cs" />
+    <Compile Include="DeadSpaceOtherFrosty.cs" />
+    <Compile Include="InstanceMarks.cs" />
     <Compile Include="DiagnosticReport.cs" />
+    <Compile Include="MirrorsEdgeOfflineFix.cs" />
     <Compile Include="Controls\Editors\FrostyArrayEditor.cs" />
     <Compile Include="Controls\Editors\FrostyBlobEditor.cs" />
     <Compile Include="Controls\Editors\FrostyBooleanEditor.cs" />
@@ -266,6 +278,9 @@
     <Compile Include="Converters\StringToPathDataConverter.cs" />
     <Compile Include="Converters\TreeViewListSortConverter.cs" />
     <Compile Include="FrostyProject.cs" />
+    <Compile Include="DaiTextureChunks.cs" />
+    <Compile Include="ModImport.cs" />
+    <Compile Include="ProjectImport.cs" />
     <Compile Include="Handlers\LegacyCustomActionHandler.cs" />
     <Compile Include="Interfaces\IEditorWindow.cs" />
     <Compile Include="Legacy\LegacyFileEntry.cs" />
@@ -299,6 +314,9 @@
     </Compile>
     <Compile Include="Windows\FrostyTaskWindow.xaml.cs">
       <DependentUpon>FrostyTaskWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Windows\FolderListWindow.xaml.cs">
+      <DependentUpon>FolderListWindow.xaml</DependentUpon>
     </Compile>
     <Compile Include="Windows\PatchSummaryWindow.xaml.cs">
       <DependentUpon>PatchSummaryWindow.xaml</DependentUpon>
@@ -374,6 +392,10 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Windows\FrostyTaskWindow.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Windows\FolderListWindow.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>

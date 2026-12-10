@@ -32,7 +32,22 @@ namespace FrostyModManager
         }
 
         public static string LaunchProfile { get; private set; }
+
+        // [DAI fix] set when the Mod Manager restarts itself into the same game
+        public static string StartProfile { get; private set; }
+
+        // [DAI fix] Launch on the Load Profile window: StartPlay repeats it after a restart, LaunchAfterLoad launches once the Mod Manager has loaded
+        public static bool StartPlay { get; private set; }
+        public static bool LaunchAfterLoad { get; set; }
         public static string LaunchArgs { get; private set; }
+
+        // [DAI fix] Shift held at start shows the game list even when a game is remembered
+        public static bool ShiftAtStart { get; private set; }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern short GetAsyncKeyState(int key);
+
+        public static bool ShiftHeld() => (GetAsyncKeyState(0x10) & 0x8000) != 0;
 
         public static PluginManager PluginManager { get => Frosty.Core.App.PluginManager; private set => Frosty.Core.App.PluginManager = value; }
         public static NotificationManager NotificationManager { get => Frosty.Core.App.NotificationManager; private set => Frosty.Core.App.NotificationManager = value; }
@@ -53,10 +68,12 @@ namespace FrostyModManager
             Frosty.Core.App.Version = version + " - " + Frosty.Core.App.BuildVersion;
 
             Frosty.Core.App.IsEditor = false;
-            Frosty.Core.App.Title = "Frosty Mod Manager";
+            Frosty.Core.App.Title = "Universal Frosty Mod Manager";
 
             Logger = new FrostyLogger();
-            Logger.Log("Frosty Mod Manager v{0}", Frosty.Core.App.Version);
+            Logger.Log("Universal Frosty Mod Manager v{0}", Frosty.Core.App.Version);
+            if (WineSupport.IsWine)
+                Logger.Log(WineSupport.Describe());
 
             FileUnblocker.UnblockDirectory(".\\");
             AppDomain.CurrentDomain.AssemblyResolve += CurrentDomain_AssemblyResolve;
@@ -83,8 +100,9 @@ namespace FrostyModManager
         {
             Exception exp = e.Exception;
             DiagnosticLog.Detail("Unhandled error: " + exp);
+            TrayIcon.Remove();
 
-            FrostyExceptionBox.Show(exp, "Frosty Mod Manager");
+            FrostyExceptionBox.Show(exp, "Universal Frosty Mod Manager");
             Environment.Exit(0);
         }
 
@@ -119,6 +137,8 @@ namespace FrostyModManager
 
         private void Application_Startup(object sender, StartupEventArgs e)
         {
+            ShiftAtStart = ShiftHeld();
+
             if (!File.Exists($"{Frosty.Core.App.GlobalSettingsPath}/manager_config.json"))
             {
                 Config.UpgradeConfigs();
@@ -128,9 +148,28 @@ namespace FrostyModManager
             // [DAI fix] CPU Threads and CPU Priority options
             Frosty.Core.Windows.ModManagerOptionsData.ApplyPerformanceSettings();
             Frosty.Core.Windows.ModManagerOptionsData.ApplyLogCleanup();
+            // [DAI fix] the log is always saved to the Logs folder
+            DiagnosticLog.StartLogFile(DiagnosticLog.LogsFolder, (Logger as FrostyLogger)?.LogText);
             Frosty.Core.Windows.ModManagerOptionsData.ApplyDiagnosticSetting();
             Frosty.Core.Windows.ModManagerOptionsData.ApplyTheme();
+            // [DAI fix] Icons and Font Size options
+            Frosty.Core.Windows.ModManagerOptionsData.ApplyIconSet();
+            Frosty.Core.Windows.ModManagerOptionsData.ApplyFontSize();
+            Frosty.Core.Windows.ModManagerOptionsData.ApplyColumnDividers();
+            Frosty.Core.Windows.ModManagerOptionsData.ApplySmoothResize();
             Frosty.Core.Windows.ModManagerOptionsData.ApplyModTooltips();
+            Frosty.Core.Windows.ModManagerOptionsData.ApplyToolbarTools();
+            Frosty.Core.Windows.ModManagerOptionsData.ApplyShortcutButton();
+            Frosty.Core.Windows.ModManagerOptionsData.ApplyPaneArt();
+            Frosty.Core.Windows.ModManagerOptionsData.ApplyLogWrap();
+
+            // [DAI fix] Single Instance option; a desktop shortcut still launches while Frosty is open
+            bool shortcut = e.Args.Length > 2 && e.Args[0] == DesktopShortcut.Argument;
+            if (!shortcut && !SingleInstance.Check())
+            {
+                Current.Shutdown();
+                return;
+            }
 
             StringBuilder sb = new StringBuilder();
             if (e.Args.Length > 0)
@@ -140,7 +179,7 @@ namespace FrostyModManager
                 {
                     if (e.Args.Length < 2)
                     {
-                        FrostyMessageBox.Show("-launch argument found, but missing profile name", "Frosty Mod Manager");
+                        FrostyMessageBox.Show("-launch argument found, but missing profile name", "Universal Frosty Mod Manager");
                         Current.Shutdown();
                         return;
                     }
@@ -154,9 +193,31 @@ namespace FrostyModManager
                         sb.Append(arg + " ");
                     }
                 }
+                // [DAI fix] desktop shortcut: -shortcut "<profile>" "<pack>" [game args]
+                else if (arg == DesktopShortcut.Argument && e.Args.Length > 2)
+                {
+                    for (int i = 3; i < e.Args.Length; i++)
+                        sb.Append(e.Args[i] + " ");
+                    LaunchArgs = sb.ToString().Trim();
+
+                    string profile = e.Args[1];
+                    string pack = e.Args[2];
+                    Dispatcher.BeginInvoke(new Action(() => DesktopShortcut.Run(profile, pack)));
+                    return;
+                }
+                else if (arg == "-profile" && e.Args.Length > 1)
+                {
+                    StartProfile = e.Args[1];
+                    string then = e.Args.Length > 2 ? e.Args[2] : "";
+                    StartPlay = then == "-play";
+                    LaunchAfterLoad = then == "-loadandplay";
+                }
             }
 
             LaunchArgs = sb.ToString().Trim();
+
+            // [DAI fix] set here so a desktop shortcut can start without the Load Profile window
+            StartupUri = new Uri("/FrostyModManager;component/Windows/PrelaunchWindow2.xaml", UriKind.Relative);
         }
 
         public static void CheckVersion()

@@ -19,6 +19,7 @@ using System.ComponentModel;
 using FrostySdk.Ebx;
 using Frosty.Core.Controls.Editors;
 using Frosty.Core.Converters;
+using Frosty.Core.Misc;
 using FrostySdk;
 
 namespace Frosty.Core.Controls
@@ -169,7 +170,7 @@ namespace Frosty.Core.Controls
                         if (item.IsArrayChild)
                             item = item.Parent;
 
-                        return param.Equals("Name") ? item.DisplayName : item.Description;
+                        return param.Equals("Name") ? item.DisplayName : item.Description + ChoiceDescription(item);
                     }
                 }
             }
@@ -204,6 +205,17 @@ namespace Frosty.Core.Controls
 
                 return attr != null ? attr.Description : "";
             }
+        }
+
+        // [DAI fix] a dropdown setting can describe the choice that is picked
+        private static string ChoiceDescription(FrostyPropertyGridItemData item)
+        {
+            string[] choices = item.GetCustomAttribute<ChoiceDescriptionsAttribute>()?.Descriptions;
+            if (choices == null || item.Value == null)
+                return "";
+
+            int picked = item.Value.GetType().GetProperty("SelectedIndex")?.GetValue(item.Value) as int? ?? -1;
+            return (picked >= 0 && picked < choices.Length) ? "\r\n" + choices[picked] : "";
         }
 
         public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture)
@@ -439,6 +451,9 @@ namespace Frosty.Core.Controls
             }
         }
         public bool IsCategory { get => _isCategory; set => _isCategory = value; }
+        // [DAI fix] a group inside a group ("Main Window/Mod Lists" in a layout); its settings are indented
+        public bool IsSubCategory { get; set; }
+        public bool KeepsChildPadding => IsCategory && !IsSubCategory;
         public bool IsExpanded { get => _isExpanded; set { _isExpanded = value; NotifyPropertyChanged(); } }
         public bool IsModified
         {
@@ -446,6 +461,8 @@ namespace Frosty.Core.Controls
             {
                 if (!_isEnabled||_isReadOnly)
                     return false;
+                if (_tracksSaved)
+                    return _isModified;
                 if (Value != null)
                 {
                     EbxFieldMetaAttribute meta = GetCustomAttribute<EbxFieldMetaAttribute>();
@@ -565,6 +582,9 @@ namespace Frosty.Core.Controls
         private bool _isHidden;
         private FrostyPropertyGridItemFlags _flags;
         private IValueConverter _valueConverter;
+        // [DAI fix] set by MarkSaved: bold then means changed since the last save, not different from the default
+        private bool _tracksSaved;
+        private object _savedValue;
 
         private BaseTypeOverride additionalData;
 
@@ -616,6 +636,12 @@ namespace Frosty.Core.Controls
 
         public bool FilterPropertyName(string filterText, List<object> refObjects, bool doNotHideSubObjects = false)
         {
+            return FilterPropertyName(filterText, refObjects, doNotHideSubObjects, false);
+        }
+
+        // [DAI fix] matchText also searches the shown name and the description, for the Options window
+        public bool FilterPropertyName(string filterText, List<object> refObjects, bool doNotHideSubObjects, bool matchText)
+        {
             if (_value is PointerRef pr)
             {
                 if (pr.Type == PointerRefType.Internal)
@@ -636,8 +662,12 @@ namespace Frosty.Core.Controls
                 if (item.IsArrayChild)
                     name = "";
 
-                item.IsHidden = !doNotHideSubObjects && name.IndexOf(filterText, StringComparison.OrdinalIgnoreCase) == -1;
-                if (!item.FilterPropertyName(filterText, refObjects, !item.IsHidden) || !item.IsHidden)
+                bool match = name.IndexOf(filterText, StringComparison.OrdinalIgnoreCase) != -1;
+                if (!match && matchText && !item.IsArrayChild)
+                    match = item.MatchesText(filterText);
+
+                item.IsHidden = !doNotHideSubObjects && !match;
+                if (!item.FilterPropertyName(filterText, refObjects, !item.IsHidden, matchText) || !item.IsHidden)
                     retVal = false;
             }
             if (!retVal)
@@ -645,6 +675,12 @@ namespace Frosty.Core.Controls
                 IsHidden = retVal;
             }
             return retVal;
+        }
+
+        public bool MatchesText(string filterText)
+        {
+            return (DisplayName ?? "").IndexOf(filterText, StringComparison.OrdinalIgnoreCase) != -1
+                || (Description ?? "").IndexOf(filterText, StringComparison.OrdinalIgnoreCase) != -1;
         }
 
         public bool FilterGuid(string guid, List<object> refObjects, bool doNotHideSubObjects = false)
@@ -901,10 +937,27 @@ namespace Frosty.Core.Controls
                 }
             }
 
-            IsModified = !_value.Equals(_defaultValue);
+            IsModified = _tracksSaved ? !Equals(SavedKey(_value), _savedValue) : !_value.Equals(_defaultValue);
             NotifyPropertyChanged("Value");
 
             OnModified(this, new ItemModifiedEventArgs(this, oldValue, _value, new ItemModifiedTypeArgs(ItemModifiedTypes.Assign, index)));
+        }
+
+        public void MarkSaved()
+        {
+            _tracksSaved = true;
+            _savedValue = SavedKey(_value);
+            _isModified = false;
+            NotifyPropertyChanged("IsModified");
+        }
+
+        // a combo setting gets a new object on every pick, so compare the picked entry
+        private static object SavedKey(object value)
+        {
+            Type type = value?.GetType();
+            if (type != null && type.IsGenericType && type.GetGenericTypeDefinition() == typeof(CustomComboData<,>))
+                return type.GetProperty("SelectedIndex").GetValue(value);
+            return value;
         }
 
         public T GetCustomAttribute<T>() where T : Attribute
@@ -1393,16 +1446,19 @@ namespace Frosty.Core.Controls
 
         protected override void OnKeyDown(KeyEventArgs e)
         {
-            if (e.Key == Key.Subtract || e.Key == Key.Add)
+            if (e.Key == Key.Subtract || e.Key == Key.Add || e.Key == Key.Multiply)
             {
-                // to stop +/- from expanding/collapsing
+                // to stop +/-/* from expanding/collapsing
                 e.Handled = true;
 
                 if (e.OriginalSource is TextBox tb)
                 {
-                    // to ensure that textboxes still respond to +/-
+                    // to ensure that textboxes still respond to +/-/*
                     int lastLocation = tb.SelectionStart;
-                    tb.Text = tb.Text.Insert(lastLocation, (e.Key == Key.Subtract) ? "-" : "+");
+                    tb.Text = tb.Text.Insert(lastLocation, 
+                        (e.Key == Key.Subtract) ? "-" :
+                        (e.Key == Key.Add) ? "+" :
+                        (e.Key == Key.Multiply) ? "*" : "");
                     tb.SelectionStart = lastLocation + 1;
                 }
             }
@@ -1441,6 +1497,7 @@ namespace Frosty.Core.Controls
     [TemplatePart(Name = PART_FilterTextBox, Type = typeof(FrostyWatermarkTextBox))]
     [TemplatePart(Name = PART_FilterInProgresBorder, Type = typeof(Border))]
     [TemplatePart(Name = PART_FilterProgressBar, Type = typeof(ProgressBar))]
+    [TemplatePart(Name = PART_DescriptionSplitter, Type = typeof(GridSplitter))]
     public class FrostyPropertyGrid : Control
     {
         private const string PART_ClassesComboBox = "PART_ClassesComboBox";
@@ -1448,6 +1505,7 @@ namespace Frosty.Core.Controls
         private const string PART_FilterTextBox = "PART_FilterTextBox";
         private const string PART_FilterInProgresBorder = "PART_FilterInProgresBorder";
         private const string PART_FilterProgressBar = "PART_FilterProgressBar";
+        private const string PART_DescriptionSplitter = "PART_DescriptionSplitter";
 
         #region -- Properties --
 
@@ -1517,6 +1575,28 @@ namespace Frosty.Core.Controls
         }
         #endregion
 
+        #region -- DescriptionResizable --
+        // [DAI fix] turned on by the Options window: the description at the bottom can be resized by its top edge, and DescriptionHeight keeps its height
+        public static readonly DependencyProperty DescriptionResizableProperty = DependencyProperty.Register("DescriptionResizable", typeof(bool), typeof(FrostyPropertyGrid), new UIPropertyMetadata(false, OnDescriptionHeightChanged));
+        public bool DescriptionResizable
+        {
+            get => (bool)GetValue(DescriptionResizableProperty);
+            set => SetValue(DescriptionResizableProperty, value);
+        }
+
+        public static readonly DependencyProperty DescriptionHeightProperty = DependencyProperty.Register("DescriptionHeight", typeof(double), typeof(FrostyPropertyGrid), new FrameworkPropertyMetadata(80.0, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, OnDescriptionHeightChanged));
+        public double DescriptionHeight
+        {
+            get => (double)GetValue(DescriptionHeightProperty);
+            set => SetValue(DescriptionHeightProperty, value);
+        }
+
+        private static void OnDescriptionHeightChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args)
+        {
+            ((FrostyPropertyGrid)sender).ApplyDescriptionHeight();
+        }
+        #endregion
+
         #region -- Modified --
         public static readonly DependencyProperty ModifiedProperty = DependencyProperty.Register("Modified", typeof(bool), typeof(FrostyPropertyGrid), new UIPropertyMetadata(false));
         public bool Modified
@@ -1557,6 +1637,8 @@ namespace Frosty.Core.Controls
         private FrostyWatermarkTextBox filterBox;
         private Border filterInProgressBorder;
         private ProgressBar filterProgressBar;
+        private GridSplitter descriptionSplitter;
+        private RowDefinition descriptionRow;
         private ObservableCollection<FrostyPropertyGridItemData> items;
         private FrostyPropertyGridItemData rootChild;
         private EbxAsset asset;
@@ -1602,10 +1684,27 @@ namespace Frosty.Core.Controls
             filterInProgressBorder = GetTemplateChild(PART_FilterInProgresBorder) as Border;
             filterProgressBar = GetTemplateChild(PART_FilterProgressBar) as ProgressBar;
 
-            tv.ItemsSource = items;
+            tv.ItemsSource = (IEnumerable)shownView ?? items;
+            filterRow = GetTemplateChild("filterRow") as RowDefinition;
+            UpdateFilterBar();
+            expandAllButton = GetTemplateChild("PART_ExpandAllButton") as Button;
+            collapseAllButton = GetTemplateChild("PART_CollapseAllButton") as Button;
+            if (expandAllButton != null)
+                expandAllButton.Click += (s, e) => SetAllCategoriesExpanded(true);
+            if (collapseAllButton != null)
+                collapseAllButton.Click += (s, e) => SetAllCategoriesExpanded(false);
+            UpdateFoldButtons();
             filterBox.KeyUp += FilterBox_KeyUp;
             filterBox.LostFocus += FilterBox_LostFocus;
             //filterBox.TextChanged += FilterBox_TextChanged;
+
+            if (descriptionSplitter != null)
+                descriptionSplitter.DragCompleted -= DescriptionSplitter_DragCompleted;
+            descriptionSplitter = GetTemplateChild(PART_DescriptionSplitter) as GridSplitter;
+            descriptionRow = GetTemplateChild("classViewRow") as RowDefinition;
+            if (descriptionSplitter != null)
+                descriptionSplitter.DragCompleted += DescriptionSplitter_DragCompleted;
+            ApplyDescriptionHeight();
 
             if (asset != null)
                 SetClass(asset.RootObject);
@@ -1613,12 +1712,40 @@ namespace Frosty.Core.Controls
                 SetClass(classes.Cast<object>().First());
         }
 
+        private void ApplyDescriptionHeight()
+        {
+            if (descriptionRow != null && DescriptionResizable && ClassViewVisible)
+                descriptionRow.Height = new GridLength(DescriptionHeight);
+        }
+
+        private void DescriptionSplitter_DragCompleted(object sender, System.Windows.Controls.Primitives.DragCompletedEventArgs e)
+        {
+            if (descriptionRow != null)
+                SetCurrentValue(DescriptionHeightProperty, Math.Round(descriptionRow.ActualHeight));
+        }
+
         private async void FilterBox_LostFocus(object sender, RoutedEventArgs e)
-        {            
-            string filterText = filterBox.Text;
+        {
+            await RunFilter(filterBox.Text);
+        }
+
+        // [DAI fix] lets the Options window's sidebar search filter every page
+        public Task FilterAsync(string filterText)
+        {
+            if (filterBox == null)
+                ApplyTemplate();
+            if (filterBox == null)
+                return Task.CompletedTask;
+            filterBox.Text = filterText;
+            return RunFilter(filterText);
+        }
+
+        private async Task RunFilter(string filterText)
+        {
             if (filterText == FilterText)
                 return;
 
+            bool matchText = FilterDisplayText;
             filterBox.IsEnabled = false;
             tv.IsEnabled = false;
             filterProgressBar.Visibility = Visibility.Visible;
@@ -1643,11 +1770,16 @@ namespace Frosty.Core.Controls
                 {
                     foreach (var item in items)
                     {
-                        if (item.FilterPropertyName(filterText, refObjects))
-                            item.IsHidden = true;
+                        // a group whose own name matches shows all of its settings
+                        bool wholeGroup = matchText && filterText.Length > 0 && item.IsCategory && item.MatchesText(filterText);
+                        if (item.FilterPropertyName(filterText, refObjects, wholeGroup, matchText))
+                            item.IsHidden = !wholeGroup;
                     }
                 }
             });
+
+            if (matchText)
+                UpdateFilterFolding(filterText.Length > 0);
 
             FilterText = filterText;
             filterBox.IsEnabled = true;
@@ -1671,6 +1803,221 @@ namespace Frosty.Core.Controls
             Object = obj;
         }
 
+        // [DAI fix] used by the Options window when it opens and after each save
+        public void MarkSaved()
+        {
+            if (rootChild == null)
+                return;
+
+            foreach (FrostyPropertyGridItemData item in rootChild.Children)
+                item.MarkSaved();
+        }
+
+        // [DAI fix] set by the Options window: the filter also searches shown names and descriptions
+        public bool FilterDisplayText { get; set; }
+
+        // [DAI fix] set by the Options window: Expand All and Collapse All buttons beside the filter
+        public bool FoldButtons
+        {
+            get => foldButtons;
+            set { foldButtons = value; UpdateFoldButtons(); }
+        }
+
+        private bool foldButtons;
+        private Button expandAllButton;
+        private Button collapseAllButton;
+
+        private void UpdateFoldButtons()
+        {
+            Visibility visibility = foldButtons ? Visibility.Visible : Visibility.Collapsed;
+            if (expandAllButton != null)
+                expandAllButton.Visibility = visibility;
+            if (collapseAllButton != null)
+                collapseAllButton.Visibility = visibility;
+        }
+
+        public void SetAllCategoriesExpanded(bool expanded)
+        {
+            if (items == null)
+                return;
+
+            foreach (FrostyPropertyGridItemData item in items.Where(IsShown))
+            {
+                if (item.IsCategory)
+                {
+                    SetCategoryExpanded(item, expanded);
+                    foreach (FrostyPropertyGridItemData sub in SubCategories(item))
+                        sub.IsExpanded = expanded;
+                }
+            }
+        }
+
+        private static IEnumerable<FrostyPropertyGridItemData> SubCategories(FrostyPropertyGridItemData item)
+        {
+            return item.Children.Where(child => child.IsSubCategory);
+        }
+
+        private List<string> collapsedBeforeFilter;
+
+        // [DAI fix] a filter opens the folded groups so matches show, clearing it folds them again
+        private void UpdateFilterFolding(bool filtering)
+        {
+            if (filtering)
+            {
+                if (collapsedBeforeFilter == null)
+                    collapsedBeforeFilter = GetCollapsedCategories();
+                foreach (FrostyPropertyGridItemData item in items)
+                {
+                    if (item.IsCategory)
+                    {
+                        SetCategoryExpanded(item, true);
+                        foreach (FrostyPropertyGridItemData sub in SubCategories(item))
+                            sub.IsExpanded = true;
+                    }
+                }
+            }
+            else if (collapsedBeforeFilter != null)
+            {
+                foreach (FrostyPropertyGridItemData item in items)
+                {
+                    if (item.IsCategory && collapsedBeforeFilter.Contains(item.DisplayName))
+                        SetCategoryExpanded(item, false);
+                    foreach (FrostyPropertyGridItemData sub in SubCategories(item))
+                    {
+                        if (collapsedBeforeFilter.Contains(item.DisplayName + "/" + sub.DisplayName))
+                            sub.IsExpanded = false;
+                    }
+                }
+                collapsedBeforeFilter = null;
+            }
+        }
+
+        private void SetCategoryExpanded(FrostyPropertyGridItemData item, bool expanded)
+        {
+            item.IsExpanded = expanded;
+            if (tv?.ItemContainerGenerator.ContainerFromItem(item) is TreeViewItem row)
+                row.IsExpanded = expanded;
+        }
+
+        // [DAI fix] folded groups, so the Options window can remember them
+        public List<string> GetCollapsedCategories()
+        {
+            if (collapsedBeforeFilter != null)
+                return new List<string>(collapsedBeforeFilter);
+            return ReadCollapsedRows();
+        }
+
+        private List<string> ReadCollapsedRows()
+        {
+            List<string> collapsed = new List<string>();
+            if (items == null)
+                return collapsed;
+
+            foreach (FrostyPropertyGridItemData item in items)
+            {
+                if (!item.IsCategory)
+                    continue;
+
+                // the row knows what the user clicked, the item only how it started
+                TreeViewItem row = tv?.ItemContainerGenerator.ContainerFromItem(item) as TreeViewItem;
+                if (!(row?.IsExpanded ?? item.IsExpanded))
+                    collapsed.Add(item.DisplayName);
+                foreach (FrostyPropertyGridItemData sub in SubCategories(item))
+                {
+                    TreeViewItem subRow = row?.ItemContainerGenerator.ContainerFromItem(sub) as TreeViewItem;
+                    if (!(subRow?.IsExpanded ?? sub.IsExpanded))
+                        collapsed.Add(item.DisplayName + "/" + sub.DisplayName);
+                }
+            }
+            return collapsed;
+        }
+
+        public void SetCollapsedCategories(ICollection<string> names)
+        {
+            if (items == null)
+                return;
+
+            foreach (FrostyPropertyGridItemData item in items)
+            {
+                if (item.IsCategory && names.Contains(item.DisplayName))
+                    item.IsExpanded = false;
+                foreach (FrostyPropertyGridItemData sub in SubCategories(item))
+                {
+                    if (names.Contains(item.DisplayName + "/" + sub.DisplayName))
+                        sub.IsExpanded = false;
+                }
+            }
+        }
+
+        // [DAI fix] set by the Options window's sidebar: hides the filter bar, which the sidebar replaces
+        public bool FilterBarVisible
+        {
+            get => filterBarVisible;
+            set { filterBarVisible = value; UpdateFilterBar(); }
+        }
+
+        private bool filterBarVisible = true;
+        private RowDefinition filterRow;
+
+        private void UpdateFilterBar()
+        {
+            if (filterRow != null)
+                filterRow.Height = new GridLength(filterBarVisible ? 32 : 0);
+        }
+
+        // the top level groups, with IsHidden set by the last filter
+        public IEnumerable<FrostyPropertyGridItemData> Categories => (IEnumerable<FrostyPropertyGridItemData>)items ?? FrostyPropertyGridItemData.EmptyList;
+
+        private ICollection<string> shownCategories;
+        private ListCollectionView shownView;
+
+        private bool IsShown(FrostyPropertyGridItemData item) => shownCategories == null || shownCategories.Contains(item.DisplayName);
+
+        // [DAI fix] the Options window's sidebar shows only some groups of a page; null shows them all
+        public void ShowCategories(ICollection<string> names)
+        {
+            if (items == null)
+                return;
+
+            // rows are made again when they show, so they take their fold from the item
+            List<string> collapsed = ReadCollapsedRows();
+            foreach (FrostyPropertyGridItemData item in items.Where(item => item.IsCategory))
+            {
+                if (tv?.ItemContainerGenerator.ContainerFromItem(item) == null)
+                    continue;
+                item.IsExpanded = !collapsed.Contains(item.DisplayName);
+                foreach (FrostyPropertyGridItemData sub in SubCategories(item))
+                    sub.IsExpanded = !collapsed.Contains(item.DisplayName + "/" + sub.DisplayName);
+            }
+
+            shownCategories = names;
+            if (shownView == null)
+            {
+                shownView = new ListCollectionView(items) { Filter = item => IsShown((FrostyPropertyGridItemData)item) };
+                if (tv != null)
+                    tv.ItemsSource = shownView;
+            }
+            else
+            {
+                shownView.Refresh();
+            }
+        }
+
+        // [DAI fix] every group and sub group, as GetCollapsedCategories names them
+        public List<string> GetCategoryNames()
+        {
+            List<string> names = new List<string>();
+            if (items == null)
+                return names;
+
+            foreach (FrostyPropertyGridItemData item in items.Where(item => item.IsCategory))
+            {
+                names.Add(item.DisplayName);
+                names.AddRange(SubCategories(item).Select(sub => item.DisplayName + "/" + sub.DisplayName));
+            }
+            return names;
+        }
+
         protected void SetItems(FrostyPropertyGridItemData[] inItems)
         {
             if (items == null)
@@ -1680,7 +2027,7 @@ namespace Frosty.Core.Controls
                 items.Add(ti);
 
             if (tv != null)
-                tv.ItemsSource = items;
+                tv.ItemsSource = (IEnumerable)shownView ?? items;
         }
 
         protected virtual FrostyPropertyGridItemData[] ProcessClassWithCategories(object value)
@@ -1749,8 +2096,10 @@ namespace Frosty.Core.Controls
                 if (layoutPosition != int.MaxValue)
                     category = layout[layoutPosition / 1000][0];
 
-                if (!categories.ContainsKey(category))
-                    categories.Add(category, new FrostyPropertyGridItemData(category));
+                int slash = category.IndexOf('/');
+                string rootCategory = slash > 0 ? category.Substring(0, slash) : category;
+                if (!categories.ContainsKey(rootCategory))
+                    categories.Add(rootCategory, new FrostyPropertyGridItemData(rootCategory));
 
                 string name = pi.Name;
                 if (attributes.GetCustomAttribute<FrostySdk.Attributes.DisplayNameAttribute>() != null)
@@ -1788,7 +2137,7 @@ namespace Frosty.Core.Controls
                     subItem.MetaData.AddRange(attributes.GetCustomAttributes<EditorMetaDataAttribute>());
                     subItem.Attributes.AddRange(attributes.GetCustomAttributes<Attribute>());
 
-                    categories[category].Children.Add(subItem);
+                    GetLayoutGroup(categories, category).Children.Add(subItem);
                     rootChild.Children.Add(subItem);
                 }
             }
@@ -1796,6 +2145,23 @@ namespace Frosty.Core.Controls
             if (layout != null)
                 return categories.OrderBy(kv => GetLayoutCategoryIndex(layout, kv.Key)).Select(kv => kv.Value).ToArray();
             return categories.Values.ToArray();
+        }
+
+        private static FrostyPropertyGridItemData GetLayoutGroup(SortedDictionary<string, FrostyPropertyGridItemData> categories, string category)
+        {
+            int slash = category.IndexOf('/');
+            if (slash <= 0)
+                return categories[category];
+
+            FrostyPropertyGridItemData root = categories[category.Substring(0, slash)];
+            string subName = category.Substring(slash + 1);
+            FrostyPropertyGridItemData sub = root.Children.FirstOrDefault(child => child.IsSubCategory && child.DisplayName == subName);
+            if (sub == null)
+            {
+                sub = new FrostyPropertyGridItemData(subName) { IsSubCategory = true };
+                root.Children.Add(sub);
+            }
+            return sub;
         }
 
         // category index * 1000 + position in it; int.MaxValue when not listed

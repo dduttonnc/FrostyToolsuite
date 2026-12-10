@@ -25,11 +25,8 @@ namespace FrostySdk.IO
                 return new EbxWriterRiff(inStream, inFlags, leaveOpen);
             }
             
-            if (ProfilesLibrary.EbxVersion == 4)
-            {
-                return new EbxWriterV2(inStream, inFlags, leaveOpen);
-            }
-            
+            // [Editor fix] ebx version 4 games (Battlefront II ...) keep their types inside each file, as mods are written.
+            // The shared-types writer was used here, has no types for them, and every project save crashed
             return new EbxWriter(inStream, inFlags, leaveOpen);
         }
 
@@ -398,27 +395,27 @@ namespace FrostySdk.IO
             if (arrays.Count > 0)
             {
                 offset = Position;
+                // [Editor fix] 1.0.6.3 layout: the newer loop left the first array unaligned and zeroed the end of the last one
                 for (int i = 0; i < arrays.Count; i++)
                 {
                     EbxArray array = arrays[i];
-                    if (array.Count > 0)
-                    { 
-                        Write(array.Count);
 
-                        array.Offset = (uint)(Position - offset);
+                    Write(array.Count);
 
-                        Write(arrayData[i]);
-                        if (i != arrays.Count - 1)
-                        {
-                            Write(0x00);
-                        }
+                    array.Offset = (uint)(Position - offset);
 
-                        WritePadding(16);
-                        Position -= 4;
-
-                        arrays[i] = array;
+                    Write(arrayData[i]);
+                    if (i != arrays.Count - 1)
+                    {
+                        Write(0x00);
                     }
+
+                    WritePadding(16);
+                    Position -= 4;
+
+                    arrays[i] = array;
                 }
+                Position += 4;
                 WritePadding(16);
             }
 

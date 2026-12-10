@@ -22,6 +22,9 @@ namespace Frosty.Core.Windows
     /// </summary>
     public partial class ManageModDataWindow
     {
+        // [DS fix] lets the Mod Manager save what add-ons made in a pack before it is deleted
+        public static Action<string> BeforeDelete;
+
         public ManageModDataWindow()
         {
             InitializeComponent();
@@ -91,6 +94,15 @@ namespace Frosty.Core.Windows
             {
                 try
                 {
+                    try
+                    {
+                        BeforeDelete?.Invoke(selectedPack.Path);
+                    }
+                    catch (Exception ex)
+                    {
+                        App.Logger.Log($"Could not save files from {selectedPack.Name} before deleting it: {ex.Message}");
+                    }
+                    WineSupport.PrepareDelete(selectedPack.Path);
                     Directory.Delete(selectedPack.Path, true);
                     ListPacks();
                 }
