@@ -17,6 +17,7 @@ Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[
 No data numbers changed.
 
 ### Bug fixes
+- SWBF2: new `StarWarsIISDK.dll` for game version 527683, made from the EA app copy (`FrostySdk/Profiles/StarWarsIISDK.dll`)
 - SWBF2: `SdkUpdateWindow` also tries the type list registration pattern, since the first one is gone from the December 2026 exe. Function types named with their signature become `Delegate_<guid>`, and SDK compile errors always go to Errors.txt (`FrostyPlugin/Windows/SdkUpdateWindow.xaml.cs`, `FrostyPlugin/Sdk/ClassesSdkCreator.cs`)
 - SWBF2: ShaderBlockDepot reads and writes block type 5 (`ShaderParamNameBlock`), whose parameter name tables stay shared between blocks on save, relocations included. Unknown block types throw (`Plugins/MeshSetPlugin/Resources/ShaderBlockDepot.cs`)
 - A new launch's diagnostics game watcher replaces the previous one, and each game process is watched once (`FrostyPlugin/DiagnosticReport.cs`)
