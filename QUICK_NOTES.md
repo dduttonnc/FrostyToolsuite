@@ -21,6 +21,7 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 ### Bug fixes
 - DAV, Dead Space and NFS Unbound: applying mods no longer skips the game's encrypted startup files (found by shoushou1106)
 - Removing a mod that changed the game's startup files now takes its changes out on the next ModData build
+- Rebuilding the SDK works again for DAI and other older games
 
 ## 1.7.9.1
 

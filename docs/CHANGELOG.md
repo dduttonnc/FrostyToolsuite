@@ -25,6 +25,7 @@ Data numbers: DAI ModData 10 -> 11.
 ### Bug fixes
 - Profiles that need a key (DAV, Dead Space, NFS Unbound): Launch, Build/Rebuild ModData and the desktop shortcut launch pass `Key1` to `FileSystemManager.Initialize`, so the file system made for applying mods reads the encrypted initfs like the one made at startup. Reported by shoushou1106 (upstream PR #358), our own code (`FrostyModManager/Windows/MainWindow.xaml.cs`, `FrostyModManager/QuickLaunch.cs`)
 - With no FsFile mods, initfs_win32 is copied from the game when its date or size differs (copies keep the game's date), not only when the game's is newer, so a removed FsFile mod no longer leaves its initfs behind (`FrostyModSupport/FrostyModExecutor.cs`)
+- `SdkUpdateWindow` tries the original Frosty's four type info patterns (1.0.6.x and 1.0.7) after `48391D...` for every profile, since the Veilguard base had dropped them. The SWBF/SWBF2-only fallback is folded in (`FrostyPlugin/Windows/SdkUpdateWindow.xaml.cs`)
 
 ## 1.7.9.1
 
