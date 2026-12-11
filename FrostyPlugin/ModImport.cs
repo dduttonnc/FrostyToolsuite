@@ -33,6 +33,7 @@ namespace Frosty.Core
         private string modKind;
         private uint modVersion;
         private List<Func<byte[]>> modData;
+        private Dictionary<string, List<Guid>> lod0OnlyHair = new Dictionary<string, List<Guid>>(StringComparer.OrdinalIgnoreCase);
 
         public static bool IsModFile(string path)
         {
@@ -57,6 +58,9 @@ namespace Frosty.Core
             // bundle names each record goes in, before the ones the game already has it in are taken out
             public Dictionary<object, List<string>> Bundles = new Dictionary<object, List<string>>();
 
+            // hair meshes the mod changes only on LOD0, with their LOD chunks
+            public Dictionary<string, List<Guid>> Lod0OnlyHair = new Dictionary<string, List<Guid>>(StringComparer.OrdinalIgnoreCase);
+
             public ProjectFile.Span Keep(Func<byte[]> load)
             {
                 Data.Add(load);
@@ -76,7 +80,10 @@ namespace Frosty.Core
             ProjectImport import = new ProjectImport(path, mod.File) { modKind = mod.Kind, modVersion = mod.Version, ModTitle = mod.Title, ModAuthor = mod.Author,
                 ModVersion = mod.ModVersion, ModCategory = mod.Category, ModDescription = mod.Description, ModLink = mod.Link };
             import.LeftOut.AddRange(mod.LeftOut);
+            import.lod0OnlyHair = mod.Lod0OnlyHair;
             import.BuildItems();
+            foreach (Item item in import.Items)
+                item.CanFixHair = item.Status != ItemStatus.CantImport && item.Records.OfType<ProjectFile.ResRecord>().Any(r => import.HairInItem(item, r));
             return import;
         }
 
@@ -661,6 +668,145 @@ namespace Frosty.Core
             }
         }
 
+        // [DAI fix] most hair mods only replace LOD0, so the game's hair shows below Mesh Quality Ultra; the import list offers to copy LOD0 into the other LODs
+        private static void FindLod0OnlyHair(ModContents mod)
+        {
+            if (!DaiTextureChunks.IsDai)
+                return;
+
+            List<ProjectFile.ResRecord> hair = mod.File.Res.Where(r => r.IsModified && r.Sha1 != Sha1.Zero && r.ResMeta != null && DaiHairLods.IsHairMesh(r.Name)).ToList();
+            if (hair.Count == 0)
+                return;
+
+            // a chunk another mesh of the mod also uses can't take this mesh's LOD0
+            Dictionary<Guid, int> uses = new Dictionary<Guid, int>();
+            Dictionary<ProjectFile.ResRecord, byte[]> meshes = new Dictionary<ProjectFile.ResRecord, byte[]>();
+            foreach (ProjectFile.ResRecord res in mod.File.Res.Where(r => r.IsModified && r.Sha1 != Sha1.Zero))
+            {
+                ResAssetEntry gameRes = App.AssetManager.GetResEntry(res.Name);
+                if (gameRes == null || gameRes.ResType != (uint)ResourceType.MeshSet)
+                    continue;
+                try
+                {
+                    byte[] mesh = Decompress(mod.Load(res.Data));
+                    foreach (Guid id in ReadMeshChunkIds(mesh, out _).Where(i => i != Guid.Empty).Distinct())
+                        uses[id] = uses.TryGetValue(id, out int count) ? count + 1 : 1;
+                    meshes[res] = mesh;
+                }
+                catch (Exception)
+                {
+                }
+            }
+
+            foreach (ProjectFile.ResRecord res in hair)
+            {
+                ResAssetEntry gameRes = App.AssetManager.GetResEntry(res.Name);
+                if (!meshes.TryGetValue(res, out byte[] mesh) || gameRes.ResMeta == null)
+                    continue;
+
+                try
+                {
+                    byte[] game;
+                    using (Stream stream = App.AssetManager.GetOriginalAsset(gameRes))
+                    {
+                        if (stream == null)
+                            continue;
+                        using (NativeReader reader = new NativeReader(stream))
+                            game = reader.ReadToEnd();
+                    }
+                    if (!DaiHairLods.OnlyLod0Changed(mesh, res.ResMeta, game, gameRes.ResMeta))
+                        continue;
+
+                    DaiHairLods.Fix fix = DaiHairLods.CopyLod0(mesh, res.ResMeta);
+                    if (fix == null)
+                        continue;
+
+                    // only whole chunks the mod ships, used by this mesh alone, as the Mod Manager does
+                    List<Guid> chunks = new List<Guid> { fix.Lod0Chunk };
+                    chunks.AddRange(fix.LodChunks);
+                    if (chunks.Distinct().Count() == chunks.Count && chunks.All(id => uses.TryGetValue(id, out int count) && count == 1
+                        && mod.File.Chunks.Count(c => c.Id == id) == 1 && mod.File.Chunks.Any(c => c.Id == id && c.IsModified && c.LogicalOffset == 0 && c.RangeStart == 0)))
+                        mod.Lod0OnlyHair[res.Name] = chunks;
+                }
+                catch (Exception)
+                {
+                }
+            }
+        }
+
+        // the hair res and all its LOD chunks are in this row, so they import together
+        private bool HairInItem(Item item, ProjectFile.ResRecord res)
+        {
+            return lod0OnlyHair.TryGetValue(res.Name, out List<Guid> chunks) && item.Records.Contains(res)
+                && chunks.All(id => item.Records.OfType<ProjectFile.ChunkRecord>().Any(c => c.Id == id && c.IsModified));
+        }
+
+        // [DAI fix] copies LOD0 of the hair rows ticked for it into every LOD, after the edits are merged
+        private void FixHairLods(List<Item> items, List<Snapshot> undo, Result result)
+        {
+            int count = 0;
+            foreach (ProjectFile.ResRecord record in items.Where(i => i.FixHair && i.CanFixHair)
+                .SelectMany(i => i.Records.OfType<ProjectFile.ResRecord>().Where(r => HairInItem(i, r))).Distinct().ToList())
+            {
+                ResAssetEntry res = App.AssetManager.GetResEntry(record.Name);
+                ModifiedAssetEntry resEdit = res?.ModifiedEntry;
+                DaiHairLods.Fix fix = null;
+                try
+                {
+                    if (resEdit?.Data != null && resEdit.ResMeta != null)
+                        fix = DaiHairLods.CopyLod0(Decompress(resEdit.Data), resEdit.ResMeta);
+                }
+                catch (Exception)
+                {
+                }
+
+                ModifiedAssetEntry lod0 = fix == null ? null : App.AssetManager.GetChunkEntry(fix.Lod0Chunk)?.ModifiedEntry;
+                if (lod0?.Data == null || !fix.LodChunks.Prepend(fix.Lod0Chunk).SequenceEqual(lod0OnlyHair[record.Name]) || fix.LodChunks.Any(id => App.AssetManager.GetChunkEntry(id) == null))
+                {
+                    result.Warnings.Add(string.Format("{0}: LOD0 could not be copied into the other LODs, so it still only shows on Mesh Quality Ultra", record.Name));
+                    continue;
+                }
+
+                foreach (Guid id in fix.LodChunks)
+                {
+                    ChunkAssetEntry chunk = App.AssetManager.GetChunkEntry(id);
+                    Remember(chunk, undo);
+                    ModifiedAssetEntry old = chunk.ModifiedEntry;
+                    chunk.ModifiedEntry = new ModifiedAssetEntry
+                    {
+                        Sha1 = lod0.Sha1,
+                        Data = lod0.Data,
+                        OriginalSize = lod0.OriginalSize,
+                        LogicalOffset = lod0.LogicalOffset,
+                        LogicalSize = lod0.LogicalSize,
+                        RangeStart = lod0.RangeStart,
+                        RangeEnd = lod0.RangeEnd,
+                        FirstMip = old?.FirstMip ?? chunk.FirstMip,
+                        H32 = old?.H32 ?? chunk.H32,
+                        AddToChunkBundle = old?.AddToChunkBundle ?? true,
+                        UserData = old?.UserData ?? ""
+                    };
+                    res.LinkAsset(chunk);
+                    chunk.OnModified();
+                }
+
+                byte[] data = Utils.CompressFile(fix.Res, resType: (ResourceType)res.ResType);
+                res.ModifiedEntry = new ModifiedAssetEntry
+                {
+                    Sha1 = Utils.GenerateSha1(data),
+                    Data = data,
+                    OriginalSize = fix.Res.Length,
+                    ResMeta = fix.Meta,
+                    UserData = resEdit.UserData
+                };
+                res.OnModified();
+                count++;
+            }
+
+            if (count > 0)
+                App.Logger.Log("Copied LOD0 into every LOD of {0} hair mesh{1}, so {2} on every Mesh Quality setting.", count, count == 1 ? "" : "es", count == 1 ? "it shows" : "they show");
+        }
+
         // DAI mesh: six LOD offsets at 32, each LOD's chunk id at 88. Empty where there is no LOD
         private static Guid[] ReadMeshChunkIds(byte[] mesh, out long[] lods)
         {
@@ -688,6 +834,7 @@ namespace Frosty.Core
         {
             if (mod.Kind == ".fbmod")
                 ReuseGameTextureChunks(mod, null);
+            FindLod0OnlyHair(mod);
 
             Dictionary<string, ProjectFile.EbxRecord> ebxByName = mod.File.Ebx.ToDictionary(e => e.Name, StringComparer.OrdinalIgnoreCase);
             foreach (ProjectFile.ResRecord res in mod.File.Res)
