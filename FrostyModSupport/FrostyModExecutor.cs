@@ -2623,7 +2623,7 @@ namespace Frosty.ModSupport
                 }
                 else
                 {
-                    CopyFileIfRequired(Path.Combine(m_fs.BasePath, m_patchPath, "initfs_win32"), Path.Combine(modDataPath, m_patchPath, "initfs_win32"), false);
+                    CopyInitFsIfChanged(Path.Combine(m_fs.BasePath, m_patchPath, "initfs_win32"), Path.Combine(modDataPath, m_patchPath, "initfs_win32"));
                 }
 
 
@@ -2734,7 +2734,7 @@ namespace Frosty.ModSupport
                     }
                     else
                     {
-                        CopyFileIfRequired(Path.Combine(m_fs.BasePath, "Data", "initfs_Win32"), Path.Combine(modDataPath, "Data", "initfs_Win32"), false);
+                        CopyInitFsIfChanged(Path.Combine(m_fs.BasePath, "Data", "initfs_Win32"), Path.Combine(modDataPath, "Data", "initfs_Win32"));
                     }
                 }
 
@@ -5524,6 +5524,15 @@ namespace Frosty.ModSupport
                 reader.Position = offset;
                 return reader.ReadBytes(size);
             }
+        }
+
+        // [DAI fix] copies keep the game's date, so any other date or size means a removed mod changed it
+        private void CopyInitFsIfChanged(string source, string dest)
+        {
+            FileInfo baseFi = new FileInfo(source);
+            FileInfo modFi = new FileInfo(dest);
+            if (baseFi.Exists && (!modFi.Exists || baseFi.LastWriteTimeUtc != modFi.LastWriteTimeUtc || baseFi.Length != modFi.Length))
+                File.Copy(baseFi.FullName, modFi.FullName, true);
         }
 
         private void CopyFileIfRequired(string source, string dest, bool checkLength = true)

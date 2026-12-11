@@ -113,7 +113,7 @@ namespace FrostyModManager
                     FileSystemManager fs = new FileSystemManager(Config.Get<string>("GamePath", "", ConfigScope.Game));
                     foreach (FileSystemSource source in ProfilesLibrary.Sources)
                         fs.AddSource(source.Path, source.SubDirs);
-                    fs.Initialize();
+                    fs.Initialize(KeyManager.Instance.GetKey("Key1"));
 
                     FrostyModExecutor check = new FrostyModExecutor { CheckOnly = true };
                     if (check.Run(fs, cancelToken.Token, task.TaskLogger, modsFolder, packFolder, args, mods.ToArray()) != 0)

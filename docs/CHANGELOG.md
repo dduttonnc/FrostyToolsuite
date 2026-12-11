@@ -19,6 +19,10 @@ Data numbers: DAI ModData 10 -> 11.
 ### DAI
 - New `FixDaiHairLods`: a hair MeshSet whose LOD0 alone differs from the game's (`DaiHairLods.OnlyLod0Changed`) gets LOD0's sections, bones and buffer sizes in every LOD (`DaiHairLods.CopyLod0`) and LOD0's data in every LOD chunk, when per-game `DaiHairLodFix` is on or the player says yes to the new box (`NoWarnHairLods`). DAI `ModDataVersion` 10 to 11. Marked `[DAI fix]` (`FrostySdk/DaiHairLods.cs` (new), `FrostySdk/FrostySdk.csproj`, `FrostySdk/DataVersions.cs`, `FrostyModSupport/FrostyModExecutor.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyPlugin/SharedConfig.cs`, `FrostyModManager/GameWarnings.cs`, `FrostyModManager/Windows/MainWindow.Conflicts.cs`, `FrostyModManager/Windows/MainWindow.xaml.cs`)
 
+### Bug fixes
+- Profiles that need a key (DAV, Dead Space, NFS Unbound): Launch, Build/Rebuild ModData and the desktop shortcut launch pass `Key1` to `FileSystemManager.Initialize`, so the file system made for applying mods reads the encrypted initfs like the one made at startup. Reported by shoushou1106 (upstream PR #358), our own code (`FrostyModManager/Windows/MainWindow.xaml.cs`, `FrostyModManager/QuickLaunch.cs`)
+- With no FsFile mods, initfs_win32 is copied from the game when its date or size differs (copies keep the game's date), not only when the game's is newer, so a removed FsFile mod no longer leaves its initfs behind (`FrostyModSupport/FrostyModExecutor.cs`)
+
 ## 1.7.9.1
 
 Tag `2026.12.10.2`. No data numbers changed.
