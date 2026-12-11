@@ -233,11 +233,8 @@ namespace FrostySdk
                         return null;
                 }
 
-                // what is drawn: buffer sizes and each section's triangles, vertices, material and stride
-                List<string> shape = new List<string>
-                {
-                    BitConverter.ToUInt32(res, (int)offset + 76) + "/" + BitConverter.ToUInt32(res, (int)offset + 80)
-                };
+                // what is drawn: each section's triangles, vertices, material and stride. Not buffer sizes or bones: the Editor pads and rebuilds those when the game's LODs are imported again
+                List<string> shape = new List<string> { lod.SectionCount.ToString() };
                 for (int s = 0; s < lod.SectionCount; s++)
                 {
                     long section = lod.Sections + s * SectionSize;
