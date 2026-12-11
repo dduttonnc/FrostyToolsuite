@@ -16,12 +16,13 @@ One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilgu
 
 Not released yet
 --------
-SWBF2 works again after the December 2026 game patch.
+SWBF2 and Star Wars Battlefront (2015) work again after the December 2026 game patches.
 
 Bug Fixes:
 - SWBF2: Frosty comes with an SDK for the December 2026 game patch, so it no longer asks to rebuild it (made from the EA app copy, Steam/Epic untested)
 - SWBF2: rebuilding the SDK works again after the patch. It used to stop with 'Unable to find the first type info offset' or fail at Creating SDK
 - SWBF2: mods that change meshes the December 2026 game patch updated (mostly on Geonosis and Felucia, and props) apply again instead of failing (limited testing, EA app only, Steam/Epic untested)
+- Star Wars Battlefront (2015): Frosty comes with an SDK for the December 2026 game patch, so it no longer asks to rebuild it, and rebuilding it works again (EA app only, Steam/Epic untested)
 - Diagnostic Logging no longer repeats the game's lines when the game is launched again within a minute or two
 
 v1.7.9 - 2026.12.10.1

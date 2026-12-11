@@ -10,11 +10,12 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 ## Not released yet
 
-SWBF2 works again after the December 2026 game patch.
+SWBF2 and Star Wars Battlefront (2015) work again after the December 2026 game patches.
 
 ### Bug fixes
 - SWBF2: no SDK rebuild needed after the December 2026 game patch (EA app only, Steam/Epic untested)
 - SWBF2: mods that change meshes the patch updated apply again (EA app only, Steam/Epic untested)
+- Star Wars Battlefront (2015): no SDK rebuild needed after the December 2026 game patch (EA app only, Steam/Epic untested)
 
 ## 1.7.9
 
