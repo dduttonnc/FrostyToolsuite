@@ -205,7 +205,8 @@ namespace Frosty.Core.Windows
                 };
             }
             // [SWBF2 fix] the Dec 2026 exe no longer has the first pattern; the type list registration does
-            else if (ProfilesLibrary.IsLoaded(ProfileVersion.StarWarsBattlefrontII))
+            // [SWBF fix] Battlefront (2015) got the same patch, so it gets the same fallback
+            else if (ProfilesLibrary.IsLoaded(ProfileVersion.StarWarsBattlefrontII, ProfileVersion.StarWarsBattlefront))
             {
                 patterns = new string[]
                 {
