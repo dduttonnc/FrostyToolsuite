@@ -246,7 +246,7 @@ namespace FrostyEditor
                             win.Owner = Current.MainWindow;
                             if (win.ShowDialog() == true)
                             {
-                                System.Diagnostics.Process.Start(UpdateCheckerUtils.ReleasesUrl);
+                                System.Diagnostics.Process.Start(UpdateCheckerUtils.UpdateUrl);
                             }
                         });
                     });

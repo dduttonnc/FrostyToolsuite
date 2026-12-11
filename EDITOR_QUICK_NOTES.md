@@ -6,6 +6,17 @@ DAI = Dragon Age: Inquisition, DAV = Dragon Age: The Veilguard, MEA = Mass Effec
 
 Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
+## Not released yet
+
+The Editor was not released in this version. These changes will be in the first Editor release.
+
+### DAI
+- Hair and other models from an imported .daimod keep the game's own chunks, so they no longer freeze the Black Emporium
+- Import Project shows a "Show on All Mesh Quality" box next to hair from a mod that only replaces LOD0, the most detailed version. Ticked, every detail level gets LOD0, so the hair no longer vanishes below Mesh Quality Ultra. Experimental, only tested with a few hair mods so far, so feedback helps
+
+### Bug fixes
+- Check for Updates no longer offers Mod Manager releases
+
 ## 1.7.9
 
 The Editor was not released in this version. These changes will be in the first Editor release.

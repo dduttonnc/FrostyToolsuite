@@ -37,6 +37,10 @@ namespace Frosty.Core
             // rows of other imported projects that edit the same assets: only one of them can be imported
             public List<Item> SharedWith { get; } = new List<Item>();
 
+            // [DAI fix] a hair mesh a mod changes only on LOD0; FixHair copies LOD0 into its other LODs on import
+            public bool CanFixHair { get; internal set; }
+            public bool FixHair { get; set; }
+
             internal readonly List<object> Records = new List<object>();
         }
 
@@ -723,6 +727,8 @@ namespace Frosty.Core
                 progress("Merging edits", 90.0);
                 for (int i = 0; i < parts.Count; i++)
                     parts[i].Import.ApplyRecords(records[i], data[i], undo, newBundles, result);
+                for (int i = 0; i < parts.Count; i++)
+                    parts[i].Import.FixHairLods(parts[i].Items, undo, result);
             }
             catch
             {
