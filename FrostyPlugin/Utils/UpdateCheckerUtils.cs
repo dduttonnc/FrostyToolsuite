@@ -17,6 +17,12 @@ namespace Frosty.Core
         [JsonProperty(PropertyName = "tag_name")]
         public string Tag;
 
+        [JsonProperty(PropertyName = "prerelease")]
+        public bool Prerelease;
+
+        [JsonProperty(PropertyName = "html_url")]
+        public string Url;
+
         public Version Version => Version.TryParse(Tag?.TrimStart('v', 'V'), out Version version) ? version : null;
     }
 
@@ -29,8 +35,10 @@ namespace Frosty.Core
         public const string ChangeLogUrl = "https://raw.githubusercontent.com/" + Repository + "/refs/heads/main/FrostyEditor/ChangeLog.txt";
         public const string EditorChangeLogUrl = "https://raw.githubusercontent.com/" + Repository + "/refs/heads/main/FrostyEditor/EditorChangeLog.txt";
 
+        public static string UpdateUrl { get; private set; } = ReleasesUrl;
+
         // [DAI fix] no release yet, no connection or an unreadable answer all count as "no update"
-        private static Release GetLatestRelease(string url, bool isArray = true)
+        private static T GetReleases<T>(string url) where T : class
         {
             try
             {
@@ -40,9 +48,7 @@ namespace Frosty.Core
                 };
                 client.Headers.Add(HttpRequestHeader.UserAgent, "request");
 
-                return isArray
-                    ? JsonConvert.DeserializeObject<List<Release>>(client.DownloadString(url))?.FirstOrDefault()
-                    : JsonConvert.DeserializeObject<Release>(client.DownloadString(url));
+                return JsonConvert.DeserializeObject<T>(client.DownloadString(url));
             }
             catch (Exception e)
             {
@@ -53,12 +59,25 @@ namespace Frosty.Core
 
         public static bool CheckVersion(bool checkPrerelease, Version localVersion)
         {
-            Release release = checkPrerelease
-                ? GetLatestRelease("https://api.github.com/repos/" + Repository + "/releases")
-                : GetLatestRelease("https://api.github.com/repos/" + Repository + "/releases/latest", false);
+            Release release;
+            if (App.IsEditor)
+            {
+                // [Editor fix] the Editor only counts releases with "Editor" in the title, Mod Manager-only releases are skipped
+                release = GetReleases<List<Release>>("https://api.github.com/repos/" + Repository + "/releases?per_page=100")?
+                    .FirstOrDefault(r => (checkPrerelease || !r.Prerelease) && r.Name != null && r.Name.IndexOf("Editor", StringComparison.OrdinalIgnoreCase) >= 0);
+            }
+            else
+            {
+                release = checkPrerelease
+                    ? GetReleases<List<Release>>("https://api.github.com/repos/" + Repository + "/releases")?.FirstOrDefault()
+                    : GetReleases<Release>("https://api.github.com/repos/" + Repository + "/releases/latest");
+            }
 
             if (release?.Version == null)
                 return false;
+
+            if (!string.IsNullOrEmpty(release.Url))
+                UpdateUrl = release.Url;
 
             bool isLocalPrerelease = false;
 #if FROSTY_ALPHA

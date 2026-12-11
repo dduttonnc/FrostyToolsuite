@@ -5,7 +5,10 @@ One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilgu
 
 Not released yet
 --------
-Two fixes for building ModData.
+DAI: ModData is rebuilt once on the next launch, nothing to delete.
+
+DAI:
+- Most hair mods only replace the most detailed version of the hair, so the game's own hair shows below Mesh Quality Ultra and on characters further away. The new experimental 'Fix Hair Mods That Need Ultra' option (Options > Dragon Age Inquisition, off by default) copies the mod's hair into every detail level while applying mods. It doesn't repair the mod files, it only changes ModData. When it's off and Frosty finds such a hair mod, it asks whether to turn it on. Only tested with a few hair mods so far, so feedback helps
 
 Bug Fixes:
 - DAV, Dead Space and NFS Unbound: applying mods no longer skips the game's encrypted startup files. Frosty opened them with the game's key when loading but not when applying, which could break mods that need them (found by shoushou1106)

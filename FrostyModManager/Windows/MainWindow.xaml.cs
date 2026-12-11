@@ -1161,6 +1161,7 @@ namespace FrostyModManager
             // launch
             int retCode = 0;
             FrostyModExecutor modExecutor = new FrostyModExecutor { BuildOnly = buildOnly, ForceRebuild = forceRebuild };
+            modExecutor.AskDaiHairLodFix = mods => Dispatcher.Invoke(() => AskHairLodFix(mods));
 
             // [DAI fix] the Detailed view uses the splash banner, so it looks like the cache window
             SplashHeader header = null;

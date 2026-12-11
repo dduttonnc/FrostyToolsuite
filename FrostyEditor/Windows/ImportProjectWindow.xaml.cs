@@ -23,6 +23,8 @@ namespace FrostyEditor.Windows
             public abstract bool IsFolder { get; }
             public bool IsWarning { get; internal set; }
             public bool IsProject { get; set; }
+            public virtual bool CanFixHair => false;
+            public virtual bool FixHair { get => false; set { } }
 
             // [Editor fix] files are numbered in import order, 1 being the one whose copy starts ticked in a clash
             public int Priority { get; set; }
@@ -47,6 +49,12 @@ namespace FrostyEditor.Windows
             public bool IsConflict => Item.Status == ProjectImport.ItemStatus.AlsoEdited;
             public int ProjectIndex { get; }
             public string ProjectName => ImportProjectWindow.ProjectName(Item.Owner);
+            public override bool CanFixHair => Item.CanFixHair;
+            public override bool FixHair
+            {
+                get => Item.FixHair;
+                set => Item.FixHair = value;
+            }
 
             // the same asset edited in another of the projects being imported
             public List<Row> Rivals { get; } = new List<Row>();
@@ -381,7 +389,7 @@ namespace FrostyEditor.Windows
                 priority = Math.Max(priority, Measure(node.PriorityText, normal) + 8);
                 asset = Math.Max(asset, node.Indent.Left + 14 + 24 + Measure(node.Label, folder ? bold : normal));
                 type = Math.Max(type, Measure(node is Row r ? r.Type : ((FolderRow)node).Type, normal));
-                status = Math.Max(status, Measure(node is Row s ? s.StatusText : ((FolderRow)node).StatusText, normal));
+                status = Math.Max(status, Measure(node is Row s ? s.StatusText : ((FolderRow)node).StatusText, normal) + (node.CanFixHair ? Measure("Show on All Mesh Quality", normal) + 30 : 0));
                 if (node is FolderRow f)
                 {
                     foreach (Node child in f.Children)

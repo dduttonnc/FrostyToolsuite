@@ -84,6 +84,35 @@ namespace FrostyModManager
             return GameWarnings.Confirm(this, GameWarnings.AntiCheat, profile, "Anti-cheat", Windows.PrelaunchWindow2.AntiCheatWarning(ProfilesLibrary.DisplayName), null, action);
         }
 
+        // [DAI fix] asked while ModData is built; true fixes the hair now and turns the option on
+        private bool AskHairLodFix(List<string> mods)
+        {
+            if (App.LaunchGameImmediately || GameWarnings.IsTurnedOff(GameWarnings.HairLods, ProfilesLibrary.ProfileName))
+                return false;
+
+            GameWarningWindow win = new GameWarningWindow("Hair Needs Mesh Quality Ultra",
+                (mods.Count == 1 ? "This hair mod only replaces" : $"These {mods.Count} hair mods only replace") + " the most detailed version of the hair, so the game's own hair shows when Mesh Quality is below Ultra, and on characters further from the camera.\r\n\r\n"
+                + "Frosty can make the hair show on every Mesh Quality setting by copying it into every detail level while it applies mods. This doesn't repair the mod files: they stay as they are, and the change is only made in the game's ModData.\r\n\r\n"
+                + "Turn On Hair Fix also turns on Fix Hair Mods That Need Ultra in Options (Dragon Age Inquisition > Mods), so it stays on for every launch. You can turn it off there at any time.\r\n\r\n"
+                + "This is experimental and has only been tested with a few hair mods. Please let us know how it works for yours.",
+                mods, "Turn On Hair Fix", "Not Now", null, null);
+            System.Windows.Window owner = System.Windows.Application.Current.Windows.OfType<System.Windows.Window>().FirstOrDefault(w => w.IsActive) ?? this;
+            if (owner.IsLoaded)
+                win.Owner = owner;
+            else
+                win.WindowStartupLocation = System.Windows.WindowStartupLocation.CenterScreen;
+            win.ShowDialog();
+
+            if (win.DontWarnAgain)
+                GameWarnings.TurnOff(GameWarnings.HairLods, ProfilesLibrary.ProfileName);
+            if (!win.Continue)
+                return false;
+
+            Config.Add(Frosty.Core.Windows.DaiPatchVersionOptionsData.HairLodKey, true, ConfigScope.Game);
+            Config.Save();
+            return true;
+        }
+
         // [MEC fix] Frosty no longer includes the offline fix, so the player is told where to get it
         private bool CheckMecOfflineFix(string action)
         {
