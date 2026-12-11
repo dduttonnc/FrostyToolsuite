@@ -161,10 +161,22 @@
                     <GridViewColumn x:Name="statusColumn" Header="Status" Width="230">
                         <GridViewColumn.CellTemplate>
                             <DataTemplate>
-                                <TextBlock x:Name="statusText" Text="{Binding Path=StatusText}" ToolTip="{Binding Path=StatusTip}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource FontColor}"/>
+                                <DockPanel>
+                                    <!-- [DAI fix] only on hair a mod changes on LOD0 alone -->
+                                    <CheckBox x:Name="fixHairCheckBox" DockPanel.Dock="Left" Content="Show on All Mesh Quality" Margin="0,0,8,0" VerticalAlignment="Center" Visibility="Collapsed"
+                                              Foreground="{DynamicResource FontColor}" IsChecked="{Binding Path=FixHair, Mode=TwoWay}" IsEnabled="{Binding Path=IsChecked}">
+                                        <CheckBox.ToolTip>
+                                            <TextBlock MaxWidth="420" TextWrapping="Wrap" Text="This hair mod only replaces the most detailed version of the hair (LOD0), so the game's own hair shows when Mesh Quality is below Ultra and on characters further away. Tick to copy LOD0 into every detail level while importing. The hair takes a little more to draw. Experimental: only tested with a few hair mods so far"/>
+                                        </CheckBox.ToolTip>
+                                    </CheckBox>
+                                    <TextBlock x:Name="statusText" Text="{Binding Path=StatusText}" ToolTip="{Binding Path=StatusTip}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}"/>
+                                </DockPanel>
                                 <DataTemplate.Triggers>
                                     <DataTrigger Binding="{Binding Path=IsWarning}" Value="True">
                                         <Setter TargetName="statusText" Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Path=CanFixHair}" Value="True">
+                                        <Setter TargetName="fixHairCheckBox" Property="Visibility" Value="Visible"/>
                                     </DataTrigger>
                                 </DataTemplate.Triggers>
                             </DataTemplate>
