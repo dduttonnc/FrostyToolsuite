@@ -10,6 +10,13 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 The Editor was not released in this version. These changes will be in the first Editor release.
 
+### DAI
+- Hair and other models from an imported .daimod keep the game's own chunks, so they no longer freeze the Black Emporium
+
+## 1.7.9
+
+The Editor was not released in this version. These changes will be in the first Editor release.
+
 ### New
 - Import Project and Import Folder (toolbar and File menu) bring the edits of other projects into the open one. Pick several projects or a whole folder of them, choose what comes over in one list, and your own edits are kept unless you tick them. Projects from early Frosty Editors import too
 - Import Project also takes mods (.fbmod, and .daimod for DAI), and File > Open opens a mod as a new project. Its edits come in as normal edits you can change and export. Click a column title in the import list to sort it, and tick Fit Columns to size the columns to fit
@@ -45,7 +52,6 @@ The Editor was not released in this version. These changes will be in the first 
 - The DAI import settings only show when DAI is loaded
 - .daimods with a configuration script are refused. Install them with the Mod Manager
 - Imported textures keep the game's own chunk and stay whole, like DAI Mod Manager. Older projects are fixed when opened
-- Hair and other models from an imported .daimod keep the game's own chunks, so they no longer freeze the Black Emporium
 - Mesh export and import pick the skeleton from the mesh's name. Untick 'Pick Skeleton From Mesh Name' (Options > Mesh Options) for the old way
 
 ### DAV

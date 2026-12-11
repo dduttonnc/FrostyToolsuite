@@ -2,7 +2,7 @@
 
 Editor notes for three Frosty programs, each with its own version numbers, newest first:
 
-1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.8, v1.7.7.2, v1.7.7.1, v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
+1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.9.1, v1.7.9, v1.7.8, v1.7.7.2, v1.7.7.1, v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
 2. [J-Lyt's Frosty](#2-j-lyts-frosty): v1.0.7 builds
 3. [Original Frosty Toolsuite](#3-original-frosty-toolsuite): v1.0.0 to v1.0.6.4
 
@@ -15,6 +15,17 @@ Mod Manager changes, and changes the two programs share, are in [PATCH_NOTES.md]
 Frosty Editor changes. Changes it shares with the Mod Manager (game support, cache, applying mods, launching) are in PATCH_NOTES.md. https://github.com/dduttonnc/FrostyToolsuite
 
 Not released yet
+--------
+The Editor was not released in this version. The changes below will be in the first Editor release.
+
+DAI:
+- Editor: a model from an imported .daimod (hair, for example) goes back onto the game's own chunks, the way the Editor's own mesh import writes it. It no longer freezes the game at the Black Emporium
+
+v1.7.9.1 - 2026.12.10.2
+--------
+The Editor was not released in this version.
+
+v1.7.9 - 2026.12.10.1
 --------
 The Editor was not released in this version. The changes below will be in the first Editor release.
 DAI outfits with too many bones are split on import.
@@ -67,7 +78,6 @@ DAI:
 - Editor: when an outfit is left over the limit, a box lists what still uses more than 63 bones, names the bones each part uses least and says what to change in Blender
 - Editor: a .daimod with a configuration script (settings you pick when it is installed) is refused with a message, and so is the official patch. Install those with the Mod Manager
 - Editor: imported textures keep the game's own chunk and stay whole, the way DAI Mod Manager writes them. Textures in mods made by older Editors are moved back onto the game's chunk when the mod is imported, and textures split by older Editors are written whole when a mod is exported. Projects from older Editors get the same move when they are opened or imported. The log says how many textures moved; save the project to keep it
-- Editor: a model from an imported .daimod (hair, for example) goes back onto the game's own chunks, the way the Editor's own mesh import writes it. It no longer freezes the game at the Black Emporium
 
 DAV:
 - Editor: property, link and event connections show names such as Vec3Interpolator.Out and Interface.OnFocus again instead of numbers, using the name list from J-Lyt's Editor. Names the list doesn't have still show as numbers. Saving is not changed

@@ -2,7 +2,7 @@
 
 Notes for three Frosty programs, each with its own version numbers, newest first:
 
-1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.8, v1.7.7.2, v1.7.7.1, v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
+1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.9.1, v1.7.9, v1.7.8, v1.7.7.2, v1.7.7.1, v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
 2. [J-Lyt's Frosty](#2-j-lyts-frosty): v1.0.7 builds
 3. [Original Frosty Toolsuite](#3-original-frosty-toolsuite): v1.0.0 to v1.0.6.4
 
@@ -14,7 +14,18 @@ Frosty Editor changes have their own notes: [EDITOR_PATCH_NOTES.md](https://gith
 
 One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilguard (DAV) and Mass Effect: Andromeda (MEA), also tested with Dead Space (2023), Star Wars Battlefront (2015), Star Wars Battlefront II (SWBF2), Mirror's Edge Catalyst and Need for Speed Unbound (NFS Unbound). https://github.com/dduttonnc/FrostyToolsuite
 
-Not released yet
+v1.7.9.1 - 2026.12.10.2
+--------
+SWBF2 and Star Wars Battlefront (2015) work again after the December 2026 game patches.
+
+Bug Fixes:
+- SWBF2: Frosty comes with an SDK for the December 2026 game patch, so it no longer asks to rebuild it (made from the EA app copy, Steam/Epic untested)
+- SWBF2: rebuilding the SDK works again after the patch. It used to stop with 'Unable to find the first type info offset' or fail at Creating SDK
+- SWBF2: mods that change meshes the December 2026 game patch updated (mostly on Geonosis and Felucia, and props) apply again instead of failing (limited testing, EA app only, Steam/Epic untested)
+- Star Wars Battlefront (2015): Frosty comes with an SDK for the December 2026 game patch, so it no longer asks to rebuild it, and rebuilding it works again (EA app only, Steam/Epic untested)
+- Diagnostic Logging no longer repeats the game's lines when the game is launched again within a minute or two
+
+v1.7.9 - 2026.12.10.1
 --------
 Frosty has a new name and icon. Linux support is experimental, only for players who want to help test it. DAI: ModData is rebuilt once on the next launch, nothing to delete.
 
@@ -72,6 +83,7 @@ General:
 
 DAI:
 - Converted .daimod mods and older Frosty mods now also change their files in DLC areas (Black Emporium, Trespasser, Jaws of Hakkon, The Descent). Converted complexions no longer freeze the game at the Black Emporium, and retextures show in the Winter Palace, without extra fix mods
+- Converted .daimod hair and other model mods no longer freeze the game at the Black Emporium. A model's new data now goes into the DLC areas together with the model. ModData rebuilds once by itself
 - Textures from converted .daimod mods no longer break up close, far away or on Low and Very Low texture quality (black, white or rainbow speckles, patchy or black outfits). They're kept whole and keep the game's own texture ids. ModData rebuilds once by itself
 - An 'Official Patch' by Bioware mod left over from an older version (DAI Mod Manager's Patch.daimod, converted) can't be applied any more. If it's already applied it is taken off both lists with a message, and its files are moved to the Blocked folder in the DAI Mods folder. Backup leaves it out and Restore puts it in the Blocked folder. Adding it as a .fbmod is refused too
 

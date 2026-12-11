@@ -2,7 +2,7 @@
 
 The detail behind [EDITOR_PATCH_NOTES.md](../EDITOR_PATCH_NOTES.md): what changed in the code and which files. Same three sections, newest first:
 
-1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.8, v1.7.7.1, v1.7.6, v1.7.5, v1.7.1 and v1.7
+1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.9, v1.7.8, v1.7.7.1, v1.7.6, v1.7.5, v1.7.1 and v1.7
 2. [J-Lyt's Frosty](#2-j-lyts-frosty): v1.0.7 builds
 3. [Original Frosty Toolsuite](#3-original-frosty-toolsuite): v1.0.0 to v1.0.6.4
 
@@ -15,6 +15,13 @@ Code changes are marked with a `[DAI fix]` comment (`[MEA fix]`, `[DS fix]`, `[S
 ## Not released yet
 
 The Editor was not released in this version.
+
+### DAI
+- .daimod import, DAI meshes: `ReuseGameMeshChunks` puts each LOD of a replaced MeshSet back on the game's chunk id (res patched at LOD offset + 88, chunk record renamed, its bundle list cut to bundles the mod adds the mesh to), only when every LOD on a new chunk can move. The mod's new chunk ids never reached the DLC bundles holding the mesh (`FrostyPlugin/ModImport.cs`)
+
+## 1.7.9
+
+Tag `2026.12.10.1`. The Editor was not released in this version.
 
 ### New
 - Import Project: `ProjectImport.Open` reads the chosen project with `ProjectFile` (no data yet), groups each ebx with the res, chunks and legacy files it links, and marks each group New, Edited, edited in both, or can't import (an added asset whose id another asset uses). `ImportProjectWindow` lists the groups as a folder tree (single-folder chains shown as one row) with tick boxes; a folder box ticks everything under it that matches the filter and shows a partly ticked state; edited-in-both rows start unticked. `Apply` reads and parses every chosen edit first, then merges them (data replaced, bundles and links added to), keeping a snapshot of each entry it touches so a failure puts everything back and drops the assets and bundles it added. Plugin custom actions with items are loaded last by the plugins, empty ones are skipped. Older binary projects (9 to 11) warn and leave legacy file edits out; DbObject projects are refused. Several projects (multi-select, or Import Folder: every .fbproject in a folder, subfolders too when Options > Editor > Import Folder Includes Subfolders is on (config ImportFolderSubfolders, off by default), `FrostyOpenFolderDialog`) open in one window with a top node each; projects that can't be imported are listed there with the reason. `ProjectImport.FindShared` marks rows of two imported projects that write the same ebx, res, chunk, legacy file or added id: only one of them can be ticked, the later project starts ticked (neither when your project edits it too). `ProjectImport.Apply` reads all chosen projects first and merges them in list order with one rollback for all. Projects from early Editors (DbObject, formats 2 to 8) are turned into a `ProjectFile` index by `ReadEarlyProject`, following `FrostyProject.LegacyLoad` (compressed ebx before 7, one link in 2, chunk hashes before 8); their data is read again from the file at Import, which is never written. Ones that add superbundles are still refused. Tabs of changed assets are closed first; optional backup via `Save(path, false)` or a file copy, into the Autosave folder for a project that was never saved (`FrostyPlugin/ProjectImport.cs` (new), `FrostyPlugin/Controls/FrostyFileDialogs.cs`, `FrostyEditor/Windows/ImportProjectWindow.xaml` (new), `FrostyEditor/Windows/MainWindow.xaml`, `FrostyEditor/Windows/MainWindow.xaml.cs`, `FrostyPlugin/FrostyProject.cs`)
@@ -52,7 +59,6 @@ The Editor was not released in this version.
 - `FBXImporter.FoldSectionBones`: with no spare section (or a failed split) the section keeps its 63 most used bones. Each dropped bone's weight goes to the heaviest kept bone of the same vertex, else to the kept bone it is most often paired with. Same result byte for byte as the Mod Manager's `DaiShadowRepair.Fold` on the test mod. `DaiFolded` feeds the box that names the moved bones. The mesh editor then asks Yes/No; No runs the import again with `DaiKeepBoneWeights` set, which skips the fold.
 - `FBXImporter.DaiUnfixed` collects the sections the import tried to split and couldn't. The mesh editor shows them in a box after the import with what to change in Blender. `LeastUsedBones` sums the weights per bone slot in the section's vertex buffer and names the lowest ones, as many as the section is over 63 (10 at most), in the box and in the log warning.
 - DAI textures: the texture import modifies the game chunk named in the original res header (`AssetManager.GetOriginalAsset`) instead of adding a chunk, moves an added chunk from an older Editor back to it, and stores the chunk whole (LogicalOffset 0, RangeStart 0, FirstMip 0). Mod import renames a mod's new texture chunk to the game id and patches the res header. `FrostyModWriter` writes split DAI chunks whole. `DaiTextureChunks.MoveToGameChunks` does the same for older projects after `FrostyProject.Load` and `ProjectImport.Apply`: res header patched to the game id, the added chunk's data moved onto the game chunk and stored whole, the added chunk dropped; skipped when another asset uses either chunk (`FrostyPlugin/DaiTextureChunks.cs` (new), `Plugins/TexturePlugin/FrostyTextureEditor.cs`, `FrostyPlugin/IO/FrostyModWriter.cs`, `FrostySdk/Managers/AssetManager.cs`)
-- .daimod import, DAI meshes: `ReuseGameMeshChunks` puts each LOD of a replaced MeshSet back on the game's chunk id (res patched at LOD offset + 88, chunk record renamed, its bundle list cut to bundles the mod adds the mesh to), only when every LOD on a new chunk can move. The mod's new chunk ids never reached the DLC bundles holding the mesh (`FrostyPlugin/ModImport.cs`)
 - Mesh export and import: `DaiSkeletonPicker.Pick` sets the skeleton from the race code in the mesh's file name, skipping `c_` creatures. Option `PickDaiSkeleton` (config `MeshSetPickDaiSkeleton`, per game, on by default) (`Plugins/MeshSetPlugin/FrostyMeshSetEditor.cs`, `Plugins/MeshSetPlugin/MeshAssetDefinition.cs`, `Plugins/MeshSetPlugin/MeshOptions.cs`)
 
 ### DAV

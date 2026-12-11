@@ -177,6 +177,152 @@ namespace MeshSetPlugin.Resources
         }
     }
 
+    // [SWBF2 fix] names for the parameters of a persistent block, added by the Dec 2026 Battlefront II patch (depot type 5)
+    public class ShaderParamName
+    {
+        public string Name;
+        public long Count;
+    }
+
+    // [SWBF2 fix] one table can be shared by several type 5 blocks of a depot, so it is kept as one object
+    public class ShaderParamNameTable
+    {
+        public uint Hash;
+        public List<ShaderParamName> Names = new List<ShaderParamName>();
+
+        private long headerOffset;
+        private int firstNameReloc;
+
+        internal static ShaderParamNameTable Read(NativeReader reader, long offset, Dictionary<long, ShaderParamNameTable> tables)
+        {
+            if (tables.TryGetValue(offset, out ShaderParamNameTable table))
+                return table;
+
+            table = new ShaderParamNameTable();
+            tables.Add(offset, table);
+
+            reader.Position = offset;
+            long namesOffset = reader.ReadLong();
+            int count = reader.ReadInt();
+            table.Hash = reader.ReadUInt();
+
+            for (int i = 0; i < count; i++)
+            {
+                reader.Position = namesOffset + i * 0x10;
+                long stringOffset = reader.ReadLong();
+                long nameCount = reader.ReadLong();
+
+                reader.Position = stringOffset;
+                table.Names.Add(new ShaderParamName() { Name = reader.ReadNullTerminatedString(), Count = nameCount });
+            }
+
+            return table;
+        }
+
+        // The game puts the table header in front of the first block that uses it,
+        // and the strings and name entries after all blocks (see WriteNames).
+        internal void WriteHeader(NativeWriter writer, List<int> relocTable)
+        {
+            headerOffset = writer.Position;
+
+            firstNameReloc = relocTable.Count;
+            for (int i = 0; i < Names.Count; i++)
+                relocTable.Add(0);
+            relocTable.Add((int)headerOffset);
+
+            writer.Write(0L);
+            writer.Write(Names.Count);
+            writer.Write(Hash);
+        }
+
+        internal long HeaderOffset => headerOffset;
+
+        internal static void WriteNames(NativeWriter writer, List<ShaderParamNameTable> tables, List<int> relocTable)
+        {
+            if (tables.Count == 0)
+                return;
+
+            List<long[]> stringOffsets = new List<long[]>();
+            foreach (ShaderParamNameTable table in tables)
+            {
+                long[] offsets = new long[table.Names.Count];
+                for (int i = 0; i < table.Names.Count; i++)
+                {
+                    offsets[i] = writer.Position;
+                    foreach (char c in table.Names[i].Name)
+                        writer.Write((byte)c);
+                    writer.Write((byte)0);
+                }
+                stringOffsets.Add(offsets);
+            }
+            writer.WritePadding(0x10);
+
+            for (int t = 0; t < tables.Count; t++)
+            {
+                ShaderParamNameTable table = tables[t];
+                long namesOffset = writer.Position;
+                for (int i = 0; i < table.Names.Count; i++)
+                {
+                    relocTable[table.firstNameReloc + i] = (int)writer.Position;
+                    writer.Write(stringOffsets[t][i]);
+                    writer.Write(table.Names[i].Count);
+                }
+
+                long end = writer.Position;
+                writer.Position = table.headerOffset;
+                writer.Write(namesOffset);
+                writer.Position = end;
+            }
+            writer.WritePadding(0x10);
+        }
+    }
+
+    // [SWBF2 fix] depot type 5: names the parameters of the persistent block at ParamsBlockIndex
+    public class ShaderParamNameBlock : ShaderBlockResource
+    {
+        public ShaderParamNameTable Table;
+        public int ParamsBlockIndex;
+        public int Slot;
+
+        public override void Read(NativeReader reader, List<ShaderBlockResource> shaderBlockEntries)
+        {
+            throw new InvalidOperationException("ShaderParamNameBlock needs its depot's table list");
+        }
+
+        internal void Read(NativeReader reader, Dictionary<long, ShaderParamNameTable> tables)
+        {
+            long tableOffset = reader.ReadLong();
+            Hash = reader.ReadULong();
+            ParamsBlockIndex = reader.ReadInt();
+            Slot = reader.ReadInt();
+            IsModified = false;
+
+            Table = ShaderParamNameTable.Read(reader, tableOffset, tables);
+        }
+
+        internal override void Save(NativeWriter writer, List<int> relocTable, out long startOffset)
+        {
+            throw new InvalidOperationException("ShaderParamNameBlock needs its depot's table list");
+        }
+
+        // unlike the other blocks, the depot's offset points at the table pointer, not the hash
+        internal void Save(NativeWriter writer, List<int> relocTable, List<ShaderParamNameTable> tables, out long startOffset)
+        {
+            if (!tables.Contains(Table))
+            {
+                Table.WriteHeader(writer, relocTable);
+                tables.Add(Table);
+            }
+
+            startOffset = writer.Position;
+            relocTable.Add((int)writer.Position);
+            writer.Write(Table.HeaderOffset);
+            writer.Write(Hash);
+            writer.Write(ParamsBlockIndex);
+            writer.Write(Slot);
+        }
+    }
+
     public class ShaderStaticParamDbBlock : ShaderBlockResource
     {
         public List<ShaderBlockResource> Resources = new List<ShaderBlockResource>();
@@ -743,18 +889,25 @@ namespace MeshSetPlugin.Resources
                     case 2: bde = new ShaderStaticParamDbBlock(); break;
                     case 3: bde = new MeshParamDbBlock(); break;
                     case 4: bde = new ShaderBlockMeshVariationEntry(); break;
+                    case 5: bde = new ShaderParamNameBlock(); break;
+                    default: throw new InvalidDataException("Unknown shader block type " + type);
                 }
 
                 sbResources.Add(bde);
             }
 
             // load in modifications
+            Dictionary<long, ShaderParamNameTable> nameTables = new Dictionary<long, ShaderParamNameTable>();
             for (int i = 0; i < offsets.Count; i++)
             {
                 reader.Position = offsets[i];
-                sbResources[i].Read(reader, sbResources);
+                if (sbResources[i] is ShaderParamNameBlock nameBlock)
+                    nameBlock.Read(reader, nameTables);
+                else
+                    sbResources[i].Read(reader, sbResources);
 
-                if (msbd != null && msbd.ContainsHash(sbResources[i].Hash))
+                // [SWBF2 fix] name blocks share hashes and mods never change them
+                if (msbd != null && !(sbResources[i] is ShaderParamNameBlock) && msbd.ContainsHash(sbResources[i].Hash))
                 {
                     sbResources[i] = msbd.GetResource(sbResources[i].Hash);
                 }
@@ -795,7 +948,7 @@ namespace MeshSetPlugin.Resources
         {
             for (int i = 0; i < sbResources.Count; i++)
             {
-                if (sbResources[i].Hash == newResource.Hash)
+                if (sbResources[i].Hash == newResource.Hash && !(sbResources[i] is ShaderParamNameBlock))
                 {
                     newResource.Index = sbResources[i].Index;
                     sbResources[i] = newResource;
@@ -827,15 +980,21 @@ namespace MeshSetPlugin.Resources
 
                 List<long> offsets = new List<long>();
                 List<int> relocTable = new List<int>();
+                List<ShaderParamNameTable> nameTables = new List<ShaderParamNameTable>();
 
                 for (int i = 0; i < sbResources.Count; i++)
                 {
-                    sbResources[i].Save(writer, relocTable, out long offset);
+                    long offset;
+                    if (sbResources[i] is ShaderParamNameBlock nameBlock)
+                        nameBlock.Save(writer, relocTable, nameTables, out offset);
+                    else
+                        sbResources[i].Save(writer, relocTable, out offset);
                     offsets.Add(offset);
 
                     relocTable.Add(i * 0x10);
                 }
                 writer.WritePadding(0x10);
+                ShaderParamNameTable.WriteNames(writer, nameTables, relocTable);
 
                 writer.Position = 0;
                 for (int i = 0; i < offsets.Count; i++)
@@ -860,6 +1019,10 @@ namespace MeshSetPlugin.Resources
                     else if (sbResources[i] is ShaderBlockMeshVariationEntry)
                     {
                         writer.Write((long)4);
+                    }
+                    else if (sbResources[i] is ShaderParamNameBlock)
+                    {
+                        writer.Write((long)5);
                     }
                 }
 
@@ -961,12 +1124,18 @@ namespace MeshSetPlugin.Resources
 
             List<long> offsets = new List<long>();
             List<int> relocTable = new List<int>();
+            List<ShaderParamNameTable> nameTables = new List<ShaderParamNameTable>();
 
             for (int i = 0; i < hashes.Count; i++)
             {
-                resources[i].Save(writer, relocTable, out long offset);
+                long offset;
+                if (resources[i] is ShaderParamNameBlock nameBlock)
+                    nameBlock.Save(writer, relocTable, nameTables, out offset);
+                else
+                    resources[i].Save(writer, relocTable, out offset);
                 offsets.Add(offset);
             }
+            ShaderParamNameTable.WriteNames(writer, nameTables, relocTable);
 
             writer.Position = 0x10;
             for (int i = 0; i < hashes.Count; i++)
@@ -992,6 +1161,10 @@ namespace MeshSetPlugin.Resources
                 {
                     writer.Write((long)4);
                 }
+                else if (resources[i] is ShaderParamNameBlock)
+                {
+                    writer.Write((long)5);
+                }
             }
         }
 
@@ -1015,15 +1188,21 @@ namespace MeshSetPlugin.Resources
                     case 2: bde = new ShaderStaticParamDbBlock(); break;
                     case 3: bde = new MeshParamDbBlock(); break;
                     case 4: bde = new ShaderBlockMeshVariationEntry(); break;
+                    case 5: bde = new ShaderParamNameBlock(); break;
+                    default: throw new InvalidDataException("Unknown shader block type " + type);
                 }
 
                 resources.Add(bde);
             }
 
+            Dictionary<long, ShaderParamNameTable> nameTables = new Dictionary<long, ShaderParamNameTable>();
             for (int i = 0; i < resources.Count; i++)
             {
                 reader.Position = offsets[i];
-                resources[i].Read(reader, null);
+                if (resources[i] is ShaderParamNameBlock nameBlock)
+                    nameBlock.Read(reader, nameTables);
+                else
+                    resources[i].Read(reader, null);
                 hashes.Add(resources[i].Hash);
             }
         }

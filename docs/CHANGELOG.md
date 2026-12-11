@@ -2,7 +2,7 @@
 
 The detail behind [PATCH_NOTES.md](../PATCH_NOTES.md): what changed in the code and which files. Same three sections, newest first:
 
-1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.8, v1.7.7.2, v1.7.7.1, v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
+1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.9.1, v1.7.9, v1.7.8, v1.7.7.2, v1.7.7.1, v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
 2. [J-Lyt's Frosty](#2-j-lyts-frosty): v1.0.7 builds
 3. [Original Frosty Toolsuite](#3-original-frosty-toolsuite): v1.0.0 to v1.0.6.4
 
@@ -12,9 +12,20 @@ Frosty Editor changes are in [EDITOR_CHANGELOG.md](EDITOR_CHANGELOG.md).
 
 Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[DS fix]`, `[SWBF2 fix]`, `[MEC fix]`, `[NFSU fix]` and `[SWBF fix]` for those games' own changes, `[Linux fix]` for Wine and Proton).
 
-## Not released yet
+## 1.7.9.1
 
-Data numbers: DAI ModData 6 -> 9.
+Tag `2026.12.10.2`. No data numbers changed.
+
+### Bug fixes
+- SWBF2: new `StarWarsIISDK.dll` for game version 527683, made from the EA app copy (`FrostySdk/Profiles/StarWarsIISDK.dll`)
+- Star Wars Battlefront (2015): new `StarWarsSDK.dll` for game version 1482633, made from the EA app copy (`FrostySdk/Profiles/StarWarsSDK.dll`)
+- SWBF2 and Star Wars Battlefront (2015): `SdkUpdateWindow` also tries the type list registration pattern, since the first one is gone from the December 2026 exe. Function types named with their signature become `Delegate_<guid>`, and SDK compile errors always go to Errors.txt (`FrostyPlugin/Windows/SdkUpdateWindow.xaml.cs`, `FrostyPlugin/Sdk/ClassesSdkCreator.cs`)
+- SWBF2: ShaderBlockDepot reads and writes block type 5 (`ShaderParamNameBlock`), whose parameter name tables stay shared between blocks on save, relocations included. Unknown block types throw (`Plugins/MeshSetPlugin/Resources/ShaderBlockDepot.cs`)
+- A new launch's diagnostics game watcher replaces the previous one, and each game process is watched once (`FrostyPlugin/DiagnosticReport.cs`)
+
+## 1.7.9
+
+Tag `2026.12.10.1`. Data numbers: DAI ModData 6 -> 10.
 
 ### New
 - Linux under Wine/Proton (`WineSupport.IsWine`, from ntdll `wine_get_version`): ModData file links are hard links and folder links are Linux symbolic links made by a `/bin/sh` script, since Proton 10's `CreateSymbolicLinkW` is a stub and Wine deletes the target when a Linux file link is deleted. Linux links under a folder are removed before each ModData delete (the delete is refused if that fails), Scan reads the Linux Steam libraries, log lines name Wine/Proton, and Diagnostic Logging counts ModData files with more than one hard link as links. Tested with DAV (Steam) on a Steam Deck (Proton 11) (`FrostySdk/WineSupport.cs` (new), `FrostyModSupport/FrostyModExecutor.cs`, `FrostyModSupport/Actions/CasModExecutor.cs`, `FrostyModManager/Windows/PrelaunchWindow2.xaml.cs`, `FrostyModManager/App.xaml.cs`, `FrostyModManager/Windows/MainWindow.xaml.cs`, `FrostyPlugin/Windows/ManageModDataWindow.xaml.cs`, `FrostyPlugin/DiagnosticReport.cs`)
@@ -63,6 +74,7 @@ Data numbers: DAI ModData 6 -> 9.
 ### DAI
 - `ProcessLegacyModResources` adds a modify action for every game bundle that holds an asset a legacy mod (converted .daimod, FBMODV1 to V3) modifies, so DLC bundles get it too. `ReconcileTextureChunks` then swaps the texture chunk there. Binary (DLC) bundles keep chunk meta in another order than chunks, so a removed chunk's meta is found by its `h32` (`m_removedChunkHashes`). DAI `ModDataVersion` 6 to 7. Marked `[DAI fix]` (`FrostyModSupport/FrostyModExecutor.cs`, `FrostyModSupport/Actions/StandardModExecutor.cs`, `FrostySdk/DataVersions.cs`)
 - `ProcessLegacyModResources` puts each texture chunk of a converted .daimod (description starts with '(Converted from .daimod)') back whole: range 0 to the chunk size, logical offset 0, firstMip 0. The converter's split at the header's first mip showed speckles up close and broken textures on Low. New `DaiReuseGameChunkIds` puts each texture's new chunk back under the game's chunk id (header patched, the chunk's per-bundle remove dropped and add made a modify), since brand-new ids showed garbage on Low and Very Low. DAI `ModDataVersion` 7 to 9. Marked `[DAI fix]` (`FrostyModSupport/FrostyModExecutor.cs`, `FrostySdk/DataVersions.cs`)
+- New `DaiCarryMeshChunks`: for a mesh a legacy mod modifies, every game bundle the mod doesn't list gets the mesh's new chunks added and the game chunks the mod removes taken out, as in the listed bundles. Chunk ids come from the mesh's six LODs (`ReadDaiMeshChunkIds`), and each removed chunk's meta is found by the mesh name hash. `KeepWinningMeshChunks` drops a removal of any chunk the winning mesh still uses (two mods on one mesh). DAI `ModDataVersion` 9 to 10. Marked `[DAI fix]` (`FrostyModSupport/FrostyModExecutor.cs`, `FrostySdk/DataVersions.cs`)
 - New `DaiOfficialPatch` spots a converted Patch.daimod (title 'Official Patch', author 'Bioware', '(Converted from .daimod)' description). It gets a warning and `FrostyPack.AddMod` skips it. At startup an applied one, or a pack entry whose file is in `Mods\DragonAgeInquisition\Blocked`, is taken off every pack, its files move to `Blocked` and a message says why. Installing it as a .fbmod is refused. Backup leaves it and `Blocked` out, Restore writes it to `Blocked`. Marked `[DAI fix]` (`FrostyModManager/DaiOfficialPatch.cs` (new), `FrostyModManager/BackupTools.cs`, `FrostyModManager/FrostyPack.cs`, `FrostyModManager/Windows/MainWindow.xaml.cs`, `FrostyModManager/FrostyModManager.csproj`)
 
 ### DAV
