@@ -1129,7 +1129,8 @@ namespace FrostyModManager
             Frosty.Core.App.FileSystemManager = new FileSystemManager(Config.Get<string>("GamePath", "", ConfigScope.Game));
             foreach (FileSystemSource source in ProfilesLibrary.Sources)
                 Frosty.Core.App.FileSystemManager.AddSource(source.Path, source.SubDirs);
-            Frosty.Core.App.FileSystemManager.Initialize();
+            // [DAI fix] games with an encrypted initfs need the key here too (reported by shoushou1106)
+            Frosty.Core.App.FileSystemManager.Initialize(KeyManager.Instance.GetKey("Key1"));
 
             built = false;
             if (buildOnly && fs.Head != startupHead)
@@ -1160,6 +1161,7 @@ namespace FrostyModManager
             // launch
             int retCode = 0;
             FrostyModExecutor modExecutor = new FrostyModExecutor { BuildOnly = buildOnly, ForceRebuild = forceRebuild };
+            modExecutor.AskDaiHairLodFix = mods => Dispatcher.Invoke(() => AskHairLodFix(mods));
 
             // [DAI fix] the Detailed view uses the splash banner, so it looks like the cache window
             SplashHeader header = null;
