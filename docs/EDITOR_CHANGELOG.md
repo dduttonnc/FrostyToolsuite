@@ -22,6 +22,7 @@ The Editor was not released in this version.
 
 ### Bug fixes
 - Update check: in the Editor, `UpdateCheckerUtils.CheckVersion` reads the release list and takes the newest release (not a prerelease) whose title contains "Editor", so Mod Manager-only releases are skipped. Yes opens that release (`UpdateUrl`, its `html_url`) instead of releases/latest. The Mod Manager check is unchanged (`FrostyPlugin/Utils/UpdateCheckerUtils.cs`, `FrostyEditor/App.xaml.cs`)
+- Mod export: `FrostyModWriter` only calls a custom handler's `SaveToMod` when the edit is a `ModifiedResource`. A whole ebx or res edit of a handler type (early project, imported mod) is written as a normal resource and logged, instead of the handler throwing a NullReferenceException (`FrostyPlugin/IO/FrostyModWriter.cs`)
 
 ## 1.7.9
 
