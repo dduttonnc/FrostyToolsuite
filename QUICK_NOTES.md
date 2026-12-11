@@ -8,6 +8,15 @@ Tested games: DAI, DAV, MEA, Dead Space (2023), Star Wars Battlefront (2015), SW
 
 Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
+## 1.7.9.1
+
+SWBF2 and Star Wars Battlefront (2015) work again after the December 2026 game patches.
+
+### Bug fixes
+- SWBF2: no SDK rebuild needed after the December 2026 game patch (EA app only, Steam/Epic untested)
+- SWBF2: mods that change meshes the patch updated apply again (EA app only, Steam/Epic untested)
+- Star Wars Battlefront (2015): no SDK rebuild needed after the December 2026 game patch (EA app only, Steam/Epic untested)
+
 ## 1.7.9
 
 Frosty has a new name and icon. Linux support is experimental, only for players who want to help test it. DAI: ModData is rebuilt once on the next launch, nothing to delete.
