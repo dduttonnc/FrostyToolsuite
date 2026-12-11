@@ -59,6 +59,8 @@ Each game has a profile, stored obfuscated in `FrostySdk/Profiles.bin` and read 
 
 These come from decoding Profiles.bin with the same steps as `ProfilesLibrary.Initialize`. Plugins can add profiles too (`RegisterProfile`).
 
+`ProfileVersion` has a `Madden21` value, but Profiles.bin has no Madden 21 profile. Games EA has delisted on PC, which we can't test, are listed under [Delisted games](../README.md#delisted-games) in the README.
+
 ## SDKs
 
 The game's classes come from `Profiles\<SDK>.dll` next to the exe. When the SDK's version doesn't match `head`, the splash window offers to update it (`SdkUpdateWindow`), which reads the classes from the running game (`ClassesSdkCreator`) into `TmpProfiles\`. `TypeLibrary.Initialize` moves it into `Profiles\` on the next start. It finds the type list by scanning the game's memory for a code pattern: newer games match the first one, older games like DAI and SWBF2 one of the original Frosty's patterns after it. NFS Unbound tries them in the old order.

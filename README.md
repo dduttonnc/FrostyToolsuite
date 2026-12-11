@@ -25,6 +25,26 @@ Online only games (Plants vs Zombies Garden Warfare, Anthem, Need for Speed Edge
 Frosty can mod games with online parts using single player mods, but it will never bypass anti-cheat itself.
 Games with anti-cheat that aren't 100% online, like Plants vs Zombies Garden Warfare 2, can be loaded with a warning first. Their anti-cheat may stop mods from loading.
 
+## Delisted games
+
+EA has delisted these Frostbite games on PC, so I will never be able to test them with the Mod Manager. Whether they work depends on community testing and feedback. If you still own one, please let us know how it goes on [Discord](https://discord.gg/Fwxf3sxRu5).
+
+The Mod Manager can load these, but they are untested:
+
+* FIFA 17, 18, 19, 20, 21, 22 and 23 (2016 to 2022)
+* Madden NFL 19, 20, 22 and 23 (2018 to 2022)
+
+Frosty has no game profile for these, so the Mod Manager can't load them:
+
+* Battlefield: Bad Company 2 (2010)
+* Medal of Honor: Warfighter (2012)
+* Need for Speed: The Run (2011)
+* Madden NFL 21 (2020)
+* EA Sports FC 24 (2023) and EA Sports FC 25 (2024)
+* Madden NFL 24 (2023) and Madden NFL 25 (2024)
+
+Anthem (2019) is delisted too, but it's online only and its servers are closed, so it stays Not Supported.
+
 ## Release
 
 Download the latest release from [releases](https://github.com/dduttonnc/FrostyToolsuite/releases/latest). 
