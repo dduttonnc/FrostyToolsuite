@@ -16,6 +16,9 @@ Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[
 
 Data numbers: DAI ModData 10 -> 11.
 
+### General
+- `.daimod` is named for DAI only: the Install Mod file filter leaves it out for other games, `InputModFolders` description reworded, and the old-format line in `LogModDiagnostics` names it for DAI only (`FrostyModManager/Windows/MainWindow.xaml.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyModSupport/FrostyModExecutor.cs`)
+
 ### DAI
 - New `FixDaiHairLods`: a hair MeshSet whose LOD0 alone differs from the game's (`DaiHairLods.OnlyLod0Changed`) gets LOD0's sections, bones and buffer sizes in every LOD (`DaiHairLods.CopyLod0`) and LOD0's data in every LOD chunk, when per-game `DaiHairLodFix` is on or the player says yes to the new box (`NoWarnHairLods`). DAI `ModDataVersion` 10 to 11. Marked `[DAI fix]` (`FrostySdk/DaiHairLods.cs` (new), `FrostySdk/FrostySdk.csproj`, `FrostySdk/DataVersions.cs`, `FrostyModSupport/FrostyModExecutor.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyPlugin/SharedConfig.cs`, `FrostyModManager/GameWarnings.cs`, `FrostyModManager/Windows/MainWindow.Conflicts.cs`, `FrostyModManager/Windows/MainWindow.xaml.cs`)
 

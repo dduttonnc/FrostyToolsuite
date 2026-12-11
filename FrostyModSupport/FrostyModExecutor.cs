@@ -3676,7 +3676,7 @@ namespace Frosty.ModSupport
             for (int i = 0; i < modList.Count; i++)
             {
                 FrostyMod mod = modList[i];
-                string contents = "old format (FBMOD, e.g. a converted .daimod)";
+                string contents = IsDai ? "old format (FBMOD, e.g. a converted .daimod)" : "old format (FBMOD)";
                 if (mod.NewFormat)
                 {
                     contents = string.Join(", ", mod.Resources.GroupBy(r => r.Type).Select(g => $"{g.Count()} {g.Key}"));

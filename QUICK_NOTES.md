@@ -12,6 +12,9 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 DAI: ModData is rebuilt once on the next launch, nothing to delete.
 
+### General
+- .daimod files are only mentioned when Dragon Age: Inquisition is loaded
+
 ### DAI
 - Hair mods that only show on Mesh Quality Ultra can show on every setting: new experimental option, off by default
 
