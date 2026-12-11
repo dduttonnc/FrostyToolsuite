@@ -19,6 +19,9 @@ The Editor was not released in this version.
 ### DAI
 - .daimod import, DAI meshes: `ReuseGameMeshChunks` puts each LOD of a replaced MeshSet back on the game's chunk id (res patched at LOD offset + 88, chunk record renamed, its bundle list cut to bundles the mod adds the mesh to), only when every LOD on a new chunk can move. The mod's new chunk ids never reached the DLC bundles holding the mesh (`FrostyPlugin/ModImport.cs`)
 
+### Bug fixes
+- Update check: in the Editor, `UpdateCheckerUtils.CheckVersion` reads the release list and takes the newest release (not a prerelease) whose title contains "Editor", so Mod Manager-only releases are skipped. Yes opens that release (`UpdateUrl`, its `html_url`) instead of releases/latest. The Mod Manager check is unchanged (`FrostyPlugin/Utils/UpdateCheckerUtils.cs`, `FrostyEditor/App.xaml.cs`)
+
 ## 1.7.9
 
 Tag `2026.12.10.1`. The Editor was not released in this version.

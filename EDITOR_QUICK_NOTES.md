@@ -13,6 +13,9 @@ The Editor was not released in this version. These changes will be in the first 
 ### DAI
 - Hair and other models from an imported .daimod keep the game's own chunks, so they no longer freeze the Black Emporium
 
+### Bug fixes
+- Check for Updates no longer offers Mod Manager releases
+
 ## 1.7.9
 
 The Editor was not released in this version. These changes will be in the first Editor release.

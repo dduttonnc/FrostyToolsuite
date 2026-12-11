@@ -21,6 +21,9 @@ The Editor was not released in this version. The changes below will be in the fi
 DAI:
 - Editor: a model from an imported .daimod (hair, for example) goes back onto the game's own chunks, the way the Editor's own mesh import writes it. It no longer freezes the game at the Black Emporium
 
+Bug Fixes:
+- Editor: Check for Updates no longer offers Mod Manager releases. It only counts releases with Editor in their title
+
 v1.7.9.1 - 2026.12.10.2
 --------
 The Editor was not released in this version.
