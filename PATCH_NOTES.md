@@ -14,6 +14,13 @@ Frosty Editor changes have their own notes: [EDITOR_PATCH_NOTES.md](https://gith
 
 One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilguard (DAV) and Mass Effect: Andromeda (MEA), also tested with Dead Space (2023), Star Wars Battlefront (2015), Star Wars Battlefront II (SWBF2), Mirror's Edge Catalyst and Need for Speed Unbound (NFS Unbound). https://github.com/dduttonnc/FrostyToolsuite
 
+Not released yet
+--------
+DAI: ModData is rebuilt once on the next launch, nothing to delete.
+
+DAI:
+- Most hair mods only replace the most detailed version of the hair, so the game's own hair shows below Mesh Quality Ultra and on characters further away. The new 'Fix Hair Mods That Need Ultra' option (Options > Dragon Age Inquisition, off by default) copies the mod's hair into every detail level while applying mods. The mod files aren't changed. When it's off and Frosty finds such a hair mod, it asks whether to fix it
+
 v1.7.9.1 - 2026.12.10.2
 --------
 SWBF2 and Star Wars Battlefront (2015) work again after the December 2026 game patches.

@@ -103,6 +103,14 @@ Two places deal with it:
 - **Mod Manager** (`DaiShadowRepair`, run after handlers): a visible or shadow section over the limit is split into the LOD's empty spare section with the same name, material, vertex layout and categories. It cuts where the triangles stop sharing vertices, or else moves the triangles that touch the dropped bones to the spare, which draws from the same vertices with shared bones on the same slots. With no spare, the least used bones are merged into the heaviest bone the same vertex already has. New bone lists go in before the res pointer table, chunk sizes don't change. Option 'Fix Stretched Mod Outfits' (`DaiShadowRepair`, per game, default on). It's part of the ModData marker, so switching it rebuilds ModData.
 - **Editor** mesh import (MeshSetPlugin, `FBXImporter.DaiMaxSectionBones`): splits parts over 63 bones at import, and as a last resort asks before moving the weights of the least used bones. The import boxes 'Don't Fix Stretched Shadows' and 'Don't Fix Exploding Outfits' turn this off.
 
+## Hair that needs Mesh Quality Ultra
+
+Most hair mods only replace LOD0. Below Mesh Quality Ultra, and on characters further from the camera, the game draws a lower LOD, which is still the game's hair. Tested in game with Big Bun (mh_qf_121): a copy with LOD0's geometry in all six LODs shows the bun from Low to Ultra.
+
+- `DaiHairLods.OnlyLod0Changed` (FrostySdk): a mesh counts when LOD0 differs from the game's and every other LOD has the game's buffer sizes and section triangles, vertices, material and stride. Only skinned meshes with 'hair' in the name, no inline data.
+- `DaiHairLods.CopyLod0`: each other LOD gets copies of LOD0's sections, section bone lists, categories and bone arrays, appended before the res pointer table, and LOD0's index format and buffer sizes. Its own chunk id, names, name hash and flags stay (LODs 3 to 5 have `IsBaseLod`). The old LOD data stays in the res, unused. The header's total section count (u16 at 110) is updated. Each LOD chunk then needs LOD0's chunk data.
+- **Mod Manager** (`FixDaiHairLods`, after `DaiShadowRepair`): only whole chunks the mod supplies are rewritten, and a mesh is skipped when another mesh uses one of its chunks (another modified mesh, or a game chunk whose `h32` is another mesh's). A launch from the Editor only logs it, so modders see the hair as it will ship. Option 'Fix Hair Mods That Need Ultra' (`DaiHairLodFix`, per game, default off), part of the ModData marker. With it off, a box asks while ModData is built (`NoWarnHairLods` turns it off).
+
 ## .daimod
 
 DAI Mod Manager's format. The Mod Manager converts it on install (`MainWindow.DaiConvertMod`) into a legacy FBMODV3 .fbmod plus a `_01.archive`.
