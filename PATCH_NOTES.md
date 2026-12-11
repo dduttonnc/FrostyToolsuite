@@ -16,10 +16,11 @@ One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilgu
 
 Not released yet
 --------
-DAV, Dead Space and NFS Unbound: a fix for applying mods.
+Two fixes for building ModData.
 
 Bug Fixes:
 - DAV, Dead Space and NFS Unbound: applying mods no longer skips the game's encrypted startup files. Frosty opened them with the game's key when loading but not when applying, which could break mods that need them (found by shoushou1106)
+- Build/Rebuild ModData puts the game's own initfs_win32 back after a mod that changed it is removed. Before, the modded copy stayed until ModData was deleted
 
 v1.7.9.1 - 2026.12.10.2
 --------
