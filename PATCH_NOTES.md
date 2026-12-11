@@ -14,6 +14,13 @@ Frosty Editor changes have their own notes: [EDITOR_PATCH_NOTES.md](https://gith
 
 One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilguard (DAV) and Mass Effect: Andromeda (MEA), also tested with Dead Space (2023), Star Wars Battlefront (2015), Star Wars Battlefront II (SWBF2), Mirror's Edge Catalyst and Need for Speed Unbound (NFS Unbound). https://github.com/dduttonnc/FrostyToolsuite
 
+Not released yet
+--------
+DAV, Dead Space and NFS Unbound: a fix for applying mods.
+
+Bug Fixes:
+- DAV, Dead Space and NFS Unbound: applying mods no longer skips the game's encrypted startup files. Frosty opened them with the game's key when loading but not when applying, which could break mods that need them (found by shoushou1106)
+
 v1.7.9.1 - 2026.12.10.2
 --------
 SWBF2 and Star Wars Battlefront (2015) work again after the December 2026 game patches.
