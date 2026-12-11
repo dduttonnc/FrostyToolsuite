@@ -354,7 +354,7 @@ namespace Frosty.Core.Sdk
             CompilerResults results = provider.CompileAssemblyFromFile(compilerParams, "temp.cs");
             File.Delete("temp.cs");
 
-#if FROSTY_ALPHA || FROSTY_DEVELOPER
+            // [SWBF2 fix] always keep the errors, so a failed SDK build can be looked into
             if (results.Errors.Count > 0)
             {
                 using (NativeWriter writer = new NativeWriter(new FileStream("Errors.txt", FileMode.Create)))
@@ -365,7 +365,6 @@ namespace Frosty.Core.Sdk
                     }
                 }
             }
-#endif
         }
 
         private string WriteDelegate(DbObject delegateObj)
@@ -402,7 +401,15 @@ namespace Frosty.Core.Sdk
                         inputParams.Remove(inputParams.Length - 2, 2);
                     }
                 }
-                sb.AppendLine(string.Format("public delegate {0} {1} ({2});", returnType, delegateObj.GetValue<string>("name"), inputParams.ToString()));
+                // [SWBF2 fix] function types are named with their signature, e.g. "GetScreenWidth(Uint32)"
+                string name = delegateObj.GetValue<string>("name");
+                if (!CodeGenerator.IsValidLanguageIndependentIdentifier(name))
+                {
+                    name = delegateObj.HasValue("guid")
+                        ? "Delegate_" + delegateObj.GetValue<Guid>("guid").ToString().Replace('-', '_')
+                        : System.Text.RegularExpressions.Regex.Replace(name, "[^A-Za-z0-9_]", "_");
+                }
+                sb.AppendLine(string.Format("public delegate {0} {1} ({2});", returnType, name, inputParams.ToString()));
             }
             return sb.ToString();
         }

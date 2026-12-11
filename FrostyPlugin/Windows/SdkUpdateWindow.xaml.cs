@@ -204,6 +204,16 @@ namespace Frosty.Core.Windows
                     "48391D???????? ???? 488b4310"
                 };
             }
+            // [SWBF2 fix] the Dec 2026 exe no longer has the first pattern; the type list registration does
+            // [SWBF fix] Battlefront (2015) got the same patch, so it gets the same fallback
+            else if (ProfilesLibrary.IsLoaded(ProfileVersion.StarWarsBattlefrontII, ProfileVersion.StarWarsBattlefront))
+            {
+                patterns = new string[]
+                {
+                    "48391D???????? ???? 488b4310",
+                    "488b05???????? 48894108 48890d???????? 48???? C3"
+                };
+            }
 
             IList<long> offsets = null;
             foreach (var pattern in patterns)

@@ -12,6 +12,17 @@ Frosty Editor changes are in [EDITOR_CHANGELOG.md](EDITOR_CHANGELOG.md).
 
 Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[DS fix]`, `[SWBF2 fix]`, `[MEC fix]`, `[NFSU fix]` and `[SWBF fix]` for those games' own changes, `[Linux fix]` for Wine and Proton).
 
+## Not released yet
+
+No data numbers changed.
+
+### Bug fixes
+- SWBF2: new `StarWarsIISDK.dll` for game version 527683, made from the EA app copy (`FrostySdk/Profiles/StarWarsIISDK.dll`)
+- Star Wars Battlefront (2015): new `StarWarsSDK.dll` for game version 1482633, made from the EA app copy (`FrostySdk/Profiles/StarWarsSDK.dll`)
+- SWBF2 and Star Wars Battlefront (2015): `SdkUpdateWindow` also tries the type list registration pattern, since the first one is gone from the December 2026 exe. Function types named with their signature become `Delegate_<guid>`, and SDK compile errors always go to Errors.txt (`FrostyPlugin/Windows/SdkUpdateWindow.xaml.cs`, `FrostyPlugin/Sdk/ClassesSdkCreator.cs`)
+- SWBF2: ShaderBlockDepot reads and writes block type 5 (`ShaderParamNameBlock`), whose parameter name tables stay shared between blocks on save, relocations included. Unknown block types throw (`Plugins/MeshSetPlugin/Resources/ShaderBlockDepot.cs`)
+- A new launch's diagnostics game watcher replaces the previous one, and each game process is watched once (`FrostyPlugin/DiagnosticReport.cs`)
+
 ## 1.7.9
 
 Tag `2026.12.10.1`. Data numbers: DAI ModData 6 -> 10.
