@@ -19,7 +19,7 @@ Not released yet
 DAI: ModData is rebuilt once on the next launch, nothing to delete.
 
 DAI:
-- Most hair mods only replace the most detailed version of the hair, so the game's own hair shows below Mesh Quality Ultra and on characters further away. The new 'Fix Hair Mods That Need Ultra' option (Options > Dragon Age Inquisition, off by default) copies the mod's hair into every detail level while applying mods. The mod files aren't changed. When it's off and Frosty finds such a hair mod, it asks whether to fix it
+- Most hair mods only replace the most detailed version of the hair, so the game's own hair shows below Mesh Quality Ultra and on characters further away. The new experimental 'Fix Hair Mods That Need Ultra' option (Options > Dragon Age Inquisition, off by default) copies the mod's hair into every detail level while applying mods. It doesn't repair the mod files, it only changes ModData. When it's off and Frosty finds such a hair mod, it asks whether to turn it on. Only tested with a few hair mods so far, so feedback helps
 
 v1.7.9.1 - 2026.12.10.2
 --------

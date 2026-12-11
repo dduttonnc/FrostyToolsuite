@@ -1199,8 +1199,8 @@ namespace Frosty.Core.Windows
         public bool ShadowRepair { get; set; } = true;
 
         [Category("Mods")]
-        [DisplayName("Fix Hair Mods That Need Ultra")]
-        [Description("Most hair mods only replace the most detailed version of the hair, so the game's own hair shows when Mesh Quality is below Ultra, and on characters further from the camera. When on, Frosty copies the mod's hair into every detail level while applying mods. The mod files are not changed.\r\n\r\nModData takes a little longer to build, and those hairs take a little more to draw. When off, hair mods are applied as they are, as before. Changing this rebuilds ModData on the next launch.")]
+        [DisplayName("Fix Hair Mods That Need Ultra (Experimental)")]
+        [Description("Most hair mods only replace the most detailed version of the hair, so the game's own hair shows when Mesh Quality is below Ultra, and on characters further from the camera. When on, Frosty copies the mod's hair into every detail level while applying mods. This doesn't repair the mod files: they stay as they are, and the change is only made in the game's ModData.\r\n\r\nModData takes a little longer to build, and those hairs take a little more to draw. When off, hair mods are applied as they are, as before. Changing this rebuilds ModData on the next launch.\r\n\r\nExperimental: only tested with a few hair mods so far. Feedback helps.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool HairLodFix { get; set; } = false;
 
