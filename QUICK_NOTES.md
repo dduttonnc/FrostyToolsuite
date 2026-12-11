@@ -8,6 +8,14 @@ Tested games: DAI, DAV, MEA, Dead Space (2023), Star Wars Battlefront (2015), SW
 
 Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
+## Not released yet
+
+Two fixes for building ModData.
+
+### Bug fixes
+- DAV, Dead Space and NFS Unbound: applying mods no longer skips the game's encrypted startup files (found by shoushou1106)
+- Removing a mod that changed the game's startup files now takes its changes out on the next ModData build
+
 ## 1.7.9.1
 
 SWBF2 and Star Wars Battlefront (2015) work again after the December 2026 game patches.
