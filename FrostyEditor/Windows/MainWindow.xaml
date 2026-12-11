@@ -71,7 +71,7 @@
                         </MenuItem.Icon>
                     </MenuItem>
                     <Separator/>
-                    <MenuItem x:Name="ImportProjectMenuItem" Header="Import Project..." Height="22" ToolTip="Bring the edits of another project, or of a mod (.fbmod, .daimod), into this one" Click="importProjectMenuItem_Click">
+                    <MenuItem x:Name="ImportProjectMenuItem" Header="Import Project..." Height="22" ToolTip="Bring the edits of another project, or of a mod, into this one" Click="importProjectMenuItem_Click">
                         <MenuItem.Icon>
                             <Image Source="/FrostyEditor;component/Images/Import.png" RenderOptions.BitmapScalingMode="Fant"/>
                         </MenuItem.Icon>

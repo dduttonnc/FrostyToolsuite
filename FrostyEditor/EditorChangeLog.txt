@@ -14,6 +14,7 @@ DAI:
 Bug Fixes:
 - Editor: Check for Updates no longer offers Mod Manager releases. It only counts releases with Editor in their title
 - Editor: exporting a mod no longer crashes when an asset a plugin normally saves (a weapon difficulty table, for example) was edited in an early project or an imported mod. It goes into the mod whole and the log names it
+- Editor: outside Dragon Age: Inquisition, the Import Project tooltip and the message for an old-format mod no longer mention .daimod files
 
 v1.7.9.1 - 2026.12.10.2
 --------

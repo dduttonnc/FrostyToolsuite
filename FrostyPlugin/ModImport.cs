@@ -115,7 +115,12 @@ namespace Frosty.Core
                 stream.Position = 0;
                 byte[] magic = new byte[8];
                 if (stream.Read(magic, 0, 8) != 8 || BitConverter.ToUInt64(magic, 0) != FrostyMod.Magic)
-                    throw new InvalidDataException("it is not a mod this Editor can read. It may be in the old mod format (for example a .daimod the Mod Manager converted). Import the original .daimod instead");
+                {
+                    // [Editor fix] .daimod is only named for DAI
+                    if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition))
+                        throw new InvalidDataException("it is not a mod this Editor can read. It may be in the old mod format (for example a .daimod the Mod Manager converted). Import the original .daimod instead");
+                    throw new InvalidDataException("it is not a mod this Editor can read. It may be in the old Frosty mod format, which can't be imported. If you have the project it was made from, import that instead");
+                }
                 if (reader.Version > FrostyMod.Version)
                     throw new InvalidDataException("it was made by a newer Frosty Editor");
                 throw new InvalidDataException(string.Format("it is a {0} mod, and {1} is loaded", ProfilesLibrary.FindDisplayName(reader.ProfileName), ProfilesLibrary.DisplayName));

@@ -17,6 +17,7 @@ The Editor was not released in this version. These changes will be in the first 
 ### Bug fixes
 - Check for Updates no longer offers Mod Manager releases
 - Exporting a mod no longer crashes on weapon difficulty tables and other plugin-saved assets from early projects or imported mods
+- .daimod files are only mentioned when Dragon Age: Inquisition is loaded
 
 ## 1.7.9
 
