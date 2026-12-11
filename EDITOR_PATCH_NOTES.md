@@ -2,7 +2,7 @@
 
 Editor notes for three Frosty programs, each with its own version numbers, newest first:
 
-1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.9, v1.7.8, v1.7.7.2, v1.7.7.1, v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
+1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.9.1, v1.7.9, v1.7.8, v1.7.7.2, v1.7.7.1, v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
 2. [J-Lyt's Frosty](#2-j-lyts-frosty): v1.0.7 builds
 3. [Original Frosty Toolsuite](#3-original-frosty-toolsuite): v1.0.0 to v1.0.6.4
 
@@ -13,6 +13,10 @@ Mod Manager changes, and changes the two programs share, are in [PATCH_NOTES.md]
 # 1. Frosty by dduttonnc
 
 Frosty Editor changes. Changes it shares with the Mod Manager (game support, cache, applying mods, launching) are in PATCH_NOTES.md. https://github.com/dduttonnc/FrostyToolsuite
+
+v1.7.9.1 - 2026.12.10.2
+--------
+The Editor was not released in this version.
 
 v1.7.9 - 2026.12.10.1
 --------
