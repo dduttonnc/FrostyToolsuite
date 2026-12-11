@@ -10,7 +10,10 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 ## Not released yet
 
-Two fixes for building ModData.
+DAI: ModData is rebuilt once on the next launch, nothing to delete.
+
+### DAI
+- Hair mods that only show on Mesh Quality Ultra can show on every setting: new experimental option, off by default
 
 ### Bug fixes
 - DAV, Dead Space and NFS Unbound: applying mods no longer skips the game's encrypted startup files (found by shoushou1106)

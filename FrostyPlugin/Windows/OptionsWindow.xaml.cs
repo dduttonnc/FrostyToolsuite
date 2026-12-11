@@ -760,7 +760,7 @@ namespace Frosty.Core.Windows
         public bool ShowWarningsAgain { get; set; } = false;
 
         // keys the Mod Manager keeps the turned off warnings in, one list of profiles each
-        public static readonly string[] TurnedOffWarningKeys = { "NoWarnUntested", "NoWarnAntiCheat", "NoWarnSwapLibrary", "NoWarnMecOfflineFix" };
+        public static readonly string[] TurnedOffWarningKeys = { "NoWarnUntested", "NoWarnAntiCheat", "NoWarnSwapLibrary", "NoWarnMecOfflineFix", "NoWarnHairLods" };
 
         // [DAI fix] off gives the old behaviour: any number of Mod Managers can run
         [Category("Interface")]
@@ -1177,6 +1177,7 @@ namespace Frosty.Core.Windows
     public class DaiPatchVersionOptionsData : OptionsExtension
     {
         public const string ShadowRepairKey = "DaiShadowRepair";
+        public const string HairLodKey = "DaiHairLodFix";
 
         [Category("Saves")]
         [DisplayName("Patch Version Reported to the Game")]
@@ -1197,6 +1198,12 @@ namespace Frosty.Core.Windows
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool ShadowRepair { get; set; } = true;
 
+        [Category("Mods")]
+        [DisplayName("Fix Hair Mods That Need Ultra (Experimental)")]
+        [Description("Most hair mods only replace the most detailed version of the hair, so the game's own hair shows when Mesh Quality is below Ultra, and on characters further from the camera. When on, Frosty copies the mod's hair into every detail level while applying mods. This doesn't repair the mod files: they stay as they are, and the change is only made in the game's ModData.\r\n\r\nModData takes a little longer to build, and those hairs take a little more to draw. When off, hair mods are applied as they are, as before. Changing this rebuilds ModData on the next launch.\r\n\r\nExperimental: only tested with a few hair mods so far. Feedback helps.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool HairLodFix { get; set; } = false;
+
         private int gamePatch;
         private int loadedVersion;
 
@@ -1216,6 +1223,7 @@ namespace Frosty.Core.Windows
             PatchVersion.SelectedIndex = Math.Max(0, values.IndexOf((loadedVersion > gamePatch) ? loadedVersion.ToString() : "0"));
             AskForHigherPatch = Config.Get<bool>(DaiPatchVersion.AskKey, true, ConfigScope.Game);
             ShadowRepair = Config.Get<bool>(ShadowRepairKey, true, ConfigScope.Game);
+            HairLodFix = Config.Get<bool>(HairLodKey, false, ConfigScope.Game);
         }
 
         public override bool Validate()
@@ -1234,6 +1242,7 @@ namespace Frosty.Core.Windows
             Config.Add(DaiPatchVersion.VersionKey, int.Parse(PatchVersion.SelectedValue), ConfigScope.Game);
             Config.Add(DaiPatchVersion.AskKey, AskForHigherPatch, ConfigScope.Game);
             Config.Add(ShadowRepairKey, ShadowRepair, ConfigScope.Game);
+            Config.Add(HairLodKey, HairLodFix, ConfigScope.Game);
 
             // after Apply the window stays open, so the next check compares with this save
             loadedVersion = DaiPatchVersion.GetChosenVersion(gamePatch);
