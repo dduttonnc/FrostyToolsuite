@@ -197,14 +197,14 @@
                         <!-- [DAI fix] filter with a type picker, filter help and a plain keyword box -->
                         <StackPanel Grid.Row="1" Orientation="Vertical">
                             <DockPanel LastChildFill="True" Margin="1,-1,1,1">
-                                <Button x:Name="PART_FilterHelpButton" DockPanel.Dock="Right" Width="24" Height="24" Margin="2,0,0,0" Padding="0" Content="?" FontWeight="Bold" ToolTip="How to write a filter"/>
-                                <Button x:Name="PART_TypePickerButton" DockPanel.Dock="Right" Height="24" MinWidth="64" Margin="2,0,0,0" Padding="8,0" ToolTip="Pick asset types to show. Ticked types are added to the filter.">
+                                <Button x:Name="PART_FilterHelpButton" DockPanel.Dock="Right" Width="24" Height="24" VerticalAlignment="Top" Margin="2,0,0,0" Padding="0" Content="?" FontWeight="Bold" ToolTip="How to write a filter"/>
+                                <Button x:Name="PART_TypePickerButton" DockPanel.Dock="Right" Height="24" VerticalAlignment="Top" MinWidth="64" Margin="2,0,0,0" Padding="8,0" ToolTip="Pick asset types to show. Ticked types are added to the filter.">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="{Binding Path=TypePickerLabel, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType={x:Type local:FrostyDataExplorer}}}" VerticalAlignment="Center"/>
                                         <Path Width="10" Height="6" Margin="6,1,0,0" VerticalAlignment="Center" Stroke="{DynamicResource ButtonImage}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M1,1 L5,5 L9,1"/>
                                     </StackPanel>
                                 </Button>
-                                <ctrl:FrostyWatermarkTextBox x:Name="PART_FilterTextBox" WatermarkText="Filter, e.g. type:TextureAsset AND contains:hawke" ToolTip="Press Enter to search. Click ? for the filter words." BorderThickness="1" Height="24" HorizontalAlignment="Stretch" VerticalContentAlignment="Center" Padding="4,0,0,0"/>
+                                <ctrl:FrostyWatermarkTextBox x:Name="PART_FilterTextBox" WatermarkText="Filter, e.g. type:TextureAsset AND contains:hawke" ToolTip="Press Enter to search. Click ? for the filter words." BorderThickness="1" MinHeight="24" MaxHeight="76" TextWrapping="Wrap" HorizontalAlignment="Stretch" VerticalContentAlignment="Center" Padding="4,3,0,3"/>
                             </DockPanel>
                             <ctrl:FrostyWatermarkTextBox x:Name="PART_KeywordTextBox" Margin="1,0,1,1" WatermarkText="Name contains (every word must match)" ToolTip="Words the asset name must contain, e.g. hawke hf. Press Enter to search." BorderThickness="1" Height="24" HorizontalAlignment="Stretch" VerticalContentAlignment="Center" Padding="4,0,0,0"/>
 

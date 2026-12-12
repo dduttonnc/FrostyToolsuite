@@ -37,17 +37,30 @@ namespace Frosty.Controls
             watermarkTextBlock = GetTemplateChild(PART_Watermark) as TextBlock;
             GotFocus += FrostyWatermarkTextBox_GotFocus;
             LostFocus += FrostyWatermarkTextBox_LostFocus;
+            UpdateWatermark();
+        }
+
+        // [DAI fix] text set from code (not typed) also hides the watermark
+        protected override void OnTextChanged(TextChangedEventArgs e)
+        {
+            base.OnTextChanged(e);
+            UpdateWatermark();
+        }
+
+        private void UpdateWatermark()
+        {
+            if (watermarkTextBlock != null)
+                watermarkTextBlock.Visibility = (Text == "" && !IsFocused) ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private void FrostyWatermarkTextBox_LostFocus(object sender, RoutedEventArgs e)
         {
-            if(Text == "")
-                watermarkTextBlock.Visibility = Visibility.Visible;
+            UpdateWatermark();
         }
 
         private void FrostyWatermarkTextBox_GotFocus(object sender, RoutedEventArgs e)
         {
-            watermarkTextBlock.Visibility = Visibility.Collapsed;
+            UpdateWatermark();
         }
     }
 }
