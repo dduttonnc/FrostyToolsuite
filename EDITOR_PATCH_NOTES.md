@@ -18,12 +18,22 @@ Not released yet
 --------
 The Editor was not released in this version. The changes below will be in the first Editor release.
 
+UI:
+- Editor: has its own icon now, the winter moon with a pencil badge, so it's easy to tell apart from the Mod Manager on the taskbar. The title bar logo gets the badge too, in your theme's colors
+
+QoL:
+- Editor: Data Explorer search is easier. A Types button next to the filter lists the game's asset types; type "mesh" to narrow it and tick as many as you like. Ticked types show as tags under the filter, each with an × to remove it. A new "Name contains" box takes plain words (hawke hf) with no filter syntax. AND, OR and NOT now work in any case, two terms with nothing between them both have to match, and the ? button lists every filter word
+- Editor: after a search the tree opens its folders down to every match, instead of only showing the top folder. Big results open only part of the way, with a note, so the Editor stays responsive. Turn it off with "Open folders to matches" next to "Show only modified". New Expand all and Collapse all buttons next to Find Opened Asset
+
 DAI:
 - Editor: a model from an imported .daimod (hair, for example) goes back onto the game's own chunks, the way the Editor's own mesh import writes it. It no longer freezes the game at the Black Emporium
 - Editor: Import Project shows a "Show on All Mesh Quality" box next to hair from a mod that only replaces LOD0, the most detailed version. Ticked, every detail level gets LOD0, so the hair no longer vanishes below Mesh Quality Ultra. Experimental, only tested with a few hair mods so far, so feedback helps
 
 Bug Fixes:
 - Editor: Check for Updates no longer offers Mod Manager releases. It only counts releases with Editor in their title
+- Editor: exporting a mod no longer crashes when an asset a plugin normally saves (a weapon difficulty table, for example) was edited in an early project or an imported mod. It goes into the mod whole and the log names it
+- Editor: outside Dragon Age: Inquisition, the Import Project tooltip and the message for an old-format mod no longer mention .daimod files
+- Editor: replacing a sound with a longer one no longer crashes with 'Array dimensions exceeded supported range'. Importing into one of several sounds that share a file also keeps the other sounds and the right start point, and a sound too long to import is cut with a warning in the log instead of silently. A track that shares its audio with another track is refused with a message in the log
 
 v1.7.9.1 - 2026.12.10.2
 --------

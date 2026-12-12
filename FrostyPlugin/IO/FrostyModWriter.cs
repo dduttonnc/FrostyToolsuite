@@ -448,10 +448,16 @@ namespace Frosty.Core.IO
                     if (entry.HasModifiedData)
                     {
                         ICustomActionHandler actionHandler = App.PluginManager.GetCustomHandler(entry.Type);
-                        if (actionHandler != null && !entry.IsAdded)
+                        if (actionHandler != null && !entry.IsAdded && entry.ModifiedEntry.DataObject is FrostySdk.Resources.ModifiedResource)
                         {
                             // use custom action handler to save asset to mod
                             actionHandler.SaveToMod(this, entry);
+                        }
+                        else if (actionHandler != null && !entry.IsAdded)
+                        {
+                            // [Editor fix] a whole-asset edit (early project or imported mod) has no plugin data, so it goes out whole
+                            App.Logger.Log("{0} is saved as a whole asset, so in the Mod Manager it doesn't merge with other mods that change it, and one of them is ignored depending on load order", entry.Name);
+                            AddResource(new EbxResource(entry, manifest));
                         }
                         else
                         {
@@ -476,10 +482,16 @@ namespace Frosty.Core.IO
                     if (entry.HasModifiedData)
                     {
                         ICustomActionHandler actionHandler = App.PluginManager.GetCustomHandler((ResourceType)entry.ResType);
-                        if (actionHandler != null && !entry.IsAdded)
+                        if (actionHandler != null && !entry.IsAdded && entry.ModifiedEntry.DataObject is FrostySdk.Resources.ModifiedResource)
                         {
                             // use custom action handler to save resource to mod
                             actionHandler.SaveToMod(this, entry);
+                        }
+                        else if (actionHandler != null && !entry.IsAdded)
+                        {
+                            // [Editor fix] as above, for a res
+                            App.Logger.Log("{0} is saved as a whole asset, so in the Mod Manager it doesn't merge with other mods that change it, and one of them is ignored depending on load order", entry.Name);
+                            AddResource(new ResResource(entry, manifest, Format));
                         }
                         else
                         {
