@@ -4037,7 +4037,7 @@
                                 <ScrollViewer x:Name="PART_ContentHost"
                                               Focusable="False"
                                               HorizontalScrollBarVisibility="Hidden"
-                                              VerticalScrollBarVisibility="Hidden"
+                                              VerticalScrollBarVisibility="{TemplateBinding VerticalScrollBarVisibility}"
                                               Padding="0" />
                                 <TextBlock x:Name="PART_Watermark"
                                            IsHitTestVisible="False"

@@ -206,6 +206,7 @@ namespace Frosty.Core.Controls
     [TemplatePart(Name = PART_TypeSearchTextBox, Type = typeof(TextBox))]
     [TemplatePart(Name = PART_TypeList, Type = typeof(ListBox))]
     [TemplatePart(Name = PART_TypeClearButton, Type = typeof(Button))]
+    [TemplatePart(Name = PART_TypeChips, Type = typeof(ItemsControl))]
     [TemplatePart(Name = PART_FilterHelpButton, Type = typeof(Button))]
     [TemplatePart(Name = PART_FilterHelpPopup, Type = typeof(Popup))]
     public class FrostyDataExplorer : Control
@@ -224,13 +225,15 @@ namespace Frosty.Core.Controls
         private const string PART_TypeSearchTextBox = "PART_TypeSearchTextBox";
         private const string PART_TypeList = "PART_TypeList";
         private const string PART_TypeClearButton = "PART_TypeClearButton";
+        private const string PART_TypeChips = "PART_TypeChips";
         private const string PART_FilterHelpButton = "PART_FilterHelpButton";
         private const string PART_FilterHelpPopup = "PART_FilterHelpPopup";
 
         private const string ExpandMatchesConfigKey = "DataExplorerExpandMatches";
 
-        // [DAI fix] stops opening folders once this many tree rows are showing, so huge results stay responsive
-        private const int ExpandMatchesRowBudget = 3000;
+        // [DAI fix] the tree builds every open row at once, so bigger results stay closed to keep the Editor responsive
+        private const int ExpandMatchesRowBudget = 300;
+        private const int ExpandAllRowBudget = 1000;
 
         private enum FilterCommandType
         {
@@ -368,6 +371,22 @@ namespace Frosty.Core.Controls
         #endregion
 
         #region -- TypeChoices --
+        public static readonly DependencyProperty HasPickedTypesProperty = DependencyProperty.Register(nameof(HasPickedTypes), typeof(bool), typeof(FrostyDataExplorer), new FrameworkPropertyMetadata(false));
+        public bool HasPickedTypes
+        {
+            get => (bool)GetValue(HasPickedTypesProperty);
+            private set => SetValue(HasPickedTypesProperty, value);
+        }
+
+        public static readonly DependencyProperty ExpandLimitHitProperty = DependencyProperty.Register(nameof(ExpandLimitHit), typeof(bool), typeof(FrostyDataExplorer), new FrameworkPropertyMetadata(false));
+        public bool ExpandLimitHit
+        {
+            get => (bool)GetValue(ExpandLimitHitProperty);
+            private set => SetValue(ExpandLimitHitProperty, value);
+        }
+
+        public ICommand RemovePickedTypeCommand => new RelayCommand(o => RemovePickedType(o as TypeChoice));
+
         public static readonly DependencyProperty TypePickerLabelProperty = DependencyProperty.Register(nameof(TypePickerLabel), typeof(string), typeof(FrostyDataExplorer), new FrameworkPropertyMetadata("Types"));
         public string TypePickerLabel
         {
@@ -513,6 +532,8 @@ namespace Frosty.Core.Controls
         #region OnFindOpenedAsset
 
         public ICommand FindOpenedAssetCommand => new RelayCommand(FindOpenedAsset);
+        public ICommand ExpandAllCommand => new RelayCommand(ExpandAll);
+        public ICommand CollapseAllCommand => new RelayCommand(CollapseAll);
 
         #endregion
 
@@ -532,6 +553,8 @@ namespace Frosty.Core.Controls
         private int m_typePopupClosedAt;
         private int m_helpPopupClosedAt;
         private readonly List<TypeChoice> m_typeChoices = new List<TypeChoice>();
+        private readonly System.Collections.ObjectModel.ObservableCollection<TypeChoice> m_pickedTypes = new System.Collections.ObjectModel.ObservableCollection<TypeChoice>();
+        private readonly HashSet<string> m_appliedTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private bool m_syncingTypeChoices;
         private TreeView m_assetTreeView;
         private ListView m_assetListView;
@@ -610,6 +633,8 @@ namespace Frosty.Core.Controls
             }
             if (GetTemplateChild(PART_TypeClearButton) is Button typeClearButton)
                 typeClearButton.Click += TypeClearButton_Click;
+            if (GetTemplateChild(PART_TypeChips) is ItemsControl typeChips)
+                typeChips.ItemsSource = m_pickedTypes;
 
             m_filterHelpButton = GetTemplateChild(PART_FilterHelpButton) as Button;
             m_filterHelpPopup = GetTemplateChild(PART_FilterHelpPopup) as Popup;
@@ -803,7 +828,7 @@ namespace Frosty.Core.Controls
 
         private void ClearFilter()
         {
-            bool hadKeywords = m_keywords.Length != 0;
+            bool changed = m_keywords.Length != 0 || m_appliedTypes.Count != 0;
             if (m_keywordTextBox != null)
             {
                 m_keywordTextBox.Text = "";
@@ -811,18 +836,24 @@ namespace Frosty.Core.Controls
             }
             m_keywords = new string[0];
 
+            m_syncingTypeChoices = true;
+            foreach (TypeChoice choice in m_typeChoices)
+                choice.SetCheckedSilently(false);
+            m_syncingTypeChoices = false;
+            m_pickedTypes.Clear();
+            m_appliedTypes.Clear();
+            UpdateTypePickerLabel();
+
             if (m_prevFilterText != "" || m_filterTextBox.Text != "")
             {
                 m_filterTextBox.Text = "";
                 m_prevFilterText = m_filterTextBox.Text;
                 BuildFilterData(m_filterTextBox.Text);
-                UpdateTreeView();
+                changed = true;
             }
-            else if (hadKeywords)
-            {
+
+            if (changed)
                 UpdateTreeView();
-            }
-            SyncTypeChoicesFromText();
         }
 
         private void ApplyFilterIfChanged()
@@ -843,10 +874,24 @@ namespace Frosty.Core.Controls
                 changed = true;
             }
 
+            if (!m_appliedTypes.SetEquals(m_pickedTypes.Select(c => c.Name)))
+            {
+                m_appliedTypes.Clear();
+                m_appliedTypes.UnionWith(m_pickedTypes.Select(c => c.Name));
+                changed = true;
+            }
+
             if (changed)
             {
-                SyncTypeChoicesFromText();
-                UpdateTreeView();
+                Mouse.OverrideCursor = Cursors.Wait;
+                try
+                {
+                    UpdateTreeView();
+                }
+                finally
+                {
+                    Dispatcher.BeginInvoke(new Action(() => Mouse.OverrideCursor = null), System.Windows.Threading.DispatcherPriority.ContextIdle);
+                }
             }
         }
 
@@ -871,7 +916,6 @@ namespace Frosty.Core.Controls
             if (Environment.TickCount - m_typePopupClosedAt < 250)
                 return;
 
-            SyncTypeChoicesFromText();
             if (m_typeSearchTextBox != null)
                 m_typeSearchTextBox.Text = "";
             m_typePickerPopup.IsOpen = true;
@@ -914,7 +958,17 @@ namespace Frosty.Core.Controls
             foreach (TypeChoice choice in m_typeChoices)
                 choice.SetCheckedSilently(false);
             m_syncingTypeChoices = false;
-            WriteTypeChoicesToText();
+            m_pickedTypes.Clear();
+            UpdateTypePickerLabel();
+        }
+
+        private void RemovePickedType(TypeChoice choice)
+        {
+            if (choice == null)
+                return;
+            choice.IsChecked = false;
+            if (m_typePickerPopup == null || !m_typePickerPopup.IsOpen)
+                ApplyFilterIfChanged();
         }
 
         private bool TypeChoiceVisible(object item)
@@ -929,112 +983,54 @@ namespace Frosty.Core.Controls
 
         private void TypeChoice_CheckedChanged(object sender, EventArgs e)
         {
-            if (!m_syncingTypeChoices)
-                WriteTypeChoicesToText();
+            if (m_syncingTypeChoices)
+                return;
+
+            TypeChoice choice = (TypeChoice)sender;
+            if (choice.IsChecked)
+            {
+                if (!m_pickedTypes.Contains(choice))
+                    m_pickedTypes.Add(choice);
+            }
+            else
+            {
+                m_pickedTypes.Remove(choice);
+            }
+            UpdateTypePickerLabel();
         }
 
         private void BuildTypeChoices(Dictionary<string, int> typeCounts)
         {
+            HashSet<string> picked = new HashSet<string>(m_pickedTypes.Select(c => c.Name), StringComparer.OrdinalIgnoreCase);
             foreach (TypeChoice choice in m_typeChoices)
                 choice.CheckedChanged -= TypeChoice_CheckedChanged;
             m_typeChoices.Clear();
+            m_pickedTypes.Clear();
 
             foreach (KeyValuePair<string, int> kvp in typeCounts.OrderBy(kvp => kvp.Key, StringComparer.OrdinalIgnoreCase))
             {
                 TypeChoice choice = new TypeChoice(kvp.Key, kvp.Value);
+                if (picked.Contains(choice.Name))
+                {
+                    choice.SetCheckedSilently(true);
+                    m_pickedTypes.Add(choice);
+                }
                 choice.CheckedChanged += TypeChoice_CheckedChanged;
                 m_typeChoices.Add(choice);
             }
 
+            // a type the new list doesn't have is dropped from the search too
+            m_appliedTypes.IntersectWith(m_pickedTypes.Select(c => c.Name));
+
             CollectionViewSource.GetDefaultView(m_typeChoices)?.Refresh();
-            if (m_filterTextBox != null)
-                SyncTypeChoicesFromText();
-        }
-
-        private void SyncTypeChoicesFromText()
-        {
-            SplitTypeBlock(m_filterTextBox.Text, out List<string> types, out string _);
-            HashSet<string> picked = new HashSet<string>(types, StringComparer.OrdinalIgnoreCase);
-
-            m_syncingTypeChoices = true;
-            foreach (TypeChoice choice in m_typeChoices)
-                choice.SetCheckedSilently(picked.Contains(choice.Name));
-            m_syncingTypeChoices = false;
-            UpdateTypePickerLabel();
-        }
-
-        private void WriteTypeChoicesToText()
-        {
-            SplitTypeBlock(m_filterTextBox.Text, out List<string> oldTypes, out string rest);
-
-            // types typed by hand that the game doesn't list stay in the filter
-            HashSet<string> known = new HashSet<string>(m_typeChoices.Select(c => c.Name), StringComparer.OrdinalIgnoreCase);
-            List<string> types = oldTypes.Where(t => !known.Contains(t)).ToList();
-            types.AddRange(m_typeChoices.Where(c => c.IsChecked).Select(c => c.Name));
-
-            string block = string.Join(" OR ", types.Select(t => "type:" + t));
-            if (block != "" && rest != "")
-                m_filterTextBox.Text = block + " AND " + rest;
-            else
-                m_filterTextBox.Text = block + rest;
-
             UpdateTypePickerLabel();
         }
 
         private void UpdateTypePickerLabel()
         {
-            int count = m_typeChoices.Count(c => c.IsChecked);
+            int count = m_pickedTypes.Count;
             TypePickerLabel = count == 0 ? "Types" : "Types (" + count + ")";
-        }
-
-        // splits "type:A OR type:B AND rest" into the leading type terms and the rest
-        private static void SplitTypeBlock(string text, out List<string> types, out string rest)
-        {
-            types = new List<string>();
-            string[] tokens = (text ?? "").Split(new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-
-            int i = 0;
-            while (i < tokens.Length && TryGetTypeTerm(tokens[i], out string type))
-            {
-                types.Add(type);
-                i++;
-                if (i + 1 < tokens.Length && tokens[i].Equals("OR", StringComparison.OrdinalIgnoreCase) && TryGetTypeTerm(tokens[i + 1], out string _))
-                    i++;
-                else
-                    break;
-            }
-
-            if (types.Count == 0)
-            {
-                rest = string.Join(" ", tokens);
-                return;
-            }
-
-            if (i == tokens.Length)
-            {
-                rest = "";
-            }
-            else if (tokens[i].Equals("OR", StringComparison.OrdinalIgnoreCase))
-            {
-                // an OR into something else isn't a plain type list, so leave the whole filter alone
-                types.Clear();
-                rest = string.Join(" ", tokens);
-            }
-            else
-            {
-                rest = string.Join(" ", tokens.Skip(tokens[i].Equals("AND", StringComparison.OrdinalIgnoreCase) ? i + 1 : i));
-            }
-        }
-
-        private static bool TryGetTypeTerm(string token, out string type)
-        {
-            type = null;
-            if (token.Length > 5 && token.StartsWith("type:", StringComparison.OrdinalIgnoreCase))
-            {
-                type = token.Substring(5);
-                return true;
-            }
-            return false;
+            HasPickedTypes = count != 0;
         }
 
         private void FilterHelpButton_Click(object sender, RoutedEventArgs e)
@@ -1131,7 +1127,7 @@ namespace Frosty.Core.Controls
         private bool ShouldDisplayAsset(AssetEntry entry)
         {
             return entry != null &&
-                (!ShowOnlyModified || entry.IsModified) && FilterKeywords(entry.Name) && FilterText(entry.Name, entry);
+                (!ShowOnlyModified || entry.IsModified) && (m_appliedTypes.Count == 0 || m_appliedTypes.Contains(entry.Type ?? "")) && FilterKeywords(entry.Name) && FilterText(entry.Name, entry);
         }
 
         private bool FilterKeywords(string name)
@@ -1160,6 +1156,8 @@ namespace Frosty.Core.Controls
 
             if (newRoot != null)
                 UpdateMatchExpansion(newRoot);
+            else
+                ExpandLimitHit = false;
 
             m_assetTreeView.SelectedValuePath = String.Empty;
             m_assetTreeView.ItemsSource = newRoot?.Children;
@@ -1171,7 +1169,7 @@ namespace Frosty.Core.Controls
         // [DAI fix] opens the tree to the matches of a new search, and closes what the last search opened
         private void UpdateMatchExpansion(AssetPath newRoot)
         {
-            string signature = (m_filter.Count == 0 ? "" : m_prevFilterText.Trim()) + "\n" + string.Join(" ", m_keywords);
+            string signature = (m_filter.Count == 0 ? "" : m_prevFilterText.Trim()) + "\n" + string.Join(" ", m_keywords) + "\n" + string.Join(" ", m_appliedTypes.OrderBy(t => t, StringComparer.OrdinalIgnoreCase));
             if (signature == m_lastExpandSignature)
                 return;
             m_lastExpandSignature = signature;
@@ -1189,12 +1187,21 @@ namespace Frosty.Core.Controls
                 m_autoExpandedPaths.Clear();
             }
 
-            if (!ExpandMatches || signature == "\n")
+            ExpandLimitHit = false;
+            if (!ExpandMatches || signature == "\n\n")
                 return;
 
-            Queue<AssetPath> queue = new Queue<AssetPath>(newRoot.Children.OrderBy(c => c.PathName, StringComparer.OrdinalIgnoreCase));
-            int visibleRows = newRoot.Children.Count;
-            while (queue.Count > 0 && visibleRows < ExpandMatchesRowBudget)
+            ExpandLimitHit = ExpandBreadthFirst(newRoot.Children, ExpandMatchesRowBudget, m_autoExpandedPaths);
+        }
+
+        // opens folders top down until the next one would pass the row budget; true when some stayed closed
+        private bool ExpandBreadthFirst(IEnumerable<AssetPath> top, int rowBudget, HashSet<string> opened)
+        {
+            List<AssetPath> topList = top.OrderBy(c => c.PathName, StringComparer.OrdinalIgnoreCase).ToList();
+            Queue<AssetPath> queue = new Queue<AssetPath>(topList);
+            int visibleRows = topList.Count;
+            bool limitHit = false;
+            while (queue.Count > 0)
             {
                 AssetPath path = queue.Dequeue();
                 if (path.Children.Count == 0)
@@ -1202,14 +1209,54 @@ namespace Frosty.Core.Controls
 
                 if (!path.IsExpanded)
                 {
+                    if (visibleRows + path.Children.Count > rowBudget)
+                    {
+                        limitHit = true;
+                        continue;
+                    }
                     path.IsExpanded = true;
-                    m_autoExpandedPaths.Add(PathKey(path));
+                    opened?.Add(PathKey(path));
                 }
                 visibleRows += path.Children.Count;
 
                 foreach (AssetPath child in path.Children.OrderBy(c => c.PathName, StringComparer.OrdinalIgnoreCase))
                     queue.Enqueue(child);
             }
+            return limitHit;
+        }
+
+        private void ExpandAll(object obj)
+        {
+            if (!(m_assetTreeView?.ItemsSource is IEnumerable<AssetPath> top))
+                return;
+
+            Mouse.OverrideCursor = Cursors.Wait;
+            try
+            {
+                ExpandLimitHit = ExpandBreadthFirst(top, ExpandAllRowBudget, m_autoExpandedPaths);
+            }
+            finally
+            {
+                Dispatcher.BeginInvoke(new Action(() => Mouse.OverrideCursor = null), System.Windows.Threading.DispatcherPriority.ContextIdle);
+            }
+        }
+
+        private void CollapseAll(object obj)
+        {
+            if (!(m_assetTreeView?.ItemsSource is IEnumerable<AssetPath> top))
+                return;
+
+            Stack<AssetPath> stack = new Stack<AssetPath>(top);
+            while (stack.Count > 0)
+            {
+                AssetPath path = stack.Pop();
+                if (path.IsExpanded)
+                    path.IsExpanded = false;
+                foreach (AssetPath child in path.Children)
+                    stack.Push(child);
+            }
+            m_autoExpandedPaths.Clear();
+            ExpandLimitHit = false;
         }
 
         private void UpdateListView(AssetPath path = null)

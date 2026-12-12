@@ -21,6 +21,17 @@ namespace Frosty.Controls
 
         #endregion
 
+        #region -- KeepWatermarkOnFocus --
+
+        public static readonly DependencyProperty KeepWatermarkOnFocusProperty = DependencyProperty.Register("KeepWatermarkOnFocus", typeof(bool), typeof(FrostyWatermarkTextBox), new FrameworkPropertyMetadata(false));
+        public bool KeepWatermarkOnFocus
+        {
+            get => (bool)GetValue(KeepWatermarkOnFocusProperty);
+            set => SetValue(KeepWatermarkOnFocusProperty, value);
+        }
+
+        #endregion
+
         #endregion
 
         private TextBlock watermarkTextBlock;
@@ -50,7 +61,7 @@ namespace Frosty.Controls
         private void UpdateWatermark()
         {
             if (watermarkTextBlock != null)
-                watermarkTextBlock.Visibility = (Text == "" && !IsFocused) ? Visibility.Visible : Visibility.Collapsed;
+                watermarkTextBlock.Visibility = (Text == "" && (!IsFocused || KeepWatermarkOnFocus)) ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private void FrostyWatermarkTextBox_LostFocus(object sender, RoutedEventArgs e)

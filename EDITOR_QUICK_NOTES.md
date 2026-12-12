@@ -14,8 +14,8 @@ The Editor was not released in this version. These changes will be in the first 
 - Own icon, the moon with a pencil badge, so it's easy to tell apart from the Mod Manager on the taskbar
 
 ### QoL
-- Data Explorer: a Types picker (type "mesh" to narrow it, tick several), a plain "Name contains" box, AND/OR/NOT in any case and a ? help button
-- After a search the tree opens down to every match ("Open folders to matches" turns it off)
+- Data Explorer: a Types picker (type "mesh" to narrow it, tick several; they show as tags), a plain "Name contains" box, AND/OR/NOT in any case and a ? help button
+- After a search the tree opens down to every match ("Open folders to matches" turns it off), plus Expand all and Collapse all buttons
 
 ### DAI
 - Hair and other models from an imported .daimod keep the game's own chunks, so they no longer freeze the Black Emporium
