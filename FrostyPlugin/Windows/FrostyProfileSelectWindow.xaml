@@ -5,7 +5,7 @@
                            xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
                            xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
                            mc:Ignorable="d"
-                           Icon="/FrostyCore;component/AppIcon.ico" ShowAppLogo="True"
+                           ShowAppLogo="True"
                            Title="Load Profile" Height="250" Width="400" Loaded="ProfileSelectWindow_Loaded"
                            ResizeMode="NoResize" WindowStartupLocation="CenterOwner" SnapsToDevicePixels="True">
     

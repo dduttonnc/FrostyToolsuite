@@ -33,6 +33,10 @@
         </CombinedGeometry.Geometry2>
     </CombinedGeometry>
     <PathGeometry x:Key="AppLogoFlake" Figures="M315,165L315,60M315,165L405.9,112.5M315,165L405.9,217.5M315,165L315,270M315,165L224.1,217.5M315,165L224.1,112.5" />
+    <!-- [DAI fix] empty here; the Editor fills these with its pencil badge -->
+    <RectangleGeometry x:Key="AppLogoClip" Rect="-100,-100,640,640" />
+    <PathGeometry x:Key="AppLogoBadge" />
+    <PathGeometry x:Key="AppLogoBadgeAccent" />
 
     <!-- Docking Deco -->
     <Path x:Key="DockingDeco"
@@ -3086,13 +3090,19 @@
                                              Margin="5,0,0,0">
                                         <Canvas Width="440"
                                                 Height="440">
-                                            <Path Data="{StaticResource AppLogoMoon}"
+                                            <Canvas Clip="{DynamicResource AppLogoClip}">
+                                                <Path Data="{StaticResource AppLogoMoon}"
+                                                      Fill="{DynamicResource AccentGradientBrush}" />
+                                                <Path Data="{StaticResource AppLogoFlake}"
+                                                      Stroke="{DynamicResource IconBrush}"
+                                                      StrokeThickness="34"
+                                                      StrokeStartLineCap="Round"
+                                                      StrokeEndLineCap="Round" />
+                                            </Canvas>
+                                            <Path Data="{DynamicResource AppLogoBadge}"
+                                                  Fill="{DynamicResource IconBrush}" />
+                                            <Path Data="{DynamicResource AppLogoBadgeAccent}"
                                                   Fill="{DynamicResource AccentGradientBrush}" />
-                                            <Path Data="{StaticResource AppLogoFlake}"
-                                                  Stroke="{DynamicResource IconBrush}"
-                                                  StrokeThickness="34"
-                                                  StrokeStartLineCap="Round"
-                                                  StrokeEndLineCap="Round" />
                                         </Canvas>
                                     </Viewbox>
                                     <!--<Image x:Name="windowIcon" Source="{Binding RelativeSource={RelativeSource Mode=FindAncestor, AncestorType={x:Type Window}}, Path=Icon}" Width="16" Height="16" HorizontalAlignment="Left" Margin="3,0,3,0" RenderOptions.BitmapScalingMode="HighQuality" />-->
@@ -3254,13 +3264,19 @@
                                                          Visibility="Collapsed">
                                                     <Canvas Width="440"
                                                             Height="440">
-                                                        <Path Data="{StaticResource AppLogoMoon}"
+                                                        <Canvas Clip="{DynamicResource AppLogoClip}">
+                                                            <Path Data="{StaticResource AppLogoMoon}"
+                                                                  Fill="{DynamicResource AccentGradientBrush}" />
+                                                            <Path Data="{StaticResource AppLogoFlake}"
+                                                                  Stroke="{DynamicResource IconBrush}"
+                                                                  StrokeThickness="34"
+                                                                  StrokeStartLineCap="Round"
+                                                                  StrokeEndLineCap="Round" />
+                                                        </Canvas>
+                                                        <Path Data="{DynamicResource AppLogoBadge}"
+                                                              Fill="{DynamicResource IconBrush}" />
+                                                        <Path Data="{DynamicResource AppLogoBadgeAccent}"
                                                               Fill="{DynamicResource AccentGradientBrush}" />
-                                                        <Path Data="{StaticResource AppLogoFlake}"
-                                                              Stroke="{DynamicResource IconBrush}"
-                                                              StrokeThickness="34"
-                                                              StrokeStartLineCap="Round"
-                                                              StrokeEndLineCap="Round" />
                                                     </Canvas>
                                                 </Viewbox>
                                                 <TextBlock x:Name="title"
