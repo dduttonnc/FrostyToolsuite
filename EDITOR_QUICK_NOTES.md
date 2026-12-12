@@ -13,6 +13,10 @@ The Editor was not released in this version. These changes will be in the first 
 ### UI
 - Own icon, the moon with a pencil badge, so it's easy to tell apart from the Mod Manager on the taskbar
 
+### QoL
+- Data Explorer: a Types picker (type "mesh" to narrow it, tick several), a plain "Name contains" box, AND/OR/NOT in any case and a ? help button
+- After a search the tree opens down to every match ("Open folders to matches" turns it off)
+
 ### DAI
 - Hair and other models from an imported .daimod keep the game's own chunks, so they no longer freeze the Black Emporium
 - Import Project shows a "Show on All Mesh Quality" box next to hair from a mod that only replaces LOD0, the most detailed version. Ticked, every detail level gets LOD0, so the hair no longer vanishes below Mesh Quality Ultra. Experimental, only tested with a few hair mods so far, so feedback helps

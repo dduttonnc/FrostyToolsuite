@@ -21,6 +21,10 @@ The Editor was not released in this version. The changes below will be in the fi
 UI:
 - Editor: has its own icon now, the winter moon with a pencil badge, so it's easy to tell apart from the Mod Manager on the taskbar. The title bar logo gets the badge too, in your theme's colors
 
+QoL:
+- Editor: Data Explorer search is easier. A Types button next to the filter lists the game's asset types; type "mesh" to narrow it, tick one or more and they're added to the filter for you. A new "Name contains" box takes plain words (hawke hf) with no filter syntax. AND, OR and NOT now work in any case, two terms with nothing between them both have to match, and the ? button lists every filter word
+- Editor: after a search the tree opens its folders down to every match, instead of only showing the top folder. Turn it off with "Open folders to matches" next to "Show only modified"
+
 DAI:
 - Editor: a model from an imported .daimod (hair, for example) goes back onto the game's own chunks, the way the Editor's own mesh import writes it. It no longer freezes the game at the Black Emporium
 - Editor: Import Project shows a "Show on All Mesh Quality" box next to hair from a mod that only replaces LOD0, the most detailed version. Ticked, every detail level gets LOD0, so the hair no longer vanishes below Mesh Quality Ultra. Experimental, only tested with a few hair mods so far, so feedback helps

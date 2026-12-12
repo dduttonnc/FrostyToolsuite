@@ -170,7 +170,7 @@
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition x:Name="toolbarRow" Height="0"/>
-                            <RowDefinition Height="25"/>
+                            <RowDefinition Height="Auto"/>
                             <RowDefinition Height="2*"/>
                             <RowDefinition Height="{Binding Path=InitialHeight, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType={x:Type local:FrostyDataExplorer}}}"/>
                         </Grid.RowDefinitions>
@@ -186,15 +186,85 @@
                                     <CheckBox x:Name="PART_ShowOnlyModifiedCheckBox" VerticalAlignment="Center" Margin="6,0,0,0" IsChecked="{Binding Path=ShowOnlyModified, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType={x:Type local:FrostyDataExplorer}}}">
                                         <TextBlock Text="Show only modified" Margin="4,-1,0,0" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}"/>
                                     </CheckBox>
+                                    <!-- [DAI fix] opens the folders of every match after a search -->
+                                    <CheckBox VerticalAlignment="Center" Margin="10,0,0,0" ToolTip="After a search, open the folders down to every match" IsChecked="{Binding Path=ExpandMatches, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType={x:Type local:FrostyDataExplorer}}}">
+                                        <TextBlock Text="Open folders to matches" Margin="4,-1,0,0" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}"/>
+                                    </CheckBox>
                                 </StackPanel>
                             </Border>
                         </DockPanel>
 
-                        <DockPanel Grid.Row="1" LastChildFill="True">
-                            <Border Background="Transparent" CornerRadius="2" Margin="1,-1,1,1">
-                                <ctrl:FrostyWatermarkTextBox x:Name="PART_FilterTextBox" WatermarkText="Filter" BorderThickness="1" Height="24" HorizontalAlignment="Stretch" VerticalContentAlignment="Center" Padding="4,0,0,0"/>
-                            </Border>
-                        </DockPanel>
+                        <!-- [DAI fix] filter with a type picker, filter help and a plain keyword box -->
+                        <StackPanel Grid.Row="1" Orientation="Vertical">
+                            <DockPanel LastChildFill="True" Margin="1,-1,1,1">
+                                <Button x:Name="PART_FilterHelpButton" DockPanel.Dock="Right" Width="24" Height="24" Margin="2,0,0,0" Padding="0" Content="?" FontWeight="Bold" ToolTip="How to write a filter"/>
+                                <Button x:Name="PART_TypePickerButton" DockPanel.Dock="Right" Height="24" MinWidth="64" Margin="2,0,0,0" Padding="8,0" ToolTip="Pick asset types to show. Ticked types are added to the filter.">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Path=TypePickerLabel, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType={x:Type local:FrostyDataExplorer}}}" VerticalAlignment="Center"/>
+                                        <Path Width="10" Height="6" Margin="6,1,0,0" VerticalAlignment="Center" Stroke="{DynamicResource ButtonImage}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M1,1 L5,5 L9,1"/>
+                                    </StackPanel>
+                                </Button>
+                                <ctrl:FrostyWatermarkTextBox x:Name="PART_FilterTextBox" WatermarkText="Filter, e.g. type:TextureAsset AND contains:hawke" ToolTip="Press Enter to search. Click ? for the filter words." BorderThickness="1" Height="24" HorizontalAlignment="Stretch" VerticalContentAlignment="Center" Padding="4,0,0,0"/>
+                            </DockPanel>
+                            <ctrl:FrostyWatermarkTextBox x:Name="PART_KeywordTextBox" Margin="1,0,1,1" WatermarkText="Name contains (every word must match)" ToolTip="Words the asset name must contain, e.g. hawke hf. Press Enter to search." BorderThickness="1" Height="24" HorizontalAlignment="Stretch" VerticalContentAlignment="Center" Padding="4,0,0,0"/>
+
+                            <Popup x:Name="PART_TypePickerPopup" PlacementTarget="{Binding ElementName=PART_TypePickerButton}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True" Focusable="False">
+                                <Grid Margin="6,2,6,10">
+                                    <Border CornerRadius="6" Background="{DynamicResource PopupBackgroundBrush}">
+                                        <Border.Effect>
+                                            <DropShadowEffect Color="Black" BlurRadius="14" ShadowDepth="3" Direction="270" Opacity="0.35"/>
+                                        </Border.Effect>
+                                    </Border>
+                                    <Border Width="300" Background="{DynamicResource PopupBackgroundBrush}" BorderBrush="{DynamicResource PopupBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="6">
+                                        <DockPanel LastChildFill="True">
+                                            <ctrl:FrostyWatermarkTextBox x:Name="PART_TypeSearchTextBox" DockPanel.Dock="Top" WatermarkText="Find a type, e.g. mesh" BorderThickness="1" Height="24" VerticalContentAlignment="Center" Padding="4,0,0,0" Margin="0,0,0,6"/>
+                                            <DockPanel DockPanel.Dock="Bottom" LastChildFill="True" Margin="0,6,0,0">
+                                                <Button x:Name="PART_TypeClearButton" DockPanel.Dock="Right" Content="Clear" Height="22" Padding="10,0"/>
+                                                <TextBlock Text="Ticked types are added to the filter." Foreground="{DynamicResource SecondaryFontBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                            </DockPanel>
+                                            <ListBox x:Name="PART_TypeList" MaxHeight="320" MinHeight="60" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                                <ListBox.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <CheckBox IsChecked="{Binding Path=IsChecked, Mode=TwoWay}" VerticalAlignment="Center" Focusable="False">
+                                                            <TextBlock Text="{Binding Path=Label}" Margin="4,-1,0,0" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}"/>
+                                                        </CheckBox>
+                                                    </DataTemplate>
+                                                </ListBox.ItemTemplate>
+                                            </ListBox>
+                                        </DockPanel>
+                                    </Border>
+                                </Grid>
+                            </Popup>
+
+                            <Popup x:Name="PART_FilterHelpPopup" PlacementTarget="{Binding ElementName=PART_FilterHelpButton}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True" Focusable="False">
+                                <Grid Margin="6,2,6,10">
+                                    <Border CornerRadius="6" Background="{DynamicResource PopupBackgroundBrush}">
+                                        <Border.Effect>
+                                            <DropShadowEffect Color="Black" BlurRadius="14" ShadowDepth="3" Direction="270" Opacity="0.35"/>
+                                        </Border.Effect>
+                                    </Border>
+                                    <Border MaxWidth="420" Background="{DynamicResource PopupBackgroundBrush}" BorderBrush="{DynamicResource PopupBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="10,8">
+                                        <StackPanel>
+                                            <StackPanel.Resources>
+                                                <Style TargetType="{x:Type TextBlock}">
+                                                    <Setter Property="Foreground" Value="{DynamicResource FontColor}"/>
+                                                    <Setter Property="TextWrapping" Value="Wrap"/>
+                                                    <Setter Property="Margin" Value="0,0,0,4"/>
+                                                </Style>
+                                            </StackPanel.Resources>
+                                            <TextBlock Text="Filter words" FontWeight="Bold"/>
+                                            <TextBlock Text="hawke: the name contains hawke (same as contains:hawke)"/>
+                                            <TextBlock Text="type:SkinnedMeshAsset: assets of that exact type (the Types button fills these in)"/>
+                                            <TextBlock Text="startswith:, endswith:, regex:, id: (guid or res id), hash: (hex name hash)"/>
+                                            <TextBlock Text="Joining" FontWeight="Bold" Margin="0,6,0,4"/>
+                                            <TextBlock Text="AND, OR and NOT work in any case. Two terms with nothing between them both have to match."/>
+                                            <TextBlock Text="Terms are read left to right: type:TextureAsset OR type:SkinnedMeshAsset AND contains:hawke gives textures and meshes with hawke in the name."/>
+                                            <TextBlock Text="Press Enter or click away to search. The Name contains box below is added on top of the filter." Foreground="{DynamicResource SecondaryFontBrush}" Margin="0,6,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+                            </Popup>
+                        </StackPanel>
 
                         <TreeView x:Name="PART_AssetTreeView" Grid.Row="2" Margin="0,0,0,3" >
                             <TreeView.Resources>
