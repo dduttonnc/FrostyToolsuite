@@ -120,7 +120,7 @@ namespace TexturePlugin
                     }
                     else
                     {
-                        numSlices = textureAsset.SliceCount;
+                        numSlices = SliceImages(textureAsset);
                         filenames = new string[numSlices];
 
                         FileInfo fi = new FileInfo(filename);
@@ -128,18 +128,27 @@ namespace TexturePlugin
                             filenames[i] = $"{fi.FullName.Replace(fi.Extension, "")}_{i:D3}{fi.Extension}";
                     }
 
-                    BlobData[] blobs = new BlobData[numSlices];
-                    FrostyTextureEditor.ConvertDDSToImages(ddsData, ddsData.Length, format, ref blobs, numSlices);
-
-                    for (int i = 0; i < numSlices; i++)
+                    BlobData[] blobs = ConvertSlices(ddsData, format, textureAsset, numSlices);
+                    written = new List<string>();
+                    try
                     {
-                        using (NativeWriter writer = new NativeWriter(new FileStream(filenames[i], FileMode.Create)))
+                        if (!HasData(blobs[0]))
+                            throw new InvalidOperationException("The texture couldn't be converted to " + format + ".");
+
+                        for (int i = 0; i < numSlices; i++)
                         {
-                            writer.Write(blobs[i].Data);
-                            FrostyTextureEditor.ReleaseBlob(blobs[i]);
+                            if (!HasData(blobs[i]))
+                                continue;
+                            using (NativeWriter writer = new NativeWriter(new FileStream(filenames[i], FileMode.Create)))
+                                writer.Write(blobs[i].Data);
+                            written.Add(filenames[i]);
                         }
                     }
-                    written = new List<string>(filenames);
+                    finally
+                    {
+                        foreach (BlobData blob in blobs)
+                            FrostyTextureEditor.ReleaseBlob(blob);
+                    }
                 }
             }
             return written;
@@ -178,12 +187,18 @@ namespace TexturePlugin
             }
 
             string[] filenames = SliceFileNames(textureAsset, filename);
-            BlobData[] blobs = new BlobData[filenames.Length];
-            FrostyTextureEditor.ConvertDDSToImages(ddsData, ddsData.Length, format, ref blobs, filenames.Length);
+            BlobData[] blobs = ConvertSlices(ddsData, format, textureAsset, filenames.Length);
             try
             {
+                // the converter empties the first entry when it fails partway
+                if (!HasData(blobs[0]))
+                    return files;
+
                 for (int i = 0; i < filenames.Length; i++)
-                    files.Add(new KeyValuePair<string, byte[]>(filenames[i], blobs[i].Data));
+                {
+                    if (HasData(blobs[i]))
+                        files.Add(new KeyValuePair<string, byte[]>(filenames[i], blobs[i].Data));
+                }
             }
             finally
             {
@@ -193,6 +208,22 @@ namespace TexturePlugin
             return files;
         }
 
+        private static readonly object s_slicesLock = new object();
+
+        // [DAI fix] dxtex fills one entry per image in the DDS (6 for a cube, the depth for 3D and array textures) and ignores
+        // the count it's given, so the buffer is sized for the most it can write; the multi-image call also runs one at a time
+        private static BlobData[] ConvertSlices(byte[] ddsData, ImageFormat format, Texture textureAsset, int wanted)
+        {
+            int images = Math.Max(Math.Max(wanted, 6), Math.Max((int)textureAsset.Depth, (int)textureAsset.SliceCount));
+            BlobData[] blobs = new BlobData[images];
+            lock (s_slicesLock)
+                FrostyTextureEditor.ConvertDDSToImages(ddsData, ddsData.Length, format, ref blobs, images);
+            return blobs;
+        }
+
+        // the converter leaves an entry empty when it fails or the DDS has fewer images
+        private static bool HasData(BlobData blob) => blob.Size > 0;
+
         // same names as ExportFiles gives cube faces and array slices
         private static string[] SliceFileNames(Texture textureAsset, string filename)
         {
@@ -201,7 +232,15 @@ namespace TexturePlugin
             if (textureAsset.Type == TextureType.TT_Cube)
                 return new[] { "px", "nx", "py", "ny", "pz", "nz" }.Select(face => $"{stem}_{face}{fi.Extension}").ToArray();
 
-            return Enumerable.Range(0, textureAsset.SliceCount).Select(i => $"{stem}_{i:D3}{fi.Extension}").ToArray();
+            return Enumerable.Range(0, SliceImages(textureAsset)).Select(i => $"{stem}_{i:D3}{fi.Extension}").ToArray();
+        }
+
+        // [DAI fix] the DDS from WriteToDDS holds Depth images for 3D and array textures, which can be more than SliceCount
+        private static int SliceImages(Texture textureAsset)
+        {
+            if (textureAsset.Type == TextureType.TT_3d || textureAsset.Type == TextureType.TT_2dArray)
+                return Math.Max(textureAsset.Depth, textureAsset.SliceCount);
+            return textureAsset.SliceCount;
         }
 
         // [DAI fix] a 2D texture as an image file in memory, or null when the converter gives nothing back

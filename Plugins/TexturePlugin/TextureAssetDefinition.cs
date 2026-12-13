@@ -96,11 +96,22 @@ namespace TexturePlugin
                 }
             }
 
+            // written to the diagnostic log before the native converter runs, so a crash in it can be traced to the texture
+            if (texture.Type != TextureType.TT_2d && format != "dds")
+            {
+                FrostySdk.DiagnosticLog.Detail($"Batch export: converting {entry.Name} ({texture.Type}, depth {texture.Depth}, {texture.SliceCount} slices, {texture.PixelFormat})");
+                FrostySdk.DiagnosticLog.Flush();
+            }
+
             List<string> files = new List<string>();
             foreach (KeyValuePair<string, byte[]> file in exporter.ExportToMemory(texture, basePath + "." + format, "*." + format))
             {
                 settings.Write(file.Key, file.Value);
                 files.Add(file.Key);
+            }
+            if (files.Count == 0)
+            {
+                return BatchExportItemResult.Failed("the converter gave back no images (" + texture.Type + ", " + texture.PixelFormat + ")");
             }
             return BatchExportItemResult.Exported(files, note);
         }
