@@ -576,6 +576,10 @@ namespace Frosty.Core
             foreach (Item item in items.Where(i => i.Result != null && i.Result.Status == BatchExportStatus.Failed))
                 App.Logger.LogWarning("Batch export failed for {0}: {1}", item.Entry.Name, item.Result.Message);
 
+            int fallbacks = items.Count(i => i.Result != null && i.Result.Status == BatchExportStatus.Exported && i.Result.SavedAsFallback);
+            if (fallbacks > 0)
+                App.Logger.LogWarning("Batch export: {0} texture(s) couldn't be converted to {1} and were saved as DDS instead. They're listed in {2}", fallbacks, job.Settings.TextureFormat.ToUpper(), logPath != null ? Path.GetFileName(logPath) : "the export log");
+
             return logPath;
         }
 

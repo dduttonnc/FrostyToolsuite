@@ -126,7 +126,10 @@ namespace TexturePlugin
                     settings.Write(file.Key, file.Value);
                     files.Add(file.Key);
                 }
-                note = "the converter can't turn " + texture.PixelFormat + " (" + texture.Type + ") into " + format.ToUpperInvariant() + ", saved as DDS";
+                if (files.Count > 0)
+                {
+                    return BatchExportItemResult.ExportedAsFallback(files, "the converter can't turn " + texture.PixelFormat + " (" + texture.Type + ") into " + format.ToUpperInvariant() + ", saved as DDS");
+                }
             }
             if (files.Count == 0)
             {

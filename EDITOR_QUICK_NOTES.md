@@ -19,6 +19,7 @@ The Editor was not released in this version. These changes will be in the first 
 ### QoL
 - Data Explorer: a Types picker (type "mesh" to narrow it, tick several; they show as tags), a plain "Name contains" box, AND/OR/NOT in any case and a ? help button
 - After a search the tree opens down to every match ("Open folders to matches" turns it off), plus Expand all and Collapse all buttons
+- Mesh export starts on Meters (a scale you picked before is kept)
 
 ### DAI
 - Hair and other models from an imported .daimod keep the game's own chunks, so they no longer freeze the Black Emporium

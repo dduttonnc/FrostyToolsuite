@@ -186,7 +186,7 @@ namespace MeshSetPlugin
                 : new MeshExportSettings();
 
             string Version = Config.Get<string>("MeshSetExportVersion", "FBX_2012", ConfigScope.Game);
-            string Scale = Config.Get<string>("MeshSetExportScale", "Centimeters", ConfigScope.Game);
+            string Scale = Config.Get<string>("MeshSetExportScale", "Meters", ConfigScope.Game); // [DAI fix] Meters suits Blender; a saved choice still wins
             bool flattenHierarchy = Config.Get<bool>("MeshSetExportFlattenHierarchy", false, ConfigScope.Game);
             bool exportSingleLod = Config.Get<bool>("MeshSetExportExportSingleLod", false, ConfigScope.Game);
             bool exportAdditionalMeshes = Config.Get<bool>("MeshSetExportExportAdditionalMeshes", false, ConfigScope.Game);

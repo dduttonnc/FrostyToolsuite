@@ -51,6 +51,7 @@ namespace Frosty.Core
         public BatchExportStatus Status { get; private set; }
         public string Message { get; private set; }
         public List<string> Files { get; } = new List<string>();
+        public bool SavedAsFallback { get; private set; }
 
         private BatchExportItemResult(BatchExportStatus status, string message)
         {
@@ -66,6 +67,14 @@ namespace Frosty.Core
         {
             BatchExportItemResult result = new BatchExportItemResult(BatchExportStatus.Exported, note);
             result.Files.AddRange(files);
+            return result;
+        }
+
+        // exported, but not in the chosen format (a texture the converter can't read goes out as DDS)
+        public static BatchExportItemResult ExportedAsFallback(IEnumerable<string> files, string note)
+        {
+            BatchExportItemResult result = Exported(files, note);
+            result.SavedAsFallback = true;
             return result;
         }
     }
