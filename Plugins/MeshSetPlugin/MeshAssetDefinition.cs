@@ -105,6 +105,9 @@ namespace MeshSetPlugin
             return false;
         }
 
+        // the FBX library crashes when two meshes are written at once
+        private static readonly object s_fbxLock = new object();
+
         // [DAI fix] batch export: settings from the batch window, skeleton from the mesh name
         public override BatchExportItemResult BatchExport(EbxAssetEntry entry, string basePath, BatchExportSettings settings)
         {
@@ -113,6 +116,7 @@ namespace MeshSetPlugin
                 return BatchExportItemResult.NotSupported();
             }
 
+            System.Diagnostics.Stopwatch timing = System.Diagnostics.Stopwatch.StartNew();
             EbxAsset asset = App.AssetManager.GetEbx(entry);
             dynamic meshAsset = (dynamic)asset.RootObject;
             ResAssetEntry rEntry = App.AssetManager.GetResEntry((ulong)meshAsset.MeshSetResource);
@@ -146,8 +150,34 @@ namespace MeshSetPlugin
                 File.Delete(path);
             }
 
-            FBXExporter exporter = new FBXExporter(null);
-            exporter.ExportFBX(meshAsset, path, settings.FbxVersion.Replace("FBX_", ""), settings.Scale, settings.FlattenHierarchy, settings.ExportSingleLod, false, skeleton, (settings.MeshFormat == "fbx") ? "binary" : "obj", meshSet);
+            BatchExportTiming.Add(BatchExportTiming.Load, timing);
+
+            // experiment: read the chunks here, on this thread, so only the FBX part waits for the lock
+            Dictionary<Guid, byte[]> chunks = new Dictionary<Guid, byte[]>();
+            foreach (MeshSetLod lod in meshSet.Lods)
+            {
+                if (lod.ChunkId != Guid.Empty && !chunks.ContainsKey(lod.ChunkId))
+                {
+                    using (Stream stream = App.AssetManager.GetChunk(App.AssetManager.GetChunkEntry(lod.ChunkId)))
+                    using (MemoryStream copy = new MemoryStream())
+                    {
+                        stream.CopyTo(copy);
+                        chunks[lod.ChunkId] = copy.ToArray();
+                    }
+                }
+                if (settings.ExportSingleLod)
+                {
+                    break;
+                }
+            }
+            BatchExportTiming.Add(BatchExportTiming.Chunks, timing);
+
+            FBXExporter exporter = new FBXExporter(null) { PreloadedChunks = chunks, Timing = timing };
+            lock (s_fbxLock)
+            {
+                BatchExportTiming.Add(BatchExportTiming.Wait, timing);
+                exporter.ExportFBX(meshAsset, path, settings.FbxVersion.Replace("FBX_", ""), settings.Scale, settings.FlattenHierarchy, settings.ExportSingleLod, false, skeleton, (settings.MeshFormat == "fbx") ? "binary" : "obj", meshSet);
+            }
 
             if (!File.Exists(path))
             {

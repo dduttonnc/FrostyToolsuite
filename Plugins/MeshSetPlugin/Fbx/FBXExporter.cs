@@ -29,6 +29,10 @@ namespace MeshSetPlugin
         // [DAI fix] null for batch export, which has its own progress
         private FrostyTaskWindow m_task;
 
+        // experiment: chunks read before the FBX lock, and phase timing for batch export
+        public Dictionary<Guid, byte[]> PreloadedChunks { get; set; }
+        public System.Diagnostics.Stopwatch Timing { get; set; }
+
         public FBXExporter(FrostyTaskWindow inTask)
         {
             m_task = inTask;
@@ -74,6 +78,8 @@ namespace MeshSetPlugin
                     case "Meters": scene.GlobalSettings.SetSystemUnit(FbxSystemUnit.Meters); break;
                     case "Kilometers": scene.GlobalSettings.SetSystemUnit(FbxSystemUnit.Kilometers); break;
                 }
+
+                if (Timing != null) BatchExportTiming.Add(BatchExportTiming.Setup, Timing);
 
                 m_totalExportCount++;
                 foreach (MeshSet meshSet in meshSets)
@@ -138,6 +144,8 @@ namespace MeshSetPlugin
                     }
                 }
 
+                if (Timing != null) BatchExportTiming.Add(BatchExportTiming.Build, Timing);
+
                 using (FbxExporter exporter = new FbxExporter(manager, ""))
                 {
                     exporter.SetFileExportVersion("FBX" + fbxVersion + "00");
@@ -163,6 +171,7 @@ namespace MeshSetPlugin
 
                 m_geomConverter.Dispose();
             }
+            if (Timing != null) BatchExportTiming.Add(BatchExportTiming.Write, Timing);
         }
 
 #if FROSTY_DEVELOPER
@@ -340,7 +349,9 @@ namespace MeshSetPlugin
         /// </summary>
         private FbxNode FBXCreateSkeleton(FbxScene scene, dynamic meshAsset, string skeleton, ref List<FbxNode> boneNodes)
         {
+            if (Timing != null) BatchExportTiming.Add(BatchExportTiming.Build, Timing);
             dynamic skeletonAsset = App.AssetManager.GetEbx(App.AssetManager.GetEbxEntry(skeleton)).RootObject;
+            if (Timing != null) BatchExportTiming.Add(BatchExportTiming.Skeleton, Timing);
             m_boneCount = skeletonAsset.BoneNames.Count;
 
             for (int boneIdx = 0; boneIdx < m_boneCount; boneIdx++)
@@ -432,7 +443,9 @@ namespace MeshSetPlugin
                 : new FbxNode(scene, lod.ShortName);
 
             Stream chunkStream = (lod.ChunkId != Guid.Empty)
-                ? App.AssetManager.GetChunk(App.AssetManager.GetChunkEntry(lod.ChunkId))
+                ? (PreloadedChunks != null && PreloadedChunks.TryGetValue(lod.ChunkId, out byte[] preloaded)
+                    ? new MemoryStream(preloaded)
+                    : App.AssetManager.GetChunk(App.AssetManager.GetChunkEntry(lod.ChunkId)))
                 : new MemoryStream(lod.InlineData);
 
             using (NativeReader reader = new NativeReader(chunkStream))

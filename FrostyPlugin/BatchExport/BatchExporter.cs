@@ -210,6 +210,7 @@ namespace Frosty.Core
             int writerCount = job.SlowStorage ? 1 : Math.Max(1, Math.Min(4, job.Writers));
             state.MeshSlots = new SemaphoreSlim(job.SlowStorage ? 1 : Math.Max(1, Math.Min(4, job.MeshThreads)));
             state.Watch = Stopwatch.StartNew();
+            BatchExportTiming.Reset();
 
             FrostyTaskWindow.Show("Batch Export", "", task =>
             {
@@ -251,6 +252,7 @@ namespace Frosty.Core
             watch.Stop();
             Stop stop = state.Error != null ? Stop.Error : state.StoppedForDisk ? Stop.Disk : state.Cancel ? Stop.Cancelled : Stop.None;
             string phases = $"textures converted by {FormatTime(TimeSpan.FromTicks(state.TexturesDoneTicks))}, meshes by {FormatTime(TimeSpan.FromTicks(state.MeshesDoneTicks))}, last file written at {FormatTime(state.WritesDone)}";
+            phases += "; mesh time summed over threads: " + BatchExportTiming.Summary();
             App.Logger.Log("Batch export timing: " + phases);
             string logPath = WriteLog(job, items, watch.Elapsed, stop, state.Error, ThreadsText(job, threads) + "; " + phases);
             ShowSummary(job, items, watch.Elapsed, stop, state.Error, logPath);

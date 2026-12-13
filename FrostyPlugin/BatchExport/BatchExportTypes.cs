@@ -29,6 +29,34 @@ namespace Frosty.Core
         }
     }
 
+    // experiment: time spent per mesh phase, summed over all threads
+    public static class BatchExportTiming
+    {
+        public static readonly string[] Names = { "ebx+res", "chunks", "waiting for FBX", "FBX setup", "skeleton", "building", "writing file" };
+        public const int Load = 0, Chunks = 1, Wait = 2, Setup = 3, Skeleton = 4, Build = 5, Write = 6;
+        private static readonly long[] s_ticks = new long[7];
+
+        public static void Add(int phase, System.Diagnostics.Stopwatch watch)
+        {
+            System.Threading.Interlocked.Add(ref s_ticks[phase], watch.Elapsed.Ticks);
+            watch.Restart();
+        }
+
+        public static void Reset()
+        {
+            for (int i = 0; i < s_ticks.Length; i++)
+                System.Threading.Interlocked.Exchange(ref s_ticks[i], 0);
+        }
+
+        public static string Summary()
+        {
+            List<string> parts = new List<string>();
+            for (int i = 0; i < s_ticks.Length; i++)
+                parts.Add($"{Names[i]} {System.TimeSpan.FromTicks(System.Threading.Interlocked.Read(ref s_ticks[i])).TotalSeconds:0.0} s");
+            return string.Join(", ", parts);
+        }
+    }
+
     // [DAI fix] raw sizes for the rough disk space estimate
     public class BatchExportMeasure
     {
