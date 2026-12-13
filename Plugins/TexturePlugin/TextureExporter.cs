@@ -6,6 +6,7 @@ using FrostySdk.Resources;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using D3D11 = SharpDX.Direct3D11;
 
 namespace TexturePlugin
@@ -142,6 +143,65 @@ namespace TexturePlugin
                 }
             }
             return written;
+        }
+
+        // [DAI fix] batch export: the same files ExportFiles writes, kept in memory for the writer thread
+        public List<KeyValuePair<string, byte[]>> ExportToMemory(Texture textureAsset, string filename, string filterType)
+        {
+            List<KeyValuePair<string, byte[]>> files = new List<KeyValuePair<string, byte[]>>();
+            byte[] ddsData = WriteToDDS(textureAsset);
+
+            if (filterType == "*.dds")
+            {
+                files.Add(new KeyValuePair<string, byte[]>(filename, ddsData));
+                return files;
+            }
+
+            ImageFormat format = ImageFormat.DDS;
+            if (filterType == "*.png") format = ImageFormat.PNG;
+            else if (filterType == "*.tga") format = ImageFormat.TGA;
+            else if (filterType == "*.hdr") format = ImageFormat.HDR;
+
+            if (textureAsset.Type == TextureType.TT_2d)
+            {
+                BlobData blob = new BlobData();
+                FrostyTextureEditor.ConvertDDSToImage(ddsData, ddsData.Length, format, ref blob);
+                try
+                {
+                    files.Add(new KeyValuePair<string, byte[]>(filename, blob.Data));
+                }
+                finally
+                {
+                    FrostyTextureEditor.ReleaseBlob(blob);
+                }
+                return files;
+            }
+
+            string[] filenames = SliceFileNames(textureAsset, filename);
+            BlobData[] blobs = new BlobData[filenames.Length];
+            FrostyTextureEditor.ConvertDDSToImages(ddsData, ddsData.Length, format, ref blobs, filenames.Length);
+            try
+            {
+                for (int i = 0; i < filenames.Length; i++)
+                    files.Add(new KeyValuePair<string, byte[]>(filenames[i], blobs[i].Data));
+            }
+            finally
+            {
+                foreach (BlobData blob in blobs)
+                    FrostyTextureEditor.ReleaseBlob(blob);
+            }
+            return files;
+        }
+
+        // same names as ExportFiles gives cube faces and array slices
+        private static string[] SliceFileNames(Texture textureAsset, string filename)
+        {
+            FileInfo fi = new FileInfo(filename);
+            string stem = fi.FullName.Replace(fi.Extension, "");
+            if (textureAsset.Type == TextureType.TT_Cube)
+                return new[] { "px", "nx", "py", "ny", "pz", "nz" }.Select(face => $"{stem}_{face}{fi.Extension}").ToArray();
+
+            return Enumerable.Range(0, textureAsset.SliceCount).Select(i => $"{stem}_{i:D3}{fi.Extension}").ToArray();
         }
 
         // [DAI fix] a 2D texture as an image file in memory, or null when the converter gives nothing back

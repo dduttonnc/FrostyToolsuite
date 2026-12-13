@@ -85,6 +85,10 @@
                 <RadioButton x:Name="overwriteRadioButton" Margin="10,0,0,0" Content="Overwrite" GroupName="existing" Foreground="{DynamicResource FontColor}"/>
             </StackPanel>
 
+            <CheckBox x:Name="slowStorageCheckBox" Margin="0,6,0,0" Content="Slow storage (one file at a time)" Foreground="{DynamicResource FontColor}" Click="slowStorageCheckBox_Click"
+                      ToolTip="For a hard drive or a slow SSD: reads and converts one asset at a time. Ticked by itself when the game's drive or the export drive is a hard drive, or Windows can't tell"/>
+            <TextBlock x:Name="threadsText" Margin="20,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryFontBrush}"/>
+
             <TextBlock x:Name="sizeText" Margin="0,12,0,0" TextWrapping="Wrap" Foreground="{DynamicResource FontColor}"/>
             <TextBlock x:Name="warningText" Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource WarningBrush}" Visibility="Collapsed"/>
             <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryFontBrush}"

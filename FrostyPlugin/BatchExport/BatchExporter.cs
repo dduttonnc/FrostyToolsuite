@@ -1,10 +1,12 @@
 using Frosty.Controls;
 using Frosty.Core.Viewport;
 using Frosty.Core.Windows;
+using FrostySdk;
 using FrostySdk.Ebx;
 using FrostySdk.IO;
 using FrostySdk.Managers.Entries;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -24,6 +26,8 @@ namespace Frosty.Core
         public string Root { get; set; } = "";
         public bool KeepStructure { get; set; } = true;
         public bool SkipExisting { get; set; } = true;
+        public int Threads { get; set; } = 1;
+        public bool SlowStorage { get; set; } = true;
         public BatchExportSettings Settings { get; set; } = new BatchExportSettings();
     }
 
@@ -141,17 +145,14 @@ namespace Frosty.Core
                 yield return basePath + ".tga";
         }
 
-        private class CancelFlag
-        {
-            public volatile bool Set;
-        }
-
         private class Item
         {
             public EbxAssetEntry Entry;
             public bool IsMesh;
             public string FlatName;
             public BatchExportItemResult Result;
+            public DateTime Started;
+            public volatile string WriteError;
         }
 
         public static void Run(BatchExportJob job)
@@ -172,72 +173,240 @@ namespace Frosty.Core
 
             Directory.CreateDirectory(job.Root);
 
-            CancelFlag cancel = new CancelFlag();
-            bool stoppedForDisk = false;
-            string stoppedByError = null;
             Stopwatch watch = Stopwatch.StartNew();
-            string root = Path.GetPathRoot(Path.GetFullPath(job.Root));
-            DriveInfo drive = null;
+            RunState state = new RunState { Job = job, Items = items };
+            state.Textures = new ConcurrentQueue<Item>(items.Where(i => !i.IsMesh));
+            state.Meshes = new ConcurrentQueue<Item>(items.Where(i => i.IsMesh));
             try
             {
+                string root = Path.GetPathRoot(Path.GetFullPath(job.Root));
                 if (!root.StartsWith("\\\\"))
-                    drive = new DriveInfo(root);
+                    state.Drive = new DriveInfo(root);
             }
             catch (ArgumentException)
             {
             }
 
-            App.Logger.Log("Batch export: {0} meshes and {1} textures to {2}", job.Meshes.Count, job.Textures.Count, job.Root);
+            int threads = job.SlowStorage ? 1 : Math.Max(1, job.Threads);
+            App.Logger.Log("Batch export: {0} meshes and {1} textures to {2}, {3}", job.Meshes.Count, job.Textures.Count, job.Root, ThreadsText(job, threads));
 
             FrostyTaskWindow.Show("Batch Export", "", task =>
             {
+                state.Task = task;
+                Thread writer = new Thread(() => state.Writes.WriteAll(state)) { IsBackground = true, Name = "Batch Export Writer" };
+                writer.Start();
+
                 // single texture export runs on the STA UI thread, so the texture converter gets the same here
-                Thread worker = new Thread(() =>
+                List<Thread> workers = new List<Thread>();
+                for (int i = 0; i < threads; i++)
                 {
-                    try
-                    {
-                        ExportAll(items, job, drive, cancel, task, ref stoppedForDisk);
-                    }
-                    catch (Exception e)
-                    {
-                        stoppedByError = e.Message;
-                        App.Logger.LogError("Batch export stopped: {0}", e.Message);
-                    }
-                });
-                worker.SetApartmentState(ApartmentState.STA);
-                worker.IsBackground = true;
-                worker.Start();
-                worker.Join();
+                    Thread worker = new Thread(() => ConvertItems(state)) { IsBackground = true, Name = "Batch Export " + (i + 1), Priority = job.SlowStorage ? ThreadPriority.Normal : WorkerPool.Priority };
+                    worker.SetApartmentState(ApartmentState.STA);
+                    workers.Add(worker);
+                    worker.Start();
+                }
+                foreach (Thread worker in workers)
+                    worker.Join();
+
+                task.Update("Finishing the last files", 100.0);
+                state.Writes.Complete();
+                writer.Join();
+
+                // a file the writer couldn't save fails its asset; cleanup runs again here because the writer may have saved files after a failed asset was cleaned
+                foreach (Item item in items.Where(i => i.WriteError != null))
+                    item.Result = BatchExportItemResult.Failed(item.WriteError);
+                foreach (Item item in items.Where(i => i.Result?.Status == BatchExportStatus.Failed && i.Started != DateTime.MinValue))
+                    RemovePartialFiles(BasePath(job.Root, item.Entry, job.KeepStructure, item.FlatName), item.IsMesh, job.Settings, item.Started);
                 task.Update("Writing the log", 100.0);
-            }, showCancelButton: true, cancelCallback: task => cancel.Set = true);
+            }, showCancelButton: true, cancelCallback: task => state.Cancel = true);
 
             watch.Stop();
-            Stop stop = stoppedByError != null ? Stop.Error : stoppedForDisk ? Stop.Disk : cancel.Set ? Stop.Cancelled : Stop.None;
-            string logPath = WriteLog(job, items, watch.Elapsed, stop, stoppedByError);
-            ShowSummary(job, items, watch.Elapsed, stop, stoppedByError, logPath);
+            Stop stop = state.Error != null ? Stop.Error : state.StoppedForDisk ? Stop.Disk : state.Cancel ? Stop.Cancelled : Stop.None;
+            string logPath = WriteLog(job, items, watch.Elapsed, stop, state.Error, ThreadsText(job, threads));
+            ShowSummary(job, items, watch.Elapsed, stop, state.Error, logPath);
         }
 
-        private static void ExportAll(List<Item> items, BatchExportJob job, DriveInfo drive, CancelFlag cancel, FrostyTaskWindow task, ref bool stoppedForDisk)
+        private static string ThreadsText(BatchExportJob job, int threads)
         {
-            for (int i = 0; i < items.Count; i++)
+            return job.SlowStorage ? "slow storage: one file at a time" : $"{threads} threads, meshes one at a time";
+        }
+
+        private class RunState
+        {
+            public BatchExportJob Job;
+            public List<Item> Items;
+            public ConcurrentQueue<Item> Textures;
+            public ConcurrentQueue<Item> Meshes;
+            public DriveInfo Drive;
+            public FrostyTaskWindow Task;
+            public readonly WriteQueue Writes = new WriteQueue();
+            public readonly object MeshLock = new object();
+            public readonly object DiskLock = new object();
+            public int Started;
+            public volatile bool Cancel;
+            public volatile bool StoppedForDisk;
+            public volatile string Error;
+        }
+
+        // the FBX library writes its own files and isn't proven safe on several threads, so meshes go one at a time beside the textures
+        private static void ConvertItems(RunState state)
+        {
+            try
             {
-                if (cancel.Set)
-                    break;
-
-                Item item = items[i];
-                task.Update($"{i + 1} of {items.Count}: {item.Entry.Filename}", i / (double)items.Count * 100.0);
-
-                if (drive != null && i % 10 == 0 && !HasRoomToGoOn(drive))
+                while (!state.Cancel)
                 {
-                    stoppedForDisk = true;
-                    break;
-                }
+                    // waits here while another thread shows the low disk box
+                    lock (state.DiskLock)
+                    {
+                    }
+                    if (state.Cancel)
+                        break;
 
-                item.Result = ExportOne(item, job);
+                    Item item = null;
+                    bool holdsMeshLock = false;
+                    try
+                    {
+                        if (!state.Meshes.IsEmpty && Monitor.TryEnter(state.MeshLock))
+                        {
+                            holdsMeshLock = true;
+                            if (!state.Meshes.TryDequeue(out item))
+                            {
+                                Monitor.Exit(state.MeshLock);
+                                holdsMeshLock = false;
+                            }
+                        }
+
+                        if (item == null && !state.Textures.TryDequeue(out item))
+                        {
+                            if (state.Meshes.IsEmpty)
+                                break;
+
+                            Monitor.Enter(state.MeshLock);
+                            holdsMeshLock = true;
+                            if (!state.Meshes.TryDequeue(out item))
+                                break;
+                        }
+
+                        // a stop while waiting for the mesh lock leaves the item as not reached
+                        if (state.Cancel)
+                            break;
+
+                        int number = Interlocked.Increment(ref state.Started);
+                        state.Task.Update($"{number} of {state.Items.Count}: {item.Entry.Filename}", (number - 1) / (double)state.Items.Count * 100.0);
+
+                        if (state.Drive != null && number % 10 == 1 && !EnoughRoom(state))
+                            break;
+
+                        BatchExportSettings settings = state.Job.Settings.Copy();
+                        Item current = item;
+                        // slow storage writes inline so reads and writes don't interleave on one drive
+                        if (!state.Job.SlowStorage)
+                            settings.WriteFile = (path, data) => state.Writes.Add(current, path, data, state);
+                        item.Result = ExportOne(item, state.Job, settings);
+                    }
+                    finally
+                    {
+                        if (holdsMeshLock)
+                            Monitor.Exit(state.MeshLock);
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                state.Error = e.Message;
+                state.Cancel = true;
+                App.Logger.LogError("Batch export stopped: {0}", e.Message);
             }
         }
 
-        private static BatchExportItemResult ExportOne(Item item, BatchExportJob job)
+        private static bool EnoughRoom(RunState state)
+        {
+            lock (state.DiskLock)
+            {
+                if (state.StoppedForDisk)
+                    return false;
+                if (HasRoomToGoOn(state.Drive, state.Writes.PendingBytes))
+                    return true;
+                state.StoppedForDisk = true;
+                state.Cancel = true;
+                return false;
+            }
+        }
+
+        // one thread writes every texture file, so the drive sees a single stream; the queue is capped in MB so a slow drive holds the converters back
+        private class WriteQueue
+        {
+            private const long Cap = 512L << 20;
+
+            private readonly Queue<Tuple<Item, string, byte[]>> m_queue = new Queue<Tuple<Item, string, byte[]>>();
+            private long m_bytes;
+            private bool m_done;
+
+            public long PendingBytes()
+            {
+                lock (m_queue)
+                    return m_bytes;
+            }
+
+            public void Add(Item item, string path, byte[] data, RunState state)
+            {
+                lock (m_queue)
+                {
+                    while (m_bytes > 0 && m_bytes + data.Length > Cap && !m_done)
+                        Monitor.Wait(m_queue);
+
+                    m_queue.Enqueue(Tuple.Create(item, path, data));
+                    m_bytes += data.Length;
+                    Monitor.PulseAll(m_queue);
+                }
+            }
+
+            public void Complete()
+            {
+                lock (m_queue)
+                {
+                    m_done = true;
+                    Monitor.PulseAll(m_queue);
+                }
+            }
+
+            public void WriteAll(RunState state)
+            {
+                while (true)
+                {
+                    Tuple<Item, string, byte[]> next;
+                    lock (m_queue)
+                    {
+                        while (m_queue.Count == 0 && !m_done)
+                            Monitor.Wait(m_queue);
+                        if (m_queue.Count == 0)
+                            return;
+                        next = m_queue.Peek();
+                    }
+
+                    if (next.Item1.WriteError == null)
+                    {
+                        try
+                        {
+                            File.WriteAllBytes(next.Item2, next.Item3);
+                        }
+                        catch (Exception e)
+                        {
+                            next.Item1.WriteError = e.Message;
+                        }
+                    }
+
+                    lock (m_queue)
+                    {
+                        m_queue.Dequeue();
+                        m_bytes -= next.Item3.Length;
+                        Monitor.PulseAll(m_queue);
+                    }
+                }
+            }
+        }
+
+        private static BatchExportItemResult ExportOne(Item item, BatchExportJob job, BatchExportSettings settings)
         {
             DateTime started = DateTime.MinValue;
             string basePath = null;
@@ -255,6 +424,7 @@ namespace Frosty.Core
                 }
 
                 started = DateTime.UtcNow.AddSeconds(-2);
+                item.Started = started;
 
                 Directory.CreateDirectory(Path.GetDirectoryName(basePath));
 
@@ -262,7 +432,7 @@ namespace Frosty.Core
                 if (definition == null)
                     return BatchExportItemResult.NotSupported();
 
-                BatchExportItemResult result = definition.BatchExport(item.Entry, basePath, job.Settings);
+                BatchExportItemResult result = definition.BatchExport(item.Entry, basePath, settings);
                 if (result.Status == BatchExportStatus.Failed)
                     RemovePartialFiles(basePath, item.IsMesh, job.Settings, started);
                 return result;
@@ -299,12 +469,12 @@ namespace Frosty.Core
         }
 
         // pauses when the drive runs low; false means stop
-        private static bool HasRoomToGoOn(DriveInfo drive)
+        private static bool HasRoomToGoOn(DriveInfo drive, Func<long> pendingBytes)
         {
             long free;
             try
             {
-                free = drive.AvailableFreeSpace;
+                free = drive.AvailableFreeSpace - pendingBytes();
             }
             catch (Exception)
             {
@@ -314,14 +484,14 @@ namespace Frosty.Core
             while (free < LowDiskFloor)
             {
                 MessageBoxResult answer = Application.Current.Dispatcher.Invoke(() => FrostyMessageBox.Show(
-                    $"Drive {drive.Name} has only {FormatSize(free)} free, so the export is paused.\r\n\r\nFree some space and press OK to go on, or Cancel to stop here. Files already exported stay where they are.",
+                    $"Drive {drive.Name} has only {FormatSize(Math.Max(0, free))} free, so the export is paused.\r\n\r\nFree some space and press OK to go on, or Cancel to stop here. Files already exported stay where they are.",
                     "Batch Export", MessageBoxButton.OKCancel));
                 if (answer != MessageBoxResult.OK)
                     return false;
 
                 try
                 {
-                    free = drive.AvailableFreeSpace;
+                    free = drive.AvailableFreeSpace - pendingBytes();
                 }
                 catch (Exception)
                 {
@@ -349,14 +519,14 @@ namespace Frosty.Core
             return $"{Math.Max(1, (int)Math.Round(time.TotalSeconds))} s";
         }
 
-        private static string WriteLog(BatchExportJob job, List<Item> items, TimeSpan time, Stop stop, string error)
+        private static string WriteLog(BatchExportJob job, List<Item> items, TimeSpan time, Stop stop, string error, string threads)
         {
             StringBuilder sb = new StringBuilder();
             sb.AppendLine("Frosty Editor batch export, " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
             sb.AppendLine(job.Title);
             sb.AppendLine("Export folder: " + job.Root);
             sb.AppendLine($"Meshes as {job.Settings.MeshFormat.ToUpper()} ({job.Settings.FbxVersion}, {job.Settings.Scale}, flatten hierarchy {OnOff(job.Settings.FlattenHierarchy)}, single LOD {OnOff(job.Settings.ExportSingleLod)}), textures as {job.Settings.TextureFormat.ToUpper()}, textures that use alpha as TGA {OnOff(job.Settings.AlphaTexturesAsTga)}");
-            sb.AppendLine($"Keep folder structure {OnOff(job.KeepStructure)}, existing files {(job.SkipExisting ? "skipped" : "overwritten")}");
+            sb.AppendLine($"Keep folder structure {OnOff(job.KeepStructure)}, existing files {(job.SkipExisting ? "skipped" : "overwritten")}, {threads}");
             sb.AppendLine();
             sb.AppendLine(SummaryLine(items, time, stop, error));
 

@@ -80,7 +80,7 @@ The settings both programs use (launch, logging, theme, CPU threads and a few pe
 
 Data Explorer right-click: Export Folder... on a folder, Export Selected... and Export With Textures... in the list. DAI only for now (`BatchExporter.IsAvailable`), meshes and textures only; each further game needs its own skeleton rule first.
 
-`BatchExportWindow` collects the assets and settings, `BatchExporter` runs them one at a time on an STA worker thread and calls each type's `AssetDefinition.BatchExport`, which must not open windows. A plugin can add batch export for its own type by overriding `BatchExport` and `MeasureForBatchExport`. The log goes in the export folder, so a run can be checked afterwards.
+`BatchExportWindow` collects the assets and settings, `BatchExporter` runs them on STA converter threads (CPU Threads option, or one with Slow storage) and calls each type's `AssetDefinition.BatchExport`, which must not open windows and should hand finished files to `BatchExportSettings.Write` so one thread does the writing. Meshes run one at a time. A plugin can add batch export for its own type by overriding `BatchExport` and `MeasureForBatchExport`. The log goes in the export folder, so a run can be checked afterwards.
 
 ## MeshVariationDatabase
 
