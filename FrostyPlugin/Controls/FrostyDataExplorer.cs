@@ -431,6 +431,16 @@ namespace Frosty.Core.Controls
         }
         #endregion
 
+        #region -- FolderContextMenu --
+        // [DAI fix] right-click menu for the folders in the tree; right-clicking a folder selects it first
+        public static readonly DependencyProperty FolderContextMenuProperty = DependencyProperty.Register(nameof(FolderContextMenu), typeof(ContextMenu), typeof(FrostyDataExplorer), new FrameworkPropertyMetadata(null));
+        public ContextMenu FolderContextMenu
+        {
+            get => (ContextMenu)GetValue(FolderContextMenuProperty);
+            set => SetValue(FolderContextMenuProperty, value);
+        }
+        #endregion
+
         #region -- ToolbarVisible --
         public static readonly DependencyProperty ToolbarVisibleProperty = DependencyProperty.Register(nameof(ToolbarVisible), typeof(bool), typeof(FrostyDataExplorer), new FrameworkPropertyMetadata(true));
         public bool ToolbarVisible
@@ -597,6 +607,7 @@ namespace Frosty.Core.Controls
             m_assetListView = GetTemplateChild(PART_AssetListView) as ListView;
 
             m_assetTreeView.SelectedItemChanged += assetTreeView_SelectedItemChanged;
+            m_assetTreeView.PreviewMouseRightButtonDown += assetTreeView_PreviewMouseRightButtonDown;
             m_filterTextBox.KeyUp += FilterTextBox_KeyUp;
             m_filterTextBox.LostFocus += FilterTextBox_LostFocus;
             m_assetListView.SelectionChanged += assetListView_SelectionChanged;
@@ -817,6 +828,26 @@ namespace Frosty.Core.Controls
         {
             m_filterTextBox.Focus();
         }
+
+        private void assetTreeView_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            DependencyObject source = e.OriginalSource as DependencyObject;
+            while (source != null && !(source is TreeViewItem))
+                source = source is Visual || source is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(source) : LogicalTreeHelper.GetParent(source);
+
+            if (source is TreeViewItem item && FolderContextMenu != null)
+                item.IsSelected = true;
+        }
+
+        // [DAI fix] for batch export: what the list has selected, whether a search or filter is on, and what it shows
+        public List<AssetEntry> GetSelectedListAssets()
+        {
+            return m_assetListView?.SelectedItems.OfType<AssetEntry>().ToList() ?? new List<AssetEntry>();
+        }
+
+        public bool HasActiveSearch => m_filter.Count > 0 || m_keywords.Length > 0 || m_appliedTypes.Count > 0 || ShowOnlyModified;
+
+        public bool IsShownBySearch(AssetEntry entry) => ShouldDisplayAsset(entry);
 
         private void assetTreeView_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
         {

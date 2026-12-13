@@ -26,6 +26,7 @@ namespace MeshSetPlugin
         private bool m_flattenHierarchy = true;
         private bool m_exportSingleLod = false;
         private bool m_exportNonRenderable = false;
+        // [DAI fix] null for batch export, which has its own progress
         private FrostyTaskWindow m_task;
 
         public FBXExporter(FrostyTaskWindow inTask)
@@ -91,14 +92,14 @@ namespace MeshSetPlugin
                 if (meshSets[0].Lods[0].Type == MeshType.MeshType_Skinned && skeleton != "")
                 {
                     // skinned mesh requires external skeleton
-                    m_task.Update("Writing skeleton");
+                    m_task?.Update("Writing skeleton");
                     FbxNode rootNode = FBXCreateSkeleton(scene, meshAsset, skeleton, ref boneNodes);
                     scene.RootNode.AddChild(rootNode);
                 }
                 else if (meshSets[0].Lods[0].Type == MeshType.MeshType_Composite)
                 {
                     // composite skeleton has parts defined in mesh
-                    m_task.Update("Writing composite skeleton");
+                    m_task?.Update("Writing composite skeleton");
                     FbxNode rootNode = FBXCreateCompositeSkeleton(scene, meshSets[0].Lods[0].PartTransforms, ref boneNodes);
                     scene.RootNode.AddChild(rootNode);
                 }
@@ -108,7 +109,7 @@ namespace MeshSetPlugin
                 {
                     foreach (MeshSetLod lod in meshSet.Lods)
                     {
-                        m_task.Update("Writing " + lod.ShortName);
+                        m_task?.Update("Writing " + lod.ShortName);
                         FBXCreateMesh(scene, lod, boneNodes);
                         if (m_exportSingleLod)
                         {
@@ -443,7 +444,7 @@ namespace MeshSetPlugin
                         continue;
                     }
 
-                    m_task.Update(progress: (m_currentProgress++ / (double)m_totalExportCount) * 100.0);
+                    m_task?.Update(progress: (m_currentProgress++ / (double)m_totalExportCount) * 100.0);
 
                     FbxNode actor = FBXExportSubObject(scene, section, lod.VertexBufferSize, indexSize, reader);
                     if (m_flattenHierarchy)

@@ -3,6 +3,7 @@ using FrostySdk.IO;
 using FrostySdk.Managers;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Windows;
 using Frosty.Core;
 using System.Windows.Media;
@@ -102,6 +103,80 @@ namespace MeshSetPlugin
                 }
             }
             return false;
+        }
+
+        // [DAI fix] batch export: settings from the batch window, skeleton from the mesh name
+        public override BatchExportItemResult BatchExport(EbxAssetEntry entry, string basePath, BatchExportSettings settings)
+        {
+            if (settings.MeshFormat != "fbx" && settings.MeshFormat != "obj")
+            {
+                return BatchExportItemResult.NotSupported();
+            }
+
+            EbxAsset asset = App.AssetManager.GetEbx(entry);
+            dynamic meshAsset = (dynamic)asset.RootObject;
+            ResAssetEntry rEntry = App.AssetManager.GetResEntry((ulong)meshAsset.MeshSetResource);
+            if (rEntry == null)
+            {
+                return BatchExportItemResult.Failed("its mesh data wasn't found");
+            }
+            MeshSet meshSet = App.AssetManager.GetResAs<MeshSet>(rEntry);
+            if (meshSet == null)
+            {
+                return BatchExportItemResult.Failed("its mesh data couldn't be read");
+            }
+
+            string skeleton = "";
+            string note = "";
+            if (meshSet.Type == MeshType.MeshType_Skinned)
+            {
+                skeleton = DaiSkeletonPicker.FromName(entry.Name);
+                if (skeleton == null)
+                {
+                    return DaiSkeletonPicker.HasRaceCode(entry.Name)
+                        ? BatchExportItemResult.Failed("the skeleton for the race code in its name wasn't found")
+                        : BatchExportItemResult.Skipped("no race code (hm, ef, qm ...) in the name to pick a skeleton from");
+                }
+                note = "skeleton " + skeleton.Substring(skeleton.LastIndexOf('/') + 1);
+            }
+
+            string path = basePath + "." + settings.MeshFormat;
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+
+            FBXExporter exporter = new FBXExporter(null);
+            exporter.ExportFBX(meshAsset, path, settings.FbxVersion.Replace("FBX_", ""), settings.Scale, settings.FlattenHierarchy, settings.ExportSingleLod, false, skeleton, (settings.MeshFormat == "fbx") ? "binary" : "obj", meshSet);
+
+            if (!File.Exists(path))
+            {
+                return BatchExportItemResult.Failed("the FBX library didn't write the file");
+            }
+            return BatchExportItemResult.Exported(new[] { path }, note);
+        }
+
+        public override BatchExportMeasure MeasureForBatchExport(EbxAssetEntry entry)
+        {
+            dynamic meshAsset = App.AssetManager.GetEbx(entry).RootObject;
+            ResAssetEntry rEntry = App.AssetManager.GetResEntry((ulong)meshAsset.MeshSetResource);
+            MeshSet meshSet = rEntry != null ? App.AssetManager.GetResAs<MeshSet>(rEntry) : null;
+            if (meshSet == null || meshSet.Lods.Count == 0)
+            {
+                return null;
+            }
+
+            BatchExportMeasure measure = new BatchExportMeasure();
+            foreach (MeshSetLod lod in meshSet.Lods)
+            {
+                long bytes = (long)lod.VertexBufferSize + lod.IndexBufferSize;
+                if (measure.FirstLodBytes == 0)
+                {
+                    measure.FirstLodBytes = bytes;
+                }
+                measure.AllLodBytes += bytes;
+            }
+            return measure;
         }
 
         private bool PreExport(EbxAssetEntry entry, out MeshExportSettings outSettings)

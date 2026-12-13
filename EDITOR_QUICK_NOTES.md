@@ -10,6 +10,9 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 The Editor was not released in this version. These changes will be in the first Editor release.
 
+### New
+- DAI batch export: Export Folder... on a folder in the Data Explorer, Export Selected... and Export With Textures... in the list. Meshes and textures, skeletons picked from the mesh name, a log of anything skipped
+
 ### UI
 - Own icon, the moon with a pencil badge, so it's easy to tell apart from the Mod Manager on the taskbar
 

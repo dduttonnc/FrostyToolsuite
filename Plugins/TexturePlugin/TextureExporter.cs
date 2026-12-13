@@ -3,6 +3,7 @@ using FrostySdk.Attributes;
 using FrostySdk.Ebx;
 using FrostySdk.IO;
 using FrostySdk.Resources;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using D3D11 = SharpDX.Direct3D11;
@@ -69,6 +70,13 @@ namespace TexturePlugin
     {
         public void Export(Texture textureAsset, string filename, string filterType)
         {
+            ExportFiles(textureAsset, filename, filterType);
+        }
+
+        // [DAI fix] same as Export, and lists the files written (cube and array textures write several)
+        public List<string> ExportFiles(Texture textureAsset, string filename, string filterType)
+        {
+            List<string> written = new List<string> { filename };
             byte[] ddsData = WriteToDDS(textureAsset);
 
             if (filterType == "*.dds")
@@ -130,8 +138,98 @@ namespace TexturePlugin
                             FrostyTextureEditor.ReleaseBlob(blobs[i]);
                         }
                     }
+                    written = new List<string>(filenames);
                 }
             }
+            return written;
+        }
+
+        // [DAI fix] a 2D texture as an image file in memory, or null when the converter gives nothing back
+        public byte[] ConvertToImage(Texture textureAsset, ImageFormat format)
+        {
+            byte[] ddsData = WriteToDDS(textureAsset);
+            BlobData blob = new BlobData();
+            FrostyTextureEditor.ConvertDDSToImage(ddsData, ddsData.Length, format, ref blob);
+            try
+            {
+                return blob.Data;
+            }
+            catch (ArgumentException)
+            {
+                return null;
+            }
+            finally
+            {
+                FrostyTextureEditor.ReleaseBlob(blob);
+            }
+        }
+
+        private static readonly HashSet<string> s_noAlphaFormats = new HashSet<string>
+        {
+            "BC1_SRGB", "BC1_UNORM", "NormalDXT1", "NormalDXN", "BC4_UNORM", "BC5_UNORM", "BC6U_FLOAT",
+            "R8_UNORM", "R9G9B9E5F", "R9G9B9E5_FLOAT", "L8", "L16"
+        };
+
+        // [DAI fix] pixel formats with no alpha channel at all
+        public static bool MayHaveAlpha(string pixelFormat) => !s_noAlphaFormats.Contains(pixelFormat);
+
+        // [DAI fix] true when any pixel of a TGA file is less than fully opaque, null when the layout isn't one this reads
+        public static bool? TgaUsesAlpha(byte[] tga)
+        {
+            if (tga == null || tga.Length < 18)
+                return null;
+
+            int idLength = tga[0];
+            int colorMapType = tga[1];
+            int imageType = tga[2];
+            int colorMapLength = tga[5] | (tga[6] << 8);
+            int colorMapEntryBits = tga[7];
+            int width = tga[12] | (tga[13] << 8);
+            int height = tga[14] | (tga[15] << 8);
+            int bits = tga[16];
+            int alphaBits = tga[17] & 0x0F;
+
+            bool rle = imageType == 10 || imageType == 11;
+            int baseType = rle ? imageType - 8 : imageType;
+            if (colorMapType != 0 || (baseType != 2 && baseType != 3))
+                return null;
+            if (bits == 24 || (baseType == 3 && bits == 8) || (bits == 16 && alphaBits == 0))
+                return false;
+            if (bits != 32 && !(bits == 16 && baseType == 2))
+                return null;
+
+            int bpp = bits / 8;
+            long pixels = (long)width * height;
+            int pos = 18 + idLength + colorMapLength * ((colorMapEntryBits + 7) / 8);
+
+            long done = 0;
+            while (done < pixels)
+            {
+                int count = 1;
+                bool repeat = false;
+                if (rle)
+                {
+                    if (pos >= tga.Length)
+                        return null;
+                    count = (tga[pos] & 0x7F) + 1;
+                    repeat = (tga[pos] & 0x80) != 0;
+                    pos++;
+                }
+
+                int stored = repeat ? 1 : count;
+                if (pos + (long)stored * bpp > tga.Length)
+                    return null;
+
+                for (int i = 0; i < stored; i++)
+                {
+                    bool opaque = bits == 32 ? tga[pos + 3] == 0xFF : (tga[pos + 1] & 0x80) != 0;
+                    if (!opaque)
+                        return true;
+                    pos += bpp;
+                }
+                done += count;
+            }
+            return false;
         }
 
         private byte[] WriteToDDS(Texture textureAsset)
