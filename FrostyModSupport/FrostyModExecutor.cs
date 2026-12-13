@@ -3614,14 +3614,39 @@ namespace Frosty.ModSupport
                 {
                     string arguments = $"-dataPath \"{modDirName.Replace('\\', '/')}\" {additionalArgs}".Trim();
                     string encodedArguments = Uri.EscapeDataString(arguments);
+                    string steamUrl = $"steam://run/{steamAppId}//{encodedArguments}/";
 
-                    App.Logger.Log($"Launch: {arguments}");
-                    App.Logger.Log($"Encoded: {encodedArguments}");
-                    DiagnosticLog.Log($"Launching through Steam ({(steamCopy ? "Steam copy of DAI or MEA" : linuxSteamAppId != null ? "Steam copy on Linux" : "Launch Game Using Steam Protocol option")}): steam://run/{steamAppId}//{encodedArguments}/");
+                    // [Linux fix] Steam asks before passing outside arguments, but not its own Launch Options
+                    if (linuxSteamAppId != null && ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard) && string.IsNullOrWhiteSpace(additionalArgs))
+                    {
+                        bool inLaunchOptions = WineLaunch.LaunchOptionsHaveDataPath(steamAppId, modDirName, out string detail);
+                        if (detail != null)
+                        {
+                            App.Logger.Log("{0}", detail);
+                            DiagnosticLog.Log(detail);
+                        }
+                        if (inLaunchOptions)
+                        {
+                            steamUrl = $"steam://rungameid/{steamAppId}";
+                        }
+                        else
+                        {
+                            string hint = $"Linux: to skip Steam's question about launch arguments, add this to the game's Launch Options in Steam: {WineLaunch.SteamLaunchOptions(new[] { "cryptbase", "version" }, modDirName)}";
+                            App.Logger.Log("{0}", hint);
+                            DiagnosticLog.Log(hint);
+                        }
+                    }
+
+                    if (steamUrl.StartsWith("steam://run/"))
+                    {
+                        App.Logger.Log($"Launch: {arguments}");
+                        App.Logger.Log($"Encoded: {encodedArguments}");
+                    }
+                    DiagnosticLog.Log($"Launching through Steam ({(steamCopy ? "Steam copy of DAI or MEA" : linuxSteamAppId != null ? "Steam copy on Linux" : "Launch Game Using Steam Protocol option")}): {steamUrl}");
 
                     try
                     {
-                        Process.Start($"steam://run/{steamAppId}//{encodedArguments}/");
+                        Process.Start(steamUrl);
                     }
                     catch (Exception ex) when (linuxSteamAppId != null)
                     {
@@ -3676,7 +3701,7 @@ namespace Frosty.ModSupport
             for (int i = 0; i < modList.Count; i++)
             {
                 FrostyMod mod = modList[i];
-                string contents = "old format (FBMOD, e.g. a converted .daimod)";
+                string contents = IsDai ? "old format (FBMOD, e.g. a converted .daimod)" : "old format (FBMOD)";
                 if (mod.NewFormat)
                 {
                     contents = string.Join(", ", mod.Resources.GroupBy(r => r.Type).Select(g => $"{g.Count()} {g.Key}"));

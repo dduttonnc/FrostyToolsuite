@@ -339,29 +339,54 @@ namespace MeshSetPlugin
                 return lastUsed;
             }
 
+            string code = RaceCode(meshName);
+            if (code == null)
+            {
+                return lastUsed;
+            }
+
+            EbxAssetEntry entry = App.AssetManager.GetEbxEntry(skeletons[code]);
+            if (entry == null)
+            {
+                App.Logger.LogWarning("No skeleton found for '{0}' in the mesh name, using the last one", code);
+                return lastUsed;
+            }
+            App.Logger.Log("Skeleton picked from the mesh name: {0}", entry.Filename);
+            return entry.Name;
+        }
+
+        // [DAI fix] for batch export: the skeleton from the name alone, null when the name has no race code
+        public static string FromName(string meshName)
+        {
+            if (!ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition))
+            {
+                return null;
+            }
+
+            string code = RaceCode(meshName);
+            return code == null ? null : App.AssetManager.GetEbxEntry(skeletons[code])?.Name;
+        }
+
+        public static bool HasRaceCode(string meshName) => RaceCode(meshName) != null;
+
+        private static string RaceCode(string meshName)
+        {
             string[] parts = meshName.Substring(meshName.LastIndexOf('/') + 1).ToLower().Split('_');
 
             // creatures (c_hm_hurlock, c_qm_hurlockalpha) can have their own skeleton
             if (parts[0] == "c")
             {
-                return lastUsed;
+                return null;
             }
 
             for (int i = 0; i < parts.Length && i < 3; i++)
             {
-                if (skeletons.TryGetValue(parts[i], out string name))
+                if (skeletons.ContainsKey(parts[i]))
                 {
-                    EbxAssetEntry entry = App.AssetManager.GetEbxEntry(name);
-                    if (entry == null)
-                    {
-                        App.Logger.LogWarning("No skeleton found for '{0}' in the mesh name, using the last one", parts[i]);
-                        return lastUsed;
-                    }
-                    App.Logger.Log("Skeleton picked from the mesh name: {0}", entry.Filename);
-                    return entry.Name;
+                    return parts[i];
                 }
             }
-            return lastUsed;
+            return null;
         }
     }
 

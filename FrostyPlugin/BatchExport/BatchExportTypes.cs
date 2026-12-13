@@ -1,0 +1,72 @@
+using System;
+using System.Collections.Generic;
+
+namespace Frosty.Core
+{
+    // [DAI fix] one set of choices for a whole batch export
+    public class BatchExportSettings
+    {
+        public string MeshFormat { get; set; } = "fbx";
+        public string TextureFormat { get; set; } = "png";
+        public bool AlphaTexturesAsTga { get; set; } = true;
+
+        public string FbxVersion { get; set; } = "FBX_2012";
+        public string Scale { get; set; } = "Meters";
+        public bool FlattenHierarchy { get; set; } = true;
+        public bool ExportSingleLod { get; set; } = true;
+
+        // set by the batch exporter: hands a finished file to its writer thread; null writes straight away
+        public Action<string, byte[]> WriteFile { get; set; }
+
+        public BatchExportSettings Copy() => (BatchExportSettings)MemberwiseClone();
+
+        public void Write(string path, byte[] data)
+        {
+            if (WriteFile != null)
+                WriteFile(path, data);
+            else
+                System.IO.File.WriteAllBytes(path, data);
+        }
+    }
+
+    // [DAI fix] raw sizes for the rough disk space estimate
+    public class BatchExportMeasure
+    {
+        public long Pixels { get; set; }
+        public long DdsBytes { get; set; }
+        public long FirstLodBytes { get; set; }
+        public long AllLodBytes { get; set; }
+    }
+
+    public enum BatchExportStatus
+    {
+        NotSupported,
+        Exported,
+        Skipped,
+        Failed
+    }
+
+    public class BatchExportItemResult
+    {
+        public BatchExportStatus Status { get; private set; }
+        public string Message { get; private set; }
+        public List<string> Files { get; } = new List<string>();
+
+        private BatchExportItemResult(BatchExportStatus status, string message)
+        {
+            Status = status;
+            Message = message ?? "";
+        }
+
+        public static BatchExportItemResult NotSupported() => new BatchExportItemResult(BatchExportStatus.NotSupported, "This kind of asset can't be batch exported yet");
+        public static BatchExportItemResult Skipped(string reason) => new BatchExportItemResult(BatchExportStatus.Skipped, reason);
+        public static BatchExportItemResult Failed(string reason) => new BatchExportItemResult(BatchExportStatus.Failed, reason);
+
+        public static BatchExportItemResult Exported(IEnumerable<string> files, string note = "")
+        {
+            BatchExportItemResult result = new BatchExportItemResult(BatchExportStatus.Exported, note);
+            result.Files.AddRange(files);
+            return result;
+        }
+    }
+}

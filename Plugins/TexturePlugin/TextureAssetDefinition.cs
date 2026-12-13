@@ -54,6 +54,79 @@ namespace TexturePlugin
             return false;
         }
 
+        // [DAI fix] batch export; with the alpha option on, a 2D texture whose pixels use alpha goes out as TGA
+        public override BatchExportItemResult BatchExport(EbxAssetEntry entry, string basePath, BatchExportSettings settings)
+        {
+            string format = settings.TextureFormat;
+            if (format != "png" && format != "tga" && format != "hdr" && format != "dds")
+            {
+                return BatchExportItemResult.NotSupported();
+            }
+
+            EbxAsset asset = App.AssetManager.GetEbx(entry);
+            dynamic textureAsset = (dynamic)asset.RootObject;
+            ResAssetEntry resEntry = App.AssetManager.GetResEntry(textureAsset.Resource);
+            if (resEntry == null)
+            {
+                return BatchExportItemResult.Failed("its texture data wasn't found");
+            }
+            Texture texture = App.AssetManager.GetResAs<Texture>(resEntry);
+            if (texture?.Data == null)
+            {
+                return BatchExportItemResult.Failed("its pixel data wasn't found");
+            }
+
+            TextureExporter exporter = new TextureExporter();
+            string note = "";
+            if (settings.AlphaTexturesAsTga && (format == "png" || format == "hdr") && texture.Type == TextureType.TT_2d && TextureExporter.MayHaveAlpha(texture.PixelFormat))
+            {
+                byte[] tga = exporter.ConvertToImage(texture, ImageFormat.TGA);
+                bool? usesAlpha = TextureExporter.TgaUsesAlpha(tga);
+                if (tga != null && usesAlpha != false)
+                {
+                    string tgaPath = basePath + ".tga";
+                    settings.Write(tgaPath, tga);
+                    return BatchExportItemResult.Exported(new[] { tgaPath }, usesAlpha == true
+                        ? "uses alpha (" + texture.PixelFormat + "), saved as TGA"
+                        : "saved as TGA to be safe, couldn't read its alpha (" + texture.PixelFormat + ")");
+                }
+                if (tga == null)
+                {
+                    note = "couldn't check its alpha (" + texture.PixelFormat + ")";
+                }
+            }
+
+            List<string> files = new List<string>();
+            foreach (KeyValuePair<string, byte[]> file in exporter.ExportToMemory(texture, basePath + "." + format, "*." + format))
+            {
+                settings.Write(file.Key, file.Value);
+                files.Add(file.Key);
+            }
+            return BatchExportItemResult.Exported(files, note);
+        }
+
+        public override BatchExportMeasure MeasureForBatchExport(EbxAssetEntry entry)
+        {
+            dynamic textureAsset = App.AssetManager.GetEbx(entry).RootObject;
+            ResAssetEntry resEntry = App.AssetManager.GetResEntry(textureAsset.Resource);
+            Texture texture = resEntry != null ? Texture.ReadHeader(App.AssetManager, resEntry) : null;
+            if (texture == null)
+            {
+                return null;
+            }
+
+            long slices = texture.Type == TextureType.TT_Cube ? 6 : texture.Type == TextureType.TT_2dArray ? texture.Depth : 1;
+            long dds = texture.ChunkSize;
+            if (dds == 0)
+            {
+                for (int i = 0; i < texture.MipCount && i < texture.MipSizes.Length; i++)
+                {
+                    dds += texture.MipSizes[i] * slices;
+                }
+            }
+            return new BatchExportMeasure { Pixels = (long)texture.Width * texture.Height * slices, DdsBytes = dds + 148 };
+        }
+
         public override FrostyAssetEditor GetEditor(ILogger logger)
         {
             return new FrostyTextureEditor(logger);
