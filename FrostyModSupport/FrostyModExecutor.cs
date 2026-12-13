@@ -1702,7 +1702,7 @@ namespace Frosty.ModSupport
             {
                 try
                 {
-                    if (GetBaseLinks(modDataPath).Any(link => !LinkUsable(link.dest, link.isFolder)))
+                    if (GetBaseLinks(modDataPath).Any(link => !LinkUsable(link.dest, link.isFolder, link.src)))
                     {
                         DiagnosticLog.Log("ModData needs rebuilding: some of its links to the game's data are missing or broken");
                         needsModding = true;
@@ -1976,7 +1976,13 @@ namespace Frosty.ModSupport
 
                 foreach (SymLinkStruct link in GetBaseLinks(modDataPath))
                 {
-                    if (!LinkMissing(link.dest, link.isFolder))
+                    if (IsPlainFolderInsteadOfLink(link.dest, link.isFolder, link.src) && !RemovePlainFolder(link.dest, modDataPath))
+                    {
+                        FrostyMessageBox.Show($"Frosty couldn't remove the plain folder {link.dest} that stands where its link to the game's files belongs, so the game can't start with mods.\r\n\r\nClose anything that may be using it, delete the ModData folder in the game's folder and try again.", "Frosty Toolsuite");
+                        return -1;
+                    }
+
+                    if (!LinkMissing(link.dest, link.isFolder, link.src))
                         continue;
 
                     Directory.CreateDirectory(Path.GetDirectoryName(link.dest));
@@ -4614,9 +4620,12 @@ namespace Frosty.ModSupport
         private const string LinkFailedMessage = "One or more symbolic links could not be created. Restart Frosty as Administrator and make sure the game's drive is formatted as NTFS (not exFAT).\r\n\r\nIf it still fails, turn on Alternate SymLink Method in Options and run Frosty as Administrator.";
 
         // a link counts only while what it points to is still there
-        private static bool LinkUsable(string path, bool isFolder)
+        private static bool LinkUsable(string path, bool isFolder, string src)
         {
             if (!(isFolder ? Directory.Exists(path) : File.Exists(path)))
+                return false;
+
+            if (IsPlainFolderInsteadOfLink(path, isFolder, src))
                 return false;
 
             try
@@ -4647,10 +4656,47 @@ namespace Frosty.ModSupport
             }
         }
 
-        // a link left pointing at a game folder that was moved or removed is taken away (only the link, never what it pointed to) so it can be made again
-        private static bool LinkMissing(string path, bool isFolder)
+        // [DAI fix] a plain folder where the Data or DLC link belongs hides the game's files from the game, which then hangs at start
+        private static bool IsPlainFolderInsteadOfLink(string path, bool isFolder, string src)
         {
-            if (LinkUsable(path, isFolder))
+            if (!isFolder || src == null || WineSupport.IsWine || !ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition))
+                return false;
+
+            try
+            {
+                DirectoryInfo folder = new DirectoryInfo(path);
+                if (!folder.Exists || folder.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                    return false;
+
+                // only when it is provably not the game's own folder seen through a link
+                string id = DescribeForList(path);
+                string srcId = DescribeForList(src);
+                return id.Length > 0 && srcId.Length > 0 && id != srcId;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        private bool RemovePlainFolder(string path, string modDataPath)
+        {
+            List<string> failed = new List<string>();
+            DeleteKeepingGoing(new DirectoryInfo(path), modDataPath, m_fs.BasePath, failed);
+            if (failed.Count == 0)
+            {
+                App.Logger.Log("Repaired ModData: {0} was a plain folder instead of a link to the game's files, so it was removed and the link is made again", path);
+                return true;
+            }
+
+            App.Logger.Log("Repairing ModData: {0} is a plain folder instead of a link to the game's files, and {1} item(s) in it could not be removed, first {2}", path, failed.Count, failed[0]);
+            return false;
+        }
+
+        // a link left pointing at a game folder that was moved or removed is taken away (only the link, never what it pointed to) so it can be made again
+        private static bool LinkMissing(string path, bool isFolder, string src)
+        {
+            if (LinkUsable(path, isFolder, src))
                 return false;
 
             try
@@ -4698,7 +4744,7 @@ namespace Frosty.ModSupport
             // validate
             foreach (SymLinkStruct arg in cmdArgs)
             {
-                if ((arg.isFolder && !Directory.Exists(arg.dest)) || (!arg.isFolder && !File.Exists(arg.dest)))
+                if ((arg.isFolder && (!Directory.Exists(arg.dest) || IsPlainFolderInsteadOfLink(arg.dest, true, arg.src))) || (!arg.isFolder && !File.Exists(arg.dest)))
                     return false;
             }
 
