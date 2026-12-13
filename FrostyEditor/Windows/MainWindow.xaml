@@ -10,7 +10,7 @@
         xmlns:ext="clr-namespace:FrostyEditor.Extensions"
         xmlns:windows="clr-namespace:FrostyEditor.Windows"
         mc:Ignorable="d" MinWidth="500" MinHeight="250"
-        Icon="/FrostyCore;component/AppIcon.ico"
+        Icon="/FrostyEditor;component/AppIcon.ico"
         Height="720" Width="1280"
         FrostyLoaded="FrostyWindow_Loaded" WindowState="Maximized"
         Title="Universal Frosty Editor"
@@ -71,7 +71,7 @@
                         </MenuItem.Icon>
                     </MenuItem>
                     <Separator/>
-                    <MenuItem x:Name="ImportProjectMenuItem" Header="Import Project..." Height="22" ToolTip="Bring the edits of another project, or of a mod (.fbmod, .daimod), into this one" Click="importProjectMenuItem_Click">
+                    <MenuItem x:Name="ImportProjectMenuItem" Header="Import Project..." Height="22" ToolTip="Bring the edits of another project, or of a mod, into this one" Click="importProjectMenuItem_Click">
                         <MenuItem.Icon>
                             <Image Source="/FrostyEditor;component/Images/Import.png" RenderOptions.BitmapScalingMode="Fant"/>
                         </MenuItem.Icon>

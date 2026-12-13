@@ -1,6 +1,25 @@
 ﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls">
+    <!-- [DAI fix] pencil badge on the title-bar logo, so the Editor stands apart from the Mod Manager -->
+    <CombinedGeometry x:Key="AppLogoClip" GeometryCombineMode="Exclude">
+        <CombinedGeometry.Geometry1>
+            <RectangleGeometry Rect="-100,-100,640,640" />
+        </CombinedGeometry.Geometry1>
+        <CombinedGeometry.Geometry2>
+            <EllipseGeometry Center="340,320" RadiusX="118" RadiusY="118" />
+        </CombinedGeometry.Geometry2>
+    </CombinedGeometry>
+    <CombinedGeometry x:Key="AppLogoBadge" GeometryCombineMode="Exclude">
+        <CombinedGeometry.Geometry1>
+            <EllipseGeometry Center="340,320" RadiusX="100" RadiusY="100" />
+        </CombinedGeometry.Geometry1>
+        <CombinedGeometry.Geometry2>
+            <PathGeometry Figures="M283.4,376.6 L297.9,330.0 L330.0,362.1 Z M301.8,326.1 L367.0,260.9 L399.1,293.0 L333.9,358.2 Z M368.9,258.9 L380.5,247.4 L412.6,279.5 L401.1,291.1 Z" />
+        </CombinedGeometry.Geometry2>
+    </CombinedGeometry>
+    <PathGeometry x:Key="AppLogoBadgeAccent" Figures="M368.9,258.9 L380.5,247.4 L412.6,279.5 L401.1,291.1 Z" />
+
     
 
     <ctrl:SvgImageData x:Key="HomeIcon">
