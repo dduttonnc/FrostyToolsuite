@@ -5,14 +5,18 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
         mc:Ignorable="d"
-        Title="Export Folder" SizeToContent="Height" Width="560" ResizeMode="NoResize" WindowStartupLocation="CenterOwner" Closed="Window_Closed">
+        Title="Export Folder" SizeToContent="WidthAndHeight" ResizeMode="NoResize" WindowStartupLocation="CenterOwner" Closed="Window_Closed">
     <Grid Background="{DynamicResource SurfaceBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="540"/>
+            <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
 
-        <StackPanel Margin="10,8,10,4">
+        <StackPanel x:Name="optionsPanel" Margin="10,8,10,4" VerticalAlignment="Top">
             <TextBlock x:Name="sourceText" TextWrapping="Wrap" FontWeight="Bold" Foreground="{DynamicResource FontColor}"/>
 
             <TextBlock Text="What" Margin="0,10,0,2" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryFontBrush}"/>
@@ -42,7 +46,9 @@
 
             <StackPanel x:Name="whichPanel">
                 <TextBlock Text="Which" Margin="0,10,0,2" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryFontBrush}"/>
-                <CheckBox x:Name="subfoldersCheckBox" Content="Include subfolders" Foreground="{DynamicResource FontColor}" Click="Option_Changed"/>
+                <CheckBox x:Name="subfoldersCheckBox" Content="Ticking a folder ticks its subfolders too" Foreground="{DynamicResource FontColor}" Click="subfoldersCheckBox_Click"
+                          ToolTip="Unticked, a tick only takes the files directly in that folder. A folder with no files of its own always ticks its subfolders"/>
+                <TextBlock Margin="20,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryFontBrush}" Text="A folder with no files of its own always ticks its subfolders."/>
                 <CheckBox x:Name="searchCheckBox" Margin="0,4,0,0" Content="Only what the search shows" Foreground="{DynamicResource FontColor}" Click="Option_Changed" ToolTipService.ShowOnDisabled="True"/>
             </StackPanel>
 
@@ -95,7 +101,32 @@
                        Text="Tip: exporting to a different physical drive than the game is fastest."/>
         </StackPanel>
 
-        <Grid Grid.Row="1" Margin="10,8,10,10">
+        <!-- folders to export, Export Folder only -->
+        <DockPanel x:Name="treePanel" Grid.Column="1" Width="380" Margin="0,8,10,4" VerticalAlignment="Top" Height="{Binding ActualHeight, ElementName=optionsPanel}">
+            <TextBlock DockPanel.Dock="Top" Text="Folders" Margin="0,0,0,2" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryFontBrush}"/>
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,4,0,0">
+                <Button Content="Tick all" Width="75" Height="22" Click="tickAllButton_Click"/>
+                <Button Content="Untick all" Width="75" Height="22" Margin="6,0,0,0" Click="untickAllButton_Click"/>
+            </StackPanel>
+            <TreeView x:Name="folderTreeView" BorderThickness="1" BorderBrush="{DynamicResource ControlBackground}">
+                <TreeView.ItemContainerStyle>
+                    <Style TargetType="{x:Type TreeViewItem}" BasedOn="{StaticResource baseTreeViewItemStyle}">
+                        <Setter Property="IsExpanded" Value="{Binding Path=IsExpanded, Mode=TwoWay}"/>
+                        <Setter Property="IsSelected" Value="{Binding Path=IsSelected, Mode=TwoWay}"/>
+                        <EventSetter Event="Selected" Handler="FolderItem_Selected"/>
+                    </Style>
+                </TreeView.ItemContainerStyle>
+                <TreeView.ItemTemplate>
+                    <HierarchicalDataTemplate ItemsSource="{Binding Path=Children}">
+                        <CheckBox IsChecked="{Binding Path=IsChecked, Mode=OneWay}" Click="FolderCheckBox_Click" Focusable="False" VerticalAlignment="Center" Margin="0,2,0,2">
+                            <TextBlock Text="{Binding Path=Label}" Foreground="{DynamicResource FontColor}"/>
+                        </CheckBox>
+                    </HierarchicalDataTemplate>
+                </TreeView.ItemTemplate>
+            </TreeView>
+        </DockPanel>
+
+        <Grid Grid.Row="1" Grid.ColumnSpan="2" Margin="10,8,10,10">
             <Button Content="Cancel" Width="75" Height="22" HorizontalAlignment="Left" Click="cancelButton_Click"/>
             <Button x:Name="exportButton" Content="Export" Width="75" Height="22" HorizontalAlignment="Right" Click="exportButton_Click"/>
         </Grid>

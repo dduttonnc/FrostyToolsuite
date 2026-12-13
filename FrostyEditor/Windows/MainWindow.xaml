@@ -104,6 +104,7 @@
                 </MenuItem>
                 <MenuItem x:Name="ToolsMenuItem" Header="Tools" Height="22">
                     <MenuItem x:Name="manageModData" Header="Manage ModData" Click="modDataMenuItem_Click"/>
+                    <MenuItem x:Name="batchExportMenuItem" Header="Batch Export..." Click="batchExportMenuItem_Click" ToolTip="Export meshes and textures from the folders you tick"/>
                     <MenuItem Header="Open Config">
                         <MenuItem x:Name="openSettingsModManager" Header="Mod Manager" Click="openSettingsModManager_Click"/>
                         <MenuItem x:Name="openSettingsEditor" Header="Editor" Click="openSettingsEditor_Click"/>
@@ -686,7 +687,7 @@
                                     <core:FrostyDataExplorer.FolderContextMenu>
                                         <ContextMenu Opened="dataExplorerFolderMenu_Opened">
                                             <MenuItem x:Name="contextMenuExportFolder" Header="Export Folder..." Click="contextMenuExportFolder_Click"
-                                                      ToolTip="Export the meshes and textures in this folder and its subfolders">
+                                                      ToolTip="Export the meshes and textures in this folder; pick more folders in the window">
                                                 <MenuItem.Icon>
                                                     <Image Source="/FrostyEditor;component/Images/Export.png" RenderOptions.BitmapScalingMode="Fant"/>
                                                 </MenuItem.Icon>
