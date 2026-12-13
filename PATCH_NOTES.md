@@ -23,6 +23,7 @@ General:
 
 DAI:
 - Most hair mods only replace the most detailed version of the hair, so the game's own hair shows below Mesh Quality Ultra and on characters further away. The new experimental 'Fix Hair Mods That Need Ultra' option (Options > Dragon Age Inquisition, off by default) copies the mod's hair into every detail level while applying mods. It doesn't repair the mod files, it only changes ModData. When it's off and Frosty finds such a hair mod, it asks whether to turn it on. Only tested with a few hair mods so far, so feedback helps
+- If the game's Data or DLC folder inside ModData is a plain folder instead of a link to the game's files, Frosty now replaces it with the link. Before, the game sat in the background with no window
 
 DAV:
 - Linux (Steam): when Veilguard's Launch Options in Steam already have -dataPath for the pack you launch, Frosty starts the game without arguments, so Steam no longer asks about 'custom arguments'. Without them, the log shows the line you can add to skip that question. Untested on Linux
