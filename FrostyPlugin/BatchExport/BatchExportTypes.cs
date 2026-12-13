@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Frosty.Core
@@ -13,6 +14,19 @@ namespace Frosty.Core
         public string Scale { get; set; } = "Meters";
         public bool FlattenHierarchy { get; set; } = true;
         public bool ExportSingleLod { get; set; } = true;
+
+        // set by the batch exporter: hands a finished file to its writer thread; null writes straight away
+        public Action<string, byte[]> WriteFile { get; set; }
+
+        public BatchExportSettings Copy() => (BatchExportSettings)MemberwiseClone();
+
+        public void Write(string path, byte[] data)
+        {
+            if (WriteFile != null)
+                WriteFile(path, data);
+            else
+                System.IO.File.WriteAllBytes(path, data);
+        }
     }
 
     // [DAI fix] raw sizes for the rough disk space estimate

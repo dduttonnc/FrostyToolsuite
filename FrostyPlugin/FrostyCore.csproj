@@ -115,6 +115,7 @@
     <Compile Include="AssetDefinition.cs" />
     <Compile Include="BatchExport\BatchExporter.cs" />
     <Compile Include="BatchExport\BatchExportTypes.cs" />
+    <Compile Include="BatchExport\DriveSpeed.cs" />
     <Compile Include="Attributes\PluginAuthorAttribute.cs" />
     <Compile Include="Attributes\PluginDisplayNameAttribute.cs" />
     <Compile Include="Attributes\PluginNotValidForProfileAttribute.cs" />

@@ -1,5 +1,6 @@
 using Frosty.Controls;
 using Frosty.Core.Controls;
+using FrostySdk;
 using FrostySdk.Managers.Entries;
 using System;
 using System.Collections.Generic;
@@ -50,6 +51,10 @@ namespace Frosty.Core.Windows
         private Task m_measureTask;
         private bool m_measuring = true;
         private bool m_ready;
+        private bool m_slowStorageSetByHand;
+        private readonly bool? m_gameDriveFast = DriveSpeed.IsFast(App.FileSystemManager?.BasePath);
+        private string m_exportDrive;
+        private bool? m_exportDriveFast;
 
         private List<EbxAssetEntry> m_meshes = new List<EbxAssetEntry>();
         private List<EbxAssetEntry> m_textures = new List<EbxAssetEntry>();
@@ -126,6 +131,7 @@ namespace Frosty.Core.Windows
 
             LoadChoices();
             m_ready = true;
+            UpdateSlowStorage();
             UpdateCounts();
             StartMeasuring();
         }
@@ -425,7 +431,41 @@ namespace Frosty.Core.Windows
 
         private void folderTextBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
         {
+            UpdateSlowStorage();
             UpdateSize();
+        }
+
+        // ticked when either drive spins or can't be identified, unless the user set it
+        private void UpdateSlowStorage()
+        {
+            if (!m_ready)
+                return;
+
+            if (!m_slowStorageSetByHand)
+            {
+                // asked once per drive letter, not on every key press
+                string drive = DriveSpeed.DriveOf(folderTextBox.Text.Trim());
+                if (drive != m_exportDrive)
+                {
+                    m_exportDrive = drive;
+                    m_exportDriveFast = drive != null ? DriveSpeed.IsFast(drive + "\\") : null;
+                }
+                slowStorageCheckBox.IsChecked = m_gameDriveFast != true || m_exportDriveFast != true;
+            }
+            UpdateThreadsText();
+        }
+
+        private void slowStorageCheckBox_Click(object sender, RoutedEventArgs e)
+        {
+            m_slowStorageSetByHand = true;
+            UpdateThreadsText();
+        }
+
+        private void UpdateThreadsText()
+        {
+            threadsText.Text = Ticked(slowStorageCheckBox)
+                ? "One asset at a time."
+                : $"{Math.Max(1, WorkerPool.MaxThreads)} at a time (CPU Threads in Options), meshes one at a time.";
         }
 
         private void browseButton_Click(object sender, RoutedEventArgs e)
@@ -491,6 +531,8 @@ namespace Frosty.Core.Windows
                 Root = folder,
                 KeepStructure = Ticked(structureCheckBox),
                 SkipExisting = Ticked(skipRadioButton),
+                SlowStorage = Ticked(slowStorageCheckBox),
+                Threads = Math.Max(1, WorkerPool.MaxThreads),
                 Settings = settings
             };
             DialogResult = true;

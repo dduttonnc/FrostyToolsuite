@@ -5,7 +5,6 @@ using FrostySdk.IO;
 using FrostySdk.Managers;
 using FrostySdk.Resources;
 using System.Collections.Generic;
-using System.IO;
 using System.Windows.Media;
 using FrostySdk.Managers.Entries;
 
@@ -86,7 +85,7 @@ namespace TexturePlugin
                 if (tga != null && usesAlpha != false)
                 {
                     string tgaPath = basePath + ".tga";
-                    File.WriteAllBytes(tgaPath, tga);
+                    settings.Write(tgaPath, tga);
                     return BatchExportItemResult.Exported(new[] { tgaPath }, usesAlpha == true
                         ? "uses alpha (" + texture.PixelFormat + "), saved as TGA"
                         : "saved as TGA to be safe, couldn't read its alpha (" + texture.PixelFormat + ")");
@@ -97,7 +96,12 @@ namespace TexturePlugin
                 }
             }
 
-            List<string> files = exporter.ExportFiles(texture, basePath + "." + format, "*." + format);
+            List<string> files = new List<string>();
+            foreach (KeyValuePair<string, byte[]> file in exporter.ExportToMemory(texture, basePath + "." + format, "*." + format))
+            {
+                settings.Write(file.Key, file.Value);
+                files.Add(file.Key);
+            }
             return BatchExportItemResult.Exported(files, note);
         }
 
