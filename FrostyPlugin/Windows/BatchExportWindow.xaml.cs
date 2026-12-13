@@ -596,7 +596,7 @@ namespace Frosty.Core.Windows
                 string question = (wholeGame ? "This exports every mesh and texture in the game: " : "This is a big export: ")
                     + $"{m_meshes.Count} meshes and {m_textures.Count} textures.\r\n\r\n"
                     + sizeText.Text + "\r\n\r\n"
-                    + "It can take a long time, likely well over half an hour, and the size is only a rough guess, so keep plenty more space free than that. "
+                    + "It can take a long time, likely half an hour or more, and the size is only a rough guess, so keep plenty more space free than that. "
                     + "You can cancel at any time, and with Skip picked a later export carries on where it stopped.\r\n\r\nGo ahead?";
                 if (FrostyMessageBox.Show(question, Title, MessageBoxButton.YesNo) != MessageBoxResult.Yes)
                     return;
