@@ -154,7 +154,10 @@ namespace FrostyEditor.Windows
 
             // [DAI fix] batch export is DAI only for now
             if (!BatchExporter.IsAvailable)
+            {
                 dataExplorer.FolderContextMenu = null;
+                batchExportMenuItem.Visibility = Visibility.Collapsed;
+            }
         }
         
         private void LoadToolbarExtensions()
@@ -1596,7 +1599,8 @@ namespace FrostyEditor.Windows
         // [DAI fix] batch export
         private void dataExplorerFolderMenu_Opened(object sender, RoutedEventArgs e)
         {
-            contextMenuExportFolder.IsEnabled = !string.IsNullOrEmpty(dataExplorer.SelectedPath);
+            // the root ("") is the whole game; the window asks before a big export
+            contextMenuExportFolder.Header = string.IsNullOrEmpty(dataExplorer.SelectedPath) ? "Export Whole Game..." : "Export Folder...";
         }
 
         private void dataExplorerAssetMenu_Opened(object sender, RoutedEventArgs e)
@@ -1614,11 +1618,12 @@ namespace FrostyEditor.Windows
 
         private void contextMenuExportFolder_Click(object sender, RoutedEventArgs e)
         {
-            string folder = dataExplorer.SelectedPath;
-            if (string.IsNullOrEmpty(folder))
-                return;
+            BatchExportWindow.ShowForFolder(dataExplorer.SelectedPath ?? "", dataExplorer.IsShownBySearch, dataExplorer.HasActiveSearch);
+        }
 
-            BatchExportWindow.ShowForFolder(folder, dataExplorer.IsShownBySearch, dataExplorer.HasActiveSearch);
+        private void batchExportMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            BatchExportWindow.ShowForFolder(null, dataExplorer.IsShownBySearch, dataExplorer.HasActiveSearch);
         }
 
         private void contextMenuExportSelected_Click(object sender, RoutedEventArgs e)

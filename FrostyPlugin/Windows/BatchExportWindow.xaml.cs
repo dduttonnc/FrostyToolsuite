@@ -4,6 +4,7 @@ using FrostySdk;
 using FrostySdk.Managers.Entries;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -26,8 +27,54 @@ namespace Frosty.Core.Windows
         {
             public EbxAssetEntry Entry;
             public bool IsMesh;
-            public bool Direct;
+            public FolderNode Node;
             public bool Shown;
+        }
+
+        // one game folder in the tick-box tree; Own means the files directly in it are picked
+        private class FolderNode : INotifyPropertyChanged
+        {
+            public event PropertyChangedEventHandler PropertyChanged;
+
+            public FolderNode Parent;
+            public string Name;
+            public string Path;
+            public int OwnCount;
+            public int TotalCount;
+            public bool Own;
+            public List<FolderNode> Children { get; set; } = new List<FolderNode>();
+
+            public string Label => $"{Name} ({TotalCount})";
+
+            private bool? m_checked = false;
+            public bool? IsChecked => m_checked;
+
+            private bool m_expanded;
+            public bool IsExpanded
+            {
+                get => m_expanded;
+                set { m_expanded = value; Notify(nameof(IsExpanded)); }
+            }
+
+            private bool m_selected;
+            public bool IsSelected
+            {
+                get => m_selected;
+                set { m_selected = value; Notify(nameof(IsSelected)); }
+            }
+
+            public void SetShown(bool? value)
+            {
+                if (m_checked == value)
+                    return;
+                m_checked = value;
+                Notify(nameof(IsChecked));
+            }
+
+            // the box toggles itself on a click, so it's told the real state afterwards
+            public void ResetShown() => Notify(nameof(IsChecked));
+
+            private void Notify(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
         }
 
         private static readonly string[] s_meshFormats = { "fbx", "obj" };
@@ -36,6 +83,7 @@ namespace Frosty.Core.Windows
         private static readonly string[] s_scales = { "Millimeters", "Centimeters", "Meters", "Kilometers" };
 
         private const int MeasureCap = 1500;
+        private const int BigExport = 5000;
         private const long FileOverhead = 4096;
         private const long MinHeadroom = 2L << 30;
 
@@ -46,6 +94,9 @@ namespace Frosty.Core.Windows
         private readonly List<Candidate> m_candidates;
         private readonly bool m_searchActive;
         private readonly Dictionary<EbxAssetEntry, List<EbxAssetEntry>> m_usedTextures = new Dictionary<EbxAssetEntry, List<EbxAssetEntry>>();
+        private FolderNode m_rootNode;
+        private FolderNode m_startNode;
+        private bool m_treeTouched;
         private readonly Dictionary<EbxAssetEntry, BatchExportMeasure> m_measures = new Dictionary<EbxAssetEntry, BatchExportMeasure>();
         private readonly CancellationTokenSource m_measureCancel = new CancellationTokenSource();
         private Task m_measureTask;
@@ -59,15 +110,22 @@ namespace Frosty.Core.Windows
         private List<EbxAssetEntry> m_meshes = new List<EbxAssetEntry>();
         private List<EbxAssetEntry> m_textures = new List<EbxAssetEntry>();
 
+        // folder "" is the root (the whole game), null opens with nothing ticked
         public static void ShowForFolder(string folder, Func<AssetEntry, bool> shownBySearch, bool searchActive)
         {
-            string prefix = folder + "/";
-            List<EbxAssetEntry> assets = App.AssetManager.EnumerateEbx()
-                .Where(e => (BatchExporter.IsMesh(e) || BatchExporter.IsTexture(e)) && (e.Path.Equals(folder, StringComparison.OrdinalIgnoreCase) || e.Path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
-                .ToList();
+            List<EbxAssetEntry> assets = App.AssetManager.EnumerateEbx().Where(e => BatchExporter.IsMesh(e) || BatchExporter.IsTexture(e)).ToList();
+            if (folder != "" && folder != null)
+            {
+                string prefix = folder + "/";
+                if (!assets.Any(e => e.Path.Equals(folder, StringComparison.OrdinalIgnoreCase) || e.Path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
+                {
+                    FrostyMessageBox.Show("This folder and its subfolders have no meshes or textures to export.", "Export Folder");
+                    return;
+                }
+            }
             if (assets.Count == 0)
             {
-                FrostyMessageBox.Show("This folder and its subfolders have no meshes or textures to export.", "Export Folder");
+                FrostyMessageBox.Show("This game has no meshes or textures to export.", "Export Folder");
                 return;
             }
 
@@ -108,10 +166,6 @@ namespace Frosty.Core.Windows
 
         private BatchExportWindow(BatchExportMode mode, string folder, List<EbxAssetEntry> assets, Func<AssetEntry, bool> shownBySearch, bool searchActive)
         {
-            // the mesh to texture links come from the variation data
-            if (assets.Any(BatchExporter.IsMesh))
-                BatchExporter.EnsureVariationsLoaded();
-
             InitializeComponent();
             Owner = Application.Current.MainWindow;
 
@@ -122,14 +176,14 @@ namespace Frosty.Core.Windows
             {
                 Entry = e,
                 IsMesh = BatchExporter.IsMesh(e),
-                Direct = e.Path.Equals(folder, StringComparison.OrdinalIgnoreCase),
                 Shown = shownBySearch == null || shownBySearch(e)
             }).ToList();
 
-            foreach (Candidate c in m_candidates.Where(c => c.IsMesh))
-                m_usedTextures[c.Entry] = SafeTexturesUsedBy(c.Entry, true);
-
             LoadChoices();
+            if (mode == BatchExportMode.Folder)
+                BuildTree();
+            else
+                treePanel.Visibility = Visibility.Collapsed;
             m_ready = true;
             UpdateSlowStorage();
             UpdateCounts();
@@ -141,8 +195,7 @@ namespace Frosty.Core.Windows
             switch (m_mode)
             {
                 case BatchExportMode.Folder:
-                    Title = "Export Folder";
-                    sourceText.Text = "Folder: " + m_folder;
+                    Title = string.IsNullOrEmpty(m_folder) ? "Batch Export" : "Export Folder";
                     break;
                 case BatchExportMode.Selected:
                     Title = "Export Selected";
@@ -210,9 +263,10 @@ namespace Frosty.Core.Windows
         private void UpdateCounts()
         {
             bool folderMode = m_mode == BatchExportMode.Folder;
-            bool subfolders = !folderMode || Ticked(subfoldersCheckBox);
             bool onlyShown = folderMode && Ticked(searchCheckBox);
-            List<Candidate> picked = m_candidates.Where(c => (subfolders || c.Direct) && (!onlyShown || c.Shown)).ToList();
+            List<Candidate> picked = m_candidates.Where(c => (!folderMode || c.Node.Own) && (!onlyShown || c.Shown)).ToList();
+            if (folderMode)
+                sourceText.Text = TickedSummary(6);
 
             bool meshes = Ticked(meshesCheckBox);
             bool meshTextures = meshes && Ticked(meshTexturesCheckBox);
@@ -223,16 +277,28 @@ namespace Frosty.Core.Windows
             int ownTextures = m_textures.Count;
             if (meshTextures)
             {
-                HashSet<EbxAssetEntry> all = new HashSet<EbxAssetEntry>(m_textures);
-                foreach (EbxAssetEntry mesh in m_meshes)
+                // reading the links for thousands of meshes takes a moment the first time
+                bool slow = m_meshes.Count(m => !m_usedTextures.ContainsKey(m)) > 200;
+                if (slow)
+                    System.Windows.Input.Mouse.OverrideCursor = System.Windows.Input.Cursors.Wait;
+                try
                 {
-                    foreach (EbxAssetEntry texture in m_usedTextures[mesh])
+                    HashSet<EbxAssetEntry> all = new HashSet<EbxAssetEntry>(m_textures);
+                    foreach (EbxAssetEntry mesh in m_meshes)
                     {
-                        if (patterns || !IsPatternOnly(mesh, texture))
-                            all.Add(texture);
+                        foreach (EbxAssetEntry texture in UsedTextures(mesh))
+                        {
+                            if (patterns || !IsPatternOnly(mesh, texture))
+                                all.Add(texture);
+                        }
                     }
+                    m_textures = all.ToList();
                 }
-                m_textures = all.ToList();
+                finally
+                {
+                    if (slow)
+                        System.Windows.Input.Mouse.OverrideCursor = null;
+                }
             }
 
             int meshTotal = picked.Count(c => c.IsMesh);
@@ -253,30 +319,35 @@ namespace Frosty.Core.Windows
             UpdateSize();
         }
 
+        // the mesh to texture links come from the variation data, read only once they're asked for
+        private List<EbxAssetEntry> UsedTextures(EbxAssetEntry mesh)
+        {
+            if (!m_usedTextures.TryGetValue(mesh, out List<EbxAssetEntry> textures))
+            {
+                BatchExporter.EnsureVariationsLoaded(this);
+                HashSet<EbxAssetEntry> kept = new HashSet<EbxAssetEntry>();
+                try
+                {
+                    textures = BatchExporter.TexturesUsedBy(mesh, true, kept);
+                }
+                catch (Exception e)
+                {
+                    App.Logger.LogWarning("Couldn't read the textures {0} uses: {1}", mesh.Name, e.Message);
+                    textures = new List<EbxAssetEntry>();
+                }
+                m_usedTextures[mesh] = textures;
+                m_nonPattern[mesh] = kept;
+            }
+            return textures;
+        }
+
         // pattern textures are left out by slot name, so a texture also used in another slot stays in
         private readonly Dictionary<EbxAssetEntry, HashSet<EbxAssetEntry>> m_nonPattern = new Dictionary<EbxAssetEntry, HashSet<EbxAssetEntry>>();
 
         private bool IsPatternOnly(EbxAssetEntry mesh, EbxAssetEntry texture)
         {
-            if (!m_nonPattern.TryGetValue(mesh, out HashSet<EbxAssetEntry> kept))
-            {
-                kept = new HashSet<EbxAssetEntry>(SafeTexturesUsedBy(mesh, false));
-                m_nonPattern[mesh] = kept;
-            }
-            return !kept.Contains(texture);
-        }
-
-        private static List<EbxAssetEntry> SafeTexturesUsedBy(EbxAssetEntry mesh, bool includePatterns)
-        {
-            try
-            {
-                return BatchExporter.TexturesUsedBy(mesh, includePatterns);
-            }
-            catch (Exception e)
-            {
-                App.Logger.LogWarning("Couldn't read the textures {0} uses: {1}", mesh.Name, e.Message);
-                return new List<EbxAssetEntry>();
-            }
+            UsedTextures(mesh);
+            return !m_nonPattern[mesh].Contains(texture);
         }
 
         private BatchExportSettings ReadSettings()
@@ -295,14 +366,17 @@ namespace Frosty.Core.Windows
 
         private void StartMeasuring()
         {
-            List<EbxAssetEntry> meshes = m_candidates.Where(c => c.IsMesh).Select(c => c.Entry).ToList();
-            List<EbxAssetEntry> textures = m_candidates.Where(c => !c.IsMesh).Select(c => c.Entry)
-                .Concat(m_usedTextures.Values.SelectMany(t => t)).Distinct().ToList();
-
-            // a random sample when there are many, the rest are counted at the sample's average
+            // what's picked at the start goes first (textures are quick to measure), then a sample of everything else; unmeasured files count at the average
             Random random = new Random(1);
-            List<EbxAssetEntry> work = meshes.OrderBy(e => random.Next()).Take(MeasureCap)
-                .Concat(textures.OrderBy(e => random.Next()).Take(MeasureCap)).ToList();
+            List<EbxAssetEntry> work = new List<EbxAssetEntry>();
+            work.AddRange(m_textures.OrderBy(e => random.Next()).Take(MeasureCap));
+            work.AddRange(m_meshes.OrderBy(e => random.Next()).Take(MeasureCap));
+            if (m_mode == BatchExportMode.Folder)
+            {
+                HashSet<EbxAssetEntry> queued = new HashSet<EbxAssetEntry>(work);
+                foreach (bool mesh in new[] { false, true })
+                    work.AddRange(m_candidates.Where(c => c.IsMesh == mesh && !queued.Contains(c.Entry)).Select(c => c.Entry).OrderBy(e => random.Next()).Take(MeasureCap));
+            }
 
             CancellationToken token = m_measureCancel.Token;
             m_measureTask = Task.Run(() =>
@@ -349,13 +423,15 @@ namespace Frosty.Core.Windows
         }
 
         // -1 while nothing of this kind has been measured
-        private long EstimateAll(List<EbxAssetEntry> entries, BatchExportSettings settings)
+        private long EstimateAll(List<EbxAssetEntry> entries, bool meshes, BatchExportSettings settings)
         {
             if (entries.Count == 0)
                 return 0;
 
             long known = 0;
             int knownCount = 0;
+            long sampled = 0;
+            int sampledCount = 0;
             lock (m_measures)
             {
                 foreach (EbxAssetEntry entry in entries)
@@ -366,11 +442,25 @@ namespace Frosty.Core.Windows
                         knownCount++;
                     }
                 }
+
+                // too few measured in what's picked, so the sample of this kind gives the average
+                if (knownCount < 30 && knownCount < entries.Count)
+                {
+                    foreach (KeyValuePair<EbxAssetEntry, BatchExportMeasure> pair in m_measures)
+                    {
+                        if (pair.Value != null && BatchExporter.IsMesh(pair.Key) == meshes)
+                        {
+                            sampled += Estimate(pair.Key, pair.Value, settings);
+                            sampledCount++;
+                        }
+                    }
+                }
             }
 
-            if (knownCount == 0)
+            long average = sampledCount > knownCount ? sampled / sampledCount : knownCount > 0 ? known / knownCount : -1;
+            if (average < 0)
                 return -1;
-            return known + (entries.Count - knownCount) * (known / knownCount) + entries.Count * FileOverhead;
+            return known + (entries.Count - knownCount) * average + entries.Count * FileOverhead;
         }
 
         private void UpdateSize()
@@ -379,8 +469,8 @@ namespace Frosty.Core.Windows
                 return;
 
             BatchExportSettings settings = ReadSettings();
-            long meshBytes = EstimateAll(m_meshes, settings);
-            long textureBytes = EstimateAll(m_textures, settings);
+            long meshBytes = EstimateAll(m_meshes, true, settings);
+            long textureBytes = EstimateAll(m_textures, false, settings);
             string what = $"{m_meshes.Count} meshes and {m_textures.Count} textures";
             warningText.Visibility = Visibility.Collapsed;
 
@@ -500,6 +590,18 @@ namespace Frosty.Core.Windows
                 return;
             }
 
+            bool wholeGame = m_rootNode != null && m_rootNode.IsChecked == true && !Ticked(searchCheckBox) && Ticked(meshesCheckBox) && Ticked(texturesCheckBox);
+            if (wholeGame || m_meshes.Count + m_textures.Count > BigExport)
+            {
+                string question = (wholeGame ? "This exports every mesh and texture in the game: " : "This is a big export: ")
+                    + $"{m_meshes.Count} meshes and {m_textures.Count} textures.\r\n\r\n"
+                    + sizeText.Text + "\r\n\r\n"
+                    + "It can take a long time, likely well over half an hour, and the size is only a rough guess, so keep plenty more space free than that. "
+                    + "You can cancel at any time, and with Skip picked a later export carries on where it stopped.\r\n\r\nGo ahead?";
+                if (FrostyMessageBox.Show(question, Title, MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+                    return;
+            }
+
             BatchExportSettings settings = ReadSettings();
             const ConfigScope game = ConfigScope.Game;
             Config.Add("BatchExportMeshFormat", settings.MeshFormat, game);
@@ -525,7 +627,7 @@ namespace Frosty.Core.Windows
 
             Job = new BatchExportJob
             {
-                Title = sourceText.Text,
+                Title = m_mode == BatchExportMode.Folder ? TickedSummary(20) : sourceText.Text,
                 Meshes = m_meshes,
                 Textures = m_textures,
                 Root = folder,
@@ -536,6 +638,185 @@ namespace Frosty.Core.Windows
                 Settings = settings
             };
             DialogResult = true;
+        }
+
+        private void BuildTree()
+        {
+            Dictionary<string, FolderNode> nodes = new Dictionary<string, FolderNode>(StringComparer.OrdinalIgnoreCase);
+            m_rootNode = new FolderNode { Name = "All folders (the whole game)", Path = "" };
+            nodes[""] = m_rootNode;
+
+            foreach (Candidate c in m_candidates)
+            {
+                c.Node = GetNode(nodes, c.Entry.Path);
+                c.Node.OwnCount++;
+                for (FolderNode n = c.Node; n != null; n = n.Parent)
+                    n.TotalCount++;
+            }
+            SortChildren(m_rootNode);
+            m_rootNode.IsExpanded = true;
+            folderTreeView.ItemsSource = new List<FolderNode> { m_rootNode };
+
+            if (m_folder != null)
+                nodes.TryGetValue(m_folder, out m_startNode);
+            ApplyStartTicks();
+
+            if (m_startNode != null)
+            {
+                for (FolderNode n = m_startNode.Parent; n != null; n = n.Parent)
+                    n.IsExpanded = true;
+                m_startNode.IsSelected = true;
+            }
+        }
+
+        private FolderNode GetNode(Dictionary<string, FolderNode> nodes, string path)
+        {
+            path = path.Trim('/');
+            if (nodes.TryGetValue(path, out FolderNode node))
+                return node;
+
+            int slash = path.LastIndexOf('/');
+            FolderNode parent = GetNode(nodes, slash < 0 ? "" : path.Substring(0, slash));
+            node = new FolderNode { Parent = parent, Name = slash < 0 ? path : path.Substring(slash + 1), Path = path };
+            parent.Children.Add(node);
+            nodes[path] = node;
+            return node;
+        }
+
+        private static void SortChildren(FolderNode node)
+        {
+            node.Children.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
+            foreach (FolderNode child in node.Children)
+                SortChildren(child);
+        }
+
+        private void ApplyStartTicks()
+        {
+            SetTree(m_rootNode, false);
+            if (m_startNode != null)
+                Tick(m_startNode, true);
+            RefreshTicks(m_rootNode);
+        }
+
+        private void SetTree(FolderNode node, bool value)
+        {
+            node.Own = value;
+            foreach (FolderNode child in node.Children)
+                SetTree(child, value);
+        }
+
+        // with subfolders off a tick takes only the folder's own files, unless it has none
+        private void Tick(FolderNode node, bool value)
+        {
+            if (TakesSubfolders(node))
+                SetTree(node, value);
+            else
+                node.Own = value;
+        }
+
+        private bool TakesSubfolders(FolderNode node) => Ticked(subfoldersCheckBox) || node.OwnCount == 0 || node == m_rootNode;
+
+        // ticked when every file under it is picked, a dash when some are
+        private bool? RefreshTicks(FolderNode node)
+        {
+            bool any = node.OwnCount > 0 && node.Own;
+            bool all = node.OwnCount == 0 || node.Own;
+            foreach (FolderNode child in node.Children)
+            {
+                bool? state = RefreshTicks(child);
+                any |= state != false;
+                all &= state == true;
+            }
+
+            bool? shown = all ? true : any ? (bool?)null : false;
+            node.SetShown(shown);
+            return shown;
+        }
+
+        private void FolderCheckBox_Click(object sender, RoutedEventArgs e)
+        {
+            if (!(((FrameworkElement)sender).DataContext is FolderNode node))
+                return;
+
+            try
+            {
+                if (m_ready)
+                {
+                    m_treeTouched = true;
+                    Tick(node, TakesSubfolders(node) ? node.IsChecked != true : !node.Own);
+                    RefreshTicks(m_rootNode);
+                    UpdateCounts();
+                }
+            }
+            finally
+            {
+                node.ResetShown();
+            }
+        }
+
+        // folders that are fully picked (their subfolders not listed again), and folders picked without their subfolders
+        private string TickedSummary(int max)
+        {
+            List<string> names = new List<string>();
+            CollectTicked(m_rootNode, names);
+            if (names.Count == 0)
+                return "Tick the folders to export on the right.";
+            if (names.Count == 1)
+                return "Folder: " + names[0];
+
+            string text = $"{names.Count} folders: " + string.Join(", ", names.Take(max));
+            return names.Count > max ? text + $" and {names.Count - max} more" : text;
+        }
+
+        private static void CollectTicked(FolderNode node, List<string> names)
+        {
+            if (node.IsChecked == true)
+            {
+                names.Add(node.Path == "" ? "the whole game" : node.Path);
+                return;
+            }
+            if (node.IsChecked == false)
+                return;
+
+            if (node.Own && node.OwnCount > 0)
+                names.Add(node.Path == "" ? "files at the top level" : node.Path + " (its own files only)");
+            foreach (FolderNode child in node.Children)
+                CollectTicked(child, names);
+        }
+
+        private void subfoldersCheckBox_Click(object sender, RoutedEventArgs e)
+        {
+            if (!m_ready)
+                return;
+
+            // until the tree is clicked, the box still decides what the right-clicked folder takes
+            if (!m_treeTouched)
+                ApplyStartTicks();
+            UpdateCounts();
+        }
+
+        private void tickAllButton_Click(object sender, RoutedEventArgs e)
+        {
+            m_treeTouched = true;
+            SetTree(m_rootNode, true);
+            RefreshTicks(m_rootNode);
+            UpdateCounts();
+        }
+
+        private void untickAllButton_Click(object sender, RoutedEventArgs e)
+        {
+            m_treeTouched = true;
+            SetTree(m_rootNode, false);
+            RefreshTicks(m_rootNode);
+            UpdateCounts();
+        }
+
+        // scrolls to the right-clicked folder once the tree has been laid out
+        private void FolderItem_Selected(object sender, RoutedEventArgs e)
+        {
+            if (e.OriginalSource is System.Windows.Controls.TreeViewItem item)
+                Dispatcher.BeginInvoke(new Action(item.BringIntoView), System.Windows.Threading.DispatcherPriority.Loaded);
+            e.Handled = true;
         }
 
         private void Window_Closed(object sender, EventArgs e)

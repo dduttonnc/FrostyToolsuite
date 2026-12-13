@@ -46,20 +46,30 @@ namespace Frosty.Core
         public static bool IsAvailable => FrostySdk.ProfilesLibrary.IsLoaded(FrostySdk.ProfileVersion.DragonAgeInquisition);
 
         // loads the variation data the mesh to texture links come from; needs a task window the first time
-        public static void EnsureVariationsLoaded()
+        public static void EnsureVariationsLoaded(Window owner = null)
         {
             if (MeshVariationDb.IsLoaded)
                 return;
 
-            FrostyTaskWindow.Show("Loading Variations", "", task =>
+            FrostyTaskCallback load = task =>
             {
                 MeshVariationDb.LoadVariations(task);
                 MeshVariationDb.LoadModifiedVariations();
-            });
+            };
+            if (owner != null && owner.IsLoaded)
+                FrostyTaskWindow.Show(owner, "Loading Variations", "", load);
+            else
+                FrostyTaskWindow.Show("Loading Variations", "", load);
         }
 
         // every texture the mesh's variations list, all variations included
         public static List<EbxAssetEntry> TexturesUsedBy(EbxAssetEntry mesh, bool includePatterns)
+        {
+            return TexturesUsedBy(mesh, includePatterns, null);
+        }
+
+        // nonPattern also gets the textures used in at least one slot that isn't a Pattern slot
+        public static List<EbxAssetEntry> TexturesUsedBy(EbxAssetEntry mesh, bool includePatterns, HashSet<EbxAssetEntry> nonPattern)
         {
             List<EbxAssetEntry> result = new List<EbxAssetEntry>();
             MeshVariationDbEntry mvEntry = MeshVariationDb.GetVariations(mesh.Guid);
@@ -77,15 +87,20 @@ namespace Frosty.Core
                     foreach (dynamic param in parameters)
                     {
                         string slot = param.ParameterName?.ToString() ?? "";
-                        if (!includePatterns && slot.StartsWith("Pattern", StringComparison.OrdinalIgnoreCase))
+                        bool pattern = slot.StartsWith("Pattern", StringComparison.OrdinalIgnoreCase);
+                        if (!includePatterns && pattern)
                             continue;
 
                         PointerRef value = param.Value;
-                        if (value.Type != PointerRefType.External || value.External.FileGuid == Guid.Empty || !seen.Add(value.External.FileGuid))
+                        if (value.Type != PointerRefType.External || value.External.FileGuid == Guid.Empty)
                             continue;
 
                         EbxAssetEntry texture = App.AssetManager.GetEbxEntry(value.External.FileGuid);
-                        if (IsTexture(texture))
+                        if (!IsTexture(texture))
+                            continue;
+                        if (!pattern)
+                            nonPattern?.Add(texture);
+                        if (seen.Add(value.External.FileGuid))
                             result.Add(texture);
                     }
                 }
