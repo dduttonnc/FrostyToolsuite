@@ -25,6 +25,7 @@ The Editor was not released in this version. These changes will be in the first 
 - Import Project shows a "Show on All Mesh Quality" box next to hair from a mod that only replaces LOD0, the most detailed version. Ticked, every detail level gets LOD0, so the hair no longer vanishes below Mesh Quality Ultra. Experimental, only tested with a few hair mods so far, so feedback helps
 
 ### Bug fixes
+- Exporting a 3D or array texture as an image no longer risks a crash
 - Check for Updates no longer offers Mod Manager releases
 - Exporting a mod no longer crashes on weapon difficulty tables and other plugin-saved assets from early projects or imported mods
 - .daimod files are only mentioned when Dragon Age: Inquisition is loaded
