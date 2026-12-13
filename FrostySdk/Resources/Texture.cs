@@ -238,7 +238,24 @@ namespace FrostySdk.Resources
             //Debug.Assert(reader.Position == reader.Length);
 #endif
 
-            Data = am.GetChunk(am.GetChunkEntry(m_chunkId));
+            if (!s_headerOnly)
+                Data = am.GetChunk(am.GetChunkEntry(m_chunkId));
+        }
+
+        // [DAI fix] size and format without loading the pixel data, for export size estimates
+        [ThreadStatic] private static bool s_headerOnly;
+
+        public static Texture ReadHeader(AssetManager am, ResAssetEntry entry)
+        {
+            s_headerOnly = true;
+            try
+            {
+                return am.GetResAs<Texture>(entry);
+            }
+            finally
+            {
+                s_headerOnly = false;
+            }
         }
 
         public override byte[] SaveBytes()

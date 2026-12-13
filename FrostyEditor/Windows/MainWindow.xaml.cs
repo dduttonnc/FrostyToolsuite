@@ -151,6 +151,10 @@ namespace FrostyEditor.Windows
             LoadMenuExtensions();
             LoadTabExtensions();
             LoadDataExplorerMenuItemExtensions();
+
+            // [DAI fix] batch export is DAI only for now
+            if (!BatchExporter.IsAvailable)
+                dataExplorer.FolderContextMenu = null;
         }
         
         private void LoadToolbarExtensions()
@@ -1587,6 +1591,44 @@ namespace FrostyEditor.Windows
                     }
                 }
             }
+        }
+
+        // [DAI fix] batch export
+        private void dataExplorerFolderMenu_Opened(object sender, RoutedEventArgs e)
+        {
+            contextMenuExportFolder.IsEnabled = !string.IsNullOrEmpty(dataExplorer.SelectedPath);
+        }
+
+        private void dataExplorerAssetMenu_Opened(object sender, RoutedEventArgs e)
+        {
+            Visibility visibility = BatchExporter.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
+            contextMenuExportSelected.Visibility = visibility;
+            contextMenuExportWithTextures.Visibility = visibility;
+            if (visibility == Visibility.Collapsed)
+                return;
+
+            List<AssetEntry> selected = dataExplorer.GetSelectedListAssets();
+            contextMenuExportSelected.IsEnabled = selected.Any(a => BatchExporter.IsMesh(a) || BatchExporter.IsTexture(a));
+            contextMenuExportWithTextures.IsEnabled = selected.Any(BatchExporter.IsMesh);
+        }
+
+        private void contextMenuExportFolder_Click(object sender, RoutedEventArgs e)
+        {
+            string folder = dataExplorer.SelectedPath;
+            if (string.IsNullOrEmpty(folder))
+                return;
+
+            BatchExportWindow.ShowForFolder(folder, dataExplorer.IsShownBySearch, dataExplorer.HasActiveSearch);
+        }
+
+        private void contextMenuExportSelected_Click(object sender, RoutedEventArgs e)
+        {
+            BatchExportWindow.ShowForSelection(dataExplorer.GetSelectedListAssets(), false);
+        }
+
+        private void contextMenuExportWithTextures_Click(object sender, RoutedEventArgs e)
+        {
+            BatchExportWindow.ShowForSelection(dataExplorer.GetSelectedListAssets(), true);
         }
 
         private void contextMenuBookmarkItemOpen_Click(object sender, RoutedEventArgs e)
