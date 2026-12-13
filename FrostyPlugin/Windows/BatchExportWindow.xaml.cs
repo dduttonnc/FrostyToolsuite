@@ -168,6 +168,12 @@ namespace Frosty.Core.Windows
         {
             InitializeComponent();
             Owner = Application.Current.MainWindow;
+            // [DAI fix] the first size from SizeToContent left black bands on the right and bottom until the content changed size
+            ContentRendered += (sender, e) =>
+            {
+                SizeToContent = SizeToContent.Manual;
+                SizeToContent = SizeToContent.WidthAndHeight;
+            };
 
             m_mode = mode;
             m_folder = folder;
@@ -411,12 +417,14 @@ namespace Frosty.Core.Windows
             if (BatchExporter.IsMesh(entry))
             {
                 long bytes = settings.ExportSingleLod ? measure.FirstLodBytes : measure.AllLodBytes;
-                return bytes * (settings.MeshFormat == "obj" ? 5 : 3);
+                // a whole DAI dump came out near 1x the mesh data as FBX; obj not measured yet
+                return settings.MeshFormat == "obj" ? bytes * 5 : bytes * 115 / 100;
             }
 
             switch (settings.TextureFormat)
             {
                 case "dds": return measure.DdsBytes;
+                // a whole DAI dump with alpha textures as TGA averaged about 1.8 bytes a pixel
                 case "png": return measure.Pixels * 2;
                 default: return measure.Pixels * 4;
             }

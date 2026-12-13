@@ -96,11 +96,17 @@ namespace TexturePlugin
                 // convert to relevant image type
                 if (textureAsset.Type == TextureType.TT_2d)
                 {
-                    using (NativeWriter writer = new NativeWriter(new FileStream(filename, FileMode.Create)))
+                    BlobData blob = new BlobData();
+                    FrostyTextureEditor.ConvertDDSToImage(ddsData, ddsData.Length, format, ref blob);
+                    try
                     {
-                        BlobData blob = new BlobData();
-                        FrostyTextureEditor.ConvertDDSToImage(ddsData, ddsData.Length, format, ref blob);
-                        writer.Write(blob.Data);
+                        if (!HasData(blob))
+                            throw new InvalidOperationException(CantConvert(textureAsset, format));
+                        using (NativeWriter writer = new NativeWriter(new FileStream(filename, FileMode.Create)))
+                            writer.Write(blob.Data);
+                    }
+                    finally
+                    {
                         FrostyTextureEditor.ReleaseBlob(blob);
                     }
                 }
@@ -133,7 +139,7 @@ namespace TexturePlugin
                     try
                     {
                         if (!HasData(blobs[0]))
-                            throw new InvalidOperationException("The texture couldn't be converted to " + format + ".");
+                            throw new InvalidOperationException(CantConvert(textureAsset, format));
 
                         for (int i = 0; i < numSlices; i++)
                         {
@@ -177,7 +183,8 @@ namespace TexturePlugin
                 FrostyTextureEditor.ConvertDDSToImage(ddsData, ddsData.Length, format, ref blob);
                 try
                 {
-                    files.Add(new KeyValuePair<string, byte[]>(filename, blob.Data));
+                    if (HasData(blob))
+                        files.Add(new KeyValuePair<string, byte[]>(filename, blob.Data));
                 }
                 finally
                 {
@@ -224,6 +231,9 @@ namespace TexturePlugin
         // the converter leaves an entry empty when it fails or the DDS has fewer images
         private static bool HasData(BlobData blob) => blob.Size > 0;
 
+        private static string CantConvert(Texture textureAsset, ImageFormat format) =>
+            $"The texture converter can't turn this texture ({textureAsset.PixelFormat}) into {format}. Export it as DDS instead.";
+
         // same names as ExportFiles gives cube faces and array slices
         private static string[] SliceFileNames(Texture textureAsset, string filename)
         {
@@ -236,7 +246,7 @@ namespace TexturePlugin
         }
 
         // [DAI fix] the DDS from WriteToDDS holds Depth images for 3D and array textures, which can be more than SliceCount
-        private static int SliceImages(Texture textureAsset)
+        public static int SliceImages(Texture textureAsset)
         {
             if (textureAsset.Type == TextureType.TT_3d || textureAsset.Type == TextureType.TT_2dArray)
                 return Math.Max(textureAsset.Depth, textureAsset.SliceCount);

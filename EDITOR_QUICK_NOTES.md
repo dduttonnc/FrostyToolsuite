@@ -26,6 +26,7 @@ The Editor was not released in this version. These changes will be in the first 
 
 ### Bug fixes
 - Exporting a 3D or array texture as an image no longer risks a crash
+- Textures that can't be converted to an image now say so (batch export saves them as DDS)
 - Check for Updates no longer offers Mod Manager releases
 - Exporting a mod no longer crashes on weapon difficulty tables and other plugin-saved assets from early projects or imported mods
 - .daimod files are only mentioned when Dragon Age: Inquisition is loaded

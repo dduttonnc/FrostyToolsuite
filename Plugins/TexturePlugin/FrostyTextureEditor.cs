@@ -699,13 +699,26 @@ namespace TexturePlugin
             if (!bResult)
                 return;
 
+            string error = null;
             FrostyTaskWindow.Show("Exporting Texture", AssetEntry.Filename, (task) =>
             {
                 string[] filters = new string[] { "*.png", "*.tga", "*.hdr", "*.dds" };
 
                 TextureExporter exporter = new TextureExporter();
-                exporter.Export(m_textureAsset, sfd.FileName, filters[sfd.FilterIndex - 1]);
+                try
+                {
+                    exporter.Export(m_textureAsset, sfd.FileName, filters[sfd.FilterIndex - 1]);
+                }
+                catch (InvalidOperationException ex)
+                {
+                    error = ex.Message;
+                }
             });
+            if (error != null)
+            {
+                FrostyMessageBox.Show(error, "Frosty Editor", MessageBoxButton.OK);
+                return;
+            }
             logger.Log("Texture successfully exported to " + sfd.FileName);
         }
 

@@ -46,7 +46,15 @@ namespace TexturePlugin
                     Texture texture = App.AssetManager.GetResAs<Texture>(resEntry);
 
                     TextureExporter exporter = new TextureExporter();
-                    exporter.Export(texture, path, "*." + filterType);
+                    try
+                    {
+                        exporter.Export(texture, path, "*." + filterType);
+                    }
+                    catch (System.InvalidOperationException ex)
+                    {
+                        Frosty.Controls.FrostyMessageBox.Show(ex.Message, "Frosty Editor", System.Windows.MessageBoxButton.OK);
+                        return false;
+                    }
                     return true;
                 }
             }
@@ -109,6 +117,17 @@ namespace TexturePlugin
                 settings.Write(file.Key, file.Value);
                 files.Add(file.Key);
             }
+            if (files.Count == 0 && format != "dds")
+            {
+                // the converter can't read some formats (Enlighten lighting data and the like), so those keep the game's own format
+                string ddsPath = basePath + ".dds";
+                foreach (KeyValuePair<string, byte[]> file in exporter.ExportToMemory(texture, ddsPath, "*.dds"))
+                {
+                    settings.Write(file.Key, file.Value);
+                    files.Add(file.Key);
+                }
+                note = "the converter can't turn " + texture.PixelFormat + " (" + texture.Type + ") into " + format.ToUpperInvariant() + ", saved as DDS";
+            }
             if (files.Count == 0)
             {
                 return BatchExportItemResult.Failed("the converter gave back no images (" + texture.Type + ", " + texture.PixelFormat + ")");
@@ -126,13 +145,15 @@ namespace TexturePlugin
                 return null;
             }
 
-            long slices = texture.Type == TextureType.TT_Cube ? 6 : texture.Type == TextureType.TT_2dArray ? texture.Depth : 1;
+            long slices = texture.Type == TextureType.TT_Cube ? 6 : texture.Type == TextureType.TT_2d ? 1 : TextureExporter.SliceImages(texture);
             long dds = texture.ChunkSize;
             if (dds == 0)
             {
+                // 3D mip sizes already cover the whole volume
+                long ddsSlices = texture.Type == TextureType.TT_Cube ? 6 : texture.Type == TextureType.TT_2dArray ? texture.Depth : 1;
                 for (int i = 0; i < texture.MipCount && i < texture.MipSizes.Length; i++)
                 {
-                    dds += texture.MipSizes[i] * slices;
+                    dds += texture.MipSizes[i] * ddsSlices;
                 }
             }
             return new BatchExportMeasure { Pixels = (long)texture.Width * texture.Height * slices, DdsBytes = dds + 148 };

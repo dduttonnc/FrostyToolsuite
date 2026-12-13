@@ -48,6 +48,7 @@
                 <TextBlock Text="Which" Margin="0,10,0,2" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryFontBrush}"/>
                 <CheckBox x:Name="subfoldersCheckBox" Content="Ticking a folder ticks its subfolders too" Foreground="{DynamicResource FontColor}" Click="subfoldersCheckBox_Click"
                           ToolTip="Unticked, a tick only takes the files directly in that folder. A folder with no files of its own always ticks its subfolders"/>
+                <TextBlock Margin="20,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryFontBrush}" Text="A folder with no files of its own always ticks its subfolders."/>
                 <CheckBox x:Name="searchCheckBox" Margin="0,4,0,0" Content="Only what the search shows" Foreground="{DynamicResource FontColor}" Click="Option_Changed" ToolTipService.ShowOnDisabled="True"/>
             </StackPanel>
 

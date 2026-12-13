@@ -467,10 +467,13 @@ namespace Frosty.Core
             return info.Exists && info.Length > 0;
         }
 
-        // files this item wrote before it failed, so Skip retries it next time
+        // files this item wrote before it failed, so Skip retries it next time; a texture the converter can't read falls back to DDS
         private static void RemovePartialFiles(string basePath, bool isMesh, BatchExportSettings settings, DateTime started)
         {
-            foreach (string path in PossibleFiles(basePath, isMesh, settings))
+            IEnumerable<string> paths = PossibleFiles(basePath, isMesh, settings);
+            if (!isMesh && settings.TextureFormat != "dds")
+                paths = paths.Concat(new[] { basePath + ".dds" });
+            foreach (string path in paths)
             {
                 try
                 {
