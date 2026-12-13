@@ -244,6 +244,13 @@ namespace Frosty.Core.Windows
             bool usedSingle = Config.EnumerateKeys(game).Contains("MeshSetExportVersion");
             string version = Config.Get("BatchExportFbxVersion", usedSingle ? Config.Get("MeshSetExportVersion", "FBX_2012", game) : "FBX_2012", game);
             string scale = Config.Get("BatchExportScale", usedSingle ? Config.Get("MeshSetExportScale", "Meters", game) : "Meters", game);
+            for (int n = 1; n <= 4; n++)
+            {
+                writersComboBox.Items.Add(n);
+                meshThreadsComboBox.Items.Add(n);
+            }
+            writersComboBox.SelectedItem = Math.Max(1, Math.Min(4, Config.Get("BatchExportWriters", 1, game)));
+            meshThreadsComboBox.SelectedItem = Math.Max(1, Math.Min(4, Config.Get("BatchExportMeshThreads", 1, game)));
             bool flatten = Config.Get("BatchExportFlattenHierarchy", usedSingle ? Config.Get("MeshSetExportFlattenHierarchy", true, game) : true, game);
             bool singleLod = Config.Get("BatchExportSingleLod", usedSingle ? Config.Get("MeshSetExportExportSingleLod", true, game) : true, game);
             fbxVersionComboBox.SelectedIndex = IndexOr(s_fbxVersions, version);
@@ -563,7 +570,8 @@ namespace Frosty.Core.Windows
         {
             threadsText.Text = Ticked(slowStorageCheckBox)
                 ? "One asset at a time."
-                : $"{Math.Max(1, WorkerPool.MaxThreads)} at a time (CPU Threads in Options), meshes one at a time.";
+                : $"{Math.Max(1, WorkerPool.MaxThreads)} at a time (CPU Threads in Options).";
+            experimentPanel.IsEnabled = !Ticked(slowStorageCheckBox);
         }
 
         private void browseButton_Click(object sender, RoutedEventArgs e)
@@ -613,6 +621,8 @@ namespace Frosty.Core.Windows
             BatchExportSettings settings = ReadSettings();
             const ConfigScope game = ConfigScope.Game;
             Config.Add("BatchExportMeshFormat", settings.MeshFormat, game);
+            Config.Add("BatchExportWriters", (int)writersComboBox.SelectedItem, game);
+            Config.Add("BatchExportMeshThreads", (int)meshThreadsComboBox.SelectedItem, game);
             Config.Add("BatchExportTextureFormat", settings.TextureFormat, game);
             Config.Add("BatchExportAlphaAsTga", settings.AlphaTexturesAsTga, game);
             Config.Add("BatchExportFbxVersion", settings.FbxVersion, game);
@@ -643,6 +653,8 @@ namespace Frosty.Core.Windows
                 SkipExisting = Ticked(skipRadioButton),
                 SlowStorage = Ticked(slowStorageCheckBox),
                 Threads = Math.Max(1, WorkerPool.MaxThreads),
+                Writers = (int)writersComboBox.SelectedItem,
+                MeshThreads = (int)meshThreadsComboBox.SelectedItem,
                 Settings = settings
             };
             DialogResult = true;

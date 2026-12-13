@@ -28,6 +28,8 @@ namespace Frosty.Core
         public bool SkipExisting { get; set; } = true;
         public int Threads { get; set; } = 1;
         public bool SlowStorage { get; set; } = true;
+        public int Writers { get; set; } = 1;
+        public int MeshThreads { get; set; } = 1;
         public BatchExportSettings Settings { get; set; } = new BatchExportSettings();
     }
 
@@ -205,11 +207,20 @@ namespace Frosty.Core
             int threads = job.SlowStorage ? 1 : Math.Max(1, job.Threads);
             App.Logger.Log("Batch export: {0} meshes and {1} textures to {2}, {3}", job.Meshes.Count, job.Textures.Count, job.Root, ThreadsText(job, threads));
 
+            int writerCount = job.SlowStorage ? 1 : Math.Max(1, Math.Min(4, job.Writers));
+            state.MeshSlots = new SemaphoreSlim(job.SlowStorage ? 1 : Math.Max(1, Math.Min(4, job.MeshThreads)));
+            state.Watch = Stopwatch.StartNew();
+
             FrostyTaskWindow.Show("Batch Export", "", task =>
             {
                 state.Task = task;
-                Thread writer = new Thread(() => state.Writes.WriteAll(state)) { IsBackground = true, Name = "Batch Export Writer" };
-                writer.Start();
+                List<Thread> writers = new List<Thread>();
+                for (int i = 0; i < writerCount; i++)
+                {
+                    Thread writer = new Thread(() => state.Writes.WriteAll(state)) { IsBackground = true, Name = "Batch Export Writer " + (i + 1) };
+                    writers.Add(writer);
+                    writer.Start();
+                }
 
                 // single texture export runs on the STA UI thread, so the texture converter gets the same here
                 List<Thread> workers = new List<Thread>();
@@ -225,7 +236,9 @@ namespace Frosty.Core
 
                 task.Update("Finishing the last files", 100.0);
                 state.Writes.Complete();
-                writer.Join();
+                foreach (Thread writer in writers)
+                    writer.Join();
+                state.WritesDone = state.Watch.Elapsed;
 
                 // a file the writer couldn't save fails its asset; cleanup runs again here because the writer may have saved files after a failed asset was cleaned
                 foreach (Item item in items.Where(i => i.WriteError != null))
@@ -237,13 +250,15 @@ namespace Frosty.Core
 
             watch.Stop();
             Stop stop = state.Error != null ? Stop.Error : state.StoppedForDisk ? Stop.Disk : state.Cancel ? Stop.Cancelled : Stop.None;
-            string logPath = WriteLog(job, items, watch.Elapsed, stop, state.Error, ThreadsText(job, threads));
+            string phases = $"textures converted by {FormatTime(TimeSpan.FromTicks(state.TexturesDoneTicks))}, meshes by {FormatTime(TimeSpan.FromTicks(state.MeshesDoneTicks))}, last file written at {FormatTime(state.WritesDone)}";
+            App.Logger.Log("Batch export timing: " + phases);
+            string logPath = WriteLog(job, items, watch.Elapsed, stop, state.Error, ThreadsText(job, threads) + "; " + phases);
             ShowSummary(job, items, watch.Elapsed, stop, state.Error, logPath);
         }
 
         private static string ThreadsText(BatchExportJob job, int threads)
         {
-            return job.SlowStorage ? "slow storage: one file at a time" : $"{threads} threads, meshes one at a time";
+            return job.SlowStorage ? "slow storage: one file at a time" : $"{threads} threads, {Math.Max(1, Math.Min(4, job.MeshThreads))} mesh(es) at a time, {Math.Max(1, Math.Min(4, job.Writers))} writer(s)";
         }
 
         private class RunState
@@ -255,7 +270,11 @@ namespace Frosty.Core
             public DriveInfo Drive;
             public FrostyTaskWindow Task;
             public readonly WriteQueue Writes = new WriteQueue();
-            public readonly object MeshLock = new object();
+            public SemaphoreSlim MeshSlots;
+            public Stopwatch Watch;
+            public long TexturesDoneTicks;
+            public long MeshesDoneTicks;
+            public TimeSpan WritesDone;
             public readonly object DiskLock = new object();
             public int Started;
             public volatile bool Cancel;
@@ -281,12 +300,12 @@ namespace Frosty.Core
                     bool holdsMeshLock = false;
                     try
                     {
-                        if (!state.Meshes.IsEmpty && Monitor.TryEnter(state.MeshLock))
+                        if (!state.Meshes.IsEmpty && state.MeshSlots.Wait(0))
                         {
                             holdsMeshLock = true;
                             if (!state.Meshes.TryDequeue(out item))
                             {
-                                Monitor.Exit(state.MeshLock);
+                                state.MeshSlots.Release();
                                 holdsMeshLock = false;
                             }
                         }
@@ -296,7 +315,7 @@ namespace Frosty.Core
                             if (state.Meshes.IsEmpty)
                                 break;
 
-                            Monitor.Enter(state.MeshLock);
+                            state.MeshSlots.Wait();
                             holdsMeshLock = true;
                             if (!state.Meshes.TryDequeue(out item))
                                 break;
@@ -318,11 +337,16 @@ namespace Frosty.Core
                         if (!state.Job.SlowStorage)
                             settings.WriteFile = (path, data) => state.Writes.Add(current, path, data, state);
                         item.Result = ExportOne(item, state.Job, settings);
+                        long now = state.Watch.Elapsed.Ticks;
+                        if (item.IsMesh)
+                            InterlockedMax(ref state.MeshesDoneTicks, now);
+                        else
+                            InterlockedMax(ref state.TexturesDoneTicks, now);
                     }
                     finally
                     {
                         if (holdsMeshLock)
-                            Monitor.Exit(state.MeshLock);
+                            state.MeshSlots.Release();
                     }
                 }
             }
@@ -331,6 +355,18 @@ namespace Frosty.Core
                 state.Error = e.Message;
                 state.Cancel = true;
                 App.Logger.LogError("Batch export stopped: {0}", e.Message);
+            }
+        }
+
+        private static void InterlockedMax(ref long target, long value)
+        {
+            long seen = Interlocked.Read(ref target);
+            while (value > seen)
+            {
+                long previous = Interlocked.CompareExchange(ref target, value, seen);
+                if (previous == seen)
+                    return;
+                seen = previous;
             }
         }
 
@@ -396,7 +432,7 @@ namespace Frosty.Core
                             Monitor.Wait(m_queue);
                         if (m_queue.Count == 0)
                             return;
-                        next = m_queue.Peek();
+                        next = m_queue.Dequeue();
                     }
 
                     if (next.Item1.WriteError == null)
@@ -413,7 +449,6 @@ namespace Frosty.Core
 
                     lock (m_queue)
                     {
-                        m_queue.Dequeue();
                         m_bytes -= next.Item3.Length;
                         Monitor.PulseAll(m_queue);
                     }
