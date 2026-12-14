@@ -32,14 +32,51 @@ namespace Frosty.Core
     // experiment: time spent per mesh phase, summed over all threads
     public static class BatchExportTiming
     {
-        public static readonly string[] Names = { "ebx+res", "chunks", "waiting for FBX", "FBX setup", "skeleton", "building", "writing file", "of building: vertices", "triangles", "edges+smoothing", "skin+bind pose", "decoding before the lock", "of writing: open file", "export", "close file", "FBX cleanup" };
-        public const int Load = 0, Chunks = 1, Wait = 2, Setup = 3, Skeleton = 4, Build = 5, Write = 6, BuildVertices = 7, BuildTriangles = 8, BuildEdges = 9, BuildSkin = 10, Decode = 11, WriteOpen = 12, WriteExport = 13, WriteClose = 14, WriteCleanup = 15;
-        private static readonly long[] s_ticks = new long[16];
+        public static readonly string[] Names = { "ebx+res", "chunks", "waiting for FBX", "FBX setup", "skeleton", "building", "writing file", "of building: vertices", "triangles", "edges+smoothing", "skin+bind pose", "decoding before the lock", "of writing: open file", "export", "close file", "FBX cleanup", "of building: bone nodes" };
+        public const int Load = 0, Chunks = 1, Wait = 2, Setup = 3, Skeleton = 4, Build = 5, Write = 6, BuildVertices = 7, BuildTriangles = 8, BuildEdges = 9, BuildSkin = 10, Decode = 11, WriteOpen = 12, WriteExport = 13, WriteClose = 14, WriteCleanup = 15, BoneNodes = 16;
+        private static readonly long[] s_ticks = new long[17];
 
         // experiment: FBX array compression level, -1 = the library's own setting
         public static int FbxCompressLevel = -1;
         public static bool BulkArrays;
         public static bool DecodeFirst;
+        public static bool ReuseManager;
+        private static int s_managers, s_meshes;
+        private static long s_peakBytes;
+        private static readonly List<Action> s_atEnd = new List<Action>();
+
+        public static void CountManager() => System.Threading.Interlocked.Increment(ref s_managers);
+
+        // every 32nd mesh, so a leak shows up without slowing the run
+        public static void SampleMemory()
+        {
+            if ((System.Threading.Interlocked.Increment(ref s_meshes) & 31) != 0)
+                return;
+            long bytes;
+            using (System.Diagnostics.Process process = System.Diagnostics.Process.GetCurrentProcess())
+                bytes = process.PrivateMemorySize64;
+            long seen;
+            while (bytes > (seen = System.Threading.Interlocked.Read(ref s_peakBytes)))
+            {
+                if (System.Threading.Interlocked.CompareExchange(ref s_peakBytes, bytes, seen) == seen)
+                    break;
+            }
+        }
+
+        public static void AtEnd(Action action)
+        {
+            lock (s_atEnd)
+                s_atEnd.Add(action);
+        }
+
+        public static void RunEnd()
+        {
+            Action[] actions;
+            lock (s_atEnd)
+                actions = s_atEnd.ToArray();
+            foreach (Action action in actions)
+                action();
+        }
         public static string FbxSettingsSeen;
 
         public static void Add(int phase, System.Diagnostics.Stopwatch watch)
@@ -60,6 +97,9 @@ namespace Frosty.Core
             for (int i = 0; i < s_ticks.Length; i++)
                 System.Threading.Interlocked.Exchange(ref s_ticks[i], 0);
             FbxSettingsSeen = null;
+            System.Threading.Interlocked.Exchange(ref s_managers, 0);
+            System.Threading.Interlocked.Exchange(ref s_meshes, 0);
+            System.Threading.Interlocked.Exchange(ref s_peakBytes, 0);
         }
 
         public static string Summary()
@@ -70,6 +110,7 @@ namespace Frosty.Core
             string fbx = "; FBX compression " + (FbxCompressLevel < 0 ? "default" : FbxCompressLevel.ToString());
             if (FbxSettingsSeen != null)
                 fbx += " (" + FbxSettingsSeen + ")";
+            fbx += $"; reuse FBX manager {(ReuseManager ? "on" : "off")}, FBX managers made {s_managers}, most memory seen {System.Threading.Interlocked.Read(ref s_peakBytes) / 1073741824.0:0.00} GB";
             return string.Join(", ", parts) + fbx;
         }
     }

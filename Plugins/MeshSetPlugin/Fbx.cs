@@ -255,6 +255,16 @@ namespace MeshSetPlugin.Fbx
             Dispose(true);
         }
 
+        // [DAI fix] recursive also destroys the objects this one owns
+        public void Destroy(bool recursive)
+        {
+            if (pHandle != IntPtr.Zero)
+            {
+                DestroyInternal(pHandle, recursive);
+                pHandle = IntPtr.Zero;
+            }
+        }
+
         protected virtual void Dispose(bool bDisposing)
         {
             if (pHandle != IntPtr.Zero)
@@ -1002,6 +1012,9 @@ namespace MeshSetPlugin.Fbx
         [DllImport("thirdparty/libfbxsdk", EntryPoint = "?AddControlPointIndex@FbxCluster@fbxsdk@@QEAAXHN@Z")]
         private static extern void AddControlPointIndexInternal(IntPtr pHandle, int pIndex, double pWeight);
 
+        [DllImport("thirdparty/libfbxsdk", EntryPoint = "?SetControlPointIWCount@FbxCluster@fbxsdk@@QEAAXH@Z")]
+        private static extern void SetControlPointIWCountInternal(IntPtr pHandle, int pCount);
+
         [DllImport("thirdparty/libfbxsdk", EntryPoint = "?GetControlPointIndicesCount@FbxCluster@fbxsdk@@QEBAHXZ")]
         private static extern int GetControlPointIndicesCountInternal(IntPtr handle);
 
@@ -1054,6 +1067,20 @@ namespace MeshSetPlugin.Fbx
         public void AddControlPointIndex(int index, double weight)
         {
             AddControlPointIndexInternal(pHandle, index, weight);
+        }
+
+        // [DAI fix] sizes the cluster's two arrays once and copies into them, for a cluster with nothing in it yet
+        public void SetControlPoints(int[] indices, double[] weights, int count)
+        {
+            SetControlPointIWCountInternal(pHandle, count);
+            IntPtr indexPtr = GetControlPointIndicesInternal(pHandle);
+            IntPtr weightPtr = GetControlPointWeightsInternal(pHandle);
+            if (GetControlPointIndicesCountInternal(pHandle) != count || indexPtr == IntPtr.Zero || weightPtr == IntPtr.Zero)
+            {
+                throw new InvalidOperationException("The FBX library didn't size the cluster arrays");
+            }
+            Marshal.Copy(indices, 0, indexPtr, count);
+            Marshal.Copy(weights, 0, weightPtr, count);
         }
 
         public void SetTransformLinkMatrix(FbxAMatrix matrix)

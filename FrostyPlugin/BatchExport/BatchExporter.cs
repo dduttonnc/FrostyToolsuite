@@ -250,6 +250,14 @@ namespace Frosty.Core
             }, showCancelButton: true, cancelCallback: task => state.Cancel = true);
 
             watch.Stop();
+            try
+            {
+                BatchExportTiming.RunEnd();
+            }
+            catch (Exception e)
+            {
+                App.Logger.LogWarning("Batch export: cleaning up after the run failed: {0}", e.Message);
+            }
             Stop stop = state.Error != null ? Stop.Error : state.StoppedForDisk ? Stop.Disk : state.Cancel ? Stop.Cancelled : Stop.None;
             string phases = $"textures converted by {FormatTime(TimeSpan.FromTicks(state.TexturesDoneTicks))}, meshes by {FormatTime(TimeSpan.FromTicks(state.MeshesDoneTicks))}, last file written at {FormatTime(state.WritesDone)}";
             phases += "; mesh time summed over threads: " + BatchExportTiming.Summary();

@@ -107,6 +107,7 @@ namespace MeshSetPlugin
 
         // the FBX library crashes when two meshes are written at once
         private static readonly object s_fbxLock = new object();
+        private static int s_endHooked;
 
         // [DAI fix] batch export: settings from the batch window, skeleton from the mesh name
         public override BatchExportItemResult BatchExport(EbxAssetEntry entry, string basePath, BatchExportSettings settings)
@@ -183,11 +184,17 @@ namespace MeshSetPlugin
                 exporter.Prepare(settings.ExportSingleLod, false, skeleton != "" || meshSet.Type == MeshType.MeshType_Composite, meshSet);
                 BatchExportTiming.Add(BatchExportTiming.Decode, timing);
             }
+            if (System.Threading.Interlocked.Exchange(ref s_endHooked, 1) == 0)
+            {
+                // experiment: a kept FBX manager is destroyed when the batch ends
+                BatchExportTiming.AtEnd(() => { lock (s_fbxLock) FBXExporter.ReleaseShared(); });
+            }
             lock (s_fbxLock)
             {
                 BatchExportTiming.Add(BatchExportTiming.Wait, timing);
                 exporter.ExportFBX(meshAsset, path, settings.FbxVersion.Replace("FBX_", ""), settings.Scale, settings.FlattenHierarchy, settings.ExportSingleLod, false, skeleton, (settings.MeshFormat == "fbx") ? "binary" : "obj", meshSet);
             }
+            BatchExportTiming.SampleMemory();
 
             if (!File.Exists(path))
             {
