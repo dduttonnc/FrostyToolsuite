@@ -277,6 +277,7 @@ namespace TexturePlugin
 
                 bool bFailed = false;
                 string errorMsg = "";
+                bool finished = false;
 
                 FrostyTaskWindow.Show("Importing Texture", "", (task) =>
                 {
@@ -556,7 +557,17 @@ namespace TexturePlugin
                     }
 
                     ReleaseBlob(blob);
+                    finished = true;
                 });
+
+                // [Editor fix] an import stopped by an error is not reported as a success
+                if (!finished)
+                {
+                    bFailed = true;
+                    errorMsg = "the reason is in the line above";
+                    if (m_renderer.Screen is TextureScreen failedScreen)
+                        failedScreen.TextureAsset = m_textureAsset;
+                }
 
                 string message = "Texture " + ofd.FileName + " failed to import: " + errorMsg;
                 if (!bFailed)

@@ -86,17 +86,7 @@ namespace FrostyEditor
         private void App_DispatcherUnhandledException(object sender, System.Windows.Threading.DispatcherUnhandledExceptionEventArgs e)
         {
             if (MainWindow is MainWindow win)
-            {
-                FrostyProject project = win.Project;
-                if (project.IsDirty)
-                {
-                    string name = project.DisplayName.Replace(".fbproject", "");
-                    DateTime timeStamp = DateTime.Now;
-
-                    project.Filename = "Autosave/" + name + "_" + timeStamp.Day.ToString("D2") + timeStamp.Month.ToString("D2") + timeStamp.Year.ToString("D4") + "_" + timeStamp.Hour.ToString("D2") + timeStamp.Minute.ToString("D2") + timeStamp.Second.ToString("D2") + ".fbproject";
-                    project.Save();
-                }
-            }
+                win.SaveCrashCopy();
 
             Exception exp = e.Exception;
 
