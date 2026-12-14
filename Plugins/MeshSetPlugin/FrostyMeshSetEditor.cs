@@ -1664,7 +1664,8 @@ namespace MeshSetPlugin
                         exporter.ExportFBX(RootObject, sfd.FileName, settings.Version.ToString().Replace("FBX_", ""), settings.Scale.ToString(), settings.FlattenHierarchy, settings.ExportSingleLod, settings.ExportNonRenderable, skeleton, fileTypes[sfd.FilterIndex - 1], meshSets.ToArray());
                     });
 
-                    logger.Log("Exported {0} to {1}", entry.Name, sfd.FileName);
+                    if (!FrostyTaskWindow.LastTaskFailed)
+                        logger.Log("Exported {0} to {1}", entry.Name, sfd.FileName);
 
                     // save settings
                     Config.Add("MeshSetExportVersion", settings.Version.ToString(), ConfigScope.Game);

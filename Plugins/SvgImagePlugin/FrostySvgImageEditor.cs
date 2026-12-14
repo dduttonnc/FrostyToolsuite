@@ -149,7 +149,7 @@ namespace SvgImagePlugin
                     }
                 });
 
-                if (!bFailed)
+                if (!bFailed && !FrostyTaskWindow.LastTaskFailed)
                 {
                     InvokeOnAssetModified();
                     if (warningCount == 0) { logger.Log("{0} successfully imported", ofd.FileName); }
@@ -512,7 +512,8 @@ namespace SvgImagePlugin
                     }
                 });
 
-                logger.Log("Exported {0} to {1}", AssetEntry.Name, sfd.FileName);
+                if (!FrostyTaskWindow.LastTaskFailed)
+                    logger.Log("Exported {0} to {1}", AssetEntry.Name, sfd.FileName);
             }
         }
 
