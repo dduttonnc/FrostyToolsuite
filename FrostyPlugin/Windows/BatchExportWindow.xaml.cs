@@ -244,7 +244,6 @@ namespace Frosty.Core.Windows
             bool usedSingle = Config.EnumerateKeys(game).Contains("MeshSetExportVersion");
             string version = Config.Get("BatchExportFbxVersion", usedSingle ? Config.Get("MeshSetExportVersion", "FBX_2012", game) : "FBX_2012", game);
             string scale = Config.Get("BatchExportScale", usedSingle ? Config.Get("MeshSetExportScale", "Meters", game) : "Meters", game);
-            loosePoseCheckBox.IsChecked = Config.Get("BatchExportLoosePoseCheck", false, game);
             bool flatten = Config.Get("BatchExportFlattenHierarchy", usedSingle ? Config.Get("MeshSetExportFlattenHierarchy", true, game) : true, game);
             bool singleLod = Config.Get("BatchExportSingleLod", usedSingle ? Config.Get("MeshSetExportExportSingleLod", true, game) : true, game);
             fbxVersionComboBox.SelectedIndex = IndexOr(s_fbxVersions, version);
@@ -617,8 +616,6 @@ namespace Frosty.Core.Windows
             const ConfigScope game = ConfigScope.Game;
             Config.Add("BatchExportMeshFormat", settings.MeshFormat, game);
             Config.Add("BatchExportFasterMeshes", settings.FasterMeshes, game);
-            BatchExportTiming.LoosePoseCheck = Ticked(loosePoseCheckBox);
-            Config.Add("BatchExportLoosePoseCheck", BatchExportTiming.LoosePoseCheck, game);
             Config.Add("BatchExportTextureFormat", settings.TextureFormat, game);
             Config.Add("BatchExportAlphaAsTga", settings.AlphaTexturesAsTga, game);
             Config.Add("BatchExportFbxVersion", settings.FbxVersion, game);

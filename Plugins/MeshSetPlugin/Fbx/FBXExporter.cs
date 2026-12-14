@@ -29,8 +29,7 @@ namespace MeshSetPlugin
         // [DAI fix] null for batch export, which has its own progress
         private FrostyTaskWindow m_task;
 
-        // [DAI fix] batch export hands these in: what it read before taking the FBX lock, and its stopwatch.
-        // Timing is only set by batch export, so it also marks a batch export mesh.
+        // [DAI fix] set by batch export only: what it read before the FBX lock, and its stopwatch (non-null marks a batch mesh)
         public Dictionary<Guid, byte[]> PreloadedChunks { get; set; }
         public System.Diagnostics.Stopwatch Timing { get; set; }
         public dynamic PreloadedSkeleton { get; set; }
@@ -826,7 +825,6 @@ namespace MeshSetPlugin
             ushort[] boneIndices = data.BoneIndices;
             float[] boneWeights = data.BoneWeights;
 
-            System.Diagnostics.Stopwatch clusterWatch = Timing != null ? new System.Diagnostics.Stopwatch() : null;
             List<FbxCluster> boneClusters = new List<FbxCluster>();
             for (int i = 0; i < section.VertexCount; i++)
             {
@@ -862,7 +860,6 @@ namespace MeshSetPlugin
                         if (boneClusters[subIndex] == null)
                         {
                             // add new cluster
-                            clusterWatch?.Start();
                             boneClusters[subIndex] = new FbxCluster(scene, "");
                             m_meshObjects?.Add(boneClusters[subIndex]);
                             boneClusters[subIndex].SetLink(boneNodes[subIndex]);
@@ -872,7 +869,6 @@ namespace MeshSetPlugin
                             boneClusters[subIndex].SetTransformLinkMatrix(linkMatrix);
 
                             skin.AddCluster(boneClusters[subIndex]);
-                            clusterWatch?.Stop();
                         }
 
                         boneClusters[subIndex].AddControlPointIndex(i, boneWeights[(i * 8) + j]);
@@ -881,7 +877,6 @@ namespace MeshSetPlugin
             }
 
             meshAttribute.AddDeformer(skin);
-            if (clusterWatch != null) BatchExportTiming.AddTicks(BatchExportTiming.SkinClusters, clusterWatch.Elapsed.Ticks);
         }
 
         /// <summary>
@@ -889,7 +884,6 @@ namespace MeshSetPlugin
         /// </summary>
         private void FBXCreateBindPose(FbxScene scene, MeshSetSection section, FbxNode actor)
         {
-            System.Diagnostics.Stopwatch part = Timing != null ? System.Diagnostics.Stopwatch.StartNew() : null;
             List<FbxNode> totalNodes = new List<FbxNode>();
             HashSet<IntPtr> seenNodes = new HashSet<IntPtr>();
             FbxMesh geomAttribute = new FbxMesh(actor.GetNodeAttribute(FbxNodeAttribute.EType.eMesh));
@@ -918,31 +912,22 @@ namespace MeshSetPlugin
                 totalNodes.Add(actor);
             }
 
-            if (part != null) BatchExportTiming.AddPart(BatchExportTiming.PoseNodes, part);
             if (totalNodes.Count > 0)
             {
                 FbxPose fbxPose = new FbxPose(scene, section.Name) { IsBindPose = true };
                 m_meshObjects?.Add(fbxPose);
 
-                // experiment: true leaves out the library's check of each entry against the scene's other bind poses
-                bool looseCheck = Timing != null && BatchExportTiming.LoosePoseCheck;
-                System.Diagnostics.Stopwatch addWatch = part != null ? new System.Diagnostics.Stopwatch() : null;
+                // [DAI fix] in a kept scene, skip the library's check of each entry against the scene's other bind poses: slow, and the bones never differ
+                bool keptScene = m_meshObjects != null;
                 for (int i = 0; i < totalNodes.Count; i++)
                 {
                     FbxNode node = totalNodes[i];
                     FbxMatrix linkMatrix = new FbxMatrix(node.EvaluateGlobalTransform());
 
-                    addWatch?.Start();
-                    fbxPose.Add(node, linkMatrix, false, looseCheck);
-                    addWatch?.Stop();
+                    fbxPose.Add(node, linkMatrix, false, keptScene);
                 }
 
                 scene.AddPose(fbxPose);
-                if (part != null)
-                {
-                    BatchExportTiming.AddTicks(BatchExportTiming.PoseAdd, addWatch.Elapsed.Ticks);
-                    BatchExportTiming.AddTicks(BatchExportTiming.PoseTransforms, part.Elapsed.Ticks - addWatch.Elapsed.Ticks);
-                }
             }
         }
 

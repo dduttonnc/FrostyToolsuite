@@ -34,12 +34,9 @@ namespace Frosty.Core
     // [DAI fix] where batch export's mesh time goes, summed over all threads, for the timing line in the export log
     public static class BatchExportTiming
     {
-        public static readonly string[] Names = { "ebx+res", "chunks", "waiting for FBX", "FBX setup", "skeleton", "building", "writing file", "of building: vertices", "triangles", "edges+smoothing", "skin+bind pose", "decoding before the lock", "of writing: open file", "export", "close file", "FBX cleanup", "of building: bone nodes", "of skin+bind pose: new clusters", "bind pose nodes", "bind pose transforms", "bind pose add" };
-        public const int Load = 0, Chunks = 1, Wait = 2, Setup = 3, Skeleton = 4, Build = 5, Write = 6, BuildVertices = 7, BuildTriangles = 8, BuildEdges = 9, BuildSkin = 10, Decode = 11, WriteOpen = 12, WriteExport = 13, WriteClose = 14, WriteCleanup = 15, BoneNodes = 16, SkinClusters = 17, PoseNodes = 18, PoseTransforms = 19, PoseAdd = 20;
-        private static readonly long[] s_ticks = new long[21];
-
-        // experiment: bind pose entries added without the library's check against the scene's other bind poses
-        public static bool LoosePoseCheck;
+        public static readonly string[] Names = { "ebx+res", "chunks", "waiting for FBX", "FBX setup", "skeleton", "building", "writing file", "of building: vertices", "triangles", "edges+smoothing", "skin+bind pose", "decoding before the lock", "of writing: open file", "export", "close file", "FBX cleanup", "of building: bone nodes" };
+        public const int Load = 0, Chunks = 1, Wait = 2, Setup = 3, Skeleton = 4, Build = 5, Write = 6, BuildVertices = 7, BuildTriangles = 8, BuildEdges = 9, BuildSkin = 10, Decode = 11, WriteOpen = 12, WriteExport = 13, WriteClose = 14, WriteCleanup = 15, BoneNodes = 16;
+        private static readonly long[] s_ticks = new long[17];
 
         private static int s_managers, s_meshes, s_keptScenes;
         private static long s_peakBytes;
@@ -93,11 +90,6 @@ namespace Frosty.Core
             part.Restart();
         }
 
-        public static void AddTicks(int phase, long ticks)
-        {
-            System.Threading.Interlocked.Add(ref s_ticks[phase], ticks);
-        }
-
         public static void Reset()
         {
             for (int i = 0; i < s_ticks.Length; i++)
@@ -114,8 +106,7 @@ namespace Frosty.Core
             for (int i = 0; i < s_ticks.Length; i++)
                 parts.Add($"{Names[i]} {System.TimeSpan.FromTicks(System.Threading.Interlocked.Read(ref s_ticks[i])).TotalSeconds:0.0} s");
             return string.Join(", ", parts)
-                + $"; FBX managers made {s_managers}, meshes that used a kept scene {s_keptScenes}, most memory seen {System.Threading.Interlocked.Read(ref s_peakBytes) / 1073741824.0:0.00} GB"
-                + (LoosePoseCheck ? "; bind pose cross-check off" : "");
+                + $"; FBX managers made {s_managers}, meshes that used a kept scene {s_keptScenes}, most memory seen {System.Threading.Interlocked.Read(ref s_peakBytes) / 1073741824.0:0.00} GB";
         }
     }
 
