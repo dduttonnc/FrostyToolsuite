@@ -47,6 +47,21 @@ namespace FrostySdk
         [DllImport("kernel32.dll")]
         private static extern bool CloseHandle(IntPtr handle);
 
+        [DllImport("kernel32.dll")]
+        private static extern IntPtr CreateToolhelp32Snapshot(uint flags, uint processId);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+        private static extern bool Process32FirstW(IntPtr snapshot, ref ProcessEntry entry);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+        private static extern bool Process32NextW(IntPtr snapshot, ref ProcessEntry entry);
+
+        [DllImport("kernel32.dll")]
+        private static extern IntPtr OpenProcess(uint access, bool inheritHandle, uint processId);
+
+        [DllImport("kernel32.dll")]
+        private static extern bool TerminateProcess(IntPtr process, uint exitCode);
+
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         private delegate IntPtr WineGetVersion();
 
@@ -70,7 +85,21 @@ namespace FrostySdk
             public int processId, threadId;
         }
 
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        private struct ProcessEntry
+        {
+            public uint size, usage, processId;
+            public IntPtr defaultHeapId;
+            public uint moduleId, threads, parentProcessId;
+            public int priority;
+            public uint flags;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
+            public string exeFile;
+        }
+
         private const uint CreateNoWindow = 0x08000000;
+        private const uint SnapProcess = 0x00000002;
+        private const uint ProcessTerminate = 0x0001;
 
         private static string ReadVersion()
         {
@@ -123,6 +152,46 @@ namespace FrostySdk
                 + (proton != null ? $", Proton {proton}" : ", not started by Steam (no Proton found)")
                 + (steamDeck ? ", Steam Deck" : "")
                 + ". ModData links to the game's files are hard links, folder links are Linux symbolic links.";
+        }
+
+        // [Linux fix] Proton's Xalia gamepad helper freezes Frosty's Installation Report. Only the copy in Frosty's own Proton session is closed
+        public static string EndXalia()
+        {
+            if (!IsWine || Environment.GetEnvironmentVariable("FROSTY_KEEP_XALIA") == "1")
+                return null;
+
+            int found = 0, ended = 0;
+            try
+            {
+                IntPtr snapshot = CreateToolhelp32Snapshot(SnapProcess, 0);
+                if (snapshot == IntPtr.Zero || snapshot == new IntPtr(-1))
+                    return null;
+
+                ProcessEntry entry = new ProcessEntry { size = (uint)Marshal.SizeOf(typeof(ProcessEntry)) };
+                for (bool more = Process32FirstW(snapshot, ref entry); more; more = Process32NextW(snapshot, ref entry))
+                {
+                    if (!string.Equals(entry.exeFile, "xalia.exe", StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    found++;
+                    IntPtr process = OpenProcess(ProcessTerminate, false, entry.processId);
+                    if (process == IntPtr.Zero)
+                        continue;
+                    if (TerminateProcess(process, 0))
+                        ended++;
+                    CloseHandle(process);
+                }
+                CloseHandle(snapshot);
+            }
+            catch (Exception)
+            {
+            }
+
+            if (found == 0)
+                return null;
+            return ended == found
+                ? "Linux: closed Proton's Xalia gamepad helper for this Frosty session, because it can freeze Frosty's windows. To keep it, add FROSTY_KEEP_XALIA=1 to Frosty's Launch Options in Steam."
+                : "Linux: could not close Proton's Xalia gamepad helper. If a Frosty window freezes, add PROTON_USE_XALIA=0 to Frosty's Launch Options in Steam.";
         }
 
         public static string ToUnixPath(string path)

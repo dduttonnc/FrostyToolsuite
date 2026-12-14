@@ -22,6 +22,8 @@ Bug Fixes:
 - DAV, Dead Space and NFS Unbound: applying mods no longer skips the game's encrypted startup files. Frosty opened them with the game's key when loading but not when applying, which could break mods that need them (found by shoushou1106)
 - Build/Rebuild ModData puts the game's own initfs_win32 back after a mod that changed it is removed. Before, the modded copy stayed until ModData was deleted
 - Rebuilding the SDK works again for DAI and other games that used the original Frosty's search patterns. It stopped with 'Unable to find the first type info offset'
+- Linux (Proton): the Installation Report shown after adding a mod with a warning could freeze Frosty, so nothing could be clicked and Frosty had to be closed. Proton's gamepad helper (Xalia) caused it. Frosty now closes that helper for its own session and its windows no longer answer the helper's requests. To keep the helper, add FROSTY_KEEP_XALIA=1 to Frosty's Launch Options in Steam. Untested on Linux
+- Linux: dropping mod files onto Frosty froze it. The install now starts once the drop has ended. Untested on Linux
 
 v1.7.9.1 - 2026.12.10.2
 --------

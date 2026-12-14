@@ -665,6 +665,11 @@ namespace FrostyModManager
             // [DAI fix] read once the window is up, so Frosty never waits for it
             Dispatcher.BeginInvoke(new Action(() => { StartInputModScan(); ApplyKeepDrawerOpen(); }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
 
+            // [Linux fix] again now the window is up, in case Proton started Xalia after Frosty
+            string xalia = WineSupport.EndXalia();
+            if (xalia != null)
+                App.Logger.Log("{0}", xalia);
+
             List<FrostyPack> daiBlockedPacks = new List<FrostyPack>();
             List<IFrostyMod> daiBlockedMods = new List<IFrostyMod>();
             foreach (string packName in Config.EnumerateKeys(ConfigScope.Pack))
@@ -1955,10 +1960,15 @@ namespace FrostyModManager
             if (e.Data.GetDataPresent(DataFormats.FileDrop, true) == true)
             {
                 string[] filenames = (string[])e.Data.GetData(DataFormats.FileDrop, true);
-                InstallMods(filenames);
 
-                ICollectionView view = CollectionViewSource.GetDefaultView(availableModsList.ItemsSource);
-                view.Refresh();
+                // [Linux fix] install after the drop has ended: Wine holds the drag, and the mouse with it, until this returns
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    InstallMods(filenames);
+
+                    ICollectionView view = CollectionViewSource.GetDefaultView(availableModsList.ItemsSource);
+                    view.Refresh();
+                }), System.Windows.Threading.DispatcherPriority.Background);
             }
         }
 

@@ -73,7 +73,12 @@ namespace FrostyModManager
             Logger = new FrostyLogger();
             Logger.Log("Universal Frosty Mod Manager v{0}", Frosty.Core.App.Version);
             if (WineSupport.IsWine)
+            {
                 Logger.Log(WineSupport.Describe());
+                string xalia = WineSupport.EndXalia();
+                if (xalia != null)
+                    Logger.Log("{0}", xalia);
+            }
 
             FileUnblocker.UnblockDirectory(".\\");
             AppDomain.CurrentDomain.AssemblyResolve += CurrentDomain_AssemblyResolve;
