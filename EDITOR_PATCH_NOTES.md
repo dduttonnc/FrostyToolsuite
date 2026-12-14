@@ -46,6 +46,7 @@ Bug Fixes:
 - Editor: opening a recent project with unsaved changes no longer crashes right after saving
 - Editor: an error during an import, export or another task with a progress window no longer closes the Editor. The error shows, goes in the Log window and a crash log, and a failed texture import is no longer logged as a success. Check what the task was changing before you save
 - Editor: the crash copy of a project goes to your custom autosave folder when one is set, and a crash copy that fails no longer hides the crash window
+- Editor: a mesh import that fails partway (a bone missing from the skeleton, missing UVs, too few LODs) no longer leaves half an import in the project. Nothing is changed, an earlier import of that mesh is kept and Revert still works on it, and other edits to the mesh asset are no longer thrown away
 
 v1.7.9.1 - 2026.12.10.2
 --------
