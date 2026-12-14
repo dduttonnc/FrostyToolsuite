@@ -7,6 +7,9 @@ Not released yet
 --------
 DAI: ModData is rebuilt once on the next launch, nothing to delete.
 
+QoL:
+- Update Profile SDK window: a Skip button keeps the current SDK (only when there is one), and a Cancel button stops the update while Frosty reads the game. Before, the only way out was closing the window (idea from shoushou1106)
+
 General:
 - .daimod files are only mentioned when Dragon Age: Inquisition is loaded: the Install Mod window only offers them there, and the Input Mod Folders description and Diagnostic Logging no longer name them
 
@@ -21,6 +24,8 @@ Bug Fixes:
 - DAV, Dead Space and NFS Unbound: applying mods no longer skips the game's encrypted startup files. Frosty opened them with the game's key when loading but not when applying, which could break mods that need them (found by shoushou1106)
 - Build/Rebuild ModData puts the game's own initfs_win32 back after a mod that changed it is removed. Before, the modded copy stayed until ModData was deleted
 - Rebuilding the SDK works again for DAI and other games that used the original Frosty's search patterns. It stopped with 'Unable to find the first type info offset'
+- A mod with no screenshots no longer shows an empty strip under its description (found by AdamRaichu)
+- Closing the Update Profile SDK window while it's reading the game now stops the update first. Before, the window closed but the update kept running in the background while Frosty carried on loading
 
 v1.7.9.1 - 2026.12.10.2
 --------

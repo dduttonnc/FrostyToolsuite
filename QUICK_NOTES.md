@@ -12,6 +12,9 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 DAI: ModData is rebuilt once on the next launch, nothing to delete.
 
+### QoL
+- Update Profile SDK window: new Skip and Cancel buttons (idea from shoushou1106)
+
 ### General
 - .daimod files are only mentioned when Dragon Age: Inquisition is loaded
 
@@ -23,6 +26,8 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 - DAV, Dead Space and NFS Unbound: applying mods no longer skips the game's encrypted startup files (found by shoushou1106)
 - Removing a mod that changed the game's startup files now takes its changes out on the next ModData build
 - Rebuilding the SDK works again for DAI and other older games
+- No more empty strip under the description of mods without screenshots (found by AdamRaichu)
+- Closing the Update Profile SDK window mid-update now stops the update first
 
 ## 1.7.9.1
 

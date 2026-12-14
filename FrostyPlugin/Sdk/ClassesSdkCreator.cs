@@ -1341,6 +1341,9 @@ namespace Frosty.Core.Sdk
 
                 foreach (EbxAssetEntry entry in App.AssetManager.EnumerateEbx())
                 {
+                    if (task.CancelToken.IsCancellationRequested)
+                        return false;
+
                     Stream ebxStream = App.AssetManager.GetEbxStream(entry);
                     if (ebxStream == null)
                     {
@@ -2047,6 +2050,12 @@ namespace Frosty.Core.Sdk
 
             while (NextOffset != 0)
             {
+                if (task.CancelToken.IsCancellationRequested)
+                {
+                    reader.Dispose();
+                    return null;
+                }
+
                 task.StatusMessage = $"Found {++count} type(s)";
                 reader.Position = NextOffset;
 

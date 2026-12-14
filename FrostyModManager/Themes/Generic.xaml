@@ -27,7 +27,7 @@
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto" MinHeight="50"/>
                                     <RowDefinition/>
-                                    <RowDefinition Height="100"/>
+                                    <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
 
                                 <Grid Grid.Row="0" Background="{DynamicResource SurfaceAltBrush}">
@@ -68,7 +68,8 @@
                                              Background="{DynamicResource ListBackground}" Foreground="{DynamicResource FontColor}" BorderThickness="0"/>
                                 </Grid>
 
-                                <Grid Grid.Row="2" Background="{DynamicResource SurfaceAltBrush}">
+                                <!-- [DAI fix] hidden until the mod has a screenshot -->
+                                <Grid x:Name="PART_ScreenshotArea" Grid.Row="2" Height="100" Visibility="Collapsed" Background="{DynamicResource SurfaceAltBrush}">
                                     <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
                                         <StackPanel x:Name="PART_ScreenshotPanel" Orientation="Horizontal" Margin="15,0,0,0">
                                             <Image Source="/FrostyModManager;component/Images/DefaultModIcon.png" Width="80" Margin="5" Cursor="Hand" Visibility="Collapsed"/>
