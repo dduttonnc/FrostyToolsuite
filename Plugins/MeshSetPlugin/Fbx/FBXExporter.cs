@@ -512,8 +512,10 @@ namespace MeshSetPlugin
                             }
                         }
 
+                        System.Diagnostics.Stopwatch part = Timing != null ? System.Diagnostics.Stopwatch.StartNew() : null;
                         FBXCreateSkin(scene, section, actor, boneNodes, boneList, lod.Type, reader);
                         FBXCreateBindPose(scene, section, actor);
+                        if (part != null) BatchExportTiming.AddPart(BatchExportTiming.BuildSkin, part);
                     }
                 }
             }
@@ -733,6 +735,7 @@ namespace MeshSetPlugin
             Dictionary<VertexElementUsage, int> uvMapping = new Dictionary<VertexElementUsage, int>();
             Dictionary<VertexElementUsage, int> colorMapping = new Dictionary<VertexElementUsage, int>();
 
+            System.Diagnostics.Stopwatch part = Timing != null ? System.Diagnostics.Stopwatch.StartNew() : null;
             reader.Position = section.VertexOffset;
             fmesh.InitControlPoints((int)section.VertexCount);
 
@@ -1272,6 +1275,7 @@ namespace MeshSetPlugin
                 cs.Dispose();
             }
 
+            if (part != null) BatchExportTiming.AddPart(BatchExportTiming.BuildVertices, part);
             reader.Position = indicesOffset + (section.StartIndex * indexSize);
             for (int i = 0; i < section.PrimitiveCount; i++)
             {
@@ -1325,8 +1329,10 @@ namespace MeshSetPlugin
                 }
             }
 
+            if (part != null) BatchExportTiming.AddPart(BatchExportTiming.BuildTriangles, part);
             fmesh.BuildMeshEdgeArray();
             m_geomConverter.ComputeEdgeSmoothingFromNormals(fmesh);
+            if (part != null) BatchExportTiming.AddPart(BatchExportTiming.BuildEdges, part);
             actor.SetNodeAttribute(fmesh);
 
             return actor;
