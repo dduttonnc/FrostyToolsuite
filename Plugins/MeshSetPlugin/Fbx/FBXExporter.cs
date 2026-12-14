@@ -32,6 +32,7 @@ namespace MeshSetPlugin
         // experiment: chunks read before the FBX lock, and phase timing for batch export
         public Dictionary<Guid, byte[]> PreloadedChunks { get; set; }
         public System.Diagnostics.Stopwatch Timing { get; set; }
+        public dynamic PreloadedSkeleton { get; set; }
 
         public FBXExporter(FrostyTaskWindow inTask)
         {
@@ -350,7 +351,7 @@ namespace MeshSetPlugin
         private FbxNode FBXCreateSkeleton(FbxScene scene, dynamic meshAsset, string skeleton, ref List<FbxNode> boneNodes)
         {
             if (Timing != null) BatchExportTiming.Add(BatchExportTiming.Build, Timing);
-            dynamic skeletonAsset = App.AssetManager.GetEbx(App.AssetManager.GetEbxEntry(skeleton)).RootObject;
+            dynamic skeletonAsset = PreloadedSkeleton ?? App.AssetManager.GetEbx(App.AssetManager.GetEbxEntry(skeleton)).RootObject;
             if (Timing != null) BatchExportTiming.Add(BatchExportTiming.Skeleton, Timing);
             m_boneCount = skeletonAsset.BoneNames.Count;
 

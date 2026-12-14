@@ -172,7 +172,11 @@ namespace MeshSetPlugin
             }
             BatchExportTiming.Add(BatchExportTiming.Chunks, timing);
 
-            FBXExporter exporter = new FBXExporter(null) { PreloadedChunks = chunks, Timing = timing };
+            // experiment: the skeleton is read here too, outside the FBX lock
+            dynamic skeletonAsset = skeleton != "" ? App.AssetManager.GetEbx(App.AssetManager.GetEbxEntry(skeleton))?.RootObject : null;
+            BatchExportTiming.Add(BatchExportTiming.Load, timing);
+
+            FBXExporter exporter = new FBXExporter(null) { PreloadedChunks = chunks, Timing = timing, PreloadedSkeleton = skeletonAsset };
             lock (s_fbxLock)
             {
                 BatchExportTiming.Add(BatchExportTiming.Wait, timing);
