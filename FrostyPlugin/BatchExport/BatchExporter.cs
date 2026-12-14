@@ -205,6 +205,11 @@ namespace Frosty.Core
             int threads = job.SlowStorage ? 1 : Math.Max(1, job.Threads);
             App.Logger.Log("Batch export: {0} meshes and {1} textures to {2}, {3}", job.Meshes.Count, job.Textures.Count, job.Root, ThreadsText(job, threads));
 
+            state.MeshSlots = new SemaphoreSlim(MeshesAtOnce(job, threads));
+            state.Watch = Stopwatch.StartNew();
+            BatchExportTiming.Reset();
+
+            bool ended = false;
             FrostyTaskWindow.Show("Batch Export", "", task =>
             {
                 state.Task = task;
@@ -226,6 +231,7 @@ namespace Frosty.Core
                 task.Update("Finishing the last files", 100.0);
                 state.Writes.Complete();
                 writer.Join();
+                state.WritesDone = state.Watch.Elapsed;
 
                 // a file the writer couldn't save fails its asset; cleanup runs again here because the writer may have saved files after a failed asset was cleaned
                 foreach (Item item in items.Where(i => i.WriteError != null))
@@ -233,17 +239,39 @@ namespace Frosty.Core
                 foreach (Item item in items.Where(i => i.Result?.Status == BatchExportStatus.Failed && i.Started != DateTime.MinValue))
                     RemovePartialFiles(BasePath(job.Root, item.Entry, job.KeepStructure, item.FlatName), item.IsMesh, job.Settings, item.Started);
                 task.Update("Writing the log", 100.0);
+                ended = true;
             }, showCancelButton: true, cancelCallback: task => state.Cancel = true);
 
+            // [DAI fix] the window was closed some other way: stop the threads still working
+            if (!ended)
+                state.Cancel = true;
             watch.Stop();
+            try
+            {
+                BatchExportTiming.RunEnd();
+            }
+            catch (Exception e)
+            {
+                App.Logger.LogWarning("Batch export: cleaning up after the run failed: {0}", e.Message);
+            }
             Stop stop = state.Error != null ? Stop.Error : state.StoppedForDisk ? Stop.Disk : state.Cancel ? Stop.Cancelled : Stop.None;
-            string logPath = WriteLog(job, items, watch.Elapsed, stop, state.Error, ThreadsText(job, threads));
+            string phases = $"textures converted by {FormatTime(TimeSpan.FromTicks(state.TexturesDoneTicks))}, meshes by {FormatTime(TimeSpan.FromTicks(state.MeshesDoneTicks))}, last file written at {FormatTime(state.WritesDone)}";
+            App.Logger.Log("Batch export timing: " + phases);
+            if (job.Meshes.Count > 0)
+                phases += "; mesh time summed over threads: " + BatchExportTiming.Summary();
+            string logPath = WriteLog(job, items, watch.Elapsed, stop, state.Error, ThreadsText(job, threads) + "; " + phases);
             ShowSummary(job, items, watch.Elapsed, stop, state.Error, logPath);
         }
 
         private static string ThreadsText(BatchExportJob job, int threads)
         {
-            return job.SlowStorage ? "slow storage: one file at a time" : $"{threads} threads, meshes one at a time";
+            return job.SlowStorage ? "slow storage: one file at a time" : $"{threads} threads, up to {MeshesAtOnce(job, threads)} meshes at a time";
+        }
+
+        // [DAI fix] only one mesh at a time is inside the FBX library; the others read and decode theirs meanwhile
+        private static int MeshesAtOnce(BatchExportJob job, int threads)
+        {
+            return job.SlowStorage ? 1 : Math.Min(4, threads);
         }
 
         private class RunState
@@ -255,7 +283,11 @@ namespace Frosty.Core
             public DriveInfo Drive;
             public FrostyTaskWindow Task;
             public readonly WriteQueue Writes = new WriteQueue();
-            public readonly object MeshLock = new object();
+            public SemaphoreSlim MeshSlots;
+            public Stopwatch Watch;
+            public long TexturesDoneTicks;
+            public long MeshesDoneTicks;
+            public TimeSpan WritesDone;
             public readonly object DiskLock = new object();
             public int Started;
             public volatile bool Cancel;
@@ -263,7 +295,7 @@ namespace Frosty.Core
             public volatile string Error;
         }
 
-        // the FBX library writes its own files and isn't proven safe on several threads, so meshes go one at a time beside the textures
+        // the FBX library writes its own files and isn't safe on several threads, so only a few meshes are worked on beside the textures
         private static void ConvertItems(RunState state)
         {
             try
@@ -281,12 +313,12 @@ namespace Frosty.Core
                     bool holdsMeshLock = false;
                     try
                     {
-                        if (!state.Meshes.IsEmpty && Monitor.TryEnter(state.MeshLock))
+                        if (!state.Meshes.IsEmpty && state.MeshSlots.Wait(0))
                         {
                             holdsMeshLock = true;
                             if (!state.Meshes.TryDequeue(out item))
                             {
-                                Monitor.Exit(state.MeshLock);
+                                state.MeshSlots.Release();
                                 holdsMeshLock = false;
                             }
                         }
@@ -296,7 +328,7 @@ namespace Frosty.Core
                             if (state.Meshes.IsEmpty)
                                 break;
 
-                            Monitor.Enter(state.MeshLock);
+                            state.MeshSlots.Wait();
                             holdsMeshLock = true;
                             if (!state.Meshes.TryDequeue(out item))
                                 break;
@@ -318,11 +350,16 @@ namespace Frosty.Core
                         if (!state.Job.SlowStorage)
                             settings.WriteFile = (path, data) => state.Writes.Add(current, path, data, state);
                         item.Result = ExportOne(item, state.Job, settings);
+                        long now = state.Watch.Elapsed.Ticks;
+                        if (item.IsMesh)
+                            InterlockedMax(ref state.MeshesDoneTicks, now);
+                        else
+                            InterlockedMax(ref state.TexturesDoneTicks, now);
                     }
                     finally
                     {
                         if (holdsMeshLock)
-                            Monitor.Exit(state.MeshLock);
+                            state.MeshSlots.Release();
                     }
                 }
             }
@@ -331,6 +368,18 @@ namespace Frosty.Core
                 state.Error = e.Message;
                 state.Cancel = true;
                 App.Logger.LogError("Batch export stopped: {0}", e.Message);
+            }
+        }
+
+        private static void InterlockedMax(ref long target, long value)
+        {
+            long seen = Interlocked.Read(ref target);
+            while (value > seen)
+            {
+                long previous = Interlocked.CompareExchange(ref target, value, seen);
+                if (previous == seen)
+                    return;
+                seen = previous;
             }
         }
 
@@ -543,7 +592,7 @@ namespace Frosty.Core
             sb.AppendLine("Frosty Editor batch export, " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
             sb.AppendLine(job.Title);
             sb.AppendLine("Export folder: " + job.Root);
-            sb.AppendLine($"Meshes as {job.Settings.MeshFormat.ToUpper()} ({job.Settings.FbxVersion}, {job.Settings.Scale}, flatten hierarchy {OnOff(job.Settings.FlattenHierarchy)}, single LOD {OnOff(job.Settings.ExportSingleLod)}), textures as {job.Settings.TextureFormat.ToUpper()}, textures that use alpha as TGA {OnOff(job.Settings.AlphaTexturesAsTga)}");
+            sb.AppendLine($"Meshes as {job.Settings.MeshFormat.ToUpper()} ({job.Settings.FbxVersion}, {job.Settings.Scale}, flatten hierarchy {OnOff(job.Settings.FlattenHierarchy)}, single LOD {OnOff(job.Settings.ExportSingleLod)}, faster mesh export {OnOff(job.Settings.FasterMeshes)}), textures as {job.Settings.TextureFormat.ToUpper()}, textures that use alpha as TGA {OnOff(job.Settings.AlphaTexturesAsTga)}");
             sb.AppendLine($"Keep folder structure {OnOff(job.KeepStructure)}, existing files {(job.SkipExisting ? "skipped" : "overwritten")}, {threads}");
             sb.AppendLine();
             sb.AppendLine(SummaryLine(items, time, stop, error));
@@ -575,6 +624,10 @@ namespace Frosty.Core
 
             foreach (Item item in items.Where(i => i.Result != null && i.Result.Status == BatchExportStatus.Failed))
                 App.Logger.LogWarning("Batch export failed for {0}: {1}", item.Entry.Name, item.Result.Message);
+
+            int fallbacks = items.Count(i => i.Result != null && i.Result.Status == BatchExportStatus.Exported && i.Result.SavedAsFallback);
+            if (fallbacks > 0)
+                App.Logger.LogWarning("Batch export: {0} texture(s) couldn't be converted to {1} and were saved as DDS instead. They're listed in {2}", fallbacks, job.Settings.TextureFormat.ToUpper(), logPath != null ? Path.GetFileName(logPath) : "the export log");
 
             return logPath;
         }
