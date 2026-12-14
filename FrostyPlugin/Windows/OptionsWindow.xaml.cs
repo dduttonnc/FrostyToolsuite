@@ -247,7 +247,7 @@ namespace Frosty.Core.Windows
         // [DAI fix] limits for Frosty's worker threads (cache build and applying mods)
         [Category("Performance")]
         [DisplayName("CPU Threads")]
-        [Description("How many CPU threads (logical processors in Task Manager) Frosty uses when it builds its cache and applies mods.\r\n\r\nThe default uses all of them. Lower it if your PC gets slow or unstable while Frosty works.")]
+        [Description("How many CPU threads (logical processors in Task Manager) Frosty uses when it builds its cache, applies mods and batch exports in the Editor.\r\n\r\nThe default uses all of them. Lower it if your PC gets slow or unstable while Frosty works.")]
         [EbxFieldMeta(EbxFieldType.Struct)]
         [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
         public CustomComboData<string, string> WorkerThreads { get; set; }
@@ -760,7 +760,7 @@ namespace Frosty.Core.Windows
         public bool ShowWarningsAgain { get; set; } = false;
 
         // keys the Mod Manager keeps the turned off warnings in, one list of profiles each
-        public static readonly string[] TurnedOffWarningKeys = { "NoWarnUntested", "NoWarnAntiCheat", "NoWarnSwapLibrary", "NoWarnMecOfflineFix" };
+        public static readonly string[] TurnedOffWarningKeys = { "NoWarnUntested", "NoWarnAntiCheat", "NoWarnSwapLibrary", "NoWarnMecOfflineFix", "NoWarnHairLods" };
 
         // [DAI fix] off gives the old behaviour: any number of Mod Managers can run
         [Category("Interface")]
@@ -819,7 +819,7 @@ namespace Frosty.Core.Windows
         // [DAI fix] read by the Mod Manager's Not Installed category
         [Category("Mods & ModData")]
         [DisplayName("Input Mod Folders (experimental)")]
-        [Description("Folders where you keep mods you've downloaded, like your Downloads folder. Their .zip, .7z, .rar, .fbmod and .daimod files for this game that aren't installed yet show in a Not Installed category at the bottom of Available Mods. Double-click one, or right-click it and pick Install, to install it.\r\n\r\nThe folders (and the folders in them) are read in the background after Frosty opens, so it never waits for them. Only new or changed files are opened again. The category starts folded each time.\r\n\r\nThe folder button opens the folder list, where you can add, change or remove folders one at a time. The X removes them all. Empty turns it off.")]
+        [Description("Folders where you keep mods you've downloaded, like your Downloads folder. Their mods and .zip, .7z and .rar files for this game that aren't installed yet show in a Not Installed category at the bottom of Available Mods. Double-click one, or right-click it and pick Install, to install it.\r\n\r\nThe folders (and the folders in them) are read in the background after Frosty opens, so it never waits for them. Only new or changed files are opened again. The category starts folded each time.\r\n\r\nThe folder button opens the folder list, where you can add, change or remove folders one at a time. The X removes them all. Empty turns it off.")]
         [Editor(typeof(FrostyInputModFoldersEditor))]
         public string InputModFolders { get; set; } = "";
 
@@ -1177,6 +1177,7 @@ namespace Frosty.Core.Windows
     public class DaiPatchVersionOptionsData : OptionsExtension
     {
         public const string ShadowRepairKey = "DaiShadowRepair";
+        public const string HairLodKey = "DaiHairLodFix";
 
         [Category("Saves")]
         [DisplayName("Patch Version Reported to the Game")]
@@ -1197,6 +1198,12 @@ namespace Frosty.Core.Windows
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool ShadowRepair { get; set; } = true;
 
+        [Category("Mods")]
+        [DisplayName("Fix Hair Mods That Need Ultra (Experimental)")]
+        [Description("Most hair mods only replace the most detailed version of the hair, so the game's own hair shows when Mesh Quality is below Ultra, and on characters further from the camera. When on, Frosty copies the mod's hair into every detail level while applying mods. This doesn't repair the mod files: they stay as they are, and the change is only made in the game's ModData.\r\n\r\nModData takes a little longer to build, and those hairs take a little more to draw. When off, hair mods are applied as they are, as before. Changing this rebuilds ModData on the next launch.\r\n\r\nExperimental: only tested with a few hair mods so far. Feedback helps.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool HairLodFix { get; set; } = false;
+
         private int gamePatch;
         private int loadedVersion;
 
@@ -1216,6 +1223,7 @@ namespace Frosty.Core.Windows
             PatchVersion.SelectedIndex = Math.Max(0, values.IndexOf((loadedVersion > gamePatch) ? loadedVersion.ToString() : "0"));
             AskForHigherPatch = Config.Get<bool>(DaiPatchVersion.AskKey, true, ConfigScope.Game);
             ShadowRepair = Config.Get<bool>(ShadowRepairKey, true, ConfigScope.Game);
+            HairLodFix = Config.Get<bool>(HairLodKey, false, ConfigScope.Game);
         }
 
         public override bool Validate()
@@ -1234,6 +1242,7 @@ namespace Frosty.Core.Windows
             Config.Add(DaiPatchVersion.VersionKey, int.Parse(PatchVersion.SelectedValue), ConfigScope.Game);
             Config.Add(DaiPatchVersion.AskKey, AskForHigherPatch, ConfigScope.Game);
             Config.Add(ShadowRepairKey, ShadowRepair, ConfigScope.Game);
+            Config.Add(HairLodKey, HairLodFix, ConfigScope.Game);
 
             // after Apply the window stays open, so the next check compares with this save
             loadedVersion = DaiPatchVersion.GetChosenVersion(gamePatch);

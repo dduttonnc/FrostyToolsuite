@@ -39,7 +39,7 @@ namespace Frosty.Core
             "CommandLineArgs",
             "DatapathFixEnabled", "DatapathFixFirstLaunch",
             "PlatformLaunchingEnabled", "Platform", "ShouldRelaunchPlatform",
-            DaiPatchVersion.VersionKey, DaiPatchVersion.AskKey, Windows.DaiPatchVersionOptionsData.ShadowRepairKey,
+            DaiPatchVersion.VersionKey, DaiPatchVersion.AskKey, Windows.DaiPatchVersionOptionsData.ShadowRepairKey, Windows.DaiPatchVersionOptionsData.HairLodKey,
             Windows.DeadSpaceOptionsData.AddOnsKey, Windows.DeadSpaceOptionsData.SaveFilesKey,
             DeadSpaceOtherFrosty.CheckKey, DeadSpaceOtherFrosty.FilesNoAskKey, DeadSpaceOtherFrosty.DataNoAskKey,
             MirrorsEdgeOfflineFix.EnabledKey,

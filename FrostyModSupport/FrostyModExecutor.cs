@@ -235,6 +235,9 @@ namespace Frosty.ModSupport
         public bool NoBuild { get; set; }
         public bool NeedsBuild { get; private set; }
 
+        // [DAI fix] asked with the mods that have hair only on LOD0 while the fix is off; true fixes them in this build
+        public Func<List<string>, bool> AskDaiHairLodFix { get; set; }
+
         // [DAI fix] true only while ModData is half-written, so a cancel doesn't delete ModData that was untouched or finished
         public bool ModDataChanging { get; private set; }
 
@@ -568,6 +571,7 @@ namespace Frosty.ModSupport
         private static bool IsDai => ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition);
 
         private static bool DaiShadowRepairOn => Config.Get<bool>(Frosty.Core.Windows.DaiPatchVersionOptionsData.ShadowRepairKey, true, ConfigScope.Game);
+        private static bool DaiHairLodFixOn => Config.Get<bool>(Frosty.Core.Windows.DaiPatchVersionOptionsData.HairLodKey, false, ConfigScope.Game);
 
         // an option that changes what is written is part of the marker, so switching it rebuilds ModData once
         // [DAI fix] the marker also notes when mods.json was written, so ModData another Frosty version rebuilt is noticed
@@ -577,7 +581,7 @@ namespace Frosty.ModSupport
             return modsJson.Exists ? "mods.json " + modsJson.LastWriteTimeUtc.Ticks + " " + modsJson.Length : "";
         }
 
-        private static string ModDataMarker => DataVersions.ModDataVersion.ToString() + ((IsDai && !DaiShadowRepairOn) ? " shadow repair off" : "");
+        private static string ModDataMarker => DataVersions.ModDataVersion.ToString() + ((IsDai && !DaiShadowRepairOn) ? " shadow repair off" : "") + ((IsDai && DaiHairLodFixOn) ? " hair lods" : "");
 
         private void AddChunkSuperBundles(ChunkAssetEntry chunkEntry, HashSet<int> bundles, List<int> superBundles)
         {
@@ -1698,7 +1702,7 @@ namespace Frosty.ModSupport
             {
                 try
                 {
-                    if (GetBaseLinks(modDataPath).Any(link => !LinkUsable(link.dest, link.isFolder)))
+                    if (GetBaseLinks(modDataPath).Any(link => !LinkUsable(link.dest, link.isFolder, link.src)))
                     {
                         DiagnosticLog.Log("ModData needs rebuilding: some of its links to the game's data are missing or broken");
                         needsModding = true;
@@ -1925,6 +1929,9 @@ namespace Frosty.ModSupport
                 if (IsDai && DaiShadowRepairOn)
                     RepairDaiShadowSections();
 
+                if (IsDai)
+                    FixDaiHairLods();
+
 #if FROSTY_DEVELOPER
                 PrintLog(modPackName);
 #elif !FROSTY_DEVELOPER
@@ -1969,7 +1976,13 @@ namespace Frosty.ModSupport
 
                 foreach (SymLinkStruct link in GetBaseLinks(modDataPath))
                 {
-                    if (!LinkMissing(link.dest, link.isFolder))
+                    if (IsPlainFolderInsteadOfLink(link.dest, link.isFolder, link.src) && !RemovePlainFolder(link.dest, modDataPath))
+                    {
+                        FrostyMessageBox.Show($"Frosty couldn't remove the plain folder {link.dest} that stands where its link to the game's files belongs, so the game can't start with mods.\r\n\r\nClose anything that may be using it, delete the ModData folder in the game's folder and try again.", "Frosty Toolsuite");
+                        return -1;
+                    }
+
+                    if (!LinkMissing(link.dest, link.isFolder, link.src))
                         continue;
 
                     Directory.CreateDirectory(Path.GetDirectoryName(link.dest));
@@ -2616,7 +2629,7 @@ namespace Frosty.ModSupport
                 }
                 else
                 {
-                    CopyFileIfRequired(Path.Combine(m_fs.BasePath, m_patchPath, "initfs_win32"), Path.Combine(modDataPath, m_patchPath, "initfs_win32"), false);
+                    CopyInitFsIfChanged(Path.Combine(m_fs.BasePath, m_patchPath, "initfs_win32"), Path.Combine(modDataPath, m_patchPath, "initfs_win32"));
                 }
 
 
@@ -2727,7 +2740,7 @@ namespace Frosty.ModSupport
                     }
                     else
                     {
-                        CopyFileIfRequired(Path.Combine(m_fs.BasePath, "Data", "initfs_Win32"), Path.Combine(modDataPath, "Data", "initfs_Win32"), false);
+                        CopyInitFsIfChanged(Path.Combine(m_fs.BasePath, "Data", "initfs_Win32"), Path.Combine(modDataPath, "Data", "initfs_Win32"));
                     }
                 }
 
@@ -3607,14 +3620,39 @@ namespace Frosty.ModSupport
                 {
                     string arguments = $"-dataPath \"{modDirName.Replace('\\', '/')}\" {additionalArgs}".Trim();
                     string encodedArguments = Uri.EscapeDataString(arguments);
+                    string steamUrl = $"steam://run/{steamAppId}//{encodedArguments}/";
 
-                    App.Logger.Log($"Launch: {arguments}");
-                    App.Logger.Log($"Encoded: {encodedArguments}");
-                    DiagnosticLog.Log($"Launching through Steam ({(steamCopy ? "Steam copy of DAI or MEA" : linuxSteamAppId != null ? "Steam copy on Linux" : "Launch Game Using Steam Protocol option")}): steam://run/{steamAppId}//{encodedArguments}/");
+                    // [Linux fix] Steam asks before passing outside arguments, but not its own Launch Options
+                    if (linuxSteamAppId != null && ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard) && string.IsNullOrWhiteSpace(additionalArgs))
+                    {
+                        bool inLaunchOptions = WineLaunch.LaunchOptionsHaveDataPath(steamAppId, modDirName, out string detail);
+                        if (detail != null)
+                        {
+                            App.Logger.Log("{0}", detail);
+                            DiagnosticLog.Log(detail);
+                        }
+                        if (inLaunchOptions)
+                        {
+                            steamUrl = $"steam://rungameid/{steamAppId}";
+                        }
+                        else
+                        {
+                            string hint = $"Linux: to skip Steam's question about launch arguments, add this to the game's Launch Options in Steam: {WineLaunch.SteamLaunchOptions(new[] { "cryptbase", "version" }, modDirName)}";
+                            App.Logger.Log("{0}", hint);
+                            DiagnosticLog.Log(hint);
+                        }
+                    }
+
+                    if (steamUrl.StartsWith("steam://run/"))
+                    {
+                        App.Logger.Log($"Launch: {arguments}");
+                        App.Logger.Log($"Encoded: {encodedArguments}");
+                    }
+                    DiagnosticLog.Log($"Launching through Steam ({(steamCopy ? "Steam copy of DAI or MEA" : linuxSteamAppId != null ? "Steam copy on Linux" : "Launch Game Using Steam Protocol option")}): {steamUrl}");
 
                     try
                     {
-                        Process.Start($"steam://run/{steamAppId}//{encodedArguments}/");
+                        Process.Start(steamUrl);
                     }
                     catch (Exception ex) when (linuxSteamAppId != null)
                     {
@@ -3669,7 +3707,7 @@ namespace Frosty.ModSupport
             for (int i = 0; i < modList.Count; i++)
             {
                 FrostyMod mod = modList[i];
-                string contents = "old format (FBMOD, e.g. a converted .daimod)";
+                string contents = IsDai ? "old format (FBMOD, e.g. a converted .daimod)" : "old format (FBMOD)";
                 if (mod.NewFormat)
                 {
                     contents = string.Join(", ", mod.Resources.GroupBy(r => r.Type).Select(g => $"{g.Count()} {g.Key}"));
@@ -4582,9 +4620,12 @@ namespace Frosty.ModSupport
         private const string LinkFailedMessage = "One or more symbolic links could not be created. Restart Frosty as Administrator and make sure the game's drive is formatted as NTFS (not exFAT).\r\n\r\nIf it still fails, turn on Alternate SymLink Method in Options and run Frosty as Administrator.";
 
         // a link counts only while what it points to is still there
-        private static bool LinkUsable(string path, bool isFolder)
+        private static bool LinkUsable(string path, bool isFolder, string src)
         {
             if (!(isFolder ? Directory.Exists(path) : File.Exists(path)))
+                return false;
+
+            if (IsPlainFolderInsteadOfLink(path, isFolder, src))
                 return false;
 
             try
@@ -4615,10 +4656,47 @@ namespace Frosty.ModSupport
             }
         }
 
-        // a link left pointing at a game folder that was moved or removed is taken away (only the link, never what it pointed to) so it can be made again
-        private static bool LinkMissing(string path, bool isFolder)
+        // [DAI fix] a plain folder where the Data or DLC link belongs hides the game's files from the game, which then hangs at start
+        private static bool IsPlainFolderInsteadOfLink(string path, bool isFolder, string src)
         {
-            if (LinkUsable(path, isFolder))
+            if (!isFolder || src == null || WineSupport.IsWine || !ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition))
+                return false;
+
+            try
+            {
+                DirectoryInfo folder = new DirectoryInfo(path);
+                if (!folder.Exists || folder.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                    return false;
+
+                // only when it is provably not the game's own folder seen through a link
+                string id = DescribeForList(path);
+                string srcId = DescribeForList(src);
+                return id.Length > 0 && srcId.Length > 0 && id != srcId;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        private bool RemovePlainFolder(string path, string modDataPath)
+        {
+            List<string> failed = new List<string>();
+            DeleteKeepingGoing(new DirectoryInfo(path), modDataPath, m_fs.BasePath, failed);
+            if (failed.Count == 0)
+            {
+                App.Logger.Log("Repaired ModData: {0} was a plain folder instead of a link to the game's files, so it was removed and the link is made again", path);
+                return true;
+            }
+
+            App.Logger.Log("Repairing ModData: {0} is a plain folder instead of a link to the game's files, and {1} item(s) in it could not be removed, first {2}", path, failed.Count, failed[0]);
+            return false;
+        }
+
+        // a link left pointing at a game folder that was moved or removed is taken away (only the link, never what it pointed to) so it can be made again
+        private static bool LinkMissing(string path, bool isFolder, string src)
+        {
+            if (LinkUsable(path, isFolder, src))
                 return false;
 
             try
@@ -4666,7 +4744,7 @@ namespace Frosty.ModSupport
             // validate
             foreach (SymLinkStruct arg in cmdArgs)
             {
-                if ((arg.isFolder && !Directory.Exists(arg.dest)) || (!arg.isFolder && !File.Exists(arg.dest)))
+                if ((arg.isFolder && (!Directory.Exists(arg.dest) || IsPlainFolderInsteadOfLink(arg.dest, true, arg.src))) || (!arg.isFolder && !File.Exists(arg.dest)))
                     return false;
             }
 
@@ -4994,6 +5072,126 @@ namespace Frosty.ModSupport
                 App.Logger.Log("Repaired {0} outfit mesh(es) in {1} mod(s)", repaired, repairedMods.Count);
             else if (unrepaired > 0)
                 App.Logger.Log("{0} outfit mesh(es) could not be repaired{1}", unrepaired, where);
+        }
+
+        // [DAI fix] most hair mods only replace LOD0, so the game's hair shows below Mesh Quality Ultra; their LOD0 is copied into every LOD
+        private void FixDaiHairLods()
+        {
+            // a chunk another mesh also uses can't take this mesh's LOD0
+            Dictionary<Guid, int> chunkUsers = new Dictionary<Guid, int>();
+            foreach (ResAssetEntry res in m_modifiedRes.Values)
+            {
+                if (res.ResType != (uint)ResourceType.MeshSet || res.ExtraData != null || !m_archiveData.TryGetValue(res.Sha1, out ArchiveInfo info))
+                    continue;
+                try
+                {
+                    foreach (Guid id in ReadDaiMeshChunkIds(DecompressArchiveData(info.Data)))
+                        chunkUsers[id] = chunkUsers.TryGetValue(id, out int count) ? count + 1 : 1;
+                }
+                catch (Exception)
+                {
+                }
+            }
+
+            // only whole chunks the mod supplies, used by this mesh alone
+            bool Usable(Guid id, int meshHash) => m_modifiedChunks.TryGetValue(id, out ChunkAssetEntry chunk) && chunk.ExtraData == null && chunk.LogicalOffset == 0 && chunk.RangeStart == 0
+                && m_archiveData.ContainsKey(chunk.Sha1) && chunkUsers.TryGetValue(id, out int users) && users == 1
+                && !(m_am.GetChunkEntry(id) is ChunkAssetEntry game && game.H32 != 0 && game.H32 != meshHash);
+
+            string ModOf(ResAssetEntry res) => m_meshMods.TryGetValue(res.Name, out string modName) ? modName : "(unknown mod)";
+
+            List<KeyValuePair<ResAssetEntry, DaiHairLods.Fix>> found = new List<KeyValuePair<ResAssetEntry, DaiHairLods.Fix>>();
+            foreach (ResAssetEntry res in m_modifiedRes.Values.ToList())
+            {
+                if (res.ResType != (uint)ResourceType.MeshSet || res.ExtraData != null || res.ResMeta == null || !DaiHairLods.IsHairMesh(res.Name))
+                    continue;
+
+                try
+                {
+                    ResAssetEntry game = m_am.GetResEntry(res.Name);
+                    if (game?.ResMeta == null || !m_archiveData.TryGetValue(res.Sha1, out ArchiveInfo resInfo))
+                        continue;
+
+                    byte[] modRes = DecompressArchiveData(resInfo.Data);
+                    byte[] gameRes;
+                    using (NativeReader reader = new NativeReader(m_am.GetRes(game)))
+                        gameRes = reader.ReadToEnd();
+                    if (!DaiHairLods.OnlyLod0Changed(modRes, res.ResMeta, gameRes, game.ResMeta))
+                        continue;
+
+                    int meshHash = Fnv1.HashString(res.Name);
+                    DaiHairLods.Fix fix = DaiHairLods.CopyLod0(modRes, res.ResMeta);
+                    if (fix == null || !Usable(fix.Lod0Chunk, meshHash) || fix.LodChunks.Any(id => !Usable(id, meshHash)))
+                    {
+                        DiagnosticLog.Log($"Hair LODs: {res.Name} from '{ModOf(res)}' only changes LOD0 but can't be fixed (its mesh or chunks can't be rewritten safely)");
+                        continue;
+                    }
+
+                    found.Add(new KeyValuePair<ResAssetEntry, DaiHairLods.Fix>(res, fix));
+                    DiagnosticLog.Log($"Hair LODs: {res.Name} from '{ModOf(res)}' only changes LOD0");
+                }
+                catch (Exception e)
+                {
+                    DiagnosticLog.Log($"Hair LOD check skipped for {res.Name}: {e.Message}");
+                }
+            }
+            if (found.Count == 0)
+                return;
+
+            // only the Mod Manager fixes them, so a hair the Editor launches looks as the mod will ship
+            List<string> mods = found.Select(pair => ModOf(pair.Key)).Distinct().OrderBy(name => name).ToList();
+            if (AskDaiHairLodFix == null || (!DaiHairLodFixOn && !AskDaiHairLodFix(mods)))
+            {
+                App.Logger.Log("{0} hair mod(s) only show on Mesh Quality Ultra. Fix Hair Mods That Need Ultra in the Mod Manager's Options makes them show on every setting", mods.Count);
+                return;
+            }
+
+            HashSet<string> fixedMods = new HashSet<string>();
+            int fixedMeshes = 0;
+            foreach (KeyValuePair<ResAssetEntry, DaiHairLods.Fix> pair in found)
+            {
+                ResAssetEntry res = pair.Key;
+                DaiHairLods.Fix fix = pair.Value;
+                try
+                {
+                    byte[] resData = Utils.CompressFile(fix.Res);
+                    byte[] lod0 = DecompressArchiveData(m_archiveData[m_modifiedChunks[fix.Lod0Chunk].Sha1].Data);
+                    byte[] lod0Compressed = Utils.CompressFile(lod0);
+                    Sha1 lod0Sha1 = Utils.GenerateSha1(lod0Compressed);
+
+                    foreach (Guid id in fix.LodChunks)
+                    {
+                        ChunkAssetEntry chunk = m_modifiedChunks[id];
+                        ReleaseArchiveRef(chunk.Sha1);
+                        chunk.Sha1 = lod0Sha1;
+                        chunk.Size = lod0Compressed.Length;
+                        chunk.LogicalSize = (uint)lod0.Length;
+                        if (chunk.RangeEnd != 0)
+                            chunk.RangeEnd = (uint)lod0Compressed.Length;
+                        AddArchiveRef(lod0Sha1, lod0Compressed);
+                    }
+
+                    ReleaseArchiveRef(res.Sha1);
+                    res.Sha1 = Utils.GenerateSha1(resData);
+                    res.Size = resData.Length;
+                    res.OriginalSize = fix.Res.Length;
+                    res.ResMeta = fix.Meta;
+                    AddArchiveRef(res.Sha1, resData);
+
+                    fixedMeshes++;
+                    fixedMods.Add(ModOf(res));
+                    DiagnosticLog.Log($"Hair LODs: {res.Name} from '{ModOf(res)}' now uses LOD0 for all {fix.LodChunks.Count + 1} LODs");
+                }
+                catch (Exception e)
+                {
+                    DiagnosticLog.Log($"Hair LOD fix skipped for {res.Name}: {e.Message}");
+                }
+            }
+
+            if (fixedMeshes > 0)
+                App.Logger.Log("Hair from {0} mod(s) now shows on every Mesh Quality setting", fixedMods.Count);
+            if (fixedMeshes < found.Count)
+                App.Logger.Log("{0} hair mesh(es) that only show on Mesh Quality Ultra could not be fixed", found.Count - fixedMeshes);
         }
 
         private static byte[] DecompressArchiveData(byte[] data)
@@ -5397,6 +5595,15 @@ namespace Frosty.ModSupport
                 reader.Position = offset;
                 return reader.ReadBytes(size);
             }
+        }
+
+        // [DAI fix] copies keep the game's date, so any other date or size means a removed mod changed it
+        private void CopyInitFsIfChanged(string source, string dest)
+        {
+            FileInfo baseFi = new FileInfo(source);
+            FileInfo modFi = new FileInfo(dest);
+            if (baseFi.Exists && (!modFi.Exists || baseFi.LastWriteTimeUtc != modFi.LastWriteTimeUtc || baseFi.Length != modFi.Length))
+                File.Copy(baseFi.FullName, modFi.FullName, true);
         }
 
         private void CopyFileIfRequired(string source, string dest, bool checkLength = true)

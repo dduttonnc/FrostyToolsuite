@@ -2,7 +2,7 @@
 
 The detail behind [PATCH_NOTES.md](../PATCH_NOTES.md): what changed in the code and which files. Same three sections, newest first:
 
-1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.9, v1.7.8, v1.7.7.2, v1.7.7.1, v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
+1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.9.1, v1.7.9, v1.7.8, v1.7.7.2, v1.7.7.1, v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
 2. [J-Lyt's Frosty](#2-j-lyts-frosty): v1.0.7 builds
 3. [Original Frosty Toolsuite](#3-original-frosty-toolsuite): v1.0.0 to v1.0.6.4
 
@@ -11,6 +11,36 @@ Frosty Editor changes are in [EDITOR_CHANGELOG.md](EDITOR_CHANGELOG.md).
 # 1. Frosty by dduttonnc
 
 Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[DS fix]`, `[SWBF2 fix]`, `[MEC fix]`, `[NFSU fix]` and `[SWBF fix]` for those games' own changes, `[Linux fix]` for Wine and Proton).
+
+## Not released yet
+
+Data numbers: DAI ModData 10 -> 11.
+
+### General
+- `.daimod` is named for DAI only: the Install Mod file filter leaves it out for other games, `InputModFolders` description reworded, and the old-format line in `LogModDiagnostics` names it for DAI only (`FrostyModManager/Windows/MainWindow.xaml.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyModSupport/FrostyModExecutor.cs`)
+
+### DAI
+- New `FixDaiHairLods`: a hair MeshSet whose LOD0 alone differs from the game's (`DaiHairLods.OnlyLod0Changed`) gets LOD0's sections, bones and buffer sizes in every LOD (`DaiHairLods.CopyLod0`) and LOD0's data in every LOD chunk, when per-game `DaiHairLodFix` is on or the player says yes to the new box (`NoWarnHairLods`). DAI `ModDataVersion` 10 to 11. Marked `[DAI fix]` (`FrostySdk/DaiHairLods.cs` (new), `FrostySdk/FrostySdk.csproj`, `FrostySdk/DataVersions.cs`, `FrostyModSupport/FrostyModExecutor.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyPlugin/SharedConfig.cs`, `FrostyModManager/GameWarnings.cs`, `FrostyModManager/Windows/MainWindow.Conflicts.cs`, `FrostyModManager/Windows/MainWindow.xaml.cs`)
+- New `IsPlainFolderInsteadOfLink`: a plain folder where a base folder link belongs (`Data`, `Update/<DLC>`), with a different file id than the game's folder, makes `LinkUsable` false, so ModData is rebuilt. `RemovePlainFolder` deletes it with `DeleteKeepingGoing` and logs it, or stops with a message if it can't, and `RunSymbolicLinkProcess` no longer counts a plain folder as a made link. DAI only, not under Wine. Marked `[DAI fix]` (`FrostyModSupport/FrostyModExecutor.cs`)
+
+### DAV
+- Linux, DAV Steam copies with no extra launch arguments: new `WineLaunch.LaunchOptionsHaveDataPath` reads the game's `LaunchOptions` from Steam's `userdata/<id>/config/localconfig.vdf` (user from `loginusers.vdf` MostRecent, else the newest file; read only). When its last `-dataPath` after `%command%` matches the pack, `LaunchGame` opens `steam://rungameid/<appid>` instead of `steam://run/<appid>//<args>/`, so Steam's custom arguments prompt doesn't show. Otherwise it logs the Launch Options line to add. Untested on Linux. Marked `[Linux fix]` (`FrostySdk/WineLaunch.cs`, `FrostyModSupport/FrostyModExecutor.cs`)
+
+### Bug fixes
+- Profiles that need a key (DAV, Dead Space, NFS Unbound): Launch, Build/Rebuild ModData and the desktop shortcut launch pass `Key1` to `FileSystemManager.Initialize`, so the file system made for applying mods reads the encrypted initfs like the one made at startup. Reported by shoushou1106 (upstream PR #358), our own code (`FrostyModManager/Windows/MainWindow.xaml.cs`, `FrostyModManager/QuickLaunch.cs`)
+- With no FsFile mods, initfs_win32 is copied from the game when its date or size differs (copies keep the game's date), not only when the game's is newer, so a removed FsFile mod no longer leaves its initfs behind (`FrostyModSupport/FrostyModExecutor.cs`)
+- `SdkUpdateWindow` tries the original Frosty's four type info patterns (1.0.6.x and 1.0.7) after `48391D...` for every profile, since the Veilguard base had dropped them. The SWBF/SWBF2-only fallback is folded in (`FrostyPlugin/Windows/SdkUpdateWindow.xaml.cs`)
+
+## 1.7.9.1
+
+Tag `2026.12.10.2`. No data numbers changed.
+
+### Bug fixes
+- SWBF2: new `StarWarsIISDK.dll` for game version 527683, made from the EA app copy (`FrostySdk/Profiles/StarWarsIISDK.dll`)
+- Star Wars Battlefront (2015): new `StarWarsSDK.dll` for game version 1482633, made from the EA app copy (`FrostySdk/Profiles/StarWarsSDK.dll`)
+- SWBF2 and Star Wars Battlefront (2015): `SdkUpdateWindow` also tries the type list registration pattern, since the first one is gone from the December 2026 exe. Function types named with their signature become `Delegate_<guid>`, and SDK compile errors always go to Errors.txt (`FrostyPlugin/Windows/SdkUpdateWindow.xaml.cs`, `FrostyPlugin/Sdk/ClassesSdkCreator.cs`)
+- SWBF2: ShaderBlockDepot reads and writes block type 5 (`ShaderParamNameBlock`), whose parameter name tables stay shared between blocks on save, relocations included. Unknown block types throw (`Plugins/MeshSetPlugin/Resources/ShaderBlockDepot.cs`)
+- A new launch's diagnostics game watcher replaces the previous one, and each game process is watched once (`FrostyPlugin/DiagnosticReport.cs`)
 
 ## 1.7.9
 

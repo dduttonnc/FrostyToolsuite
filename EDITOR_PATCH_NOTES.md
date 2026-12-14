@@ -2,7 +2,7 @@
 
 Editor notes for three Frosty programs, each with its own version numbers, newest first:
 
-1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.9, v1.7.8, v1.7.7.2, v1.7.7.1, v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
+1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.9.1, v1.7.9, v1.7.8, v1.7.7.2, v1.7.7.1, v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
 2. [J-Lyt's Frosty](#2-j-lyts-frosty): v1.0.7 builds
 3. [Original Frosty Toolsuite](#3-original-frosty-toolsuite): v1.0.0 to v1.0.6.4
 
@@ -13,6 +13,43 @@ Mod Manager changes, and changes the two programs share, are in [PATCH_NOTES.md]
 # 1. Frosty by dduttonnc
 
 Frosty Editor changes. Changes it shares with the Mod Manager (game support, cache, applying mods, launching) are in PATCH_NOTES.md. https://github.com/dduttonnc/FrostyToolsuite
+
+Not released yet
+--------
+The Editor was not released in this version. The changes below will be in the first Editor release.
+
+New:
+- Editor: batch export for Dragon Age: Inquisition. Right-click a folder in the Data Explorer and pick Export Folder... to export its meshes and textures, each in its game folder; the window has a folder tree with tick boxes to add or leave out more folders, and Tools > Batch Export... opens it with nothing ticked. Right-clicking the top of the tree exports the whole game, after a warning with the counts and size. In the list, Export Selected... exports several assets at once (Ctrl or Shift click to pick them), and Export With Textures... exports meshes with every texture they use, also from other folders. One set of choices for the whole batch: formats (FBX and PNG to start), mesh settings, only what the search shows, skip or overwrite files already there. Skeletons are picked from each mesh name, and textures that use alpha are saved as TGA. Textures are converted on several threads (CPU Threads in Options) with one thread writing the files, and up to four meshes are read and prepared at once; a Slow storage box, ticked by itself for hard drives, does one asset at a time. A Faster mesh export box leaves out the compression inside the FBX files: meshes export quicker and the files come out about 3 times bigger. The window shows a rough size and the drive's free space, the export can be cancelled, and a log in the export folder lists what was skipped or failed and why. Other games and EBX come later
+
+UI:
+- Editor: has its own icon now, the winter moon with a pencil badge, so it's easy to tell apart from the Mod Manager on the taskbar. The title bar logo gets the badge too, in your theme's colors
+
+QoL:
+- Editor: Data Explorer search is easier. A Types button next to the filter lists the game's asset types; type "mesh" to narrow it and tick as many as you like. Ticked types show as tags under the filter, each with an × to remove it. A new "Name contains" box takes plain words (hawke hf) with no filter syntax. AND, OR and NOT now work in any case, two terms with nothing between them both have to match, and the ? button lists every filter word
+- Editor: after a search the tree opens its folders down to every match, instead of only showing the top folder. Big results open only part of the way, with a note, so the Editor stays responsive. Turn it off with "Open folders to matches" next to "Show only modified". New Expand all and Collapse all buttons next to Find Opened Asset
+- Editor: mesh export starts on Meters instead of Centimeters, the scale most Blender tutorials use. A scale you picked before is kept
+
+DAI:
+- Editor: a model from an imported .daimod (hair, for example) goes back onto the game's own chunks, the way the Editor's own mesh import writes it. It no longer freezes the game at the Black Emporium
+- Editor: Import Project shows a "Show on All Mesh Quality" box next to hair from a mod that only replaces LOD0, the most detailed version. Ticked, every detail level gets LOD0, so the hair no longer vanishes below Mesh Quality Ultra. Experimental, only tested with a few hair mods so far, so feedback helps
+
+Bug Fixes:
+- Editor: exporting a 3D or array texture as PNG, TGA or HDR could overrun memory and crash the Editor, then or a bit later. Every slice of it is exported now
+- Editor: exporting a texture the converter can't read (Enlighten lighting data and a few others) as PNG, TGA or HDR closed the Editor with "Value cannot be null" and left an empty file. Now a message says the format can't be converted and to export it as DDS; batch export saves those as DDS, lists them in its log and puts a warning with the count in the Log window
+- Editor: Check for Updates no longer offers Mod Manager releases. It only counts releases with Editor in their title
+- Editor: exporting a mod no longer crashes when an asset a plugin normally saves (a weapon difficulty table, for example) was edited in an early project or an imported mod. It goes into the mod whole and the log names it
+- Editor: outside Dragon Age: Inquisition, the Import Project tooltip and the message for an old-format mod no longer mention .daimod files
+- Editor: replacing a sound with a longer one no longer crashes with 'Array dimensions exceeded supported range'. Importing into one of several sounds that share a file also keeps the other sounds and the right start point, and a sound too long to import is cut with a warning in the log instead of silently. A track that shares its audio with another track is refused with a message in the log
+- Editor: a save that hits an error no longer closes the Editor with nothing saved. A message names the asset that could not be saved, your edits stay open and still count as unsaved, and the project file already on disk is kept
+- Editor: autosave no longer stops for the rest of the session after one failed autosave. The error goes in the Log window and it tries again at the next autosave. It also waits while an import, export or save is running
+- Editor: answering Yes to "save changes?" and then cancelling Save As, or a save that fails, now stops New Project, Open, Recent Projects and closing the Editor, instead of carrying on and losing the changes
+- Editor: opening a recent project with unsaved changes no longer crashes right after saving
+- Editor: an error during an import, export or another task with a progress window no longer closes the Editor. The error shows, goes in the Log window and a crash log, and a failed texture import is no longer logged as a success. Check what the task was changing before you save
+- Editor: the crash copy of a project goes to your custom autosave folder when one is set, and a crash copy that fails no longer hides the crash window
+
+v1.7.9.1 - 2026.12.10.2
+--------
+The Editor was not released in this version.
 
 v1.7.9 - 2026.12.10.1
 --------

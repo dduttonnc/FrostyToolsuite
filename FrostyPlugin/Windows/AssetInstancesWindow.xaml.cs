@@ -241,11 +241,17 @@ namespace Frosty.Core.Windows
             AssetInstanceInfo selectedObj = instancesListView.SelectedItem as AssetInstanceInfo;
             dynamic obj = selectedObj.Data;
 
+            bool copied = false;
             FrostyTaskWindow.Show(this, "Duplicating instance", "This may take a while for large assets", (FrostyTaskWindow owner) =>
             {
                 FrostyClipboard.Current.SetData(obj);
                 obj = FrostyClipboard.Current.GetData(asset, entry);
+                copied = true;
             });
+
+            // [Editor fix] a failed copy must not add the original a second time
+            if (!copied)
+                return;
 
             NewlyCreatedObjects.Add(obj);
             instances.Add(new AssetInstanceInfo(obj));

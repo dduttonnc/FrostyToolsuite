@@ -60,7 +60,8 @@ namespace SoundEditorPlugin
                 for (int i = 0; i < channelCount; i++)
                     channels[i] = new List<short>();
 
-                while (reader.Position <= reader.Length)
+                // [Editor fix] stop at the end of the data; reads past it never end and ran out of memory
+                while (reader.Position + 8 <= reader.Length)
                 {
                     blockType = reader.ReadUShort();
                     blockSize = reader.ReadUShort(Endian.Big);
@@ -69,6 +70,9 @@ namespace SoundEditorPlugin
                         break;
 
                     uint samples = reader.ReadUInt(Endian.Big);
+                    long available = (reader.Length - reader.Position) / (2 * channelCount);
+                    if (samples > available)
+                        samples = (uint)available;
 
                     for (int i = 0; i < samples; i++)
                     {
@@ -108,7 +112,8 @@ namespace SoundEditorPlugin
                 for (int i = 0; i < channelCount; i++)
                     channels[i] = new List<short>();
 
-                while (reader.Position <= reader.Length)
+                // [Editor fix] stop at the end of the data
+                while (reader.Position + 8 <= reader.Length)
                 {
                     blockType = reader.ReadUShort();
                     blockSize = reader.ReadUShort(Endian.Big);
@@ -553,17 +558,23 @@ namespace SoundEditorPlugin
             FrostyOpenFileDialog ofd = new FrostyOpenFileDialog("Import Sound", "Audio Files (*.mp3; *.wav)|*.mp3; *.wav", "Sound");
             if (ofd.ShowDialog())
             {
-                try
+                // [Editor fix] the progress window no longer passes errors on, so the revert happens here
+                Exception error = null;
+                FrostyTaskWindow.Show("Importing track", "", (task) =>
                 {
-                    FrostyTaskWindow.Show("Importing track", "", (task) =>
+                    try
                     {
                         ImportSound(ofd, task);
-                    });
-                }
-                catch (Exception exp)
+                    }
+                    catch (Exception exp)
+                    {
+                        error = exp;
+                    }
+                });
+                if (error != null)
                 {
                     App.AssetManager.RevertAsset(AssetEntry);
-                    logger.LogError(exp.Message);
+                    logger.LogError(error.Message);
                 }
             }
         }
@@ -619,12 +630,16 @@ namespace SoundEditorPlugin
                     {
                         int bufLength = 0x2600 * 2 * reader.WaveFormat.Channels;
                         if (totalSamples + 0x2600 > 0x00ffffff)
+                        {
+                            logger.LogWarning("The imported sound is too long and was cut off after {0:0} seconds", totalSamples / (double)reader.WaveFormat.SampleRate);
                             break;
+                        }
 
                         byte[] buf = new byte[bufLength];
 
                         int actualRead = reader.Read(buf, 0, bufLength);
-                        if (actualRead == 0)
+                        actualRead -= actualRead % (2 * reader.WaveFormat.Channels);
+                        if (actualRead <= 0)
                             break;
 
                         writer.Write((actualRead + 8) | 0x44000000, Endian.Big);
@@ -655,55 +670,60 @@ namespace SoundEditorPlugin
             dynamic soundDataChunk = soundWave.Chunks[variation.ChunkIndex];
             ChunkAssetEntry chunkEntry = App.AssetManager.GetChunkEntry(soundDataChunk.ChunkId);
 
-            int[] variationsPerChunk = new int[(int)soundWave.Chunks.Count];
-            foreach (var rtVariation in soundWave.RuntimeVariations)
-            {
-                variationsPerChunk[rtVariation.ChunkIndex]++;
-            }
+            // [Editor fix] replace only this variation's bytes and move the later segments of the same chunk
+            int firstSegment = (int)variation.FirstSegmentIndex;
+            int ownCount = (int)variation.SegmentCount;
+            byte[] chunkData;
+            using (NativeReader chunkReader = new NativeReader(App.AssetManager.GetChunk(chunkEntry)))
+                chunkData = chunkReader.ReadToEnd();
 
-            //bool modify = true;
-            //if (modify)
-            //{
-            if (variationsPerChunk[variation.ChunkIndex] > 1)
+            long start = Math.Min((long)soundWave.Segments[firstSegment].SamplesOffset, chunkData.Length);
+            long end = chunkData.Length;
+            HashSet<int> laterSegments = new HashSet<int>();
+            foreach (dynamic other in soundWave.RuntimeVariations)
             {
-                using (NativeReader chunkReader = new NativeReader(App.AssetManager.GetChunk(chunkEntry)))
+                if ((int)other.ChunkIndex != (int)variation.ChunkIndex || ReferenceEquals(other, variation))
+                    continue;
+
+                int otherFirst = (int)other.FirstSegmentIndex;
+                int otherCount = (int)other.SegmentCount;
+                if (otherFirst < firstSegment + ownCount && firstSegment < otherFirst + otherCount)
                 {
-                    IEnumerable<byte> buf;
-                    if (variation.SegmentCount == soundWave.Segments.Count) // variation contains the only segments
+                    logger.LogError("Can't import into track #{0}: another track of this sound uses the same audio data", index + 1);
+                    return;
+                }
+
+                for (int seg = otherFirst; seg < otherFirst + otherCount && seg < soundWave.Segments.Count; seg++)
+                {
+                    long offset = (long)soundWave.Segments[seg].SamplesOffset;
+                    if (offset > start)
                     {
-                        buf = chunkReader.ReadToEnd();
+                        laterSegments.Add(seg);
+                        end = Math.Min(end, offset);
                     }
-                    else
-                    {
-                        buf = variation.FirstSegmentIndex != 0 ? chunkReader.ReadBytes((int)soundWave.Segments[variation.FirstSegmentIndex].SamplesOffset).Concat(resultBuf) : resultBuf;
-
-                        if (variation.FirstSegmentIndex + variation.SegmentCount < soundWave.Segments.Count) // variation does not contain the final segments
-                        {
-                            chunkReader.Position = soundWave.Segments[variation.FirstSegmentIndex + variation.SegmentCount].SamplesOffset;
-                            buf = buf.Concat(chunkReader.ReadToEnd()); // append the rest of the data
-
-                            int sizeDiff = resultBuf.Length - ((int)soundWave.Segments[variation.FirstSegmentIndex + variation.SegmentCount].SamplesOffset - (int)soundWave.Segments[variation.FirstSegmentIndex].SamplesOffset);
-
-                            for (int i = variation.FirstSegmentIndex + 1; i < soundWave.Segments.Count; i++)
-                            {
-                                if (soundWave.Segments[i].SamplesOffset == 0)
-                                    break;
-
-                                soundWave.Segments[i].SamplesOffset += sizeDiff;
-                            }
-                        }
-                    }
-
-                    resultBuf = buf.ToArray();
                 }
             }
+            end = Math.Min(end, chunkData.Length);
+
+            byte[] newChunk = new byte[start + resultBuf.Length + (chunkData.Length - end)];
+            Buffer.BlockCopy(chunkData, 0, newChunk, 0, (int)start);
+            Buffer.BlockCopy(resultBuf, 0, newChunk, (int)start, resultBuf.Length);
+            Buffer.BlockCopy(chunkData, (int)end, newChunk, (int)start + resultBuf.Length, (int)(chunkData.Length - end));
+
+            long sizeDiff = resultBuf.Length - (end - start);
+            foreach (int seg in laterSegments)
+            {
+                object oldOffset = soundWave.Segments[seg].SamplesOffset;
+                soundWave.Segments[seg].SamplesOffset = (dynamic)Convert.ChangeType(Convert.ToInt64(oldOffset) + sizeDiff, oldOffset.GetType());
+            }
+
+            resultBuf = newChunk;
 
             App.AssetManager.ModifyChunk(chunkEntry.Id, resultBuf);
             soundDataChunk.ChunkSize = (uint)resultBuf.Length;
 
             // disable seekable data, not supported
             soundWave.Seekable = false;
-            soundWave.Segments[variation.FirstSegmentIndex].SamplesOffset = 0;
             soundWave.Segments[variation.FirstSegmentIndex].SeekTableOffset = 4294967295;
 
             variation.SegmentCount = (byte)1;

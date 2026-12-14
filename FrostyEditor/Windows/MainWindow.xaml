@@ -10,7 +10,7 @@
         xmlns:ext="clr-namespace:FrostyEditor.Extensions"
         xmlns:windows="clr-namespace:FrostyEditor.Windows"
         mc:Ignorable="d" MinWidth="500" MinHeight="250"
-        Icon="/FrostyCore;component/AppIcon.ico"
+        Icon="/FrostyEditor;component/AppIcon.ico"
         Height="720" Width="1280"
         FrostyLoaded="FrostyWindow_Loaded" WindowState="Maximized"
         Title="Universal Frosty Editor"
@@ -71,7 +71,7 @@
                         </MenuItem.Icon>
                     </MenuItem>
                     <Separator/>
-                    <MenuItem x:Name="ImportProjectMenuItem" Header="Import Project..." Height="22" ToolTip="Bring the edits of another project, or of a mod (.fbmod, .daimod), into this one" Click="importProjectMenuItem_Click">
+                    <MenuItem x:Name="ImportProjectMenuItem" Header="Import Project..." Height="22" ToolTip="Bring the edits of another project, or of a mod, into this one" Click="importProjectMenuItem_Click">
                         <MenuItem.Icon>
                             <Image Source="/FrostyEditor;component/Images/Import.png" RenderOptions.BitmapScalingMode="Fant"/>
                         </MenuItem.Icon>
@@ -104,6 +104,7 @@
                 </MenuItem>
                 <MenuItem x:Name="ToolsMenuItem" Header="Tools" Height="22">
                     <MenuItem x:Name="manageModData" Header="Manage ModData" Click="modDataMenuItem_Click"/>
+                    <MenuItem x:Name="batchExportMenuItem" Header="Batch Export..." Click="batchExportMenuItem_Click" ToolTip="Export meshes and textures from the folders you tick"/>
                     <MenuItem Header="Open Config">
                         <MenuItem x:Name="openSettingsModManager" Header="Mod Manager" Click="openSettingsModManager_Click"/>
                         <MenuItem x:Name="openSettingsEditor" Header="Editor" Click="openSettingsEditor_Click"/>
@@ -682,8 +683,19 @@
                         <ctrl2:FrostyTabItem x:Name="dataExplorerTabItem" Icon="/FrostyEditor;component/Images/Database.png" Header="Data Explorer" CloseButtonVisible="False">
                             <Border BorderBrush="{DynamicResource ControlBackground}" BorderThickness="0,2,0,0">
                                 <core:FrostyDataExplorer x:Name="dataExplorer" SelectedAssetDoubleClick="dataExplorer_SelectedAssetDoubleClick" SelectionChanged="dataExplorer_SelectionChanged" BookmarkContext="Asset Bookmarks">
+                                    <!-- [DAI fix] batch export of a folder -->
+                                    <core:FrostyDataExplorer.FolderContextMenu>
+                                        <ContextMenu Opened="dataExplorerFolderMenu_Opened">
+                                            <MenuItem x:Name="contextMenuExportFolder" Header="Export Folder..." Click="contextMenuExportFolder_Click"
+                                                      ToolTip="Export the meshes and textures in this folder; pick more folders in the window">
+                                                <MenuItem.Icon>
+                                                    <Image Source="/FrostyEditor;component/Images/Export.png" RenderOptions.BitmapScalingMode="Fant"/>
+                                                </MenuItem.Icon>
+                                            </MenuItem>
+                                        </ContextMenu>
+                                    </core:FrostyDataExplorer.FolderContextMenu>
                                     <core:FrostyDataExplorer.AssetContextMenu>
-                                        <ContextMenu>
+                                        <ContextMenu Opened="dataExplorerAssetMenu_Opened">
                                             <MenuItem Header="Open" Click="contextMenuOpen_Click">
                                                 <MenuItem.Icon>
                                                     <Image Source="/FrostyEditor;component/Images/OpenAsset.png" RenderOptions.BitmapScalingMode="Fant"/>
@@ -701,6 +713,18 @@
                                             </MenuItem>
                                             <Separator/>
                                             <MenuItem Header="Export" Click="contextMenuExportEbx_Click">
+                                                <MenuItem.Icon>
+                                                    <Image Source="/FrostyEditor;component/Images/Export.png" RenderOptions.BitmapScalingMode="Fant"/>
+                                                </MenuItem.Icon>
+                                            </MenuItem>
+                                            <MenuItem x:Name="contextMenuExportSelected" Header="Export Selected..." Click="contextMenuExportSelected_Click"
+                                                      ToolTip="Export every selected mesh and texture in one go (Ctrl or Shift click to select several)">
+                                                <MenuItem.Icon>
+                                                    <Image Source="/FrostyEditor;component/Images/Export.png" RenderOptions.BitmapScalingMode="Fant"/>
+                                                </MenuItem.Icon>
+                                            </MenuItem>
+                                            <MenuItem x:Name="contextMenuExportWithTextures" Header="Export With Textures..." Click="contextMenuExportWithTextures_Click"
+                                                      ToolTip="Export the selected meshes and every texture they use">
                                                 <MenuItem.Icon>
                                                     <Image Source="/FrostyEditor;component/Images/Export.png" RenderOptions.BitmapScalingMode="Fant"/>
                                                 </MenuItem.Icon>

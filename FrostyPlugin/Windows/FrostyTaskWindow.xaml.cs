@@ -1,9 +1,11 @@
-﻿using FrostySdk.Converters;
+﻿using Frosty.Core.Controls;
+using FrostySdk.Converters;
 using FrostySdk.Interfaces;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Data;
@@ -31,6 +33,13 @@ namespace Frosty.Core.Windows
         private string details = "";
 
         private readonly DetailsSizer detailsSizer = new DetailsSizer();
+
+        private Exception error;
+
+        private static int running;
+
+        // [Editor fix] lets the autosave wait while a task is changing the project
+        public static bool IsRunning => Volatile.Read(ref running) > 0;
 
         public event PropertyChangedEventHandler PropertyChanged;
 
@@ -171,10 +180,31 @@ namespace Frosty.Core.Windows
 
         private async void FrostyTaskWindow_Loaded(object sender, RoutedEventArgs e)
         {
-            await Task.Run(() =>
+            Interlocked.Increment(ref running);
+            try
             {
-                _callback(this);
-            });
+                await Task.Run(() =>
+                {
+                    // [Editor fix] an error in the task no longer closes the Editor
+                    if (!App.IsEditor)
+                    {
+                        _callback(this);
+                        return;
+                    }
+                    try
+                    {
+                        _callback(this);
+                    }
+                    catch (Exception ex)
+                    {
+                        error = ex;
+                    }
+                });
+            }
+            finally
+            {
+                Interlocked.Decrement(ref running);
+            }
 
             Application.Current.MainWindow.TaskbarItemInfo.ProgressState = TaskbarItemProgressState.None;
 
@@ -211,6 +241,7 @@ namespace Frosty.Core.Windows
         {
             FrostyTaskWindow win = new FrostyTaskWindow(owner, task, initialStatus, callback, showCancelButton, cancelCallback);
             win.ShowDialog();
+            win.ReportError();
         }
 
         public static void Show(string task, string initialStatus, FrostyTaskCallback callback, bool showCancelButton = false, FrostyTaskCancelCallback cancelCallback = null)
@@ -223,6 +254,23 @@ namespace Frosty.Core.Windows
         {
             FrostyTaskWindow win = new FrostyTaskWindow(Application.Current.MainWindow, task, initialStatus, callback, showCancelButton, cancelCallback, header);
             win.ShowDialog();
+            win.ReportError();
+        }
+
+        private void ReportError()
+        {
+            if (error == null)
+                return;
+
+            Exception e = error is AggregateException ae && ae.InnerExceptions.Count == 1 ? ae.InnerException : error;
+            if (e is OperationCanceledException)
+            {
+                App.Logger.Log("{0}: cancelled", taskTextBlock.Text);
+                return;
+            }
+
+            App.Logger.LogError("{0} failed: {1}. The Editor is still open. Check what this task was changing before you save.", taskTextBlock.Text, e.Message.TrimEnd('.'));
+            FrostyExceptionBox.Show(e, "Universal Frosty Editor");
         }
 
         private void NotifyPropertyChanged([CallerMemberName] string propertyName = "")

@@ -302,9 +302,14 @@ namespace Frosty.Core
         [DllImport("kernel32.dll")]
         private static extern bool CloseHandle(IntPtr handle);
 
+        private static int s_watchGeneration;
+        private static readonly HashSet<int> s_watchedProcesses = new HashSet<int>();
+
         // follows the game, and any copy that relaunches it (Steam or the EA app can restart it)
         private static void Watch(string name, string gameFolder)
         {
+            // a newer launch takes over, so each game process is only logged once
+            int generation = Interlocked.Increment(ref s_watchGeneration);
             TimeSpan wait = TimeSpan.FromSeconds(90);
             HashSet<int> seen = new HashSet<int>();
             int running = 0;
@@ -312,12 +317,20 @@ namespace Frosty.Core
 
             while (seen.Count < 10)
             {
+                if (generation != Volatile.Read(ref s_watchGeneration))
+                    return;
+
                 foreach (Process process in Process.GetProcessesByName(name))
                 {
                     using (process)
                     {
                         if (!seen.Add(process.Id))
                             continue;
+                        lock (s_watchedProcesses)
+                        {
+                            if (!s_watchedProcesses.Add(process.Id))
+                                continue;
+                        }
 
                         int processId = process.Id;
                         IntPtr handle = OpenProcess(Synchronize | QueryLimitedInformation, false, processId);

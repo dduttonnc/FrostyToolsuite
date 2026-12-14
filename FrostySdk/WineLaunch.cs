@@ -163,6 +163,182 @@ namespace FrostySdk
         public static string SteamLaunchOptions(IList<string> dlls, string modDirName)
             => $"WINEDLLOVERRIDES=\"{string.Join(",", dlls)}=n,b\" %command% -dataPath \"{modDirName.Replace('\\', '/').Trim('/')}\"";
 
+        // the game's Launch Options in Steam already pass this ModData folder, so no arguments are needed (Steam asks about outside arguments)
+        public static bool LaunchOptionsHaveDataPath(string appId, string modDirName, out string detail)
+        {
+            detail = null;
+            try
+            {
+                string config = FindLocalConfig();
+                if (config == null)
+                {
+                    detail = "Linux: could not find Steam's settings for the signed-in user, so the game's Launch Options were not checked";
+                    return false;
+                }
+
+                string options = Find(ParseVdf(File.ReadAllText(config)), "UserLocalConfigStore", "Software", "Valve", "Steam", "apps", appId, "LaunchOptions") as string;
+                return DataPathInOptions(options, modDirName, out detail);
+            }
+            catch (Exception e)
+            {
+                detail = $"Linux: could not read the game's Launch Options from Steam ({e.Message})";
+                return false;
+            }
+        }
+
+        private static bool DataPathInOptions(string options, string modDirName, out string detail)
+        {
+            detail = null;
+            if (string.IsNullOrWhiteSpace(options))
+                return false;
+
+            string args = options;
+            int command = options.IndexOf("%command%", StringComparison.OrdinalIgnoreCase);
+            if (command >= 0)
+                args = options.Substring(command + "%command%".Length);
+
+            MatchCollection found = Regex.Matches(args, "(?:^|\\s)-dataPath\\s+(?:\"([^\"]*)\"|(\\S+))", RegexOptions.IgnoreCase);
+            if (found.Count == 0)
+                return false;
+
+            Match last = found[found.Count - 1];
+            string set = last.Groups[1].Success ? last.Groups[1].Value : last.Groups[2].Value;
+            if (NormalizeDataPath(set) == NormalizeDataPath(modDirName))
+            {
+                detail = $"Linux: the game's Launch Options in Steam already have -dataPath \"{set}\", so Frosty starts it with no arguments";
+                return true;
+            }
+            detail = $"Linux: the game's Launch Options in Steam have -dataPath \"{set}\", not this pack's \"{modDirName.Replace('\\', '/')}\", so Frosty passes -dataPath itself";
+            return false;
+        }
+
+        private static string NormalizeDataPath(string path) => path.Replace('\\', '/').Trim().Trim('/').ToLowerInvariant();
+
+        // localconfig.vdf of the most recent Steam user, or the newest one if loginusers.vdf doesn't say
+        private static string FindLocalConfig()
+        {
+            string client = Environment.GetEnvironmentVariable("STEAM_COMPAT_CLIENT_INSTALL_PATH");
+            string root = string.IsNullOrEmpty(client) ? null : WineSupport.ToWindowsPath(client);
+            string userData = root == null ? null : Path.Combine(root, "userdata");
+            if (userData == null || !Directory.Exists(userData))
+                return null;
+
+            string loginUsers = Path.Combine(root, "config", "loginusers.vdf");
+            if (File.Exists(loginUsers) && Find(ParseVdf(File.ReadAllText(loginUsers)), "users") is Dictionary<string, object> users)
+            {
+                foreach (KeyValuePair<string, object> user in users)
+                {
+                    if (user.Value is Dictionary<string, object> values && values.TryGetValue("MostRecent", out object recent) && recent as string == "1"
+                        && ulong.TryParse(user.Key, out ulong steamId) && steamId > SteamIdBase)
+                    {
+                        string config = Path.Combine(userData, (steamId - SteamIdBase).ToString(), "config", "localconfig.vdf");
+                        if (File.Exists(config))
+                            return config;
+                    }
+                }
+            }
+
+            return new DirectoryInfo(userData).EnumerateDirectories()
+                .Select(d => new FileInfo(Path.Combine(d.FullName, "config", "localconfig.vdf")))
+                .Where(f => f.Exists)
+                .OrderByDescending(f => f.LastWriteTimeUtc)
+                .FirstOrDefault()?.FullName;
+        }
+
+        private const ulong SteamIdBase = 76561197960265728;
+
+        private static object Find(Dictionary<string, object> node, params string[] keys)
+        {
+            object current = node;
+            foreach (string key in keys)
+            {
+                if (!(current is Dictionary<string, object> dict) || !dict.TryGetValue(key, out current))
+                    return null;
+            }
+            return current;
+        }
+
+        // Steam's text KeyValues: "key" "value" or "key" { ... }, keys compared without case
+        private static Dictionary<string, object> ParseVdf(string text)
+        {
+            Stack<Dictionary<string, object>> stack = new Stack<Dictionary<string, object>>();
+            Dictionary<string, object> root = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+            stack.Push(root);
+            string pendingKey = null;
+            int i = 0;
+            while (i < text.Length)
+            {
+                char c = text[i];
+                if (char.IsWhiteSpace(c))
+                {
+                    i++;
+                }
+                else if (c == '/' && i + 1 < text.Length && text[i + 1] == '/')
+                {
+                    while (i < text.Length && text[i] != '\n')
+                        i++;
+                }
+                else if (c == '{')
+                {
+                    Dictionary<string, object> child = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+                    if (pendingKey != null)
+                        stack.Peek()[pendingKey] = child;
+                    stack.Push(child);
+                    pendingKey = null;
+                    i++;
+                }
+                else if (c == '}')
+                {
+                    if (stack.Count > 1)
+                        stack.Pop();
+                    pendingKey = null;
+                    i++;
+                }
+                else
+                {
+                    string token = ReadToken(text, ref i);
+                    if (pendingKey == null)
+                    {
+                        pendingKey = token;
+                    }
+                    else
+                    {
+                        stack.Peek()[pendingKey] = token;
+                        pendingKey = null;
+                    }
+                }
+            }
+            return root;
+        }
+
+        private static string ReadToken(string text, ref int i)
+        {
+            StringBuilder token = new StringBuilder();
+            if (text[i] != '"')
+            {
+                while (i < text.Length && !char.IsWhiteSpace(text[i]) && text[i] != '{' && text[i] != '}' && text[i] != '"')
+                    token.Append(text[i++]);
+                return token.ToString();
+            }
+
+            i++;
+            while (i < text.Length && text[i] != '"')
+            {
+                if (text[i] == '\\' && i + 1 < text.Length)
+                {
+                    char next = text[i + 1];
+                    token.Append(next == 'n' ? '\n' : next == 't' ? '\t' : next);
+                    i += 2;
+                }
+                else
+                {
+                    token.Append(text[i++]);
+                }
+            }
+            i++;
+            return token.ToString();
+        }
+
         private static bool IsNativeFirst(string value)
             => !string.IsNullOrEmpty(value) && value.TrimStart().StartsWith("n", StringComparison.OrdinalIgnoreCase);
 

@@ -2,7 +2,7 @@
 
 Notes for three Frosty programs, each with its own version numbers, newest first:
 
-1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.9, v1.7.8, v1.7.7.2, v1.7.7.1, v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
+1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.9.1, v1.7.9, v1.7.8, v1.7.7.2, v1.7.7.1, v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
 2. [J-Lyt's Frosty](#2-j-lyts-frosty): v1.0.7 builds
 3. [Original Frosty Toolsuite](#3-original-frosty-toolsuite): v1.0.0 to v1.0.6.4
 
@@ -13,6 +13,36 @@ Frosty Editor changes have their own notes: [EDITOR_PATCH_NOTES.md](https://gith
 # 1. Frosty by dduttonnc
 
 One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilguard (DAV) and Mass Effect: Andromeda (MEA), also tested with Dead Space (2023), Star Wars Battlefront (2015), Star Wars Battlefront II (SWBF2), Mirror's Edge Catalyst and Need for Speed Unbound (NFS Unbound). https://github.com/dduttonnc/FrostyToolsuite
+
+Not released yet
+--------
+DAI: ModData is rebuilt once on the next launch, nothing to delete.
+
+General:
+- .daimod files are only mentioned when Dragon Age: Inquisition is loaded: the Install Mod window only offers them there, and the Input Mod Folders description and Diagnostic Logging no longer name them
+
+DAI:
+- Most hair mods only replace the most detailed version of the hair, so the game's own hair shows below Mesh Quality Ultra and on characters further away. The new experimental 'Fix Hair Mods That Need Ultra' option (Options > Dragon Age Inquisition, off by default) copies the mod's hair into every detail level while applying mods. It doesn't repair the mod files, it only changes ModData. When it's off and Frosty finds such a hair mod, it asks whether to turn it on. Only tested with a few hair mods so far, so feedback helps
+- If the game's Data or DLC folder inside ModData is a plain folder instead of a link to the game's files, Frosty now replaces it with the link. Before, the game sat in the background with no window
+
+DAV:
+- Linux (Steam): when Veilguard's Launch Options in Steam already have -dataPath for the pack you launch, Frosty starts the game without arguments, so Steam no longer asks about 'custom arguments'. Without them, the log shows the line you can add to skip that question. Untested on Linux
+
+Bug Fixes:
+- DAV, Dead Space and NFS Unbound: applying mods no longer skips the game's encrypted startup files. Frosty opened them with the game's key when loading but not when applying, which could break mods that need them (found by shoushou1106)
+- Build/Rebuild ModData puts the game's own initfs_win32 back after a mod that changed it is removed. Before, the modded copy stayed until ModData was deleted
+- Rebuilding the SDK works again for DAI and other games that used the original Frosty's search patterns. It stopped with 'Unable to find the first type info offset'
+
+v1.7.9.1 - 2026.12.10.2
+--------
+SWBF2 and Star Wars Battlefront (2015) work again after the December 2026 game patches.
+
+Bug Fixes:
+- SWBF2: Frosty comes with an SDK for the December 2026 game patch, so it no longer asks to rebuild it (made from the EA app copy, Steam/Epic untested)
+- SWBF2: rebuilding the SDK works again after the patch. It used to stop with 'Unable to find the first type info offset' or fail at Creating SDK
+- SWBF2: mods that change meshes the December 2026 game patch updated (mostly on Geonosis and Felucia, and props) apply again instead of failing (limited testing, EA app only, Steam/Epic untested)
+- Star Wars Battlefront (2015): Frosty comes with an SDK for the December 2026 game patch, so it no longer asks to rebuild it, and rebuilding it works again (EA app only, Steam/Epic untested)
+- Diagnostic Logging no longer repeats the game's lines when the game is launched again within a minute or two
 
 v1.7.9 - 2026.12.10.1
 --------
