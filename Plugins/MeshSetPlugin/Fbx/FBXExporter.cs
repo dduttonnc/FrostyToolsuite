@@ -54,6 +54,23 @@ namespace MeshSetPlugin
                 settings.SetBoolProp(FbxIOSettings.EXP_FBX_TEXTURE, false);
                 settings.SetBoolProp(FbxIOSettings.EXP_FBX_GLOBAL_SETTINGS, true);
                 settings.SetBoolProp(FbxIOSettings.EXP_FBX_SHAPE, true);
+                if (Timing != null)
+                {
+                    const string arrays = FbxIOSettings.EXP_FBX + "|Compress_Arrays", level = FbxIOSettings.EXP_FBX + "|Compress_Level", deterministic = FbxIOSettings.EXP_FBX + "|DeterministicFbx";
+                    string before = $"library: arrays {settings.GetIntProp(arrays, -99)}, level {settings.GetIntProp(level, -99)}, deterministic {settings.GetIntProp(deterministic, -99)}";
+                    int wanted = BatchExportTiming.FbxCompressLevel;
+                    if (wanted == 0)
+                    {
+                        settings.SetBoolProp(arrays, false);
+                    }
+                    else if (wanted > 0)
+                    {
+                        settings.SetBoolProp(arrays, true);
+                        settings.SetIntProp(level, wanted);
+                    }
+                    if (BatchExportTiming.FbxSettingsSeen == null)
+                        BatchExportTiming.FbxSettingsSeen = before + $"; used: arrays {settings.GetIntProp(arrays, -99)}, level {settings.GetIntProp(level, -99)}";
+                }
                 manager.SetIOSettings(settings);
 
                 FbxScene scene = new FbxScene(manager, "");

@@ -310,6 +310,12 @@ namespace MeshSetPlugin.Fbx
         [DllImport("thirdparty/libfbxsdk", EntryPoint = "?GetBoolProp@FbxIOSettings@fbxsdk@@QEBA_NPEBD_N@Z")]
         private static extern bool GetBoolPropInternal(IntPtr InHandle, [MarshalAs(UnmanagedType.LPStr)] string pName);
 
+        [DllImport("thirdparty/libfbxsdk", EntryPoint = "?SetIntProp@FbxIOSettings@fbxsdk@@QEAAXPEBDH@Z")]
+        private static extern void SetIntPropInternal(IntPtr InHandle, [MarshalAs(UnmanagedType.LPStr)] string pName, int pValue);
+
+        [DllImport("thirdparty/libfbxsdk", EntryPoint = "?GetIntProp@FbxIOSettings@fbxsdk@@QEBAHPEBDH@Z")]
+        private static extern int GetIntPropInternal(IntPtr InHandle, [MarshalAs(UnmanagedType.LPStr)] string pName, int pDefValue);
+
         #region -- Strings --
 
         public const string IOSROOT = "IOSRoot";
@@ -348,6 +354,16 @@ namespace MeshSetPlugin.Fbx
         public bool GetBoolProp(string pName)
         {
             return GetBoolPropInternal(pHandle, pName);
+        }
+
+        public void SetIntProp(string pName, int pValue)
+        {
+            SetIntPropInternal(pHandle, pName, pValue);
+        }
+
+        public int GetIntProp(string pName, int pDefValue)
+        {
+            return GetIntPropInternal(pHandle, pName, pDefValue);
         }
     }
 

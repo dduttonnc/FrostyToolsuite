@@ -36,6 +36,10 @@ namespace Frosty.Core
         public const int Load = 0, Chunks = 1, Wait = 2, Setup = 3, Skeleton = 4, Build = 5, Write = 6;
         private static readonly long[] s_ticks = new long[7];
 
+        // experiment: FBX array compression level, -1 = the library's own setting
+        public static int FbxCompressLevel = -1;
+        public static string FbxSettingsSeen;
+
         public static void Add(int phase, System.Diagnostics.Stopwatch watch)
         {
             System.Threading.Interlocked.Add(ref s_ticks[phase], watch.Elapsed.Ticks);
@@ -46,6 +50,7 @@ namespace Frosty.Core
         {
             for (int i = 0; i < s_ticks.Length; i++)
                 System.Threading.Interlocked.Exchange(ref s_ticks[i], 0);
+            FbxSettingsSeen = null;
         }
 
         public static string Summary()
@@ -53,7 +58,10 @@ namespace Frosty.Core
             List<string> parts = new List<string>();
             for (int i = 0; i < s_ticks.Length; i++)
                 parts.Add($"{Names[i]} {System.TimeSpan.FromTicks(System.Threading.Interlocked.Read(ref s_ticks[i])).TotalSeconds:0.0} s");
-            return string.Join(", ", parts);
+            string fbx = "; FBX compression " + (FbxCompressLevel < 0 ? "default" : FbxCompressLevel.ToString());
+            if (FbxSettingsSeen != null)
+                fbx += " (" + FbxSettingsSeen + ")";
+            return string.Join(", ", parts) + fbx;
         }
     }
 
