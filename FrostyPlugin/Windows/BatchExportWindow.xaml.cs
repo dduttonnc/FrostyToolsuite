@@ -256,6 +256,7 @@ namespace Frosty.Core.Windows
             bulkArraysCheckBox.IsChecked = Config.Get("BatchExportBulkArrays", false, game);
             decodeFirstCheckBox.IsChecked = Config.Get("BatchExportDecodeFirst", false, game);
             reuseManagerCheckBox.IsChecked = Config.Get("BatchExportReuseManager", false, game);
+            keepScenesCheckBox.IsChecked = Config.Get("BatchExportKeepScenes", false, game);
             int compress = Config.Get("BatchExportFbxCompress", -1, game);
             fbxCompressComboBox.SelectedIndex = compress < 0 ? 0 : compress == 0 ? 1 : compress == 1 ? 2 : compress == 3 ? 3 : compress == 6 ? 4 : compress == 9 ? 5 : 0;
             bool flatten = Config.Get("BatchExportFlattenHierarchy", usedSingle ? Config.Get("MeshSetExportFlattenHierarchy", true, game) : true, game);
@@ -639,6 +640,8 @@ namespace Frosty.Core.Windows
             Config.Add("BatchExportDecodeFirst", BatchExportTiming.DecodeFirst, game);
             BatchExportTiming.ReuseManager = Ticked(reuseManagerCheckBox);
             Config.Add("BatchExportReuseManager", BatchExportTiming.ReuseManager, game);
+            BatchExportTiming.KeepScenes = Ticked(keepScenesCheckBox);
+            Config.Add("BatchExportKeepScenes", BatchExportTiming.KeepScenes, game);
             Config.Add("BatchExportTextureFormat", settings.TextureFormat, game);
             Config.Add("BatchExportAlphaAsTga", settings.AlphaTexturesAsTga, game);
             Config.Add("BatchExportFbxVersion", settings.FbxVersion, game);

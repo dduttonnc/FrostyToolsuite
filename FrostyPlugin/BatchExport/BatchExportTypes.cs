@@ -41,11 +41,13 @@ namespace Frosty.Core
         public static bool BulkArrays;
         public static bool DecodeFirst;
         public static bool ReuseManager;
-        private static int s_managers, s_meshes;
+        public static bool KeepScenes;
+        private static int s_managers, s_meshes, s_keptScenes;
         private static long s_peakBytes;
         private static readonly List<Action> s_atEnd = new List<Action>();
 
         public static void CountManager() => System.Threading.Interlocked.Increment(ref s_managers);
+        public static void CountKeptScene() => System.Threading.Interlocked.Increment(ref s_keptScenes);
 
         // every 32nd mesh, so a leak shows up without slowing the run
         public static void SampleMemory()
@@ -99,6 +101,7 @@ namespace Frosty.Core
             FbxSettingsSeen = null;
             System.Threading.Interlocked.Exchange(ref s_managers, 0);
             System.Threading.Interlocked.Exchange(ref s_meshes, 0);
+            System.Threading.Interlocked.Exchange(ref s_keptScenes, 0);
             System.Threading.Interlocked.Exchange(ref s_peakBytes, 0);
         }
 
@@ -110,7 +113,7 @@ namespace Frosty.Core
             string fbx = "; FBX compression " + (FbxCompressLevel < 0 ? "default" : FbxCompressLevel.ToString());
             if (FbxSettingsSeen != null)
                 fbx += " (" + FbxSettingsSeen + ")";
-            fbx += $"; reuse FBX manager {(ReuseManager ? "on" : "off")}, FBX managers made {s_managers}, most memory seen {System.Threading.Interlocked.Read(ref s_peakBytes) / 1073741824.0:0.00} GB";
+            fbx += $"; reuse FBX manager {(ReuseManager ? "on" : "off")}, FBX managers made {s_managers}, keep scenes {(KeepScenes ? "on" : "off")}, meshes that used a kept scene {s_keptScenes}, most memory seen {System.Threading.Interlocked.Read(ref s_peakBytes) / 1073741824.0:0.00} GB";
             return string.Join(", ", parts) + fbx;
         }
     }

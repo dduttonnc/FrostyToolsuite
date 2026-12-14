@@ -104,6 +104,7 @@
                 <CheckBox x:Name="bulkArraysCheckBox" Content="bulk arrays" Margin="0,6,0,0" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}"/>
                 <CheckBox x:Name="decodeFirstCheckBox" Content="decode before the lock" Margin="14,6,0,0" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}"/>
                 <CheckBox x:Name="reuseManagerCheckBox" Content="reuse FBX manager" Margin="14,6,0,0" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}"/>
+                <CheckBox x:Name="keepScenesCheckBox" Content="keep skeleton scenes (needs reuse FBX manager)" Margin="0,6,0,0" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}"/>
             </WrapPanel>
 
             <TextBlock x:Name="sizeText" Margin="0,12,0,0" TextWrapping="Wrap" Foreground="{DynamicResource FontColor}"/>

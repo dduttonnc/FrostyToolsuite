@@ -41,12 +41,24 @@ namespace MeshSetPlugin
         private static FbxIOSettings s_sharedSettings;
         private static int s_sharedUses;
 
+        // experiment: with the manager kept, a scene and its skeleton are kept too, one per skeleton.
+        // Only the mesh's own objects are made and destroyed per mesh. Destroying the manager destroys the scenes.
+        private class KeptScene
+        {
+            public FbxScene Scene;
+            public List<FbxNode> BoneNodes;
+            public int BoneCount;
+        }
+        private static readonly Dictionary<string, KeptScene> s_keptScenes = new Dictionary<string, KeptScene>();
+        private List<FbxObject> m_meshObjects;
+
         public static void ReleaseShared()
         {
             FbxManager manager = s_sharedManager;
             s_sharedManager = null;
             s_sharedSettings = null;
             s_sharedUses = 0;
+            s_keptScenes.Clear();
             manager?.Dispose();
         }
 
@@ -68,6 +80,8 @@ namespace MeshSetPlugin
             FbxManager manager = null;
             FbxScene scene = null;
             bool finished = false;
+            KeptScene kept = null;
+            m_meshObjects = null;
             try
             {
                 FbxIOSettings settings;
@@ -120,6 +134,28 @@ namespace MeshSetPlugin
                     }
                     manager.SetIOSettings(settings);
 
+                    // a composite mesh's skeleton is its own, so its scene isn't kept
+                    bool withSkeleton = meshSets[0].Lods[0].Type == MeshType.MeshType_Skinned && skeleton != "";
+                    string keptKey = null;
+                    if (reuse && BatchExportTiming.KeepScenes && ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition)
+                        && meshSets[0].Lods[0].Type != MeshType.MeshType_Composite && meshSets[0].Type != MeshType.MeshType_Composite)
+                    {
+                        keptKey = units + "|" + (withSkeleton ? skeleton : "");
+                        s_keptScenes.TryGetValue(keptKey, out kept);
+                        m_meshObjects = new List<FbxObject>();
+                    }
+
+                    List<FbxNode> boneNodes = new List<FbxNode>();
+                    if (kept != null)
+                    {
+                        scene = kept.Scene;
+                        boneNodes = kept.BoneNodes;
+                        m_boneCount = kept.BoneCount;
+                        m_geomConverter = new FbxGeometryConverter(manager);
+                        BatchExportTiming.CountKeptScene();
+                    }
+                    else
+                    {
                     scene = new FbxScene(manager, "");
                     FbxDocumentInfo sceneInfo = new FbxDocumentInfo(manager, "SceneInfo")
                     {
@@ -143,6 +179,7 @@ namespace MeshSetPlugin
                         case "Meters": scene.GlobalSettings.SetSystemUnit(FbxSystemUnit.Meters); break;
                         case "Kilometers": scene.GlobalSettings.SetSystemUnit(FbxSystemUnit.Kilometers); break;
                     }
+                    }
 
                     if (Timing != null) BatchExportTiming.Add(BatchExportTiming.Setup, Timing);
 
@@ -159,8 +196,11 @@ namespace MeshSetPlugin
                     }
 
                     // only use the primary mesh asset to export skeleton
-                    List<FbxNode> boneNodes = new List<FbxNode>();
-                    if (meshSets[0].Lods[0].Type == MeshType.MeshType_Skinned && skeleton != "")
+                    if (kept != null)
+                    {
+                        // the kept scene already has this skeleton
+                    }
+                    else if (withSkeleton)
                     {
                         // skinned mesh requires external skeleton
                         m_task?.Update("Writing skeleton");
@@ -173,6 +213,12 @@ namespace MeshSetPlugin
                         m_task?.Update("Writing composite skeleton");
                         FbxNode rootNode = FBXCreateCompositeSkeleton(scene, meshSets[0].Lods[0].PartTransforms, ref boneNodes);
                         scene.RootNode.AddChild(rootNode);
+                    }
+
+                    if (keptKey != null && kept == null)
+                    {
+                        kept = new KeptScene { Scene = scene, BoneNodes = boneNodes, BoneCount = m_boneCount };
+                        s_keptScenes[keptKey] = kept;
                     }
 
                     m_currentProgress++;
@@ -246,7 +292,16 @@ namespace MeshSetPlugin
             }
             finally
             {
-                if (reuse && finished)
+                if (reuse && finished && kept != null)
+                {
+                    // the scene and its skeleton stay; the mesh's own objects go, newest first, one by one
+                    // (a recursive destroy of a cluster would take the bone it links to with it)
+                    for (int i = m_meshObjects.Count - 1; i >= 0; i--)
+                    {
+                        m_meshObjects[i].Destroy(false);
+                    }
+                }
+                else if (reuse && finished)
                 {
                     // the manager stays for the next mesh; the scene and what it owns go
                     scene.Destroy(true);
@@ -258,9 +313,11 @@ namespace MeshSetPlugin
                         s_sharedManager = null;
                         s_sharedSettings = null;
                         s_sharedUses = 0;
+                        s_keptScenes.Clear();
                     }
                     manager.Dispose();
                 }
+                m_meshObjects = null;
                 m_prepared = null;
                 if (Timing != null) FbxLayerElementArray.ResetBuffering();
             }
@@ -592,6 +649,10 @@ namespace MeshSetPlugin
             FbxNode meshNode = (m_flattenHierarchy)
                 ? scene.RootNode
                 : new FbxNode(scene, lod.ShortName);
+            if (!m_flattenHierarchy)
+            {
+                m_meshObjects?.Add(meshNode);
+            }
 
             using (NativeReader reader = new NativeReader(OpenLodStream(lod)))
             {
@@ -769,6 +830,7 @@ namespace MeshSetPlugin
         {
             FbxMesh meshAttribute = new FbxMesh(actor.GetNodeAttribute(FbxNodeAttribute.EType.eMesh));
             FbxSkin skin = new FbxSkin(scene, "");
+            m_meshObjects?.Add(skin);
 
             ushort[] boneIndices = data.BoneIndices;
             float[] boneWeights = data.BoneWeights;
@@ -816,6 +878,7 @@ namespace MeshSetPlugin
                         {
                             // add new cluster
                             boneClusters[subIndex] = new FbxCluster(scene, "");
+                            m_meshObjects?.Add(boneClusters[subIndex]);
                             boneClusters[subIndex].SetLink(boneNodes[subIndex]);
                             boneClusters[subIndex].SetLinkMode(FbxCluster.ELinkMode.eTotalOne);
 
@@ -894,6 +957,7 @@ namespace MeshSetPlugin
             foreach (int subIndex in order)
             {
                 FbxCluster cluster = new FbxCluster(scene, "");
+                m_meshObjects?.Add(cluster);
                 cluster.SetLink(boneNodes[subIndex]);
                 cluster.SetLinkMode(FbxCluster.ELinkMode.eTotalOne);
 
@@ -943,6 +1007,7 @@ namespace MeshSetPlugin
             if (totalNodes.Count > 0)
             {
                 FbxPose fbxPose = new FbxPose(scene, section.Name) { IsBindPose = true };
+                m_meshObjects?.Add(fbxPose);
 
                 for (int i = 0; i < totalNodes.Count; i++)
                 {
@@ -1557,6 +1622,8 @@ namespace MeshSetPlugin
 
             FbxNode actor = new FbxNode(scene, section.Name);
             FbxMesh fmesh = new FbxMesh(scene, section.Name);
+            m_meshObjects?.Add(actor);
+            m_meshObjects?.Add(fmesh);
 
             FbxLayerElementNormal layerElemNormal = null;
             FbxLayerElementTangent layerElemTangent = null;
