@@ -209,6 +209,7 @@ namespace Frosty.Core
             state.Watch = Stopwatch.StartNew();
             BatchExportTiming.Reset();
 
+            bool ended = false;
             FrostyTaskWindow.Show("Batch Export", "", task =>
             {
                 state.Task = task;
@@ -238,8 +239,12 @@ namespace Frosty.Core
                 foreach (Item item in items.Where(i => i.Result?.Status == BatchExportStatus.Failed && i.Started != DateTime.MinValue))
                     RemovePartialFiles(BasePath(job.Root, item.Entry, job.KeepStructure, item.FlatName), item.IsMesh, job.Settings, item.Started);
                 task.Update("Writing the log", 100.0);
+                ended = true;
             }, showCancelButton: true, cancelCallback: task => state.Cancel = true);
 
+            // [DAI fix] the window was closed some other way: stop the threads still working
+            if (!ended)
+                state.Cancel = true;
             watch.Stop();
             try
             {
@@ -252,7 +257,8 @@ namespace Frosty.Core
             Stop stop = state.Error != null ? Stop.Error : state.StoppedForDisk ? Stop.Disk : state.Cancel ? Stop.Cancelled : Stop.None;
             string phases = $"textures converted by {FormatTime(TimeSpan.FromTicks(state.TexturesDoneTicks))}, meshes by {FormatTime(TimeSpan.FromTicks(state.MeshesDoneTicks))}, last file written at {FormatTime(state.WritesDone)}";
             App.Logger.Log("Batch export timing: " + phases);
-            phases += "; mesh time summed over threads: " + BatchExportTiming.Summary();
+            if (job.Meshes.Count > 0)
+                phases += "; mesh time summed over threads: " + BatchExportTiming.Summary();
             string logPath = WriteLog(job, items, watch.Elapsed, stop, state.Error, ThreadsText(job, threads) + "; " + phases);
             ShowSummary(job, items, watch.Elapsed, stop, state.Error, logPath);
         }
@@ -262,7 +268,7 @@ namespace Frosty.Core
             return job.SlowStorage ? "slow storage: one file at a time" : $"{threads} threads, up to {MeshesAtOnce(job, threads)} meshes at a time";
         }
 
-        // only one mesh at a time is inside the FBX library; the others read and decode theirs meanwhile
+        // [DAI fix] only one mesh at a time is inside the FBX library; the others read and decode theirs meanwhile
         private static int MeshesAtOnce(BatchExportJob job, int threads)
         {
             return job.SlowStorage ? 1 : Math.Min(4, threads);

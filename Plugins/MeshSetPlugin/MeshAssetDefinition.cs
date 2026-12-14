@@ -153,7 +153,7 @@ namespace MeshSetPlugin
 
             BatchExportTiming.Add(BatchExportTiming.Load, timing);
 
-            // everything that isn't an FBX call happens here, on this thread, so only the FBX part waits for the lock
+            // [DAI fix] everything that isn't an FBX call happens here, so only the FBX part waits for the lock
             Dictionary<Guid, byte[]> chunks = new Dictionary<Guid, byte[]>();
             foreach (MeshSetLod lod in meshSet.Lods)
             {
@@ -181,7 +181,7 @@ namespace MeshSetPlugin
             BatchExportTiming.Add(BatchExportTiming.Decode, timing);
             if (System.Threading.Interlocked.Exchange(ref s_endHooked, 1) == 0)
             {
-                // the FBX manager kept between meshes is destroyed when the batch ends
+                // [DAI fix] the FBX manager kept between meshes is destroyed when the batch ends
                 BatchExportTiming.AtEnd(() => { lock (s_fbxLock) FBXExporter.ReleaseShared(); });
             }
             lock (s_fbxLock)

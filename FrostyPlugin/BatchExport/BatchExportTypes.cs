@@ -14,7 +14,7 @@ namespace Frosty.Core
         public string Scale { get; set; } = "Meters";
         public bool FlattenHierarchy { get; set; } = true;
         public bool ExportSingleLod { get; set; } = true;
-        // FBX files without the compression inside them: quicker to write, about 3 times the size
+        // [DAI fix] FBX files without the compression inside them: quicker to write, about 3 times the size
         public bool FasterMeshes { get; set; }
 
         // set by the batch exporter: hands a finished file to its writer thread; null writes straight away
@@ -45,10 +45,10 @@ namespace Frosty.Core
         public static void CountManager() => System.Threading.Interlocked.Increment(ref s_managers);
         public static void CountKeptScene() => System.Threading.Interlocked.Increment(ref s_keptScenes);
 
-        // every 32nd mesh, so a leak shows up without slowing the run
+        // the first mesh and every 32nd after it, so a leak shows up without slowing the run
         public static void SampleMemory()
         {
-            if ((System.Threading.Interlocked.Increment(ref s_meshes) & 31) != 0)
+            if ((System.Threading.Interlocked.Increment(ref s_meshes) & 31) != 1)
                 return;
             long bytes;
             using (System.Diagnostics.Process process = System.Diagnostics.Process.GetCurrentProcess())
