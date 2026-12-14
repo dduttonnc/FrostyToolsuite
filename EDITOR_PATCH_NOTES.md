@@ -40,6 +40,12 @@ Bug Fixes:
 - Editor: exporting a mod no longer crashes when an asset a plugin normally saves (a weapon difficulty table, for example) was edited in an early project or an imported mod. It goes into the mod whole and the log names it
 - Editor: outside Dragon Age: Inquisition, the Import Project tooltip and the message for an old-format mod no longer mention .daimod files
 - Editor: replacing a sound with a longer one no longer crashes with 'Array dimensions exceeded supported range'. Importing into one of several sounds that share a file also keeps the other sounds and the right start point, and a sound too long to import is cut with a warning in the log instead of silently. A track that shares its audio with another track is refused with a message in the log
+- Editor: a save that hits an error no longer closes the Editor with nothing saved. A message names the asset that could not be saved, your edits stay open and still count as unsaved, and the project file already on disk is kept
+- Editor: autosave no longer stops for the rest of the session after one failed autosave. The error goes in the Log window and it tries again at the next autosave. It also waits while an import, export or save is running
+- Editor: answering Yes to "save changes?" and then cancelling Save As, or a save that fails, now stops New Project, Open, Recent Projects and closing the Editor, instead of carrying on and losing the changes
+- Editor: opening a recent project with unsaved changes no longer crashes right after saving
+- Editor: an error during an import, export or another task with a progress window no longer closes the Editor. The error shows, goes in the Log window and a crash log, and a failed texture import is no longer logged as a success. Check what the task was changing before you save
+- Editor: the crash copy of a project goes to your custom autosave folder when one is set, and a crash copy that fails no longer hides the crash window
 
 v1.7.9.1 - 2026.12.10.2
 --------
