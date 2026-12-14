@@ -32,13 +32,14 @@ namespace Frosty.Core
     // experiment: time spent per mesh phase, summed over all threads
     public static class BatchExportTiming
     {
-        public static readonly string[] Names = { "ebx+res", "chunks", "waiting for FBX", "FBX setup", "skeleton", "building", "writing file", "of building: vertices", "triangles", "edges+smoothing", "skin+bind pose" };
-        public const int Load = 0, Chunks = 1, Wait = 2, Setup = 3, Skeleton = 4, Build = 5, Write = 6, BuildVertices = 7, BuildTriangles = 8, BuildEdges = 9, BuildSkin = 10;
-        private static readonly long[] s_ticks = new long[11];
+        public static readonly string[] Names = { "ebx+res", "chunks", "waiting for FBX", "FBX setup", "skeleton", "building", "writing file", "of building: vertices", "triangles", "edges+smoothing", "skin+bind pose", "decoding before the lock", "of writing: open file", "export", "close file", "FBX cleanup" };
+        public const int Load = 0, Chunks = 1, Wait = 2, Setup = 3, Skeleton = 4, Build = 5, Write = 6, BuildVertices = 7, BuildTriangles = 8, BuildEdges = 9, BuildSkin = 10, Decode = 11, WriteOpen = 12, WriteExport = 13, WriteClose = 14, WriteCleanup = 15;
+        private static readonly long[] s_ticks = new long[16];
 
         // experiment: FBX array compression level, -1 = the library's own setting
         public static int FbxCompressLevel = -1;
         public static bool BulkArrays;
+        public static bool DecodeFirst;
         public static string FbxSettingsSeen;
 
         public static void Add(int phase, System.Diagnostics.Stopwatch watch)

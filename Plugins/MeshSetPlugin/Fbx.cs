@@ -2096,21 +2096,50 @@ namespace MeshSetPlugin.Fbx
                 return;
             }
 
-            int items = m_pendingCount / m_pendingStride;
+            WriteBlock(m_pending, m_pendingCount, m_pendingStride, m_pendingType);
+            m_pendingCount = 0;
+        }
+
+        private void WriteBlock(double[] values, int count, int stride, EFbxType type)
+        {
+            if (count == 0)
+            {
+                return;
+            }
+
+            int items = count / stride;
             int start = GetCountInternal(pHandle);
             // every new item is overwritten below, so the clear mode doesn't matter
             if (!ResizeInternal(pHandle, start + items, 0))
             {
                 throw new InvalidOperationException("The FBX library couldn't grow a layer array");
             }
-            IntPtr data = GetLockedInternal(pHandle, ReadWriteLock, m_pendingType);
+            IntPtr data = GetLockedInternal(pHandle, ReadWriteLock, type);
             if (data == IntPtr.Zero)
             {
                 throw new InvalidOperationException("The FBX library couldn't lock a layer array for writing");
             }
-            Marshal.Copy(m_pending, 0, data + start * m_pendingStride * 8, m_pendingCount);
-            ReleaseInternal(pHandle, ref data, m_pendingType);
-            m_pendingCount = 0;
+            Marshal.Copy(values, 0, data + start * stride * 8, count);
+            ReleaseInternal(pHandle, ref data, type);
+        }
+
+        // adds values already laid out as the array stores them: 2 doubles per UV, 4 per anything else
+        public void AddRange(double[] values, int count, int stride)
+        {
+            EFbxType type = stride == 2 ? EFbxType.eFbxDouble2 : EFbxType.eFbxDouble4;
+            if (BufferAdds)
+            {
+                Flush();
+                WriteBlock(values, count, stride, type);
+                return;
+            }
+
+            IntPtr ptr = Scratch;
+            for (int i = 0; i + stride <= count; i += stride)
+            {
+                Marshal.Copy(values, i, ptr, stride);
+                AddInternal(pHandle, ptr, type);
+            }
         }
 
         public static void FlushAll()

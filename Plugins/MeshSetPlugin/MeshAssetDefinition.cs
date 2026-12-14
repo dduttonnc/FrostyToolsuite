@@ -177,6 +177,12 @@ namespace MeshSetPlugin
             BatchExportTiming.Add(BatchExportTiming.Load, timing);
 
             FBXExporter exporter = new FBXExporter(null) { PreloadedChunks = chunks, Timing = timing, PreloadedSkeleton = skeletonAsset };
+            if (BatchExportTiming.DecodeFirst)
+            {
+                // experiment: vertices, triangles and bone weights are decoded here, outside the FBX lock
+                exporter.Prepare(settings.ExportSingleLod, false, skeleton != "" || meshSet.Type == MeshType.MeshType_Composite, meshSet);
+                BatchExportTiming.Add(BatchExportTiming.Decode, timing);
+            }
             lock (s_fbxLock)
             {
                 BatchExportTiming.Add(BatchExportTiming.Wait, timing);

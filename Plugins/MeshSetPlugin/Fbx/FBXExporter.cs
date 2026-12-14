@@ -33,6 +33,7 @@ namespace MeshSetPlugin
         public Dictionary<Guid, byte[]> PreloadedChunks { get; set; }
         public System.Diagnostics.Stopwatch Timing { get; set; }
         public dynamic PreloadedSkeleton { get; set; }
+        private Dictionary<MeshSetSection, SectionData> m_prepared;
 
         public FBXExporter(FrostyTaskWindow inTask)
         {
@@ -47,6 +48,7 @@ namespace MeshSetPlugin
             m_flattenHierarchy = inFlattenHierarchy;
             m_exportSingleLod = inExportSingleLod;
             m_exportNonRenderable = inExportNonRenderable;
+            System.Diagnostics.Stopwatch cleanupPart = null;
             try
             {
                 using (FbxManager manager = new FbxManager())
@@ -73,7 +75,7 @@ namespace MeshSetPlugin
                         settings.SetBoolProp(deterministic, true);
                         FbxLayerElementArray.BufferAdds = BatchExportTiming.BulkArrays;
                         if (BatchExportTiming.FbxSettingsSeen == null)
-                            BatchExportTiming.FbxSettingsSeen = before + $"; used: arrays {settings.GetIntProp(arrays, -99)}, level {settings.GetIntProp(level, -99)}, deterministic {settings.GetIntProp(deterministic, -99)}, bulk arrays {(BatchExportTiming.BulkArrays ? "on" : "off")}";
+                            BatchExportTiming.FbxSettingsSeen = before + $"; used: arrays {settings.GetIntProp(arrays, -99)}, level {settings.GetIntProp(level, -99)}, deterministic {settings.GetIntProp(deterministic, -99)}, bulk arrays {(BatchExportTiming.BulkArrays ? "on" : "off")}, decode first {(BatchExportTiming.DecodeFirst ? "on" : "off")}";
                     }
                     manager.SetIOSettings(settings);
 
@@ -169,6 +171,7 @@ namespace MeshSetPlugin
                     FbxLayerElementArray.FlushAll();
                     if (Timing != null) BatchExportTiming.Add(BatchExportTiming.Build, Timing);
 
+                    System.Diagnostics.Stopwatch writePart = Timing != null ? System.Diagnostics.Stopwatch.StartNew() : null;
                     using (FbxExporter exporter = new FbxExporter(manager, ""))
                     {
                         exporter.SetFileExportVersion("FBX" + fbxVersion + "00");
@@ -183,7 +186,9 @@ namespace MeshSetPlugin
                                 {
                                     if (exporter.Initialize(filename, i, settings))
                                     {
+                                        if (writePart != null) BatchExportTiming.AddPart(BatchExportTiming.WriteOpen, writePart);
                                         exporter.Export(scene);
+                                        if (writePart != null) BatchExportTiming.AddPart(BatchExportTiming.WriteExport, writePart);
                                     }
 
                                     break;
@@ -192,13 +197,18 @@ namespace MeshSetPlugin
                         }
                     }
 
+                    if (writePart != null) BatchExportTiming.AddPart(BatchExportTiming.WriteClose, writePart);
                     m_geomConverter.Dispose();
+                    cleanupPart = writePart;
                 }
             }
             finally
             {
+                m_prepared = null;
                 if (Timing != null) FbxLayerElementArray.ResetBuffering();
             }
+            // leaving the block above destroys the FBX manager and everything in the scene
+            if (cleanupPart != null) BatchExportTiming.AddPart(BatchExportTiming.WriteCleanup, cleanupPart);
             if (Timing != null) BatchExportTiming.Add(BatchExportTiming.Write, Timing);
         }
 
@@ -459,6 +469,58 @@ namespace MeshSetPlugin
             return boneNodes[0];
         }
 
+        private Stream OpenLodStream(MeshSetLod lod)
+        {
+            return (lod.ChunkId != Guid.Empty)
+                ? (PreloadedChunks != null && PreloadedChunks.TryGetValue(lod.ChunkId, out byte[] preloaded)
+                    ? new MemoryStream(preloaded)
+                    : App.AssetManager.GetChunk(App.AssetManager.GetChunkEntry(lod.ChunkId)))
+                : new MemoryStream(lod.InlineData);
+        }
+
+        // [DAI fix] batch export calls this before it takes the FBX lock: every section ExportFBX is going to
+        // write gets decoded here, so the locked part is left with the FBX calls only
+        public void Prepare(bool exportSingleLod, bool exportNonRenderable, bool withSkin, params MeshSet[] meshSets)
+        {
+            Dictionary<MeshSetSection, SectionData> prepared = new Dictionary<MeshSetSection, SectionData>(new SectionComparer());
+            foreach (MeshSet meshSet in meshSets)
+            {
+                foreach (MeshSetLod lod in meshSet.Lods)
+                {
+                    int indexSize = (lod.IndexUnitSize / 8);
+                    using (NativeReader reader = new NativeReader(OpenLodStream(lod)))
+                    {
+                        foreach (MeshSetSection section in lod.Sections)
+                        {
+                            if (!lod.IsSectionRenderable(section) && !exportNonRenderable)
+                            {
+                                continue;
+                            }
+
+                            SectionData data = DecodeSection(section, lod.VertexBufferSize, indexSize, reader);
+                            if (withSkin && (lod.Type == MeshType.MeshType_Skinned || lod.Type == MeshType.MeshType_Composite))
+                            {
+                                DecodeSkin(section, lod.Type, reader, data);
+                            }
+                            prepared[section] = data;
+                        }
+                    }
+
+                    if (exportSingleLod)
+                    {
+                        break;
+                    }
+                }
+            }
+            m_prepared = prepared;
+        }
+
+        private class SectionComparer : IEqualityComparer<MeshSetSection>
+        {
+            public bool Equals(MeshSetSection a, MeshSetSection b) => ReferenceEquals(a, b);
+            public int GetHashCode(MeshSetSection section) => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(section);
+        }
+
         /// <summary>
         /// Creates the FBX mesh
         /// </summary>
@@ -470,13 +532,7 @@ namespace MeshSetPlugin
                 ? scene.RootNode
                 : new FbxNode(scene, lod.ShortName);
 
-            Stream chunkStream = (lod.ChunkId != Guid.Empty)
-                ? (PreloadedChunks != null && PreloadedChunks.TryGetValue(lod.ChunkId, out byte[] preloaded)
-                    ? new MemoryStream(preloaded)
-                    : App.AssetManager.GetChunk(App.AssetManager.GetChunkEntry(lod.ChunkId)))
-                : new MemoryStream(lod.InlineData);
-
-            using (NativeReader reader = new NativeReader(chunkStream))
+            using (NativeReader reader = new NativeReader(OpenLodStream(lod)))
             {
                 foreach (MeshSetSection section in lod.Sections)
                 {
@@ -487,7 +543,16 @@ namespace MeshSetPlugin
 
                     m_task?.Update(progress: (m_currentProgress++ / (double)m_totalExportCount) * 100.0);
 
-                    FbxNode actor = FBXExportSubObject(scene, section, lod.VertexBufferSize, indexSize, reader);
+                    // batch export decoded this section before it took the FBX lock; single export decodes it here
+                    System.Diagnostics.Stopwatch part = Timing != null ? System.Diagnostics.Stopwatch.StartNew() : null;
+                    SectionData data = null;
+                    if (m_prepared == null || !m_prepared.TryGetValue(section, out data))
+                    {
+                        data = DecodeSection(section, lod.VertexBufferSize, indexSize, reader);
+                    }
+                    m_prepared?.Remove(section);
+
+                    FbxNode actor = EmitSection(scene, section, data, part);
                     if (m_flattenHierarchy)
                     {
                         actor.Name = $"{section.Name}:lod.00{lod.ShortName.Last()}";
@@ -522,8 +587,12 @@ namespace MeshSetPlugin
                             }
                         }
 
-                        System.Diagnostics.Stopwatch part = Timing != null ? System.Diagnostics.Stopwatch.StartNew() : null;
-                        FBXCreateSkin(scene, section, actor, boneNodes, boneList, lod.Type, reader);
+                        part?.Restart();
+                        if (data.BoneIndices == null)
+                        {
+                            DecodeSkin(section, lod.Type, reader, data);
+                        }
+                        FBXCreateSkin(scene, section, actor, boneNodes, boneList, data);
                         FBXCreateBindPose(scene, section, actor);
                         if (part != null) BatchExportTiming.AddPart(BatchExportTiming.BuildSkin, part);
                     }
@@ -536,15 +605,11 @@ namespace MeshSetPlugin
             }
         }
 
-        /// <summary>
-        /// Creates the skin modifier for the specified section
-        /// </summary>
-        private void FBXCreateSkin(FbxScene scene, MeshSetSection section, FbxNode actor, List<FbxNode> boneNodes, List<ushort> boneList, MeshType meshType, NativeReader reader)
+        // [DAI fix] reads a section's bone indices and weights, 8 per vertex. No FBX calls.
+        private void DecodeSkin(MeshSetSection section, MeshType meshType, NativeReader reader, SectionData data)
         {
-            FbxMesh meshAttribute = new FbxMesh(actor.GetNodeAttribute(FbxNodeAttribute.EType.eMesh));
-            FbxSkin skin = new FbxSkin(scene, "");
-
-            List<FbxCluster> boneClusters = new List<FbxCluster>();
+            ushort[] allIndices = new ushort[section.VertexCount * 8];
+            float[] allWeights = new float[section.VertexCount * 8];
             for (int i = 0; i < section.VertexCount; i++)
             {
                 ushort[] boneIndices = new ushort[8];
@@ -628,11 +693,33 @@ namespace MeshSetPlugin
                     boneWeights[0] = 1.0f;
                 }
 
+                Array.Copy(boneIndices, 0, allIndices, i * 8, 8);
+                Array.Copy(boneWeights, 0, allWeights, i * 8, 8);
+            }
+
+            data.BoneIndices = allIndices;
+            data.BoneWeights = allWeights;
+        }
+
+        /// <summary>
+        /// Creates the skin modifier for the specified section
+        /// </summary>
+        private void FBXCreateSkin(FbxScene scene, MeshSetSection section, FbxNode actor, List<FbxNode> boneNodes, List<ushort> boneList, SectionData data)
+        {
+            FbxMesh meshAttribute = new FbxMesh(actor.GetNodeAttribute(FbxNodeAttribute.EType.eMesh));
+            FbxSkin skin = new FbxSkin(scene, "");
+
+            ushort[] boneIndices = data.BoneIndices;
+            float[] boneWeights = data.BoneWeights;
+
+            List<FbxCluster> boneClusters = new List<FbxCluster>();
+            for (int i = 0; i < section.VertexCount; i++)
+            {
                 for (int j = 0; j < 8; j++)
                 {
-                    if (boneWeights[j] > 0.0f)
+                    if (boneWeights[(i * 8) + j] > 0.0f)
                     {
-                        int subIndex = boneIndices[j];
+                        int subIndex = boneIndices[(i * 8) + j];
                         //if (!ProfilesLibrary.IsLoaded(ProfileVersion.StarWarsBattlefrontII,
                         //    ProfileVersion.Battlefield5,
                         //    ProfileVersion.PlantsVsZombiesBattleforNeighborville,
@@ -670,7 +757,7 @@ namespace MeshSetPlugin
                             skin.AddCluster(boneClusters[subIndex]);
                         }
 
-                        boneClusters[subIndex].AddControlPointIndex(i, boneWeights[j]);
+                        boneClusters[subIndex].AddControlPointIndex(i, boneWeights[(i * 8) + j]);
                     }
                 }
             }
@@ -684,6 +771,7 @@ namespace MeshSetPlugin
         private void FBXCreateBindPose(FbxScene scene, MeshSetSection section, FbxNode actor)
         {
             List<FbxNode> totalNodes = new List<FbxNode>();
+            HashSet<IntPtr> seenNodes = new HashSet<IntPtr>();
             FbxMesh geomAttribute = new FbxMesh(actor.GetNodeAttribute(FbxNodeAttribute.EType.eMesh));
 
             int skinCount = geomAttribute.GetDeformerCount(FbxDeformer.EDeformerType.eSkin);
@@ -703,7 +791,7 @@ namespace MeshSetPlugin
                     for (int j = 0; j < skin.ClusterCount; j++)
                     {
                         FbxNode link = skin.GetCluster(j).GetLink();
-                        FBXAddNodeRecursively(totalNodes, link);
+                        FBXAddNodeRecursively(totalNodes, seenNodes, link);
                     }
                 }
 
@@ -726,30 +814,103 @@ namespace MeshSetPlugin
             }
         }
 
-        /// <summary>
-        /// Turns mesh data into FBX export data
-        /// </summary>
-        private FbxNode FBXExportSubObject(FbxScene scene, MeshSetSection section, long indicesOffset, int indexSize, NativeReader reader)
+        // [DAI fix] a section's vertex data as plain arrays, so decoding needs no FBX calls
+        private enum LayerKind { Normal, Tangent, Binormal, UV, VertexColor }
+
+        private class LayerBuf
+        {
+            public LayerKind Kind;
+            public string Name;
+            public double[] Data;
+            public int Count;
+
+            // same member names as the FBX layer elements, so the decode loop reads as it always did
+            public LayerBuf DirectArray => this;
+            public int Stride => Kind == LayerKind.UV ? 2 : 4;
+
+            private void Grow(int extra)
+            {
+                if (Count + extra > Data.Length)
+                {
+                    Array.Resize(ref Data, Math.Max(Data.Length * 2, Count + extra));
+                }
+            }
+
+            public void Add(double x, double y, double z, double w = 0.0)
+            {
+                Grow(4);
+                Data[Count++] = x;
+                Data[Count++] = y;
+                Data[Count++] = z;
+                Data[Count++] = w;
+            }
+
+            public void Add(double x, double y)
+            {
+                Grow(2);
+                Data[Count++] = x;
+                Data[Count++] = y;
+            }
+
+            public void GetAt(int index, out Vector4 outValue)
+            {
+                int at = index * 4;
+                outValue = new Vector4((float)Data[at], (float)Data[at + 1], (float)Data[at + 2], (float)Data[at + 3]);
+            }
+        }
+
+        private class SectionData
+        {
+            public readonly int VertexCount;
+            public readonly double[] Positions;
+            public bool HasPositions;
+            // every layer in the order it was made, also ones a later layer replaced
+            public readonly List<LayerBuf> Created = new List<LayerBuf>();
+            public LayerBuf Normal;
+            public LayerBuf Tangent;
+            public LayerBuf Binormal;
+            public LayerBuf[] VertexColor;
+            public LayerBuf[] UV;
+            public int[] Indices;
+            // 8 per vertex, null until the skin is decoded
+            public ushort[] BoneIndices;
+            public float[] BoneWeights;
+
+            public SectionData(int vertexCount)
+            {
+                VertexCount = vertexCount;
+                Positions = new double[vertexCount * 4];
+            }
+
+            public LayerBuf NewLayer(LayerKind kind, string name)
+            {
+                LayerBuf buf = new LayerBuf { Kind = kind, Name = name };
+                buf.Data = new double[Math.Max(16, VertexCount * buf.Stride)];
+                Created.Add(buf);
+                return buf;
+            }
+        }
+
+        private static readonly object s_gpuLock = new object();
+
+        // [DAI fix] reads a section's vertices and triangles into plain arrays. It makes no FBX calls, so batch
+        // export can run it before it takes the FBX lock.
+        private SectionData DecodeSection(MeshSetSection section, long indicesOffset, int indexSize, NativeReader reader)
         {
             const int MAX_CHANNELS = 15;
 
-            FbxNode actor = new FbxNode(scene, section.Name);
-            FbxMesh fmesh = new FbxMesh(scene, section.Name);
+            SectionData data = new SectionData((int)section.VertexCount);
 
-            FbxLayerElementNormal layerElemNormal = null;
-            FbxLayerElementTangent layerElemTangent = null;
-            FbxLayerElementBinormal layerElemBinormal = null;
-            FbxLayerElementVertexColor[] layerElemVertexColor = new FbxLayerElementVertexColor[MAX_CHANNELS];
-            FbxLayerElementUV[] layerElemUV = new FbxLayerElementUV[MAX_CHANNELS];
+            LayerBuf layerElemNormal = null;
+            LayerBuf layerElemTangent = null;
+            LayerBuf layerElemBinormal = null;
+            LayerBuf[] layerElemVertexColor = new LayerBuf[MAX_CHANNELS];
+            LayerBuf[] layerElemUV = new LayerBuf[MAX_CHANNELS];
 
             Dictionary<VertexElementUsage, int> uvMapping = new Dictionary<VertexElementUsage, int>();
             Dictionary<VertexElementUsage, int> colorMapping = new Dictionary<VertexElementUsage, int>();
 
-            System.Diagnostics.Stopwatch part = Timing != null ? System.Diagnostics.Stopwatch.StartNew() : null;
             reader.Position = section.VertexOffset;
-            fmesh.InitControlPoints((int)section.VertexCount);
-
-            IntPtr buffer = fmesh.GetControlPoints();
             int uvChannelIndex = 0;
             int colorChannelIndex = 0;
 
@@ -787,15 +948,17 @@ namespace MeshSetPlugin
                             {
                                 unsafe
                                 {
-                                    double* ptr = (double*)(buffer);
+                                    double[] ptr = data.Positions;
                                     if (elem.Format == VertexElementFormat.Float3)
                                     {
+                                        data.HasPositions = true;
                                         ptr[(i * 4) + 0] = reader.ReadFloat();
                                         ptr[(i * 4) + 1] = reader.ReadFloat();
                                         ptr[(i * 4) + 2] = reader.ReadFloat();
                                     }
                                     else if (elem.Format == VertexElementFormat.Half3 || elem.Format == VertexElementFormat.Half4)
                                     {
+                                        data.HasPositions = true;
                                         ptr[(i * 4) + 0] = HalfUtils.Unpack(reader.ReadUShort());
                                         ptr[(i * 4) + 1] = HalfUtils.Unpack(reader.ReadUShort());
                                         ptr[(i * 4) + 2] = HalfUtils.Unpack(reader.ReadUShort());
@@ -813,11 +976,7 @@ namespace MeshSetPlugin
                                 {
                                     if (layerElemTangent == null)
                                     {
-                                        layerElemTangent = new FbxLayerElementTangent(fmesh, "")
-                                        {
-                                            MappingMode = EMappingMode.eByControlPoint,
-                                            ReferenceMode = EReferenceMode.eDirect
-                                        };
+                                        layerElemTangent = data.NewLayer(LayerKind.Tangent, "");
                                     }
 
                                     if (elem.Format == VertexElementFormat.Half4)
@@ -849,11 +1008,7 @@ namespace MeshSetPlugin
                             {
                                 if (layerElemNormal == null)
                                 {
-                                    layerElemNormal = new FbxLayerElementNormal(fmesh, "")
-                                    {
-                                        MappingMode = EMappingMode.eByControlPoint,
-                                        ReferenceMode = EReferenceMode.eDirect
-                                    };
+                                    layerElemNormal = data.NewLayer(LayerKind.Normal, "");
                                 }
 
                                 normal.X = HalfUtils.Unpack(reader.ReadUShort());
@@ -867,11 +1022,7 @@ namespace MeshSetPlugin
                             {
                                 if (layerElemBinormal == null)
                                 {
-                                    layerElemBinormal = new FbxLayerElementBinormal(fmesh, "")
-                                    {
-                                        MappingMode = EMappingMode.eByControlPoint,
-                                        ReferenceMode = EReferenceMode.eDirect
-                                    };
+                                    layerElemBinormal = data.NewLayer(LayerKind.Binormal, "");
                                 }
 
                                 binormal.X = HalfUtils.Unpack(reader.ReadUShort());
@@ -885,11 +1036,7 @@ namespace MeshSetPlugin
                             {
                                 if (layerElemTangent == null)
                                 {
-                                    layerElemTangent = new FbxLayerElementTangent(fmesh, "")
-                                    {
-                                        MappingMode = EMappingMode.eByControlPoint,
-                                        ReferenceMode = EReferenceMode.eDirect
-                                    };
+                                    layerElemTangent = data.NewLayer(LayerKind.Tangent, "");
                                 }
 
                                 tangent.X = -HalfUtils.Unpack(reader.ReadUShort());
@@ -903,23 +1050,11 @@ namespace MeshSetPlugin
                             {
                                 if (layerElemTangent == null)
                                 {
-                                    layerElemNormal = new FbxLayerElementNormal(fmesh, "")
-                                    {
-                                        MappingMode = EMappingMode.eByControlPoint,
-                                        ReferenceMode = EReferenceMode.eDirect
-                                    };
+                                    layerElemNormal = data.NewLayer(LayerKind.Normal, "");
 
-                                    layerElemTangent = new FbxLayerElementTangent(fmesh, "")
-                                    {
-                                        MappingMode = EMappingMode.eByControlPoint,
-                                        ReferenceMode = EReferenceMode.eDirect
-                                    };
+                                    layerElemTangent = data.NewLayer(LayerKind.Tangent, "");
 
-                                    layerElemBinormal = new FbxLayerElementBinormal(fmesh, "")
-                                    {
-                                        MappingMode = EMappingMode.eByControlPoint,
-                                        ReferenceMode = EReferenceMode.eDirect
-                                    };
+                                    layerElemBinormal = data.NewLayer(LayerKind.Binormal, "");
                                 }
 
                                 if (elem.Format == VertexElementFormat.UByte4N)
@@ -943,11 +1078,7 @@ namespace MeshSetPlugin
                             {
                                 if (!uvMapping.ContainsKey(elem.Usage))
                                 {
-                                    layerElemUV[uvChannelIndex] = new FbxLayerElementUV(fmesh, "UVChannel" + uvChannelIndex)
-                                    {
-                                        MappingMode = EMappingMode.eByControlPoint,
-                                        ReferenceMode = EReferenceMode.eDirect
-                                    };
+                                    layerElemUV[uvChannelIndex] = data.NewLayer(LayerKind.UV, "UVChannel" + uvChannelIndex);
 
                                     uvMapping.Add(elem.Usage, uvChannelIndex);
                                     uvChannelIndex++;
@@ -971,11 +1102,7 @@ namespace MeshSetPlugin
                             {
                                 if (!colorMapping.ContainsKey(elem.Usage))
                                 {
-                                    layerElemVertexColor[colorChannelIndex] = new FbxLayerElementVertexColor(fmesh, "VColor" + (colorChannelIndex + 1))
-                                    {
-                                        MappingMode = EMappingMode.eByControlPoint,
-                                        ReferenceMode = EReferenceMode.eDirect
-                                    };
+                                    layerElemVertexColor[colorChannelIndex] = data.NewLayer(LayerKind.VertexColor, "VColor" + (colorChannelIndex + 1));
 
                                     colorMapping.Add(elem.Usage, colorChannelIndex);
                                     colorChannelIndex++;
@@ -1007,11 +1134,7 @@ namespace MeshSetPlugin
                                 {
                                     if (!uvMapping.ContainsKey(elem.Usage))
                                     {
-                                        layerElemUV[uvChannelIndex] = new FbxLayerElementUV(fmesh, channelName)
-                                        {
-                                            MappingMode = EMappingMode.eByControlPoint,
-                                            ReferenceMode = EReferenceMode.eDirect
-                                        };
+                                        layerElemUV[uvChannelIndex] = data.NewLayer(LayerKind.UV, channelName);
 
                                         uvMapping.Add(elem.Usage, uvChannelIndex);
                                         uvChannelIndex++;
@@ -1044,11 +1167,7 @@ namespace MeshSetPlugin
                                 {
                                     if (!colorMapping.ContainsKey(elem.Usage))
                                     {
-                                        layerElemVertexColor[colorChannelIndex] = new FbxLayerElementVertexColor(fmesh, channelName)
-                                        {
-                                            MappingMode = EMappingMode.eByControlPoint,
-                                            ReferenceMode = EReferenceMode.eDirect
-                                        };
+                                        layerElemVertexColor[colorChannelIndex] = data.NewLayer(LayerKind.VertexColor, channelName);
 
                                         colorMapping.Add(elem.Usage, colorChannelIndex);
                                         colorChannelIndex++;
@@ -1082,11 +1201,7 @@ namespace MeshSetPlugin
                                 {
                                     if (!colorMapping.ContainsKey(elem.Usage))
                                     {
-                                        layerElemVertexColor[colorChannelIndex] = new FbxLayerElementVertexColor(fmesh, channelName)
-                                        {
-                                            MappingMode = EMappingMode.eByControlPoint,
-                                            ReferenceMode = EReferenceMode.eDirect
-                                        };
+                                        layerElemVertexColor[colorChannelIndex] = data.NewLayer(LayerKind.VertexColor, channelName);
 
                                         colorMapping.Add(elem.Usage, colorChannelIndex);
                                         colorChannelIndex++;
@@ -1101,11 +1216,7 @@ namespace MeshSetPlugin
                                 {
                                     if (!colorMapping.ContainsKey(elem.Usage))
                                     {
-                                        layerElemVertexColor[colorChannelIndex] = new FbxLayerElementVertexColor(fmesh, channelName)
-                                        {
-                                            MappingMode = EMappingMode.eByControlPoint,
-                                            ReferenceMode = EReferenceMode.eDirect
-                                        };
+                                        layerElemVertexColor[colorChannelIndex] = data.NewLayer(LayerKind.VertexColor, channelName);
 
                                         colorMapping.Add(elem.Usage, colorChannelIndex);
                                         colorChannelIndex++;
@@ -1122,11 +1233,7 @@ namespace MeshSetPlugin
                                 {
                                     if (!colorMapping.ContainsKey(elem.Usage))
                                     {
-                                        layerElemVertexColor[colorChannelIndex] = new FbxLayerElementVertexColor(fmesh, channelName)
-                                        {
-                                            MappingMode = EMappingMode.eByControlPoint,
-                                            ReferenceMode = EReferenceMode.eDirect
-                                        };
+                                        layerElemVertexColor[colorChannelIndex] = data.NewLayer(LayerKind.VertexColor, channelName);
 
                                         colorMapping.Add(elem.Usage, colorChannelIndex);
                                         colorChannelIndex++;
@@ -1160,11 +1267,7 @@ namespace MeshSetPlugin
             if (packedBinormal)
             {
                 // calculate binormal using the normal/tangent and binormal sign
-                layerElemBinormal = new FbxLayerElementBinormal(fmesh, "")
-                {
-                    MappingMode = EMappingMode.eByControlPoint,
-                    ReferenceMode = EReferenceMode.eDirect
-                };
+                layerElemBinormal = data.NewLayer(LayerKind.Binormal, "");
 
                 Vector4 n;
                 Vector4 t;
@@ -1181,7 +1284,8 @@ namespace MeshSetPlugin
                 }
             }
 
-            if (tangentSpaceUnpack)
+            // the unpack runs on the graphics card, one at a time
+            if (tangentSpaceUnpack) lock (s_gpuLock)
             {
                 string shaderName = "UnpackAxisAngle";
                 int inputSize = tangentSpace.Count * 4 * 4;
@@ -1285,19 +1389,130 @@ namespace MeshSetPlugin
                 cs.Dispose();
             }
 
-            FbxLayerElementArray.FlushAll();
-            if (part != null) BatchExportTiming.AddPart(BatchExportTiming.BuildVertices, part);
+            data.Normal = layerElemNormal;
+            data.Tangent = layerElemTangent;
+            data.Binormal = layerElemBinormal;
+            data.VertexColor = layerElemVertexColor;
+            data.UV = layerElemUV;
+
             reader.Position = indicesOffset + (section.StartIndex * indexSize);
-            for (int i = 0; i < section.PrimitiveCount; i++)
+            data.Indices = new int[section.PrimitiveCount * 3];
+            for (int i = 0; i < data.Indices.Length; i++)
+            {
+                data.Indices[i] = (int)((indexSize == 2)
+                    ? reader.ReadUShort()
+                    : reader.ReadUInt()
+                    );
+            }
+
+            return data;
+        }
+
+        // the FBX half: builds the mesh from decoded data, in the order the old single function made its FBX objects
+        private FbxNode EmitSection(FbxScene scene, MeshSetSection section, SectionData data, System.Diagnostics.Stopwatch part)
+        {
+            const int MAX_CHANNELS = 15;
+
+            FbxNode actor = new FbxNode(scene, section.Name);
+            FbxMesh fmesh = new FbxMesh(scene, section.Name);
+
+            FbxLayerElementNormal layerElemNormal = null;
+            FbxLayerElementTangent layerElemTangent = null;
+            FbxLayerElementBinormal layerElemBinormal = null;
+            FbxLayerElementVertexColor[] layerElemVertexColor = new FbxLayerElementVertexColor[MAX_CHANNELS];
+            FbxLayerElementUV[] layerElemUV = new FbxLayerElementUV[MAX_CHANNELS];
+
+            fmesh.InitControlPoints((int)section.VertexCount);
+            if (data.HasPositions)
+            {
+                IntPtr buffer = fmesh.GetControlPoints();
+                unsafe
+                {
+                    // x, y and z only: the fourth value stays as the library set it
+                    double* ptr = (double*)(buffer);
+                    double[] positions = data.Positions;
+                    for (int i = 0; i < positions.Length; i += 4)
+                    {
+                        ptr[i + 0] = positions[i + 0];
+                        ptr[i + 1] = positions[i + 1];
+                        ptr[i + 2] = positions[i + 2];
+                    }
+                }
+            }
+
+            foreach (LayerBuf buf in data.Created)
+            {
+                FbxLayerElementArray array;
+                switch (buf.Kind)
+                {
+                    case LayerKind.Normal:
+                        {
+                            FbxLayerElementNormal elem = new FbxLayerElementNormal(fmesh, buf.Name)
+                            {
+                                MappingMode = EMappingMode.eByControlPoint,
+                                ReferenceMode = EReferenceMode.eDirect
+                            };
+                            if (buf == data.Normal) layerElemNormal = elem;
+                            array = elem.DirectArray;
+                            break;
+                        }
+                    case LayerKind.Tangent:
+                        {
+                            FbxLayerElementTangent elem = new FbxLayerElementTangent(fmesh, buf.Name)
+                            {
+                                MappingMode = EMappingMode.eByControlPoint,
+                                ReferenceMode = EReferenceMode.eDirect
+                            };
+                            if (buf == data.Tangent) layerElemTangent = elem;
+                            array = elem.DirectArray;
+                            break;
+                        }
+                    case LayerKind.Binormal:
+                        {
+                            FbxLayerElementBinormal elem = new FbxLayerElementBinormal(fmesh, buf.Name)
+                            {
+                                MappingMode = EMappingMode.eByControlPoint,
+                                ReferenceMode = EReferenceMode.eDirect
+                            };
+                            if (buf == data.Binormal) layerElemBinormal = elem;
+                            array = elem.DirectArray;
+                            break;
+                        }
+                    case LayerKind.UV:
+                        {
+                            FbxLayerElementUV elem = new FbxLayerElementUV(fmesh, buf.Name)
+                            {
+                                MappingMode = EMappingMode.eByControlPoint,
+                                ReferenceMode = EReferenceMode.eDirect
+                            };
+                            int channel = Array.IndexOf(data.UV, buf);
+                            if (channel >= 0) layerElemUV[channel] = elem;
+                            array = elem.DirectArray;
+                            break;
+                        }
+                    default:
+                        {
+                            FbxLayerElementVertexColor elem = new FbxLayerElementVertexColor(fmesh, buf.Name)
+                            {
+                                MappingMode = EMappingMode.eByControlPoint,
+                                ReferenceMode = EReferenceMode.eDirect
+                            };
+                            int channel = Array.IndexOf(data.VertexColor, buf);
+                            if (channel >= 0) layerElemVertexColor[channel] = elem;
+                            array = elem.DirectArray;
+                            break;
+                        }
+                }
+                array.AddRange(buf.Data, buf.Count, buf.Stride);
+            }
+
+            if (part != null) BatchExportTiming.AddPart(BatchExportTiming.BuildVertices, part);
+            for (int i = 0; i < data.Indices.Length; i += 3)
             {
                 fmesh.BeginPolygon(0);
                 for (int j = 0; j < 3; j++)
                 {
-                    int index = (int)((indexSize == 2)
-                        ? reader.ReadUShort()
-                        : reader.ReadUInt()
-                        );
-                    fmesh.AddPolygon(index);
+                    fmesh.AddPolygon(data.Indices[i + j]);
                 }
                 fmesh.EndPolygon();
             }
@@ -1349,13 +1564,14 @@ namespace MeshSetPlugin
             return actor;
         }
 
-        private void FBXAddNodeRecursively(List<FbxNode> nodes, FbxNode node)
+        // [DAI fix] the set answers "already added?" without scanning the list; the list keeps its order
+        private void FBXAddNodeRecursively(List<FbxNode> nodes, HashSet<IntPtr> seen, FbxNode node)
         {
             if (node != null)
             {
-                FBXAddNodeRecursively(nodes, node.GetParent());
+                FBXAddNodeRecursively(nodes, seen, node.GetParent());
 
-                if (!nodes.Contains(node))
+                if (seen.Add(node.Handle))
                 {
                     nodes.Add(node);
                 }
