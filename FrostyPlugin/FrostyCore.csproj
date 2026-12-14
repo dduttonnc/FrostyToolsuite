@@ -113,6 +113,9 @@
   <ItemGroup>
     <Compile Include="App.cs" />
     <Compile Include="AssetDefinition.cs" />
+    <Compile Include="BatchExport\BatchExporter.cs" />
+    <Compile Include="BatchExport\BatchExportTypes.cs" />
+    <Compile Include="BatchExport\DriveSpeed.cs" />
     <Compile Include="Attributes\PluginAuthorAttribute.cs" />
     <Compile Include="Attributes\PluginDisplayNameAttribute.cs" />
     <Compile Include="Attributes\PluginNotValidForProfileAttribute.cs" />
@@ -199,6 +202,9 @@
     <Compile Include="Utils\UpdateCheckerUtils.cs" />
     <Compile Include="Windows\UpdateCheckerWindow.xaml.cs">
       <DependentUpon>UpdateCheckerWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Windows\BatchExportWindow.xaml.cs">
+      <DependentUpon>BatchExportWindow.xaml</DependentUpon>
     </Compile>
     <Compile Include="Windows\AboutWindow.xaml.cs">
       <DependentUpon>AboutWindow.xaml</DependentUpon>
@@ -362,6 +368,10 @@
     <Page Include="Windows\FrostyProfileTaskWindow.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Windows\BatchExportWindow.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
     </Page>
     <Page Include="Windows\KeyPromptWindow.xaml">
       <Generator>MSBuild:Compile</Generator>

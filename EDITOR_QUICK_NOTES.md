@@ -10,6 +10,9 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 The Editor was not released in this version. These changes will be in the first Editor release.
 
+### New
+- DAI batch export: Export Folder... on a folder in the Data Explorer (tick more folders in the window, or the whole game; also Tools > Batch Export...), Export Selected... and Export With Textures... in the list. Meshes and textures on several threads (Slow storage box for hard drives), skeletons picked from the mesh name, a log of anything skipped
+
 ### UI
 - Own icon, the moon with a pencil badge, so it's easy to tell apart from the Mod Manager on the taskbar
 
@@ -22,6 +25,8 @@ The Editor was not released in this version. These changes will be in the first 
 - Import Project shows a "Show on All Mesh Quality" box next to hair from a mod that only replaces LOD0, the most detailed version. Ticked, every detail level gets LOD0, so the hair no longer vanishes below Mesh Quality Ultra. Experimental, only tested with a few hair mods so far, so feedback helps
 
 ### Bug fixes
+- Exporting a 3D or array texture as an image no longer risks a crash
+- Textures that can't be converted to an image now say so (batch export saves them as DDS)
 - Check for Updates no longer offers Mod Manager releases
 - Exporting a mod no longer crashes on weapon difficulty tables and other plugin-saved assets from early projects or imported mods
 - .daimod files are only mentioned when Dragon Age: Inquisition is loaded

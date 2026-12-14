@@ -76,6 +76,12 @@ The settings both programs use (launch, logging, theme, CPU threads and a few pe
 - Mesh import has DAI-only handling for the 63 bone limit, see [dai.md](dai.md).
 - Texture import compresses the chunk in two parts at the header's first mip (`Utils.CompressTexture`), see [dai.md](dai.md).
 
+## Batch export
+
+Data Explorer right-click: Export Folder... on a folder (Export Whole Game... on the root), Export Selected... and Export With Textures... in the list; Tools > Batch Export... opens the folder window with nothing ticked. DAI only for now (`BatchExporter.IsAvailable`), meshes and textures only; each further game needs its own skeleton rule first.
+
+`BatchExportWindow` collects the assets and settings, `BatchExporter` runs them on STA converter threads (CPU Threads option, or one with Slow storage) and calls each type's `AssetDefinition.BatchExport`, which must not open windows and should hand finished files to `BatchExportSettings.Write` so one thread does the writing. Meshes run one at a time. A plugin can add batch export for its own type by overriding `BatchExport` and `MeasureForBatchExport`. The log goes in the export folder, so a run can be checked afterwards.
+
 ## MeshVariationDatabase
 
 For DAI, MEA and other games that use `MeshVariationDatabase` ebx, the Editor builds an index of every variation the first time it needs one and keeps it in `Caches\<cache name>_mvdb.cache` (`FrostyPlugin/Viewport/MeshVariationDb.cs`). The mesh viewer uses it to find each mesh's materials and textures. The newer games (DAV, Dead Space, NFS Unbound, recent FIFA and Madden) skip it.
