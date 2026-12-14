@@ -1014,19 +1014,25 @@ namespace MeshSetPlugin
             m_screen.RenderMode = (DebugRenderMode)m_renderModeComboBox.SelectedIndex;
         }
 
+        private MeshSet LoadMeshSet()
+        {
+            ulong resRid = ((dynamic)RootObject).MeshSetResource;
+            ResAssetEntry rEntry = App.AssetManager.GetResEntry(resRid);
+
+            MeshSet meshSet = App.AssetManager.GetResAs<MeshSet>(rEntry);
+            // not needed?
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.Madden19, ProfileVersion.Madden20))
+            {
+                meshSet.TangentSpaceCompressionType = (TangentSpaceCompressionType)((dynamic)RootObject).TangentSpaceCompressionType;
+            }
+            return meshSet;
+        }
+
         private void FrostyMeshSetEditor_Loaded(object sender, RoutedEventArgs e)
         {
             if (m_firstTimeLoad)
             {
-                ulong resRid = ((dynamic)RootObject).MeshSetResource;
-                ResAssetEntry rEntry = App.AssetManager.GetResEntry(resRid);
-
-                m_meshSet = App.AssetManager.GetResAs<MeshSet>(rEntry);
-                // not needed?
-                if (ProfilesLibrary.IsLoaded(ProfileVersion.Madden19, ProfileVersion.Madden20))
-                {
-                    m_meshSet.TangentSpaceCompressionType = (TangentSpaceCompressionType)((dynamic)RootObject).TangentSpaceCompressionType;
-                }
+                m_meshSet = LoadMeshSet();
 
                 m_meshGuid = App.AssetManager.GetEbxEntry(m_meshSet.FullName).Guid;
 
@@ -1658,7 +1664,8 @@ namespace MeshSetPlugin
                         exporter.ExportFBX(RootObject, sfd.FileName, settings.Version.ToString().Replace("FBX_", ""), settings.Scale.ToString(), settings.FlattenHierarchy, settings.ExportSingleLod, settings.ExportNonRenderable, skeleton, fileTypes[sfd.FilterIndex - 1], meshSets.ToArray());
                     });
 
-                    logger.Log("Exported {0} to {1}", entry.Name, sfd.FileName);
+                    if (!FrostyTaskWindow.LastTaskFailed)
+                        logger.Log("Exported {0} to {1}", entry.Name, sfd.FileName);
 
                     // save settings
                     Config.Add("MeshSetExportVersion", settings.Version.ToString(), ConfigScope.Game);
@@ -1851,10 +1858,11 @@ namespace MeshSetPlugin
                     List<string> unfixed = new List<string>();
                     List<string[]> folded = new List<string[]>();
 
-                    void RunImport(bool keepBoneWeights)
+                    bool RunImport(bool keepBoneWeights)
                     {
                         unfixed.Clear();
                         folded.Clear();
+                        bool imported = false;
 
                         Application.Current.Dispatcher.Invoke(() =>
                         {
@@ -1867,18 +1875,26 @@ namespace MeshSetPlugin
                                     importer.ImportFBX(ofd.FileName, m_meshSet, localAsset, localEntry, settings, task);
                                     unfixed.AddRange(importer.DaiUnfixed);
                                     folded.AddRange(importer.DaiFolded);
+                                    imported = true;
                                 }
                                 catch (Exception exp)
                                 {
-                                    if (!localEntry.IsAdded)
+                                    // [Editor fix] the importer changed nothing, so only the copy in this tab is reloaded
+                                    logger.LogError("{0}. {1}", exp.Message.TrimEnd('.'), keepBoneWeights
+                                        ? "Importing again without moving bone weights failed, so the import with moved bone weights is kept."
+                                        : "Nothing was imported, the mesh is as it was.");
+                                    try
                                     {
-                                        App.AssetManager.RevertAsset(localEntry);
+                                        m_meshSet = LoadMeshSet();
                                     }
-
-                                    logger.LogError(exp.Message);
+                                    catch (Exception reloadExp)
+                                    {
+                                        logger.LogError("Could not reload the mesh, close and reopen its tab: {0}", reloadExp.Message);
+                                    }
                                 }
                             });
                         });
+                        return imported;
                     }
 
                     RunImport(false);
@@ -1889,10 +1905,12 @@ namespace MeshSetPlugin
                     {
                         List<string> lods = folded.Select(f => f[0]).Distinct().ToList();
                         logger.Log("Importing again without moving bone weights.");
-                        RunImport(true);
-                        foreach (string lod in lods)
+                        if (RunImport(true))
                         {
-                            logger.LogWarning(lod + ": imported without moving bone weights, not repaired.");
+                            foreach (string lod in lods)
+                            {
+                                logger.LogWarning(lod + ": imported without moving bone weights, not repaired.");
+                            }
                         }
                     }
                     else

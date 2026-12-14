@@ -245,6 +245,8 @@ namespace Frosty.Core
             // [DAI fix] the window was closed some other way: stop the threads still working
             if (!ended)
                 state.Cancel = true;
+            if (FrostyTaskWindow.LastTaskFailed && state.Error == null)
+                state.Error = "the reason is in the error window and the Log window";
             watch.Stop();
             try
             {

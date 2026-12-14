@@ -41,6 +41,9 @@ namespace Frosty.Core.Windows
         // [Editor fix] lets the autosave wait while a task is changing the project
         public static bool IsRunning => Volatile.Read(ref running) > 0;
 
+        // [Editor fix] so callers don't report success after a task that threw
+        public static bool LastTaskFailed { get; private set; }
+
         public event PropertyChangedEventHandler PropertyChanged;
 
         /// <summary>
@@ -241,6 +244,7 @@ namespace Frosty.Core.Windows
         {
             FrostyTaskWindow win = new FrostyTaskWindow(owner, task, initialStatus, callback, showCancelButton, cancelCallback);
             win.ShowDialog();
+            LastTaskFailed = win.error != null;
             win.ReportError();
         }
 
@@ -254,6 +258,7 @@ namespace Frosty.Core.Windows
         {
             FrostyTaskWindow win = new FrostyTaskWindow(Application.Current.MainWindow, task, initialStatus, callback, showCancelButton, cancelCallback, header);
             win.ShowDialog();
+            LastTaskFailed = win.error != null;
             win.ReportError();
         }
 
@@ -270,7 +275,7 @@ namespace Frosty.Core.Windows
             }
 
             App.Logger.LogError("{0} failed: {1}. The Editor is still open. Check what this task was changing before you save.", taskTextBlock.Text, e.Message.TrimEnd('.'));
-            FrostyExceptionBox.Show(e, "Universal Frosty Editor");
+            FrostyExceptionBox.Show(e, "Universal Frosty Editor", taskTextBlock.Text + " failed. The Editor is still open.");
         }
 
         private void NotifyPropertyChanged([CallerMemberName] string propertyName = "")
