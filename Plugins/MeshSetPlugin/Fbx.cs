@@ -320,12 +320,6 @@ namespace MeshSetPlugin.Fbx
         [DllImport("thirdparty/libfbxsdk", EntryPoint = "?GetBoolProp@FbxIOSettings@fbxsdk@@QEBA_NPEBD_N@Z")]
         private static extern bool GetBoolPropInternal(IntPtr InHandle, [MarshalAs(UnmanagedType.LPStr)] string pName);
 
-        [DllImport("thirdparty/libfbxsdk", EntryPoint = "?SetIntProp@FbxIOSettings@fbxsdk@@QEAAXPEBDH@Z")]
-        private static extern void SetIntPropInternal(IntPtr InHandle, [MarshalAs(UnmanagedType.LPStr)] string pName, int pValue);
-
-        [DllImport("thirdparty/libfbxsdk", EntryPoint = "?GetIntProp@FbxIOSettings@fbxsdk@@QEBAHPEBDH@Z")]
-        private static extern int GetIntPropInternal(IntPtr InHandle, [MarshalAs(UnmanagedType.LPStr)] string pName, int pDefValue);
-
         #region -- Strings --
 
         public const string IOSROOT = "IOSRoot";
@@ -364,16 +358,6 @@ namespace MeshSetPlugin.Fbx
         public bool GetBoolProp(string pName)
         {
             return GetBoolPropInternal(pHandle, pName);
-        }
-
-        public void SetIntProp(string pName, int pValue)
-        {
-            SetIntPropInternal(pHandle, pName, pValue);
-        }
-
-        public int GetIntProp(string pName, int pDefValue)
-        {
-            return GetIntPropInternal(pHandle, pName, pDefValue);
         }
     }
 
@@ -1749,23 +1733,12 @@ namespace MeshSetPlugin.Fbx
         {
         }
 
-        private FbxLayerElementArray m_directArray;
         public FbxLayerElementArray DirectArray
         {
             get
             {
                 IntPtr Ptr = GetDirectArrayInternal(pHandle);
-                if (Ptr == IntPtr.Zero)
-                {
-                    return null;
-                }
-
-                // [DAI fix] reuse the wrapper: one finalizable object per call slowed big exports
-                if (m_directArray == null || m_directArray.Handle != Ptr)
-                {
-                    m_directArray = new FbxLayerElementArray(Ptr);
-                }
-                return m_directArray;
+                return Ptr == IntPtr.Zero ? null : new FbxLayerElementArray(Ptr);
             }
         }
 
@@ -1800,23 +1773,12 @@ namespace MeshSetPlugin.Fbx
         {
         }
 
-        private FbxLayerElementArray m_directArray;
         public FbxLayerElementArray DirectArray
         {
             get
             {
                 IntPtr Ptr = GetDirectArrayInternal(pHandle);
-                if (Ptr == IntPtr.Zero)
-                {
-                    return null;
-                }
-
-                // [DAI fix] reuse the wrapper: one finalizable object per call slowed big exports
-                if (m_directArray == null || m_directArray.Handle != Ptr)
-                {
-                    m_directArray = new FbxLayerElementArray(Ptr);
-                }
-                return m_directArray;
+                return Ptr == IntPtr.Zero ? null : new FbxLayerElementArray(Ptr);
             }
         }
 
@@ -1851,23 +1813,12 @@ namespace MeshSetPlugin.Fbx
         {
         }
 
-        private FbxLayerElementArray m_directArray;
         public FbxLayerElementArray DirectArray
         {
             get
             {
                 IntPtr Ptr = GetDirectArrayInternal(pHandle);
-                if (Ptr == IntPtr.Zero)
-                {
-                    return null;
-                }
-
-                // [DAI fix] reuse the wrapper: one finalizable object per call slowed big exports
-                if (m_directArray == null || m_directArray.Handle != Ptr)
-                {
-                    m_directArray = new FbxLayerElementArray(Ptr);
-                }
-                return m_directArray;
+                return Ptr == IntPtr.Zero ? null : new FbxLayerElementArray(Ptr);
             }
         }
 
@@ -1902,23 +1853,12 @@ namespace MeshSetPlugin.Fbx
         {
         }
 
-        private FbxLayerElementArray m_directArray;
         public FbxLayerElementArray DirectArray
         {
             get
             {
                 IntPtr Ptr = GetDirectArrayInternal(pHandle);
-                if (Ptr == IntPtr.Zero)
-                {
-                    return null;
-                }
-
-                // [DAI fix] reuse the wrapper: one finalizable object per call slowed big exports
-                if (m_directArray == null || m_directArray.Handle != Ptr)
-                {
-                    m_directArray = new FbxLayerElementArray(Ptr);
-                }
-                return m_directArray;
+                return Ptr == IntPtr.Zero ? null : new FbxLayerElementArray(Ptr);
             }
         }
 
@@ -1953,23 +1893,12 @@ namespace MeshSetPlugin.Fbx
         {
         }
 
-        private FbxLayerElementArray m_directArray;
         public FbxLayerElementArray DirectArray
         {
             get
             {
                 IntPtr Ptr = GetDirectArrayInternal(pHandle);
-                if (Ptr == IntPtr.Zero)
-                {
-                    return null;
-                }
-
-                // [DAI fix] reuse the wrapper: one finalizable object per call slowed big exports
-                if (m_directArray == null || m_directArray.Handle != Ptr)
-                {
-                    m_directArray = new FbxLayerElementArray(Ptr);
-                }
-                return m_directArray;
+                return Ptr == IntPtr.Zero ? null : new FbxLayerElementArray(Ptr);
             }
         }
 
@@ -1999,7 +1928,6 @@ namespace MeshSetPlugin.Fbx
         {
         }
 
-        private FbxLayerElementArray m_directArray;
         public FbxLayerElementArray DirectArray
         {
             get
@@ -2010,12 +1938,7 @@ namespace MeshSetPlugin.Fbx
                     return null;
                 }
 
-                // [DAI fix] reuse the wrapper: one finalizable object per call slowed big exports
-                if (m_directArray == null || m_directArray.Handle != Ptr)
-                {
-                    m_directArray = new FbxLayerElementArray(Ptr);
-                }
-                return m_directArray;
+                return new FbxLayerElementArray(Ptr);
             }
         }
 
@@ -2057,70 +1980,33 @@ namespace MeshSetPlugin.Fbx
 
         private const int ReadWriteLock = 3;
 
-        // [DAI fix] batch export buffers adds per array and writes them as one block
-        [ThreadStatic] public static bool BufferAdds;
-        [ThreadStatic] private static List<FbxLayerElementArray> t_pendingArrays;
+        // [DAI fix] batch export writes a whole layer array as one block
+        [ThreadStatic] public static bool BlockWrites;
 
-        private double[] m_pending;
-        private int m_pendingCount;
-        private int m_pendingStride;
-        private EFbxType m_pendingType;
-
-        private void Push(int stride, EFbxType type, double a, double b, double c, double d)
+        // values laid out as the array stores them: 2 doubles per UV, 4 per anything else
+        public void AddRange(double[] values, int count, int stride)
         {
-            if (m_pendingCount > 0 && (stride != m_pendingStride || type != m_pendingType))
-            {
-                Flush();
-            }
-            if (m_pendingCount == 0)
-            {
-                m_pendingStride = stride;
-                m_pendingType = type;
-                if (m_pending == null)
-                {
-                    m_pending = new double[4096];
-                    if (t_pendingArrays == null)
-                    {
-                        t_pendingArrays = new List<FbxLayerElementArray>();
-                    }
-                    t_pendingArrays.Add(this);
-                }
-            }
-            if (m_pendingCount + stride > m_pending.Length)
-            {
-                Array.Resize(ref m_pending, m_pending.Length * 2);
-            }
-            m_pending[m_pendingCount++] = a;
-            m_pending[m_pendingCount++] = b;
-            if (stride == 4)
-            {
-                m_pending[m_pendingCount++] = c;
-                m_pending[m_pendingCount++] = d;
-            }
-        }
-
-        public void Flush()
-        {
-            if (m_pendingCount == 0)
-            {
-                return;
-            }
-
-            WriteBlock(m_pending, m_pendingCount, m_pendingStride, m_pendingType);
-            m_pendingCount = 0;
-        }
-
-        private void WriteBlock(double[] values, int count, int stride, EFbxType type)
-        {
+            EFbxType type = stride == 2 ? EFbxType.eFbxDouble2 : EFbxType.eFbxDouble4;
             if (count == 0)
             {
                 return;
             }
 
-            int items = count / stride;
+            if (!BlockWrites)
+            {
+                IntPtr ptr = FbxUtils.FbxMalloc((ulong)(stride * 8));
+                for (int i = 0; i + stride <= count; i += stride)
+                {
+                    Marshal.Copy(values, i, ptr, stride);
+                    AddInternal(pHandle, ptr, type);
+                }
+                FbxUtils.FbxFree(ptr);
+                return;
+            }
+
             int start = GetCountInternal(pHandle);
             // every new item is overwritten below, so the clear mode doesn't matter
-            if (!ResizeInternal(pHandle, start + items, 0))
+            if (!ResizeInternal(pHandle, start + count / stride, 0))
             {
                 throw new InvalidOperationException("The FBX library couldn't grow a layer array");
             }
@@ -2133,110 +2019,43 @@ namespace MeshSetPlugin.Fbx
             ReleaseInternal(pHandle, ref data, type);
         }
 
-        // adds values already laid out as the array stores them: 2 doubles per UV, 4 per anything else
-        public void AddRange(double[] values, int count, int stride)
-        {
-            EFbxType type = stride == 2 ? EFbxType.eFbxDouble2 : EFbxType.eFbxDouble4;
-            if (BufferAdds)
-            {
-                Flush();
-                WriteBlock(values, count, stride, type);
-                return;
-            }
-
-            IntPtr ptr = Scratch;
-            for (int i = 0; i + stride <= count; i += stride)
-            {
-                Marshal.Copy(values, i, ptr, stride);
-                AddInternal(pHandle, ptr, type);
-            }
-        }
-
-        public static void FlushAll()
-        {
-            if (t_pendingArrays == null)
-            {
-                return;
-            }
-            foreach (FbxLayerElementArray array in t_pendingArrays)
-            {
-                array.Flush();
-            }
-        }
-
-        // never flushes: the scene may already be destroyed
-        public static void ResetBuffering()
-        {
-            t_pendingArrays = null;
-            BufferAdds = false;
-        }
-
-        public int Count
-        {
-            get
-            {
-                Flush();
-                return GetCountInternal(pHandle);
-            }
-        }
+        public int Count => GetCountInternal(pHandle);
 
         public FbxLayerElementArray(IntPtr InHandle)
             : base(InHandle)
         {
         }
 
-        // [DAI fix] Add copies the item, so one scratch buffer per thread saves a malloc + free per value
-        [ThreadStatic] private static IntPtr t_scratch;
-
-        private static IntPtr Scratch
-        {
-            get
-            {
-                if (t_scratch == IntPtr.Zero)
-                {
-                    t_scratch = Marshal.AllocHGlobal(32);
-                }
-                return t_scratch;
-            }
-        }
-
         public int Add(double x, double y, double z, double w = 0.0)
         {
-            if (BufferAdds)
-            {
-                Push(4, EFbxType.eFbxDouble4, x, y, z, w);
-                return -1;
-            }
+            IntPtr ptr = FbxUtils.FbxMalloc(32);
 
-            IntPtr ptr = Scratch;
+            Marshal.WriteInt64(ptr, 0, BitConverter.ToInt64(BitConverter.GetBytes(x), 0));
+            Marshal.WriteInt64(ptr, 8, BitConverter.ToInt64(BitConverter.GetBytes(y), 0));
+            Marshal.WriteInt64(ptr, 16, BitConverter.ToInt64(BitConverter.GetBytes(z), 0));
+            Marshal.WriteInt64(ptr, 24, BitConverter.ToInt64(BitConverter.GetBytes(w), 0));
 
-            Marshal.WriteInt64(ptr, 0, BitConverter.DoubleToInt64Bits(x));
-            Marshal.WriteInt64(ptr, 8, BitConverter.DoubleToInt64Bits(y));
-            Marshal.WriteInt64(ptr, 16, BitConverter.DoubleToInt64Bits(z));
-            Marshal.WriteInt64(ptr, 24, BitConverter.DoubleToInt64Bits(w));
+            int idx = AddInternal(pHandle, ptr, EFbxType.eFbxDouble4);
+            FbxUtils.FbxFree(ptr);
 
-            return AddInternal(pHandle, ptr, EFbxType.eFbxDouble4);
+            return idx;
         }
 
         public int Add(double x, double y)
         {
-            if (BufferAdds)
-            {
-                Push(2, EFbxType.eFbxDouble2, x, y, 0, 0);
-                return -1;
-            }
+            IntPtr ptr = FbxUtils.FbxMalloc(16);
 
-            IntPtr ptr = Scratch;
+            Marshal.WriteInt64(ptr, 0, BitConverter.ToInt64(BitConverter.GetBytes(x), 0));
+            Marshal.WriteInt64(ptr, 8, BitConverter.ToInt64(BitConverter.GetBytes(y), 0));
 
-            Marshal.WriteInt64(ptr, 0, BitConverter.DoubleToInt64Bits(x));
-            Marshal.WriteInt64(ptr, 8, BitConverter.DoubleToInt64Bits(y));
+            int idx = AddInternal(pHandle, ptr, EFbxType.eFbxDouble2);
+            FbxUtils.FbxFree(ptr);
 
-            return AddInternal(pHandle, ptr, EFbxType.eFbxDouble2);
+            return idx;
         }
 
         public int Add(int a)
         {
-            Flush();
             IntPtr ptr = FbxUtils.FbxMalloc(4);
             Marshal.WriteInt32(ptr, 0, a);
 
@@ -2300,7 +2119,6 @@ namespace MeshSetPlugin.Fbx
 
         private unsafe IntPtr GetAt(int index, EFbxType type)
         {
-            Flush();
             ulong sizeToAlloc = 0;
             switch(type)
             {
