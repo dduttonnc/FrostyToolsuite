@@ -38,6 +38,7 @@ namespace Frosty.Core
 
         // experiment: FBX array compression level, -1 = the library's own setting
         public static int FbxCompressLevel = -1;
+        public static bool BulkArrays;
         public static string FbxSettingsSeen;
 
         public static void Add(int phase, System.Diagnostics.Stopwatch watch)

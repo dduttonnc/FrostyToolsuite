@@ -47,147 +47,157 @@ namespace MeshSetPlugin
             m_flattenHierarchy = inFlattenHierarchy;
             m_exportSingleLod = inExportSingleLod;
             m_exportNonRenderable = inExportNonRenderable;
-            using (FbxManager manager = new FbxManager())
+            try
             {
-                FbxIOSettings settings = new FbxIOSettings(manager, FbxIOSettings.IOSROOT);
-                settings.SetBoolProp(FbxIOSettings.EXP_FBX_MATERIAL, false);
-                settings.SetBoolProp(FbxIOSettings.EXP_FBX_TEXTURE, false);
-                settings.SetBoolProp(FbxIOSettings.EXP_FBX_GLOBAL_SETTINGS, true);
-                settings.SetBoolProp(FbxIOSettings.EXP_FBX_SHAPE, true);
-                if (Timing != null)
+                using (FbxManager manager = new FbxManager())
                 {
-                    const string arrays = FbxIOSettings.EXP_FBX + "|Compress_Arrays", level = FbxIOSettings.EXP_FBX + "|Compress_Level", deterministic = FbxIOSettings.EXP_FBX + "|DeterministicFbx";
-                    string before = $"library: arrays {settings.GetIntProp(arrays, -99)}, level {settings.GetIntProp(level, -99)}, deterministic {settings.GetIntProp(deterministic, -99)}";
-                    int wanted = BatchExportTiming.FbxCompressLevel;
-                    if (wanted == 0)
+                    FbxIOSettings settings = new FbxIOSettings(manager, FbxIOSettings.IOSROOT);
+                    settings.SetBoolProp(FbxIOSettings.EXP_FBX_MATERIAL, false);
+                    settings.SetBoolProp(FbxIOSettings.EXP_FBX_TEXTURE, false);
+                    settings.SetBoolProp(FbxIOSettings.EXP_FBX_GLOBAL_SETTINGS, true);
+                    settings.SetBoolProp(FbxIOSettings.EXP_FBX_SHAPE, true);
+                    if (Timing != null)
                     {
-                        settings.SetBoolProp(arrays, false);
-                    }
-                    else if (wanted > 0)
-                    {
-                        settings.SetBoolProp(arrays, true);
-                        settings.SetIntProp(level, wanted);
-                    }
-                    if (BatchExportTiming.FbxSettingsSeen == null)
-                        BatchExportTiming.FbxSettingsSeen = before + $"; used: arrays {settings.GetIntProp(arrays, -99)}, level {settings.GetIntProp(level, -99)}";
-                }
-                manager.SetIOSettings(settings);
-
-                FbxScene scene = new FbxScene(manager, "");
-                FbxDocumentInfo sceneInfo = new FbxDocumentInfo(manager, "SceneInfo")
-                {
-                    Title = "Frosty FBX Exporter",
-                    Subject = "Export FBX meshes from Frosty Editor",
-                    OriginalApplicationVendor = "Frosty Editor",
-                    OriginalApplicationName = "Frosty Editor",
-                    OriginalApplicationVersion = Assembly.GetEntryAssembly().GetName().Version.ToString(),
-                    LastSavedApplicationVendor = "Frosty Editor",
-                    LastSavedApplicationName = "Frosty Editor",
-                    LastSavedApplicationVersion = Assembly.GetEntryAssembly().GetName().Version.ToString()
-                };
-                scene.SceneInfo = sceneInfo;
-
-                m_geomConverter = new FbxGeometryConverter(manager);
-
-                switch (units)
-                {
-                    case "Millimeters": scene.GlobalSettings.SetSystemUnit(FbxSystemUnit.Millimeters); break;
-                    case "Centimeters": scene.GlobalSettings.SetSystemUnit(FbxSystemUnit.Centimeters); break;
-                    case "Meters": scene.GlobalSettings.SetSystemUnit(FbxSystemUnit.Meters); break;
-                    case "Kilometers": scene.GlobalSettings.SetSystemUnit(FbxSystemUnit.Kilometers); break;
-                }
-
-                if (Timing != null) BatchExportTiming.Add(BatchExportTiming.Setup, Timing);
-
-                m_totalExportCount++;
-                foreach (MeshSet meshSet in meshSets)
-                {
-                    foreach (MeshSetLod lod in meshSet.Lods)
-                    {
-                        foreach (MeshSetSection section in lod.Sections)
+                        const string arrays = FbxIOSettings.EXP_FBX + "|Compress_Arrays", level = FbxIOSettings.EXP_FBX + "|Compress_Level", deterministic = FbxIOSettings.EXP_FBX + "|DeterministicFbx";
+                        string before = $"library: arrays {settings.GetIntProp(arrays, -99)}, level {settings.GetIntProp(level, -99)}, deterministic {settings.GetIntProp(deterministic, -99)}";
+                        int wanted = BatchExportTiming.FbxCompressLevel;
+                        if (wanted == 0)
                         {
-                            m_totalExportCount += (section.Name != "") ? 1 : 0;
+                            settings.SetBoolProp(arrays, false);
                         }
-                    }
-                }
-
-                // only use the primary mesh asset to export skeleton
-                List<FbxNode> boneNodes = new List<FbxNode>();
-                if (meshSets[0].Lods[0].Type == MeshType.MeshType_Skinned && skeleton != "")
-                {
-                    // skinned mesh requires external skeleton
-                    m_task?.Update("Writing skeleton");
-                    FbxNode rootNode = FBXCreateSkeleton(scene, meshAsset, skeleton, ref boneNodes);
-                    scene.RootNode.AddChild(rootNode);
-                }
-                else if (meshSets[0].Lods[0].Type == MeshType.MeshType_Composite)
-                {
-                    // composite skeleton has parts defined in mesh
-                    m_task?.Update("Writing composite skeleton");
-                    FbxNode rootNode = FBXCreateCompositeSkeleton(scene, meshSets[0].Lods[0].PartTransforms, ref boneNodes);
-                    scene.RootNode.AddChild(rootNode);
-                }
-
-                m_currentProgress++;
-                foreach (MeshSet meshSet in meshSets)
-                {
-                    foreach (MeshSetLod lod in meshSet.Lods)
-                    {
-                        m_task?.Update("Writing " + lod.ShortName);
-                        FBXCreateMesh(scene, lod, boneNodes);
-                        if (m_exportSingleLod)
+                        else if (wanted > 0)
                         {
-                            break;
+                            settings.SetBoolProp(arrays, true);
+                            settings.SetIntProp(level, wanted);
                         }
+                        settings.SetBoolProp(deterministic, true);
+                        FbxLayerElementArray.BufferAdds = BatchExportTiming.BulkArrays;
+                        if (BatchExportTiming.FbxSettingsSeen == null)
+                            BatchExportTiming.FbxSettingsSeen = before + $"; used: arrays {settings.GetIntProp(arrays, -99)}, level {settings.GetIntProp(level, -99)}, deterministic {settings.GetIntProp(deterministic, -99)}, bulk arrays {(BatchExportTiming.BulkArrays ? "on" : "off")}";
                     }
-                }
+                    manager.SetIOSettings(settings);
 
-                // move composite parts
-                if (meshSets[0].Type == MeshType.MeshType_Composite)
-                {
-                    MeshSetLod lod = meshSets[0].Lods[0];
-                    for (int i = 0; i < lod.PartTransforms.Count; i++)
+                    FbxScene scene = new FbxScene(manager, "");
+                    FbxDocumentInfo sceneInfo = new FbxDocumentInfo(manager, "SceneInfo")
                     {
-                        LinearTransform lt = lod.PartTransforms[i];
-                        FbxNode node = boneNodes[i];
+                        Title = "Frosty FBX Exporter",
+                        Subject = "Export FBX meshes from Frosty Editor",
+                        OriginalApplicationVendor = "Frosty Editor",
+                        OriginalApplicationName = "Frosty Editor",
+                        OriginalApplicationVersion = Assembly.GetEntryAssembly().GetName().Version.ToString(),
+                        LastSavedApplicationVendor = "Frosty Editor",
+                        LastSavedApplicationName = "Frosty Editor",
+                        LastSavedApplicationVersion = Assembly.GetEntryAssembly().GetName().Version.ToString()
+                    };
+                    scene.SceneInfo = sceneInfo;
 
-                        Matrix boneMatrix = SharpDXUtils.FromLinearTransform(lt);
+                    m_geomConverter = new FbxGeometryConverter(manager);
 
-                        Vector3 scale = boneMatrix.ScaleVector;
-                        Vector3 translation = boneMatrix.TranslationVector;
-                        Vector3 euler = SharpDXUtils.ExtractEulerAngles(boneMatrix);
-
-                        node.LclTranslation = new Vector3(translation.X, translation.Y, translation.Z);
-                        node.LclRotation = new Vector3(euler.X, euler.Y, euler.Z);
+                    switch (units)
+                    {
+                        case "Millimeters": scene.GlobalSettings.SetSystemUnit(FbxSystemUnit.Millimeters); break;
+                        case "Centimeters": scene.GlobalSettings.SetSystemUnit(FbxSystemUnit.Centimeters); break;
+                        case "Meters": scene.GlobalSettings.SetSystemUnit(FbxSystemUnit.Meters); break;
+                        case "Kilometers": scene.GlobalSettings.SetSystemUnit(FbxSystemUnit.Kilometers); break;
                     }
-                }
 
-                if (Timing != null) BatchExportTiming.Add(BatchExportTiming.Build, Timing);
+                    if (Timing != null) BatchExportTiming.Add(BatchExportTiming.Setup, Timing);
 
-                using (FbxExporter exporter = new FbxExporter(manager, ""))
-                {
-                    exporter.SetFileExportVersion("FBX" + fbxVersion + "00");
-
-                    int count = manager.IOPluginRegistry.WriterFormatCount;
-                    for (int i = 0; i < count; i++)
+                    m_totalExportCount++;
+                    foreach (MeshSet meshSet in meshSets)
                     {
-                        //if (Manager.IOPluginRegistry.WriterIsFBX(i))
+                        foreach (MeshSetLod lod in meshSet.Lods)
                         {
-                            string desc = manager.IOPluginRegistry.GetWriterFormatDescription(i);
-                            if (desc.Contains(fileType))
+                            foreach (MeshSetSection section in lod.Sections)
                             {
-                                if (exporter.Initialize(filename, i, settings))
-                                {
-                                    exporter.Export(scene);
-                                }
+                                m_totalExportCount += (section.Name != "") ? 1 : 0;
+                            }
+                        }
+                    }
 
+                    // only use the primary mesh asset to export skeleton
+                    List<FbxNode> boneNodes = new List<FbxNode>();
+                    if (meshSets[0].Lods[0].Type == MeshType.MeshType_Skinned && skeleton != "")
+                    {
+                        // skinned mesh requires external skeleton
+                        m_task?.Update("Writing skeleton");
+                        FbxNode rootNode = FBXCreateSkeleton(scene, meshAsset, skeleton, ref boneNodes);
+                        scene.RootNode.AddChild(rootNode);
+                    }
+                    else if (meshSets[0].Lods[0].Type == MeshType.MeshType_Composite)
+                    {
+                        // composite skeleton has parts defined in mesh
+                        m_task?.Update("Writing composite skeleton");
+                        FbxNode rootNode = FBXCreateCompositeSkeleton(scene, meshSets[0].Lods[0].PartTransforms, ref boneNodes);
+                        scene.RootNode.AddChild(rootNode);
+                    }
+
+                    m_currentProgress++;
+                    foreach (MeshSet meshSet in meshSets)
+                    {
+                        foreach (MeshSetLod lod in meshSet.Lods)
+                        {
+                            m_task?.Update("Writing " + lod.ShortName);
+                            FBXCreateMesh(scene, lod, boneNodes);
+                            if (m_exportSingleLod)
+                            {
                                 break;
                             }
                         }
                     }
-                }
 
-                m_geomConverter.Dispose();
+                    // move composite parts
+                    if (meshSets[0].Type == MeshType.MeshType_Composite)
+                    {
+                        MeshSetLod lod = meshSets[0].Lods[0];
+                        for (int i = 0; i < lod.PartTransforms.Count; i++)
+                        {
+                            LinearTransform lt = lod.PartTransforms[i];
+                            FbxNode node = boneNodes[i];
+
+                            Matrix boneMatrix = SharpDXUtils.FromLinearTransform(lt);
+
+                            Vector3 scale = boneMatrix.ScaleVector;
+                            Vector3 translation = boneMatrix.TranslationVector;
+                            Vector3 euler = SharpDXUtils.ExtractEulerAngles(boneMatrix);
+
+                            node.LclTranslation = new Vector3(translation.X, translation.Y, translation.Z);
+                            node.LclRotation = new Vector3(euler.X, euler.Y, euler.Z);
+                        }
+                    }
+
+                    FbxLayerElementArray.FlushAll();
+                    if (Timing != null) BatchExportTiming.Add(BatchExportTiming.Build, Timing);
+
+                    using (FbxExporter exporter = new FbxExporter(manager, ""))
+                    {
+                        exporter.SetFileExportVersion("FBX" + fbxVersion + "00");
+
+                        int count = manager.IOPluginRegistry.WriterFormatCount;
+                        for (int i = 0; i < count; i++)
+                        {
+                            //if (Manager.IOPluginRegistry.WriterIsFBX(i))
+                            {
+                                string desc = manager.IOPluginRegistry.GetWriterFormatDescription(i);
+                                if (desc.Contains(fileType))
+                                {
+                                    if (exporter.Initialize(filename, i, settings))
+                                    {
+                                        exporter.Export(scene);
+                                    }
+
+                                    break;
+                                }
+                            }
+                        }
+                    }
+
+                    m_geomConverter.Dispose();
+                }
+            }
+            finally
+            {
+                if (Timing != null) FbxLayerElementArray.ResetBuffering();
             }
             if (Timing != null) BatchExportTiming.Add(BatchExportTiming.Write, Timing);
         }
@@ -1275,6 +1285,7 @@ namespace MeshSetPlugin
                 cs.Dispose();
             }
 
+            FbxLayerElementArray.FlushAll();
             if (part != null) BatchExportTiming.AddPart(BatchExportTiming.BuildVertices, part);
             reader.Position = indicesOffset + (section.StartIndex * indexSize);
             for (int i = 0; i < section.PrimitiveCount; i++)

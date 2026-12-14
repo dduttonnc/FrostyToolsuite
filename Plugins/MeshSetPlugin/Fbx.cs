@@ -2035,7 +2035,111 @@ namespace MeshSetPlugin.Fbx
         [DllImport("thirdparty/libfbxsdk", EntryPoint = "?GetAt@FbxLayerElementArray@fbxsdk@@QEBA_NHPEAPEAXW4EFbxType@2@@Z")]
         private static extern bool GetAtInternal(IntPtr handle, int pIndex, IntPtr pItem, EFbxType pValueType);
 
-        public int Count => GetCountInternal(pHandle);
+        [DllImport("thirdparty/libfbxsdk", EntryPoint = "?Resize@FbxLayerElementArray@fbxsdk@@QEAA_NHW4EFbxMemoryClearMode@2@@Z")]
+        [return: MarshalAs(UnmanagedType.I1)]
+        private static extern bool ResizeInternal(IntPtr handle, int pItemCount, int pMemClearMode);
+
+        [DllImport("thirdparty/libfbxsdk", EntryPoint = "?GetLocked@FbxLayerElementArray@fbxsdk@@UEAAPEAXW4ELockMode@12@W4EFbxType@2@@Z")]
+        private static extern IntPtr GetLockedInternal(IntPtr handle, int pLockMode, EFbxType pDataType);
+
+        [DllImport("thirdparty/libfbxsdk", EntryPoint = "?Release@FbxLayerElementArray@fbxsdk@@UEAAXPEAPEAXW4EFbxType@2@@Z")]
+        private static extern void ReleaseInternal(IntPtr handle, ref IntPtr pDataPtr, EFbxType pDataType);
+
+        private const int ReadWriteLock = 3;
+
+        // experiment: batch export buffers adds per array and writes them as one block
+        [ThreadStatic] public static bool BufferAdds;
+        [ThreadStatic] private static List<FbxLayerElementArray> t_pendingArrays;
+
+        private double[] m_pending;
+        private int m_pendingCount;
+        private int m_pendingStride;
+        private EFbxType m_pendingType;
+
+        private void Push(int stride, EFbxType type, double a, double b, double c, double d)
+        {
+            if (m_pendingCount > 0 && (stride != m_pendingStride || type != m_pendingType))
+            {
+                Flush();
+            }
+            if (m_pendingCount == 0)
+            {
+                m_pendingStride = stride;
+                m_pendingType = type;
+                if (m_pending == null)
+                {
+                    m_pending = new double[4096];
+                    if (t_pendingArrays == null)
+                    {
+                        t_pendingArrays = new List<FbxLayerElementArray>();
+                    }
+                    t_pendingArrays.Add(this);
+                }
+            }
+            if (m_pendingCount + stride > m_pending.Length)
+            {
+                Array.Resize(ref m_pending, m_pending.Length * 2);
+            }
+            m_pending[m_pendingCount++] = a;
+            m_pending[m_pendingCount++] = b;
+            if (stride == 4)
+            {
+                m_pending[m_pendingCount++] = c;
+                m_pending[m_pendingCount++] = d;
+            }
+        }
+
+        public void Flush()
+        {
+            if (m_pendingCount == 0)
+            {
+                return;
+            }
+
+            int items = m_pendingCount / m_pendingStride;
+            int start = GetCountInternal(pHandle);
+            // every new item is overwritten below, so the clear mode doesn't matter
+            if (!ResizeInternal(pHandle, start + items, 0))
+            {
+                throw new InvalidOperationException("The FBX library couldn't grow a layer array");
+            }
+            IntPtr data = GetLockedInternal(pHandle, ReadWriteLock, m_pendingType);
+            if (data == IntPtr.Zero)
+            {
+                throw new InvalidOperationException("The FBX library couldn't lock a layer array for writing");
+            }
+            Marshal.Copy(m_pending, 0, data + start * m_pendingStride * 8, m_pendingCount);
+            ReleaseInternal(pHandle, ref data, m_pendingType);
+            m_pendingCount = 0;
+        }
+
+        public static void FlushAll()
+        {
+            if (t_pendingArrays == null)
+            {
+                return;
+            }
+            foreach (FbxLayerElementArray array in t_pendingArrays)
+            {
+                array.Flush();
+            }
+        }
+
+        // never flushes: the scene may already be destroyed
+        public static void ResetBuffering()
+        {
+            t_pendingArrays = null;
+            BufferAdds = false;
+        }
+
+        public int Count
+        {
+            get
+            {
+                Flush();
+                return GetCountInternal(pHandle);
+            }
+        }
 
         public FbxLayerElementArray(IntPtr InHandle)
             : base(InHandle)
@@ -2059,6 +2163,12 @@ namespace MeshSetPlugin.Fbx
 
         public int Add(double x, double y, double z, double w = 0.0)
         {
+            if (BufferAdds)
+            {
+                Push(4, EFbxType.eFbxDouble4, x, y, z, w);
+                return -1;
+            }
+
             IntPtr ptr = Scratch;
 
             Marshal.WriteInt64(ptr, 0, BitConverter.DoubleToInt64Bits(x));
@@ -2071,6 +2181,12 @@ namespace MeshSetPlugin.Fbx
 
         public int Add(double x, double y)
         {
+            if (BufferAdds)
+            {
+                Push(2, EFbxType.eFbxDouble2, x, y, 0, 0);
+                return -1;
+            }
+
             IntPtr ptr = Scratch;
 
             Marshal.WriteInt64(ptr, 0, BitConverter.DoubleToInt64Bits(x));
@@ -2081,6 +2197,7 @@ namespace MeshSetPlugin.Fbx
 
         public int Add(int a)
         {
+            Flush();
             IntPtr ptr = FbxUtils.FbxMalloc(4);
             Marshal.WriteInt32(ptr, 0, a);
 
@@ -2144,6 +2261,7 @@ namespace MeshSetPlugin.Fbx
 
         private unsafe IntPtr GetAt(int index, EFbxType type)
         {
+            Flush();
             ulong sizeToAlloc = 0;
             switch(type)
             {

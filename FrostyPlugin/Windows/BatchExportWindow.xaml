@@ -101,6 +101,7 @@
                 <ComboBox x:Name="meshThreadsComboBox" Width="50" Height="22" Margin="6,0,0,0" SelectionChanged="Option_Changed"/>
                 <TextBlock Text="FBX compression" Margin="14,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}"/>
                 <ComboBox x:Name="fbxCompressComboBox" Width="80" Height="22" Margin="6,0,0,0" SelectionChanged="Option_Changed"/>
+                <CheckBox x:Name="bulkArraysCheckBox" Content="bulk arrays" Margin="14,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}"/>
             </StackPanel>
 
             <TextBlock x:Name="sizeText" Margin="0,12,0,0" TextWrapping="Wrap" Foreground="{DynamicResource FontColor}"/>

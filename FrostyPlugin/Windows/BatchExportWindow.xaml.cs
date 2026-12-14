@@ -253,6 +253,7 @@ namespace Frosty.Core.Windows
             meshThreadsComboBox.SelectedItem = Math.Max(1, Math.Min(4, Config.Get("BatchExportMeshThreads", 1, game)));
             foreach (string c in new[] { "default", "0 (off)", "1", "3", "6", "9" })
                 fbxCompressComboBox.Items.Add(c);
+            bulkArraysCheckBox.IsChecked = Config.Get("BatchExportBulkArrays", false, game);
             int compress = Config.Get("BatchExportFbxCompress", -1, game);
             fbxCompressComboBox.SelectedIndex = compress < 0 ? 0 : compress == 0 ? 1 : compress == 1 ? 2 : compress == 3 ? 3 : compress == 6 ? 4 : compress == 9 ? 5 : 0;
             bool flatten = Config.Get("BatchExportFlattenHierarchy", usedSingle ? Config.Get("MeshSetExportFlattenHierarchy", true, game) : true, game);
@@ -630,6 +631,8 @@ namespace Frosty.Core.Windows
             int[] compressLevels = { -1, 0, 1, 3, 6, 9 };
             BatchExportTiming.FbxCompressLevel = compressLevels[Math.Max(0, fbxCompressComboBox.SelectedIndex)];
             Config.Add("BatchExportFbxCompress", BatchExportTiming.FbxCompressLevel, game);
+            BatchExportTiming.BulkArrays = Ticked(bulkArraysCheckBox);
+            Config.Add("BatchExportBulkArrays", BatchExportTiming.BulkArrays, game);
             Config.Add("BatchExportTextureFormat", settings.TextureFormat, game);
             Config.Add("BatchExportAlphaAsTga", settings.AlphaTexturesAsTga, game);
             Config.Add("BatchExportFbxVersion", settings.FbxVersion, game);
