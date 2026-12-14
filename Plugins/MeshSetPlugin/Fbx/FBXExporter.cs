@@ -29,20 +29,23 @@ namespace MeshSetPlugin
         // [DAI fix] null for batch export, which has its own progress
         private FrostyTaskWindow m_task;
 
-        // experiment: chunks read before the FBX lock, and phase timing for batch export
+        // [DAI fix] batch export hands these in: what it read before taking the FBX lock, and its stopwatch.
+        // Timing is only set by batch export, so it also marks a batch export mesh.
         public Dictionary<Guid, byte[]> PreloadedChunks { get; set; }
         public System.Diagnostics.Stopwatch Timing { get; set; }
         public dynamic PreloadedSkeleton { get; set; }
+        public bool UncompressedArrays { get; set; }
         private Dictionary<MeshSetSection, SectionData> m_prepared;
 
-        // experiment: one FBX manager kept between batch export meshes. Only touched inside the FBX lock.
+        // [DAI fix] batch export keeps one FBX manager between meshes. Only touched inside the FBX lock.
         private const int SharedManagerMeshes = 256;
         private static FbxManager s_sharedManager;
         private static FbxIOSettings s_sharedSettings;
         private static int s_sharedUses;
 
-        // experiment: with the manager kept, a scene and its skeleton are kept too, one per skeleton.
-        // Only the mesh's own objects are made and destroyed per mesh. Destroying the manager destroys the scenes.
+        // [DAI fix] a scene and its skeleton are kept too, one per skeleton, so only the mesh's own objects are
+        // made and destroyed per mesh. Destroying the manager destroys the scenes.
+        private const bool KeepScenes = true;
         private class KeptScene
         {
             public FbxScene Scene;
@@ -76,7 +79,7 @@ namespace MeshSetPlugin
             m_exportSingleLod = inExportSingleLod;
             m_exportNonRenderable = inExportNonRenderable;
             System.Diagnostics.Stopwatch cleanupPart = null;
-            bool reuse = Timing != null && BatchExportTiming.ReuseManager;
+            bool reuse = Timing != null;
             FbxManager manager = null;
             FbxScene scene = null;
             bool finished = false;
@@ -115,29 +118,17 @@ namespace MeshSetPlugin
                     settings.SetBoolProp(FbxIOSettings.EXP_FBX_SHAPE, true);
                     if (Timing != null)
                     {
-                        const string arrays = FbxIOSettings.EXP_FBX + "|Compress_Arrays", level = FbxIOSettings.EXP_FBX + "|Compress_Level", deterministic = FbxIOSettings.EXP_FBX + "|DeterministicFbx";
-                        string before = $"library: arrays {settings.GetIntProp(arrays, -99)}, level {settings.GetIntProp(level, -99)}, deterministic {settings.GetIntProp(deterministic, -99)}";
-                        int wanted = BatchExportTiming.FbxCompressLevel;
-                        if (wanted == 0)
-                        {
-                            settings.SetBoolProp(arrays, false);
-                        }
-                        else if (wanted > 0)
-                        {
-                            settings.SetBoolProp(arrays, true);
-                            settings.SetIntProp(level, wanted);
-                        }
-                        settings.SetBoolProp(deterministic, true);
-                        FbxLayerElementArray.BufferAdds = BatchExportTiming.BulkArrays;
-                        if (BatchExportTiming.FbxSettingsSeen == null)
-                            BatchExportTiming.FbxSettingsSeen = before + $"; used: arrays {settings.GetIntProp(arrays, -99)}, level {settings.GetIntProp(level, -99)}, deterministic {settings.GetIntProp(deterministic, -99)}, bulk arrays {(BatchExportTiming.BulkArrays ? "on" : "off")}, decode first {(BatchExportTiming.DecodeFirst ? "on" : "off")}, bulk skin weights {(BatchExportTiming.BulkArrays ? "on" : "off")}";
+                        // the same bytes for the same mesh on every export, and layer arrays written in one block
+                        settings.SetBoolProp(FbxIOSettings.EXP_FBX + "|Compress_Arrays", !UncompressedArrays);
+                        settings.SetBoolProp(FbxIOSettings.EXP_FBX + "|DeterministicFbx", true);
+                        FbxLayerElementArray.BufferAdds = true;
                     }
                     manager.SetIOSettings(settings);
 
                     // a composite mesh's skeleton is its own, so its scene isn't kept
                     bool withSkeleton = meshSets[0].Lods[0].Type == MeshType.MeshType_Skinned && skeleton != "";
                     string keptKey = null;
-                    if (reuse && BatchExportTiming.KeepScenes && ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition)
+                    if (reuse && KeepScenes && ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition)
                         && meshSets[0].Lods[0].Type != MeshType.MeshType_Composite && meshSets[0].Type != MeshType.MeshType_Composite)
                     {
                         keptKey = units + "|" + (withSkeleton ? skeleton : "");
@@ -156,29 +147,29 @@ namespace MeshSetPlugin
                     }
                     else
                     {
-                    scene = new FbxScene(manager, "");
-                    FbxDocumentInfo sceneInfo = new FbxDocumentInfo(manager, "SceneInfo")
-                    {
-                        Title = "Frosty FBX Exporter",
-                        Subject = "Export FBX meshes from Frosty Editor",
-                        OriginalApplicationVendor = "Frosty Editor",
-                        OriginalApplicationName = "Frosty Editor",
-                        OriginalApplicationVersion = Assembly.GetEntryAssembly().GetName().Version.ToString(),
-                        LastSavedApplicationVendor = "Frosty Editor",
-                        LastSavedApplicationName = "Frosty Editor",
-                        LastSavedApplicationVersion = Assembly.GetEntryAssembly().GetName().Version.ToString()
-                    };
-                    scene.SceneInfo = sceneInfo;
+                        scene = new FbxScene(manager, "");
+                        FbxDocumentInfo sceneInfo = new FbxDocumentInfo(manager, "SceneInfo")
+                        {
+                            Title = "Frosty FBX Exporter",
+                            Subject = "Export FBX meshes from Frosty Editor",
+                            OriginalApplicationVendor = "Frosty Editor",
+                            OriginalApplicationName = "Frosty Editor",
+                            OriginalApplicationVersion = Assembly.GetEntryAssembly().GetName().Version.ToString(),
+                            LastSavedApplicationVendor = "Frosty Editor",
+                            LastSavedApplicationName = "Frosty Editor",
+                            LastSavedApplicationVersion = Assembly.GetEntryAssembly().GetName().Version.ToString()
+                        };
+                        scene.SceneInfo = sceneInfo;
 
-                    m_geomConverter = new FbxGeometryConverter(manager);
+                        m_geomConverter = new FbxGeometryConverter(manager);
 
-                    switch (units)
-                    {
-                        case "Millimeters": scene.GlobalSettings.SetSystemUnit(FbxSystemUnit.Millimeters); break;
-                        case "Centimeters": scene.GlobalSettings.SetSystemUnit(FbxSystemUnit.Centimeters); break;
-                        case "Meters": scene.GlobalSettings.SetSystemUnit(FbxSystemUnit.Meters); break;
-                        case "Kilometers": scene.GlobalSettings.SetSystemUnit(FbxSystemUnit.Kilometers); break;
-                    }
+                        switch (units)
+                        {
+                            case "Millimeters": scene.GlobalSettings.SetSystemUnit(FbxSystemUnit.Millimeters); break;
+                            case "Centimeters": scene.GlobalSettings.SetSystemUnit(FbxSystemUnit.Centimeters); break;
+                            case "Meters": scene.GlobalSettings.SetSystemUnit(FbxSystemUnit.Meters); break;
+                            case "Kilometers": scene.GlobalSettings.SetSystemUnit(FbxSystemUnit.Kilometers); break;
+                        }
                     }
 
                     if (Timing != null) BatchExportTiming.Add(BatchExportTiming.Setup, Timing);
@@ -835,13 +826,7 @@ namespace MeshSetPlugin
             ushort[] boneIndices = data.BoneIndices;
             float[] boneWeights = data.BoneWeights;
 
-            if (FbxLayerElementArray.BufferAdds)
-            {
-                FBXCreateSkinBulk(scene, section, skin, boneNodes, boneList, data);
-                meshAttribute.AddDeformer(skin);
-                return;
-            }
-
+            System.Diagnostics.Stopwatch clusterWatch = Timing != null ? new System.Diagnostics.Stopwatch() : null;
             List<FbxCluster> boneClusters = new List<FbxCluster>();
             for (int i = 0; i < section.VertexCount; i++)
             {
@@ -877,6 +862,7 @@ namespace MeshSetPlugin
                         if (boneClusters[subIndex] == null)
                         {
                             // add new cluster
+                            clusterWatch?.Start();
                             boneClusters[subIndex] = new FbxCluster(scene, "");
                             m_meshObjects?.Add(boneClusters[subIndex]);
                             boneClusters[subIndex].SetLink(boneNodes[subIndex]);
@@ -886,6 +872,7 @@ namespace MeshSetPlugin
                             boneClusters[subIndex].SetTransformLinkMatrix(linkMatrix);
 
                             skin.AddCluster(boneClusters[subIndex]);
+                            clusterWatch?.Stop();
                         }
 
                         boneClusters[subIndex].AddControlPointIndex(i, boneWeights[(i * 8) + j]);
@@ -894,81 +881,7 @@ namespace MeshSetPlugin
             }
 
             meshAttribute.AddDeformer(skin);
-        }
-
-        private class ClusterBuf
-        {
-            public int[] Indices = new int[64];
-            public double[] Weights = new double[64];
-            public int Count;
-        }
-
-        // [DAI fix] same clusters, in the same order, with the same indices and weights as the loop in
-        // FBXCreateSkin, but each cluster's two arrays reach the library in one copy
-        private void FBXCreateSkinBulk(FbxScene scene, MeshSetSection section, FbxSkin skin, List<FbxNode> boneNodes, List<ushort> boneList, SectionData data)
-        {
-            ushort[] boneIndices = data.BoneIndices;
-            float[] boneWeights = data.BoneWeights;
-
-            List<ClusterBuf> buffers = new List<ClusterBuf>();
-            List<int> order = new List<int>();
-            for (int i = 0; i < section.VertexCount; i++)
-            {
-                for (int j = 0; j < 8; j++)
-                {
-                    float weight = boneWeights[(i * 8) + j];
-                    if (weight > 0.0f)
-                    {
-                        int subIndex = boneIndices[(i * 8) + j];
-
-                        // account for proc bones
-                        if ((subIndex & 0x8000) != 0)
-                        {
-                            subIndex = (subIndex - 0x8000) + m_boneCount;
-                        }
-                        else
-                        {
-                            subIndex = boneList[subIndex];
-                        }
-
-                        while (subIndex >= buffers.Count)
-                        {
-                            buffers.Add(null);
-                        }
-
-                        ClusterBuf buf = buffers[subIndex];
-                        if (buf == null)
-                        {
-                            buf = buffers[subIndex] = new ClusterBuf();
-                            order.Add(subIndex);
-                        }
-                        if (buf.Count == buf.Indices.Length)
-                        {
-                            Array.Resize(ref buf.Indices, buf.Count * 2);
-                            Array.Resize(ref buf.Weights, buf.Count * 2);
-                        }
-                        buf.Indices[buf.Count] = i;
-                        buf.Weights[buf.Count] = weight;
-                        buf.Count++;
-                    }
-                }
-            }
-
-            foreach (int subIndex in order)
-            {
-                FbxCluster cluster = new FbxCluster(scene, "");
-                m_meshObjects?.Add(cluster);
-                cluster.SetLink(boneNodes[subIndex]);
-                cluster.SetLinkMode(FbxCluster.ELinkMode.eTotalOne);
-
-                FbxAMatrix linkMatrix = boneNodes[subIndex].EvaluateGlobalTransform();
-                cluster.SetTransformLinkMatrix(linkMatrix);
-
-                skin.AddCluster(cluster);
-
-                ClusterBuf buf = buffers[subIndex];
-                cluster.SetControlPoints(buf.Indices, buf.Weights, buf.Count);
-            }
+            if (clusterWatch != null) BatchExportTiming.AddTicks(BatchExportTiming.SkinClusters, clusterWatch.Elapsed.Ticks);
         }
 
         /// <summary>
@@ -976,6 +889,7 @@ namespace MeshSetPlugin
         /// </summary>
         private void FBXCreateBindPose(FbxScene scene, MeshSetSection section, FbxNode actor)
         {
+            System.Diagnostics.Stopwatch part = Timing != null ? System.Diagnostics.Stopwatch.StartNew() : null;
             List<FbxNode> totalNodes = new List<FbxNode>();
             HashSet<IntPtr> seenNodes = new HashSet<IntPtr>();
             FbxMesh geomAttribute = new FbxMesh(actor.GetNodeAttribute(FbxNodeAttribute.EType.eMesh));
@@ -1004,20 +918,31 @@ namespace MeshSetPlugin
                 totalNodes.Add(actor);
             }
 
+            if (part != null) BatchExportTiming.AddPart(BatchExportTiming.PoseNodes, part);
             if (totalNodes.Count > 0)
             {
                 FbxPose fbxPose = new FbxPose(scene, section.Name) { IsBindPose = true };
                 m_meshObjects?.Add(fbxPose);
 
+                // experiment: true leaves out the library's check of each entry against the scene's other bind poses
+                bool looseCheck = Timing != null && BatchExportTiming.LoosePoseCheck;
+                System.Diagnostics.Stopwatch addWatch = part != null ? new System.Diagnostics.Stopwatch() : null;
                 for (int i = 0; i < totalNodes.Count; i++)
                 {
                     FbxNode node = totalNodes[i];
                     FbxMatrix linkMatrix = new FbxMatrix(node.EvaluateGlobalTransform());
 
-                    fbxPose.Add(node, linkMatrix);
+                    addWatch?.Start();
+                    fbxPose.Add(node, linkMatrix, false, looseCheck);
+                    addWatch?.Stop();
                 }
 
                 scene.AddPose(fbxPose);
+                if (part != null)
+                {
+                    BatchExportTiming.AddTicks(BatchExportTiming.PoseAdd, addWatch.Elapsed.Ticks);
+                    BatchExportTiming.AddTicks(BatchExportTiming.PoseTransforms, part.Elapsed.Ticks - addWatch.Elapsed.Ticks);
+                }
             }
         }
 

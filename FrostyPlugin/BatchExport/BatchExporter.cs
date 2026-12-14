@@ -28,8 +28,6 @@ namespace Frosty.Core
         public bool SkipExisting { get; set; } = true;
         public int Threads { get; set; } = 1;
         public bool SlowStorage { get; set; } = true;
-        public int Writers { get; set; } = 1;
-        public int MeshThreads { get; set; } = 1;
         public BatchExportSettings Settings { get; set; } = new BatchExportSettings();
     }
 
@@ -207,21 +205,15 @@ namespace Frosty.Core
             int threads = job.SlowStorage ? 1 : Math.Max(1, job.Threads);
             App.Logger.Log("Batch export: {0} meshes and {1} textures to {2}, {3}", job.Meshes.Count, job.Textures.Count, job.Root, ThreadsText(job, threads));
 
-            int writerCount = job.SlowStorage ? 1 : Math.Max(1, Math.Min(4, job.Writers));
-            state.MeshSlots = new SemaphoreSlim(job.SlowStorage ? 1 : Math.Max(1, Math.Min(4, job.MeshThreads)));
+            state.MeshSlots = new SemaphoreSlim(MeshesAtOnce(job, threads));
             state.Watch = Stopwatch.StartNew();
             BatchExportTiming.Reset();
 
             FrostyTaskWindow.Show("Batch Export", "", task =>
             {
                 state.Task = task;
-                List<Thread> writers = new List<Thread>();
-                for (int i = 0; i < writerCount; i++)
-                {
-                    Thread writer = new Thread(() => state.Writes.WriteAll(state)) { IsBackground = true, Name = "Batch Export Writer " + (i + 1) };
-                    writers.Add(writer);
-                    writer.Start();
-                }
+                Thread writer = new Thread(() => state.Writes.WriteAll(state)) { IsBackground = true, Name = "Batch Export Writer" };
+                writer.Start();
 
                 // single texture export runs on the STA UI thread, so the texture converter gets the same here
                 List<Thread> workers = new List<Thread>();
@@ -237,8 +229,7 @@ namespace Frosty.Core
 
                 task.Update("Finishing the last files", 100.0);
                 state.Writes.Complete();
-                foreach (Thread writer in writers)
-                    writer.Join();
+                writer.Join();
                 state.WritesDone = state.Watch.Elapsed;
 
                 // a file the writer couldn't save fails its asset; cleanup runs again here because the writer may have saved files after a failed asset was cleaned
@@ -260,15 +251,21 @@ namespace Frosty.Core
             }
             Stop stop = state.Error != null ? Stop.Error : state.StoppedForDisk ? Stop.Disk : state.Cancel ? Stop.Cancelled : Stop.None;
             string phases = $"textures converted by {FormatTime(TimeSpan.FromTicks(state.TexturesDoneTicks))}, meshes by {FormatTime(TimeSpan.FromTicks(state.MeshesDoneTicks))}, last file written at {FormatTime(state.WritesDone)}";
-            phases += "; mesh time summed over threads: " + BatchExportTiming.Summary();
             App.Logger.Log("Batch export timing: " + phases);
+            phases += "; mesh time summed over threads: " + BatchExportTiming.Summary();
             string logPath = WriteLog(job, items, watch.Elapsed, stop, state.Error, ThreadsText(job, threads) + "; " + phases);
             ShowSummary(job, items, watch.Elapsed, stop, state.Error, logPath);
         }
 
         private static string ThreadsText(BatchExportJob job, int threads)
         {
-            return job.SlowStorage ? "slow storage: one file at a time" : $"{threads} threads, {Math.Max(1, Math.Min(4, job.MeshThreads))} mesh(es) at a time, {Math.Max(1, Math.Min(4, job.Writers))} writer(s)";
+            return job.SlowStorage ? "slow storage: one file at a time" : $"{threads} threads, up to {MeshesAtOnce(job, threads)} meshes at a time";
+        }
+
+        // only one mesh at a time is inside the FBX library; the others read and decode theirs meanwhile
+        private static int MeshesAtOnce(BatchExportJob job, int threads)
+        {
+            return job.SlowStorage ? 1 : Math.Min(4, threads);
         }
 
         private class RunState
@@ -292,7 +289,7 @@ namespace Frosty.Core
             public volatile string Error;
         }
 
-        // the FBX library writes its own files and isn't proven safe on several threads, so meshes go one at a time beside the textures
+        // the FBX library writes its own files and isn't safe on several threads, so only a few meshes are worked on beside the textures
         private static void ConvertItems(RunState state)
         {
             try
@@ -442,7 +439,7 @@ namespace Frosty.Core
                             Monitor.Wait(m_queue);
                         if (m_queue.Count == 0)
                             return;
-                        next = m_queue.Dequeue();
+                        next = m_queue.Peek();
                     }
 
                     if (next.Item1.WriteError == null)
@@ -459,6 +456,7 @@ namespace Frosty.Core
 
                     lock (m_queue)
                     {
+                        m_queue.Dequeue();
                         m_bytes -= next.Item3.Length;
                         Monitor.PulseAll(m_queue);
                     }
@@ -588,7 +586,7 @@ namespace Frosty.Core
             sb.AppendLine("Frosty Editor batch export, " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
             sb.AppendLine(job.Title);
             sb.AppendLine("Export folder: " + job.Root);
-            sb.AppendLine($"Meshes as {job.Settings.MeshFormat.ToUpper()} ({job.Settings.FbxVersion}, {job.Settings.Scale}, flatten hierarchy {OnOff(job.Settings.FlattenHierarchy)}, single LOD {OnOff(job.Settings.ExportSingleLod)}), textures as {job.Settings.TextureFormat.ToUpper()}, textures that use alpha as TGA {OnOff(job.Settings.AlphaTexturesAsTga)}");
+            sb.AppendLine($"Meshes as {job.Settings.MeshFormat.ToUpper()} ({job.Settings.FbxVersion}, {job.Settings.Scale}, flatten hierarchy {OnOff(job.Settings.FlattenHierarchy)}, single LOD {OnOff(job.Settings.ExportSingleLod)}, faster mesh export {OnOff(job.Settings.FasterMeshes)}), textures as {job.Settings.TextureFormat.ToUpper()}, textures that use alpha as TGA {OnOff(job.Settings.AlphaTexturesAsTga)}");
             sb.AppendLine($"Keep folder structure {OnOff(job.KeepStructure)}, existing files {(job.SkipExisting ? "skipped" : "overwritten")}, {threads}");
             sb.AppendLine();
             sb.AppendLine(SummaryLine(items, time, stop, error));

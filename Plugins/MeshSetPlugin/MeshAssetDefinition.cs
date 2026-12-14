@@ -153,7 +153,7 @@ namespace MeshSetPlugin
 
             BatchExportTiming.Add(BatchExportTiming.Load, timing);
 
-            // experiment: read the chunks here, on this thread, so only the FBX part waits for the lock
+            // everything that isn't an FBX call happens here, on this thread, so only the FBX part waits for the lock
             Dictionary<Guid, byte[]> chunks = new Dictionary<Guid, byte[]>();
             foreach (MeshSetLod lod in meshSet.Lods)
             {
@@ -173,20 +173,15 @@ namespace MeshSetPlugin
             }
             BatchExportTiming.Add(BatchExportTiming.Chunks, timing);
 
-            // experiment: the skeleton is read here too, outside the FBX lock
             dynamic skeletonAsset = skeleton != "" ? App.AssetManager.GetEbx(App.AssetManager.GetEbxEntry(skeleton))?.RootObject : null;
             BatchExportTiming.Add(BatchExportTiming.Load, timing);
 
-            FBXExporter exporter = new FBXExporter(null) { PreloadedChunks = chunks, Timing = timing, PreloadedSkeleton = skeletonAsset };
-            if (BatchExportTiming.DecodeFirst)
-            {
-                // experiment: vertices, triangles and bone weights are decoded here, outside the FBX lock
-                exporter.Prepare(settings.ExportSingleLod, false, skeleton != "" || meshSet.Type == MeshType.MeshType_Composite, meshSet);
-                BatchExportTiming.Add(BatchExportTiming.Decode, timing);
-            }
+            FBXExporter exporter = new FBXExporter(null) { PreloadedChunks = chunks, Timing = timing, PreloadedSkeleton = skeletonAsset, UncompressedArrays = settings.FasterMeshes };
+            exporter.Prepare(settings.ExportSingleLod, false, skeleton != "" || meshSet.Type == MeshType.MeshType_Composite, meshSet);
+            BatchExportTiming.Add(BatchExportTiming.Decode, timing);
             if (System.Threading.Interlocked.Exchange(ref s_endHooked, 1) == 0)
             {
-                // experiment: a kept FBX manager is destroyed when the batch ends
+                // the FBX manager kept between meshes is destroyed when the batch ends
                 BatchExportTiming.AtEnd(() => { lock (s_fbxLock) FBXExporter.ReleaseShared(); });
             }
             lock (s_fbxLock)

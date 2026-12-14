@@ -70,6 +70,8 @@
                 <CheckBox x:Name="flattenCheckBox" Content="Flatten hierarchy (Blender)" Foreground="{DynamicResource FontColor}"/>
                 <CheckBox x:Name="singleLodCheckBox" Margin="16,0,0,0" Content="Export single LOD" Foreground="{DynamicResource FontColor}" Click="Option_Changed"/>
             </StackPanel>
+            <CheckBox x:Name="fasterMeshesCheckBox" Margin="0,6,0,0" Content="Faster mesh export (bigger FBX files)" Foreground="{DynamicResource FontColor}" Click="Option_Changed"
+                      ToolTip="Skips the compression inside each FBX file. Meshes export noticeably faster, and the FBX files come out about 3 times bigger"/>
             <TextBlock x:Name="skeletonText" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryFontBrush}"
                        Text="Skeletons are picked from each mesh name (hm_, ef_, qm_ ...). Skinned meshes with no race code in the name, like creatures, bows and Bianca, are skipped and listed in the log."/>
 
@@ -94,18 +96,7 @@
             <CheckBox x:Name="slowStorageCheckBox" Margin="0,6,0,0" Content="Slow storage (one file at a time)" Foreground="{DynamicResource FontColor}" Click="slowStorageCheckBox_Click"
                       ToolTip="For a hard drive or a slow SSD: reads and converts one asset at a time. Ticked by itself when the game's drive or the export drive is a hard drive, or Windows can't tell"/>
             <TextBlock x:Name="threadsText" Margin="20,2,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryFontBrush}"/>
-            <WrapPanel x:Name="experimentPanel" Orientation="Horizontal" Margin="20,4,0,0">
-                <TextBlock Text="Experiment: writers" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}"/>
-                <ComboBox x:Name="writersComboBox" Width="50" Height="22" Margin="6,0,0,0" SelectionChanged="Option_Changed"/>
-                <TextBlock Text="meshes at once" Margin="14,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}"/>
-                <ComboBox x:Name="meshThreadsComboBox" Width="50" Height="22" Margin="6,0,0,0" SelectionChanged="Option_Changed"/>
-                <TextBlock Text="FBX compression" Margin="14,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}"/>
-                <ComboBox x:Name="fbxCompressComboBox" Width="80" Height="22" Margin="6,0,0,0" SelectionChanged="Option_Changed"/>
-                <CheckBox x:Name="bulkArraysCheckBox" Content="bulk arrays" Margin="0,6,0,0" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}"/>
-                <CheckBox x:Name="decodeFirstCheckBox" Content="decode before the lock" Margin="14,6,0,0" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}"/>
-                <CheckBox x:Name="reuseManagerCheckBox" Content="reuse FBX manager" Margin="14,6,0,0" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}"/>
-                <CheckBox x:Name="keepScenesCheckBox" Content="keep skeleton scenes (needs reuse FBX manager)" Margin="0,6,0,0" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}"/>
-            </WrapPanel>
+            <CheckBox x:Name="loosePoseCheckBox" Margin="20,4,0,0" Content="Experiment: skip the bind pose cross-check" Foreground="{DynamicResource FontColor}"/>
 
             <TextBlock x:Name="sizeText" Margin="0,12,0,0" TextWrapping="Wrap" Foreground="{DynamicResource FontColor}"/>
             <TextBlock x:Name="warningText" Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource WarningBrush}" Visibility="Collapsed"/>
