@@ -70,6 +70,8 @@
                 <CheckBox x:Name="flattenCheckBox" Content="Flatten hierarchy (Blender)" Foreground="{DynamicResource FontColor}"/>
                 <CheckBox x:Name="singleLodCheckBox" Margin="16,0,0,0" Content="Export single LOD" Foreground="{DynamicResource FontColor}" Click="Option_Changed"/>
             </StackPanel>
+            <CheckBox x:Name="fasterMeshesCheckBox" Margin="0,6,0,0" Content="Faster mesh export (bigger FBX files)" Foreground="{DynamicResource FontColor}" Click="Option_Changed"
+                      ToolTip="Skips the compression inside each FBX file. Meshes export noticeably faster, and the FBX files come out about 3 times bigger"/>
             <TextBlock x:Name="skeletonText" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryFontBrush}"
                        Text="Skeletons are picked from each mesh name (hm_, ef_, qm_ ...). Skinned meshes with no race code in the name, like creatures, bows and Bianca, are skipped and listed in the log."/>
 
