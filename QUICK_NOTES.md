@@ -32,6 +32,10 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 - Rebuilding the SDK works again for DAI and other older games
 - No more empty strip under the description of mods without screenshots (found by AdamRaichu)
 - Closing the Update Profile SDK window mid-update now stops the update first
+- Remove Mod(s) now also deletes the mod's .archive files
+- Installing or updating a mod no longer touches the .archive files of mods with similar names
+- No more crash when adding a mod again whose old .archive file was left behind
+- No more crash or lost mod when adding a file that's already in the Mods folder
 
 ## 1.7.9.1
 

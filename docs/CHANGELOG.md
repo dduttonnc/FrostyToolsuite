@@ -39,6 +39,9 @@ Data numbers: DAI ModData 10 -> 11.
 - `SdkUpdateWindow` tries the original Frosty's four type info patterns (1.0.6.x and 1.0.7) after `48391D...` for every profile, since the Veilguard base had dropped them. The SWBF/SWBF2-only fallback is folded in (`FrostyPlugin/Windows/SdkUpdateWindow.xaml.cs`)
 - `FrostyModDescription`: the screenshots strip (`PART_ScreenshotArea`, row now `Auto`) starts collapsed and shows once a screenshot is loaded. Reported by AdamRaichu (upstream PR #369), our own code. Marked `[DAI fix]` (`FrostyModManager/Themes/Generic.xaml`, `FrostyModManager/Controls/FrostyModDescription.cs`)
 - `SdkUpdateWindow`: closing the window (X) while a step runs is treated as Cancel, so the step can't keep using `AssetManager` while loading carries on (`FrostyPlugin/Windows/SdkUpdateWindow.xaml.cs`)
+- `uninstallModButton_Click` deletes files through `DeleteModFiles`: the `.fbmod` and its own `<name>_NN.archive` files (`ModArchives`), keeping any file still listed by another installed mod or collection (`ModFilesInUse`, new `FrostyModCollection.ListedModPaths`). Marked `[DAI fix]` (`FrostyModManager/Windows/MainWindow.xaml.cs`, `FrostyPlugin/Mod/FrostyModCollection.cs`)
+- Installing a mod copies, and installing over an existing one deletes, only that mod's `<name>_NN.archive` files (`ModArchives`). The old `<name>*.archive` patterns also matched other mods. Marked `[DAI fix]` (`FrostyModManager/Windows/MainWindow.xaml.cs`)
+- Loose `.fbmod` install in `InstallMods`: refuses a source that is the Mods folder copy itself, or a target file still there after the same-name check (collection members), deletes orphan `<name>_NN.archive` files first, and turns copy `IOException`s into install errors, removing what was copied. Marked `[DAI fix]` (`FrostyModManager/Windows/MainWindow.xaml.cs`)
 
 ## 1.7.9.1
 
