@@ -12,6 +12,8 @@ UI:
 
 QoL:
 - Update Profile SDK window: a Skip button keeps the current SDK (only when there is one), and a Cancel button stops the update while Frosty reads the game. Before, the only way out was closing the window (idea from shoushou1106)
+- Input Mod Folders: a mod that's in your folders more than once, like a .zip and the mod you unpacked from it or copies in several folders, is now listed once in Not Installed. The new 'Duplicate Mods in Input Folders' option (Options > Mods & ModData) picks Show Duplicates, Only Show Archived Mods or Only Show Unarchived Mods (the default). Copies count as the same mod when file name, title and version match, so other versions stay listed. A number your browser adds to a repeated download, like Mod (2).fbmod, is ignored, and the newest file is the one shown. The drawer says how many copies are hidden
+- Input Mod Folders window: the folders are numbered in priority order, 1 is the highest, and can be reordered with Move Up, Move Down, Alt+Up and Alt+Down or by dragging. When the same mod is in several folders, Not Installed shows the copy from the higher folder
 
 General:
 - .daimod files are only mentioned when Dragon Age: Inquisition is loaded: the Install Mod window only offers them there, and the Input Mod Folders description and Diagnostic Logging no longer name them
@@ -35,6 +37,7 @@ Bug Fixes:
 - Installing a mod no longer copies, and installing a new version no longer deletes, the .archive files of other mods whose names start the same way
 - Adding a mod again after removing it no longer crashes Frosty when an older version left its .archive file in the Mods folder
 - Adding a mod file that's already in Frosty's Mods folder, or one named like a mod inside an installed collection, now shows a message. Before, Frosty crashed, and in the first case the mod was deleted
+- The Not Installed drawer no longer stays on 'Reading your input folders...' after you add an input folder or click Read Again. Before, the drawer kept its old list until Frosty was restarted
 
 v1.7.9.1 - 2026.12.10.2
 --------

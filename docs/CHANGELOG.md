@@ -21,6 +21,8 @@ Data numbers: DAI ModData 10 -> 11.
 
 ### QoL
 - `SdkUpdateWindow`: Skip on page one (`DialogResult` false, hidden when `TypeLibrary.GetSdkVersion()` is 0) and Cancel on page two. Cancel sets a `CancellationToken` on each `SdkUpdateTask`; the process wait, the pattern scan, `DumpClasses` and `CrossReferenceAssets` check it and return early, and the window closes only once the running step has returned. Cancel is off during Creating SDK. Idea from shoushou1106 (upstream PR #366), our own code. Marked `[SDK fix]` (`FrostyPlugin/Windows/SdkUpdateWindow.xaml`, `FrostyPlugin/Windows/SdkUpdateWindow.xaml.cs`, `FrostyPlugin/Sdk/ClassesSdkCreator.cs`)
+- New `InputMods.WithoutDuplicates`, run by `UpdateNotInstalled`: per global `NotInstalledDuplicates` (All, Archived, Unarchived default; `ModManagerOptionsData.InputDuplicates`) a row of the other kind is dropped when all its `DuplicateKey`s (file name without a trailing ` (N)` download number, title, version) are in rows of the kept kind, then equal rows keep the best `FolderRank`, newest file, path. The drawer count adds the hidden number (`FrostyModManager/InputMods.cs`, `FrostyModManager/Windows/MainWindow.InputMods.cs`, `FrostyModManager/Windows/MainWindow.xaml`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`)
+- `FolderListWindow`: numbered rows, Move Up and Move Down, Alt+Up/Down and a mouse drag that swaps rows without an OLE drag. List order is the folder priority. `InputFoldersChanged` only rescans when the set of folders changed (`FrostyPlugin/Windows/FolderListWindow.xaml`, `FrostyPlugin/Windows/FolderListWindow.xaml.cs`, `FrostyPlugin/Controls/Editors/FrostyFolderPathEditor.cs`, `FrostyModManager/Windows/MainWindow.InputMods.cs`)
 
 ### General
 - `.daimod` is named for DAI only: the Install Mod file filter leaves it out for other games, `InputModFolders` description reworded, and the old-format line in `LogModDiagnostics` names it for DAI only (`FrostyModManager/Windows/MainWindow.xaml.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyModSupport/FrostyModExecutor.cs`)
@@ -43,6 +45,7 @@ Data numbers: DAI ModData 10 -> 11.
 - `uninstallModButton_Click` deletes files through `DeleteModFiles`: the `.fbmod` and its own `<name>_NN.archive` files (`ModArchives`), keeping any file still listed by another installed mod or collection (`ModFilesInUse`, new `FrostyModCollection.ListedModPaths`). Marked `[DAI fix]` (`FrostyModManager/Windows/MainWindow.xaml.cs`, `FrostyPlugin/Mod/FrostyModCollection.cs`)
 - Installing a mod copies, and installing over an existing one deletes, only that mod's `<name>_NN.archive` files (`ModArchives`). The old `<name>*.archive` patterns also matched other mods. Marked `[DAI fix]` (`FrostyModManager/Windows/MainWindow.xaml.cs`)
 - Loose `.fbmod` install in `InstallMods`: refuses a source that is the Mods folder copy itself, or a target file still there after the same-name check (collection members), deletes orphan `<name>_NN.archive` files first, and turns copy `IOException`s into install errors, removing what was copied. Marked `[DAI fix]` (`FrostyModManager/Windows/MainWindow.xaml.cs`)
+- `UpdateDrawer` refreshes the list's default view. `Items.Refresh()` only raises a reset once a sorted view over a plain `List` is up to date, so the drawer kept its old rows (`FrostyModManager/Windows/MainWindow.InputMods.cs`)
 
 ## 1.7.9.1
 
