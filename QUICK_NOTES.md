@@ -12,6 +12,9 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 DAI: ModData is rebuilt once on the next launch, nothing to delete.
 
+### UI
+- Mods made for another game version no longer open the Installation Report. Their description shows a warning box with both game versions instead (the report can be turned back on in Options > Mods & ModData)
+
 ### QoL
 - Update Profile SDK window: new Skip and Cancel buttons (idea from shoushou1106)
 

@@ -16,6 +16,9 @@ Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[
 
 Data numbers: DAI ModData 10 -> 11.
 
+### UI
+- Installing a mod whose `gameVersion` isn't the game's `head` only adds the Installation Report line when the new global option `ReportOtherGameVersions` (Mods & ModData, default off) is on. `LoadMod` builds one warning for every game in `GameVersionWarning`: earlier or newer by comparing the numbers, both shown through `DiagnosticLog.DescribeGameVersion` (which names Veilguard patches), and a 'may have been' wording for 0 (converted .daimods that didn't match the game). It replaces the Veilguard per-patch strings and the number that only `FROSTY_DEVELOPER` builds showed. `ModDescriptionConverter` no longer puts '(WARNING: ...)' lines above the description: `FrostyModDescription` and the Applied Mods description pane show the warnings in a box with the warning icon (`ModWarningsConverter`). Marked `[DAI fix]` (`FrostyModManager/Windows/MainWindow.xaml.cs`, `FrostyModManager/Windows/MainWindow.xaml`, `FrostyModManager/Themes/Generic.xaml`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`)
+
 ### QoL
 - `SdkUpdateWindow`: Skip on page one (`DialogResult` false, hidden when `TypeLibrary.GetSdkVersion()` is 0) and Cancel on page two. Cancel sets a `CancellationToken` on each `SdkUpdateTask`; the process wait, the pattern scan, `DumpClasses` and `CrossReferenceAssets` check it and return early, and the window closes only once the running step has returned. Cancel is off during Creating SDK. Idea from shoushou1106 (upstream PR #366), our own code. Marked `[SDK fix]` (`FrostyPlugin/Windows/SdkUpdateWindow.xaml`, `FrostyPlugin/Windows/SdkUpdateWindow.xaml.cs`, `FrostyPlugin/Sdk/ClassesSdkCreator.cs`)
 

@@ -718,7 +718,7 @@ namespace Frosty.Core.Windows
         private static readonly string[][] categoryLayout =
         {
             new[] { "Launch", nameof(UseSteamProtocol), nameof(EarlyModLoader), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(PostLaunchBehavior), nameof(CommandLineArgs) },
-            new[] { "Mods & ModData", nameof(ConfirmStopApply), nameof(WarnModConflicts), nameof(ShowWarningsAgain), nameof(MaxCasFileSize), nameof(UseAltSymLink) },
+            new[] { "Mods & ModData", nameof(ConfirmStopApply), nameof(WarnModConflicts), nameof(ReportOtherGameVersions), nameof(ShowWarningsAgain), nameof(MaxCasFileSize), nameof(UseAltSymLink) },
             new[] { "Mods & ModData/Mod Folders", nameof(UseCustomModsDirectory), nameof(CustomModsDirectory), nameof(InputModFolders), nameof(KeepDrawerOpen) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
             new[] { "Theme", nameof(Layout), nameof(OptionsSidebar), nameof(Theme), nameof(IconSet), nameof(FontSize), nameof(ColumnDividers), nameof(CenterPaneArt) },
@@ -751,6 +751,13 @@ namespace Frosty.Core.Windows
         [Description("Shows a box when you launch, build ModData or apply a mod and two applied mods change the same meshes or textures, with the winner replacing only part of the other. Turn mods off or ignore the conflict there. Conflicts are always written to the log.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool WarnModConflicts { get; set; } = true;
+
+        // [DAI fix] on gives the old behaviour: the Installation Report opens for these mods
+        [Category("Mods & ModData")]
+        [DisplayName("Report Mods Made for Another Game Version")]
+        [Description("When you add a mod made for a different version of the game, the Installation Report opens to say so. When off (the default), the mod installs without the report. Either way it keeps the yellow warning triangle, and its description shows which game version it was made for.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool ReportOtherGameVersions { get; set; } = false;
 
         // [DAI fix] the way back for "Don't warn me again for this game"
         [Category("Mods & ModData")]
@@ -1045,6 +1052,7 @@ namespace Frosty.Core.Windows
             SingleInstance = Config.Get<bool>("SingleInstance", true);
             ConfirmStopApply = Config.Get<bool>("ConfirmStopApply", true);
             WarnModConflicts = Config.Get<bool>("WarnModConflicts", true);
+            ReportOtherGameVersions = Config.Get<bool>("ReportOtherGameVersions", false);
             DragonAgeDaySplash = Config.Get<bool>("DragonAgeDaySplash", true);
             LogWrap = Config.Get<bool>("LogWrap", true);
             FloatingPanes = Config.Get<bool>("FloatingPanes", false);
@@ -1094,6 +1102,7 @@ namespace Frosty.Core.Windows
             Config.Add("SingleInstance", SingleInstance);
             Config.Add("ConfirmStopApply", ConfirmStopApply);
             Config.Add("WarnModConflicts", WarnModConflicts);
+            Config.Add("ReportOtherGameVersions", ReportOtherGameVersions);
             if (ShowWarningsAgain)
             {
                 foreach (string key in TurnedOffWarningKeys)

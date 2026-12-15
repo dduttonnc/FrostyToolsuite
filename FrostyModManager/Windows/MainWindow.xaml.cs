@@ -184,16 +184,23 @@ namespace FrostyModManager
     {
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
         {
-            IFrostyMod mod = (IFrostyMod)value;
-            if (!mod.HasWarnings)
-                return mod.ModDetails.Description;
+            // [DAI fix] warnings are shown in their own box above the description
+            return ((IFrostyMod)value).ModDetails.Description;
+        }
 
-            string desc = "";
-            foreach (string warning in mod.Warnings)
-                desc += $"(WARNING: {warning})\n";
-            desc += "\n";
-            desc += mod.ModDetails.Description;
-            return desc;
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            throw new NotImplementedException();
+        }
+    }
+
+    // [DAI fix] the mod's warnings, one per line, for the warning box on the description page and pane
+    public class ModWarningsConverter : IValueConverter
+    {
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            IFrostyMod mod = value as IFrostyMod;
+            return mod != null && mod.HasWarnings ? string.Join("\n", mod.Warnings) : "";
         }
 
         public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
@@ -1735,6 +1742,18 @@ namespace FrostyModManager
             return mod;
         }
 
+        // [DAI fix] shown on the description page and pane instead of the install popup
+        private string GameVersionWarning(FrostyMod mod)
+        {
+            uint modVersion = (uint)mod.GameVersion;
+            string yours = DiagnosticLog.DescribeGameVersion(fs.Head);
+            if (modVersion == 0)
+                return $"This mod may have been made for a different version of the game, so there could be issues. Your game version: {yours}.";
+
+            string which = modVersion < fs.Head ? "an earlier" : "a newer";
+            return $"This mod was made for {which} version of the game, so there could be issues. Made for game version {DiagnosticLog.DescribeGameVersion(modVersion)}, your game version: {yours}.";
+        }
+
         // [DAI fix] shared with Reconfigure
         private FrostyMod LoadMod(string modFilename, int format)
         {
@@ -1752,61 +1771,8 @@ namespace FrostyModManager
                 mod = new FrostyMod(modFilename, modObj);
             }
 
-            bool equalGameVersion = mod.GameVersion == fs.Head;
-
-            if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard))
-            {
-                const string forPatch = "Mod was designed for Patch";
-
-                switch (!equalGameVersion)
-                {
-                    case true when mod.GameVersion == GameVersions.DragonAgeTheVeilguardSteam[4]:
-                        mod.AddWarning($"{forPatch} 5 (Steam)");
-                        break;
-                    case true when mod.GameVersion == GameVersions.DragonAgeTheVeilguardEA[4]:
-                        mod.AddWarning($"{forPatch} 5 (EA)");
-                        break;
-                    case true when mod.GameVersion == GameVersions.DragonAgeTheVeilguardSteam[3]:
-                        mod.AddWarning($"{forPatch} 4 (Steam)");
-                        break;
-                    case true when mod.GameVersion == GameVersions.DragonAgeTheVeilguardEA[3]:
-                        mod.AddWarning($"{forPatch} 4 (EA)");
-                        break;
-                    case true when mod.GameVersion == GameVersions.DragonAgeTheVeilguardSteam[2]:
-                        mod.AddWarning($"{forPatch} 3 (Steam)");
-                        break;
-                    case true when mod.GameVersion == GameVersions.DragonAgeTheVeilguardEA[2]:
-                        mod.AddWarning($"{forPatch} 3 (EA)");
-                        break;
-                    case true when mod.GameVersion == GameVersions.DragonAgeTheVeilguardSteam[1]:
-                        mod.AddWarning($"{forPatch} 2 (Steam)");
-                        break;
-                    case true when mod.GameVersion == GameVersions.DragonAgeTheVeilguardEA[1]:
-                        mod.AddWarning($"{forPatch} 2 (EA)");
-                        break;
-                    case true when mod.GameVersion == GameVersions.DragonAgeTheVeilguardSteam[0]:
-                        mod.AddWarning($"{forPatch} 1 (Steam)");
-                        break;
-                    case true when mod.GameVersion == GameVersions.DragonAgeTheVeilguardEA[0]:
-                        mod.AddWarning($"{forPatch} 1 (EA)");
-                        break;
-                    case true:
-#if FROSTY_DEVELOPER
-                        mod.AddWarning($"Mod was designed for a different game version ({mod.GameVersion})");
-#elif !FROSTY_DEVELOPER
-                        mod.AddWarning("Mod was designed for a different game version");
-#endif
-                        break;
-                }
-            }
-            else if (!equalGameVersion)
-            {
-#if FROSTY_DEVELOPER
-                mod.AddWarning($"Mod was designed for a different game version ({mod.GameVersion})");
-#elif !FROSTY_DEVELOPER
-                mod.AddWarning("Mod was designed for a different game version");
-#endif
-            }
+            if ((uint)mod.GameVersion != fs.Head)
+                mod.AddWarning(GameVersionWarning(mod));
 
             // [DAI fix] legacy-format mods have no resource list; [DAV fix] the files come from SwapLibraryFiles
             string[] swapLibraryFiles = SwapLibraryFilesForGame();
@@ -3405,7 +3371,7 @@ namespace FrostyModManager
                                             int retCode = VerifyMod(ms, out string modProfile);
                                             if (retCode >= 0)
                                             {
-                                                if ((retCode & 1) != 0)
+                                                if ((retCode & 1) != 0 && ReportOtherGameVersions)
                                                 {
                                                     // continue with import (warning)
                                                     errors.Add(new ImportErrorInfo() { filename = modFilename, error = "Mod was designed for a different game version, it may or may not work.", isWarning = true });
@@ -3586,7 +3552,8 @@ namespace FrostyModManager
                                 if (retCode >= 0 && (retCode & 1) != 0)
                                 {
                                     // continue with import (warning)
-                                    errors.Add(new ImportErrorInfo { filename = fi.Name, error = "Mod was designed for a different game version, it may or may not work.", isWarning = true });
+                                    if (ReportOtherGameVersions)
+                                        errors.Add(new ImportErrorInfo { filename = fi.Name, error = "Mod was designed for a different game version, it may or may not work.", isWarning = true });
                                 }
                                 else if (retCode == -1)
                                 {
@@ -3700,6 +3667,9 @@ namespace FrostyModManager
             RefreshFilter();
             UpdateNotInstalled();
         }
+
+        // [DAI fix] off by default: those mods show their warning on the description page and pane instead
+        private static bool ReportOtherGameVersions => Config.Get<bool>("ReportOtherGameVersions", false);
 
         // [DAI fix] upper case extensions too
         private bool IsCompressed(FileInfo fi) => new[] { ".rar", ".zip", ".7z", ".fbpack" }.Contains(fi.Extension.ToLowerInvariant());
@@ -3838,6 +3808,9 @@ namespace FrostyModManager
             appliedModDescAuthor.Text = string.IsNullOrWhiteSpace(mod.ModDetails.Author) ? "" : $"by {mod.ModDetails.Author}";
             appliedModDescVersion.Text = mod.ModDetails.Version;
             appliedModDescFile.Text = mod.Filename ?? "";
+
+            appliedModDescWarningText.Text = mod.HasWarnings ? string.Join("\n", mod.Warnings) : "";
+            appliedModDescWarning.Visibility = mod.HasWarnings ? Visibility.Visible : Visibility.Collapsed;
 
             string desc = appliedModDescConverter.Convert(mod, typeof(string), null, CultureInfo.CurrentCulture) as string;
             appliedModDescText.Text = string.IsNullOrWhiteSpace(desc) ? "This mod has no description." : desc;
