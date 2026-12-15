@@ -24,6 +24,7 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 ### DAI
 - Hair mods that only show on Mesh Quality Ultra can show on every setting: new experimental option, off by default
 - Fixed the game hanging in the background with no window when ModData's link to the game's files had become a plain folder
+- A .daimod is only marked as made for your game version when every file it changes is proven to match
 
 ### Bug fixes
 - DAV, Dead Space and NFS Unbound: applying mods no longer skips the game's encrypted startup files (found by shoushou1106)

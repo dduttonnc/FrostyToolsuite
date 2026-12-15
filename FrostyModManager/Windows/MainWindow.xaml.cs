@@ -2242,11 +2242,12 @@ namespace FrostyModManager
         // DAI Mod Manager skipped a file whose game copy was no longer the one the mod was made from
         private static class DaiPatchCheck
         {
-            public static List<string> FindChangedFiles(AssetManager am, System.Xml.XmlElement resourcesElem, List<ScriptResourceEntry> scriptEntries, out int checkedFiles)
+            public static List<string> FindChangedFiles(AssetManager am, System.Xml.XmlElement resourcesElem, List<ScriptResourceEntry> scriptEntries, out int checkedFiles, out int uncheckedFiles)
             {
                 List<string> changed = new List<string>();
                 HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 checkedFiles = 0;
+                uncheckedFiles = 0;
                 if (am == null || resourcesElem == null)
                     return changed;
 
@@ -2257,27 +2258,46 @@ namespace FrostyModManager
                     if (elem == null)
                         continue;
                     index++;
-                    if (elem.GetAttribute("action") != "modify" || !elem.HasAttribute("originalSha1") || !DaiEntryEnabled(scriptEntries, index))
-                        continue;
-
+                    string action = elem.GetAttribute("action");
                     string type = elem.GetAttribute("type");
+                    if (action == "remove" || (type != "ebx" && type != "res") || !DaiEntryEnabled(scriptEntries, index))
+                        continue;
+
                     string name = elem.GetAttribute("name");
-                    AssetEntry entry = (type == "ebx") ? (AssetEntry)am.GetEbxEntry(name) : (type == "res") ? am.GetResEntry(name) : null;
-                    if (entry == null || !seen.Add(name))
-                        continue;
+                    bool first = seen.Add(type + ":" + name);
+                    AssetEntry entry = (type == "ebx") ? (AssetEntry)am.GetEbxEntry(name) : am.GetResEntry(name);
 
-                    Sha1 original;
-                    try
+                    // an add of a file the game already has replaces it unchecked
+                    if (action != "modify")
                     {
-                        original = new Sha1(elem.GetAttribute("originalSha1"));
-                    }
-                    catch (Exception)
-                    {
+                        if (entry != null)
+                            uncheckedFiles++;
                         continue;
                     }
 
-                    checkedFiles++;
-                    if (entry.Sha1 != original)
+                    Sha1 original = default;
+                    bool hasHash = entry != null && elem.HasAttribute("originalSha1");
+                    if (hasHash)
+                    {
+                        try
+                        {
+                            original = new Sha1(elem.GetAttribute("originalSha1"));
+                        }
+                        catch (Exception)
+                        {
+                            hasHash = false;
+                        }
+                    }
+
+                    if (!hasHash)
+                    {
+                        uncheckedFiles++;
+                        continue;
+                    }
+
+                    if (first)
+                        checkedFiles++;
+                    if (entry.Sha1 != original && !changed.Contains(name))
                         changed.Add(name);
                 }
                 return changed;
@@ -3014,7 +3034,7 @@ namespace FrostyModManager
                 Dictionary<Guid, DaiTextureLayout> textureLayouts = DaiReadTextureLayouts(resourcesElem, resources, scriptEntries);
 
                 // [DAI fix] files a game patch changed after the mod was made
-                List<string> changedFiles = DaiPatchCheck.FindChangedFiles(am, resourcesElem, scriptEntries, out int checkedFiles);
+                List<string> changedFiles = DaiPatchCheck.FindChangedFiles(am, resourcesElem, scriptEntries, out int checkedFiles, out int uncheckedFiles);
 
                 foreach (System.Xml.XmlNode resNode in resourcesElem.ChildNodes)
                 {
@@ -3227,9 +3247,17 @@ namespace FrostyModManager
                     numFallback > 0 ? string.Format(" ({0} decided from the .daimod's own add/modify flag because the bundle was not found in the game data)", numFallback) : "",
                     changedFiles.Count > 0 ? string.Format(", {0} of {1} modified files updated by a later game patch: {2}", changedFiles.Count, checkedFiles, string.Join(", ", changedFiles)) : ""));
 
-                // [DAI fix] a mod that matches this game gets its version, so it no longer shows the "different game version" warning
-                if (am != null && numFallback == 0 && changedFiles.Count == 0)
+                // [DAI fix] only when every file it changes is provably the game's current copy; otherwise it stays 0 (unknown)
+                if (am != null && numFallback == 0 && changedFiles.Count == 0 && checkedFiles > 0 && uncheckedFiles == 0)
                     modObject.SetValue("gameVersion", (int)fs.Head);
+                else if (changedFiles.Count == 0)
+                {
+                    string reason = am == null ? "the game data wasn't loaded"
+                        : numFallback > 0 ? string.Format("{0} of its bundles weren't found in the game data", numFallback)
+                        : uncheckedFiles > 0 ? string.Format("{0} of the game files it replaces can't be compared with the game's copy", uncheckedFiles)
+                        : "it replaces no game ebx or res that can be compared";
+                    App.Logger.Log(string.Format("[DAI] {0}: game version left unknown, {1}", fi.Name, reason));
+                }
 
                 if (numDelta > 0)
                     errors.Add(new ImportErrorInfo() { filename = fi.Name, error = string.Format("{0} of this mod's files were skipped: they are stored as changes to the game's own copy (a patch delta), which Frosty can't install from a .daimod. The rest of the mod is installed.", numDelta), isWarning = true });
