@@ -997,7 +997,8 @@ namespace FrostyModManager.Windows
 
         private void RestoreBackupButton_OnClick(object sender, RoutedEventArgs e)
         {
-            if (BackupTools.Restore(true) == null)
+            // mods only: no setting changed, so nothing to restart for
+            if (BackupTools.Restore(out bool modsOnly, true) == null || modsOnly)
                 return;
 
             BackupTools.Restart(null);

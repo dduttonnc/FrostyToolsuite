@@ -1521,9 +1521,20 @@ namespace FrostyModManager
             if (!ConfirmIfGameStarting())
                 return;
 
-            List<string> games = BackupTools.Restore();
+            // the safety copy and the restore window go by the settings on disk
+            StoreWindowBounds();
+            SaveColumnWidths();
+            Config.Save();
+
+            List<string> games = BackupTools.Restore(out bool modsOnly);
             if (games == null)
                 return;
+
+            if (modsOnly)
+            {
+                RestartIntoThisGame();
+                return;
+            }
 
             // back into this game if the backup has it, else the Load Profile window
             BackupTools.Restart(games.Contains(ProfilesLibrary.ProfileName) ? ProfilesLibrary.ProfileName : null);
