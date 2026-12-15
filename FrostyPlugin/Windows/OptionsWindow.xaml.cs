@@ -762,12 +762,12 @@ namespace Frosty.Core.Windows
         // [DAI fix] the way back for "Don't warn me again for this game"
         [Category("Mods & ModData")]
         [DisplayName("Show Turned Off Warnings Again")]
-        [Description("Tick and save to bring back every warning you turned off with \"Don't warn me again for this game\": the Untested game, anti-cheat, custom swap library and Mirror's Edge Catalyst offline fix warnings, for every game.")]
+        [Description("Tick and save to bring back every warning you turned off with \"Don't warn me again for this game\": the Untested game, anti-cheat, custom swap library and Mirror's Edge Catalyst offline fix warnings, for every game. Also brings back the Delete Everywhere warning and report.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool ShowWarningsAgain { get; set; } = false;
 
         // keys the Mod Manager keeps the turned off warnings in, one list of profiles each
-        public static readonly string[] TurnedOffWarningKeys = { "NoWarnUntested", "NoWarnAntiCheat", "NoWarnSwapLibrary", "NoWarnMecOfflineFix", "NoWarnHairLods" };
+        public static readonly string[] TurnedOffWarningKeys = { "NoWarnUntested", "NoWarnAntiCheat", "NoWarnSwapLibrary", "NoWarnMecOfflineFix", "NoWarnHairLods", "NoWarnDeleteEverywhere", "NoDeleteEverywhereReport" };
 
         // [DAI fix] off gives the old behaviour: any number of Mod Managers can run
         [Category("Interface")]

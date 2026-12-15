@@ -190,6 +190,8 @@
     <Compile Include="GameNames.cs" />
     <Compile Include="WrongGameMods.cs" />
     <Compile Include="InputMods.cs" />
+    <Compile Include="ModDelete.cs" />
+    <Compile Include="RecycleBin.cs" />
     <Compile Include="CacheTools.cs" />
     <Compile Include="PackHelper.cs" />
     <Compile Include="DesktopShortcut.cs" />
@@ -205,6 +207,9 @@
     </Compile>
     <Compile Include="Windows\GameWarningWindow.xaml.cs">
       <DependentUpon>GameWarningWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Windows\DeleteModsWindow.xaml.cs">
+      <DependentUpon>DeleteModsWindow.xaml</DependentUpon>
     </Compile>
     <Compile Include="Windows\SupportedGamesWindow.xaml.cs">
       <DependentUpon>SupportedGamesWindow.xaml</DependentUpon>
@@ -237,6 +242,10 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Windows\GameWarningWindow.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Windows\DeleteModsWindow.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
@@ -318,6 +327,9 @@
       <DependentUpon>ModConflictsWindow.xaml</DependentUpon>
     </Compile>
     <Compile Include="Windows\MainWindow.InputMods.cs">
+      <DependentUpon>MainWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Windows\MainWindow.Delete.cs">
       <DependentUpon>MainWindow.xaml</DependentUpon>
     </Compile>
     <Compile Include="Windows\MainWindow.UIv2.cs">
