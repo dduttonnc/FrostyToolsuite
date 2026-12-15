@@ -26,6 +26,7 @@ QoL:
 
 General:
 - .daimod files are only mentioned when Dragon Age: Inquisition is loaded: the Install Mod window only offers them there, and the Input Mod Folders description and Diagnostic Logging no longer name them
+- Frosty 1.7.7.1 to 1.7.8 and the early 1.7.9 test builds came with the Mirror's Edge Catalyst offline fix in ThirdParty\MecOfflineFix, and some antivirus programs flag it. When the new version is installed over an old one, Frosty now deletes that old copy at startup. xpawelsky's own release of the fix, if you put it there yourself, and the fix in the game folder are left alone. If Frosty can't delete it, the log asks you to delete the folder yourself
 
 DAI:
 - Most hair mods only replace the most detailed version of the hair, so the game's own hair shows below Mesh Quality Ultra and on characters further away. The new experimental 'Fix Hair Mods That Need Ultra' option (Options > Dragon Age Inquisition, off by default) copies the mod's hair into every detail level while applying mods. It doesn't repair the mod files, it only changes ModData. When it's off and Frosty finds such a hair mod, it asks whether to turn it on. Only tested with a few hair mods so far, so feedback helps
@@ -41,6 +42,10 @@ Bug Fixes:
 - Rebuilding the SDK works again for DAI and other games that used the original Frosty's search patterns. It stopped with 'Unable to find the first type info offset'
 - A mod with no screenshots no longer shows an empty strip under its description (found by AdamRaichu)
 - Closing the Update Profile SDK window while it's reading the game now stops the update first. Before, the window closed but the update kept running in the background while Frosty carried on loading
+- Remove Mod(s) now also deletes the mod's .archive files from the Mods folder. Before, they were left behind. A file that another installed mod or collection still uses is kept
+- Installing a mod no longer copies, and installing a new version no longer deletes, the .archive files of other mods whose names start the same way
+- Adding a mod again after removing it no longer crashes Frosty when an older version left its .archive file in the Mods folder
+- Adding a mod file that's already in Frosty's Mods folder, or one named like a mod inside an installed collection, now shows a message. Before, Frosty crashed, and in the first case the mod was deleted
 
 v1.7.9.1 - 2026.12.10.2
 --------
