@@ -15,6 +15,7 @@ using Frosty.ModSupport;
 using FrostyModManager.Controls;
 using FrostyModManager.Compression;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.ComponentModel;
 using Frosty.Hash;
 using System.Threading;
@@ -1639,7 +1640,9 @@ namespace FrostyModManager
         private void uninstallModButton_Click(object sender, RoutedEventArgs e)
         {
             // Copy the selected items into a separate list to avoid modifying the collection while iterating.
-            foreach (IFrostyMod mod in availableModsList.SelectedItems.OfType<IFrostyMod>().Distinct().ToList())
+            List<IFrostyMod> removing = availableModsList.SelectedItems.OfType<IFrostyMod>().Distinct().ToList();
+            HashSet<string> inUse = ModFilesInUse(availableMods.Except(removing));
+            foreach (IFrostyMod mod in removing)
             {
                 FileInfo fi = new FileInfo(mod.Path);
 
@@ -1657,14 +1660,14 @@ namespace FrostyModManager
                 if (!fi.Exists)
                     continue;
 
-                File.Delete(fi.FullName);
+                DeleteModFiles(fi.FullName, inUse);
 
                 if (mod is FrostyModCollection && Config.Get<bool>("DeleteCollectionMods", true))
                 {
                     foreach (FrostyMod cmod in ((FrostyModCollection)mod).Mods)
                     {
                         fi = new FileInfo(cmod.Path);
-                        File.Delete(fi.FullName);
+                        DeleteModFiles(fi.FullName, inUse);
                     }
                 }
 
@@ -1681,6 +1684,55 @@ namespace FrostyModManager
             UpdateNotInstalled();
 
             FrostyMessageBox.Show("Mod(s) has been successfully uninstalled", "Universal Frosty Mod Manager");
+        }
+
+        // [DAI fix] only this mod's own name_NN.archive files, not those of a mod whose name starts the same
+        private static List<string> ModArchives(string modPath)
+        {
+            string folder = Path.GetDirectoryName(modPath);
+            if (!modPath.EndsWith(".fbmod", StringComparison.OrdinalIgnoreCase) || !Directory.Exists(folder))
+                return new List<string>();
+
+            string baseName = Path.GetFileNameWithoutExtension(modPath);
+            Regex archive = new Regex("^" + Regex.Escape(baseName) + @"_[0-9]+\.archive$", RegexOptions.IgnoreCase);
+            return Directory.GetFiles(folder, baseName + "_*.archive").Where(f => archive.IsMatch(Path.GetFileName(f))).ToList();
+        }
+
+        private static HashSet<string> ModFilesInUse(IEnumerable<IFrostyMod> mods)
+        {
+            HashSet<string> paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (IFrostyMod mod in mods)
+            {
+                if (!string.IsNullOrEmpty(mod.Path))
+                    paths.Add(Path.GetFullPath(mod.Path));
+                if (mod is FrostyModCollection collection)
+                {
+                    foreach (string listed in collection.ListedModPaths)
+                        paths.Add(Path.GetFullPath(listed));
+                }
+            }
+            return paths;
+        }
+
+        // [DAI fix] a file another installed mod still uses is kept
+        private static void DeleteModFiles(string modPath, HashSet<string> inUse)
+        {
+            if (inUse.Contains(Path.GetFullPath(modPath)))
+            {
+                App.Logger.Log("Kept {0}: another installed mod uses it", Path.GetFileName(modPath));
+                return;
+            }
+
+            File.Delete(modPath);
+            try
+            {
+                foreach (string archive in ModArchives(modPath))
+                    File.Delete(archive);
+            }
+            catch (Exception e)
+            {
+                App.Logger.LogWarning("Could not delete all .archive files of {0}: {1}", Path.GetFileName(modPath), e.Message);
+            }
         }
 
         // [DAI fix] -2 (another game) now also covers new-format mods, and modProfile names that game
@@ -3480,9 +3532,10 @@ namespace FrostyModManager
                                 if (existingMod != null)
                                 {
                                     availableMods.Remove(existingMod);
-                                    foreach (FileInfo archiveFi in modsDir.GetFiles(mod.Replace(".fbmod", "") + "*.archive"))
+                                    // [DAI fix] only this mod's own archives
+                                    foreach (string archive in ModArchives(Path.Combine(modsDir.FullName, mod)))
                                     {
-                                        File.Delete(archiveFi.FullName);
+                                        File.Delete(archive);
                                     }
                                 }
                             }
@@ -3624,9 +3677,10 @@ namespace FrostyModManager
                                 if (existingMod != null)
                                 {
                                     availableMods.Remove(existingMod);
-                                    foreach (FileInfo archiveFi in modsDir.GetFiles(fi.Name.Replace(".fbmod", "") + "_*.archive"))
+                                    // [DAI fix] only this mod's own archives
+                                    foreach (string archive in ModArchives(Path.Combine(modsDir.FullName, fi.Name)))
                                     {
-                                        File.Delete(archiveFi.FullName);
+                                        File.Delete(archive);
                                     }
                                     File.Delete(modsDir.FullName + "/" + fi.Name);
                                 }
@@ -3634,9 +3688,10 @@ namespace FrostyModManager
 
                             // copy mod over
                             File.Copy(fi.FullName, Path.Combine(modsDir.FullName, fi.Name));
-                            foreach (FileInfo archiveFi in fi.Directory.GetFiles(fi.Name.Replace(".fbmod", "") + "_*.archive"))
+                            // [DAI fix] only this mod's own archives
+                            foreach (string archive in ModArchives(fi.FullName))
                             {
-                                File.Copy(archiveFi.FullName, Path.Combine(modsDir.FullName, archiveFi.Name));
+                                File.Copy(archive, Path.Combine(modsDir.FullName, Path.GetFileName(archive)));
                             }
 
                             // add mod to manager
