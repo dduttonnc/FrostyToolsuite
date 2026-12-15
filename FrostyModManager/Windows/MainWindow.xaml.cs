@@ -3686,12 +3686,12 @@ namespace FrostyModManager
                                 }
                             }
 
-                            // copy mod over
-                            File.Copy(fi.FullName, Path.Combine(modsDir.FullName, fi.Name));
+                            // copy mod over; [DAI fix] overwrite files older builds left behind on Remove
+                            File.Copy(fi.FullName, Path.Combine(modsDir.FullName, fi.Name), true);
                             // [DAI fix] only this mod's own archives
                             foreach (string archive in ModArchives(fi.FullName))
                             {
-                                File.Copy(archive, Path.Combine(modsDir.FullName, Path.GetFileName(archive)));
+                                File.Copy(archive, Path.Combine(modsDir.FullName, Path.GetFileName(archive)), true);
                             }
 
                             // add mod to manager

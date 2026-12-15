@@ -29,6 +29,7 @@ Bug Fixes:
 - Closing the Update Profile SDK window while it's reading the game now stops the update first. Before, the window closed but the update kept running in the background while Frosty carried on loading
 - Remove Mod(s) now also deletes the mod's .archive files from the Mods folder. Before, they were left behind. A file that another installed mod or collection still uses is kept
 - Installing a mod no longer copies, and installing a new version no longer deletes, the .archive files of other mods whose names start the same way
+- Adding a mod again after removing it no longer crashes Frosty when an older version left its .archive file in the Mods folder
 
 v1.7.9.1 - 2026.12.10.2
 --------

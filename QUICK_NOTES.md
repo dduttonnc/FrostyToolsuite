@@ -30,6 +30,7 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 - Closing the Update Profile SDK window mid-update now stops the update first
 - Remove Mod(s) now also deletes the mod's .archive files
 - Installing or updating a mod no longer touches the .archive files of mods with similar names
+- No more crash when adding a mod again whose old .archive file was left behind
 
 ## 1.7.9.1
 
