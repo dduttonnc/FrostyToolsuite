@@ -33,6 +33,7 @@ QoL:
 - Restore From Backup has its own window now. It shows how old the backup is and lists what you have now that the backup doesn't: games, packs, Load Profile categories and settings made since. Restore Everything still takes those away, and they stay in the safety copy it makes first
 - Restore From Backup: a backup with mods in it has a new Mods Only button. It copies the mods back and leaves every setting as it is: the game list, packs, load orders and categories
 - Backup file names now include the time, so a second backup on the same day doesn't get the first one's name
+- Restore From Backup keeps every 'Settings before restore' safety copy from the last 30 days, plus the newest 10. Before, only the newest 10 were kept, so a run of restores could delete the copy from before the first one
 
 General:
 - .daimod files are only mentioned when Dragon Age: Inquisition is loaded: the Install Mod window only offers them there, and the Input Mod Folders description and Diagnostic Logging no longer name them

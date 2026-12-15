@@ -27,6 +27,7 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 - Restore From Backup shows the backup's age and what you'd lose (games, packs, categories) before you confirm
 - Restore From Backup: new Mods Only button brings the mods back without touching your settings
 - Backup file names include the time
+- Safety copies made before a restore are kept for 30 days
 
 ### General
 - .daimod files are only mentioned when Dragon Age: Inquisition is loaded

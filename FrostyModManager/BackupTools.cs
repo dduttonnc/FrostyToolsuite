@@ -39,6 +39,7 @@ namespace FrostyModManager
         private const string SaveTip = "Next you pick where to save it. Another drive, a USB stick or a cloud folder (like OneDrive) is safest.";
         private const long Fat32Limit = 4L * 1024 * 1024 * 1024 - 1;
         private const int SafetyCopiesKept = 10;
+        private const int SafetyDaysKept = 30;
         private const string SafetyName = "Settings before restore ";
 
         private static readonly string[] settingsFiles = { ManagerConfig, SharedConfigFile, "editor_config.json" };
@@ -901,7 +902,9 @@ namespace FrostyModManager
                     Write(path, false, new List<ModFile>(), new List<string>(), null, CancellationToken.None);
 
                     // only its own copies: the player may keep backups in this folder too
-                    foreach (FileInfo old in new DirectoryInfo(folder).GetFiles(SafetyName + "*" + Extension).OrderByDescending(f => f.LastWriteTimeUtc).Skip(SafetyCopiesKept))
+                    // recent ones all stay, so a run of restores can't push out the copy from before the first one
+                    DateTime recent = DateTime.UtcNow.AddDays(-SafetyDaysKept);
+                    foreach (FileInfo old in new DirectoryInfo(folder).GetFiles(SafetyName + "*" + Extension).OrderByDescending(f => f.LastWriteTimeUtc).Skip(SafetyCopiesKept).Where(f => f.LastWriteTimeUtc < recent))
                         TryDelete(old.FullName);
                     return path;
                 }
