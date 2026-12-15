@@ -250,6 +250,7 @@ namespace Frosty.Core.Windows
             scaleComboBox.SelectedIndex = IndexOr(s_scales, scale, 2);
             flattenCheckBox.IsChecked = flatten;
             singleLodCheckBox.IsChecked = singleLod;
+            fasterMeshesCheckBox.IsChecked = Config.Get("BatchExportFasterMeshes", false, game);
         }
 
         private static int IndexOr(string[] values, string value, int fallback = 0)
@@ -366,7 +367,8 @@ namespace Frosty.Core.Windows
                 FbxVersion = s_fbxVersions[Math.Max(0, fbxVersionComboBox.SelectedIndex)],
                 Scale = s_scales[Math.Max(0, scaleComboBox.SelectedIndex)],
                 FlattenHierarchy = Ticked(flattenCheckBox),
-                ExportSingleLod = Ticked(singleLodCheckBox)
+                ExportSingleLod = Ticked(singleLodCheckBox),
+                FasterMeshes = Ticked(fasterMeshesCheckBox)
             };
         }
 
@@ -417,8 +419,8 @@ namespace Frosty.Core.Windows
             if (BatchExporter.IsMesh(entry))
             {
                 long bytes = settings.ExportSingleLod ? measure.FirstLodBytes : measure.AllLodBytes;
-                // a whole DAI dump came out near 1x the mesh data as FBX; obj not measured yet
-                return settings.MeshFormat == "obj" ? bytes * 5 : bytes * 115 / 100;
+                // a whole DAI dump came out near 1x the mesh data as FBX, and 2.9 times that without FBX's compression; obj not measured yet
+                return settings.MeshFormat == "obj" ? bytes * 5 : settings.FasterMeshes ? bytes * 337 / 100 : bytes * 115 / 100;
             }
 
             switch (settings.TextureFormat)
@@ -563,7 +565,7 @@ namespace Frosty.Core.Windows
         {
             threadsText.Text = Ticked(slowStorageCheckBox)
                 ? "One asset at a time."
-                : $"{Math.Max(1, WorkerPool.MaxThreads)} at a time (CPU Threads in Options), meshes one at a time.";
+                : $"{Math.Max(1, WorkerPool.MaxThreads)} at a time (CPU Threads in Options), up to {Math.Min(4, Math.Max(1, WorkerPool.MaxThreads))} of them meshes.";
         }
 
         private void browseButton_Click(object sender, RoutedEventArgs e)
@@ -613,6 +615,7 @@ namespace Frosty.Core.Windows
             BatchExportSettings settings = ReadSettings();
             const ConfigScope game = ConfigScope.Game;
             Config.Add("BatchExportMeshFormat", settings.MeshFormat, game);
+            Config.Add("BatchExportFasterMeshes", settings.FasterMeshes, game);
             Config.Add("BatchExportTextureFormat", settings.TextureFormat, game);
             Config.Add("BatchExportAlphaAsTga", settings.AlphaTexturesAsTga, game);
             Config.Add("BatchExportFbxVersion", settings.FbxVersion, game);

@@ -16,6 +16,9 @@ Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[
 
 Data numbers: DAI ModData 10 -> 11.
 
+### QoL
+- `SdkUpdateWindow`: Skip on page one (`DialogResult` false, hidden when `TypeLibrary.GetSdkVersion()` is 0) and Cancel on page two. Cancel sets a `CancellationToken` on each `SdkUpdateTask`; the process wait, the pattern scan, `DumpClasses` and `CrossReferenceAssets` check it and return early, and the window closes only once the running step has returned. Cancel is off during Creating SDK. Idea from shoushou1106 (upstream PR #366), our own code. Marked `[SDK fix]` (`FrostyPlugin/Windows/SdkUpdateWindow.xaml`, `FrostyPlugin/Windows/SdkUpdateWindow.xaml.cs`, `FrostyPlugin/Sdk/ClassesSdkCreator.cs`)
+
 ### General
 - `.daimod` is named for DAI only: the Install Mod file filter leaves it out for other games, `InputModFolders` description reworded, and the old-format line in `LogModDiagnostics` names it for DAI only (`FrostyModManager/Windows/MainWindow.xaml.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyModSupport/FrostyModExecutor.cs`)
 - New `MirrorsEdgeOfflineFix.RemoveOldShippedCopy`, called at Mod Manager startup: deletes `ThirdParty\MecOfflineFix\Engine.BuildInfo_Win64_retail.dll` only when it is 30,720 bytes (the copy shipped in 1.7.7.1 to 1.7.9-A3; xpawelsky's release dll is 30,208), `LICENSE.txt` next to it when it is 2,911 or 2,851 bytes, then the folder if empty. Each step is caught on its own; a failed delete logs a warning asking the player to delete the folder. Sizes only, so antivirus isn't triggered by reading the file. Game folder copies are not touched. Marked `[MEC fix]` (`FrostyPlugin/MirrorsEdgeOfflineFix.cs`, `FrostyModManager/App.xaml.cs`)
@@ -31,6 +34,8 @@ Data numbers: DAI ModData 10 -> 11.
 - Profiles that need a key (DAV, Dead Space, NFS Unbound): Launch, Build/Rebuild ModData and the desktop shortcut launch pass `Key1` to `FileSystemManager.Initialize`, so the file system made for applying mods reads the encrypted initfs like the one made at startup. Reported by shoushou1106 (upstream PR #358), our own code (`FrostyModManager/Windows/MainWindow.xaml.cs`, `FrostyModManager/QuickLaunch.cs`)
 - With no FsFile mods, initfs_win32 is copied from the game when its date or size differs (copies keep the game's date), not only when the game's is newer, so a removed FsFile mod no longer leaves its initfs behind (`FrostyModSupport/FrostyModExecutor.cs`)
 - `SdkUpdateWindow` tries the original Frosty's four type info patterns (1.0.6.x and 1.0.7) after `48391D...` for every profile, since the Veilguard base had dropped them. The SWBF/SWBF2-only fallback is folded in (`FrostyPlugin/Windows/SdkUpdateWindow.xaml.cs`)
+- `FrostyModDescription`: the screenshots strip (`PART_ScreenshotArea`, row now `Auto`) starts collapsed and shows once a screenshot is loaded. Reported by AdamRaichu (upstream PR #369), our own code. Marked `[DAI fix]` (`FrostyModManager/Themes/Generic.xaml`, `FrostyModManager/Controls/FrostyModDescription.cs`)
+- `SdkUpdateWindow`: closing the window (X) while a step runs is treated as Cancel, so the step can't keep using `AssetManager` while loading carries on (`FrostyPlugin/Windows/SdkUpdateWindow.xaml.cs`)
 
 ## 1.7.9.1
 

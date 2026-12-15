@@ -392,7 +392,7 @@ namespace AtlasTexturePlugin
                     }
                 });
 
-                if (!bFailed)
+                if (!bFailed && !FrostyTaskWindow.LastTaskFailed)
                 {
                     screen.TextureAsset = texture;
 
@@ -432,7 +432,8 @@ namespace AtlasTexturePlugin
                     }
                 });
 
-                logger.Log("Exported {0} to {1}", AssetEntry.Name, sfd.FileName);
+                if (!FrostyTaskWindow.LastTaskFailed)
+                    logger.Log("Exported {0} to {1}", AssetEntry.Name, sfd.FileName);
             }
         }
 

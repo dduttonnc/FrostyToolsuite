@@ -517,6 +517,8 @@ namespace SoundEditorPlugin
                 SoundDataTrack indexedTrack = (SoundDataTrack) tracksListBox.SelectedItems[trackIndex];
                 String indexedFilename = sfd.FileName.Replace(".wav", " " + trackIndex + ".wav");
                 SoundExportMenuItem_Export(indexedTrack, indexedFilename);
+                if (FrostyTaskWindow.LastTaskFailed)
+                    return;
                 logger.Log("Exported {0} to {1}", AssetEntry.Name, indexedFilename);
             }
         }
@@ -558,17 +560,23 @@ namespace SoundEditorPlugin
             FrostyOpenFileDialog ofd = new FrostyOpenFileDialog("Import Sound", "Audio Files (*.mp3; *.wav)|*.mp3; *.wav", "Sound");
             if (ofd.ShowDialog())
             {
-                try
+                // [Editor fix] the progress window no longer passes errors on, so the revert happens here
+                Exception error = null;
+                FrostyTaskWindow.Show("Importing track", "", (task) =>
                 {
-                    FrostyTaskWindow.Show("Importing track", "", (task) =>
+                    try
                     {
                         ImportSound(ofd, task);
-                    });
-                }
-                catch (Exception exp)
+                    }
+                    catch (Exception exp)
+                    {
+                        error = exp;
+                    }
+                });
+                if (error != null)
                 {
                     App.AssetManager.RevertAsset(AssetEntry);
-                    logger.LogError(exp.Message);
+                    logger.LogError(error.Message);
                 }
             }
         }

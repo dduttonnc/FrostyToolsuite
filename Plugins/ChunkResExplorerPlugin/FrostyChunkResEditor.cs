@@ -351,7 +351,8 @@ namespace ChunkResEditorPlugin
                             writer.Write(reader.ReadToEnd());
                     }
                 });
-                logger?.Log("Resource saved to {0}", sfd.FileName);
+                if (!FrostyTaskWindow.LastTaskFailed)
+                    logger?.Log("Resource saved to {0}", sfd.FileName);
             }
         }
 
@@ -393,7 +394,8 @@ namespace ChunkResEditorPlugin
                             writer.Write(reader.ReadToEnd());
                     }
                 });
-                logger?.Log("Chunk saved to {0}", sfd.FileName);
+                if (!FrostyTaskWindow.LastTaskFailed)
+                    logger?.Log("Chunk saved to {0}", sfd.FileName);
             }
         }
 
