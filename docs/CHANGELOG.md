@@ -35,6 +35,7 @@ Data numbers: DAI ModData 10 -> 11.
 - `SdkUpdateWindow` tries the original Frosty's four type info patterns (1.0.6.x and 1.0.7) after `48391D...` for every profile, since the Veilguard base had dropped them. The SWBF/SWBF2-only fallback is folded in (`FrostyPlugin/Windows/SdkUpdateWindow.xaml.cs`)
 - `FrostyModDescription`: the screenshots strip (`PART_ScreenshotArea`, row now `Auto`) starts collapsed and shows once a screenshot is loaded. Reported by AdamRaichu (upstream PR #369), our own code. Marked `[DAI fix]` (`FrostyModManager/Themes/Generic.xaml`, `FrostyModManager/Controls/FrostyModDescription.cs`)
 - `SdkUpdateWindow`: closing the window (X) while a step runs is treated as Cancel, so the step can't keep using `AssetManager` while loading carries on (`FrostyPlugin/Windows/SdkUpdateWindow.xaml.cs`)
+- Linux: new `WineSupport.EndXalia` ends `xalia.exe` (Proton's gamepad helper, started by Proton's explorer for every session) through a toolhelp snapshot, called at Mod Manager startup and again when the main window has loaded. With Xalia running, the Installation Report froze the UI thread on Proton Experimental 11 (wine-mono's WPF); `PROTON_USE_XALIA=0` fixed it for the reporter, and so did a test build of this fix with no launch option. `FROSTY_KEEP_XALIA=1` skips it. `FrostyWindow`'s hook also swallows `WM_GETOBJECT` under Wine, so WPF never builds automation peers for Xalia or the on-screen keyboard helper, `tabtip.exe` (`FrostySdk/WineSupport.cs`, `FrostyControls/FrostyWindow.cs`, `FrostyModManager/App.xaml.cs`)
 
 ## 1.7.9.1
 

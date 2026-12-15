@@ -28,6 +28,7 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 - Rebuilding the SDK works again for DAI and other older games
 - No more empty strip under the description of mods without screenshots (found by AdamRaichu)
 - Closing the Update Profile SDK window mid-update now stops the update first
+- Linux: the Installation Report no longer freezes Frosty
 
 ## 1.7.9.1
 
