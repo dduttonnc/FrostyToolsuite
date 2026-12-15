@@ -17,6 +17,8 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 
 ### QoL
 - Update Profile SDK window: new Skip and Cancel buttons (idea from shoushou1106)
+- Not Installed lists a mod once when it's in your input folders as a .zip and a loose file, or in several folders. A new option picks which copy shows
+- Input Mod Folders can be reordered. The top folder has the highest priority
 
 ### General
 - .daimod files are only mentioned when Dragon Age: Inquisition is loaded
@@ -36,6 +38,7 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 - Installing or updating a mod no longer touches the .archive files of mods with similar names
 - No more crash when adding a mod again whose old .archive file was left behind
 - No more crash or lost mod when adding a file that's already in the Mods folder
+- The Not Installed drawer no longer sticks on 'Reading your input folders...' after you add a folder
 
 ## 1.7.9.1
 
