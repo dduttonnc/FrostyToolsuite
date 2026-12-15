@@ -3671,27 +3671,65 @@ namespace FrostyModManager
                                 }
                             }
 
-                            // check for existing mod of same name
+                            string destMod = Path.Combine(modsDir.FullName, fi.Name);
+                            // [DAI fix] installing the Mods folder's own copy used to delete it, then crash
+                            if (string.Equals(Path.GetFullPath(fi.FullName), Path.GetFullPath(destMod), StringComparison.OrdinalIgnoreCase))
                             {
-                                FrostyMod existingMod = availableMods.Find((IFrostyMod a) => a.Filename.ToLower().CompareTo(fi.Name.ToLower()) == 0) as FrostyMod;
-                                if (existingMod != null)
-                                {
-                                    availableMods.Remove(existingMod);
-                                    // [DAI fix] only this mod's own archives
-                                    foreach (string archive in ModArchives(Path.Combine(modsDir.FullName, fi.Name)))
-                                    {
-                                        File.Delete(archive);
-                                    }
-                                    File.Delete(modsDir.FullName + "/" + fi.Name);
-                                }
+                                errors.Add(new ImportErrorInfo { filename = fi.Name, error = "Not installed: this is the copy in Frosty's Mods folder. Install it from the original download instead." });
+                                continue;
                             }
 
-                            // copy mod over; [DAI fix] overwrite files older builds left behind on Remove
-                            File.Copy(fi.FullName, Path.Combine(modsDir.FullName, fi.Name), true);
-                            // [DAI fix] only this mod's own archives
-                            foreach (string archive in ModArchives(fi.FullName))
+                            // check for existing mod of same name
+                            FrostyMod existingMod = availableMods.Find((IFrostyMod a) => a.Filename.ToLower().CompareTo(fi.Name.ToLower()) == 0) as FrostyMod;
+                            if (existingMod != null)
                             {
-                                File.Copy(archive, Path.Combine(modsDir.FullName, Path.GetFileName(archive)), true);
+                                // [DAI fix] a locked file used to crash Frosty with the mod already gone from the list
+                                try
+                                {
+                                    File.Delete(destMod);
+                                }
+                                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                                {
+                                    errors.Add(new ImportErrorInfo { filename = fi.Name, error = "Not installed: the installed version couldn't be replaced. " + e.Message });
+                                    continue;
+                                }
+                                availableMods.Remove(existingMod);
+                            }
+
+                            // [DAI fix] e.g. a collection's mod, which isn't in the list on its own
+                            if (File.Exists(destMod))
+                            {
+                                errors.Add(new ImportErrorInfo { filename = fi.Name, error = "Not installed: Frosty's Mods folder already has a file with this name (for example, a mod inside an installed collection)." });
+                                continue;
+                            }
+
+                            try
+                            {
+                                // [DAI fix] the replaced version's archives, or ones older builds left behind on Remove
+                                foreach (string archive in ModArchives(destMod))
+                                    File.Delete(archive);
+
+                                // copy mod over
+                                File.Copy(fi.FullName, destMod);
+                                // [DAI fix] only this mod's own archives
+                                foreach (string archive in ModArchives(fi.FullName))
+                                {
+                                    File.Copy(archive, Path.Combine(modsDir.FullName, Path.GetFileName(archive)));
+                                }
+                            }
+                            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                            {
+                                string removed = existingMod != null ? ", and the previous version was removed" : "";
+                                errors.Add(new ImportErrorInfo { filename = fi.Name, error = $"Not installed{removed}: {e.Message}" });
+                                // no half-copied mod left behind
+                                try
+                                {
+                                    foreach (string archive in ModArchives(destMod))
+                                        File.Delete(archive);
+                                    File.Delete(destMod);
+                                }
+                                catch (Exception) { }
+                                continue;
                             }
 
                             // add mod to manager

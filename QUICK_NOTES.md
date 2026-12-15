@@ -31,6 +31,7 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 - Remove Mod(s) now also deletes the mod's .archive files
 - Installing or updating a mod no longer touches the .archive files of mods with similar names
 - No more crash when adding a mod again whose old .archive file was left behind
+- No more crash or lost mod when adding a file that's already in the Mods folder
 
 ## 1.7.9.1
 

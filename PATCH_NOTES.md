@@ -41,6 +41,7 @@ Bug Fixes:
 - Remove Mod(s) now also deletes the mod's .archive files from the Mods folder. Before, they were left behind. A file that another installed mod or collection still uses is kept
 - Installing a mod no longer copies, and installing a new version no longer deletes, the .archive files of other mods whose names start the same way
 - Adding a mod again after removing it no longer crashes Frosty when an older version left its .archive file in the Mods folder
+- Adding a mod file that's already in Frosty's Mods folder, or one named like a mod inside an installed collection, now shows a message. Before, Frosty crashed, and in the first case the mod was deleted
 
 v1.7.9.1 - 2026.12.10.2
 --------
