@@ -1,0 +1,52 @@
+<ctrl:FrostyDockableWindow x:Class="FrostyModManager.RestoreBackupWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
+        Title="Restore From Backup" Width="640" SizeToContent="Height" MaxHeight="720" ResizeMode="NoResize" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Icon="/FrostyModManager;component/AppIcon.ico" ShowAppLogo="True">
+    <!-- [DAI fix] Restore From Backup: what the backup is, what it takes away, and the Mods Only choice -->
+    <Grid Background="{DynamicResource WindowBackground}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="38"/>
+        </Grid.RowDefinitions>
+
+        <DockPanel Margin="14,14,14,8">
+            <TextBlock x:Name="headerGlyph" Text="&#xE7BA;" Style="{StaticResource GlyphTextStyle}" FontSize="22" Foreground="{DynamicResource WarningBrush}" VerticalAlignment="Center" Margin="0,0,10,0" Visibility="Collapsed"/>
+            <TextBlock x:Name="headerText" Text="Restore this backup?" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource HeaderFontBrush}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+        </DockPanel>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <StackPanel Margin="14,0,14,12">
+                <TextBlock x:Name="backupText" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource HeaderFontBrush}"/>
+
+                <Border x:Name="missingBox" Margin="0,10,0,0" Padding="10,8,10,10" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource WarningBrush}" BorderThickness="1" Visibility="Collapsed">
+                    <StackPanel>
+                        <TextBlock x:Name="missingTitle" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource WarningBrush}"/>
+                        <ItemsControl x:Name="missingList" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding}" TextWrapping="Wrap" Foreground="{DynamicResource FontColor}" Margin="0,6,0,0"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <TextBlock x:Name="otherText" TextWrapping="Wrap" Foreground="{DynamicResource FontColor}" Margin="0,10,0,0" Visibility="Collapsed"/>
+                <TextBlock x:Name="everythingText" TextWrapping="Wrap" Foreground="{DynamicResource FontColor}" Margin="0,10,0,0"/>
+                <TextBlock x:Name="modsOnlyText" TextWrapping="Wrap" Foreground="{DynamicResource FontColor}" Margin="0,10,0,0"/>
+                <TextBlock x:Name="notesText" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryFontBrush}" Margin="0,10,0,0"/>
+            </StackPanel>
+        </ScrollViewer>
+
+        <Border Grid.Row="2" Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0">
+            <DockPanel LastChildFill="False">
+                <Button x:Name="cancelButton" DockPanel.Dock="Right" Content="Cancel" MinWidth="75" Padding="10,0" Margin="0,7,8,8" Click="cancelButton_Click" IsCancel="True" IsDefault="True"/>
+                <Button x:Name="modsOnlyButton" DockPanel.Dock="Right" Content="Mods Only" MinWidth="90" Padding="10,0" Margin="0,7,8,8" Click="modsOnlyButton_Click" ToolTip="Copy the mods back and leave every setting as it is now"/>
+                <Button x:Name="everythingButton" DockPanel.Dock="Right" Content="Restore Everything" MinWidth="90" Padding="10,0" Margin="8,7,8,8" Click="everythingButton_Click" ToolTip="Replace all current settings with the backup's, and copy its mods back"/>
+            </DockPanel>
+        </Border>
+    </Grid>
+</ctrl:FrostyDockableWindow>

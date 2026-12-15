@@ -17,7 +17,7 @@ namespace FrostyModManager.Windows
     // [DAI fix] Load Profile categories: the player's own groups for the game list, with a locked Not Supported group
     public partial class PrelaunchWindow2
     {
-        private const string CategoryNamesKey = "ProfileCategories";
+        internal const string CategoryNamesKey = "ProfileCategories";
         private const string CategoryAssignmentsKey = "ProfileCategoryAssignments";
         private const string FoldedCategoriesKey = "ProfileFoldedCategories";
         private const string ManualOrderKey = "ProfileManualOrder";
