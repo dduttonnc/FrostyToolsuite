@@ -1,3 +1,5 @@
+> **ProtonPopUp: investigation branch only.** A frozen copy of main from 2026-12-15 (6186915), used to look into the Linux (Proton) drag and drop freeze on the Steam Deck and other Linux setups. Never merge main into this branch again, and never merge this branch into main or any other branch. A working fix goes onto LinuxProton.
+
 # Frosty Toolsuite (Dragon Age: Inquisition, Dragon Age: The Veilguard, Mass Effect: Andromeda and more)
 
 This version runs Dragon Age: Inquisition, Dragon Age: The Veilguard and Mass Effect: Andromeda (in addition to the games listed below) from one Universal Frosty Mod Manager, with fixes for DAI `.daimod` mods and a much faster cache build and mod apply. 
