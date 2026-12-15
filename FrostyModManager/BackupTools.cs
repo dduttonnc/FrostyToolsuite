@@ -37,6 +37,9 @@ namespace FrostyModManager
         private const string RestoreTitle = "Restore From Backup";
         private const string KeyWarning = "Decryption keys are NOT included. If a game needed a key file (like DragonAgeTheVeilguard.key), back it up separately with Back Up Keys.";
         private const string SaveTip = "Next you pick where to save it. Another drive, a USB stick or a cloud folder (like OneDrive) is safest.";
+        // [Linux fix]
+        private const string LinuxSaveTip = "Next you pick where to save it. Another drive or a USB stick is safest. On Linux, don't save it inside the Wine or Proton prefix Frosty runs in: it is lost if that prefix is deleted.";
+        private const string SafetyFolder = "Frosty Backups";
         private const long Fat32Limit = 4L * 1024 * 1024 * 1024 - 1;
         private const int SafetyCopiesKept = 10;
         private const int SafetyDaysKept = 30;
@@ -127,7 +130,7 @@ namespace FrostyModManager
                 intro = "A settings backup holds everything the Mod Manager remembers, for all games: options, the game list, packs, load orders, categories and window layout.\r\n\r\nMods are not included. Use Back Up Settings and Mods for those.";
             }
 
-            if (FrostyMessageBox.Show($"{intro}\r\n\r\n{KeyWarning}\r\n\r\n{SaveTip}\r\n\r\nContinue?", title, MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+            if (FrostyMessageBox.Show($"{intro}\r\n\r\n{KeyWarning}\r\n\r\n{(WineSupport.IsWine ? LinuxSaveTip : SaveTip)}\r\n\r\nContinue?", title, MessageBoxButton.YesNo) != MessageBoxResult.Yes)
                 return null;
 
             SaveFileDialog dialog = new SaveFileDialog
@@ -139,7 +142,7 @@ namespace FrostyModManager
                 // the time too, so a second backup on one day doesn't land on the first one's name
                 FileName = $"Frosty {(withMods ? "Full" : "Settings")} Backup {DateTime.Now:yyyy-MM-dd HH.mm}{Extension}"
             };
-            if (dialog.ShowDialog() != true)
+            if (!Show(dialog))
                 return null;
 
             string path = dialog.FileName;
@@ -148,6 +151,8 @@ namespace FrostyModManager
                 FrostyMessageBox.Show($"Pick a folder outside the Mods folder:\r\n{root}", title);
                 return null;
             }
+            if (!OutsidePrefix(path, title))
+                return null;
             if (!HasRoom(path, mods.Sum(m => m.Size), true, title))
                 return null;
 
@@ -444,7 +449,7 @@ namespace FrostyModManager
 
             string filter = keysToo ? $"Frosty backups (*{Extension}, *{KeyExtension})|*{Extension};*{KeyExtension}" : Filter;
             OpenFileDialog dialog = new OpenFileDialog { Title = RestoreTitle, Filter = filter + "|All files (*.*)|*.*" };
-            if (dialog.ShowDialog() != true)
+            if (!Show(dialog))
                 return null;
 
             string path = dialog.FileName;
@@ -882,11 +887,119 @@ namespace FrostyModManager
         private static List<string> SafetyFolders()
         {
             List<string> folders = new List<string>();
+            // [Linux fix] Proton's Documents is inside the prefix and is lost with it
+            string linux = WineSupport.HostDocuments;
+            if (linux != null)
+                folders.Add(Path.Combine(linux, SafetyFolder));
             string documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
             if (!string.IsNullOrEmpty(documents))
-                folders.Add(Path.Combine(documents, "Frosty Backups"));
+                folders.Add(Path.Combine(documents, SafetyFolder));
             folders.Add(Path.Combine(SettingsPath, "Backups"));
             return folders;
+        }
+
+        // [Linux fix] moves safety copies saved inside the prefix to the Linux user's own Documents, returns how many
+        public static int MoveLinuxSafetyCopies(out string target)
+        {
+            target = null;
+            int moved = 0;
+            bool failed = false;
+            if (WineSupport.HostDocuments == null)
+                return 0;
+
+            try
+            {
+                List<string> folders = SafetyFolders();
+                target = folders[0];
+                foreach (string old in folders.Skip(1))
+                {
+                    if (!Directory.Exists(old))
+                        continue;
+                    foreach (string file in Directory.GetFiles(old, SafetyName + "*" + Extension))
+                    {
+                        // also true when both are one folder, as with plain Wine's linked Documents
+                        string copy = Path.Combine(target, Path.GetFileName(file));
+                        if (File.Exists(copy))
+                            continue;
+
+                        string part = copy + PartEnding;
+                        try
+                        {
+                            Directory.CreateDirectory(target);
+                            DeletePart(part);
+                            DateTime written = File.GetLastWriteTimeUtc(file);
+                            File.Copy(file, part, false);
+                            // a read-only source would make a read-only copy
+                            File.SetAttributes(part, FileAttributes.Normal);
+                            File.SetLastWriteTimeUtc(part, written);
+                            if (new FileInfo(part).Length != new FileInfo(file).Length)
+                                throw new IOException("the copy is not complete");
+                            File.Move(part, copy);
+                        }
+                        catch (Exception e) when (IsFileError(e))
+                        {
+                            DeletePart(part);
+                            if (!failed)
+                                App.Logger.Log("Linux: could not move {0} to {1} ({2}), so it stays where it is", file, target, e.Message);
+                            failed = true;
+                            continue;
+                        }
+                        TryDelete(file);
+                        if (!File.Exists(file))
+                            moved++;
+                    }
+                }
+            }
+            catch (Exception e) when (IsFileError(e))
+            {
+                App.Logger.Log("Linux: could not look for older safety copies ({0})", e.Message);
+            }
+            return moved;
+        }
+
+        private static void DeletePart(string part)
+        {
+            try
+            {
+                if (File.Exists(part))
+                {
+                    File.SetAttributes(part, FileAttributes.Normal);
+                    File.Delete(part);
+                }
+            }
+            catch (Exception e) when (IsFileError(e))
+            {
+            }
+        }
+
+        private static string linuxFolder;
+
+        // [Linux fix] under Wine the dialog starts in the Linux user's own Documents, then where the last one ended
+        private static bool Show(FileDialog dialog)
+        {
+            if (!WineSupport.IsWine)
+                return dialog.ShowDialog() == true;
+
+            string start = linuxFolder ?? WineSupport.HostDocuments;
+            if (start != null && Directory.Exists(start))
+                dialog.InitialDirectory = start;
+            if (dialog.ShowDialog() != true)
+                return false;
+            linuxFolder = Path.GetDirectoryName(dialog.FileName);
+            return true;
+        }
+
+        // [Linux fix] false when the player would rather not save inside the prefix
+        private static bool OutsidePrefix(string path, string title)
+        {
+            if (!WineSupport.IsWine || !WineSupport.IsInPrefix(Path.GetDirectoryName(path)))
+                return true;
+
+            string documents = WineSupport.HostDocuments;
+            string text = "That folder is inside the Wine or Proton prefix Frosty runs in. If that prefix is ever deleted or replaced, this file is gone with it.\r\n\r\n"
+                + ((documents != null && Directory.Exists(documents)) ? $"A safer place among your own Linux files is:\r\n{documents}" : "Your own Linux files are usually on the Z: drive.")
+                + "\r\n\r\nSave it here anyway?\r\n\r\nNo saves nothing, so you can start again and pick another folder.";
+            return FrostyMessageBox.Show(text, title, MessageBoxButton.YesNo) == MessageBoxResult.Yes;
         }
 
         // the file it was saved as, or null with the reason
@@ -998,10 +1111,12 @@ namespace FrostyModManager
                 AddExtension = true,
                 FileName = $"Frosty Key Backup {DateTime.Now:yyyy-MM-dd}"
             };
-            if (dialog.ShowDialog() != true)
+            if (!Show(dialog))
                 return;
 
             string path = dialog.FileName;
+            if (!OutsidePrefix(path, KeyBackupTitle))
+                return;
             string part = path + PartEnding;
             try
             {
@@ -1042,7 +1157,7 @@ namespace FrostyModManager
         public static void RestoreKeys()
         {
             OpenFileDialog dialog = new OpenFileDialog { Title = KeyRestoreTitle, Filter = KeyFilter + "|All files (*.*)|*.*" };
-            if (dialog.ShowDialog() == true)
+            if (Show(dialog))
                 RestoreKeys(dialog.FileName);
         }
 

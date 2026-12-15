@@ -194,12 +194,16 @@ namespace FrostySdk
                 : "Linux: could not close Proton's Xalia gamepad helper. If a Frosty window freezes, add PROTON_USE_XALIA=0 to Frosty's Launch Options in Steam.";
         }
 
-        public static string ToUnixPath(string path)
+        public static string ToUnixPath(string path) => ToUnixPath(path, false);
+
+        // keepRoot: "Z:\" stays whole, since a bare "Z:" means the current folder on Z:
+        private static string ToUnixPath(string path, bool keepRoot)
         {
             IntPtr buffer;
             try
             {
-                buffer = WineGetUnixFileName(Path.GetFullPath(path).TrimEnd('\\', '/'));
+                string full = Path.GetFullPath(path);
+                buffer = WineGetUnixFileName((keepRoot && full.Length <= 3) ? full : full.TrimEnd('\\', '/'));
             }
             catch (Exception)
             {
@@ -370,6 +374,96 @@ namespace FrostySdk
                 DiagnosticLog.Log($"Linux: could not read the Steam library list ({e.Message})");
             }
             return libraries;
+        }
+
+        private static readonly Lazy<string> s_hostDocuments = new Lazy<string>(FindHostDocuments);
+
+        // [Linux fix] the Linux user's own Documents (or home) folder as a Windows path, or null: Proton's Documents is inside the prefix
+        public static string HostDocuments => IsWine ? s_hostDocuments.Value : null;
+
+        private static bool IsDrivePath(string path) => path != null && path.Length > 2 && path[1] == ':' && path[2] == '\\';
+
+        private static string FindHostDocuments()
+        {
+            try
+            {
+                string home = Environment.GetEnvironmentVariable("WINEHOMEDIR");
+                if (string.IsNullOrEmpty(home) || !home.StartsWith(@"\??\", StringComparison.Ordinal) || !IsDrivePath(home.Substring(4)))
+                    return null;
+                home = home.Substring(4).TrimEnd('\\');
+                if (home.Length < 4 || !Directory.Exists(home))
+                    return null;
+
+                string documents = null;
+                try
+                {
+                    // Wine 11 passes the Linux XDG_ variables on under another name
+                    string config = Environment.GetEnvironmentVariable("WINE_HOST_XDG_CONFIG_HOME") ?? Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
+                    string file = (!string.IsNullOrEmpty(config) && config[0] == '/')
+                        ? ToWindowsPath(config.TrimEnd('/') + "/user-dirs.dirs")
+                        : Path.Combine(home, ".config", "user-dirs.dirs");
+                    string named = (IsDrivePath(file) && File.Exists(file)) ? UserDirsDocuments(File.ReadAllLines(file)) : null;
+                    if (named != null)
+                        documents = named.StartsWith("$HOME/", StringComparison.Ordinal) ? Path.Combine(home, named.Substring(6).Replace('/', '\\')) : ToWindowsPath(named);
+                }
+                catch (Exception e)
+                {
+                    DiagnosticLog.Log($"Linux: could not read the Documents folder's name ({e.Message})");
+                    documents = null;
+                }
+
+                // a value of "$HOME/" means the desktop has no Documents folder
+                if (IsDrivePath(documents))
+                {
+                    documents = documents.TrimEnd('\\');
+                    if (documents.Length > 3 && !string.Equals(documents, home, StringComparison.OrdinalIgnoreCase) && Directory.Exists(documents))
+                        return documents;
+                }
+                documents = Path.Combine(home, "Documents");
+                return Directory.Exists(documents) ? documents : home;
+            }
+            catch (Exception e)
+            {
+                DiagnosticLog.Log($"Linux: could not find the Documents folder ({e.Message})");
+                return null;
+            }
+        }
+
+        // the last XDG_DOCUMENTS_DIR line's value: "$HOME/..." or a full Linux path
+        private static string UserDirsDocuments(IEnumerable<string> lines)
+        {
+            string value = null;
+            foreach (string line in lines)
+            {
+                Match match = Regex.Match(line, "^\\s*XDG_DOCUMENTS_DIR\\s*=\\s*\"((?:\\$HOME)?/(?:[^\"\\\\]|\\\\.)*)\"");
+                if (match.Success)
+                    value = Regex.Replace(match.Groups[1].Value, @"\\(.)", "$1");
+            }
+            return value;
+        }
+
+        // true only when the folder really is inside the Wine prefix Frosty runs in, links followed
+        public static bool IsInPrefix(string folder)
+        {
+            try
+            {
+                // an NT path: \??\Z:\... or, when no drive reaches it, \??\unix\...
+                string prefix = Environment.GetEnvironmentVariable("WINECONFIGDIR");
+                if (!IsWine || string.IsNullOrEmpty(folder) || string.IsNullOrEmpty(prefix) || !prefix.StartsWith(@"\??\", StringComparison.Ordinal))
+                    return false;
+                prefix = prefix.Substring(4);
+                prefix = prefix.StartsWith(@"unix\", StringComparison.Ordinal) ? prefix.Substring(4).Replace('\\', '/') : (IsDrivePath(prefix) ? ToUnixPath(prefix) : null);
+                string path = ToUnixPath(folder, true);
+                if (string.IsNullOrEmpty(prefix) || path == null)
+                    return false;
+
+                string command = $"p=$(readlink -f -- {Quote(path)}) && c=$(readlink -f -- {Quote(prefix)}) && case \"$p/\" in \"$c\"/*) echo inside;; esac";
+                return RunShell(new[] { command }, out string output, out _, out _) && output != null && output.Trim() == "inside";
+            }
+            catch (Exception)
+            {
+                return false;
+            }
         }
 
         private static string Quote(string text) => "'" + text.Replace("'", "'\\''") + "'";
