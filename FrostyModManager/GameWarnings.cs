@@ -14,6 +14,8 @@ namespace FrostyModManager
         internal const string SwapLibrary = "NoWarnSwapLibrary";
         internal const string MecOfflineFix = "NoWarnMecOfflineFix";
         internal const string HairLods = "NoWarnHairLods";
+        internal const string DeleteEverywhere = "NoWarnDeleteEverywhere";
+        internal const string DeleteReport = "NoDeleteEverywhereReport";
 
         private static HashSet<string> TurnedOff(string key)
         {

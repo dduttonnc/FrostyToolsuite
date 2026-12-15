@@ -19,7 +19,7 @@ namespace FrostyModManager
         private const int HeaderBytes = 4096;
 
         public const string Reason = "It's DAI Mod Manager's copy of the official game patch, not a mod. Applying it removes thousands of game files and can break the game. Frosty reads the patch from the game folder and doesn't need it.";
-        public const string Warning = "This is DAI Mod Manager's copy of the official game patch, not a mod, so it can't be applied. Remove it with Remove Mod(s).";
+        public const string Warning = "This is DAI Mod Manager's copy of the official game patch, not a mod, so it can't be applied. Remove it with Uninstall Mod(s).";
 
         public static bool Is(IFrostyMod mod)
         {
