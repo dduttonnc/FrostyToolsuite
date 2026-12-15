@@ -17,7 +17,7 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 
 ### QoL
 - Update Profile SDK window: new Skip and Cancel buttons (idea from shoushou1106)
-- Not Installed lists a mod once when it's in your input folders as a .zip and a loose file, or in several folders. A new option picks which copy shows
+- Not Installed lists a mod once when it's in your input folders as a .zip and a loose file, in several folders, or downloaded more than once like Mod (2).fbmod. A new option picks which copy shows
 - Input Mod Folders can be reordered. The top folder has the highest priority
 
 ### General

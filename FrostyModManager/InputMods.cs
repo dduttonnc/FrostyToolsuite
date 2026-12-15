@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading;
 
 namespace FrostyModManager
@@ -69,10 +70,17 @@ namespace FrostyModManager
 
         public static bool IsArchive(string path) => archiveExtensions.Contains(System.IO.Path.GetExtension(path).ToLowerInvariant());
 
-        // two copies are the same mod when file name, title and version all match
+        private static readonly Regex downloadNumber = new Regex(@"(\s*\(\d+\))+$", RegexOptions.CultureInvariant);
+
+        // two copies are the same mod when file name, title and version all match; the " (2)" a browser adds to a repeated download doesn't count
         public static string DuplicateKey(ModFile mod)
         {
-            return ((mod.Name ?? "") + "\n" + (mod.Title ?? "").Trim() + "\n" + (mod.Version ?? "").Trim()).ToLowerInvariant();
+            string name = mod.Name ?? "";
+            int dot = name.LastIndexOf('.');
+            string stem = downloadNumber.Replace(dot < 0 ? name : name.Substring(0, dot), "");
+            if (stem != "")
+                name = stem + (dot < 0 ? "" : name.Substring(dot));
+            return (name + "\n" + (mod.Title ?? "").Trim() + "\n" + (mod.Version ?? "").Trim()).ToLowerInvariant();
         }
 
         // place of the first listed folder that holds the file; the list is in priority order

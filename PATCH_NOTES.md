@@ -23,7 +23,7 @@ UI:
 
 QoL:
 - Update Profile SDK window: a Skip button keeps the current SDK (only when there is one), and a Cancel button stops the update while Frosty reads the game. Before, the only way out was closing the window (idea from shoushou1106)
-- Input Mod Folders: a mod that's in your folders more than once, like a .zip and the mod you unpacked from it or copies in several folders, is now listed once in Not Installed. The new 'Duplicate Mods in Input Folders' option (Options > Mods & ModData) picks Show Duplicates, Only Show Archived Mods or Only Show Unarchived Mods (the default). Copies count as the same mod when file name, title and version match, so other versions stay listed. The drawer says how many copies are hidden
+- Input Mod Folders: a mod that's in your folders more than once, like a .zip and the mod you unpacked from it or copies in several folders, is now listed once in Not Installed. The new 'Duplicate Mods in Input Folders' option (Options > Mods & ModData) picks Show Duplicates, Only Show Archived Mods or Only Show Unarchived Mods (the default). Copies count as the same mod when file name, title and version match, so other versions stay listed. A number your browser adds to a repeated download, like Mod (2).fbmod, is ignored, and the newest file is the one shown. The drawer says how many copies are hidden
 - Input Mod Folders window: the folders are numbered in priority order, 1 is the highest, and can be reordered with Move Up, Move Down, Alt+Up and Alt+Down or by dragging. When the same mod is in several folders, Not Installed shows the copy from the higher folder
 
 General:

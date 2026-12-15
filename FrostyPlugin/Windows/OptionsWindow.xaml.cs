@@ -833,7 +833,7 @@ namespace Frosty.Core.Windows
         // [DAI fix] read by the Mod Manager's Not Installed category
         [Category("Mods & ModData")]
         [DisplayName("Duplicate Mods in Input Folders")]
-        [Description("What Not Installed shows when the same mod is in your Input Mod Folders more than once, like a .zip you downloaded and the mod you unpacked from it. Copies count as the same mod when their file name, title and version match, so another version is always listed.\r\n\r\nAfter that, when copies are still left in more than one folder, the one in the folder higher in the Input Mod Folders list is shown.")]
+        [Description("What Not Installed shows when the same mod is in your Input Mod Folders more than once, like a .zip you downloaded and the mod you unpacked from it. Copies count as the same mod when their file name, title and version match, so another version is always listed. A number your browser adds to a repeated download, like Mod (2).fbmod, is ignored, and the newest file is the one shown.\r\n\r\nAfter that, when copies are still left in more than one folder, the one in the folder higher in the Input Mod Folders list is shown.")]
         [ChoiceDescriptions(
             "Show Duplicates: every copy is listed.",
             "Only Show Archived Mods: a loose .fbmod or .daimod is hidden when a .zip, .7z or .rar holds the same mod.",
