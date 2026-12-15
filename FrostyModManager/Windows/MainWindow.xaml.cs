@@ -2942,7 +2942,7 @@ namespace FrostyModManager
                     return false;
                 }
 
-                string newDesc = "(Converted from .daimod)\r\n\r\n" + DaiXmlText(elem, "description") + "\r\n\r\n" + configValues;
+                string newDesc = DaiConvertedPrefix + "\r\n\r\n" + DaiXmlText(elem, "description") + "\r\n\r\n" + configValues;
 
                 DbObject modObject = new DbObject();
                 modObject.AddValue("magic", "FBMODV3");
@@ -3249,7 +3249,11 @@ namespace FrostyModManager
 
                 // [DAI fix] only when every file it changes is provably the game's current copy; otherwise it stays 0 (unknown)
                 if (am != null && numFallback == 0 && changedFiles.Count == 0 && checkedFiles > 0 && uncheckedFiles == 0)
+                {
                     modObject.SetValue("gameVersion", (int)fs.Head);
+                    // the first line stays as is: older Frosty versions find converted mods by it
+                    modObject.SetValue("description", newDesc.Insert(DaiConvertedPrefix.Length, "\r\nThe game files it changes match your game, but later patches could still affect it."));
+                }
                 else if (changedFiles.Count == 0)
                 {
                     string reason = am == null ? "the game data wasn't loaded"
