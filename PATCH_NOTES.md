@@ -18,6 +18,9 @@ Not released yet
 --------
 DAI: ModData is rebuilt once on the next launch, nothing to delete.
 
+UI:
+- Mods made for a different version of the game no longer open the Installation Report when you add them. They keep the yellow warning triangle, and the Description tab and the description under Applied Mods now show a warning box that says the mod was made for an earlier (or newer) version of the game and there could be issues, with both game versions. To get the report back, turn on 'Report Mods Made for Another Game Version' (Options > Mods & ModData)
+
 QoL:
 - Update Profile SDK window: a Skip button keeps the current SDK (only when there is one), and a Cancel button stops the update while Frosty reads the game. Before, the only way out was closing the window (idea from shoushou1106)
 
@@ -27,6 +30,7 @@ General:
 DAI:
 - Most hair mods only replace the most detailed version of the hair, so the game's own hair shows below Mesh Quality Ultra and on characters further away. The new experimental 'Fix Hair Mods That Need Ultra' option (Options > Dragon Age Inquisition, off by default) copies the mod's hair into every detail level while applying mods. It doesn't repair the mod files, it only changes ModData. When it's off and Frosty finds such a hair mod, it asks whether to turn it on. Only tested with a few hair mods so far, so feedback helps
 - If the game's Data or DLC folder inside ModData is a plain folder instead of a link to the game's files, Frosty now replaces it with the link. Before, the game sat in the background with no window
+- Installing a .daimod only marks it as made for your game version when every game file it changes can be checked and is exactly the copy the mod was made from. Before, files that couldn't be checked were skipped, so a mod could be marked as matching without proof. Other mods keep the yellow warning triangle. A mod that matches says so under '(Converted from .daimod)' in its description: 'The game files it changes match your game, but later patches could still affect it.'
 
 DAV:
 - Linux (Steam): when Veilguard's Launch Options in Steam already have -dataPath for the pack you launch, Frosty starts the game without arguments, so Steam no longer asks about 'custom arguments'. Without them, the log shows the line you can add to skip that question. Untested on Linux

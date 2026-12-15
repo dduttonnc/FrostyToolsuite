@@ -1605,6 +1605,7 @@
                                         <Grid>
                                             <Grid.RowDefinitions>
                                                 <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
                                                 <RowDefinition Height="*"/>
                                             </Grid.RowDefinitions>
 
@@ -1627,7 +1628,15 @@
                                                 </DockPanel>
                                             </Border>
 
-                                            <TextBox x:Name="appliedModDescText" Grid.Row="1" IsReadOnly="True" FontFamily="MS Reference Sans Serif" Padding="8,6,8,6" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                                            <!-- [DAI fix] the mod's warnings, such as being made for another game version -->
+                                            <Border x:Name="appliedModDescWarning" Grid.Row="1" Padding="10,5,10,5" Background="{DynamicResource ListBackground}" BorderBrush="{DynamicResource WarningBrush}" BorderThickness="0,0,0,1" Visibility="Collapsed">
+                                                <DockPanel LastChildFill="True">
+                                                    <Image DockPanel.Dock="Left" Source="/FrostyModManager;component/Images/ModImportWarning.png" Width="12" Margin="0,2,8,0" VerticalAlignment="Top"/>
+                                                    <TextBlock x:Name="appliedModDescWarningText" TextWrapping="Wrap" Foreground="{DynamicResource FontColor}"/>
+                                                </DockPanel>
+                                            </Border>
+
+                                            <TextBox x:Name="appliedModDescText" Grid.Row="2" IsReadOnly="True" FontFamily="MS Reference Sans Serif" Padding="8,6,8,6" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
                                                      Background="{DynamicResource ListBackground}" Foreground="{DynamicResource FontColor}" BorderThickness="0"/>
                                         </Grid>
                                     </Border>
