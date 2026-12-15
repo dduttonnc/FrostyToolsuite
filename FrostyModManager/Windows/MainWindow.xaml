@@ -841,6 +841,8 @@
                                                     <ContextMenu>
                                                         <MenuItem x:Name="notInstalledDrawerInstallMenuItem" Header="Install" Click="notInstalledDrawerInstall_Click"/>
                                                         <MenuItem x:Name="notInstalledDrawerShowMenuItem" Header="Show in Folder" Click="notInstalledDrawerShow_Click"/>
+                                                        <Separator x:Name="notInstalledDrawerDeleteSeparator"/>
+                                                        <MenuItem x:Name="notInstalledDrawerDeleteMenuItem" Header="Delete Everywhere..." Foreground="{DynamicResource ErrorBrush}" Click="notInstalledDrawerDelete_Click"/>
                                                         <Separator/>
                                                         <MenuItem Header="Read Input Folders Again" Click="notInstalledDrawerReadAgain_Click"/>
                                                         <MenuItem x:Name="notInstalledDrawerCloseMenuItem" Header="Close Drawer" Click="notInstalledDrawerClose_Click"/>
@@ -879,10 +881,10 @@
                                                         </StackPanel>
                                                     </Button>
                                                     <!-- Uninstall Mod Button -->
-                                                    <Button x:Name="uninstallModButton" Height="26" Padding="8,0,10,0" Click="uninstallModButton_Click" IsEnabled="False" ToolTip="Remove selected mod(s)" Margin="6,0,0,0">
+                                                    <Button x:Name="uninstallModButton" Height="26" Padding="8,0,10,0" Click="uninstallModButton_Click" IsEnabled="False" ToolTip="Delete the selected mod(s) from Frosty's Mods folder and the current pack. Copies in your input folders stay." Margin="6,0,0,0">
                                                         <StackPanel Orientation="Horizontal">
                                                             <TextBlock Text="&#xE74D;" Style="{StaticResource GlyphTextStyle}" Foreground="{DynamicResource IconBrush}" Margin="0,0,6,0"/>
-                                                            <TextBlock Text="Remove Mod(s)" VerticalAlignment="Center"/>
+                                                            <TextBlock Text="Uninstall Mod(s)" VerticalAlignment="Center"/>
                                                         </StackPanel>
                                                     </Button>
                                                 </StackPanel>
@@ -970,9 +972,12 @@
                                                 <MenuItem x:Name="availableModsReconfigureMenuItem" Header="Reconfigure..."
                                                           ToolTip="Change this mod's settings. It keeps its place in the load order."
                                                           Click="availableModsReconfigureMenuItem_Click" />
-                                                <MenuItem x:Name="availableModsRemoveMenuItem" Header="Remove Mod"
-                                                          ToolTip="Delete the mod from Frosty's Mods folder and take it out of the current pack, the same as Remove Mod(s)"
-                                                          Click="availableModsRemoveMenuItem_Click" />
+                                                <MenuItem x:Name="availableModsUninstallMenuItem" Header="Uninstall"
+                                                          ToolTip="Delete it from Frosty's Mods folder and the current pack. Copies in your input folders stay, so it goes back to Not Installed."
+                                                          Click="availableModsUninstallMenuItem_Click" />
+                                                <Separator x:Name="availableModsDeleteSeparator"/>
+                                                <MenuItem x:Name="availableModsDeleteMenuItem" Header="Delete Everywhere..." Foreground="{DynamicResource ErrorBrush}"
+                                                          Click="availableModsDeleteMenuItem_Click" />
                                                 <Separator x:Name="availableModsFileSeparator"/>
                                             </ContextMenu>
                                         </ListView.ContextMenu>
@@ -1502,7 +1507,7 @@
                                                         <TextBlock Text="&#xE74A;" Style="{StaticResource GlyphTextStyle}" Foreground="{DynamicResource IconBrush}"/>
                                                     </Button>
                                                     <!-- Remove Button -->
-                                                    <Button x:Name="removeButton" Width="28" Height="26" Margin="4,0,0,0" IsEnabled="False" Click="removeButton_Click" ToolTip="Remove mod from list">
+                                                    <Button x:Name="removeButton" Width="28" Height="26" Margin="4,0,0,0" IsEnabled="False" Click="removeButton_Click" ToolTip="Unapply: take the mod out of this pack. It stays installed, in Available Mods.">
                                                         <TextBlock Text="&#xE711;" Style="{StaticResource GlyphTextStyle}" Foreground="{DynamicResource IconBrush}"/>
                                                     </Button>
                                                     <!-- Separator Button -->
@@ -1538,9 +1543,18 @@
                                         <!-- [DAI fix] Reconfigure... -->
                                         <ListBox.ContextMenu>
                                             <ContextMenu>
+                                                <MenuItem x:Name="appliedModsDisableMenuItem" Header="Disable"
+                                                          ToolTip="Turn the mod off or on without moving it. It keeps its place in this pack."
+                                                          Click="appliedModsDisableMenuItem_Click" />
                                                 <MenuItem x:Name="appliedModsUnapplyMenuItem" Header="Unapply"
-                                                          ToolTip="Take it out of the Applied Mods list, like the X button. The mod stays installed."
+                                                          ToolTip="Take it out of this pack, like the X button. It stays installed, in Available Mods."
                                                           Click="removeButton_Click" />
+                                                <MenuItem x:Name="appliedModsUninstallMenuItem" Header="Uninstall"
+                                                          ToolTip="Delete it from Frosty's Mods folder and the current pack. Copies in your input folders stay, so it goes back to Not Installed."
+                                                          Click="appliedModsUninstallMenuItem_Click" />
+                                                <Separator x:Name="appliedModsDeleteSeparator"/>
+                                                <MenuItem x:Name="appliedModsDeleteMenuItem" Header="Delete Everywhere..." Foreground="{DynamicResource ErrorBrush}"
+                                                          Click="appliedModsDeleteMenuItem_Click" />
                                                 <Separator x:Name="appliedModsUnapplySeparator"/>
                                                 <MenuItem x:Name="appliedModsShowInFolderMenuItem" Header="Show in Folder"
                                                           ToolTip="Open the mods folder with this mod's file selected"
@@ -1549,8 +1563,8 @@
                                                           ToolTip="Change this mod's settings. It keeps its place in the load order."
                                                           Click="appliedModsReconfigureMenuItem_Click" />
                                                 <Separator x:Name="appliedModsFoldSeparator"/>
-                                                <MenuItem Header="Expand All Categories" Click="appliedExpandAll_Click"/>
-                                                <MenuItem Header="Collapse All Categories" Click="appliedCollapseAll_Click"/>
+                                                <MenuItem x:Name="appliedModsExpandAllMenuItem" Header="Expand All Categories" Click="appliedExpandAll_Click"/>
+                                                <MenuItem x:Name="appliedModsCollapseAllMenuItem" Header="Collapse All Categories" Click="appliedCollapseAll_Click"/>
                                             </ContextMenu>
                                         </ListBox.ContextMenu>
                                         <ListBox.ItemTemplate>

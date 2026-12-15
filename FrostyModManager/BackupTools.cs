@@ -28,6 +28,8 @@ namespace FrostyModManager
         private const int FormatVersion = 1;
         private const string SettingsFolder = "Settings/";
         private const string ModsFolder = "Mods/";
+        // for Delete Everywhere; Restore leaves these in the backup
+        private const string InputModsFolder = "Input Folder Mods/";
         private const string ManagerConfig = "manager_config.json";
         private const string SharedConfigFile = "shared_config.json";
         private const string PartEnding = ".part";
@@ -74,8 +76,31 @@ namespace FrostyModManager
 
         #region -- Backup --
 
-        // the caller saves the settings first
-        public static void BackUp(bool withMods)
+        // returns only once the task has ended: its window can be closed early with Alt+F4, which counts as Cancel
+        internal static void ShowTask(string title, string status, FrostyTaskCallback callback, Action cancel = null)
+        {
+            ManualResetEvent done = new ManualResetEvent(false);
+            FrostyTaskWindow.Show(title, status, (task) =>
+            {
+                try
+                {
+                    callback(task);
+                }
+                finally
+                {
+                    done.Set();
+                }
+            }, cancel != null, (task) => cancel?.Invoke());
+
+            if (!done.WaitOne(0))
+                cancel?.Invoke();
+            while (!done.WaitOne(0))
+                FrostyTaskWindow.Show(title, "Finishing", (task) => done.WaitOne());
+        }
+
+        // the caller saves the settings first; alsoHold: files added when they aren't in the Mods folder it backs up
+        // null when no backup was saved, otherwise the files that had to be left out
+        public static List<string> BackUp(bool withMods, List<string> alsoHold = null)
         {
             string title = withMods ? "Back Up Settings and Mods" : "Back Up Settings";
             string root = ModsRoot();
@@ -84,12 +109,17 @@ namespace FrostyModManager
             List<string> blocked = new List<string>();
 
             string intro;
+            int inputCount = 0;
             if (withMods)
             {
-                FrostyTaskWindow.Show(title, "Looking for mods", (task) => mods = FindMods(root, skipped, blocked));
-                intro = (mods.Count > 0)
-                    ? $"A full backup holds all your settings plus every mod for every game: {Count(mods.Count, "file")}, {SizeText(mods.Sum(m => m.Size))}, from\r\n{root}"
-                    : $"No mods were found in\r\n{root}\r\nso this backup will only hold your settings.";
+                ShowTask(title, "Looking for mods", (task) => mods = FindMods(root, skipped, blocked));
+                inputCount = AddInputFiles(mods, alsoHold, skipped);
+                List<ModFile> own = mods.Where(m => m.Entry.StartsWith(ModsFolder, StringComparison.Ordinal)).ToList();
+                intro = (own.Count > 0)
+                    ? $"A full backup holds all your settings plus every mod for every game: {Count(own.Count, "file")}, {SizeText(own.Sum(m => m.Size))}, from\r\n{root}"
+                    : $"No mods were found in\r\n{root}\r\nso this backup will only hold your settings" + (inputCount > 0 ? " and the files about to be deleted." : ".");
+                if (inputCount > 0)
+                    intro += $"\r\n\r\nIt also holds the {Count(inputCount, "file")} about to be deleted from outside that folder.";
             }
             else
             {
@@ -97,7 +127,7 @@ namespace FrostyModManager
             }
 
             if (FrostyMessageBox.Show($"{intro}\r\n\r\n{KeyWarning}\r\n\r\n{SaveTip}\r\n\r\nContinue?", title, MessageBoxButton.YesNo) != MessageBoxResult.Yes)
-                return;
+                return null;
 
             SaveFileDialog dialog = new SaveFileDialog
             {
@@ -108,22 +138,22 @@ namespace FrostyModManager
                 FileName = $"Frosty {(withMods ? "Full" : "Settings")} Backup {DateTime.Now:yyyy-MM-dd}"
             };
             if (dialog.ShowDialog() != true)
-                return;
+                return null;
 
             string path = dialog.FileName;
             if (IsInside(path, root))
             {
                 FrostyMessageBox.Show($"Pick a folder outside the Mods folder:\r\n{root}", title);
-                return;
+                return null;
             }
             if (!HasRoom(path, mods.Sum(m => m.Size), true, title))
-                return;
+                return null;
 
             Exception error = null;
             bool cancelled = false;
             using (CancellationTokenSource cancel = new CancellationTokenSource())
             {
-                FrostyTaskWindow.Show(title, "", (task) =>
+                ShowTask(title, "", (task) =>
                 {
                     try
                     {
@@ -137,28 +167,57 @@ namespace FrostyModManager
                     {
                         error = e;
                     }
-                }, true, (task) => cancel.Cancel());
+                }, cancel.Cancel);
             }
 
             if (cancelled)
             {
                 FrostyMessageBox.Show("Backup cancelled. No file was saved.", title);
-                return;
+                return null;
             }
             if (error != null)
             {
                 App.Logger.Log("Backup failed: {0}", error.Message);
                 FrostyMessageBox.Show($"The backup couldn't be saved:\r\n{error.Message}\r\n\r\nNo file was saved.", title);
-                return;
+                return null;
             }
 
             App.Logger.Log("{0} saved to {1}", withMods ? "Full backup" : "Settings backup", path);
             string text = $"Backup saved ({SizeText(new FileInfo(path).Length)}):\r\n{path}\r\n\r\nRemember: decryption keys are not in it.";
+            if (inputCount > 0)
+                text += $"\r\n\r\nThe files from outside the Mods folder are in its {InputModsFolder.TrimEnd('/')} folder. Restore From Backup doesn't put those back: open the backup with 7-Zip, or rename a copy of it to .zip, to get them out.";
             if (skipped.Count > 0)
                 text += $"\r\n\r\nThese couldn't be read and were left out:\r\n{Shown(skipped)}";
-            if (blocked.Count > 0)
+            if (blocked.Any(file => !mods.Any(m => string.Equals(m.Path, file, StringComparison.OrdinalIgnoreCase))))
                 text += $"\r\n\r\n{OfficialPatchName} was left out: it's DAI Mod Manager's copy of the official game patch, not a mod.";
             FrostyMessageBox.Show(text, title);
+            return skipped;
+        }
+
+        private static int AddInputFiles(List<ModFile> mods, List<string> files, List<string> skipped)
+        {
+            int added = 0;
+            HashSet<string> held = new HashSet<string>(mods.Select(m => Path.GetFullPath(m.Path)), StringComparer.OrdinalIgnoreCase);
+            HashSet<string> used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string file in files ?? new List<string>())
+            {
+                try
+                {
+                    if (!held.Add(Path.GetFullPath(file)))
+                        continue;
+                    string name = Path.GetFileName(file);
+                    string entry = name;
+                    for (int i = 2; !used.Add(entry); i++)
+                        entry = i + "/" + name;
+                    mods.Add(new ModFile { Path = file, Entry = InputModsFolder + entry, Size = new FileInfo(file).Length });
+                    added++;
+                }
+                catch (Exception e) when (IsFileError(e))
+                {
+                    skipped.Add(file);
+                }
+            }
+            return added;
         }
 
         // only folders named after a game: a custom mods folder can hold anything else
@@ -282,7 +341,7 @@ namespace FrostyModManager
                     foreach (ModFile mod in mods)
                     {
                         cancel.ThrowIfCancellationRequested();
-                        task?.Update(mod.Entry.Substring(ModsFolder.Length), done * 100.0 / total);
+                        task?.Update(mod.Entry.Substring(mod.Entry.IndexOf('/') + 1), done * 100.0 / total);
 
                         FileStream stream;
                         try

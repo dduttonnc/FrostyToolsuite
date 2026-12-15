@@ -53,7 +53,7 @@ namespace FrostyModManager
             inputScanCancel = cancel;
             string skip = Path.GetFullPath(modsDir.FullName).TrimEnd('\\', '/');
 
-            Task.Run(() =>
+            inputScanTask = Task.Run(() =>
             {
                 List<InputMods.ModSource> found = null;
                 Thread.CurrentThread.Priority = ThreadPriority.BelowNormal;
@@ -345,6 +345,8 @@ namespace FrostyModManager
             notInstalledDrawerInstallMenuItem.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
             notInstalledDrawerInstallMenuItem.Header = count > 1 ? $"Install {count} Mods" : "Install";
             notInstalledDrawerShowMenuItem.Visibility = count == 1 ? Visibility.Visible : Visibility.Collapsed;
+            SetDeleteMenuItem(notInstalledDrawerDeleteMenuItem, count);
+            notInstalledDrawerDeleteSeparator.Visibility = notInstalledDrawerDeleteMenuItem.Visibility;
         }
 
         private void notInstalledDrawerFilter_TextChanged(object sender, TextChangedEventArgs e)

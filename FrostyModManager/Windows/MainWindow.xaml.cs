@@ -1647,7 +1647,11 @@ namespace FrostyModManager
         private void uninstallModButton_Click(object sender, RoutedEventArgs e)
         {
             // Copy the selected items into a separate list to avoid modifying the collection while iterating.
-            List<IFrostyMod> removing = availableModsList.SelectedItems.OfType<IFrostyMod>().Distinct().ToList();
+            UninstallMods(availableModsList.SelectedItems.OfType<IFrostyMod>().Distinct().ToList());
+        }
+
+        private void UninstallMods(List<IFrostyMod> removing)
+        {
             HashSet<string> inUse = ModFilesInUse(availableMods.Except(removing));
             foreach (IFrostyMod mod in removing)
             {
@@ -1657,9 +1661,7 @@ namespace FrostyModManager
                 availableMods.Remove(mod);
 
                 // remove from current pack
-                int idx = selectedPack.AppliedMods.FindIndex((FrostyAppliedMod a) => a.Mod == mod);
-                if (idx != -1)
-                    selectedPack.AppliedMods.RemoveAt(idx);
+                selectedPack.AppliedMods.RemoveAll((FrostyAppliedMod a) => a.Mod != null && SameModFile(a.Mod, mod));
 
                 // [DAI fix] also delete the copy kept for Reconfigure
                 DaiDeleteOriginal(mod);
@@ -1694,7 +1696,7 @@ namespace FrostyModManager
         }
 
         // [DAI fix] only this mod's own name_NN.archive files, not those of a mod whose name starts the same
-        private static List<string> ModArchives(string modPath)
+        internal static List<string> ModArchives(string modPath)
         {
             string folder = Path.GetDirectoryName(modPath);
             if (!modPath.EndsWith(".fbmod", StringComparison.OrdinalIgnoreCase) || !Directory.Exists(folder))
@@ -1705,7 +1707,7 @@ namespace FrostyModManager
             return Directory.GetFiles(folder, baseName + "_*.archive").Where(f => archive.IsMatch(Path.GetFileName(f))).ToList();
         }
 
-        private static HashSet<string> ModFilesInUse(IEnumerable<IFrostyMod> mods)
+        internal static HashSet<string> ModFilesInUse(IEnumerable<IFrostyMod> mods)
         {
             HashSet<string> paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (IFrostyMod mod in mods)
@@ -2574,7 +2576,7 @@ namespace FrostyModManager
             if (!mods.Any(DaiOfficialPatch.Is))
                 return false;
 
-            FrostyMessageBox.Show($"{DaiOfficialPatch.Title} by {DaiOfficialPatch.Author} can't be applied.\r\n\r\n{DaiOfficialPatch.Reason}\r\n\r\nRemove it from Available Mods with Remove Mod(s).", "Universal Frosty Mod Manager");
+            FrostyMessageBox.Show($"{DaiOfficialPatch.Title} by {DaiOfficialPatch.Author} can't be applied.\r\n\r\n{DaiOfficialPatch.Reason}\r\n\r\nRemove it from Available Mods with Uninstall Mod(s).", "Universal Frosty Mod Manager");
             return true;
         }
 
@@ -2844,8 +2846,10 @@ namespace FrostyModManager
             bool showFile = HasModFile(mod) || (notInstalled.Count == 1 && availableModsList.SelectedItems.Count == 1);
             bool reconfigure = mod != null && DaiCanReconfigure(mod);
             int installed = availableModsList.SelectedItems.OfType<IFrostyMod>().Distinct().Count();
-            availableModsRemoveMenuItem.Visibility = installed > 0 ? Visibility.Visible : Visibility.Collapsed;
-            availableModsRemoveMenuItem.Header = installed > 1 ? $"Remove {installed} Mods" : "Remove Mod";
+            availableModsUninstallMenuItem.Visibility = installed > 0 ? Visibility.Visible : Visibility.Collapsed;
+            availableModsUninstallMenuItem.Header = installed > 1 ? $"Uninstall {installed} Mods" : "Uninstall";
+            SetDeleteMenuItem(availableModsDeleteMenuItem, installed + notInstalled.Count);
+            availableModsDeleteSeparator.Visibility = availableModsDeleteMenuItem.Visibility;
             availableModsInstallMenuItem.Visibility = install ? Visibility.Visible : Visibility.Collapsed;
             availableModsInstallMenuItem.Header = notInstalled.Count > 1 ? $"Install {notInstalled.Count} Mods" : "Install";
             availableModsShowInFolderMenuItem.Visibility = showFile ? Visibility.Visible : Visibility.Collapsed;
@@ -2866,31 +2870,43 @@ namespace FrostyModManager
             int unapply = appliedModsList.SelectedItems.OfType<FrostyAppliedMod>().Count(applied => !applied.IsSeparator);
             appliedModsUnapplyMenuItem.Visibility = unapply > 0 ? Visibility.Visible : Visibility.Collapsed;
             appliedModsUnapplyMenuItem.Header = unapply > 1 ? $"Unapply {unapply} Mods" : "Unapply";
+            // [DAI fix] Disable, Uninstall and Delete Everywhere
+            List<FrostyAppliedMod> found = appliedModsList.SelectedItems.OfType<FrostyAppliedMod>().Where(applied => applied.IsFound).ToList();
+            string toggle = found.Any(applied => applied.IsEnabled) ? "Disable" : "Enable";
+            appliedModsDisableMenuItem.Visibility = found.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            appliedModsDisableMenuItem.Header = found.Count > 1 ? $"{toggle} {found.Count} Mods" : toggle;
+            List<IFrostyMod> mods = SelectedAppliedMods();
+            bool uninstall = mods.Count > 0 && mods.All(availableMods.Contains);
+            appliedModsUninstallMenuItem.Visibility = uninstall ? Visibility.Visible : Visibility.Collapsed;
+            appliedModsUninstallMenuItem.Header = mods.Count > 1 ? $"Uninstall {mods.Count} Mods" : "Uninstall";
+            SetDeleteMenuItem(appliedModsDeleteMenuItem, mods.Count);
+            appliedModsDeleteSeparator.Visibility = appliedModsDeleteMenuItem.Visibility;
             appliedModsUnapplySeparator.Visibility = (unapply > 0 && (showFile || reconfigure || categories)) ? Visibility.Visible : Visibility.Collapsed;
             appliedModsShowInFolderMenuItem.Visibility = showFile ? Visibility.Visible : Visibility.Collapsed;
             appliedModsReconfigureMenuItem.Visibility = reconfigure ? Visibility.Visible : Visibility.Collapsed;
             appliedModsFoldSeparator.Visibility = ((showFile || reconfigure) && categories) ? Visibility.Visible : Visibility.Collapsed;
-            foreach (MenuItem item in appliedModsList.ContextMenu.Items.OfType<MenuItem>().Where(item => item != appliedModsReconfigureMenuItem && item != appliedModsShowInFolderMenuItem && item != appliedModsUnapplyMenuItem))
-                item.Visibility = categories ? Visibility.Visible : Visibility.Collapsed;
+            appliedModsExpandAllMenuItem.Visibility = categories ? Visibility.Visible : Visibility.Collapsed;
+            appliedModsCollapseAllMenuItem.Visibility = appliedModsExpandAllMenuItem.Visibility;
             if (unapply == 0 && !showFile && !reconfigure && !categories)
                 e.Handled = true;
         }
 
-        // [DAI fix] the Remove Mod(s) button from the right-click menu, which asks first
-        private void availableModsRemoveMenuItem_Click(object sender, RoutedEventArgs e)
+        // [DAI fix] the Uninstall Mod(s) button from the right-click menu, which asks first
+        private void availableModsUninstallMenuItem_Click(object sender, RoutedEventArgs e) => AskUninstallMods(availableModsList.SelectedItems.OfType<IFrostyMod>().Distinct().ToList());
+
+        private void AskUninstallMods(List<IFrostyMod> mods)
         {
-            List<IFrostyMod> mods = availableModsList.SelectedItems.OfType<IFrostyMod>().Distinct().ToList();
             if (mods.Count == 0)
                 return;
 
             string question = mods.Count == 1
-                ? $"Remove {mods[0].ModDetails.Title}?"
-                : $"Remove these {mods.Count} mods?";
+                ? $"Uninstall {mods[0].ModDetails.Title}?"
+                : $"Uninstall these {mods.Count} mods?";
             question += mods.Count == 1
-                ? "\r\n\r\nIts file is deleted from Frosty's Mods folder and it's taken out of the current pack."
-                : "\r\n\r\nTheir files are deleted from Frosty's Mods folder and they're taken out of the current pack.";
-            if (FrostyMessageBox.Show(question, "Remove Mod(s)", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
-                uninstallModButton_Click(sender, e);
+                ? "\r\n\r\nIts file is deleted from Frosty's Mods folder and it's taken out of the current pack. Copies in your input folders stay."
+                : "\r\n\r\nTheir files are deleted from Frosty's Mods folder and they're taken out of the current pack. Copies in your input folders stay.";
+            if (FrostyMessageBox.Show(question, "Uninstall Mod(s)", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
+                UninstallMods(mods);
         }
 
         private void availableModsReconfigureMenuItem_Click(object sender, RoutedEventArgs e)
