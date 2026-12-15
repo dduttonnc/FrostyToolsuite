@@ -23,7 +23,6 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 - DAV, Dead Space and NFS Unbound: applying mods no longer skips the game's encrypted startup files (found by shoushou1106)
 - Removing a mod that changed the game's startup files now takes its changes out on the next ModData build
 - Rebuilding the SDK works again for DAI and other older games
-- Linux: Frosty no longer freezes on the Installation Report or when mods are dropped onto it (not tested yet)
 
 ## 1.7.9.1
 

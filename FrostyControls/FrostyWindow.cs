@@ -406,7 +406,6 @@ namespace Frosty.Controls
         // [DAI fix] dragging the left or top edge showed the old frame at the new place (ghosting), and the X covered the top right corner
         public static bool SmoothResize { get; set; } = true;
 
-        private const int WM_GETOBJECT = 0x003D;
         private const int WM_NCCALCSIZE = 0x0083;
         private const int WM_NCHITTEST = 0x0084;
         private const int WM_SIZING = 0x0214;
@@ -431,13 +430,6 @@ namespace Frosty.Controls
 
         private IntPtr ResizeWndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
         {
-            // [Linux fix] Proton's helpers (Xalia, on-screen keyboard) ask every window for its controls, which can freeze a new one
-            if (msg == WM_GETOBJECT && FrostySdk.WineSupport.IsWine)
-            {
-                handled = true;
-                return IntPtr.Zero;
-            }
-
             if (msg == WM_SIZING)
             {
                 // WMSZ_LEFT, WMSZ_TOP, WMSZ_TOPLEFT, WMSZ_TOPRIGHT and WMSZ_BOTTOMLEFT move the window's top left corner
