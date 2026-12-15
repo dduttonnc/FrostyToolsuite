@@ -110,6 +110,9 @@ namespace MeshSetPlugin
         private ILogger m_logger;
         private FrostyMeshImportSettings m_settings;
 
+        // [Editor fix] chunk and depot edits wait until every LOD imported, so a failed import changes nothing
+        private readonly List<Action> m_pendingEdits = new List<Action>();
+
         // [DAI fix] what the import tried to split and couldn't, for the box after the import
         public List<string> DaiUnfixed { get; } = new List<string>();
 
@@ -151,9 +154,7 @@ namespace MeshSetPlugin
                 throw new FBXImportInvalidMeshTypeException();
             }
 
-            // @hack
-            entry.LinkedAssets.Clear();
-            m_resEntry.LinkedAssets.Clear();
+            m_pendingEdits.Clear();
 
             using (FbxManager manager = new FbxManager())
             {
@@ -289,10 +290,21 @@ namespace MeshSetPlugin
                 }
             }
 
+            // written before anything changes, so a failure here also leaves the project as it was
             m_meshSet.FullName = m_resEntry.Name;
+            byte[] resData = m_meshSet.SaveBytes();
+            byte[] resMeta = m_meshSet.ResourceMeta;
+
+            // @hack
+            entry.LinkedAssets.Clear();
+            m_resEntry.LinkedAssets.Clear();
+
+            foreach (Action edit in m_pendingEdits)
+                edit();
+            m_pendingEdits.Clear();
 
             // modify resource
-            App.AssetManager.ModifyRes(resRid, m_meshSet);
+            App.AssetManager.ModifyRes(resRid, resData, resMeta);
             entry.LinkAsset(m_resEntry);
         }
 
@@ -1145,24 +1157,29 @@ namespace MeshSetPlugin
 
             if (ProfilesLibrary.IsLoaded(ProfileVersion.StarWarsBattlefrontII))
             {
-                // update shader block depot mesh parameters
+                // update shader block depot mesh parameters (the depot's blocks are the project's own, so this waits too)
+                int lod = lodIndex;
+                var sections = meshLod.Sections.Select(sec => new { sec.PrimitiveCount, sec.VertexOffset, sec.StartIndex }).ToList();
                 foreach (var depot in m_shaderBlockDepots)
                 {
-                    var sbe = depot.GetSectionEntry(lodIndex);
-                    for (int i = 0; i < meshLod.Sections.Count; i++)
+                    m_pendingEdits.Add(() =>
                     {
-                        MeshParamDbBlock meshParams = sbe.GetMeshParams(i);
-                        if (meshParams != null)
+                        var sbe = depot.GetSectionEntry(lod);
+                        for (int i = 0; i < sections.Count; i++)
                         {
-                            meshParams.SetParameterValue("!primitiveCount", meshLod.Sections[i].PrimitiveCount);
-                            meshParams.SetParameterValue("!vertexStreamOffsets0", meshLod.Sections[i].VertexOffset);
-                            meshParams.SetParameterValue("!startIndex", meshLod.Sections[i].StartIndex);
-                            meshParams.IsModified = true;
+                            MeshParamDbBlock meshParams = sbe.GetMeshParams(i);
+                            if (meshParams != null)
+                            {
+                                meshParams.SetParameterValue("!primitiveCount", sections[i].PrimitiveCount);
+                                meshParams.SetParameterValue("!vertexStreamOffsets0", sections[i].VertexOffset);
+                                meshParams.SetParameterValue("!startIndex", sections[i].StartIndex);
+                                meshParams.IsModified = true;
+                            }
                         }
-                    }
 
-                    App.AssetManager.ModifyRes(depot.ResourceId, depot);
-                    m_resEntry.LinkAsset(App.AssetManager.GetResEntry(depot.ResourceId));
+                        App.AssetManager.ModifyRes(depot.ResourceId, depot);
+                        m_resEntry.LinkAsset(App.AssetManager.GetResEntry(depot.ResourceId));
+                    });
                 }
             }
 
@@ -1225,10 +1242,15 @@ namespace MeshSetPlugin
                 if (meshLod.ChunkId != Guid.Empty)
                 {
                     // modify the chunk
-                    App.AssetManager.ModifyChunk(meshLod.ChunkId, writer.ToByteArray());
+                    Guid chunkId = meshLod.ChunkId;
+                    byte[] chunkData = writer.ToByteArray();
+                    m_pendingEdits.Add(() =>
+                    {
+                        App.AssetManager.ModifyChunk(chunkId, chunkData);
 
-                    ChunkAssetEntry chunkEntry = App.AssetManager.GetChunkEntry(meshLod.ChunkId);
-                    m_resEntry.LinkAsset(chunkEntry);
+                        ChunkAssetEntry chunkEntry = App.AssetManager.GetChunkEntry(chunkId);
+                        m_resEntry.LinkAsset(chunkEntry);
+                    });
                 }
                 else
                 {

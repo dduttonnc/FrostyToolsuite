@@ -503,7 +503,8 @@ namespace LocalizedStringPlugin
                     }
                 });
 
-                App.Logger.Log("Localized strings saved to {0}", sfd.FileName);
+                if (!FrostyTaskWindow.LastTaskFailed)
+                    App.Logger.Log("Localized strings saved to {0}", sfd.FileName);
             }
         }
 
@@ -567,8 +568,10 @@ namespace LocalizedStringPlugin
                         }
                     }
                 });
+                bool failed = FrostyTaskWindow.LastTaskFailed;
                 Refresh_Click(sender, e);
-                logger.Log(string.Format("{0} strings modified, {1} strings added, {2} strings the same as the game's were left alone.", modified, added, unchanged));
+                if (!failed)
+                    logger.Log(string.Format("{0} strings modified, {1} strings added, {2} strings the same as the game's were left alone.", modified, added, unchanged));
             }
         }
 
@@ -682,7 +685,8 @@ namespace LocalizedStringPlugin
                     }
                 });
 
-                App.Logger.Log("Localized strings usage saved to {0}", sfd.FileName);
+                if (!FrostyTaskWindow.LastTaskFailed)
+                    App.Logger.Log("Localized strings usage saved to {0}", sfd.FileName);
             }
         }
 

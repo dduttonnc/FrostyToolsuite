@@ -517,6 +517,8 @@ namespace SoundEditorPlugin
                 SoundDataTrack indexedTrack = (SoundDataTrack) tracksListBox.SelectedItems[trackIndex];
                 String indexedFilename = sfd.FileName.Replace(".wav", " " + trackIndex + ".wav");
                 SoundExportMenuItem_Export(indexedTrack, indexedFilename);
+                if (FrostyTaskWindow.LastTaskFailed)
+                    return;
                 logger.Log("Exported {0} to {1}", AssetEntry.Name, indexedFilename);
             }
         }

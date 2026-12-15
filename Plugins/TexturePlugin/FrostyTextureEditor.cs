@@ -730,7 +730,8 @@ namespace TexturePlugin
                 FrostyMessageBox.Show(error, "Frosty Editor", MessageBoxButton.OK);
                 return;
             }
-            logger.Log("Texture successfully exported to " + sfd.FileName);
+            if (!FrostyTaskWindow.LastTaskFailed)
+                logger.Log("Texture successfully exported to " + sfd.FileName);
         }
 
         private void GetPixelFormat(TextureUtils.DDSHeader header, out string pixelFormat, out TextureFlags flags)

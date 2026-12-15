@@ -95,6 +95,8 @@ namespace MeshSetPlugin
                     {
                         // export
                         ExportInternal(entry, path, settings, filterType);
+                        if (FrostyTaskWindow.LastTaskFailed)
+                            return false;
 
                         // save out settings to config
                         PostExport(settings);
