@@ -306,6 +306,24 @@ namespace MeshSetPlugin
                 }
             }
 
+            // [DAV fix] the mesh's box is the one around every section's box, as in the game's own meshes
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard))
+            {
+                Vector3 meshMin = new Vector3(float.MaxValue);
+                Vector3 meshMax = new Vector3(float.MinValue);
+                foreach (MeshSetSection section in m_meshSet.Lods.SelectMany(l => l.Sections).Where(s => s.VertexCount > 0))
+                {
+                    AxisAlignedBox box = section.BoundingBox;
+                    meshMin = Vector3.Min(meshMin, new Vector3(box.min.x, box.min.y, box.min.z));
+                    meshMax = Vector3.Max(meshMax, new Vector3(box.max.x, box.max.y, box.max.z));
+                }
+
+                if (meshMin.X <= meshMax.X)
+                {
+                    m_meshSet.BoundingBox = ToBox(meshMin, meshMax);
+                }
+            }
+
             // written before anything changes, so a failure here also leaves the project as it was
             m_meshSet.FullName = m_resEntry.Name;
             byte[] resData = m_meshSet.SaveBytes();
@@ -1307,6 +1325,9 @@ namespace MeshSetPlugin
             MemoryStream[] streamData = new MemoryStream[streamCount];
             long lastStreamPadMissing = 0;
 
+            Vector3 boxMin = new Vector3(float.MaxValue);
+            Vector3 boxMax = new Vector3(float.MinValue);
+
             List<ushort> boneList = new List<ushort>();
             List<string> boneNames = new List<string>();
             List<string> procBones = new List<string>();
@@ -2025,6 +2046,9 @@ namespace MeshSetPlugin
                                     {
                                         case VertexElementUsage.Pos:
                                             {
+                                                boxMin = Vector3.Min(boxMin, new Vector3(position.X, position.Y, position.Z));
+                                                boxMax = Vector3.Max(boxMax, new Vector3(position.X, position.Y, position.Z));
+
                                                 if (elem.Format == VertexElementFormat.Float3 || elem.Format == VertexElementFormat.Float4)
                                                 {
                                                     chunkWriter.Write(position.X);
@@ -2435,6 +2459,21 @@ namespace MeshSetPlugin
                 verticesBuffer.Write(streamData[i].GetBuffer(), 0, (int)length);
                 streamData[i].Dispose();
             }
+
+            // [DAV fix] the section kept the box of the game's own mesh, which no longer fits an edited one
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard) && boxMin.X <= boxMax.X)
+            {
+                meshSection.BoundingBox = ToBox(boxMin, boxMax);
+            }
+        }
+
+        private static AxisAlignedBox ToBox(Vector3 min, Vector3 max)
+        {
+            return new AxisAlignedBox
+            {
+                min = new Vec3 { x = min.X, y = min.Y, z = min.Z },
+                max = new Vec3 { x = max.X, y = max.Y, z = max.Z }
+            };
         }
     }
 }
