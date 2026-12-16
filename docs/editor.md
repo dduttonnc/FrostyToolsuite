@@ -82,6 +82,12 @@ Data Explorer right-click: Export Folder... on a folder (Export Whole Game... on
 
 `BatchExportWindow` collects the assets and settings, `BatchExporter` runs them on STA converter threads (CPU Threads option, or one with Slow storage) and calls each type's `AssetDefinition.BatchExport`, which must not open windows and should hand finished files to `BatchExportSettings.Write` so one thread does the writing. Meshes run one at a time. A plugin can add batch export for its own type by overriding `BatchExport` and `MeasureForBatchExport`. The log goes in the export folder, so a run can be checked afterwards.
 
+## Veilguard cloth meshes
+
+A Veilguard cloth mesh (cape, skirt, hair with physics) has a `ClothObjectBlueprint` whose `ClothEntityData` names three assets: the mesh, a `ClothWrappingAsset` and a `ClothAsset` (the simulation). The wrapping res (`EAClothEntityData`) ties every mesh vertex to points of the simulation: a 24 byte header with the LOD count, then per LOD a 52 byte header (vertex count at +4, entry size at +12, weight size at +24), the weights of every vertex, the simulation point numbers of every vertex, and after the last LOD a block that doesn't depend on the vertices. Entries are in vertex buffer order over all sections, and each LOD's count must equal the mesh LOD's vertex total or the cloth explodes in game.
+
+Mesh import rebuilds that res (`ClothWrappingImport`, `ClothWrapping.cs` in `Plugins/MeshSetPlugin`). It copies from the game's own mesh and wrapping, so a second import starts clean. A new vertex that has the UV of exactly one old vertex takes that vertex's entry, however far it moved. Other vertices take the entry of the old vertex nearest to where they would be on the old mesh, judged by how their nearest kept neighbour moved. `RegionIds` and `BlendWeights` come from the same old vertex, because the FBX carries them as 8 bit colours (a repainted blend is kept). The simulation res is not touched and its format is not known.
+
 ## MeshVariationDatabase
 
 For DAI, MEA and other games that use `MeshVariationDatabase` ebx, the Editor builds an index of every variation the first time it needs one and keeps it in `Caches\<cache name>_mvdb.cache` (`FrostyPlugin/Viewport/MeshVariationDb.cs`). The mesh viewer uses it to find each mesh's materials and textures. The newer games (DAV, Dead Space, NFS Unbound, recent FIFA and Madden) skip it.
