@@ -100,4 +100,4 @@ The dragon wings share one structure over several shapes. Between two of them on
 
 The index tables, bone weights, collision shapes and the two float arrays after the links are the same. The normals equal the triangles' area weighted normals in 492 files and not in the other 77.
 
-Tested in game on one cape: the lower half of the simulation points moved down by up to 16 cm, with numbers 1 to 5 recalculated, once with the game's triangle matrices and once with new ones. The game loaded both and the cloth moved normally. A simulation that follows a really reshaped mesh has not been tried in game.
+Tested in game on one cape: the lower half of the simulation points moved down by up to 16 cm, with numbers 1 to 5 recalculated, once with the game's triangle matrices and once with new ones. The game loaded both and the cloth moved normally. A second test followed a mesh edit: the hanging part of the cape was reshaped by up to 18 cm, the simulation points outside the first group were moved along with it and numbers 1 to 6 rewritten to match. In game the cape kept its new shape and moved normally. With the game's own simulation file the same mesh came out creased.
