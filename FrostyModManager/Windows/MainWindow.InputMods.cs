@@ -25,8 +25,11 @@ namespace FrostyModManager
         private bool inputScanning;
         private bool notInstalledOpen;
         private DateTime lastInputScan;
+        private int hiddenDuplicates;
 
         private static List<string> InputFolders => InputMods.Folders(Config.Get<string>(InputMods.FoldersKey, ""));
+
+        private static string DuplicatesMode => Config.Get<string>(InputMods.DuplicatesKey, InputMods.DuplicatesUnarchived);
 
         private void StartInputModScan()
         {
@@ -34,6 +37,7 @@ namespace FrostyModManager
             inputScanCancel?.Cancel();
             if (folders.Count == 0)
             {
+                inputScanCancel = null;
                 inputScanning = false;
                 inputSources = null;
                 UpdateNotInstalled();
@@ -49,7 +53,7 @@ namespace FrostyModManager
             inputScanCancel = cancel;
             string skip = Path.GetFullPath(modsDir.FullName).TrimEnd('\\', '/');
 
-            Task.Run(() =>
+            inputScanTask = Task.Run(() =>
             {
                 List<InputMods.ModSource> found = null;
                 Thread.CurrentThread.Priority = ThreadPriority.BelowNormal;
@@ -103,12 +107,21 @@ namespace FrostyModManager
                     continue;
                 shown.Add(new NotInstalledMod(source, mods));
             }
+
+            int before = shown.Count;
+            shown = InputMods.WithoutDuplicates(shown, DuplicatesMode, InputFolders);
+            bool hiddenChanged = hiddenDuplicates != before - shown.Count;
+            hiddenDuplicates = before - shown.Count;
             if (inputSources == null && inputScanning)
                 shown.Add(NotInstalledMod.Placeholder("Reading your input folders..."));
 
             // nothing changed: the list isn't refreshed, so the selection and scroll stay
             if (shown.Select(Signature).SequenceEqual(notInstalledMods.Select(Signature)))
+            {
+                if (hiddenChanged)
+                    UpdateDrawerCount();
                 return;
+            }
 
             notInstalledMods.Clear();
             notInstalledMods.AddRange(shown);
@@ -286,9 +299,17 @@ namespace FrostyModManager
         {
             if (notInstalledDrawerList.ItemsSource == null)
                 return;
-            notInstalledDrawerList.Items.Refresh();
+            // Items.Refresh() doesn't read a plain list again once the view is sorted, so the rows went stale
+            CollectionViewSource.GetDefaultView(notInstalledMods).Refresh();
+            UpdateDrawerCount();
+        }
+
+        private void UpdateDrawerCount()
+        {
             int count = notInstalledMods.Count(mod => !mod.IsPlaceholder);
-            notInstalledDrawerCount.Text = inputScanning && inputSources == null ? "Reading your input folders..." : count == 1 ? "1 mod" : count + " mods";
+            string hidden = hiddenDuplicates == 0 ? "" : hiddenDuplicates == 1 ? ", 1 duplicate hidden" : ", " + hiddenDuplicates + " duplicates hidden";
+            notInstalledDrawerCount.Text = inputScanning && inputSources == null ? "Reading your input folders..." : (count == 1 ? "1 mod" : count + " mods") + hidden;
+            notInstalledDrawerCount.ToolTip = hidden == "" ? null : "Copies of a mod that is already listed are hidden. Options > Mods & ModData > Duplicate Mods in Input Folders picks which copy shows.";
         }
 
         private List<NotInstalledMod> DrawerSelection() => notInstalledDrawerList.SelectedItems.OfType<NotInstalledMod>().Where(mod => !mod.IsPlaceholder).ToList();
@@ -324,6 +345,8 @@ namespace FrostyModManager
             notInstalledDrawerInstallMenuItem.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
             notInstalledDrawerInstallMenuItem.Header = count > 1 ? $"Install {count} Mods" : "Install";
             notInstalledDrawerShowMenuItem.Visibility = count == 1 ? Visibility.Visible : Visibility.Collapsed;
+            SetDeleteMenuItem(notInstalledDrawerDeleteMenuItem, count);
+            notInstalledDrawerDeleteSeparator.Visibility = notInstalledDrawerDeleteMenuItem.Visibility;
         }
 
         private void notInstalledDrawerFilter_TextChanged(object sender, TextChangedEventArgs e)
@@ -344,11 +367,14 @@ namespace FrostyModManager
             StartInputModScan();
         }
 
-        // after Options: changed folders are read again
+        // after Options: changed folders are read again; a new order or duplicates choice only needs the list rebuilt
         private void InputFoldersChanged(string before)
         {
-            if (Config.Get<string>(InputMods.FoldersKey, "") != before)
+            HashSet<string> old = new HashSet<string>(InputMods.Folders(before), StringComparer.OrdinalIgnoreCase);
+            if (!old.SetEquals(InputFolders))
                 ReadInputFoldersAgain();
+            else
+                UpdateNotInstalled();
             ApplyKeepDrawerOpen();
         }
 

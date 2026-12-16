@@ -122,6 +122,8 @@ namespace FrostyModManager.Controls
                         screenshotClicked?.Invoke(this, new ScreenshotButtonEventArgs(img.Source));
                     };
                 }
+                if (idx > 0 && GetTemplateChild("PART_ScreenshotArea") is FrameworkElement screenshotArea)
+                    screenshotArea.Visibility = Visibility.Visible;
 
                 List<AffectedFileInfo> affectedFiles = new List<AffectedFileInfo>();
                 FrostyMod[] localMods;

@@ -12,17 +12,42 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 DAI: ModData is rebuilt once on the next launch, nothing to delete.
 
+### New
+- Delete Everywhere (right-click a mod): deletes it from Frosty, every pack and your input folders. Files go to the Recycle Bin. It warns first, can make a full backup before deleting, and shows a report after
+
+### UI
+- Mods made for another game version no longer open the Installation Report. Their description shows a warning box with both game versions instead (the report can be turned back on in Options > Mods & ModData)
+- Remove Mod(s) is now called Uninstall Mod(s)
+- Right-click an applied mod to disable or uninstall it
+
+### QoL
+- Update Profile SDK window: new Skip and Cancel buttons (idea from shoushou1106)
+- Not Installed lists a mod once when it's in your input folders as a .zip and a loose file, in several folders, or downloaded more than once like Mod (2).fbmod. A new option picks which copy shows
+- Input Mod Folders can be reordered. The top folder has the highest priority
+- Restore From Backup shows the backup's age and what you'd lose (games, packs, categories) before you confirm
+- Restore From Backup: new Mods Only button brings the mods back without touching your settings
+- Backup file names include the time
+- Safety copies made before a restore are kept for 30 days
+
 ### General
 - .daimod files are only mentioned when Dragon Age: Inquisition is loaded
 
 ### DAI
 - Hair mods that only show on Mesh Quality Ultra can show on every setting: new experimental option, off by default
 - Fixed the game hanging in the background with no window when ModData's link to the game's files had become a plain folder
+- A .daimod is only marked as made for your game version when every file it changes is proven to match, and its description says so
 
 ### Bug fixes
 - DAV, Dead Space and NFS Unbound: applying mods no longer skips the game's encrypted startup files (found by shoushou1106)
 - Removing a mod that changed the game's startup files now takes its changes out on the next ModData build
 - Rebuilding the SDK works again for DAI and other older games
+- No more empty strip under the description of mods without screenshots (found by AdamRaichu)
+- Closing the Update Profile SDK window mid-update now stops the update first
+- Uninstall Mod(s) (was Remove Mod(s)) now also deletes the mod's .archive files
+- Installing or updating a mod no longer touches the .archive files of mods with similar names
+- No more crash when adding a mod again whose old .archive file was left behind
+- No more crash or lost mod when adding a file that's already in the Mods folder
+- The Not Installed drawer no longer sticks on 'Reading your input folders...' after you add a folder
 
 ## 1.7.9.1
 

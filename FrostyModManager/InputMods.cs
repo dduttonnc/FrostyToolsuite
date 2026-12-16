@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading;
 
 namespace FrostyModManager
@@ -18,6 +19,11 @@ namespace FrostyModManager
     {
         public const string FoldersKey = "InputModFolders";
         public const string Category = "Not Installed";
+
+        public const string DuplicatesKey = "NotInstalledDuplicates";
+        public const string DuplicatesUnarchived = "Unarchived";
+        public const string DuplicatesArchived = "Archived";
+        public const string DuplicatesAll = "All";
 
         private const string DaiModProfile = "daimod";
         private const int HeaderBytes = 1 << 20;
@@ -60,6 +66,76 @@ namespace FrostyModManager
         {
             string ext = System.IO.Path.GetExtension(path).ToLowerInvariant();
             return ext == ".fbmod" || ext == ".daimod" || archiveExtensions.Contains(ext);
+        }
+
+        public static bool IsArchive(string path) => archiveExtensions.Contains(System.IO.Path.GetExtension(path).ToLowerInvariant());
+
+        private static readonly Regex downloadNumber = new Regex(@"(\s*\(\d+\))+$", RegexOptions.CultureInvariant);
+
+        // two copies are the same mod when file name, title and version all match; the " (2)" a browser adds to a repeated download doesn't count
+        public static string DuplicateKey(ModFile mod)
+        {
+            string name = mod.Name ?? "";
+            int dot = name.LastIndexOf('.');
+            string stem = downloadNumber.Replace(dot < 0 ? name : name.Substring(0, dot), "");
+            if (stem != "")
+                name = stem + (dot < 0 ? "" : name.Substring(dot));
+            return (name + "\n" + (mod.Title ?? "").Trim() + "\n" + (mod.Version ?? "").Trim()).ToLowerInvariant();
+        }
+
+        // place of the first listed folder that holds the file; the list is in priority order
+        private static int FolderRank(string path, List<string> roots)
+        {
+            int rank = roots.FindIndex(root => root != null && path.StartsWith(root, StringComparison.OrdinalIgnoreCase));
+            return rank < 0 ? int.MaxValue : rank;
+        }
+
+        private static string FolderRoot(string folder)
+        {
+            try
+            {
+                return System.IO.Path.GetFullPath(folder).TrimEnd('\\', '/') + "\\";
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        // drops the copies the Duplicate Mods option hides; of equal copies the one in the highest folder stays
+        public static List<NotInstalledMod> WithoutDuplicates(List<NotInstalledMod> rows, string mode, IList<string> folders)
+        {
+            if (mode == DuplicatesAll)
+                return rows;
+
+            bool keepArchives = mode == DuplicatesArchived;
+            HashSet<string> preferred = new HashSet<string>(rows.Where(row => row.IsArchive == keepArchives).SelectMany(row => row.Keys));
+
+            List<string> roots = folders.Select(FolderRoot).ToList();
+            Dictionary<string, NotInstalledMod> best = new Dictionary<string, NotInstalledMod>();
+            Dictionary<NotInstalledMod, int> ranks = new Dictionary<NotInstalledMod, int>();
+            foreach (NotInstalledMod row in rows)
+            {
+                if (row.IsArchive != keepArchives && row.Keys.All(preferred.Contains))
+                    continue;
+
+                ranks[row] = FolderRank(row.Path, roots);
+                string content = (row.IsArchive ? "a\n" : "f\n") + string.Join("\n", row.Keys.Distinct().OrderBy(key => key, StringComparer.Ordinal));
+                if (!best.TryGetValue(content, out NotInstalledMod other) || Better(row, ranks[row], other, ranks[other]))
+                    best[content] = row;
+            }
+
+            HashSet<NotInstalledMod> kept = new HashSet<NotInstalledMod>(best.Values);
+            return rows.Where(kept.Contains).ToList();
+        }
+
+        private static bool Better(NotInstalledMod row, int rank, NotInstalledMod other, int otherRank)
+        {
+            if (rank != otherRank)
+                return rank < otherRank;
+            if (row.Modified != other.Modified)
+                return row.Modified > other.Modified;
+            return string.Compare(row.Path, other.Path, StringComparison.OrdinalIgnoreCase) < 0;
         }
 
         // only files that are new or changed since the last scan are opened
@@ -440,12 +516,18 @@ namespace FrostyModManager
         public bool HasWarnings => false;
         public object Mods => null;
         public List<string> ModNames { get; } = new List<string>();
+        internal List<string> Keys { get; } = new List<string>();
+        internal bool IsArchive { get; }
+        internal long Modified { get; }
 
         internal NotInstalledMod(InputMods.ModSource source, List<InputMods.ModFile> mods)
         {
             Path = source.Path;
             Filename = System.IO.Path.GetFileName(source.Path);
             ModNames.AddRange(mods.Select(mod => mod.Name));
+            Keys.AddRange(mods.Select(InputMods.DuplicateKey));
+            IsArchive = InputMods.IsArchive(source.Path);
+            Modified = source.Modified;
 
             InputMods.ModFile single = mods.Count == 1 ? mods[0] : null;
             string title = single != null && !string.IsNullOrWhiteSpace(single.Title) ? single.Title : System.IO.Path.GetFileNameWithoutExtension(source.Path);
