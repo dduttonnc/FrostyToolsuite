@@ -1858,6 +1858,16 @@ namespace MeshSetPlugin.Resources
         }
         public AxisAlignedBox BoundingBox { get => m_boundingBox; set => m_boundingBox = value; }
         public List<MeshSetLod> Lods => m_lods;
+        // [DAV fix] bones of a skinned mesh that have a box of their own
+        public IReadOnlyList<ushort> BoneBoxBones => m_boneIndices;
+
+        public void SetBoneBoxes(IEnumerable<ushort> bones, IEnumerable<AxisAlignedBox> boxes)
+        {
+            m_boneIndices = new List<ushort>(bones);
+            m_boneBoundingBoxes = new List<AxisAlignedBox>(boxes);
+            m_bonePartCount = (uint)m_boneIndices.Count;
+        }
+
         public MeshType Type { get => m_meshType; set => m_meshType = value; }
         public MeshSetLayoutFlags Flags => m_flags;
         public string FullName
