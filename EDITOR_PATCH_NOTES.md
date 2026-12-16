@@ -48,6 +48,7 @@ Bug Fixes:
 - Editor: the crash copy of a project goes to your custom autosave folder when one is set, and a crash copy that fails no longer hides the crash window
 - Editor: a mesh import that fails partway (a bone missing from the skeleton, missing UVs, too few LODs) no longer leaves half an import in the project. Nothing is changed, an earlier import of that mesh is kept and Revert still works on it, and other edits to the mesh asset are no longer thrown away
 - Editor: an export or import that stops with an error (texture, mesh, sound, atlas texture, SVG image, res, chunk, localized strings, custom texts, EBX to XML) no longer also says it worked, and a batch export stopped by an error says so instead of "cancelled". The error window now names the task that failed and says the Editor is still open
+- Editor (Veilguard): importing a mesh straight back from an FBX the Editor exported no longer fails with "Mesh must be exported with at least one UV channel". The shadow parts are now built from the mesh parts themselves, still one per shader, as Dragon Age: Inquisition already does
 
 v1.7.9.1 - 2026.12.10.2
 --------

@@ -45,6 +45,7 @@ The Editor was not released in this version.
 - Crash save: `MainWindow.SaveCrashCopy` uses the autosave folder (custom one included), saves without changing the project's name and catches its own errors (`FrostyEditor/App.xaml.cs`, `FrostyEditor/Windows/MainWindow.xaml.cs`)
 - Mesh import: `FBXImporter` queues the chunk and shader block depot edits and applies them, with the link reset, only after every LOD imported. On failure the mesh editor reloads its MeshSet from the res instead of reverting the asset (`Plugins/MeshSetPlugin/Fbx/FBXImporter.cs`, `Plugins/MeshSetPlugin/FrostyMeshSetEditor.cs`)
 - Task window: `FrostyTaskWindow.LastTaskFailed` is true when an exception got out of the last task window's callback (a cancel only counts if its `OperationCanceledException` gets out). Read it right after `Show`, before anything else can open a task window, and skip the "done" message when it is true. `FrostyExceptionBox.Show(e, title, header)` takes the heading; task errors use "<task> failed. The Editor is still open." (`FrostyPlugin/Windows/FrostyTaskWindow.xaml.cs`, `FrostyPlugin/Controls/FrostyExceptionBox.cs`)
+- Mesh import (Veilguard): depth sections no longer go through `FbxGeometryConverter.MergeMeshes`, which dropped the UVs of an Editor-exported FBX and failed the UV check. Each shader group (or the whole LOD with Don't Fix Stretched Shadows) is passed to `ProcessSection` as its own mesh nodes, as the shadow sections already were; other games still merge (`Plugins/MeshSetPlugin/Fbx/FBXImporter.cs`)
 
 ## 1.7.9
 

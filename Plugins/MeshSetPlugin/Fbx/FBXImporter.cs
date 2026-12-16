@@ -281,6 +281,17 @@ namespace MeshSetPlugin
 
                         foreach (var group in depthGroups)
                         {
+                            // [DAV fix] merging loses the UVs of an FBX the Editor exported, so Veilguard uses the group's own meshes
+                            if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard))
+                            {
+                                FbxNode[] meshNodes = group.Where(n => n.GetNodeAttribute(FbxNodeAttribute.EType.eMesh) != null).ToArray();
+                                if (meshNodes.Length > 0)
+                                {
+                                    depthNodes.Add(meshNodes);
+                                }
+                                continue;
+                            }
+
                             depthNodes.Add(new FbxNode[] { converter.MergeMeshes(group, scene) });
                         }
                     }
