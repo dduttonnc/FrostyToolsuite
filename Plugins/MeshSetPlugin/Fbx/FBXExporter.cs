@@ -1024,6 +1024,7 @@ namespace MeshSetPlugin
 
             bool packedBinormal = false;
             bool tangentSpaceUnpack = false;
+            bool hasTangentElement = section.GeometryDeclDesc[0].Elements.Any(e => e.Usage == VertexElementUsage.Tangent);
 
             Vector3 normal = new Vector3();
             Vector3 tangent = new Vector3();
@@ -1100,6 +1101,12 @@ namespace MeshSetPlugin
                                         tangent.Y = -reader.ReadFloat();
                                         tangent.Z = -reader.ReadFloat();
                                         binormalSigns.Add(reader.ReadFloat());
+                                    }
+
+                                    // [Editor fix] the tangent packed with the sign was read but never exported
+                                    if (!hasTangentElement)
+                                    {
+                                        layerElemTangent.DirectArray.Add(tangent.X, tangent.Y, tangent.Z);
                                     }
                                 }
                                 else if (elem.Format == VertexElementFormat.Float)
