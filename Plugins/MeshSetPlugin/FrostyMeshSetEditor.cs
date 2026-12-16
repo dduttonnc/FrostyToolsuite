@@ -442,7 +442,7 @@ namespace MeshSetPlugin
         public string SkeletonAsset { get; set; } = "";
 
         [DisplayName("Don't Fix Stretched Shadows")]
-        [Description("Leave unticked. The outfit's shadow is then imported in separate pieces, one per shader, which keeps it from exploding or stretching out in game. Tick only to import it in one piece, the old way. This setting used to be called Single Depth Section.")]
+        [Description("Leave unticked. The outfit's shadow is then imported in separate pieces, one per material, which keeps it from exploding or stretching out in game. Tick only to import it in one piece, the old way. This setting used to be called Single Depth Section.")]
         public bool SingleDepthSection { get; set; }
 
         [DisplayName("Kill Depth Sections")]

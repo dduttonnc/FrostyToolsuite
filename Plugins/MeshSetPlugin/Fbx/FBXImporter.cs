@@ -253,6 +253,11 @@ namespace MeshSetPlugin
                     {
                         depthNodes = null;
                     }
+                    // [DAV fix] ProcessLod gives each depth section the mesh of the visible section with its material
+                    else if (hasDepth && ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard) && !m_settings.SingleDepthSection)
+                    {
+                        depthNodes = null;
+                    }
                     else if (hasDepth)
                     {
                         task.Update($"Creating depth section for LOD {i}", progress += 10);
@@ -1060,6 +1065,7 @@ namespace MeshSetPlugin
             List<FbxNode> sectionNodeMapping = new List<FbxNode>();
             List<FbxNode> unclaimedNodes = new List<FbxNode>();
             List<FbxNode> allNodes = new List<FbxNode>();
+            List<KeyValuePair<MeshSetSection, FbxNode>> usedNodes = new List<KeyValuePair<MeshSetSection, FbxNode>>();
             sectionNodeMapping.AddRange(new FbxNode[meshSections.Count]);
 
             foreach (var node in sectionNodes)
@@ -1129,6 +1135,27 @@ namespace MeshSetPlugin
                 vertices.Dispose();
 
                 allNodes.Add(node);
+                usedNodes.Add(new KeyValuePair<MeshSetSection, FbxNode>(meshSections[i], node));
+            }
+
+            // [DAV fix] the game's own meshes have one depth section per visible section, with the same material. Filling them in order mixed them up
+            if (depthNodes == null && ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard))
+            {
+                depthNodes = new List<FbxNode[]>();
+                foreach (MeshSetSection depth in depthSections)
+                {
+                    List<MeshSetSection> twins = depthSections.Where(d => d.MaterialId == depth.MaterialId).ToList();
+                    List<FbxNode> match = usedNodes.Where(u => u.Key.MaterialId == depth.MaterialId).Select(u => u.Value).ToList();
+
+                    // several depth sections with one material each take one of its meshes, the last takes what is left
+                    int place = twins.IndexOf(depth);
+                    depthNodes.Add((twins.Count == 1 ? match : place == twins.Count - 1 ? match.Skip(place) : match.Skip(place).Take(1)).ToArray());
+                }
+
+                if (depthNodes.All(d => d.Length == 0))
+                {
+                    depthNodes = new List<FbxNode[]> { allNodes.ToArray() };
+                }
             }
 
             // [DAI fix] merging the nodes first loses the UVs of a mesh the Editor exported, and one section with too many bones stretches the shadow
@@ -1147,7 +1174,7 @@ namespace MeshSetPlugin
             {
                 int sectionIndex = meshLod.Sections.IndexOf(depthSections[i]);
 
-                if (i < depthNodes.Count)
+                if (i < depthNodes.Count && (depthNodes[i].Length > 0 || !ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard)))
                 {
                     MemoryStream vertices = new MemoryStream();
                     List<uint> indices = new List<uint>();
