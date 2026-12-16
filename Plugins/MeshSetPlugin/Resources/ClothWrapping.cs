@@ -381,7 +381,7 @@ namespace MeshSetPlugin.Resources
                 for (int c = 0; c < 3; c++)
                 {
                     double cells = (high[c] - m_origin[c]) / m_cell;
-                    m_size[c] = cells > 0 ? (int)Math.Min(1000000.0, cells) + 1 : 1;
+                    m_size[c] = cells > 0 && !float.IsNaN(extent) && !float.IsInfinity(extent) ? (int)Math.Min(1000000.0, cells) + 1 : 1;
                 }
 
                 foreach (int p in points)
@@ -430,7 +430,7 @@ namespace MeshSetPlugin.Resources
                     if (best >= 0)
                     {
                         double reach = (ring - 1) * (double)m_cell;
-                        if (reach > 0 && outside + reach * reach > bestDist) break;
+                        if (reach > 0 && outside + reach * reach + 2 * reach * Math.Min(ox, Math.Min(oy, oz)) > bestDist) break;
                     }
 
                     for (int ix = cx - ring; ix <= cx + ring; ix++)
@@ -706,6 +706,13 @@ namespace MeshSetPlugin.Resources
                     sourceGrid = new PointGrid(source.Pos, all);
                 }
                 map[i] = sourceGrid.Nearest(x, y, z, -1);
+
+                // the vertex itself wins a tie here too
+                if (map[i] >= 0 && map[i] != i && i < source.Count && target.HasUv[i] && source.HasUv[i] && UvClose(target, i, source, i)
+                    && Distance2(source.Pos, i, x, y, z) <= Distance2(source.Pos, map[i], x, y, z))
+                {
+                    map[i] = i;
+                }
 
                 // only a position that isn't a number gets here
                 if (map[i] < 0) map[i] = Math.Min(i, source.Count - 1);

@@ -48,7 +48,15 @@ namespace MeshSetPlugin
                 }
 
                 // the game's own mesh and wrapping are the cleanest pair to copy from, the project's own only when the game's don't fit
-                List<ClothVertices> original = ReadVertices(meshRes, true);
+                List<ClothVertices> original = null;
+                try
+                {
+                    original = ReadVertices(meshRes, true);
+                }
+                catch (Exception)
+                {
+                    // the project's own mesh is tried below
+                }
                 List<ClothVertices> current = null;
                 bool currentRead = false;
 
@@ -58,6 +66,9 @@ namespace MeshSetPlugin
                     if (shared[i] != null)
                     {
                         logger.LogWarning("Cloth: {0} is also used by {1}, so it was left as it is and the cloth can break in game. Duplicate the wrapping asset for this mesh and point its cloth blueprint at the copy.", entry.Name, shared[i].Name);
+
+                        // it stays the other mesh's: reverting this mesh must not revert it
+                        import.m_entries[i] = null;
                         continue;
                     }
 
@@ -80,7 +91,7 @@ namespace MeshSetPlugin
                         if (!currentRead)
                         {
                             currentRead = true;
-                            current = meshRes.IsAdded || meshRes.HasModifiedData ? ReadVertices(meshRes, false) : original;
+                            current = original == null || meshRes.IsAdded || meshRes.HasModifiedData ? ReadVertices(meshRes, false) : original;
                         }
                         if (!Fits(currentData, current))
                         {
@@ -180,7 +191,7 @@ namespace MeshSetPlugin
                 // reverting the mesh then reverts its wrapping too; a wrapping the project added would be removed by that
                 foreach (ResAssetEntry entry in m_entries)
                 {
-                    if (!entry.IsAdded && entry.HasModifiedData)
+                    if (entry != null && !entry.IsAdded && entry.HasModifiedData)
                     {
                         meshRes.LinkAsset(entry);
                     }
@@ -285,22 +296,15 @@ namespace MeshSetPlugin
             MeshSet meshSet;
             if (original)
             {
-                try
-                {
-                    Stream stream = App.AssetManager.GetOriginalAsset(meshRes);
-                    if (stream == null)
-                    {
-                        return null;
-                    }
-                    using (NativeReader reader = new NativeReader(stream))
-                    {
-                        meshSet = new MeshSet();
-                        meshSet.Read(reader, App.AssetManager, meshRes, null);
-                    }
-                }
-                catch (Exception)
+                Stream stream = App.AssetManager.GetOriginalAsset(meshRes);
+                if (stream == null)
                 {
                     return null;
+                }
+                using (NativeReader reader = new NativeReader(stream))
+                {
+                    meshSet = new MeshSet();
+                    meshSet.Read(reader, App.AssetManager, meshRes, null);
                 }
 
                 // an import overwrites the res meta that says where vertex data inside the game's res is
