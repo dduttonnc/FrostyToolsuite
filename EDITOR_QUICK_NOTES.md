@@ -36,6 +36,7 @@ The Editor was not released in this version. These changes will be in the first 
 - Mesh export keeps the tangents of meshes that store them with the binormal sign (some DAV outfits came back black in the Editor and sparkling in game)
 - DAV: cloth meshes (capes, skirts, hair with physics) no longer explode in game after a mesh import that adds or removes vertices
 - DAV: a whole cloth material painted black in BlendWeights now leaves the cloth and follows the bones
+- DAV: a duplicated cloth mesh keeps working cloth after a mesh import
 
 ## 1.7.9
 

@@ -22,6 +22,15 @@ namespace MeshSetPlugin
             public ClothWrappingData.Lod[] Lods;
         }
 
+        private class Found
+        {
+            public ResAssetEntry Res;
+            public EbxAssetEntry Asset;
+            public EbxAssetEntry Blueprint;
+            public Guid Cloth;
+            public EbxAssetEntry Shared;
+        }
+
         // metres between a cloth vertex and the vertex whose cloth entry it got, past which the Log warns
         private const double FarFromCloth = 0.1;
 
@@ -44,8 +53,8 @@ namespace MeshSetPlugin
             ClothWrappingImport import = new ClothWrappingImport(logger);
             try
             {
-                List<EbxAssetEntry> shared = new List<EbxAssetEntry>();
-                import.m_entries.AddRange(FindWrappings(meshEntry, shared));
+                List<Found> found = FindWrappings(meshEntry);
+                import.m_entries.AddRange(found.Select(f => f.Res));
                 if (import.m_entries.Count == 0)
                 {
                     return null;
@@ -67,11 +76,29 @@ namespace MeshSetPlugin
                 for (int i = 0; i < import.m_entries.Count; i++)
                 {
                     ResAssetEntry entry = import.m_entries[i];
-                    if (shared[i] != null)
+                    if (found[i].Shared != null)
                     {
-                        logger.LogWarning("Cloth: {0} is also used by {1}, so it was left as it is and the cloth can break in game. Duplicate the wrapping asset for this mesh and point its cloth blueprint at the copy.", entry.Name, shared[i].Name);
+                        // [DAV fix] names the blueprint the modder has to change: the copy's, not the game's
+                        EbxAssetEntry mine = found[i].Blueprint;
+                        EbxAssetEntry other = found[i].Shared;
+                        if (mine == null)
+                        {
+                            logger.LogWarning("Cloth: no cloth blueprint names this mesh. The wrapping {0} was found by its name and is used by {1}, so it was left as it is and the cloth of this mesh can break in game. If {1} is meant for this mesh, set the Mesh of its ClothEntityData to this mesh and import the mesh again.", found[i].Asset.Name, other.Name);
+                        }
+                        else
+                        {
+                            bool changeMine = mine.IsAdded || !other.IsAdded;
+                            logger.LogWarning("Cloth: the wrapping {0} is also used by {1}, so it was left as it is and the cloth of this mesh can break in game. Duplicate {0}, then open {2}, set the ClothWrapping of its ClothEntityData to the copy and import the mesh again.{3}", found[i].Asset.Name, other.Name, changeMine ? mine.Name : other.Name, changeMine ? " Leave " + other.Name + " as it is." : "");
+                        }
 
                         // it stays the other mesh's: reverting this mesh must not revert it
+                        import.m_entries[i] = null;
+                        continue;
+                    }
+                    if (found[i].Asset.IsAdded && !entry.IsAdded)
+                    {
+                        // [DAV fix] a copied wrapping asset without its own res would overwrite the game mesh's wrapping
+                        logger.LogWarning("Cloth: the wrapping {0} is a copy that still uses the game's wrapping res {1}, so it was left as it is and the cloth of this mesh can break in game. Duplicate the game's wrapping asset again under a new name, point the cloth blueprint at that copy and import the mesh again.", found[i].Asset.Name, entry.Name);
                         import.m_entries[i] = null;
                         continue;
                     }
@@ -97,13 +124,17 @@ namespace MeshSetPlugin
                             currentRead = true;
                             current = original == null || meshRes.IsAdded || meshRes.HasModifiedData ? ReadVertices(meshRes, false) : original;
                         }
-                        if (!Fits(currentData, current))
+                        if (Fits(currentData, current))
                         {
-                            logger.LogWarning("Cloth: {0} doesn't fit this mesh's vertices, so it was left as it is and the cloth can break in game.", entry.Name);
+                            wrapping.Source = currentData;
+                            wrapping.Vertices = current;
+                        }
+                        else if (!FromGameMesh(wrapping, found[i].Cloth, currentData, current, logger))
+                        {
+                            string advice = currentData == null || current == null || !entry.IsAdded ? "" : " The game mesh it was made for was not found: point the cloth blueprint at a fresh copy of the game's wrapping asset and import the mesh again.";
+                            logger.LogWarning("Cloth: {0} doesn't fit this mesh's vertices, so it was left as it is and the cloth can break in game.{1}", entry.Name, advice);
                             continue;
                         }
-                        wrapping.Source = currentData;
-                        wrapping.Vertices = current;
                     }
 
                     wrapping.Lods = new ClothWrappingData.Lod[wrapping.Source.Lods.Count];
@@ -291,11 +322,10 @@ namespace MeshSetPlugin
             }
         }
 
-        // shared gets, for each wrapping found, another mesh's blueprint that uses it too, or null
-        private static List<ResAssetEntry> FindWrappings(EbxAssetEntry meshEntry, List<EbxAssetEntry> shared)
+        // Shared is another mesh's blueprint that uses the wrapping too, or null
+        private static List<Found> FindWrappings(EbxAssetEntry meshEntry)
         {
-            List<ResAssetEntry> found = new List<ResAssetEntry>();
-            List<EbxAssetEntry> assets = new List<EbxAssetEntry>();
+            List<Found> found = new List<Found>();
             List<EbxAssetEntry> blueprints = new List<EbxAssetEntry>();
             foreach (EbxAssetEntry blueprint in App.AssetManager.EnumerateEbx())
             {
@@ -309,52 +339,144 @@ namespace MeshSetPlugin
                     continue;
                 }
 
-                // the blueprint's ClothEntityData names the mesh and its wrapping
+                // the blueprint's ClothEntityData names the mesh, its wrapping and the Cloth asset that simulates it
                 foreach (object obj in App.AssetManager.GetEbx(blueprint).Objects)
                 {
-                    if (!(obj.GetType().GetProperty("Mesh")?.GetValue(obj) is PointerRef mesh) || !(obj.GetType().GetProperty("ClothWrapping")?.GetValue(obj) is PointerRef wrapping))
+                    Guid wrapping = External(obj, "ClothWrapping");
+                    if (External(obj, "Mesh") != meshEntry.Guid || wrapping == Guid.Empty)
                     {
                         continue;
                     }
-                    if (mesh.Type != PointerRefType.External || mesh.External.FileGuid != meshEntry.Guid || wrapping.Type != PointerRefType.External)
-                    {
-                        continue;
-                    }
-                    Add(found, assets, App.AssetManager.GetEbxEntry(wrapping.External.FileGuid));
+                    Add(found, App.AssetManager.GetEbxEntry(wrapping), blueprint, External(obj, "Cloth"));
                 }
             }
 
             if (found.Count == 0 && meshEntry.Name.EndsWith("_mesh", StringComparison.OrdinalIgnoreCase))
             {
                 // every wrapping in the game is named after its mesh
-                Add(found, assets, App.AssetManager.GetEbxEntry(meshEntry.Name.Substring(0, meshEntry.Name.Length - 5) + "_ClothWrappingAsset"));
+                Add(found, App.AssetManager.GetEbxEntry(meshEntry.Name.Substring(0, meshEntry.Name.Length - 5) + "_ClothWrappingAsset"), null, Guid.Empty);
             }
 
             // a copied mesh whose blueprint still names the first mesh's wrapping would break that mesh's cloth
-            foreach (EbxAssetEntry asset in assets)
+            foreach (Found item in found)
             {
-                shared.Add(blueprints.FirstOrDefault(b => b.ContainsDependency(asset.Guid) && !b.ContainsDependency(meshEntry.Guid)));
+                item.Shared = blueprints.FirstOrDefault(b => b.ContainsDependency(item.Asset.Guid) && !b.ContainsDependency(meshEntry.Guid));
             }
             return found;
         }
 
-        private static void Add(List<ResAssetEntry> found, List<EbxAssetEntry> assets, EbxAssetEntry wrappingEntry)
+        private static void Add(List<Found> found, EbxAssetEntry wrappingEntry, EbxAssetEntry blueprint, Guid cloth)
         {
             if (wrappingEntry == null || wrappingEntry.Type != "ClothWrappingAsset")
             {
                 return;
             }
 
-            object root = App.AssetManager.GetEbx(wrappingEntry).RootObject;
-            if (root.GetType().GetProperty("ClothWrappingAssetResource")?.GetValue(root) is ResourceRef resRef)
+            ResAssetEntry resEntry = Resource(App.AssetManager.GetEbx(wrappingEntry), "ClothWrappingAssetResource");
+            if (resEntry != null && !found.Any(f => f.Res == resEntry))
             {
-                ResAssetEntry resEntry = App.AssetManager.GetResEntry(resRef);
-                if (resEntry != null && !found.Contains(resEntry))
+                found.Add(new Found { Res = resEntry, Asset = wrappingEntry, Blueprint = blueprint, Cloth = cloth });
+            }
+        }
+
+        // [DAV fix] a copied mesh has no game original, but a game mesh on the same Cloth asset has entries for the same simulation
+        private static bool FromGameMesh(Wrapping wrapping, Guid cloth, ClothWrappingData currentData, List<ClothVertices> current, ILogger logger)
+        {
+            if (currentData == null || current == null)
+            {
+                return false;
+            }
+
+            byte[] currentBytes = currentData.Write();
+            List<EbxAssetEntry> blueprints = App.AssetManager.EnumerateEbx().Where(b => b.Type == "ClothObjectBlueprint" && !b.IsAdded).OrderBy(b => b.Name, StringComparer.Ordinal).ToList();
+
+            // a copied Cloth asset is on no game blueprint: then an unchanged copy of a game wrapping still tells which game mesh it was made for
+            EbxAssetEntry clothEntry = App.AssetManager.GetEbxEntry(cloth);
+            int passes = clothEntry == null || clothEntry.IsAdded ? 2 : 1;
+
+            int best = 0;
+            string name = null;
+            int top = wrapping.Entry.IsAdded ? 3 : 4;
+            for (int pass = 0; pass < passes && best == 0; pass++)
+            {
+                bool sameCloth = pass == 0;
+                foreach (EbxAssetEntry blueprint in blueprints.Where(b => !sameCloth || b.DependentAssets.Contains(cloth)))
                 {
-                    found.Add(resEntry);
-                    assets.Add(wrappingEntry);
+                    if (best == top)
+                    {
+                        break;
+                    }
+                    try
+                    {
+                        foreach (object obj in App.AssetManager.GetEbx(blueprint, true).Objects)
+                        {
+                            EbxAssetEntry mesh = App.AssetManager.GetEbxEntry(External(obj, "Mesh"));
+                            EbxAssetEntry asset = App.AssetManager.GetEbxEntry(External(obj, "ClothWrapping"));
+                            if (mesh == null || mesh.IsAdded || asset == null || asset.IsAdded || (sameCloth && External(obj, "Cloth") != cloth))
+                            {
+                                continue;
+                            }
+
+                            ResAssetEntry res = Resource(App.AssetManager.GetEbx(asset, true), "ClothWrappingAssetResource");
+                            if (res == null || res.IsAdded || (!sameCloth && res != wrapping.Entry && res.OriginalSize != currentBytes.Length))
+                            {
+                                continue;
+                            }
+
+                            // several game meshes can share a Cloth asset: the wrapping itself goes first, then an unchanged copy, then the same counts
+                            byte[] bytes = ReadAll(App.AssetManager.GetOriginalAsset(res));
+                            ClothWrappingData data = ClothWrappingData.Read(bytes);
+                            int score = res == wrapping.Entry ? 4 : bytes != null && currentBytes.SequenceEqual(bytes) ? 3 : SameCounts(data, currentData) ? 2 : 1;
+                            if (score <= best || (!sameCloth && score < 3))
+                            {
+                                continue;
+                            }
+
+                            ResAssetEntry meshRes = Resource(App.AssetManager.GetEbx(mesh, true), "MeshSetResource");
+                            List<ClothVertices> vertices = meshRes == null || meshRes.IsAdded ? null : ReadVertices(meshRes, true);
+                            if (!Fits(data, vertices) || vertices.Count != current.Count)
+                            {
+                                continue;
+                            }
+
+                            best = score;
+                            name = mesh.Name;
+                            wrapping.Source = data;
+                            wrapping.Vertices = vertices;
+                        }
+                    }
+                    catch (Exception)
+                    {
+                        // the next game mesh is tried
+                    }
                 }
             }
+
+            if (best >= 3)
+            {
+                logger.Log("Cloth: {0} didn't fit this mesh's vertices, so its cloth entries are copied from the game mesh {1}.", wrapping.Entry.Name, name);
+            }
+            else if (best > 0)
+            {
+                logger.LogWarning("Cloth: {0} didn't fit this mesh's vertices, so its cloth entries are copied from the game mesh {1}, which uses the same Cloth asset. Check the cloth in game.", wrapping.Entry.Name, name);
+            }
+            return best > 0;
+        }
+
+        private static Guid External(object obj, string property)
+        {
+            return obj.GetType().GetProperty(property)?.GetValue(obj) is PointerRef pointer && pointer.Type == PointerRefType.External ? pointer.External.FileGuid : Guid.Empty;
+        }
+
+        private static ResAssetEntry Resource(EbxAsset asset, string property)
+        {
+            object root = asset.RootObject;
+            return root.GetType().GetProperty(property)?.GetValue(root) is ResourceRef resRef ? App.AssetManager.GetResEntry(resRef) : null;
+        }
+
+        private static bool SameCounts(ClothWrappingData a, ClothWrappingData b)
+        {
+            return a != null && b != null && a.Lods.Select(l => l.Count).SequenceEqual(b.Lods.Select(l => l.Count));
         }
 
         private static bool Fits(ClothWrappingData data, List<ClothVertices> vertices)
