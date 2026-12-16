@@ -40,6 +40,7 @@ The Editor was not released in this version. These changes will be in the first 
 - DAV: cloth meshes (capes, skirts, hair with physics) no longer explode in game after a mesh import that adds or removes vertices (found by flowersforthemachines and ɱετλτίκί)
 - DAV: a whole cloth material painted black in BlendWeights now leaves the cloth and follows the bones
 - DAV: a duplicated cloth mesh keeps working cloth after a mesh import (found by flowersforthemachines and ɱετλτίκί)
+- DAV: meshes changed in the Editor no longer ghost or smear in motion with FSR frame generation (found and tested by ɱετλτίκί)
 
 ## 1.7.9
 
