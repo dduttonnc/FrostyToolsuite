@@ -96,6 +96,12 @@ Reshape Cloth Simulation, a tick box in the Veilguard import settings that is of
 
 The simulation is left alone, and the log says why, when the mesh is a duplicate, when another blueprint runs a different mesh on the same Cloth asset (duplicate the Cloth asset and point the blueprint at the copy), when the simulation has no pinned points (the log calls that a layout it can't reshape yet), when a rigid piece rides on a triangle that would move, when a triangle would turn over or lose nearly all of its area, when too few cloth vertices can be followed, or when the Cloth asset or its res isn't the game's simulation for this mesh or a copy of it. A reshaped game simulation is linked to the mesh res, so reverting the mesh reverts it too. Later imports link it again, ticked or not, and say so in the log. A copy of the simulation that the project added is rewritten in place.
 
+## Guides
+
+Help > Guides opens how-to texts that ship inside the program, so a creator can't miss them the way an external page is missed. `Guide.All` (`FrostyPlugin/Windows/GuideWindow.xaml.cs`) lists them with a title, a file and the games each one is for, and the Editor's Help menu shows the ones for the loaded game. The texts are resources under `FrostyPlugin/Guides`.
+
+To add a guide, put a text file there, add it to `FrostyCore.csproj` as a `Resource` and add a line to `Guide.All`. The window reads a small markup: `# ` title, `## ` heading, `- ` bullet, `1. ` numbered step (a list starts at the number its first step has), `> ` note box, a blank line between blocks, and inside a line backticks for names and `**` for bold. `GuideWindow.Show` opens one window per guide and doesn't block the Editor, so it can stay open next to the work.
+
 ## MeshVariationDatabase
 
 For DAI, MEA and other games that use `MeshVariationDatabase` ebx, the Editor builds an index of every variation the first time it needs one and keeps it in `Caches\<cache name>_mvdb.cache` (`FrostyPlugin/Viewport/MeshVariationDb.cs`). The mesh viewer uses it to find each mesh's materials and textures. The newer games (DAV, Dead Space, NFS Unbound, recent FIFA and Madden) skip it.
