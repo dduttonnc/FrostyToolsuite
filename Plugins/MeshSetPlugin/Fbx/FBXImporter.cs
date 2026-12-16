@@ -1453,6 +1453,12 @@ namespace MeshSetPlugin
                     ? new FbxSkin(fmesh.GetDeformer(0, FbxDeformer.EDeformerType.eSkin))
                     : null;
 
+                // [DAV fix] cloth: black blend colours are a part painted out of the cloth, no colours at all are not
+                if (m_cloth != null && fmesh.GetElementVertexColor("BlendWeights") == null)
+                {
+                    m_cloth.NoBlendColours(meshSection);
+                }
+
                 // check for mandatory UVs/tangents/binormals
                 if (fmesh.GetElementUV(0, FbxLayerElement.EType.eUnknown) == null)
                 {

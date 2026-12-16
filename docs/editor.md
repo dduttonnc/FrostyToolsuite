@@ -88,6 +88,8 @@ A Veilguard cloth mesh (cape, skirt, hair with physics) has a `ClothObjectBluepr
 
 Mesh import rebuilds that res (`ClothWrappingImport`, `ClothWrapping.cs` in `Plugins/MeshSetPlugin`). It copies from the game's own mesh and wrapping, so a second import starts clean. A new vertex that has the UV of exactly one old vertex takes that vertex's entry, however far it moved. Other vertices take the entry of the old vertex nearest to where they would be on the old mesh, judged by how their nearest kept neighbour moved. `RegionIds` and `BlendWeights` come from the same old vertex, because the FBX carries them as 8 bit colours (a repainted blend is kept). The simulation res is not touched and its format is not known.
 
+A vertex whose blend is painted to 0 leaves the cloth and follows the bones, which is how to keep a part hidden inside the body still. In Blender that is the `BlendWeights` colour attribute, red channel. A section whose FBX meshes lack those colours gets the game's blend back instead. The log warns when cloth vertices end up more than 10 cm from the vertex whose entry they got, since the cloth then pulls them from far away. Entries of the 64 byte kind don't take a repainted blend yet.
+
 ## MeshVariationDatabase
 
 For DAI, MEA and other games that use `MeshVariationDatabase` ebx, the Editor builds an index of every variation the first time it needs one and keeps it in `Caches\<cache name>_mvdb.cache` (`FrostyPlugin/Viewport/MeshVariationDb.cs`). The mesh viewer uses it to find each mesh's materials and textures. The newer games (DAV, Dead Space, NFS Unbound, recent FIFA and Madden) skip it.

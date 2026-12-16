@@ -22,8 +22,12 @@ namespace MeshSetPlugin
             public ClothWrappingData.Lod[] Lods;
         }
 
+        // metres between a cloth vertex and the vertex whose cloth entry it got, past which the Log warns
+        private const double FarFromCloth = 0.1;
+
         private readonly List<Wrapping> m_wrappings = new List<Wrapping>();
         private readonly List<ResAssetEntry> m_entries = new List<ResAssetEntry>();
+        private readonly HashSet<MeshSetSection> m_noBlend = new HashSet<MeshSetSection>();
         private readonly ILogger m_logger;
         private bool m_failed;
         private int m_kept;
@@ -114,6 +118,12 @@ namespace MeshSetPlugin
             return import.m_entries.Count > 0 ? import : null;
         }
 
+        // a part of the section came from an FBX mesh without the BlendWeights colours, so its blend of 0 is not a painted one
+        public void NoBlendColours(MeshSetSection section)
+        {
+            m_noBlend.Add(section);
+        }
+
         // sections and buffers are the LOD's new sections in vertex buffer order; cloth values in the buffers are corrected in place
         public void ProcessLod(int lodIndex, List<MeshSetSection> sections, List<byte[]> buffers)
         {
@@ -127,7 +137,14 @@ namespace MeshSetPlugin
                 List<ClothVertices.Block> blocks = new List<ClothVertices.Block>();
                 for (int i = 0; i < sections.Count; i++)
                 {
-                    blocks.Add(new ClothVertices.Block { Data = buffers[i], Offset = 0, Count = (int)sections[i].VertexCount, Decl = sections[i].GeometryDeclDesc[0] });
+                    blocks.Add(new ClothVertices.Block
+                    {
+                        Data = buffers[i],
+                        Offset = 0,
+                        Count = (int)sections[i].VertexCount,
+                        Decl = sections[i].GeometryDeclDesc[0],
+                        NoBlend = m_noBlend.Contains(sections[i])
+                    });
                 }
 
                 ClothVertices target = ClothVertices.Read(blocks);
@@ -135,6 +152,7 @@ namespace MeshSetPlugin
                 {
                     throw new InvalidDataException("vertex positions in a format the cloth code doesn't read");
                 }
+                float[] painted = (float[])target.Blend.Clone();
 
                 foreach (Wrapping wrapping in m_wrappings)
                 {
@@ -152,6 +170,14 @@ namespace MeshSetPlugin
                     {
                         m_kept = kept;
                         m_total = target.Count;
+                        try
+                        {
+                            Report(blocks, sections, source, target, map, painted, wrapping.Lods[0].WeightSize == 4);
+                        }
+                        catch (Exception)
+                        {
+                            // the rebuilt wrapping is worth more than the hints
+                        }
                     }
                 }
                 target.WriteBack();
@@ -160,6 +186,63 @@ namespace MeshSetPlugin
             {
                 m_failed = true;
                 m_logger.LogWarning("Cloth: the wrapping could not be rebuilt ({0}), so it was left as it is and the cloth can break in game.", e.Message);
+            }
+        }
+
+        // names the materials painted out of the cloth, and the ones the cloth would pull around from far away
+        private void Report(List<ClothVertices.Block> blocks, List<MeshSetSection> sections, ClothVertices source, ClothVertices target, int[] map, float[] painted, bool takesPaint)
+        {
+            int first = 0;
+            for (int s = 0; s < blocks.Count; first += blocks[s].Count, s++)
+            {
+                bool allPainted = blocks[s].Count > 0 && !blocks[s].NoBlend;
+                int wasCloth = 0;
+                int far = 0;
+                double farthest = 0;
+                for (int i = first; i < first + blocks[s].Count; i++)
+                {
+                    int j = map[i];
+                    if (!target.HasBlend[i] || !source.HasBlend[j])
+                    {
+                        allPainted = false;
+                        continue;
+                    }
+                    if (painted[i] != 0)
+                    {
+                        allPainted = false;
+                    }
+                    if (source.Blend[j] * 255.0 >= 2)
+                    {
+                        wasCloth++;
+                    }
+
+                    double x = target.Pos[i * 3] - source.Pos[j * 3];
+                    double y = target.Pos[i * 3 + 1] - source.Pos[j * 3 + 1];
+                    double z = target.Pos[i * 3 + 2] - source.Pos[j * 3 + 2];
+                    double distance = Math.Sqrt(x * x + y * y + z * z);
+                    if (target.Blend[i] * 255.0 >= 2 && distance > FarFromCloth)
+                    {
+                        far++;
+                        farthest = Math.Max(farthest, distance);
+                    }
+                }
+
+                if (allPainted && wasCloth > 0)
+                {
+                    if (takesPaint)
+                    {
+                        m_logger.LogWarning("Cloth: {0} has its BlendWeights colours painted black on every vertex, so it now follows the bones and not the cloth.", sections[s].Name);
+                    }
+                    else
+                    {
+                        m_logger.LogWarning("Cloth: {0} has its BlendWeights colours painted black, but this mesh's kind of cloth entry doesn't take a repainted blend yet, so it is still cloth.", sections[s].Name);
+                    }
+                }
+                else if (far > 0)
+                {
+                    string advice = takesPaint ? " If it is meant to be hidden or stiff, paint its BlendWeights colours black in the FBX and it will follow the bones." : "";
+                    m_logger.LogWarning("Cloth: {0} of the {1} vertices of {2} sit more than {3:0} cm from the cloth they follow (up to {4:0} cm), so that part can move oddly or spike in game.{5}", far, blocks[s].Count, sections[s].Name, FarFromCloth * 100, farthest * 100, advice);
+                }
             }
         }
 

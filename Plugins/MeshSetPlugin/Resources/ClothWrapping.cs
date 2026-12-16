@@ -127,6 +127,9 @@ namespace MeshSetPlugin.Resources
             public int Offset;
             public int Count;
             public GeometryDeclarationDesc Decl;
+
+            // the FBX had no blend colours for these vertices, so their blend of 0 wasn't painted
+            public bool NoBlend;
         }
 
         public int Count;
@@ -136,7 +139,7 @@ namespace MeshSetPlugin.Resources
         public float[] Blend;
         public bool[] HasBlend;
 
-        // the vertex's section has no blend above 0, which is also what a mesh without the BlendWeights colours looks like
+        // the vertex came without blend colours, so its blend isn't a painted one
         public bool[] BlendEmpty;
         public int[] Region;
         public bool[] HasRegion;
@@ -246,16 +249,11 @@ namespace MeshSetPlugin.Resources
                 at = Find(block, VertexElementUsage.BlendWeights, out format, out stride);
                 if (format == VertexElementFormat.Float && Fits(block, at, stride, 4))
                 {
-                    bool empty = true;
                     for (int i = 0; i < block.Count; i++)
                     {
                         v.Blend[first + i] = BitConverter.ToSingle(block.Data, at + i * stride);
                         v.HasBlend[first + i] = true;
-                        if (v.Blend[first + i] != 0) empty = false;
-                    }
-                    for (int i = 0; empty && i < block.Count; i++)
-                    {
-                        v.BlendEmpty[first + i] = true;
+                        v.BlendEmpty[first + i] = block.NoBlend;
                     }
                 }
 
