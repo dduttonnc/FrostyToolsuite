@@ -53,7 +53,7 @@ It works best when you follow these:
 - Move, scale or sculpt the cloth. Keep the game's vertices where you can. Extra geometry is fine while most of the cloth is still the game's vertices, but a part you model anew doesn't move the simulation. Only the game's vertices you moved do.
 - Leave the part where the cloth is attached to the body in its shape. That part of the simulation stays where the game has it.
 - Leave the cloth right under clasps, pendants and other stiff pieces in its shape. Many garments have such pieces. If one is in the way, the Log says so and the simulation is left alone.
-- Don't fold the cloth onto itself or shrink a part to nothing.
+- Don't fold the cloth onto itself, and don't stretch a part to more than three times its length or squeeze it to less than a third.
 
 Every import starts from the game's own simulation, so importing again never adds up. The box stays ticked for your next imports until you untick it.
 

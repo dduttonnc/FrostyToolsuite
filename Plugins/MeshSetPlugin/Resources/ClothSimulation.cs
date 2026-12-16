@@ -18,8 +18,14 @@ namespace MeshSetPlugin.Resources
         // metres a point has to move before it counts as moved
         private const double MinMove = 0.0001;
 
+        // vertices this close count as one place
+        private const double SamePlace = 0.001;
+
         // mesh vertices that decide where a point goes
         private const int Nearest = 6;
+
+        // [DAV fix] how far a link may stretch or shrink before the reshape counts as gone wrong
+        private const double MaxStretch = 3;
 
         // share of its area a triangle has to keep, below that the game's matrices for it get out of hand
         private const double MinArea = 0.01;
@@ -527,6 +533,45 @@ namespace MeshSetPlugin.Resources
             return cloth;
         }
 
+        // [DAV fix] for vertices found again by their UVs: ones that came from one place of the game's mesh and went to different places can't all be right, so none of them count
+        public static void DropClashes(ClothVertices source, ClothVertices target, int[] map, bool[] same)
+        {
+            Dictionary<long, int> first = new Dictionary<long, int>();
+            HashSet<long> bad = new HashSet<long>();
+            long[] keys = new long[target.Count];
+            for (int i = 0; i < target.Count; i++)
+            {
+                if (!same[i] || map[i] < 0) continue;
+                long key = Place(source.Pos, map[i]);
+                keys[i] = key;
+                int other;
+                if (!first.TryGetValue(key, out other))
+                {
+                    first[key] = i;
+                    continue;
+                }
+                double x = target.Pos[i * 3] - target.Pos[other * 3], y = target.Pos[i * 3 + 1] - target.Pos[other * 3 + 1], z = target.Pos[i * 3 + 2] - target.Pos[other * 3 + 2];
+                if (x * x + y * y + z * z > SamePlace * SamePlace) bad.Add(key);
+            }
+            for (int i = 0; i < target.Count; i++)
+            {
+                if (same[i] && map[i] >= 0 && bad.Contains(keys[i])) same[i] = false;
+            }
+        }
+
+        // a game position to a tenth of a millimetre, within 100 m of the middle
+        private static long Place(float[] pos, int i)
+        {
+            long key = 0;
+            for (int axis = 0; axis < 3; axis++)
+            {
+                double v = pos[i * 3 + axis] * 10000.0;
+                long cell = double.IsNaN(v) ? 0 : (long)Math.Round(Math.Max(-1e6, Math.Min(1e6, v)));
+                key = (key << 21) | (cell & 0x1FFFFF);
+            }
+            return key;
+        }
+
         // a point takes the move of the mesh vertices nearest to it and a pinned point stays. pinnedMove is how far the mesh went at the pinned points
         public float[] Follow(float[] from, float[] move, int vertices, out int moved, out double farthest, out double pinnedMove)
         {
@@ -594,6 +639,32 @@ namespace MeshSetPlugin.Resources
                 }
             }
             return pos;
+        }
+
+        // [DAV fix] links that would get more than MaxStretch times longer or shorter
+        public int Overstretched(float[] pos)
+        {
+            float[] old = Positions();
+            int count = 0;
+            foreach (Lengths lengths in m_lengths)
+            {
+                for (int i = 0; i < lengths.A.Length; i++)
+                {
+                    int a = lengths.A[i], b = lengths.B[i];
+                    double was = Distance(old, a, b), now = Distance(pos, a, b);
+                    if (was > 1e-4 && !(now <= was * MaxStretch && now * MaxStretch >= was))
+                    {
+                        count++;
+                    }
+                }
+            }
+            return count;
+        }
+
+        private static double Distance(float[] pos, int a, int b)
+        {
+            double x = pos[a * 3] - pos[b * 3], y = pos[a * 3 + 1] - pos[b * 3 + 1], z = pos[a * 3 + 2] - pos[b * 3 + 2];
+            return Math.Sqrt(x * x + y * y + z * z);
         }
 
         // the file with its points at pos, rewritten only where a point moved. flipped and collapsed count the triangles the move turned over or squashed flat

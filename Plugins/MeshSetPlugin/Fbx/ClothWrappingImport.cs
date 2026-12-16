@@ -232,15 +232,23 @@ namespace MeshSetPlugin
                                 // vertex for vertex the game's mesh, so it is followed by index, stacked UVs or not
                                 simMap = Enumerable.Range(0, target.Count).ToArray();
                             }
-                            else if (game != source)
+                            else
                             {
-                                int gameKept;
-                                simMap = ClothWrappingTransfer.Match(game, target, out gameKept, out simSame);
+                                if (game != source)
+                                {
+                                    int gameKept;
+                                    simMap = ClothWrappingTransfer.Match(game, target, out gameKept, out simSame);
+                                }
+                                else
+                                {
+                                    simSame = (bool[])same.Clone();
+                                }
+                                ClothSimulationData.DropClashes(game, target, simMap, simSame);
                             }
                             wrapping.SimSource = game;
                             wrapping.SimTarget = target;
                             wrapping.SimMap = simMap;
-                            wrapping.SimSame = simSame ?? same;
+                            wrapping.SimSame = simSame;
                         }
                         catch (Exception)
                         {
@@ -551,6 +559,12 @@ namespace MeshSetPlugin
             if (collapsed > 0)
             {
                 m_logger.LogWarning("Cloth: following the mesh would squash {0} triangles of the simulation {1} almost flat, so it was left as it is. A smoother reshape of the cloth part can help.", collapsed, clothEntry.Name);
+                return;
+            }
+            int stretched = sim.Overstretched(pos);
+            if (stretched > 0)
+            {
+                m_logger.LogWarning("Cloth: following the mesh would make {0} links of the simulation {1} more than three times longer or shorter, so it was left as it is. That happens when the cloth part is stretched or squeezed that much, or when the simulation sits far from this mesh.", stretched, clothEntry.Name);
                 return;
             }
 
