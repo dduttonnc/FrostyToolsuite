@@ -11,7 +11,7 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 The Editor was not released in this version. These changes will be in the first Editor release.
 
 ### Thanks
-- A huge thank you to flowersforthemachines and ɱετλτίκί. The Veilguard cloth fixes and the FSR ghosting fix exist because they found the problems, sent projects and videos and tested build after build in game
+- A huge thank you to flowersforthemachines and ɱετλτίκί. The Veilguard cloth fixes and the ghosting fix exist because they found the problems, sent projects and videos and tested build after build in game
 
 ### New
 - DAI batch export: Export Folder... on a folder in the Data Explorer (tick more folders in the window, or the whole game; also Tools > Batch Export...), Export Selected... and Export With Textures... in the list. Meshes and textures on several threads (Slow storage box for hard drives, Faster mesh export box for quicker but bigger FBX files), skeletons picked from the mesh name, a log of anything skipped
@@ -40,7 +40,7 @@ The Editor was not released in this version. These changes will be in the first 
 - DAV: cloth meshes (capes, skirts, hair with physics) no longer explode in game after a mesh import that adds or removes vertices (found by flowersforthemachines and ɱετλτίκί)
 - DAV: a whole cloth material painted black in BlendWeights now leaves the cloth and follows the bones
 - DAV: a duplicated cloth mesh keeps working cloth after a mesh import (found by flowersforthemachines and ɱετλτίκί)
-- DAV: meshes changed in the Editor no longer ghost or smear in motion with FSR frame generation (found and tested by ɱετλτίκί)
+- DAV: meshes changed in the Editor ghost and smear far less in motion with frame generation or upscaling on. FSR upscaling can still leave trails on thin parts (found by ɱετλτίκί, tested by ɱετλτίκί and flowersforthemachines)
 
 ## 1.7.9
 
