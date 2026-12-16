@@ -281,18 +281,17 @@ namespace MeshSetPlugin
 
                         foreach (var group in depthGroups)
                         {
-                            // [DAV fix] merging loses the UVs of an FBX the Editor exported, so Veilguard uses the group's own meshes
-                            if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard))
+                            FbxNode merged = converter.MergeMeshes(group, scene);
+
+                            // [DAV fix] merging an FBX the Editor exported loses its UVs, so Veilguard then uses the group's own meshes
+                            if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard) && !HasUvs(merged))
                             {
                                 FbxNode[] meshNodes = group.Where(n => n.GetNodeAttribute(FbxNodeAttribute.EType.eMesh) != null).ToArray();
-                                if (meshNodes.Length > 0)
-                                {
-                                    depthNodes.Add(meshNodes);
-                                }
+                                depthNodes.Add(meshNodes.Length > 0 ? meshNodes : new FbxNode[] { merged });
                                 continue;
                             }
 
-                            depthNodes.Add(new FbxNode[] { converter.MergeMeshes(group, scene) });
+                            depthNodes.Add(new FbxNode[] { merged });
                         }
                     }
                     
@@ -972,6 +971,12 @@ namespace MeshSetPlugin
                 }
             }
             return c;
+        }
+
+        private static bool HasUvs(FbxNode node)
+        {
+            FbxNodeAttribute attr = node?.GetNodeAttribute(FbxNodeAttribute.EType.eMesh);
+            return attr != null && new FbxMesh(attr).GetElementUV(0, FbxLayerElement.EType.eUnknown) != null;
         }
 
         private void ProcessLod(List<FbxNode> nodes, int lodIndex, List<FbxNode[]> depthNodes)
