@@ -15,6 +15,7 @@ The Editor was not released in this version. These changes will be in the first 
 
 ### New
 - DAI batch export: Export Folder... on a folder in the Data Explorer (tick more folders in the window, or the whole game; also Tools > Batch Export...), Export Selected... and Export With Textures... in the list. Meshes and textures on several threads (Slow storage box for hard drives, Faster mesh export box for quicker but bigger FBX files), skeletons picked from the mesh name, a log of anything skipped
+- DAV: new Reshape Cloth Simulation tick box in the mesh import window. Tick it after you reshaped the cloth part of a cape, skirt or hair, and the cloth hangs and moves in its new shape and is no longer pulled back to the old one. Off by default and still being tested (first in-game tests by flowersforthemachines)
 
 ### UI
 - Own icon, the moon with a pencil badge, so it's easy to tell apart from the Mod Manager on the taskbar

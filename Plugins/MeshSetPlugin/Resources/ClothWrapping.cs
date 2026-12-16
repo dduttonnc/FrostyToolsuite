@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using FrostySdk;
 
 namespace MeshSetPlugin.Resources
@@ -89,6 +90,55 @@ namespace MeshSetPlugin.Resources
             result.Trailer = new byte[data.Length - pos];
             Buffer.BlockCopy(data, (int)pos, result.Trailer, 0, result.Trailer.Length);
             return result;
+        }
+
+        // [DAV fix] triangle slots of the simulation that rigid pieces (clasps, jewelry) ride on, or null for an unknown trailer layout
+        public int[] RigidSlots()
+        {
+            byte[] t = Trailer;
+            int lods = Lods.Count;
+            if (t.Length < 8 || BitConverter.ToInt32(t, 0) != 1 || BitConverter.ToInt32(t, 4) != lods)
+            {
+                return null;
+            }
+
+            HashSet<int> slots = new HashSet<int>();
+            int[] pieces = new int[lods];
+            long pos = 8;
+            for (int i = 0; i < lods; i++)
+            {
+                if (pos + 12 > t.Length || BitConverter.ToInt32(t, (int)pos) != 1)
+                {
+                    return null;
+                }
+                pieces[i] = BitConverter.ToInt32(t, (int)pos + 4);
+                int count = BitConverter.ToInt32(t, (int)pos + 8);
+                pos += 12;
+                if (pieces[i] < 0 || count < 0 || pos + 8L * pieces[i] + 4L * count > t.Length)
+                {
+                    return null;
+                }
+                pos += 8L * pieces[i];
+                for (int j = 0; j < count; j++, pos += 4)
+                {
+                    slots.Add(BitConverter.ToInt32(t, (int)pos));
+                }
+            }
+
+            if (pos + 8 > t.Length || BitConverter.ToInt32(t, (int)pos) != 1 || BitConverter.ToInt32(t, (int)pos + 4) != lods)
+            {
+                return null;
+            }
+            pos += 8;
+            for (int i = 0; i < lods; i++)
+            {
+                if (pos + 12 > t.Length || BitConverter.ToInt32(t, (int)pos) != 1 || BitConverter.ToInt32(t, (int)pos + 4) != pieces[i])
+                {
+                    return null;
+                }
+                pos += 12 + 64L * pieces[i];
+            }
+            return pos == t.Length ? slots.ToArray() : null;
         }
 
         public byte[] Write()
@@ -525,7 +575,15 @@ namespace MeshSetPlugin.Resources
         // kept is how many were found again by their place on the texture
         public static int[] Match(ClothVertices source, ClothVertices target, out int kept)
         {
+            bool[] same;
+            return Match(source, target, out kept, out same);
+        }
+
+        // [DAV fix] same marks the new vertices that are a vertex of the old mesh, followed there from enough vertices with a place of their own on the texture
+        public static int[] Match(ClothVertices source, ClothVertices target, out int kept, out bool[] same)
+        {
             kept = 0;
+            same = new bool[target.Count];
             int[] map = new int[target.Count];
             for (int i = 0; i < map.Length; i++) map[i] = -1;
             if (source.Count == 0 || target.Count == 0)
@@ -656,6 +714,7 @@ namespace MeshSetPlugin.Resources
                 anchors.Clear();
             }
             kept = anchors.Count;
+            foreach (int i in anchors) same[i] = true;
             PointGrid anchorGrid = follow ? new PointGrid(target.Pos, anchors) : null;
             PointGrid sourceGrid = null;
             for (int i = 0; i < target.Count; i++)
@@ -690,7 +749,17 @@ namespace MeshSetPlugin.Resources
                     }
                     if (Math.Sqrt(bestDist) <= reach)
                     {
+                        // [DAV fix] it only counts as followed when no vertex at another place was nearly as near
+                        double second = double.MaxValue;
+                        foreach (int j in choices[i])
+                        {
+                            if (Distance2(source.Pos, j, source.Pos, best) > 1e-8)
+                            {
+                                second = Math.Min(second, Distance2(source.Pos, j, x, y, z));
+                            }
+                        }
                         map[i] = best;
+                        same[i] = follow && bestDist * 4 <= second;
                         kept++;
                         continue;
                     }
@@ -716,6 +785,48 @@ namespace MeshSetPlugin.Resources
                 if (map[i] < 0) map[i] = Math.Min(i, source.Count - 1);
             }
             return map;
+        }
+
+        // [DAV fix] null unless target is source vertex for vertex in the same order. Else marks the vertices that moved the way their neighbour did
+        public static bool[] SameOrder(ClothVertices source, ClothVertices target)
+        {
+            if (source.Count != target.Count || source.Count < 2)
+            {
+                return null;
+            }
+            List<int> all = new List<int>(source.Count);
+            for (int i = 0; i < source.Count; i++)
+            {
+                if (source.HasUv[i] != target.HasUv[i] || (source.HasUv[i] && !UvClose(target, i, source, i)))
+                {
+                    return null;
+                }
+                all.Add(i);
+            }
+
+            // UVs can be stacked, and a vertex that swapped places with another moves nothing like its neighbour
+            PointGrid grid = new PointGrid(source.Pos, all);
+            double slack = 0.02 * Extent(source.Pos, source.Count);
+            bool[] same = new bool[source.Count];
+            for (int i = 0; i < source.Count; i++)
+            {
+                int n = grid.Nearest(source.Pos[i * 3], source.Pos[i * 3 + 1], source.Pos[i * 3 + 2], i);
+                if (n < 0)
+                {
+                    same[i] = true;
+                    continue;
+                }
+                double sum = 0;
+                for (int axis = 0; axis < 3; axis++)
+                {
+                    double apart = (target.Pos[i * 3 + axis] - source.Pos[i * 3 + axis]) - (target.Pos[n * 3 + axis] - source.Pos[n * 3 + axis]);
+                    sum += apart * apart;
+                }
+                same[i] = Math.Sqrt(sum) <= slack + 3 * Math.Sqrt(Distance2(source.Pos, i, source.Pos, n));
+            }
+
+            // most vertices out of step means another order after all
+            return same.Count(v => v) * 2 >= same.Length ? same : null;
         }
 
         // the new LOD's entries, and target's Blend and Region made to agree with them

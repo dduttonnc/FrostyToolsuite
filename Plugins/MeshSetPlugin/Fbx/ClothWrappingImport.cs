@@ -20,6 +20,13 @@ namespace MeshSetPlugin
             public ClothWrappingData Source;
             public List<ClothVertices> Vertices;
             public ClothWrappingData.Lod[] Lods;
+            public Found Found;
+
+            // LOD 0 of the game's own mesh and of the new one, for the simulation
+            public ClothVertices SimSource;
+            public ClothVertices SimTarget;
+            public int[] SimMap;
+            public bool[] SimSame;
         }
 
         private class Found
@@ -34,26 +41,39 @@ namespace MeshSetPlugin
         // metres between a cloth vertex and the vertex whose cloth entry it got, past which the Log warns
         private const double FarFromCloth = 0.1;
 
+        // metres the mesh may move at the cloth's pinned points before the Log warns
+        private const double PinnedMove = 0.01;
+
+        // share of the cloth vertices that have to be followed from the game's mesh to tell how the cloth was reshaped
+        private const double MinSame = 0.5;
+
         private readonly List<Wrapping> m_wrappings = new List<Wrapping>();
         private readonly List<ResAssetEntry> m_entries = new List<ResAssetEntry>();
         private readonly HashSet<MeshSetSection> m_noBlend = new HashSet<MeshSetSection>();
         private readonly ILogger m_logger;
+        private readonly bool m_reshape;
+        private readonly HashSet<ResAssetEntry> m_reshaped = new HashSet<ResAssetEntry>();
+        private EbxAssetEntry m_mesh;
+        private List<ClothVertices> m_original;
+        private List<Found> m_found = new List<Found>();
         private bool m_failed;
         private int m_kept;
         private int m_total;
 
-        private ClothWrappingImport(ILogger logger)
+        private ClothWrappingImport(ILogger logger, bool reshape)
         {
             m_logger = logger;
+            m_reshape = reshape;
         }
 
-        // null when the mesh has no cloth wrapping
-        public static ClothWrappingImport Create(EbxAssetEntry meshEntry, ResAssetEntry meshRes, ILogger logger)
+        // null when the mesh has no cloth wrapping. With reshape the cloth simulation is moved along with the mesh
+        public static ClothWrappingImport Create(EbxAssetEntry meshEntry, ResAssetEntry meshRes, ILogger logger, bool reshape)
         {
-            ClothWrappingImport import = new ClothWrappingImport(logger);
+            ClothWrappingImport import = new ClothWrappingImport(logger, reshape) { m_mesh = meshEntry };
             try
             {
                 List<Found> found = FindWrappings(meshEntry);
+                import.m_found = found;
                 import.m_entries.AddRange(found.Select(f => f.Res));
                 if (import.m_entries.Count == 0)
                 {
@@ -70,6 +90,7 @@ namespace MeshSetPlugin
                 {
                     // the project's own mesh is tried below
                 }
+                import.m_original = original;
                 List<ClothVertices> current = null;
                 bool currentRead = false;
 
@@ -106,7 +127,7 @@ namespace MeshSetPlugin
                     ClothWrappingData originalData = entry.IsAdded ? null : ClothWrappingData.Read(ReadAll(App.AssetManager.GetOriginalAsset(entry)));
                     ClothWrappingData currentData = entry.IsAdded || entry.HasModifiedData ? ClothWrappingData.Read(ReadAll(App.AssetManager.GetRes(entry))) : originalData;
 
-                    Wrapping wrapping = new Wrapping { Entry = entry };
+                    Wrapping wrapping = new Wrapping { Entry = entry, Found = found[i] };
                     if (Fits(originalData, original))
                     {
                         wrapping.Source = originalData;
@@ -194,8 +215,39 @@ namespace MeshSetPlugin
                     }
 
                     int kept;
-                    int[] map = ClothWrappingTransfer.Match(source, target, out kept);
+                    bool[] same;
+                    int[] map = ClothWrappingTransfer.Match(source, target, out kept, out same);
                     wrapping.Lods[lodIndex] = ClothWrappingTransfer.Rebuild(wrapping.Source.Lods[lodIndex], source, target, map);
+
+                    // [DAV fix] the simulation is reshaped from the game's own mesh, whatever the wrapping was copied from
+                    ClothVertices game = m_reshape && lodIndex == 0 && m_original != null && m_original.Count > 0 ? m_original[0] : null;
+                    if (game != null)
+                    {
+                        try
+                        {
+                            int[] simMap = map;
+                            bool[] simSame = ClothWrappingTransfer.SameOrder(game, target);
+                            if (simSame != null)
+                            {
+                                // vertex for vertex the game's mesh, so it is followed by index, stacked UVs or not
+                                simMap = Enumerable.Range(0, target.Count).ToArray();
+                            }
+                            else if (game != source)
+                            {
+                                int gameKept;
+                                simMap = ClothWrappingTransfer.Match(game, target, out gameKept, out simSame);
+                            }
+                            wrapping.SimSource = game;
+                            wrapping.SimTarget = target;
+                            wrapping.SimMap = simMap;
+                            wrapping.SimSame = simSame ?? same;
+                        }
+                        catch (Exception)
+                        {
+                            // the wrapping is still rebuilt, only the simulation stays as it is
+                            wrapping.SimSource = null;
+                        }
+                    }
 
                     if (lodIndex == 0 && wrapping == m_wrappings[0])
                     {
@@ -320,6 +372,267 @@ namespace MeshSetPlugin
             {
                 m_logger.LogWarning("Cloth: the rebuilt wrapping could not be saved ({0}), so the cloth can break in game.", e.Message);
             }
+
+            // [DAV fix] the simulation follows the reshaped cloth when the creator asked for it
+            if (m_reshape)
+            {
+                try
+                {
+                    HashSet<Guid> done = new HashSet<Guid>();
+                    foreach (Wrapping wrapping in m_wrappings)
+                    {
+                        if (!m_failed && !wrapping.Lods.Contains(null) && done.Add(wrapping.Found.Cloth))
+                        {
+                            Reshape(wrapping, meshRes);
+                        }
+                    }
+                    if (done.Count == 0)
+                    {
+                        m_logger.LogWarning("Cloth: the wrapping was not rebuilt, so the simulation was not reshaped either.");
+                    }
+                }
+                catch (Exception e)
+                {
+                    m_logger.LogWarning("Cloth: the simulation could not be reshaped ({0}), so it was left as it is.", e.Message);
+                }
+            }
+
+            try
+            {
+                Relink(meshRes);
+            }
+            catch (Exception)
+            {
+                // only the link for Revert is lost
+            }
+        }
+
+        // [DAV fix] an import clears the mesh's links, so a simulation the project changed is linked again and named in the Log
+        private void Relink(ResAssetEntry meshRes)
+        {
+            foreach (Guid cloth in m_found.Select(f => f.Cloth).Distinct())
+            {
+                EbxAssetEntry clothEntry = cloth == Guid.Empty ? null : App.AssetManager.GetEbxEntry(cloth);
+                ResAssetEntry clothRes = clothEntry == null ? null : Resource(App.AssetManager.GetEbx(clothEntry), "ClothAssetResource");
+                if (clothRes == null || clothEntry.IsAdded || clothRes.IsAdded || !clothRes.HasModifiedData || m_reshaped.Contains(clothRes) || SharedWith(clothEntry, clothRes) != null)
+                {
+                    continue;
+                }
+                meshRes.LinkAsset(clothRes);
+                m_logger.Log("Cloth: the simulation {0} was changed earlier in this project and this import left it that way. Reverting the mesh reverts it too.{1}", clothEntry.Name, m_reshape ? "" : " If the cloth of this mesh changed shape since then, tick Reshape Cloth Simulation in the import window.");
+            }
+        }
+
+        // a blueprint that runs another mesh on this simulation, or null
+        private EbxAssetEntry SharedWith(EbxAssetEntry clothEntry, ResAssetEntry clothRes)
+        {
+            // a copy of the Cloth asset can still use the same res
+            HashSet<Guid> cloths = new HashSet<Guid> { clothEntry.Guid };
+            foreach (EbxAssetEntry entry in App.AssetManager.EnumerateEbx())
+            {
+                if (entry.Type == clothEntry.Type && entry != clothEntry && entry.IsModified && Resource(App.AssetManager.GetEbx(entry), "ClothAssetResource") == clothRes)
+                {
+                    cloths.Add(entry.Guid);
+                }
+            }
+
+            foreach (EbxAssetEntry blueprint in App.AssetManager.EnumerateEbx())
+            {
+                if (blueprint.Type != "ClothObjectBlueprint" || !cloths.Any(c => blueprint.ContainsDependency(c)))
+                {
+                    continue;
+                }
+                foreach (object obj in App.AssetManager.GetEbx(blueprint).Objects)
+                {
+                    Guid mesh = External(obj, "Mesh");
+                    if (mesh != Guid.Empty && mesh != m_mesh.Guid && cloths.Contains(External(obj, "Cloth")))
+                    {
+                        return blueprint;
+                    }
+                }
+            }
+            return null;
+        }
+
+        // [DAV fix] moves the points of the cloth simulation the way the cloth of the mesh was moved, starting from the game's own files every time
+        private void Reshape(Wrapping wrapping, ResAssetEntry meshRes)
+        {
+            Found found = wrapping.Found;
+            EbxAssetEntry clothEntry = found.Cloth == Guid.Empty ? null : App.AssetManager.GetEbxEntry(found.Cloth);
+            ResAssetEntry clothRes = clothEntry == null ? null : Resource(App.AssetManager.GetEbx(clothEntry), "ClothAssetResource");
+            if (found.Blueprint == null || clothRes == null)
+            {
+                m_logger.LogWarning("Cloth: no cloth blueprint names this mesh together with a Cloth asset, so there was no simulation to reshape.");
+                return;
+            }
+            if (wrapping.SimSource == null)
+            {
+                if (meshRes.IsAdded)
+                {
+                    m_logger.LogWarning("Cloth: the simulation is only reshaped for the game's own meshes so far, and this mesh is a duplicate, so {0} was left as it is.", clothEntry.Name);
+                }
+                else
+                {
+                    m_logger.LogWarning("Cloth: the game's own mesh could not be read to compare with, so the simulation {0} was left as it is. Reverting the mesh and importing again can help.", clothEntry.Name);
+                }
+                return;
+            }
+            if (clothEntry.IsAdded && !clothRes.IsAdded)
+            {
+                m_logger.LogWarning("Cloth: the Cloth asset {0} is a copy that still uses the game's simulation res {1}, so it was not reshaped. Duplicate the game's Cloth asset again under a new name, point the cloth blueprint at that copy and import the mesh again.", clothEntry.Name, clothRes.Name);
+                return;
+            }
+
+            // the game often gives several garments one simulation
+            EbxAssetEntry other = SharedWith(clothEntry, clothRes);
+            if (other != null)
+            {
+                m_logger.LogWarning("Cloth: the simulation {0} is also used by {1}, so it was not reshaped. Duplicate {0}, then open {2}, set the Cloth of its ClothEntityData to the copy and import the mesh again.", clothEntry.Name, other.Name, found.Blueprint.Name);
+                return;
+            }
+            int[] rigid = wrapping.Source.RigidSlots();
+            if (rigid == null)
+            {
+                m_logger.LogWarning("Cloth: this mesh keeps its rigid pieces (clasps, jewelry) in a way the Editor doesn't read yet, so the simulation {0} was left as it is.", clothEntry.Name);
+                return;
+            }
+
+            byte[] now = ReadAll(App.AssetManager.GetRes(clothRes));
+            ClothSimulationData sim = GameSimulation(found.Cloth, clothRes, now);
+            if (sim == null)
+            {
+                m_logger.LogWarning("Cloth: {0} is not the simulation the game gives this mesh, or a copy of it, so it was not reshaped.", clothEntry.Name);
+                return;
+            }
+            if (!clothRes.IsAdded && clothRes.HasModifiedData && !sim.SameStructure(now))
+            {
+                m_logger.LogWarning("Cloth: the simulation {0} was replaced by a different file in this project, which a reshape would overwrite, so it was left as it is. Revert it first if the game's simulation is the one to reshape.", clothEntry.Name);
+                return;
+            }
+            if (!sim.CanReshape)
+            {
+                m_logger.LogWarning("Cloth: the simulation {0} has a layout the Editor can't reshape yet, so it was left as it is.", clothEntry.Name);
+                return;
+            }
+
+            float[] from, move;
+            int cloth = sim.Samples(wrapping.Lods[0], wrapping.SimSource, wrapping.SimTarget, wrapping.SimMap, wrapping.SimSame, out from, out move);
+            int vertices = from.Length / 3;
+            if (cloth == 0)
+            {
+                m_logger.LogWarning("Cloth: the Editor found no vertices of this mesh that ride on the cloth itself, so the simulation {0} was left as it is.", clothEntry.Name);
+                return;
+            }
+            if (cloth < 8)
+            {
+                m_logger.LogWarning("Cloth: only {0} vertices of this mesh ride on the cloth itself, too few to tell how the cloth was reshaped, so the simulation {1} was left as it is.", cloth, clothEntry.Name);
+                return;
+            }
+            if (vertices < 8 || vertices < cloth * MinSame)
+            {
+                m_logger.LogWarning("Cloth: only {0} of the {1} cloth vertices could be followed from the game's mesh to this one, too few to tell how the cloth was reshaped, so the simulation {2} was left as it is. It works best when the FBX keeps the vertices of the game's mesh and only moves them.", vertices, cloth, clothEntry.Name);
+                return;
+            }
+
+            int moved, flipped, collapsed;
+            double farthest, pinned;
+            float[] pos = sim.Follow(from, move, vertices, out moved, out farthest, out pinned);
+            if (sim.Moved(pos, rigid))
+            {
+                m_logger.LogWarning("Cloth: rigid pieces of this mesh (clasps, jewelry) ride on a part of the cloth that was reshaped, which the Editor can't follow yet, so the simulation {0} was left as it is. It works when the cloth under those pieces keeps the game's shape.", clothEntry.Name);
+                return;
+            }
+            byte[] bytes = sim.Reshape(pos, out flipped, out collapsed);
+            if (flipped > 0)
+            {
+                m_logger.LogWarning("Cloth: following the mesh would turn {0} triangles of the simulation {1} inside out, so it was left as it is. A smoother reshape of the cloth part can help.", flipped, clothEntry.Name);
+                return;
+            }
+            if (collapsed > 0)
+            {
+                m_logger.LogWarning("Cloth: following the mesh would squash {0} triangles of the simulation {1} almost flat, so it was left as it is. A smoother reshape of the cloth part can help.", collapsed, clothEntry.Name);
+                return;
+            }
+
+            // nothing moved: a game res goes back to the game's own file
+            bool changed = !clothRes.IsAdded && clothRes.HasModifiedData;
+            if (moved == 0 && !clothRes.IsAdded)
+            {
+                if (changed)
+                {
+                    App.AssetManager.RevertAsset(clothRes, dataOnly: true);
+
+                    // a data only revert leaves the entry marked as changed
+                    clothRes.IsDirty = clothRes.IsModified;
+                }
+            }
+            else if (now == null || !now.SequenceEqual(bytes))
+            {
+                App.AssetManager.ModifyRes(clothRes.ResRid, bytes);
+            }
+            if (!clothRes.IsAdded && clothRes.HasModifiedData)
+            {
+                meshRes.LinkAsset(clothRes);
+            }
+            m_reshaped.Add(clothRes);
+
+            if (moved > 0)
+            {
+                m_logger.Log("Cloth: simulation {0} reshaped with the mesh ({1} of its {2} points moved, up to {3:0.##} cm, going by {4} of the {5} cloth vertices).", clothEntry.Name, moved, sim.Count, farthest * 100, vertices, cloth);
+                if (pinned > PinnedMove)
+                {
+                    m_logger.LogWarning("Cloth: the mesh was also reshaped where the cloth is pinned to the body, by up to {0:0.#} cm. The simulation's pinned points stay where the game has them, so check that part in game.", pinned * 100);
+                }
+                return;
+            }
+
+            // what became of the simulation when no point moved
+            string result = clothRes.IsAdded ? "has the game's shape too" : changed ? "was set back to the game's own and an earlier reshape of it is gone" : "stays the game's own";
+            if (pinned > PinnedMove)
+            {
+                m_logger.LogWarning("Cloth: the cloth of this mesh only changed where it is pinned to the body (by up to {1:0.#} cm), and pinned points stay where the game has them, so the simulation {0} {2}.", clothEntry.Name, pinned * 100, result);
+            }
+            else if (vertices < cloth)
+            {
+                m_logger.LogWarning("Cloth: the {0} cloth vertices the Editor could follow from the game's mesh are where the game has them. The other {1} are new or could not be followed and don't move the simulation, so the simulation {2} {3}.", vertices, cloth - vertices, clothEntry.Name, result);
+            }
+            else
+            {
+                m_logger.Log("Cloth: the cloth of this mesh has the game's shape, so the simulation {0} {1}.", clothEntry.Name, result);
+            }
+        }
+
+        // the game's own simulation for this mesh that cloth is, or is a copy of. Null when it is neither
+        private ClothSimulationData GameSimulation(Guid cloth, ResAssetEntry clothRes, byte[] now)
+        {
+            foreach (EbxAssetEntry blueprint in App.AssetManager.EnumerateEbx())
+            {
+                if (blueprint.Type != "ClothObjectBlueprint" || blueprint.IsAdded || !blueprint.DependentAssets.Contains(m_mesh.Guid))
+                {
+                    continue;
+                }
+                foreach (object obj in App.AssetManager.GetEbx(blueprint, true).Objects)
+                {
+                    Guid gameCloth = External(obj, "Cloth");
+                    EbxAssetEntry entry = External(obj, "Mesh") == m_mesh.Guid ? App.AssetManager.GetEbxEntry(gameCloth) : null;
+                    if (entry == null || entry.IsAdded || (!clothRes.IsAdded && gameCloth != cloth))
+                    {
+                        continue;
+                    }
+
+                    ResAssetEntry res = Resource(App.AssetManager.GetEbx(entry, true), "ClothAssetResource");
+                    if (res == null || res.IsAdded || (!clothRes.IsAdded && res != clothRes))
+                    {
+                        continue;
+                    }
+                    ClothSimulationData sim = ClothSimulationData.Read(ReadAll(App.AssetManager.GetOriginalAsset(res)));
+                    if (sim != null && (!clothRes.IsAdded || sim.SameStructure(now)))
+                    {
+                        return sim;
+                    }
+                }
+            }
+            return null;
         }
 
         // Shared is another mesh's blueprint that uses the wrapping too, or null
