@@ -1282,6 +1282,11 @@ namespace MeshSetPlugin
             meshSection.VertexCount = 0;
             meshSection.PrimitiveCount = 0;
 
+            // [Editor fix] the game reads a stream's vertices back to back, so a section built from several meshes collects each stream apart
+            int streamCount = meshSection.GeometryDeclDesc[0].Streams.Length;
+            MemoryStream[] streamData = new MemoryStream[streamCount];
+            long lastStreamPadMissing = 0;
+
             List<ushort> boneList = new List<ushort>();
             List<string> boneNames = new List<string>();
             List<string> procBones = new List<string>();
@@ -1945,10 +1950,11 @@ namespace MeshSetPlugin
                 }
 
                 // write new vertices
-                using (NativeWriter chunkWriter = new NativeWriter(verticesBuffer, true))
+                MemoryStream nodeVertices = new MemoryStream();
+                long[] streamStart = new long[streamCount];
+                long[] streamEnd = new long[streamCount];
+                using (NativeWriter chunkWriter = new NativeWriter(nodeVertices, true))
                 {
-                    chunkWriter.Position = chunkWriter.Length;
-
                     for (int i = 0; i < meshSection.GeometryDeclDesc[0].Streams.Length; i++)
                     {
                         GeometryDeclarationDesc.Stream stream = meshSection.GeometryDeclDesc[0].Streams[i];
@@ -1956,6 +1962,8 @@ namespace MeshSetPlugin
                         {
                             continue;
                         }
+
+                        streamStart[i] = chunkWriter.Position;
 
                         foreach (DbObject vertex in vertices)
                         {
@@ -2350,10 +2358,34 @@ namespace MeshSetPlugin
                                 chunkWriter.Position += stream.VertexStride - currentStride;
                             }
                         }
+
+                        streamEnd[i] = chunkWriter.Position;
                     }
 
                     meshSection.VertexCount += (uint)vertices.Count;
                 }
+
+                byte[] nodeBytes = nodeVertices.GetBuffer();
+                for (int i = 0; i < streamCount; i++)
+                {
+                    if (streamEnd[i] <= streamStart[i])
+                    {
+                        continue;
+                    }
+
+                    if (streamData[i] == null)
+                    {
+                        streamData[i] = new MemoryStream();
+                    }
+
+                    // padding after the stream's last vertex was never written, so it's zeros
+                    long written = Math.Min(streamEnd[i], nodeVertices.Length);
+                    streamData[i].Write(nodeBytes, (int)streamStart[i], (int)(written - streamStart[i]));
+                    streamData[i].SetLength(streamData[i].Length + (streamEnd[i] - written));
+                    streamData[i].Position = streamData[i].Length;
+                    lastStreamPadMissing = streamEnd[i] - written;
+                }
+                nodeVertices.Dispose();
 
                 // write indices
                 int numIndices = 0;
@@ -2367,6 +2399,21 @@ namespace MeshSetPlugin
 
                 startIndex += (uint)numIndices;
                 indexOffset += (uint)vertices.Count;
+            }
+
+            int lastStream = Array.FindLastIndex(streamData, d => d != null);
+            verticesBuffer.Position = verticesBuffer.Length;
+            for (int i = 0; i <= lastStream; i++)
+            {
+                if (streamData[i] == null)
+                {
+                    continue;
+                }
+
+                // as before, the section ends at the last vertex's data, without its padding
+                long length = (i == lastStream) ? streamData[i].Length - lastStreamPadMissing : streamData[i].Length;
+                verticesBuffer.Write(streamData[i].GetBuffer(), 0, (int)length);
+                streamData[i].Dispose();
             }
         }
     }
