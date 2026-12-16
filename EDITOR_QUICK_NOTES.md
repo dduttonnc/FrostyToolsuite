@@ -32,6 +32,8 @@ The Editor was not released in this version. These changes will be in the first 
 - Exporting a mod no longer crashes on weapon difficulty tables and other plugin-saved assets from early projects or imported mods
 - .daimod files are only mentioned when Dragon Age: Inquisition is loaded
 - Replacing a sound with a longer one no longer crashes
+- DAV: a mesh imports straight back from the FBX the Editor exported, without the "at least one UV channel" error
+- Mesh export keeps the tangents of meshes that store them with the binormal sign (some DAV outfits came back black in the Editor and sparkling in game)
 
 ## 1.7.9
 
