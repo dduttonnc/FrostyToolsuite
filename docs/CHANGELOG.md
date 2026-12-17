@@ -14,7 +14,7 @@ Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[
 
 ## Not released yet
 
-Data numbers: DAI ModData 10 -> 11.
+Data numbers: DAI ModData 10 -> 12.
 
 ### New
 - Delete Everywhere, on applied, installed and Not Installed mods (list and drawer), several at once. `ModDelete.Planner` works from a fresh `InputMods.Scan`: an installed mod's `.fbmod`, `.archive` files and `DAI originals` copy, plus the input copies whose `DuplicateKey` (with `InstalledName`, so a `.daimod` matches its `.fbmod`) and SHA-256 content both match. An archive only counts when the mod is its only `.fbmod`/`.daimod` and it has no archive, `.fbpack` or `.fbcollection` in it. Split archives are left alone. Nothing in a game's Mods folder is treated as an input copy. A mod an installed collection lists is refused. `ModDelete.Run` takes the mod out of all packs, deletes its own file first, and puts the packs back when that file can't be deleted. An `.archive` stays when its `.fbmod` does. Pack entries are matched by file (`SameModFile`), since a pack keeps the old object after a mod is installed again (`FrostyModManager/ModDelete.cs` (new), `FrostyModManager/Windows/MainWindow.Delete.cs` (new), `FrostyModManager/Windows/DeleteModsWindow.xaml` (new), `FrostyModManager/Windows/DeleteModsWindow.xaml.cs` (new))
@@ -55,6 +55,7 @@ Data numbers: DAI ModData 10 -> 11.
 - Installing a mod copies, and installing over an existing one deletes, only that mod's `<name>_NN.archive` files (`ModArchives`). The old `<name>*.archive` patterns also matched other mods. Marked `[DAI fix]` (`FrostyModManager/Windows/MainWindow.xaml.cs`)
 - Loose `.fbmod` install in `InstallMods`: refuses a source that is the Mods folder copy itself, or a target file still there after the same-name check (collection members), deletes orphan `<name>_NN.archive` files first, and turns copy `IOException`s into install errors, removing what was copied. Marked `[DAI fix]` (`FrostyModManager/Windows/MainWindow.xaml.cs`)
 - `UpdateDrawer` refreshes the list's default view. `Items.Refresh()` only raises a reset once a sorted view over a plain `List` is up to date, so the drawer kept its old rows (`FrostyModManager/Windows/MainWindow.InputMods.cs`)
+- Converted .daimods: when `DaiReuseGameChunkIds` moves a texture onto the game's chunk id it also returns the game's bundles for the texture (`textureGameBundles`), and `ProcessLegacyModResources` skips the texture's res and chunk actions for any other bundle except `chunks`. The chunk add there had become a modify, which only touches chunks a bundle already has, so those bundles got the header with no chunk and the game failed in `CreateTexture2D` with E_INVALIDARG (Blue Faction Uniforms in Frostback `dsg_0000_global`). Each texture left out gets a Diagnostic Logging line. DAI `ModDataVersion` 11 to 12. Reported by NoelMoonStone. Marked `[DAI fix]` (`FrostyModSupport/FrostyModExecutor.cs`, `FrostySdk/DataVersions.cs`)
 
 ## 1.7.9.1
 
