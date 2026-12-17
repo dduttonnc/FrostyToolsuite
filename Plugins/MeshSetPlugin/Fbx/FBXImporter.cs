@@ -1363,6 +1363,7 @@ namespace MeshSetPlugin
 
             Vector3 boxMin = new Vector3(float.MaxValue);
             Vector3 boxMax = new Vector3(float.MinValue);
+            double surfaceArea = 0.0;
 
             List<ushort> boneList = new List<ushort>();
             List<string> boneNames = new List<string>();
@@ -2483,6 +2484,10 @@ namespace MeshSetPlugin
                 }
 
                 meshSection.PrimitiveCount += (uint)(numIndices / 3);
+                if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard))
+                {
+                    surfaceArea += SurfaceArea(vertices, indices, indexToIndexMap, sectionMatrix);
+                }
 
                 startIndex += (uint)numIndices;
                 indexOffset += (uint)vertices.Count;
@@ -2508,6 +2513,33 @@ namespace MeshSetPlugin
             {
                 meshSection.BoundingBox = ToBox(boxMin, boxMax);
             }
+
+            // [DAV fix] same for the surface area the game stores with each section
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard) && meshSection.PrimitiveCount > 0)
+            {
+                meshSection.SetSurfaceArea((float)surfaceArea);
+            }
+        }
+
+        private static double SurfaceArea(List<DbObject> vertices, List<int> indices, List<int> indexToIndexMap, Matrix sectionMatrix)
+        {
+            Vector3[] positions = new Vector3[vertices.Count];
+            for (int i = 0; i < vertices.Count; i++)
+            {
+                Vector4 pos = vertices[i].GetValue<Vector4>("Pos");
+                Vector4 transformed = Vector3.Transform(new Vector3(pos.X, pos.Y, pos.Z), sectionMatrix);
+                positions[i] = new Vector3(transformed.X, transformed.Y, transformed.Z);
+            }
+
+            double area = 0.0;
+            for (int i = 0; i + 2 < indices.Count; i += 3)
+            {
+                Vector3 a = positions[indexToIndexMap[indices[i]]];
+                Vector3 b = positions[indexToIndexMap[indices[i + 1]]];
+                Vector3 c = positions[indexToIndexMap[indices[i + 2]]];
+                area += 0.5 * Vector3.Cross(b - a, c - a).Length();
+            }
+            return area;
         }
 
         // [DAV fix] the game keeps a box per bone around the vertices that bone mainly moves
