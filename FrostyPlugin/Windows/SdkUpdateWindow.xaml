@@ -42,7 +42,7 @@
                         <ColumnDefinition/>
                     </Grid.ColumnDefinitions>
 
-                    <!--<Button Grid.Column="0" x:Name="quitButton" Content="Quit" Width="50" Height="22" HorizontalAlignment="Left" />-->
+                    <Button Grid.Column="0" x:Name="skipButton" Content="Skip" Width="50" Height="22" HorizontalAlignment="Left" Click="SkipButton_Click" ToolTip="Keep using the current SDK. Some assets may not load correctly until the SDK is updated."/>
                     <Button Grid.Column="1" x:Name="nextButton" Content="Next" Width="50" Height="22" HorizontalAlignment="Right" Click="NextButton_Click" Style="{StaticResource AccentButtonStyle}" />
                 </Grid>
             </Border>
@@ -100,7 +100,8 @@
                         <ColumnDefinition/>
                     </Grid.ColumnDefinitions>
 
-                    <Button Grid.Column="0" x:Name="quitButton" Content="Quit" Width="50" Height="22" HorizontalAlignment="Left" Click="QuitButton_Click" IsEnabled="False"/>
+                    <Button Grid.Column="0" x:Name="cancelButton" Content="Cancel" MinWidth="50" Padding="6,0" Height="22" HorizontalAlignment="Left" Click="CancelButton_Click"/>
+                    <Button Grid.Column="0" x:Name="quitButton" Content="Quit" Width="50" Height="22" HorizontalAlignment="Left" Click="QuitButton_Click" IsEnabled="False" Visibility="Collapsed"/>
                     <Button Grid.Column="1" x:Name="finishButton" Content="Finish" Width="50" Height="22" HorizontalAlignment="Right" Click="FinishButton_Click" IsEnabled="False" Style="{StaticResource AccentButtonStyle}"/>
                 </Grid>
             </Border>

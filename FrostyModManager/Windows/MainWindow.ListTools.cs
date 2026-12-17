@@ -61,7 +61,7 @@ namespace FrostyModManager
         // files deleted from or added to the input folders while Frosty was in the background; the list updates if anything changed
         private void ReadInputFoldersOnReturn()
         {
-            if (inputSources != null && !inputScanning && InputFolders.Count > 0 && (DateTime.Now - lastInputScan).TotalSeconds > 5)
+            if (inputSources != null && !inputScanning && !deletingMods && InputFolders.Count > 0 && (DateTime.Now - lastInputScan).TotalSeconds > 5)
                 StartInputModScan();
         }
 

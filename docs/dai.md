@@ -135,7 +135,7 @@ What the converter does:
 - A .daimod replaces a texture by removing the game's chunk and adding its own under a new id.
 - Each chunk also gets an add action for the `chunks` bundle.
 - It warns when a game patch changed a file the mod replaces (the .daimod's `originalSha1` against the cache).
-- If everything matched the game, the mod gets the game's `head` so it doesn't show the "different game version" warning.
+- The mod gets the game's `head`, so it doesn't show the "different game version" warning, only when every ebx and res it modifies has an `originalSha1` that matches the game's copy, at least one was checked, and it doesn't add an ebx or res the game already has. Otherwise its game version stays 0. Chunks are not compared.
 
 **Scripted .daimods**: the script is C#, compiled at install with `CSharpCodeProvider` and run in the configuration window (`ConfigWindow`). Its choices can turn resources off or point them at other data. The original .daimod and the chosen settings are kept in `DAI originals\` inside the game's mods folder (`Mods\DragonAgeInquisition` unless a custom mods folder is set), so Reconfigure... can convert it again with new settings.
 

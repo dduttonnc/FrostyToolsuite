@@ -18,12 +18,31 @@ Not released yet
 --------
 DAI: ModData is rebuilt once on the next launch, nothing to delete.
 
+New:
+- Delete Everywhere: right-click one or more mods (applied, installed or Not Installed) to delete them from the Mod Manager and from your input folders, archived copies included. A warning lists every file first, with Yes, No and Back Up First, which saves a full backup and then deletes. The mod is taken out of every pack first, and the files go to the Recycle Bin (the trash on Linux, untested there). Other versions of the mod, files with the same name but different content, and archives that also hold other mods are left alone. A report lists what was and wasn't deleted. The warning and the report can be turned off, and 'Show Turned Off Warnings Again' (Options > Mods & ModData) brings them back
+
+UI:
+- Mods made for a different version of the game no longer open the Installation Report when you add them. They keep the yellow warning triangle, and the Description tab and the description under Applied Mods now show a warning box that says the mod was made for an earlier (or newer) version of the game and there could be issues, with both game versions. To get the report back, turn on 'Report Mods Made for Another Game Version' (Options > Mods & ModData)
+- Remove Mod(s) is now called Uninstall Mod(s), in the right-click menu too. It still only deletes Frosty's own copy, so a mod that is also in an input folder goes back to Not Installed
+- Applied Mods right-click menu: new Disable (or Enable) and Uninstall, next to Unapply. Tooltips say where the mod ends up
+
+QoL:
+- Update Profile SDK window: a Skip button keeps the current SDK (only when there is one), and a Cancel button stops the update while Frosty reads the game. Before, the only way out was closing the window (idea from shoushou1106)
+- Input Mod Folders: a mod that's in your folders more than once, like a .zip and the mod you unpacked from it or copies in several folders, is now listed once in Not Installed. The new 'Duplicate Mods in Input Folders' option (Options > Mods & ModData) picks Show Duplicates, Only Show Archived Mods or Only Show Unarchived Mods (the default). Copies count as the same mod when file name, title and version match, so other versions stay listed. A number your browser adds to a repeated download, like Mod (2).fbmod, is ignored, and the newest file is the one shown. The drawer says how many copies are hidden
+- Input Mod Folders window: the folders are numbered in priority order, 1 is the highest, and can be reordered with Move Up, Move Down, Alt+Up and Alt+Down or by dragging. When the same mod is in several folders, Not Installed shows the copy from the higher folder
+- Restore From Backup has its own window now. It shows how old the backup is and lists what you have now that the backup doesn't: games, packs, Load Profile categories and settings made since. Restore Everything still takes those away, and they stay in the safety copy it makes first
+- Restore From Backup: a backup with mods in it has a new Mods Only button. It copies the mods back and leaves every setting as it is: the game list, packs, load orders and categories
+- Backup file names now include the time, so a second backup on the same day doesn't get the first one's name
+- Restore From Backup keeps every 'Settings before restore' safety copy from the last 30 days, plus the newest 10. Before, only the newest 10 were kept, so a run of restores could delete the copy from before the first one
+
 General:
 - .daimod files are only mentioned when Dragon Age: Inquisition is loaded: the Install Mod window only offers them there, and the Input Mod Folders description and Diagnostic Logging no longer name them
+- Frosty 1.7.7.1 to 1.7.8 and the early 1.7.9 test builds came with the Mirror's Edge Catalyst offline fix in ThirdParty\MecOfflineFix, and some antivirus programs flag it. When the new version is installed over an old one, Frosty now deletes that old copy at startup. xpawelsky's own release of the fix, if you put it there yourself, and the fix in the game folder are left alone. If Frosty can't delete it, the log asks you to delete the folder yourself
 
 DAI:
 - Most hair mods only replace the most detailed version of the hair, so the game's own hair shows below Mesh Quality Ultra and on characters further away. The new experimental 'Fix Hair Mods That Need Ultra' option (Options > Dragon Age Inquisition, off by default) copies the mod's hair into every detail level while applying mods. It doesn't repair the mod files, it only changes ModData. When it's off and Frosty finds such a hair mod, it asks whether to turn it on. Only tested with a few hair mods so far, so feedback helps
 - If the game's Data or DLC folder inside ModData is a plain folder instead of a link to the game's files, Frosty now replaces it with the link. Before, the game sat in the background with no window
+- Installing a .daimod only marks it as made for your game version when every game file it changes can be checked and is exactly the copy the mod was made from. Before, files that couldn't be checked were skipped, so a mod could be marked as matching without proof. Other mods keep the yellow warning triangle. A mod that matches says so under '(Converted from .daimod)' in its description: 'The game files it changes match your game, but later patches could still affect it.'
 
 DAV:
 - Linux (Steam): when Veilguard's Launch Options in Steam already have -dataPath for the pack you launch, Frosty starts the game without arguments, so Steam no longer asks about 'custom arguments'. Without them, the log shows the line you can add to skip that question. Untested on Linux
@@ -32,6 +51,13 @@ Bug Fixes:
 - DAV, Dead Space and NFS Unbound: applying mods no longer skips the game's encrypted startup files. Frosty opened them with the game's key when loading but not when applying, which could break mods that need them (found by shoushou1106)
 - Build/Rebuild ModData puts the game's own initfs_win32 back after a mod that changed it is removed. Before, the modded copy stayed until ModData was deleted
 - Rebuilding the SDK works again for DAI and other games that used the original Frosty's search patterns. It stopped with 'Unable to find the first type info offset'
+- A mod with no screenshots no longer shows an empty strip under its description (found by AdamRaichu)
+- Closing the Update Profile SDK window while it's reading the game now stops the update first. Before, the window closed but the update kept running in the background while Frosty carried on loading
+- Uninstall Mod(s) (was Remove Mod(s)) now also deletes the mod's .archive files from the Mods folder. Before, they were left behind. A file that another installed mod or collection still uses is kept
+- Installing a mod no longer copies, and installing a new version no longer deletes, the .archive files of other mods whose names start the same way
+- Adding a mod again after removing it no longer crashes Frosty when an older version left its .archive file in the Mods folder
+- Adding a mod file that's already in Frosty's Mods folder, or one named like a mod inside an installed collection, now shows a message. Before, Frosty crashed, and in the first case the mod was deleted
+- The Not Installed drawer no longer stays on 'Reading your input folders...' after you add an input folder or click Read Again. Before, the drawer kept its old list until Frosty was restarted
 
 v1.7.9.1 - 2026.12.10.2
 --------

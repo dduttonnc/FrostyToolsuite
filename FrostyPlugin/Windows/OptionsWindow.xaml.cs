@@ -718,8 +718,8 @@ namespace Frosty.Core.Windows
         private static readonly string[][] categoryLayout =
         {
             new[] { "Launch", nameof(UseSteamProtocol), nameof(EarlyModLoader), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(PostLaunchBehavior), nameof(CommandLineArgs) },
-            new[] { "Mods & ModData", nameof(ConfirmStopApply), nameof(WarnModConflicts), nameof(ShowWarningsAgain), nameof(MaxCasFileSize), nameof(UseAltSymLink) },
-            new[] { "Mods & ModData/Mod Folders", nameof(UseCustomModsDirectory), nameof(CustomModsDirectory), nameof(InputModFolders), nameof(KeepDrawerOpen) },
+            new[] { "Mods & ModData", nameof(ConfirmStopApply), nameof(WarnModConflicts), nameof(ReportOtherGameVersions), nameof(ShowWarningsAgain), nameof(MaxCasFileSize), nameof(UseAltSymLink) },
+            new[] { "Mods & ModData/Mod Folders", nameof(UseCustomModsDirectory), nameof(CustomModsDirectory), nameof(InputModFolders), nameof(InputDuplicates), nameof(KeepDrawerOpen) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
             new[] { "Theme", nameof(Layout), nameof(OptionsSidebar), nameof(Theme), nameof(IconSet), nameof(FontSize), nameof(ColumnDividers), nameof(CenterPaneArt) },
             new[] { "Dragon Age Day", nameof(DragonAgeDayTheme), nameof(DragonAgeDaySplash) },
@@ -752,15 +752,22 @@ namespace Frosty.Core.Windows
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool WarnModConflicts { get; set; } = true;
 
+        // [DAI fix] on gives the old behaviour: the Installation Report opens for these mods
+        [Category("Mods & ModData")]
+        [DisplayName("Report Mods Made for Another Game Version")]
+        [Description("When you add a mod made for a different version of the game, the Installation Report opens to say so. When off (the default), the mod installs without the report. Either way it keeps the yellow warning triangle, and its description shows which game version it was made for.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool ReportOtherGameVersions { get; set; } = false;
+
         // [DAI fix] the way back for "Don't warn me again for this game"
         [Category("Mods & ModData")]
         [DisplayName("Show Turned Off Warnings Again")]
-        [Description("Tick and save to bring back every warning you turned off with \"Don't warn me again for this game\": the Untested game, anti-cheat, custom swap library and Mirror's Edge Catalyst offline fix warnings, for every game.")]
+        [Description("Tick and save to bring back every warning you turned off with \"Don't warn me again for this game\": the Untested game, anti-cheat, custom swap library and Mirror's Edge Catalyst offline fix warnings, for every game. Also brings back the Delete Everywhere warning and report.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool ShowWarningsAgain { get; set; } = false;
 
         // keys the Mod Manager keeps the turned off warnings in, one list of profiles each
-        public static readonly string[] TurnedOffWarningKeys = { "NoWarnUntested", "NoWarnAntiCheat", "NoWarnSwapLibrary", "NoWarnMecOfflineFix", "NoWarnHairLods" };
+        public static readonly string[] TurnedOffWarningKeys = { "NoWarnUntested", "NoWarnAntiCheat", "NoWarnSwapLibrary", "NoWarnMecOfflineFix", "NoWarnHairLods", "NoWarnDeleteEverywhere", "NoDeleteEverywhereReport" };
 
         // [DAI fix] off gives the old behaviour: any number of Mod Managers can run
         [Category("Interface")]
@@ -819,9 +826,24 @@ namespace Frosty.Core.Windows
         // [DAI fix] read by the Mod Manager's Not Installed category
         [Category("Mods & ModData")]
         [DisplayName("Input Mod Folders (experimental)")]
-        [Description("Folders where you keep mods you've downloaded, like your Downloads folder. Their mods and .zip, .7z and .rar files for this game that aren't installed yet show in a Not Installed category at the bottom of Available Mods. Double-click one, or right-click it and pick Install, to install it.\r\n\r\nThe folders (and the folders in them) are read in the background after Frosty opens, so it never waits for them. Only new or changed files are opened again. The category starts folded each time.\r\n\r\nThe folder button opens the folder list, where you can add, change or remove folders one at a time. The X removes them all. Empty turns it off.")]
+        [Description("Folders where you keep mods you've downloaded, like your Downloads folder. Their mods and .zip, .7z and .rar files for this game that aren't installed yet show in a Not Installed category at the bottom of Available Mods. Double-click one, or right-click it and pick Install, to install it.\r\n\r\nThe folders (and the folders in them) are read in the background after Frosty opens, so it never waits for them. Only new or changed files are opened again. The category starts folded each time.\r\n\r\nThe folder button opens the folder list, where you can add, change, remove and reorder folders. The list is in priority order, top first: when the same mod is in more than one folder, the copy in the higher folder is the one shown. The X removes them all. Empty turns it off.")]
         [Editor(typeof(FrostyInputModFoldersEditor))]
         public string InputModFolders { get; set; } = "";
+
+        // [DAI fix] read by the Mod Manager's Not Installed category
+        [Category("Mods & ModData")]
+        [DisplayName("Duplicate Mods in Input Folders")]
+        [Description("What Not Installed shows when the same mod is in your Input Mod Folders more than once, like a .zip you downloaded and the mod you unpacked from it. Copies count as the same mod when their file name, title and version match, so another version is always listed. A number your browser adds to a repeated download, like Mod (2).fbmod, is ignored, and the newest file is the one shown.\r\n\r\nAfter that, when copies are still left in more than one folder, the one in the folder higher in the Input Mod Folders list is shown.")]
+        [ChoiceDescriptions(
+            "Show Duplicates: every copy is listed.",
+            "Only Show Archived Mods: a loose .fbmod or .daimod is hidden when a .zip, .7z or .rar holds the same mod.",
+            "Only Show Unarchived Mods: a .zip, .7z or .rar is hidden when every mod in it is also there as a loose .fbmod or .daimod.")]
+        [EbxFieldMeta(EbxFieldType.Struct)]
+        [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
+        public CustomComboData<string, string> InputDuplicates { get; set; }
+
+        private static readonly List<string> inputDuplicatesValues = new List<string>() { "All", "Archived", "Unarchived" };
+        private static readonly List<string> inputDuplicatesNames = new List<string>() { "Show Duplicates", "Only Show Archived Mods", "Only Show Unarchived Mods (default)" };
 
         // [DAI fix] read by the Mod Manager's Not Installed drawer
         [Category("Mods & ModData")]
@@ -1045,6 +1067,7 @@ namespace Frosty.Core.Windows
             SingleInstance = Config.Get<bool>("SingleInstance", true);
             ConfirmStopApply = Config.Get<bool>("ConfirmStopApply", true);
             WarnModConflicts = Config.Get<bool>("WarnModConflicts", true);
+            ReportOtherGameVersions = Config.Get<bool>("ReportOtherGameVersions", false);
             DragonAgeDaySplash = Config.Get<bool>("DragonAgeDaySplash", true);
             LogWrap = Config.Get<bool>("LogWrap", true);
             FloatingPanes = Config.Get<bool>("FloatingPanes", false);
@@ -1056,6 +1079,10 @@ namespace Frosty.Core.Windows
 
             PostLaunchBehavior = new CustomComboData<string, string>(postLaunchValues, postLaunchNames);
             PostLaunchBehavior.SelectedIndex = postLaunchValues.IndexOf(GetPostLaunchBehavior());
+
+            InputDuplicates = new CustomComboData<string, string>(inputDuplicatesValues, inputDuplicatesNames);
+            int duplicatesIndex = inputDuplicatesValues.IndexOf(Config.Get<string>("NotInstalledDuplicates", "Unarchived"));
+            InputDuplicates.SelectedIndex = duplicatesIndex < 0 ? inputDuplicatesValues.IndexOf("Unarchived") : duplicatesIndex;
 
             ProfileView = new CustomComboData<string, string>(profileViewNames, profileViewNames);
             ProfileView.SelectedIndex = IsDetailedProfileView() ? 0 : 1;
@@ -1079,6 +1106,7 @@ namespace Frosty.Core.Windows
             Config.Add("UseCustomModsDirectory", UseCustomModsDirectory);
             Config.Add("CustomModsDirectory", CustomModsDirectory);
             Config.Add("InputModFolders", InputModFolders ?? "");
+            Config.Add("NotInstalledDuplicates", InputDuplicates.SelectedValue);
             Config.Add("NotInstalledDrawerKeepOpen", KeepDrawerOpen);
 
             Config.Add("ProfileView", ProfileView.SelectedValue);
@@ -1094,6 +1122,7 @@ namespace Frosty.Core.Windows
             Config.Add("SingleInstance", SingleInstance);
             Config.Add("ConfirmStopApply", ConfirmStopApply);
             Config.Add("WarnModConflicts", WarnModConflicts);
+            Config.Add("ReportOtherGameVersions", ReportOtherGameVersions);
             if (ShowWarningsAgain)
             {
                 foreach (string key in TurnedOffWarningKeys)

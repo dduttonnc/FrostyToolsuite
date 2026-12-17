@@ -151,6 +151,8 @@ namespace FrostyModManager
             // [DAI fix] the log is always saved to the Logs folder
             DiagnosticLog.StartLogFile(DiagnosticLog.LogsFolder, (Logger as FrostyLogger)?.LogText);
             Frosty.Core.Windows.ModManagerOptionsData.ApplyDiagnosticSetting();
+            // [MEC fix] older builds shipped the offline fix dll, which antivirus flags
+            MirrorsEdgeOfflineFix.RemoveOldShippedCopy();
             Frosty.Core.Windows.ModManagerOptionsData.ApplyTheme();
             // [DAI fix] Icons and Font Size options
             Frosty.Core.Windows.ModManagerOptionsData.ApplyIconSet();
