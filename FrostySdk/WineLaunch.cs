@@ -8,8 +8,7 @@ using System.Text.RegularExpressions;
 
 namespace FrostySdk
 {
-    // [Linux fix] Wine uses its own copy of a DLL that it also ships (cryptbase, version) unless the
-    // registry asks for the game folder's copy first, so Frosty's loader DLLs were skipped on Linux
+    // [Linux fix] Wine prefers its own cryptbase and version DLLs unless the registry asks for the game folder's, so Frosty's loader DLLs were skipped on Linux
     public static class WineLaunch
     {
         public enum PrefixResult { Added, AlreadySet, FrostysOwn, NoPrefix, Failed }
@@ -85,8 +84,7 @@ namespace FrostySdk
             return false;
         }
 
-        // the game's own Proton prefix: Steam starts the game there. Wine reads user.reg when the prefix starts,
-        // and a key that appears twice is merged, so a new section at the end is enough.
+        // the game's own Proton prefix, where Steam starts it; Wine reads user.reg at prefix start and merges a repeated key, so a new section at the end is enough
         public static PrefixResult PreferGameFolderDllsInSteamPrefix(string steamApps, string appId, string exeName, IList<string> dlls, out string detail)
         {
             detail = null;

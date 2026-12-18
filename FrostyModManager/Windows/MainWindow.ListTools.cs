@@ -15,7 +15,7 @@ using System.Windows.Threading;
 
 namespace FrostyModManager
 {
-    // [DAI fix] Available Mods: filter while typing, the Needs Custom Swap Library filter and sorting by column
+    // [Fork] Available Mods: filter while typing, the Needs Custom Swap Library filter and sorting by column
     public partial class MainWindow
     {
         internal const string FilterAsYouTypeKey = "FilterAsYouType";
@@ -67,8 +67,7 @@ namespace FrostyModManager
 
         #endregion
 
-        // the theme's GridView template turns content scrolling off, so the list built every row on each sort or filter;
-        // with it back on only the rows on screen are built (the list keeps pixel scrolling)
+        // the theme's GridView template turns content scrolling off, which built every row on each sort or filter; back on, only rows on screen are built
         private void BuildOnlyVisibleRows()
         {
             Dispatcher.BeginInvoke(new Action(() =>
@@ -310,7 +309,7 @@ namespace FrostyModManager
         #endregion
     }
 
-    // [DAI fix] Available Mods sorted by a column, inside each category; ties keep the normal order
+    // [Fork] Available Mods sorted by a column, inside each category; ties keep the normal order
     internal class ModColumnSort : IComparer
     {
         public static readonly string[] Columns = { "Title", "Version", "Applied", "Flags", "Link" };

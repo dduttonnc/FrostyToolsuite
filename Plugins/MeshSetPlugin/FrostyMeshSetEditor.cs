@@ -442,12 +442,17 @@ namespace MeshSetPlugin
         public string SkeletonAsset { get; set; } = "";
 
         [DisplayName("Don't Fix Stretched Shadows")]
-        [Description("Leave unticked. The outfit's shadow is then imported in separate pieces, one per shader, which keeps it from exploding or stretching out in game. Tick only to import it in one piece, the old way. This setting used to be called Single Depth Section.")]
+        [Description("Leave unticked. The outfit's shadow is then imported in separate pieces, one per material, which keeps it from exploding or stretching out in game. Tick only to import it in one piece, the old way. This setting used to be called Single Depth Section.")]
         public bool SingleDepthSection { get; set; }
 
         [DisplayName("Kill Depth Sections")]
         [Description("Empties the mesh's depth sections instead of filling them.")]
         public bool KillDepthSections { get; set; }
+
+        // [DAV fix] moves the cloth simulation along with a reshaped cloth mesh
+        [DisplayName("Reshape Cloth Simulation")]
+        [Description("Only for meshes with cloth (capes, skirts, hair with physics). Tick it when you changed the shape of the cloth part. The cloth simulation is then moved along with your mesh, so the cloth hangs and moves in its new shape and isn't pulled back to the old one. The part where the cloth is attached to the body should keep its shape. Leave unticked when the cloth kept its shape. New and still being tested: read the Log after the import. Help > Guides has the steps.")]
+        public bool ReshapeClothSimulation { get; set; }
     }
 
     [TemplatePart(Name = PART_LodComboBox, Type = typeof(ComboBox))]
@@ -1607,7 +1612,7 @@ namespace MeshSetPlugin
 
             // load settings
             string Version = Config.Get<string>("MeshSetExportVersion", "FBX_2012", ConfigScope.Game);
-            string Scale = Config.Get<string>("MeshSetExportScale", "Meters", ConfigScope.Game); // [DAI fix] Meters suits Blender; a saved choice still wins
+            string Scale = Config.Get<string>("MeshSetExportScale", "Meters", ConfigScope.Game); // [Fork] Meters suits Blender; a saved choice still wins
             bool flattenHierarchy = Config.Get<bool>("MeshSetExportFlattenHierarchy", false, ConfigScope.Game);
             bool exportSingleLod = Config.Get<bool>("MeshSetExportExportSingleLod", false, ConfigScope.Game);
             bool exportAdditionalMeshes = Config.Get<bool>("MeshSetExportExportAdditionalMeshes", false, ConfigScope.Game);
@@ -1757,7 +1762,7 @@ namespace MeshSetPlugin
             return true;
         }
 
-        private static MessageBoxResult ShowImportSettings(FrostyMeshImportSettings settings)
+        private static MessageBoxResult ShowImportSettings(FrostyMeshImportSettings settings, ref bool reshapeCloth)
         {
             while (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition))
             {
@@ -1780,12 +1785,14 @@ namespace MeshSetPlugin
                 {
                     SkeletonAsset = settings.SkeletonAsset,
                     SingleDepthSection = settings.SingleDepthSection,
-                    KillDepthSections = settings.KillDepthSections
+                    KillDepthSections = settings.KillDepthSections,
+                    ReshapeClothSimulation = reshapeCloth
                 };
                 MessageBoxResult davResult = FrostyImportExportBox.Show<FrostyMeshImportSettingsVeilguard>("Import Skinned Mesh", FrostyImportExportType.Import, dav);
                 settings.SkeletonAsset = dav.SkeletonAsset;
                 settings.SingleDepthSection = dav.SingleDepthSection;
                 settings.KillDepthSections = dav.KillDepthSections;
+                reshapeCloth = dav.ReshapeClothSimulation;
 
                 if (davResult != MessageBoxResult.OK || ConfirmFixesOff(settings.SingleDepthSection ? 1 : 0,
                     "'Don't Fix Stretched Shadows' is ticked.\r\n\r\nThe shadow is imported in one piece. On some meshes it can then explode or stretch out in game.\r\n\r\nIf you're not sure, click No and untick.\r\n\r\nImport anyway?"))
@@ -1817,6 +1824,8 @@ namespace MeshSetPlugin
             bool killDepthSections = Config.Get<bool>("MeshSetImportKillDepthSections", false, ConfigScope.Game);
             bool keepSectionsWhole = Config.Get<bool>("MeshSetImportKeepSectionsWhole", false, ConfigScope.Game);
             string skeleton = Config.Get<string>("MeshSetImportSkeleton", "", ConfigScope.Game);
+            // [DAV fix] the Reshape Cloth Simulation tick box
+            bool reshapeCloth = Config.Get<bool>("MeshSetImportReshapeCloth", false, ConfigScope.Game);
             
             settings.SingleDepthSection = singleDepthSection;
             settings.KillDepthSections = killDepthSections;
@@ -1831,9 +1840,10 @@ namespace MeshSetPlugin
                 if (m_meshSet.Type == MeshType.MeshType_Skinned)
                 {
                     settings.SkeletonAsset = DaiSkeletonPicker.Pick(AssetEntry.Name, skeleton);
-                    if (ShowImportSettings(settings) == MessageBoxResult.OK)
+                    if (ShowImportSettings(settings, ref reshapeCloth) == MessageBoxResult.OK)
                     {
                         bOk = true;
+                        Config.Add("MeshSetImportReshapeCloth", reshapeCloth, ConfigScope.Game);
                         Config.Add("MeshSetImportSingleDepthSection", settings.SingleDepthSection, ConfigScope.Game);
                         Config.Add("MeshSetImportKillDepthSections", settings.KillDepthSections, ConfigScope.Game);
                         Config.Add("MeshSetImportKeepSectionsWhole", settings.KeepSectionsWhole, ConfigScope.Game);
@@ -1871,7 +1881,7 @@ namespace MeshSetPlugin
                                 try
                                 {
                                     // import
-                                    FBXImporter importer = new FBXImporter(logger) { DaiKeepBoneWeights = keepBoneWeights };
+                                    FBXImporter importer = new FBXImporter(logger) { DaiKeepBoneWeights = keepBoneWeights, DavReshapeCloth = reshapeCloth && m_meshSet.Type == MeshType.MeshType_Skinned };
                                     importer.ImportFBX(ofd.FileName, m_meshSet, localAsset, localEntry, settings, task);
                                     unfixed.AddRange(importer.DaiUnfixed);
                                     folded.AddRange(importer.DaiFolded);

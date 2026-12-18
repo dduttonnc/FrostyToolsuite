@@ -118,6 +118,7 @@
                     </MenuItem>
                 </MenuItem>
                 <MenuItem Header="Help" Height="22">
+                    <MenuItem x:Name="guidesMenuItem" Header="Guides" Visibility="Collapsed" ToolTip="How-to guides for the game that is loaded"/>
                     <MenuItem x:Name="AboutMenuItem" Header="About Universal Frosty Editor" Click="aboutMenuItem_Click"/>
                 </MenuItem>
             </Menu>
@@ -683,7 +684,7 @@
                         <ctrl2:FrostyTabItem x:Name="dataExplorerTabItem" Icon="/FrostyEditor;component/Images/Database.png" Header="Data Explorer" CloseButtonVisible="False">
                             <Border BorderBrush="{DynamicResource ControlBackground}" BorderThickness="0,2,0,0">
                                 <core:FrostyDataExplorer x:Name="dataExplorer" SelectedAssetDoubleClick="dataExplorer_SelectedAssetDoubleClick" SelectionChanged="dataExplorer_SelectionChanged" BookmarkContext="Asset Bookmarks">
-                                    <!-- [DAI fix] batch export of a folder -->
+                                    <!-- [Fork] batch export of a folder -->
                                     <core:FrostyDataExplorer.FolderContextMenu>
                                         <ContextMenu Opened="dataExplorerFolderMenu_Opened">
                                             <MenuItem x:Name="contextMenuExportFolder" Header="Export Folder..." Click="contextMenuExportFolder_Click"

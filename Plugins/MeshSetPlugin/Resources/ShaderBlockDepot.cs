@@ -219,8 +219,7 @@ namespace MeshSetPlugin.Resources
             return table;
         }
 
-        // The game puts the table header in front of the first block that uses it,
-        // and the strings and name entries after all blocks (see WriteNames).
+        // the game puts the table header before the first block that uses it, and the strings and name entries after all blocks (see WriteNames)
         internal void WriteHeader(NativeWriter writer, List<int> relocTable)
         {
             headerOffset = writer.Position;

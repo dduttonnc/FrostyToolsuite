@@ -6,8 +6,7 @@ using System.IO;
 
 namespace Frosty.Core.IO
 {
-    // Index of a binary .fbproject: every field, with the asset data left in the file.
-    // Reading it needs no loaded game, and it fails before anything in the Editor is changed.
+    // index of a binary .fbproject with the asset data left in the file; needs no loaded game and fails before the Editor changes anything
     public sealed class ProjectFile
     {
         public const ulong Magic = 0x00005954534F5246;

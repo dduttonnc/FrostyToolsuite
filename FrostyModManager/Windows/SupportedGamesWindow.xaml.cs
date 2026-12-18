@@ -7,7 +7,7 @@ using System.Windows.Controls;
 
 namespace FrostyModManager.Windows
 {
-    // [DAI fix] which games are tested, untested or not supported, from the same lists the Load Profile window uses
+    // [Fork] which games are tested, untested or not supported, from the same lists the Load Profile window uses
     public partial class SupportedGamesWindow
     {
         public SupportedGamesWindow()

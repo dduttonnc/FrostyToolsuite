@@ -161,10 +161,10 @@ namespace FrostyModManager.Windows
         {
             InitializeComponent();
 
-            // [DAI fix] also holds the height if a line comes out taller than the hidden ones
+            // [Fork] also holds the height if a line comes out taller than the hidden ones
             loadingListPanel.SizeChanged += (s, e) => loadingListPanel.MinHeight = Math.Max(loadingListPanel.MinHeight, e.NewSize.Height);
 
-            // [DAI fix] the window grows while data loads; keep it centered
+            // [Fork] the window grows while data loads; keep it centered
             SizeChanged += (s, e) =>
             {
                 if (e.HeightChanged && e.PreviousSize.Height > 0)
@@ -280,7 +280,7 @@ namespace FrostyModManager.Windows
             ILogger logger = new SplashWindowLogger(this);
             AssetManagerImportResult result = new AssetManagerImportResult();
 
-            // [DAI fix] Diagnostic Logging: the cache as found, before loading may rebuild it
+            // [Fork] Diagnostic Logging: the cache as found, before loading may rebuild it
             DiagnosticReport.LogCacheFile("Cache before loading");
 
             // load data from game or cache
@@ -322,7 +322,7 @@ namespace FrostyModManager.Windows
             App.Logger.Log("Initialization complete");
             App.NotificationManager.Show("Initialization complete");
 
-            // [DAI fix] the managers kept this window in memory through its logger
+            // [Fork] the managers kept this window in memory through its logger
             Frosty.Core.App.AssetManager.ClearLogger();
             Frosty.Core.App.ResourceManager.ClearLogger();
 

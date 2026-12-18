@@ -33,7 +33,7 @@ namespace TexturePlugin
                 return outBuf;
             }
         }
-        // [DAI fix] 0 for an entry the converter didn't fill
+        // [Fork] 0 for an entry the converter didn't fill
         public long Size => data == IntPtr.Zero ? 0 : size;
         private IntPtr data;
         private long size;

@@ -174,13 +174,13 @@ namespace Frosty.Core
             return false;
         }
 
-        // [DAI fix] batch export: no windows, basePath has no extension, the result lists every file written
+        // [Fork] batch export: no windows, basePath has no extension, the result lists every file written
         public virtual BatchExportItemResult BatchExport(EbxAssetEntry entry, string basePath, BatchExportSettings settings)
         {
             return BatchExportItemResult.NotSupported();
         }
 
-        // [DAI fix] sizes for the batch export estimate, read without loading the asset's big data; null when unknown
+        // [Fork] sizes for the batch export estimate, read without loading the asset's big data; null when unknown
         public virtual BatchExportMeasure MeasureForBatchExport(EbxAssetEntry entry)
         {
             return null;

@@ -12,7 +12,7 @@
                            ResizeMode="CanResize" WindowStartupLocation="CenterScreen" SnapsToDevicePixels="True">
 
     <ctrl:FrostyDockableWindow.Resources>
-        <!-- [DAI fix] Detailed view: one game per row with its name, platform and folder; icons alone were hard to tell apart -->
+        <!-- [Fork] Detailed view: one game per row with its name, platform and folder; icons alone were hard to tell apart -->
         <DataTemplate x:Key="RowTemplate">
             <Grid>
                 <Grid.ColumnDefinitions>
@@ -81,7 +81,7 @@
             </Setter>
         </Style>
 
-        <!-- [DAI fix] Simple view (Load Profile View option): the icon grid from earlier versions -->
+        <!-- [Fork] Simple view (Load Profile View option): the icon grid from earlier versions -->
         <ItemsPanelTemplate x:Key="IconPanel">
             <WrapPanel IsItemsHost="True" Orientation="Horizontal"/>
         </ItemsPanelTemplate>
@@ -124,7 +124,7 @@
             </Setter>
         </Style>
 
-        <!-- [DAI fix] a category of games: a header that folds, then its games -->
+        <!-- [Fork] a category of games: a header that folds, then its games -->
         <Style x:Key="CategoryContainerStyle" TargetType="{x:Type GroupItem}">
             <Setter Property="Template">
                 <Setter.Value>
@@ -183,7 +183,7 @@
             </Setter>
         </Style>
 
-        <!-- [DAI fix] Split View and Shelves Load Profile layouts (temporary Layout drop-down), their looks -->
+        <!-- [Fork] Split View and Shelves Load Profile layouts (temporary Layout drop-down), their looks -->
         <local:UntestedVisibilityConverter x:Key="UntestedVisibility"/>
         <PathGeometry x:Key="LpPlus" Figures="M5 12h14 M12 5v14"/>
         <PathGeometry x:Key="LpPencil" Figures="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5Z"/>
@@ -475,7 +475,7 @@
                 <TextBlock x:Name="ProfilePathTextBlock" Foreground="{DynamicResource SecondaryFontBrush}" FontSize="10" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
             <StackPanel x:Name="OriginalHeaderOptions" Grid.Column="1" Orientation="Horizontal" Margin="0,8,8,8">
-                <!-- [DAI fix] the Load Profile View option, switched without reopening the window -->
+                <!-- [Fork] the Load Profile View option, switched without reopening the window -->
                 <TextBlock Text="View:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
                 <ComboBox x:Name="ViewComboBox" Width="85" Height="24" Margin="6,0,12,0" Padding="4,2,4,2" SelectionChanged="ViewComboBox_SelectionChanged">
                     <ComboBoxItem Content="Detailed"/>
@@ -488,10 +488,10 @@
                     <ComboBoxItem Content="Order added"/>
                     <ComboBoxItem x:Name="ManualSortItem" Content="Manual" ToolTip="No automatic sorting.&#x0a;Drag games into the order you want."/>
                 </ComboBox>
-                <!-- [DAI fix] the CPU Threads option, so it can be changed before the cache is built -->
+                <!-- [Fork] the CPU Threads option, so it can be changed before the cache is built -->
                 <TextBlock Text="CPU Threads:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
                 <ComboBox x:Name="ThreadsComboBox" Width="100" Height="24" Margin="6,0,0,0" Padding="4,2,4,2" SelectionChanged="ThreadsComboBox_SelectionChanged"/>
-                <!-- [DAI fix] picks the Load Profile layout: Original, Split View or Shelves; last, like in Shelves -->
+                <!-- [Fork] picks the Load Profile layout: Original, Split View or Shelves; last, like in Shelves -->
                 <Border Width="1" Height="20" Margin="12,0,12,0" Background="{DynamicResource DividerBrush}"/>
                 <TextBlock Text="Layout:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
                 <ComboBox x:Name="LayoutComboBox" Width="100" Height="24" Margin="6,0,0,0" Padding="4,2,4,2" ToolTip="How the Load Profile window looks." SelectionChanged="LayoutComboBox_SelectionChanged">
@@ -499,7 +499,7 @@
                     <ComboBoxItem Content="Split View"/>
                     <ComboBoxItem Content="Shelves"/>
                 </ComboBox>
-                <!-- [DAI fix] the tested / untested / not supported list -->
+                <!-- [Fork] the tested / untested / not supported list -->
                 <Button Content="Supported Games" Height="24" Padding="10,0" Margin="10,0,0,0" VerticalAlignment="Center" Click="SupportedGamesButton_Click" ToolTip="Which games are tested, untested or not supported in this version of Frosty."/>
             </StackPanel>
         </Grid>
@@ -543,7 +543,7 @@
         
         <Grid Grid.Row="6" Background="{DynamicResource SurfaceAltBrush}" >
             <StackPanel x:Name="OriginalButtonsRight" HorizontalAlignment="Right" Orientation="Horizontal">
-                <!-- [DAI fix] Launch starts the game with its selected pack without opening the Mod Manager -->
+                <!-- [Fork] Launch starts the game with its selected pack without opening the Mod Manager -->
                 <Button x:Name="LaunchGameButton" Content="Quick Launch" ToolTip="Launch the game with its mods without opening the Mod Manager." Padding="12,0" Margin="6,6,0,6" Click="LaunchGameButton_OnClick" Style="{StaticResource AccentButtonStyle}"/>
                 <Border Width="1" Margin="8,6,2,6" Background="{DynamicResource SecondaryFontBrush}" Opacity="0.7"/>
                 <Button x:Name="LaunchConfigurationButton" Content="Load" ToolTip="Open the Mod Manager for this game." Padding="12,0" Margin="6,6,0,6" Click="LaunchConfigurationButton_OnClick" Style="{StaticResource AccentButtonStyle}"/>
@@ -556,13 +556,13 @@
             <StackPanel x:Name="OriginalButtonsLeft" HorizontalAlignment="Left" Orientation="Horizontal">
                 <Button x:Name="CancelButton" Content="Cancel" Padding="12,0" Margin="6,6,0,6" Click="CancelButton_OnClick"/>
                 <Button x:Name="ScanButton" Content="Scan" Padding="12,0" Margin="6,6,0,6" Click="ScanButton_OnClick"/>
-                <!-- [DAI fix] a backup can be restored before any game is set up -->
+                <!-- [Fork] a backup can be restored before any game is set up -->
                 <Button x:Name="RestoreBackupButton" Content="Restore Backup" ToolTip="Bring back your settings and mods from a Frosty backup file,&#x0a;or your keys from a Frosty key backup.&#x0a;Backups are made in the Mod Manager, under Advanced." Padding="12,0" Margin="6,6,0,6" Click="RestoreBackupButton_OnClick"/>
             </StackPanel>
         </Grid>
     </Grid>
 
-        <!-- [DAI fix] Split View layout: a slim game list on the left, the clicked game on the right -->
+        <!-- [Fork] Split View layout: a slim game list on the left, the clicked game on the right -->
         <Grid x:Name="V3Root" Visibility="Collapsed">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="300"/>
@@ -738,7 +738,7 @@
             </Grid>
         </Grid>
 
-        <!-- [DAI fix] Shelves layout: categories as boxes side by side, the clicked game in a bar at the bottom -->
+        <!-- [Fork] Shelves layout: categories as boxes side by side, the clicked game in a bar at the bottom -->
         <Grid x:Name="V4Root" Visibility="Collapsed">
             <Grid.RowDefinitions>
                 <RowDefinition Height="46"/>

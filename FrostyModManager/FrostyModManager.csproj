@@ -208,6 +208,9 @@
     <Compile Include="Windows\GameWarningWindow.xaml.cs">
       <DependentUpon>GameWarningWindow.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Windows\RestoreBackupWindow.xaml.cs">
+      <DependentUpon>RestoreBackupWindow.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Windows\DeleteModsWindow.xaml.cs">
       <DependentUpon>DeleteModsWindow.xaml</DependentUpon>
     </Compile>
@@ -242,6 +245,10 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Windows\GameWarningWindow.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Windows\RestoreBackupWindow.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>

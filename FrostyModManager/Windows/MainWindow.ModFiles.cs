@@ -14,7 +14,7 @@ using System.Windows.Threading;
 
 namespace FrostyModManager
 {
-    // [DAI fix] which file a mod is: Show in Folder, and the Applied Mods selection found in Available Mods
+    // [Fork] which file a mod is: Show in Folder, and the Applied Mods selection found in Available Mods
     public partial class MainWindow
     {
         internal const string FollowSelectionKey = "AppliedSelectsAvailable";

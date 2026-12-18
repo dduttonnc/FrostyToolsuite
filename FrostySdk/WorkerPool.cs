@@ -6,19 +6,19 @@ using System.Threading.Tasks;
 
 namespace FrostySdk
 {
-    // [DAI fix] the .NET thread pool can't be capped below one thread per core
+    // [Fork] the .NET thread pool can't be capped below one thread per core
     public static class WorkerPool
     {
         private static readonly object sync = new object();
         private static readonly Queue<Action> queue = new Queue<Action>();
-        // [DAI fix] run before queued jobs, since the For's caller waits on them
+        // [Fork] run before queued jobs, since the For's caller waits on them
         private static readonly Queue<Action> helpers = new Queue<Action>();
         private static int threadCount;
         private static int idleCount;
         private static int maxThreads = DefaultThreads;
         private static ThreadPriority priority = ThreadPriority.Lowest;
 
-        // [DAI fix] every CPU thread (was two fewer)
+        // [Fork] every CPU thread (was two fewer)
         public static int DefaultThreads => Environment.ProcessorCount;
 
         public static int MaxThreads => maxThreads;

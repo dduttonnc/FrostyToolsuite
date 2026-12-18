@@ -8,7 +8,7 @@ namespace FrostyModManager
 {
     public partial class MainWindow
     {
-        // [DAI fix] mods that replace only part of another mod are logged, and shown in a box where they can be turned off or ignored
+        // [Fork] mods that replace only part of another mod are logged, and shown in a box where they can be turned off or ignored
         // false means the player cancelled; action names the step that follows, null when nothing does.
         // [DAV fix] withSwapLibrary: the swap library warning goes in the same box, or on its own when there are no conflicts
         private bool CheckModConflicts(string action, ICollection<IFrostyMod> onlyWith = null, bool withSwapLibrary = false)
@@ -74,7 +74,7 @@ namespace FrostyModManager
                 mods, action, "Cancel", SwapLibraryTutorial != null ? "How to make a custom swap library" : null, OpenSwapLibraryTutorial);
         }
 
-        // [DAI fix] Frosty never gets around anti-cheat; the player is told before mods are applied
+        // [Fork] Frosty never gets around anti-cheat; the player is told before mods are applied
         private bool CheckAntiCheat(string action)
         {
             string profile = ProfilesLibrary.ProfileName;
