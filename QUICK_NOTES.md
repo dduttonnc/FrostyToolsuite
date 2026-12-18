@@ -20,6 +20,7 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 - Remove Mod(s) is now called Uninstall Mod(s)
 - Right-click an applied mod to disable or uninstall it
 - Options has a sidebar with a search box in both layouts. The page with tabs is gone
+- The Untested Profile warning uses short game names
 
 ### QoL
 - Update Profile SDK window: new Skip and Cancel buttons (idea from shoushou1106)
@@ -39,6 +40,7 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 ### General
 - .daimod files are only mentioned when Dragon Age: Inquisition is loaded
 - Crashes that left nothing in the log are now logged, and the next start adds any Frosty crash Windows recorded
+- Launch warns you when CryptBase.dll is missing, before the game hangs or crashes. Antivirus can delete it (idea from shoushou1106)
 
 ### DAI
 - Hair mods that only show on Mesh Quality Ultra can show on every setting: new experimental option, off by default
