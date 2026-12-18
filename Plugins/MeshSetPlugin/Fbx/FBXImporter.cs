@@ -1197,6 +1197,10 @@ namespace MeshSetPlugin
                         {
                             depthNodes[plain] = depthNodes[plain].Concat(depthNodes[d]).ToArray();
                             depthNodes[d] = new FbxNode[0];
+                            if (depthSections[d].BonesPerVertex > depthSections[plain].BonesPerVertex)
+                            {
+                                depthSections[plain].BonesPerVertex = depthSections[d].BonesPerVertex;
+                            }
                             m_logger?.Log("LOD {0}: the skin's shadow now uses the shadow section without UVs.", lodIndex);
                         }
                     }
