@@ -51,6 +51,7 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 - Linux (Steam): Steam no longer asks about 'custom arguments' when Veilguard's Launch Options already have -dataPath (untested on Linux)
 - Veilguard settings have their own page: Options > Dragon Age The Veilguard
 - Steam: new 'Skip Steam Restart' option, off by default. A last resort for the game closing right after launch when Steam runs in Windows compatibility mode. Launch asks about it when it finds that mode (untested on Steam)
+- Naerys's swap library guide opens inside Frosty now, with her screenshots (Help > Guides and the group's links). Help > Guides also links to Maze's in-depth guide
 
 ### Bug fixes
 - The Resources tab no longer freezes Frosty when 'Show conflicts only' is turned off
