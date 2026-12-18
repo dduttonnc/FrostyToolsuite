@@ -116,6 +116,9 @@ namespace MeshSetPlugin
         // [DAV fix] set while importing a mesh that has a cloth wrapping res
         private ClothWrappingImport m_cloth;
 
+        // test build: materials on the body skin shader
+        private readonly HashSet<int> m_skinMaterials = new HashSet<int>();
+
         // [DAI fix] what the import tried to split and couldn't, for the box after the import
         public List<string> DaiUnfixed { get; } = new List<string>();
 
@@ -236,6 +239,22 @@ namespace MeshSetPlugin
                         Guid matGuid = ((dynamic)matRef.Internal).Shader.Shader.External.FileGuid;
                         
                         materialShaderMap[id] = matGuid;
+                    }
+                }
+
+                m_skinMaterials.Clear();
+                if (hasDepth && ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard))
+                {
+                    int matIndex = 0;
+                    foreach (PointerRef matRef in ((dynamic)asset.RootObject).Materials)
+                    {
+                        Guid shaderGuid = ((dynamic)matRef.Internal).Shader.Shader.External.FileGuid;
+                        EbxAssetEntry shaderEntry = App.AssetManager.GetEbxEntry(shaderGuid);
+                        if (shaderEntry != null && shaderEntry.Name.IndexOf("BodySkin", StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            m_skinMaterials.Add(matIndex);
+                        }
+                        matIndex++;
                     }
                 }
                 
@@ -1165,6 +1184,21 @@ namespace MeshSetPlugin
                         target = 0;
                     }
                     depthNodes[target] = depthNodes[target].Concat(leftover).ToArray();
+                }
+
+                // test build: the skin goes in the first shadow depth section without UVs, its own depth section is left empty
+                if (m_skinMaterials.Count > 0)
+                {
+                    Func<MeshSetSection, bool> hasUvs = d => d.GeometryDeclDesc[0].Elements.Take(d.GeometryDeclDesc[0].ElementCount).Any(e => e.Usage >= VertexElementUsage.TexCoord0 && e.Usage <= VertexElementUsage.TexCoord7);
+                    int plain = depthSections.FindIndex(d => !hasUvs(d) && meshLod.IsSectionInCategory(d, MeshSubsetCategory.MeshSubsetCategory_Shadow));
+                    for (int d = 0; d < depthSections.Count && plain >= 0; d++)
+                    {
+                        if (d != plain && m_skinMaterials.Contains(depthSections[d].MaterialId) && hasUvs(depthSections[d]))
+                        {
+                            depthNodes[plain] = depthNodes[plain].Concat(depthNodes[d]).ToArray();
+                            depthNodes[d] = new FbxNode[0];
+                        }
+                    }
                 }
 
                 if (depthNodes.All(d => d.Length == 0))
