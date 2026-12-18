@@ -27,6 +27,7 @@ QoL:
 
 Performance:
 - Removing, uninstalling or adding many mods at once is much faster, also with the Resources tab open, where it could take minutes with a couple of hundred mods. The Resources tab itself opens much faster with lots of mods applied
+- The Mod Manager opens faster after a game is picked when your packs hold many mods
 
 General:
 - .daimod files are only mentioned when Dragon Age: Inquisition is loaded: the Install Mod window only offers them there, and the Input Mod Folders description and Diagnostic Logging no longer name them

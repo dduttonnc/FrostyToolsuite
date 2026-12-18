@@ -681,6 +681,7 @@ namespace FrostyModManager
 
             List<FrostyPack> daiBlockedPacks = new List<FrostyPack>();
             List<IFrostyMod> daiBlockedMods = new List<IFrostyMod>();
+            List<FrostyPack> loadedPacks = new List<FrostyPack>();
             foreach (string packName in Config.EnumerateKeys(ConfigScope.Pack))
             {
                 string values = Config.Get(packName, "", ConfigScope.Pack);
@@ -717,9 +718,16 @@ namespace FrostyModManager
                         }
                     }
 
-                    pack.AddMod(mod, isEnabled, backupFileName);
+                    if (pack.LoadMod(mod, isEnabled, backupFileName) && !loadedPacks.Contains(pack))
+                        loadedPacks.Add(pack);
                 }
             }
+
+            // [Fork] one config save for all packs, not one per mod
+            foreach (FrostyPack pack in loadedPacks)
+                pack.WriteToConfig();
+            if (loadedPacks.Count > 0)
+                Config.Save();
 
             if (daiBlockedPacks.Count > 0)
                 DaiRemoveAppliedOfficialPatch(daiBlockedPacks, daiBlockedMods);

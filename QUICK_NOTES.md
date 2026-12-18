@@ -32,6 +32,7 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 
 ### Performance
 - Removing, uninstalling or adding lots of mods at once is much faster, and so is the Resources tab
+- The Mod Manager opens faster when your packs hold lots of mods
 
 ### General
 - .daimod files are only mentioned when Dragon Age: Inquisition is loaded

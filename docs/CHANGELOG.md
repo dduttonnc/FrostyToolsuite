@@ -36,6 +36,7 @@ Data numbers: DAI ModData 10 -> 11.
 
 ### Performance
 - `FrostyPack.AddMods`/`RemoveMods` change the list and call `Refresh` once (one `Config.Save`, one `AppliedModsUpdated`). Add, Remove and pack import use them. `UninstallMods` runs `RefreshFilter` once after its loop. `UpdateConflicts` finds resources through a name hash to index `Dictionary` instead of `FindIndex`, which hashed the name again for every entry. Delete Everywhere skips the Resources tab rebuild per mod and does one at the end (`FrostyModManager/FrostyPack.cs`, `FrostyModManager/Windows/MainWindow.xaml.cs`, `FrostyModManager/Windows/MainWindow.Delete.cs`)
+- Startup pack load uses `FrostyPack.LoadMod` (no save), then writes each changed pack with `WriteToConfig` and calls `Config.Save` once. Before, every applied mod in every pack saved `manager_config.json` again (`FrostyModManager/FrostyPack.cs`, `FrostyModManager/Windows/MainWindow.xaml.cs`)
 
 ### General
 - `.daimod` is named for DAI only: the Install Mod file filter leaves it out for other games, `InputModFolders` description reworded, and the old-format line in `LogModDiagnostics` names it for DAI only (`FrostyModManager/Windows/MainWindow.xaml.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyModSupport/FrostyModExecutor.cs`)

@@ -40,6 +40,11 @@ namespace FrostyModManager
                 Refresh();
         }
 
+        // [Fork] startup load: entries only, the caller writes every pack and saves the config once
+        public bool LoadMod(IFrostyMod mod, bool isEnabled, string backupFileName) => AddEntry(mod, isEnabled, backupFileName);
+
+        public void WriteToConfig() => Config.Add(Name, ToConfigString(), ConfigScope.Pack);
+
         private bool AddEntry(IFrostyMod mod, bool isEnabled, string backupFileName)
         {
             if (DaiOfficialPatch.Is(mod))
