@@ -15,7 +15,7 @@ using System.Windows;
 
 namespace FrostyModManager
 {
-    // [DAI fix] Launch on the Load Profile window and desktop shortcuts: starts the game with a pack when ModData is already built, without loading the cache or the mod list
+    // [Fork] Launch on the Load Profile window and desktop shortcuts: starts the game with a pack when ModData is already built, without loading the cache or the mod list
     public static class QuickLaunch
     {
         public enum Result
@@ -113,7 +113,7 @@ namespace FrostyModManager
                     FileSystemManager fs = new FileSystemManager(Config.Get<string>("GamePath", "", ConfigScope.Game));
                     foreach (FileSystemSource source in ProfilesLibrary.Sources)
                         fs.AddSource(source.Path, source.SubDirs);
-                    fs.Initialize();
+                    fs.Initialize(KeyManager.Instance.GetKey("Key1"));
 
                     FrostyModExecutor check = new FrostyModExecutor { CheckOnly = true };
                     if (check.Run(fs, cancelToken.Token, task.TaskLogger, modsFolder, packFolder, args, mods.ToArray()) != 0)
@@ -181,7 +181,7 @@ namespace FrostyModManager
                     if (checking)
                         result = Result.NeedsBuild;
                     else
-                        FrostyMessageBox.Show($"The game couldn't be launched.\r\n\r\n{e.Message}", "Frosty Mod Manager");
+                        FrostyMessageBox.Show($"The game couldn't be launched.\r\n\r\n{e.Message}", "Universal Frosty Mod Manager");
                 }
             }, showCancelButton: true, cancelCallback: (task) => cancelToken.Cancel());
 

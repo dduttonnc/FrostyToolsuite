@@ -18,7 +18,7 @@ using System.Windows;
 
 namespace FrostyModManager
 {
-    // [DAI fix] Backup and Restore in the Advanced tools
+    // [Fork] Backup and Restore in the Advanced tools
     public static class BackupTools
     {
         public const string Extension = ".frostybackup";
@@ -28,6 +28,8 @@ namespace FrostyModManager
         private const int FormatVersion = 1;
         private const string SettingsFolder = "Settings/";
         private const string ModsFolder = "Mods/";
+        // for Delete Everywhere; Restore leaves these in the backup
+        private const string InputModsFolder = "Input Folder Mods/";
         private const string ManagerConfig = "manager_config.json";
         private const string SharedConfigFile = "shared_config.json";
         private const string PartEnding = ".part";
@@ -35,8 +37,12 @@ namespace FrostyModManager
         private const string RestoreTitle = "Restore From Backup";
         private const string KeyWarning = "Decryption keys are NOT included. If a game needed a key file (like DragonAgeTheVeilguard.key), back it up separately with Back Up Keys.";
         private const string SaveTip = "Next you pick where to save it. Another drive, a USB stick or a cloud folder (like OneDrive) is safest.";
+        // [Linux fix]
+        private const string LinuxSaveTip = "Next you pick where to save it. Another drive or a USB stick is safest. On Linux, don't save it inside the Wine or Proton prefix Frosty runs in: it is lost if that prefix is deleted.";
+        private const string SafetyFolder = "Frosty Backups";
         private const long Fat32Limit = 4L * 1024 * 1024 * 1024 - 1;
         private const int SafetyCopiesKept = 10;
+        private const int SafetyDaysKept = 30;
         private const string SafetyName = "Settings before restore ";
 
         private static readonly string[] settingsFiles = { ManagerConfig, SharedConfigFile, "editor_config.json" };
@@ -74,8 +80,31 @@ namespace FrostyModManager
 
         #region -- Backup --
 
-        // the caller saves the settings first
-        public static void BackUp(bool withMods)
+        // returns only once the task has ended: its window can be closed early with Alt+F4, which counts as Cancel
+        internal static void ShowTask(string title, string status, FrostyTaskCallback callback, Action cancel = null)
+        {
+            ManualResetEvent done = new ManualResetEvent(false);
+            FrostyTaskWindow.Show(title, status, (task) =>
+            {
+                try
+                {
+                    callback(task);
+                }
+                finally
+                {
+                    done.Set();
+                }
+            }, cancel != null, (task) => cancel?.Invoke());
+
+            if (!done.WaitOne(0))
+                cancel?.Invoke();
+            while (!done.WaitOne(0))
+                FrostyTaskWindow.Show(title, "Finishing", (task) => done.WaitOne());
+        }
+
+        // the caller saves the settings first; alsoHold: files added when they aren't in the Mods folder it backs up
+        // null when no backup was saved, otherwise the files that had to be left out
+        public static List<string> BackUp(bool withMods, List<string> alsoHold = null)
         {
             string title = withMods ? "Back Up Settings and Mods" : "Back Up Settings";
             string root = ModsRoot();
@@ -84,20 +113,25 @@ namespace FrostyModManager
             List<string> blocked = new List<string>();
 
             string intro;
+            int inputCount = 0;
             if (withMods)
             {
-                FrostyTaskWindow.Show(title, "Looking for mods", (task) => mods = FindMods(root, skipped, blocked));
-                intro = (mods.Count > 0)
-                    ? $"A full backup holds all your settings plus every mod for every game: {Count(mods.Count, "file")}, {SizeText(mods.Sum(m => m.Size))}, from\r\n{root}"
-                    : $"No mods were found in\r\n{root}\r\nso this backup will only hold your settings.";
+                ShowTask(title, "Looking for mods", (task) => mods = FindMods(root, skipped, blocked));
+                inputCount = AddInputFiles(mods, alsoHold, skipped);
+                List<ModFile> own = mods.Where(m => m.Entry.StartsWith(ModsFolder, StringComparison.Ordinal)).ToList();
+                intro = (own.Count > 0)
+                    ? $"A full backup holds all your settings plus every mod for every game: {Count(own.Count, "file")}, {SizeText(own.Sum(m => m.Size))}, from\r\n{root}"
+                    : $"No mods were found in\r\n{root}\r\nso this backup will only hold your settings" + (inputCount > 0 ? " and the files about to be deleted." : ".");
+                if (inputCount > 0)
+                    intro += $"\r\n\r\nIt also holds the {Count(inputCount, "file")} about to be deleted from outside that folder.";
             }
             else
             {
                 intro = "A settings backup holds everything the Mod Manager remembers, for all games: options, the game list, packs, load orders, categories and window layout.\r\n\r\nMods are not included. Use Back Up Settings and Mods for those.";
             }
 
-            if (FrostyMessageBox.Show($"{intro}\r\n\r\n{KeyWarning}\r\n\r\n{SaveTip}\r\n\r\nContinue?", title, MessageBoxButton.YesNo) != MessageBoxResult.Yes)
-                return;
+            if (FrostyMessageBox.Show($"{intro}\r\n\r\n{KeyWarning}\r\n\r\n{(WineSupport.IsWine ? LinuxSaveTip : SaveTip)}\r\n\r\nContinue?", title, MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+                return null;
 
             SaveFileDialog dialog = new SaveFileDialog
             {
@@ -105,25 +139,28 @@ namespace FrostyModManager
                 Filter = Filter,
                 DefaultExt = Extension,
                 AddExtension = true,
-                FileName = $"Frosty {(withMods ? "Full" : "Settings")} Backup {DateTime.Now:yyyy-MM-dd}"
+                // the time too, so a second backup on one day doesn't land on the first one's name
+                FileName = $"Frosty {(withMods ? "Full" : "Settings")} Backup {DateTime.Now:yyyy-MM-dd HH.mm}{Extension}"
             };
-            if (dialog.ShowDialog() != true)
-                return;
+            if (!Show(dialog))
+                return null;
 
             string path = dialog.FileName;
             if (IsInside(path, root))
             {
                 FrostyMessageBox.Show($"Pick a folder outside the Mods folder:\r\n{root}", title);
-                return;
+                return null;
             }
+            if (!OutsidePrefix(path, title))
+                return null;
             if (!HasRoom(path, mods.Sum(m => m.Size), true, title))
-                return;
+                return null;
 
             Exception error = null;
             bool cancelled = false;
             using (CancellationTokenSource cancel = new CancellationTokenSource())
             {
-                FrostyTaskWindow.Show(title, "", (task) =>
+                ShowTask(title, "", (task) =>
                 {
                     try
                     {
@@ -137,28 +174,57 @@ namespace FrostyModManager
                     {
                         error = e;
                     }
-                }, true, (task) => cancel.Cancel());
+                }, cancel.Cancel);
             }
 
             if (cancelled)
             {
                 FrostyMessageBox.Show("Backup cancelled. No file was saved.", title);
-                return;
+                return null;
             }
             if (error != null)
             {
                 App.Logger.Log("Backup failed: {0}", error.Message);
                 FrostyMessageBox.Show($"The backup couldn't be saved:\r\n{error.Message}\r\n\r\nNo file was saved.", title);
-                return;
+                return null;
             }
 
             App.Logger.Log("{0} saved to {1}", withMods ? "Full backup" : "Settings backup", path);
             string text = $"Backup saved ({SizeText(new FileInfo(path).Length)}):\r\n{path}\r\n\r\nRemember: decryption keys are not in it.";
+            if (inputCount > 0)
+                text += $"\r\n\r\nThe files from outside the Mods folder are in its {InputModsFolder.TrimEnd('/')} folder. Restore From Backup doesn't put those back: open the backup with 7-Zip, or rename a copy of it to .zip, to get them out.";
             if (skipped.Count > 0)
                 text += $"\r\n\r\nThese couldn't be read and were left out:\r\n{Shown(skipped)}";
-            if (blocked.Count > 0)
+            if (blocked.Any(file => !mods.Any(m => string.Equals(m.Path, file, StringComparison.OrdinalIgnoreCase))))
                 text += $"\r\n\r\n{OfficialPatchName} was left out: it's DAI Mod Manager's copy of the official game patch, not a mod.";
             FrostyMessageBox.Show(text, title);
+            return skipped;
+        }
+
+        private static int AddInputFiles(List<ModFile> mods, List<string> files, List<string> skipped)
+        {
+            int added = 0;
+            HashSet<string> held = new HashSet<string>(mods.Select(m => Path.GetFullPath(m.Path)), StringComparer.OrdinalIgnoreCase);
+            HashSet<string> used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string file in files ?? new List<string>())
+            {
+                try
+                {
+                    if (!held.Add(Path.GetFullPath(file)))
+                        continue;
+                    string name = Path.GetFileName(file);
+                    string entry = name;
+                    for (int i = 2; !used.Add(entry); i++)
+                        entry = i + "/" + name;
+                    mods.Add(new ModFile { Path = file, Entry = InputModsFolder + entry, Size = new FileInfo(file).Length });
+                    added++;
+                }
+                catch (Exception e) when (IsFileError(e))
+                {
+                    skipped.Add(file);
+                }
+            }
+            return added;
         }
 
         // only folders named after a game: a custom mods folder can hold anything else
@@ -282,7 +348,7 @@ namespace FrostyModManager
                     foreach (ModFile mod in mods)
                     {
                         cancel.ThrowIfCancellationRequested();
-                        task?.Update(mod.Entry.Substring(ModsFolder.Length), done * 100.0 / total);
+                        task?.Update(mod.Entry.Substring(mod.Entry.IndexOf('/') + 1), done * 100.0 / total);
 
                         FileStream stream;
                         try
@@ -354,11 +420,26 @@ namespace FrostyModManager
 
         #region -- Restore --
 
-        // the game profiles in the restored settings; null when no settings were changed
-        // afterwards the caller restarts Frosty without saving anything
-        // keysToo: a key backup can be picked as well, and is restored by RestoreKeys
-        public static List<string> Restore(bool keysToo = false)
+        public enum RestoreChoice { Cancel, Everything, ModsOnly }
+
+        // what the restore window shows before anything is changed
+        public class RestoreInfo
         {
+            public string Backup;
+            public List<string> NotInBackup = new List<string>();
+            public string OtherSettings;
+            public string Everything;
+            public string ModsOnly;
+            public string Notes;
+        }
+
+        // the game profiles in the restored settings; null when nothing was restored
+        // afterwards the caller restarts Frosty without saving anything, unless modsOnly: then no setting was touched
+        // fromLoadProfile: a key backup can be picked as well (restored by RestoreKeys), and no game is loaded yet
+        public static List<string> Restore(out bool modsOnly, bool fromLoadProfile = false)
+        {
+            modsOnly = false;
+            bool keysToo = fromLoadProfile;
             string other = OtherFrostyRunning();
             if (other != null)
             {
@@ -368,7 +449,7 @@ namespace FrostyModManager
 
             string filter = keysToo ? $"Frosty backups (*{Extension}, *{KeyExtension})|*{Extension};*{KeyExtension}" : Filter;
             OpenFileDialog dialog = new OpenFileDialog { Title = RestoreTitle, Filter = filter + "|All files (*.*)|*.*" };
-            if (dialog.ShowDialog() != true)
+            if (!Show(dialog))
                 return null;
 
             string path = dialog.FileName;
@@ -431,33 +512,52 @@ namespace FrostyModManager
                 }
 
                 List<string> games = ((JObject)settings["Games"]).Properties().Select(p => p.Name).ToList();
-                string root = RestoreModsRoot(settings);
-                List<ZipArchiveEntry> mods = zip.Entries.Where(e => e.FullName.StartsWith(ModsFolder, StringComparison.OrdinalIgnoreCase) && ModTarget(root, e.FullName) != null).ToList();
+                string settingsRoot = RestoreModsRoot(settings);
+                string currentRoot = ModsRoot();
+                List<ZipArchiveEntry> mods = zip.Entries.Where(e => e.FullName.StartsWith(ModsFolder, StringComparison.OrdinalIgnoreCase) && ModTarget(settingsRoot, e.FullName) != null).ToList();
                 HashSet<string> patchEntries = DaiOfficialPatches(mods);
                 long modBytes = mods.Sum(e => e.Length);
-                if (mods.Count > 0 && !HasRoom(Path.Combine(root, "x"), modBytes, false, RestoreTitle))
-                    return null;
 
                 string safetyName = $"{SafetyName}{DateTime.Now:yyyy-MM-dd HH.mm.ss}{Extension}";
                 string safety = Path.Combine(SafetyFolders()[0], safetyName);
                 bool hasSettings = File.Exists(Path.Combine(SettingsPath, ManagerConfig));
 
-                StringBuilder text = new StringBuilder("Restore this backup?\r\n\r\n");
-                text.Append($"{(manifest.Mods ? "Settings and mods" : "Settings")} backup from {manifest.Created:f}, made with Frosty {manifest.Frosty}.\r\n");
-                text.Append($"Games: {((games.Count > 0) ? string.Join(", ", games.Select(g => ProfilesLibrary.FindDisplayName(g))) : "none")}\r\n");
+                RestoreInfo info = new RestoreInfo();
+                info.Backup = $"{(manifest.Mods ? "Settings and mods" : "Settings")} backup from {manifest.Created:f}{Age(manifest.Created)}, made with Frosty {manifest.Frosty}.\r\n"
+                    + $"Games: {((games.Count > 0) ? string.Join(", ", games.Select(g => ProfilesLibrary.FindDisplayName(g))) : "none")}";
                 if (mods.Count > 0)
-                    text.Append($"Mods: {Count(mods.Count, "file")}, {SizeText(modBytes)}\r\n");
-                text.Append("\r\nThis replaces ALL current Mod Manager settings, for every game: options, the game list, packs, load orders, categories and window layout.");
+                    info.Backup += $"\r\nMods: {Count(mods.Count, "file")}, {SizeText(modBytes)}";
+                string changedPacks = null;
+                if (hasSettings)
+                    info.NotInBackup = NotInBackup(settings, out changedPacks, out info.OtherSettings);
+
+                StringBuilder text = new StringBuilder(((mods.Count > 0) ? "Restore Everything" : "Restoring it") + " replaces ALL current Mod Manager settings, for every game: options, the game list, packs, load orders, categories and window layout.");
                 if (zip.GetEntry(SettingsFolder + "editor_config.json") != null)
                     text.Append(" The Editor's settings are replaced too.");
                 text.Append((mods.Count > 0)
-                    ? $"\r\n\r\nThe mods are copied back into:\r\n{root}\r\nMods there with the same file name are replaced. Other mods you have now stay."
-                    : "\r\n\r\nThere are no mods in this backup, so your Mods folder is not touched.");
+                    ? $" The mods are copied back into:\r\n{settingsRoot}\r\nMods there with the same file name are replaced. Other mods you have now stay."
+                    : " There are no mods in this backup, so your Mods folder is not touched.");
+                if (changedPacks != null)
+                    text.Append($"\r\n\r\nPacks that go back to the mods and load order in the backup: {changedPacks}");
                 if (hasSettings)
-                    text.Append($"\r\n\r\nYour current settings are saved first, so you can undo this by restoring:\r\n{safety}");
-                text.Append("\r\n\r\nDecryption keys are not part of a backup, so none are restored. Key files you already have are left alone.");
-                text.Append("\r\n\r\nFrosty restarts when it's done.");
-                if (FrostyMessageBox.Show(text.ToString(), RestoreTitle, MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+                    text.Append($"\r\n\r\nYour current settings are saved first, so you can undo it by restoring:\r\n{safety}");
+                info.Everything = text.ToString();
+                if (mods.Count > 0)
+                {
+                    info.ModsOnly = "Mods Only copies the mods back and leaves every setting as it is now: the game list, packs, load orders and categories don't change.";
+                    if (!string.Equals(currentRoot, settingsRoot, StringComparison.OrdinalIgnoreCase))
+                        info.ModsOnly += $" The mods go into:\r\n{currentRoot}";
+                }
+                info.Notes = "Decryption keys are not part of a backup, so none are restored. Key files you already have are left alone."
+                    + ((fromLoadProfile && mods.Count > 0) ? "\r\n\r\nFrosty restarts after Restore Everything." : "\r\n\r\nFrosty restarts when it's done.");
+
+                RestoreChoice choice = RestoreBackupWindow.Ask(info);
+                if (choice == RestoreChoice.Cancel)
+                    return null;
+
+                bool onlyMods = choice == RestoreChoice.ModsOnly;
+                string root = onlyMods ? currentRoot : settingsRoot;
+                if (mods.Count > 0 && !HasRoom(Path.Combine(root, "x"), modBytes, false, RestoreTitle))
                     return null;
 
                 bool replaceSame = false;
@@ -468,7 +568,7 @@ namespace FrostyModManager
                     replaceSame = FrostyMessageBox.Show($"{these} already in your Mods folder, with the same size and date.\r\n\r\nRestore {((inPlace == 1) ? "it" : "them")} anyway?\r\n\r\nYes copies every mod from the backup again. No leaves the ones already there alone and only copies the rest.", RestoreTitle, MessageBoxButton.YesNo) == MessageBoxResult.Yes;
                 }
 
-                if (hasSettings)
+                if (hasSettings && !onlyMods)
                 {
                     safety = SaveSafetyCopy(safetyName, out string problem);
                     if (safety == null && FrostyMessageBox.Show($"Your current settings couldn't be saved first:\r\n{problem}\r\n\r\nRestore anyway? There will be no way to undo it.", RestoreTitle, MessageBoxButton.YesNo) != MessageBoxResult.Yes)
@@ -486,12 +586,15 @@ namespace FrostyModManager
                 List<string> failed = new List<string>();
                 using (CancellationTokenSource cancel = new CancellationTokenSource())
                 {
-                    FrostyTaskWindow.Show(RestoreTitle, "", (task) =>
+                    ShowTask(RestoreTitle, "", (task) =>
                     {
                         try
                         {
                             if (mods.Count > 0)
                                 ExtractMods(mods, patchEntries, ref root, modBytes, replaceSame, failed, ref copied, ref same, task, cancel.Token);
+
+                            if (onlyMods)
+                                return;
 
                             // from here the settings on disk are the restored ones
                             task.Update("Settings", 100);
@@ -507,7 +610,7 @@ namespace FrostyModManager
                         {
                             error = e;
                         }
-                    }, true, (task) => cancel.Cancel());
+                    }, cancel.Cancel);
                 }
 
                 if (cancelled)
@@ -527,8 +630,9 @@ namespace FrostyModManager
                     return games;
                 }
 
-                App.Logger.Log("Backup {0} restored", path);
-                StringBuilder result = new StringBuilder("Backup restored.");
+                modsOnly = onlyMods;
+                App.Logger.Log(onlyMods ? "Mods from backup {0} restored, settings left alone" : "Backup {0} restored", path);
+                StringBuilder result = new StringBuilder(onlyMods ? "Mods restored. Your settings were not changed." : "Backup restored.");
                 if (mods.Count > 0)
                     result.Append($"\r\n\r\n{Count(copied, "mod file")} copied" + ((same > 0) ? $", {same:N0} already there." : ".") + $"\r\n{root}");
                 if (patchEntries.Count > 0)
@@ -538,12 +642,13 @@ namespace FrostyModManager
                 if (safety != null)
                     result.Append($"\r\n\r\nThe settings you had are saved in:\r\n{safety}");
 
-                List<string> moved = MissingGames(settings);
+                List<string> moved = onlyMods ? new List<string>() : MissingGames(settings);
                 if (moved.Count > 0)
                     result.Append((moved.Count == 1)
                         ? $"\r\n\r\n{moved[0]} isn't in the folder the backup remembers. Frosty asks about it when it starts. Pick No there to choose its new folder."
                         : $"\r\n\r\nThese games aren't in the folders the backup remembers: {string.Join(", ", moved)}. Frosty asks about each one when it starts. Pick No there to choose its new folder.");
-                result.Append("\r\n\r\nFrosty restarts now.");
+                if (!onlyMods || !fromLoadProfile)
+                    result.Append("\r\n\r\nFrosty restarts now.");
                 FrostyMessageBox.Show(result.ToString(), RestoreTitle);
                 return games;
             }
@@ -640,6 +745,76 @@ namespace FrostyModManager
             }
         }
 
+        private static string Age(DateTime created)
+        {
+            int days = (DateTime.Now.Date - created.Date).Days;
+            return (days < 0) ? "" : (days == 0) ? " (today)" : (days == 1) ? " (yesterday)" : $" ({days:N0} days ago)";
+        }
+
+        // what the player has now and the backup doesn't: a restore of everything takes it away
+        // changedPacks: packs in both that differ, or null; otherSettings: the rest, which is mostly window sizes
+        private static List<string> NotInBackup(JObject backup, out string changedPacks, out string otherSettings)
+        {
+            changedPacks = null;
+            otherSettings = null;
+            List<string> lines = new List<string>();
+            JObject now;
+            try
+            {
+                now = JObject.Parse(File.ReadAllText(Path.Combine(SettingsPath, ManagerConfig)));
+            }
+            catch (Exception e) when (IsFileError(e) || e is JsonException)
+            {
+                return lines;
+            }
+
+            JObject nowGames = now["Games"] as JObject ?? new JObject();
+            JObject oldGames = backup["Games"] as JObject ?? new JObject();
+            JObject nowGlobal = now["GlobalOptions"] as JObject ?? new JObject();
+            JObject oldGlobal = backup["GlobalOptions"] as JObject ?? new JObject();
+
+            List<string> gone = nowGames.Properties().Where(g => oldGames[g.Name] == null).Select(g => ProfilesLibrary.FindDisplayName(g.Name)).ToList();
+            if (gone.Count > 0)
+                lines.Add($"{((gone.Count == 1) ? "This game leaves" : "These games leave")} the game list, with {((gone.Count == 1) ? "its" : "their")} packs and options: {string.Join(", ", gone)}");
+
+            List<string> packsGone = new List<string>();
+            List<string> packsChanged = new List<string>();
+            int others = nowGlobal.Properties().Count(o => o.Name != "SharedSettingsCheck" && o.Name != Windows.PrelaunchWindow2.CategoryNamesKey && oldGlobal[o.Name] == null);
+            foreach (JProperty game in nowGames.Properties())
+            {
+                if (!(game.Value is JObject nowGame) || !(oldGames[game.Name] is JObject oldGame))
+                    continue;
+
+                string name = ProfilesLibrary.FindDisplayName(game.Name);
+                JObject nowPacks = nowGame["Packs"] as JObject ?? new JObject();
+                JObject oldPacks = oldGame["Packs"] as JObject ?? new JObject();
+                List<string> missing = nowPacks.Properties().Where(p => oldPacks[p.Name] == null).Select(p => p.Name).ToList();
+                List<string> changed = nowPacks.Properties().Where(p => oldPacks[p.Name] != null && !JToken.DeepEquals(p.Value, oldPacks[p.Name])).Select(p => p.Name).ToList();
+                if (missing.Count > 0)
+                    packsGone.Add($"{name}: {string.Join(", ", missing)}");
+                if (changed.Count > 0)
+                    packsChanged.Add($"{name}: {string.Join(", ", changed)}");
+
+                JObject nowOptions = nowGame["Options"] as JObject ?? new JObject();
+                JObject oldOptions = oldGame["Options"] as JObject ?? new JObject();
+                others += nowOptions.Properties().Count(o => oldOptions[o.Name] == null);
+            }
+            if (packsGone.Count > 0)
+                lines.Add($"Packs that are deleted: {string.Join("; ", packsGone)}");
+            if (packsChanged.Count > 0)
+                changedPacks = string.Join("; ", packsChanged);
+
+            string[] oldCategories = (oldGlobal[Windows.PrelaunchWindow2.CategoryNamesKey]?.ToString() ?? "").Split('|');
+            List<string> categories = (nowGlobal[Windows.PrelaunchWindow2.CategoryNamesKey]?.ToString() ?? "").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries)
+                .Where(c => !oldCategories.Contains(c, StringComparer.OrdinalIgnoreCase)).ToList();
+            if (categories.Count > 0)
+                lines.Add($"Load Profile categories that are removed: {string.Join(", ", categories)}");
+
+            if (others > 0)
+                otherSettings = $"{Count(others, "setting")} you have now {((others == 1) ? "has" : "have")} no value in this backup and {((others == 1) ? "goes" : "go")} back to the default, like window sizes or the Load Profile layout. The backup was made before you set {((others == 1) ? "it" : "them")}, or by an older Frosty.";
+            return lines;
+        }
+
         // where the restored settings will look for mods
         private static string RestoreModsRoot(JObject settings)
         {
@@ -650,7 +825,7 @@ namespace FrostyModManager
                 if ((bool?)options?["UseCustomModsDirectory"] == true && !string.IsNullOrWhiteSpace(custom) && Path.IsPathRooted(custom) && Directory.Exists(Path.GetPathRoot(custom)))
                     return Path.GetFullPath(custom);
             }
-            catch (Exception e) when (IsFileError(e) || e is FormatException || e is InvalidCastException)
+            catch (Exception e) when (IsFileError(e) || e is FormatException || e is InvalidCastException || e is InvalidOperationException)
             {
                 // an unreadable setting means the default folder
             }
@@ -712,11 +887,119 @@ namespace FrostyModManager
         private static List<string> SafetyFolders()
         {
             List<string> folders = new List<string>();
+            // [Linux fix] Proton's Documents is inside the prefix and is lost with it
+            string linux = WineSupport.HostDocuments;
+            if (linux != null)
+                folders.Add(Path.Combine(linux, SafetyFolder));
             string documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
             if (!string.IsNullOrEmpty(documents))
-                folders.Add(Path.Combine(documents, "Frosty Backups"));
+                folders.Add(Path.Combine(documents, SafetyFolder));
             folders.Add(Path.Combine(SettingsPath, "Backups"));
             return folders;
+        }
+
+        // [Linux fix] moves safety copies saved inside the prefix to the Linux user's own Documents, returns how many
+        public static int MoveLinuxSafetyCopies(out string target)
+        {
+            target = null;
+            int moved = 0;
+            bool failed = false;
+            if (WineSupport.HostDocuments == null)
+                return 0;
+
+            try
+            {
+                List<string> folders = SafetyFolders();
+                target = folders[0];
+                foreach (string old in folders.Skip(1))
+                {
+                    if (!Directory.Exists(old))
+                        continue;
+                    foreach (string file in Directory.GetFiles(old, SafetyName + "*" + Extension))
+                    {
+                        // also true when both are one folder, as with plain Wine's linked Documents
+                        string copy = Path.Combine(target, Path.GetFileName(file));
+                        if (File.Exists(copy))
+                            continue;
+
+                        string part = copy + PartEnding;
+                        try
+                        {
+                            Directory.CreateDirectory(target);
+                            DeletePart(part);
+                            DateTime written = File.GetLastWriteTimeUtc(file);
+                            File.Copy(file, part, false);
+                            // a read-only source would make a read-only copy
+                            File.SetAttributes(part, FileAttributes.Normal);
+                            File.SetLastWriteTimeUtc(part, written);
+                            if (new FileInfo(part).Length != new FileInfo(file).Length)
+                                throw new IOException("the copy is not complete");
+                            File.Move(part, copy);
+                        }
+                        catch (Exception e) when (IsFileError(e))
+                        {
+                            DeletePart(part);
+                            if (!failed)
+                                App.Logger.Log("Linux: could not move {0} to {1} ({2}), so it stays where it is", file, target, e.Message);
+                            failed = true;
+                            continue;
+                        }
+                        TryDelete(file);
+                        if (!File.Exists(file))
+                            moved++;
+                    }
+                }
+            }
+            catch (Exception e) when (IsFileError(e))
+            {
+                App.Logger.Log("Linux: could not look for older safety copies ({0})", e.Message);
+            }
+            return moved;
+        }
+
+        private static void DeletePart(string part)
+        {
+            try
+            {
+                if (File.Exists(part))
+                {
+                    File.SetAttributes(part, FileAttributes.Normal);
+                    File.Delete(part);
+                }
+            }
+            catch (Exception e) when (IsFileError(e))
+            {
+            }
+        }
+
+        private static string linuxFolder;
+
+        // [Linux fix] under Wine the dialog starts in the Linux user's own Documents, then where the last one ended
+        private static bool Show(FileDialog dialog)
+        {
+            if (!WineSupport.IsWine)
+                return dialog.ShowDialog() == true;
+
+            string start = linuxFolder ?? WineSupport.HostDocuments;
+            if (start != null && Directory.Exists(start))
+                dialog.InitialDirectory = start;
+            if (dialog.ShowDialog() != true)
+                return false;
+            linuxFolder = Path.GetDirectoryName(dialog.FileName);
+            return true;
+        }
+
+        // [Linux fix] false when the player would rather not save inside the prefix
+        private static bool OutsidePrefix(string path, string title)
+        {
+            if (!WineSupport.IsWine || !WineSupport.IsInPrefix(Path.GetDirectoryName(path)))
+                return true;
+
+            string documents = WineSupport.HostDocuments;
+            string text = "That folder is inside the Wine or Proton prefix Frosty runs in. If that prefix is ever deleted or replaced, this file is gone with it.\r\n\r\n"
+                + ((documents != null && Directory.Exists(documents)) ? $"A safer place among your own Linux files is:\r\n{documents}" : "Your own Linux files are usually on the Z: drive.")
+                + "\r\n\r\nSave it here anyway?\r\n\r\nNo saves nothing, so you can start again and pick another folder.";
+            return FrostyMessageBox.Show(text, title, MessageBoxButton.YesNo) == MessageBoxResult.Yes;
         }
 
         // the file it was saved as, or null with the reason
@@ -732,7 +1015,9 @@ namespace FrostyModManager
                     Write(path, false, new List<ModFile>(), new List<string>(), null, CancellationToken.None);
 
                     // only its own copies: the player may keep backups in this folder too
-                    foreach (FileInfo old in new DirectoryInfo(folder).GetFiles(SafetyName + "*" + Extension).OrderByDescending(f => f.LastWriteTimeUtc).Skip(SafetyCopiesKept))
+                    // recent ones all stay, so a run of restores can't push out the copy from before the first one
+                    DateTime recent = DateTime.UtcNow.AddDays(-SafetyDaysKept);
+                    foreach (FileInfo old in new DirectoryInfo(folder).GetFiles(SafetyName + "*" + Extension).OrderByDescending(f => f.LastWriteTimeUtc).Skip(SafetyCopiesKept).Where(f => f.LastWriteTimeUtc < recent))
                         TryDelete(old.FullName);
                     return path;
                 }
@@ -755,7 +1040,7 @@ namespace FrostyModManager
                     using (process)
                     {
                         if (process.Id != self)
-                            return (name == "FrostyEditor") ? "the Editor" : "the other Frosty Mod Manager (it may be waiting in the background for a game to close)";
+                            return (name == "FrostyEditor") ? "the Editor" : "the other Universal Frosty Mod Manager (it may be waiting in the background for a game to close)";
                     }
                 }
             }
@@ -826,10 +1111,12 @@ namespace FrostyModManager
                 AddExtension = true,
                 FileName = $"Frosty Key Backup {DateTime.Now:yyyy-MM-dd}"
             };
-            if (dialog.ShowDialog() != true)
+            if (!Show(dialog))
                 return;
 
             string path = dialog.FileName;
+            if (!OutsidePrefix(path, KeyBackupTitle))
+                return;
             string part = path + PartEnding;
             try
             {
@@ -870,7 +1157,7 @@ namespace FrostyModManager
         public static void RestoreKeys()
         {
             OpenFileDialog dialog = new OpenFileDialog { Title = KeyRestoreTitle, Filter = KeyFilter + "|All files (*.*)|*.*" };
-            if (dialog.ShowDialog() == true)
+            if (Show(dialog))
                 RestoreKeys(dialog.FileName);
         }
 

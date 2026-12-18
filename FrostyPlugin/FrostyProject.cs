@@ -4,6 +4,8 @@ using FrostySdk.Managers;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
+using System.Linq;
 using Frosty.Hash;
 using FrostySdk.Resources;
 using Frosty.Core.Handlers;
@@ -102,22 +104,31 @@ namespace Frosty.Core
         {
             filename = inFilename;
 
+            bool binary;
             using (FileStream stream = new FileStream(inFilename, FileMode.Open, FileAccess.Read))
             {
-                if (ProjectFile.IsBinaryProject(stream))
-                    return InternalLoad(stream);
+                binary = ProjectFile.IsBinaryProject(stream);
+                if (binary && !InternalLoad(stream))
+                    return false;
             }
-            return LegacyLoad(inFilename);
+            if (!binary && !LegacyLoad(inFilename))
+                return false;
+
+            // [DAI fix]
+            int moved = DaiTextureChunks.MoveToGameChunks();
+            if (moved > 0)
+                App.Logger.Log("Moved {0} textures from older Editors onto the game's own chunks so they work on Low and Very Low. Save the project to keep this.", moved);
+            return true;
         }
 
-        // [DAI fix] set when a project could not be read
+        // [Fork] set when a project could not be read
         public string LoadError { get; private set; }
 
         // true when a failed load had already reverted the edits that were open
         public bool EditsReverted { get; private set; }
 
-        // [DAI fix] NativeReader hands back stale bytes past the end of the file, which made a bad project load forever
-        private class ProjectReader : NativeReader
+        // [Fork] NativeReader hands back stale bytes past the end of the file, which made a bad project load forever
+        internal class ProjectReader : NativeReader
         {
             public ProjectReader(Stream inStream)
                 : base(inStream)
@@ -154,371 +165,310 @@ namespace Frosty.Core
             // save to temporary file first
             string tempFilename = fi.FullName + ".tmp";
 
-            using (NativeWriter writer = new NativeWriter(new FileStream(tempFilename, FileMode.Create)))
+            // [Editor fix] a .tmp left by a failed swap may be the only copy, so it is kept
+            for (int i = 2; File.Exists(tempFilename) && !File.Exists(fi.FullName); i++)
+                tempFilename = fi.FullName + "." + i + ".tmp";
+
+            SaveFormat saveFormat = SaveFormat.Current;
+            ProjectFormat format = saveFormat.Project;
+
+            // [Editor fix] unsaved flags are cleared only once the new file is in place
+            List<AssetEntry> saved = new List<AssetEntry>();
+            string current = null;
+
+            try
             {
-                writer.Write(Magic);
-                writer.Write(FormatVersion);
-                writer.WriteNullTerminatedString(ProfilesLibrary.ProfileName);
-                writer.Write(creationDate.Ticks);
-                writer.Write(modifiedDate.Ticks);
-                writer.Write(gameVersion);
-
-                writer.WriteNullTerminatedString(modSettings.Title);
-                writer.WriteNullTerminatedString(modSettings.Author);
-                writer.WriteNullTerminatedString(modSettings.Category);
-                writer.WriteNullTerminatedString(modSettings.Version);
-                writer.WriteNullTerminatedString(modSettings.Description);
-                writer.WriteNullTerminatedString(modSettings.Link);
-                writer.WriteNullTerminatedString(modSettings.DexResourceName);
-
-                if (modSettings.Icon != null && modSettings.Icon.Length != 0)
+                using (NativeWriter writer = new NativeWriter(new FileStream(tempFilename, FileMode.Create)))
                 {
-                    writer.Write(modSettings.Icon.Length);
-                    writer.Write(modSettings.Icon);
-                }
-                else
-                {
-                    writer.Write(0);
-                }
+                    ProjectFileWriter file = new ProjectFileWriter(writer, format);
+                    file.WriteHeader(ProfilesLibrary.ProfileName, creationDate.Ticks, modifiedDate.Ticks, gameVersion);
+                    file.WriteModSettings(modSettings.Title, modSettings.Author, modSettings.Category, modSettings.Version, modSettings.Description,
+                        modSettings.Link, modSettings.DexResourceName, modSettings.Icon,
+                        new[] { modSettings.GetScreenshot(0), modSettings.GetScreenshot(1), modSettings.GetScreenshot(2), modSettings.GetScreenshot(3) },
+                        modSettings.DEXResource);
 
-                for (int i = 0; i < 4; i++)
-                {
-                    byte[] buf = modSettings.GetScreenshot(i);
-                    if (buf != null && buf.Length != 0)
+                    // -----------------------------------------------------------------------------
+                    // added data
+                    // -----------------------------------------------------------------------------
+
+                    // @todo: superbundles
+                    file.WriteAddedSuperBundleCount(0);
+
+                    // bundles
+                    file.BeginList();
+                    foreach (BundleEntry entry in App.AssetManager.EnumerateBundles(modifiedOnly: true))
                     {
-                        writer.Write(buf.Length);
-                        writer.Write(buf);
+                        if (entry.Added)
+                            file.WriteAddedBundle(entry.Name, App.AssetManager.GetSuperBundle(entry.SuperBundleId).Name, (int)entry.Type);
                     }
-                    else
+                    file.EndList();
+
+                    // ebx
+                    file.BeginList();
+                    foreach (EbxAssetEntry entry in App.AssetManager.EnumerateEbx(modifiedOnly: true))
                     {
-                        writer.Write(0);
+                        if (entry.IsAdded)
+                            file.WriteAddedEbx(entry.Name, entry.Guid);
                     }
-                }
+                    file.EndList();
 
-                if (modSettings.DEXResource != null && modSettings.DEXResource.Length != 0)
-                {
-                    writer.Write(modSettings.DEXResource.Length);
-                    writer.Write(modSettings.DEXResource);
-                }
-                else
-                {
-                    writer.Write(0);
-                }
-
-                // -----------------------------------------------------------------------------
-                // added data
-                // -----------------------------------------------------------------------------
-
-                // @todo: superbundles
-                writer.Write(0);
-
-                // bundles
-                long sizePosition = writer.Position;
-                writer.Write(0xDEADBEEF);
-
-                int count = 0;
-                foreach (BundleEntry entry in App.AssetManager.EnumerateBundles(modifiedOnly: true))
-                {
-                    if (entry.Added)
+                    // res
+                    file.BeginList();
+                    foreach (ResAssetEntry entry in App.AssetManager.EnumerateRes(modifiedOnly: true))
                     {
-                        writer.WriteNullTerminatedString(entry.Name);
-                        writer.WriteNullTerminatedString(App.AssetManager.GetSuperBundle(entry.SuperBundleId).Name);
-                        writer.Write((int)entry.Type);
-                        count++;
+                        if (entry.IsAdded)
+                            file.WriteAddedRes(entry.Name, entry.ResRid, entry.ResType, entry.ResMeta);
                     }
-                }
+                    file.EndList();
 
-                writer.Position = sizePosition;
-                writer.Write(count);
-                writer.Position = writer.Length;
-
-                // ebx
-                sizePosition = writer.Position;
-                writer.Write(0xDEADBEEF);
-
-                count = 0;
-                foreach (EbxAssetEntry entry in App.AssetManager.EnumerateEbx(modifiedOnly: true))
-                {
-                    if (entry.IsAdded)
+                    // chunks
+                    file.BeginList();
+                    foreach (ChunkAssetEntry entry in App.AssetManager.EnumerateChunks(modifiedOnly: true))
                     {
-                        writer.WriteNullTerminatedString(entry.Name);
-                        writer.Write(entry.Guid);
-                        count++;
+                        if (entry.IsAdded)
+                            file.WriteAddedChunk(entry.Id, entry.H32);
                     }
-                }
+                    file.EndList();
 
-                writer.Position = sizePosition;
-                writer.Write(count);
-                writer.Position = writer.Length;
+                    // -----------------------------------------------------------------------------
+                    // modified data
+                    // -----------------------------------------------------------------------------
 
-                // res
-                sizePosition = writer.Position;
-                writer.Write(0xDEADBEEF);
-
-                count = 0;
-                foreach (ResAssetEntry entry in App.AssetManager.EnumerateRes(modifiedOnly: true))
-                {
-                    if (entry.IsAdded)
+                    // ebx
+                    file.BeginList();
+                    foreach (EbxAssetEntry entry in App.AssetManager.EnumerateEbx(modifiedOnly: true, includeLinked: true))
                     {
-                        writer.WriteNullTerminatedString(entry.Name);
-                        writer.Write(entry.ResRid);
-                        writer.Write(entry.ResType);
-                        writer.Write(entry.ResMeta);
-                        count++;
-                    }
-                }
+                        current = entry.Name;
+                        ProjectFile.EbxRecord record = new ProjectFile.EbxRecord
+                        {
+                            Name = entry.Name,
+                            Linked = GetLinkedAssets(entry),
+                            Bundles = GetBundleNames(entry.AddedBundles),
+                            IsModified = entry.HasModifiedData
+                        };
 
-                writer.Position = sizePosition;
-                writer.Write(count);
-                writer.Position = writer.Length;
-
-                // chunks
-                sizePosition = writer.Position;
-                writer.Write(0xDEADBEEF);
-
-                count = 0;
-                foreach (ChunkAssetEntry entry in App.AssetManager.EnumerateChunks(modifiedOnly: true))
-                {
-                    if (entry.IsAdded)
-                    {
-                        writer.Write(entry.Id);
-                        writer.Write(entry.H32);
-                        count++;
-                    }
-                }
-
-                writer.Position = sizePosition;
-                writer.Write(count);
-                writer.Position = writer.Length;
-
-                // -----------------------------------------------------------------------------
-                // modified data
-                // -----------------------------------------------------------------------------
-
-                // ebx
-                sizePosition = writer.Position;
-                writer.Write(0xDEADBEEF);
-
-                count = 0;
-                foreach (EbxAssetEntry entry in App.AssetManager.EnumerateEbx(modifiedOnly: true, includeLinked: true))
-                {
-                    writer.WriteNullTerminatedString(entry.Name);
-                    SaveLinkedAssets(entry, writer);
-
-                    // bundles the asset has been added to
-                    writer.Write(entry.AddedBundles.Count);
-                    foreach (int bid in entry.AddedBundles)
-                        writer.WriteNullTerminatedString(App.AssetManager.GetBundleEntry(bid).Name);
-
-                    // if the asset has been modified
-                    writer.Write(entry.HasModifiedData);
-                    if (entry.HasModifiedData)
-                    {
-                        // mark asset as only transient modified
-                        writer.Write(entry.ModifiedEntry.IsTransientModified);
-                        writer.WriteNullTerminatedString(entry.ModifiedEntry.UserData);
-
-                        ModifiedResource modifiedResource = entry.ModifiedEntry.DataObject as ModifiedResource;
                         byte[] buf = null;
-                        bool bCustomHandler = modifiedResource != null;
+                        if (entry.HasModifiedData)
+                        {
+                            // mark asset as only transient modified
+                            record.IsTransientModified = entry.ModifiedEntry.IsTransientModified;
+                            record.UserData = entry.ModifiedEntry.UserData;
 
-                        if (bCustomHandler)
-                        {
-                            // asset is using a custom handler
-                            buf = modifiedResource.Save();
-                        }
-                        else
-                        {
-                            // asset is using just regular data
-                            EbxAsset asset = entry.ModifiedEntry.DataObject as EbxAsset;
-                            EbxWriteFlags writeFlags = EbxWriteFlags.IncludeTransient;
-                            if (ProfilesLibrary.EbxVersion == 6)
+                            ModifiedResource modifiedResource = entry.ModifiedEntry.DataObject as ModifiedResource;
+                            record.IsCustomHandler = modifiedResource != null;
+
+                            if (record.IsCustomHandler)
                             {
-                                // Preserve the original RIFF instance order in project saves
-                                writeFlags |= EbxWriteFlags.DoNotSort;
+                                // asset is using a custom handler
+                                buf = modifiedResource.Save();
                             }
-
-                            using (EbxBaseWriter ebxWriter = EbxBaseWriter.CreateProjectWriter(new MemoryStream(), writeFlags))
+                            else
                             {
-                                ebxWriter.WriteAsset(asset, App.AssetManager.GetAsset(entry));
-                                buf = ebxWriter.ToByteArray();
+                                // asset is using just regular data
+                                EbxAsset asset = entry.ModifiedEntry.DataObject as EbxAsset;
+                                EbxWriteFlags writeFlags = EbxWriteFlags.IncludeTransient;
+                                if (ProfilesLibrary.EbxVersion == 6)
+                                {
+                                    // Preserve the original RIFF instance order in project saves
+                                    writeFlags |= EbxWriteFlags.DoNotSort;
+                                }
+
+                                using (EbxBaseWriter ebxWriter = EbxBaseWriter.CreateProjectWriter(new MemoryStream(), writeFlags))
+                                {
+                                    ebxWriter.WriteAsset(asset, App.AssetManager.GetAsset(entry));
+                                    buf = ebxWriter.ToByteArray();
+                                }
                             }
                         }
 
-                        writer.Write(bCustomHandler);
-                        writer.Write(buf.Length);
-                        writer.Write(buf);
+                        file.WriteEbx(record, buf);
+
+                        if (updateDirtyState)
+                            saved.Add(entry);
                     }
+                    file.EndList();
 
-                    if (updateDirtyState)
-                        entry.IsDirty = false;
-
-                    count++;
-                }
-
-                writer.Position = sizePosition;
-                writer.Write(count);
-                writer.Position = writer.Length;
-
-                // res
-                sizePosition = writer.Position;
-                writer.Write(0xDEADBEEF);
-
-                count = 0;
-                foreach (ResAssetEntry entry in App.AssetManager.EnumerateRes(modifiedOnly: true))
-                {
-                    writer.WriteNullTerminatedString(entry.Name);
-                    SaveLinkedAssets(entry, writer);
-
-                    // bundles the asset has been added to
-                    writer.Write(entry.AddedBundles.Count);
-                    foreach (int bid in entry.AddedBundles)
-                        writer.WriteNullTerminatedString(App.AssetManager.GetBundleEntry(bid).Name);
-
-                    // if the asset has been modified
-                    writer.Write(entry.HasModifiedData);
-                    if (entry.HasModifiedData)
+                    // res
+                    file.BeginList();
+                    foreach (ResAssetEntry entry in App.AssetManager.EnumerateRes(modifiedOnly: true))
                     {
-                        writer.Write(entry.ModifiedEntry.Sha1);
-                        writer.Write(entry.ModifiedEntry.OriginalSize);
-                        if (entry.ModifiedEntry.ResMeta != null)
+                        current = entry.Name;
+                        ProjectFile.ResRecord record = new ProjectFile.ResRecord
                         {
-                            writer.Write(entry.ModifiedEntry.ResMeta.Length);
-                            writer.Write(entry.ModifiedEntry.ResMeta);
-                        }
-                        else
-                        {
-                            // no res meta
-                            writer.Write(0);
-                        }
-                        writer.WriteNullTerminatedString(entry.ModifiedEntry.UserData);
+                            Name = entry.Name,
+                            Linked = GetLinkedAssets(entry),
+                            Bundles = GetBundleNames(entry.AddedBundles),
+                            IsModified = entry.HasModifiedData
+                        };
 
-                        byte[] buffer = entry.ModifiedEntry.Data;
-                        if (entry.ModifiedEntry.DataObject != null)
+                        byte[] buffer = null;
+                        if (entry.HasModifiedData)
                         {
-                            ModifiedResource md = entry.ModifiedEntry.DataObject as ModifiedResource;
-                            buffer = md.Save();
+                            record.Sha1 = entry.ModifiedEntry.Sha1;
+                            record.OriginalSize = entry.ModifiedEntry.OriginalSize;
+                            record.ResMeta = entry.ModifiedEntry.ResMeta;
+                            record.UserData = entry.ModifiedEntry.UserData;
+
+                            buffer = entry.ModifiedEntry.Data;
+                            if (entry.ModifiedEntry.DataObject != null)
+                            {
+                                ModifiedResource md = entry.ModifiedEntry.DataObject as ModifiedResource;
+                                buffer = md.Save();
+                            }
                         }
 
-                        writer.Write(buffer.Length);
-                        writer.Write(buffer);
+                        file.WriteRes(record, buffer);
+
+                        if (updateDirtyState)
+                            saved.Add(entry);
                     }
+                    file.EndList();
 
-                    if (updateDirtyState)
-                        entry.IsDirty = false;
+                    // chunks
+                    List<ProjectFile.ChunkRecord> chunkRecords = new List<ProjectFile.ChunkRecord>();
 
-                    count++;
-                }
-
-                writer.Position = sizePosition;
-                writer.Write(count);
-                writer.Position = writer.Length;
-
-                // chunks
-                sizePosition = writer.Position;
-                writer.Write(0xDEADBEEF);
-
-                count = 0;
-                foreach (ChunkAssetEntry entry in App.AssetManager.EnumerateChunks(modifiedOnly: true))
-                {
-                    writer.Write(entry.Id);
-
-                    // bundles the asset has been added to
-                    writer.Write(entry.AddedBundles.Count);
-                    foreach (int bid in entry.AddedBundles)
-                        writer.WriteNullTerminatedString(App.AssetManager.GetBundleEntry(bid).Name);
-
-                    // superbundles the asset has been added to
-                    writer.Write(entry.AddedSuperBundles.Count);
-                    foreach (int sbid in entry.AddedSuperBundles)
-                        writer.WriteNullTerminatedString(App.AssetManager.GetSuperBundle(sbid).Name);
-
-                    writer.Write(entry.HasModifiedData ? entry.ModifiedEntry.FirstMip : entry.FirstMip);
-                    writer.Write(entry.HasModifiedData ? entry.ModifiedEntry.H32 : entry.H32);
-
-                    // if the asset has been modified
-                    writer.Write(entry.HasModifiedData);
-                    if (entry.HasModifiedData)
+                    file.BeginList();
+                    foreach (ChunkAssetEntry entry in App.AssetManager.EnumerateChunks(modifiedOnly: true))
                     {
-                        writer.Write(entry.ModifiedEntry.Sha1);
-                        writer.Write(entry.ModifiedEntry.LogicalOffset);
-                        writer.Write(entry.ModifiedEntry.LogicalSize);
-                        writer.Write(entry.ModifiedEntry.RangeStart);
-                        writer.Write(entry.ModifiedEntry.RangeEnd);
-                        writer.Write(entry.ModifiedEntry.AddToChunkBundle);
-                        writer.WriteNullTerminatedString(entry.ModifiedEntry.UserData);
+                        current = "chunk " + entry.Id;
+                        ProjectFile.ChunkRecord record = new ProjectFile.ChunkRecord
+                        {
+                            Id = entry.Id,
+                            Bundles = GetBundleNames(entry.AddedBundles),
+                            FirstMip = entry.HasModifiedData ? entry.ModifiedEntry.FirstMip : entry.FirstMip,
+                            H32 = entry.HasModifiedData ? entry.ModifiedEntry.H32 : entry.H32,
+                            IsModified = entry.HasModifiedData
+                        };
 
-                        writer.Write(entry.ModifiedEntry.Data.Length);
-                        writer.Write(entry.ModifiedEntry.Data);
+                        // superbundles the asset has been added to
+                        foreach (int sbid in entry.AddedSuperBundles)
+                            record.SuperBundles.Add(App.AssetManager.GetSuperBundle(sbid).Name);
+                        chunkRecords.Add(record);
+
+                        byte[] data = null;
+                        if (entry.HasModifiedData)
+                        {
+                            record.Sha1 = entry.ModifiedEntry.Sha1;
+                            record.LogicalOffset = entry.ModifiedEntry.LogicalOffset;
+                            record.LogicalSize = entry.ModifiedEntry.LogicalSize;
+                            record.RangeStart = entry.ModifiedEntry.RangeStart;
+                            record.RangeEnd = entry.ModifiedEntry.RangeEnd;
+                            record.AddToChunkBundle = entry.ModifiedEntry.AddToChunkBundle;
+                            record.UserData = entry.ModifiedEntry.UserData;
+                            data = entry.ModifiedEntry.Data;
+                        }
+
+                        file.WriteChunk(record, data);
+
+                        if (updateDirtyState)
+                            saved.Add(entry);
+                    }
+                    file.EndList();
+                    current = null;
+
+                    // custom actions. Frosty 1.0.6 reads one entry only, the plugins' entries go in the extra block
+                    List<ICustomAssetCustomActionHandler> pluginHandlers = new List<ICustomAssetCustomActionHandler>();
+                    foreach (string type in App.PluginManager.CustomAssetHandlers)
+                    {
+                        if (!saveFormat.IsFrosty106 || App.AssetManager.EnumerateCustomAssets(type, modifiedOnly: true).Any())
+                            pluginHandlers.Add(App.PluginManager.GetCustomAssetHandler(type));
                     }
 
-                    if (updateDirtyState)
-                        entry.IsDirty = false;
+                    file.BeginList();
+                    ICustomAssetCustomActionHandler legacyHandler = new LegacyCustomActionHandler();
+                    current = "the legacy file edits";
+                    legacyHandler.SaveToProject(writer);
+                    current = null;
+                    file.CountItem();
 
-                    count++;
+                    if (!saveFormat.IsFrosty106)
+                    {
+                        foreach (ICustomAssetCustomActionHandler customHandler in pluginHandlers)
+                        {
+                            current = "the edits of " + customHandler.GetType().Name;
+                            customHandler.SaveToProject(writer);
+                            current = null;
+                            file.CountItem();
+                        }
+                        pluginHandlers.Clear();
+                    }
+                    file.EndList();
+
+                    // what this layout cannot hold
+                    if (file.WriteExtra(modSettings.Link, chunkRecords, pluginHandlers.Count))
+                    {
+                        foreach (ICustomAssetCustomActionHandler customHandler in pluginHandlers)
+                        {
+                            current = "the edits of " + customHandler.GetType().Name;
+                            customHandler.SaveToProject(writer);
+                            current = null;
+                        }
+                    }
                 }
 
-                writer.Position = sizePosition;
-                writer.Write(count);
-                writer.Position = writer.Length;
-
-                // custom actions
-                sizePosition = writer.Position;
-                writer.Write(0xDEADBEEF);
-
-                count = 1;
-                ICustomAssetCustomActionHandler legacyHandler = new LegacyCustomActionHandler();
-                legacyHandler.SaveToProject(writer);
-
-                foreach (string type in App.PluginManager.CustomAssetHandlers)
-                {
-                    ICustomAssetCustomActionHandler customHandler = App.PluginManager.GetCustomAssetHandler(type);
-                    customHandler.SaveToProject(writer);
-                    count++;
-                }
-
-                writer.Position = sizePosition;
-                writer.Write(count);
-                writer.Position = writer.Length;
-
-                if (updateDirtyState)
-                    modSettings.ClearDirtyFlag();
+                if (new FileInfo(tempFilename).Length == 0)
+                    throw new IOException("the saved file came out empty");
+            }
+            catch (Exception e)
+            {
+                TryDelete(tempFilename);
+                if (current != null)
+                    throw new IOException(string.Format("{0} could not be saved: {1}", current, e.Message.TrimEnd('.')), e);
+                throw;
             }
 
-            if (File.Exists(tempFilename))
+            try
             {
-                bool isValid = false;
+                // replace existing project
+                File.Delete(fi.FullName);
+                File.Move(tempFilename, fi.FullName);
+                saveFailed = false;
 
-                // check project file to ensure it saved correctly
-                using (FileStream fs = new FileStream(tempFilename, FileMode.Open, FileAccess.Read))
+                if (updateDirtyState)
+                    App.Logger.Log("{0} saved in project format {1}, the one {2} opens", fi.Name, format.Version, format.Editor);
+            }
+            catch(IOException e) when ((e.HResult & 0x0000FFFF ) == 32)
+            {
+                Random r = new Random();
+
+                backupFilename = fi.FullName.Replace(".fbproject", "_" + r.Next(1000, 9999).ToString("D4") + ".fbproject");
+
+                try
                 {
-                    if (fs.Length > 0)
-                    {
-                        isValid = true;
-                    }
+                    File.Move(tempFilename, backupFilename);
+                }
+                catch (Exception e2)
+                {
+                    throw new IOException(string.Format("{0} is being used by another process: {1}. The saved copy is {2}", fi.Name, e2.Message.TrimEnd('.'), tempFilename), e2);
                 }
 
-                if (isValid)
+                FrostyMessageBox.Show(fi.Name + " is being used by another process and has failed to save.\n\nYour project has been saved and will now be loaded.", "Universal Frosty Editor");
+                saveFailed = true;
+            }
+            catch (Exception e)
+            {
+                if (File.Exists(fi.FullName))
                 {
-                    try
-                    {
-                        // replace existing project
-                        File.Delete(fi.FullName);
-                        File.Move(tempFilename, fi.FullName);
-                        saveFailed = false;
-                    }
-                    catch(IOException e) when ((e.HResult & 0x0000FFFF ) == 32)
-                    {
-                        Random r = new Random();
-
-                        FrostyMessageBox.Show(fi.Name + " is being used by another process and has failed to save.\n\nYour project has been saved and will now be loaded.", "Frosty Editor");
-
-                        backupFilename = fi.FullName.Replace(".fbproject", "_" + r.Next(1000, 9999).ToString("D4") + ".fbproject");
-
-                        File.Move(tempFilename, backupFilename);
-                        saveFailed = true;
-                    }
+                    TryDelete(tempFilename);
+                    throw;
                 }
+                throw new IOException(string.Format("{0} could not be put in place: {1}. The saved copy is {2}", fi.Name, e.Message.TrimEnd('.'), tempFilename), e);
+            }
+
+            foreach (AssetEntry entry in saved)
+                entry.IsDirty = false;
+            if (updateDirtyState)
+                modSettings.ClearDirtyFlag();
+        }
+
+        private static void TryDelete(string path)
+        {
+            try
+            {
+                File.Delete(path);
+            }
+            catch (Exception)
+            {
             }
         }
 
@@ -529,8 +479,39 @@ namespace Frosty.Core
 
         public void WriteToMod(string filename, ModSettings overrideSettings)
         {
+            WriteToMod(filename, overrideSettings, CancellationToken.None);
+        }
+
+        public void WriteToMod(string filename, ModSettings overrideSettings, CancellationToken cancelToken)
+        {
+            WriteToMod(filename, overrideSettings, false, cancelToken);
+        }
+
+        public void WriteToMod(string filename, ModSettings overrideSettings, bool editorLaunch, CancellationToken cancelToken)
+        {
             using (FrostyModWriter writer = new FrostyModWriter(new FileStream(filename, FileMode.Create), overrideSettings))
-                writer.WriteProject(this);
+                writer.WriteProject(this, editorLaunch, cancelToken);
+        }
+
+        private static List<ProjectFile.LinkedAsset> GetLinkedAssets(AssetEntry entry)
+        {
+            List<ProjectFile.LinkedAsset> linked = new List<ProjectFile.LinkedAsset>();
+            foreach (AssetEntry linkedEntry in entry.LinkedAssets)
+            {
+                if (linkedEntry is ChunkAssetEntry chunkEntry)
+                    linked.Add(new ProjectFile.LinkedAsset { Type = "chunk", Id = chunkEntry.Id });
+                else
+                    linked.Add(new ProjectFile.LinkedAsset { Type = linkedEntry.AssetType, Name = linkedEntry.Name });
+            }
+            return linked;
+        }
+
+        private static List<string> GetBundleNames(List<int> bundleIds)
+        {
+            List<string> names = new List<string>();
+            foreach (int bid in bundleIds)
+                names.Add(App.AssetManager.GetBundleEntry(bid).Name);
+            return names;
         }
 
         public static void SaveLinkedAssets(AssetEntry entry, NativeWriter writer)
@@ -678,6 +659,7 @@ namespace Frosty.Core
 
                 // if it is the same project, reset and revert all of the current assets
                 App.AssetManager.Reset();
+                App.WhitelistedBundles.Clear();
             }
             EditsReverted = true;
 
@@ -955,32 +937,34 @@ namespace Frosty.Core
                 NativeReader reader = new ProjectReader(stream);
                 reader.Position = file.CustomActionOffset;
 
-                int numItems = reader.ReadInt();
-                for (int i = 0; i < numItems; i++)
+                if (!LoadCustomActions(reader, version))
+                    return;
+
+                // what the project's layout could not hold, saved by this Editor after the custom actions
+                ProjectFile.Extra extra = ProjectFile.ReadExtra(reader, out bool isNewer);
+                if (isNewer)
+                    App.Logger.LogWarning("{0} has extra data from a newer Editor. It was left out.", DisplayName);
+                if (extra == null)
+                    return;
+
+                if (extra.Link != "")
                 {
-                    string typeString = reader.ReadNullTerminatedString();
-                    long position = reader.Position;
+                    modSettings.Link = extra.Link;
+                    modSettings.ClearDirtyFlag();
+                }
 
-                    ICustomAssetCustomActionHandler actionHandler = new LegacyCustomActionHandler();
-                    actionHandler.LoadFromProject(version, reader, typeString);
-
-                    foreach (var test in App.PluginManager.CustomAssetHandlers)
+                foreach (ProjectFile.ChunkRecord chunk in extra.Chunks)
+                {
+                    ChunkAssetEntry entry = App.AssetManager.GetChunkEntry(chunk.Id);
+                    foreach (string superBundle in chunk.SuperBundles)
                     {
-                        actionHandler = App.PluginManager.GetCustomAssetHandler(test);
-                        actionHandler.LoadFromProject(version, reader, typeString);
-                    }
-
-                    // @hack: fixes an issue where v11 projects incorrectly wrote a null custom handler
-                    if (version < 12)
-                        break;
-
-                    // [Editor fix] data for a plugin that isn't installed can't be skipped over, so stop here
-                    if (reader.Position == position)
-                    {
-                        App.Logger.LogWarning("{0} has '{1}' edits made with a plugin this Editor does not have. They were left out.", DisplayName, typeString);
-                        break;
+                        int sbid = App.AssetManager.GetSuperBundleId(superBundle);
+                        if (entry != null && sbid != -1 && !entry.AddedSuperBundles.Contains(sbid))
+                            entry.AddedSuperBundles.Add(sbid);
                     }
                 }
+
+                LoadCustomActions(reader, version);
             };
 
             FrostyTaskWindow.Show("Loading Project", "", (task) =>
@@ -999,7 +983,7 @@ namespace Frosty.Core
 
             if (LoadError != null)
             {
-                // [DAI fix] drop what was read so far
+                // [Fork] drop what was read so far
                 App.AssetManager.Reset();
                 return false;
             }
@@ -1008,7 +992,39 @@ namespace Frosty.Core
             return true;
         }
 
-        private static List<AssetEntry> ResolveLinkedAssets(List<ProjectFile.LinkedAsset> linkedAssets)
+        // false when the list had to be left early
+        private bool LoadCustomActions(NativeReader reader, uint version)
+        {
+            int numItems = reader.ReadInt();
+            for (int i = 0; i < numItems; i++)
+            {
+                string typeString = reader.ReadNullTerminatedString();
+                long position = reader.Position;
+
+                ICustomAssetCustomActionHandler actionHandler = new LegacyCustomActionHandler();
+                actionHandler.LoadFromProject(version, reader, typeString);
+
+                foreach (var test in App.PluginManager.CustomAssetHandlers)
+                {
+                    actionHandler = App.PluginManager.GetCustomAssetHandler(test);
+                    actionHandler.LoadFromProject(version, reader, typeString);
+                }
+
+                // @hack: fixes an issue where v11 projects incorrectly wrote a null custom handler
+                if (version < 12)
+                    return false;
+
+                // [Editor fix] data for a plugin that isn't installed can't be skipped over, so stop here
+                if (reader.Position == position)
+                {
+                    App.Logger.LogWarning("{0} has '{1}' edits made with a plugin this Editor does not have. They were left out.", DisplayName, typeString);
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        internal static List<AssetEntry> ResolveLinkedAssets(List<ProjectFile.LinkedAsset> linkedAssets)
         {
             List<AssetEntry> linkedEntries = new List<AssetEntry>();
             foreach (ProjectFile.LinkedAsset linkedAsset in linkedAssets)
@@ -1029,7 +1045,7 @@ namespace Frosty.Core
             return linkedEntries;
         }
 
-        private static List<int> ResolveBundles(List<string> bundleNames)
+        internal static List<int> ResolveBundles(List<string> bundleNames)
         {
             List<int> bundles = new List<int>();
             foreach (string bundleName in bundleNames)

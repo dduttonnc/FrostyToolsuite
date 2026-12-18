@@ -15,7 +15,7 @@ namespace Frosty.Core.Controls.Editors
         }
     }
 
-    // [DAI fix] several folders separated by "; ": the folder button opens a list to add, change or remove them, Clear removes them all
+    // [Fork] several folders separated by "; ": the folder button opens a list to add, change or remove them, Clear removes them all
     public class FrostyFolderListEditor : FrostyFolderPathEditor
     {
         protected override void CustomizeEditor(FrostyFolderPathControl editor, FrostyPropertyGridItemData item)
@@ -23,7 +23,7 @@ namespace Frosty.Core.Controls.Editors
             base.CustomizeEditor(editor, item);
             editor.MultipleFolders = true;
             editor.ListTitle = item.DisplayName;
-            editor.ListHint = "Frosty reads these folders, and the folders in them, for mods you haven't installed yet. Removing a folder here only takes it off the list.";
+            editor.ListHint = "Frosty reads these folders, and the folders in them, for mods you haven't installed yet. Removing a folder here only takes it off the list.\r\n\r\nThe list is in priority order: 1 is the highest. When the same mod is in more than one folder, Not Installed shows the copy from the higher folder. Drag a folder, or use Move Up and Move Down, to change the order.";
         }
     }
 
@@ -66,6 +66,7 @@ namespace Frosty.Core.Controls.Editors
 
         public string ListTitle { get; set; } = "Folders";
         public string ListHint { get; set; } = "";
+        public System.Func<string, string> FolderCheck { get; set; }
 
         private void UpdateBrowseToolTip()
         {
@@ -112,7 +113,7 @@ namespace Frosty.Core.Controls.Editors
         {
             if (MultipleFolders)
             {
-                Frosty.Core.Windows.FolderListWindow list = new Frosty.Core.Windows.FolderListWindow(ListTitle, ListHint, FolderList) { Owner = Window.GetWindow(this) };
+                Frosty.Core.Windows.FolderListWindow list = new Frosty.Core.Windows.FolderListWindow(ListTitle, ListHint, FolderList) { Owner = Window.GetWindow(this), FolderCheck = FolderCheck };
                 if (list.ShowDialog() == true)
                     Text = string.Join("; ", list.Folders);
                 return;

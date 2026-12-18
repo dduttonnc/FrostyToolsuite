@@ -1,6 +1,7 @@
 ﻿using Frosty.Controls;
 using Frosty.Hash;
 using System;
+using System.Data;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -27,10 +28,10 @@ namespace Frosty.Core.Controls.Editors
                 if (strValue == "" || strValue == null)
                     strValue = "0";
 
-                if (valueType == typeof(sbyte)) return sbyte.Parse(strValue);
-                else if (valueType == typeof(byte)) return byte.Parse(strValue);
-                else if (valueType == typeof(short)) return short.Parse(strValue);
-                else if (valueType == typeof(ushort)) return ushort.Parse(strValue);
+                if (valueType == typeof(sbyte)) return ParseNumber(valueType, strValue);
+                else if (valueType == typeof(byte)) return ParseNumber(valueType, strValue);
+                else if (valueType == typeof(short)) return ParseNumber(valueType, strValue);
+                else if (valueType == typeof(ushort)) return ParseNumber(valueType, strValue);
                 else if (valueType == typeof(int))
                 {
                     int tmpValue = 0;
@@ -55,10 +56,10 @@ namespace Frosty.Core.Controls.Editors
                     }
                     return tmpValue;
                 }
-                else if (valueType == typeof(long)) return long.Parse(strValue);
-                else if (valueType == typeof(ulong)) return ulong.Parse(strValue);
-                else if (valueType == typeof(float)) return float.Parse(strValue);
-                else if (valueType == typeof(double)) return double.Parse(strValue);
+                else if (valueType == typeof(long)) return ParseNumber(valueType, strValue);
+                else if (valueType == typeof(ulong)) return ParseNumber(valueType, strValue);
+                else if (valueType == typeof(float)) return ParseNumber(valueType, strValue);
+                else if (valueType == typeof(double)) return ParseNumber(valueType, strValue);
 
                 return 0;
             }
@@ -69,6 +70,10 @@ namespace Frosty.Core.Controls.Editors
                 {
                     value = value.Remove(0, 2);
                     return int.Parse(value, NumberStyles.HexNumber);
+                }
+                else if (TrySolve(value, out double result) && result >= int.MinValue && result <= uint.MaxValue)
+                {
+                    return unchecked((int)(long)result);
                 }
                 else
                 {
@@ -93,10 +98,10 @@ namespace Frosty.Core.Controls.Editors
                     if (strValue == "" || strValue == null)
                         return new ValidationResult(true, null);
 
-                    if (type == typeof(sbyte)) sbyte.Parse(strValue);
-                    else if (type == typeof(byte)) byte.Parse(strValue);
-                    else if (type == typeof(short)) short.Parse(strValue);
-                    else if (type == typeof(ushort)) ushort.Parse(strValue);
+                    if (type == typeof(sbyte)) ParseNumber(type, strValue);
+                    else if (type == typeof(byte)) ParseNumber(type, strValue);
+                    else if (type == typeof(short)) ParseNumber(type, strValue);
+                    else if (type == typeof(ushort)) ParseNumber(type, strValue);
                     else if (type == typeof(int))
                     {
                         try { int.Parse(strValue); }
@@ -111,10 +116,10 @@ namespace Frosty.Core.Controls.Editors
                         catch (Exception) { }
                         return new ValidationResult(true, null);
                     }
-                    else if (type == typeof(long)) long.Parse(strValue);
-                    else if (type == typeof(ulong)) ulong.Parse(strValue);
-                    else if (type == typeof(float)) float.Parse(strValue);
-                    else if (type == typeof(double)) double.Parse(strValue);
+                    else if (type == typeof(long)) ParseNumber(type, strValue);
+                    else if (type == typeof(ulong)) ParseNumber(type, strValue);
+                    else if (type == typeof(float)) ParseNumber(type, strValue);
+                    else if (type == typeof(double)) ParseNumber(type, strValue);
                 }
                 catch (Exception)
                 {
@@ -141,6 +146,40 @@ namespace Frosty.Core.Controls.Editors
             editor.VerticalContentAlignment = VerticalAlignment.Center;
             editor.Margin = new Thickness(-2, 0, 0, 0);
             editor.GotKeyboardFocus += (s, o) => { editor.SelectAll(); };
+            editor.AcceptsReturn = false;
+        }
+
+        // [Editor fix] a box that does not hold a plain number can hold a sum such as 2*3+1, as in Frosty 1.0.6.3
+        private static bool TrySolve(string expression, out double result)
+        {
+            result = 0;
+            try
+            {
+                object value = new DataTable().Compute(expression, null);
+                if (value is bool || value is string)
+                    return false;
+                result = Convert.ToDouble(value, CultureInfo.InvariantCulture);
+                return !double.IsNaN(result) && !double.IsInfinity(result);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static object ParseNumber(Type type, string text)
+        {
+            try
+            {
+                return Convert.ChangeType(text, type);
+            }
+            catch (FormatException)
+            {
+                if (!TrySolve(text, out double result))
+                    throw;
+                bool whole = type != typeof(float) && type != typeof(double);
+                return Convert.ChangeType(whole ? Math.Truncate(result) : result, type);
+            }
         }
     }
 }

@@ -8,7 +8,7 @@ using System.Windows.Threading;
 
 namespace FrostyModManager
 {
-    // [DAI fix] Post Launch Behavior option: what Frosty's window does once the game has been launched
+    // [Fork] Post Launch Behavior option: what Frosty's window does once the game has been launched
     public static class PostLaunch
     {
         // the Launch Platform watcher can wait this long for the game to come back after its first process closes

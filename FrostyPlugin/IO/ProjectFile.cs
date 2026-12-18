@@ -6,11 +6,14 @@ using System.IO;
 
 namespace Frosty.Core.IO
 {
-    // Index of a binary .fbproject: every field, with the asset data left in the file.
-    // Reading it needs no loaded game, and it fails before anything in the Editor is changed.
+    // index of a binary .fbproject with the asset data left in the file; needs no loaded game and fails before the Editor changes anything
     public sealed class ProjectFile
     {
         public const ulong Magic = 0x00005954534F5246;
+
+        // optional block after the custom actions, for what the project's layout cannot hold
+        public const ulong ExtraMagic = 0x02005954534F5246;
+        public const uint ExtraVersion = 1;
 
         public struct Span
         {
@@ -127,8 +130,47 @@ namespace Frosty.Core.IO
         // where the custom action list starts (its count), -1 when the file ends before it
         public long CustomActionOffset = -1;
 
+        // what a layout could not hold: the mod page link and the superbundles chunks were added to
+        public sealed class Extra
+        {
+            public string Link = "";
+            public List<ChunkRecord> Chunks = new List<ChunkRecord>();
+        }
+
+        // reads the block after the custom actions, leaving the reader at its own custom actions. Null when there is none
+        public static Extra ReadExtra(NativeReader reader, out bool isNewer)
+        {
+            isNewer = false;
+            if (reader.Length - reader.Position < 12 || reader.ReadULong() != ExtraMagic)
+                return null;
+
+            if (reader.ReadUInt() > ExtraVersion)
+            {
+                isNewer = true;
+                return null;
+            }
+
+            Extra extra = new Extra { Link = reader.ReadNullTerminatedString() };
+            int numChunks = reader.ReadInt();
+            for (int i = 0; i < numChunks; i++)
+            {
+                ChunkRecord chunk = new ChunkRecord { Id = reader.ReadGuid() };
+                int numSuperBundles = reader.ReadInt();
+                for (int j = 0; j < numSuperBundles; j++)
+                    chunk.SuperBundles.Add(reader.ReadNullTerminatedString());
+                extra.Chunks.Add(chunk);
+            }
+            return extra;
+        }
+
         private ProjectFile()
         {
+        }
+
+        // [Editor fix] an index filled in by hand, for projects from early Editors that have no binary layout
+        internal static ProjectFile CreateEmpty(string profile)
+        {
+            return new ProjectFile { Format = ProjectFormat.Frosty106Layout, Profile = profile };
         }
 
         public static bool IsBinaryProject(Stream stream)
@@ -138,6 +180,32 @@ namespace Frosty.Core.IO
             bool isBinary = stream.Read(head, 0, 8) == 8 && BitConverter.ToUInt64(head, 0) == Magic;
             stream.Position = start;
             return isBinary;
+        }
+
+        // The game profile a binary project was saved for, or null when the file does not say.
+        public static string PeekProfile(string path)
+        {
+            try
+            {
+                using (FileStream stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                {
+                    byte[] head = new byte[12 + 128];
+                    int count = stream.Read(head, 0, head.Length);
+                    if (count < 13 || BitConverter.ToUInt64(head, 0) != Magic)
+                        return null;
+
+                    int end = Array.IndexOf(head, (byte)0, 12, count - 12);
+                    return end > 12 ? System.Text.Encoding.ASCII.GetString(head, 12, end - 12) : null;
+                }
+            }
+            catch (IOException)
+            {
+                return null;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return null;
+            }
         }
 
         // Throws InvalidDataException with a readable reason when the file cannot be read.

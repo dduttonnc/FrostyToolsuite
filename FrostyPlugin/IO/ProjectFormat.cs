@@ -58,6 +58,12 @@ namespace Frosty.Core.IO
             new ProjectFormat(19, Current, link: true, dex: true, superBundles: true, mipFirst: true),
         };
 
+        public static IReadOnlyList<ProjectFormat> All => s_formats;
+
+        // what Frosty Editor 1.0.6 saves and opens
+        public static ProjectFormat Frosty106Layout => s_formats[5];
+        public static ProjectFormat NewestLayout => s_formats[s_formats.Length - 1];
+
         public static IEnumerable<ProjectFormat> For(uint version)
         {
             foreach (ProjectFormat format in s_formats)

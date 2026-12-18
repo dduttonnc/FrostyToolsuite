@@ -33,6 +33,8 @@ namespace TexturePlugin
                 return outBuf;
             }
         }
+        // [Fork] 0 for an entry the converter didn't fill
+        public long Size => data == IntPtr.Zero ? 0 : size;
         private IntPtr data;
         private long size;
     }
@@ -275,6 +277,7 @@ namespace TexturePlugin
 
                 bool bFailed = false;
                 string errorMsg = "";
+                bool finished = false;
 
                 FrostyTaskWindow.Show("Importing Texture", "", (task) =>
                 {
@@ -496,7 +499,27 @@ namespace TexturePlugin
                                 }
 
                                 // modify chunk
-                                if (ProfilesLibrary.MustAddChunks && chunkEntry.Bundles.Count == 0 && !chunkEntry.IsAdded)
+                                if (DaiTextureChunks.IsDai)
+                                {
+                                    // [DAI fix] keep the game's chunk id and the texture whole
+                                    if (chunkEntry.IsAdded)
+                                    {
+                                        // imported by an older Editor onto a new chunk: move it back to the game's
+                                        ChunkAssetEntry gameChunk = App.AssetManager.GetChunkEntry(DaiTextureChunks.GameChunkId(resEntry));
+                                        if (gameChunk != null)
+                                        {
+                                            resEntry.LinkedAssets.Remove(chunkEntry);
+                                            App.AssetManager.RevertAsset(chunkEntry);
+                                            m_textureAsset.ChunkId = gameChunk.Id;
+                                            chunkEntry = gameChunk;
+                                        }
+                                    }
+
+                                    App.AssetManager.ModifyChunk(m_textureAsset.ChunkId, buffer, ((newTextureAsset.Flags & TextureFlags.OnDemandLoaded) != 0 || newTextureAsset.Type != TextureType.TT_2d) ? null : newTextureAsset);
+                                    if (chunkEntry.ModifiedEntry != null)
+                                        DaiTextureChunks.KeepWhole(chunkEntry.ModifiedEntry, buffer.Length);
+                                }
+                                else if (ProfilesLibrary.MustAddChunks && chunkEntry.Bundles.Count == 0 && !chunkEntry.IsAdded)
                                 {
                                     // DAI requires adding new chunks if in chunks bundle
                                     List<int> sbIds = chunkEntry.SuperBundles;
@@ -534,7 +557,17 @@ namespace TexturePlugin
                     }
 
                     ReleaseBlob(blob);
+                    finished = true;
                 });
+
+                // [Editor fix] an import stopped by an error is not reported as a success
+                if (!finished)
+                {
+                    bFailed = true;
+                    errorMsg = "the reason is in the line above";
+                    if (m_renderer.Screen is TextureScreen failedScreen)
+                        failedScreen.TextureAsset = m_textureAsset;
+                }
 
                 string message = "Texture " + ofd.FileName + " failed to import: " + errorMsg;
                 if (!bFailed)
@@ -677,14 +710,28 @@ namespace TexturePlugin
             if (!bResult)
                 return;
 
+            string error = null;
             FrostyTaskWindow.Show("Exporting Texture", AssetEntry.Filename, (task) =>
             {
                 string[] filters = new string[] { "*.png", "*.tga", "*.hdr", "*.dds" };
 
                 TextureExporter exporter = new TextureExporter();
-                exporter.Export(m_textureAsset, sfd.FileName, filters[sfd.FilterIndex - 1]);
+                try
+                {
+                    exporter.Export(m_textureAsset, sfd.FileName, filters[sfd.FilterIndex - 1]);
+                }
+                catch (InvalidOperationException ex)
+                {
+                    error = ex.Message;
+                }
             });
-            logger.Log("Texture successfully exported to " + sfd.FileName);
+            if (error != null)
+            {
+                FrostyMessageBox.Show(error, "Frosty Editor", MessageBoxButton.OK);
+                return;
+            }
+            if (!FrostyTaskWindow.LastTaskFailed)
+                logger.Log("Texture successfully exported to " + sfd.FileName);
         }
 
         private void GetPixelFormat(TextureUtils.DDSHeader header, out string pixelFormat, out TextureFlags flags)

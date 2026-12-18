@@ -122,8 +122,11 @@
     <Compile Include="IO\LegacyBinarySbReader.cs" />
     <Compile Include="IO\LegacyDeltaSbReader.cs" />
     <Compile Include="IO\NativeReader.cs" />
+    <Compile Include="DaiHairLods.cs" />
     <Compile Include="DataVersions.cs" />
     <Compile Include="DiagnosticLog.cs" />
+    <Compile Include="WineSupport.cs" />
+    <Compile Include="WineLaunch.cs" />
     <Compile Include="HandlerTiming.cs" />
     <Compile Include="DbObject.cs" />
     <Compile Include="IO\NativeWriter.cs" />

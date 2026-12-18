@@ -168,7 +168,7 @@ namespace Frosty.Core
         public void RunPreLaunchActions(ILogger logger, PluginManagerType type, CancellationToken cancelToken) => RunExecutionActions(true, logger, type, cancelToken);
         public void RunPostLaunchActions(ILogger logger, PluginManagerType type, CancellationToken cancelToken) => RunExecutionActions(false, logger, type, cancelToken);
 
-        // [DAI fix] a launch action from an outdated plugin is logged and skipped instead of crashing the launch
+        // [Fork] a launch action from an outdated plugin is logged and skipped instead of crashing the launch
         private void RunExecutionActions(bool preLaunch, ILogger logger, PluginManagerType type, CancellationToken cancelToken)
         {
             if (preLaunch)
@@ -198,7 +198,7 @@ namespace Frosty.Core
         private Type m_unusedDatapathFix;
         private int m_unusedDatapathFixIndex;
 
-        // [DAI fix] DatapathFix writes its exe each time it loads, which Windows Defender can flag, so it only loads for games that use it
+        // [Fork] DatapathFix writes its exe each time it loads, which Windows Defender can flag, so it only loads for games that use it
         private bool IsUnusedDatapathFix(Type type)
         {
             if (type.FullName != DatapathFixActionName || App.FileSystemManager == null
@@ -273,7 +273,7 @@ namespace Frosty.Core
         /// <returns>A collection of loaded plugins.</returns>
         public IEnumerable<Plugin> LoadedPlugins => m_loadedPlugins;
 
-        // [DAI fix] every plugin found, also the ones not used by this game (UIv2 Plugins page)
+        // [Fork] every plugin found, also the ones not used by this game (UIv2 Plugins page)
         public IEnumerable<Plugin> Plugins => m_plugins;
 
         /// <summary>

@@ -12,7 +12,7 @@ using System.Windows.Input;
 
 namespace FrostyModManager
 {
-    // [DAI fix] Highlight New Mods: a category with a mod installed but not clicked yet is bold, with * after its count
+    // [Fork] Highlight New Mods: a category with a mod installed but not clicked yet is bold, with * after its count
     public partial class MainWindow
     {
         internal const string HighlightNewModsKey = "HighlightNewMods";
@@ -143,6 +143,17 @@ namespace FrostyModManager
         {
             names.UnionWith(mods.Select(mod => mod.Filename).Where(name => name != null));
             Changed();
+        }
+
+        // Clear New: every mod at once
+        internal bool Clear()
+        {
+            if (names.Count == 0)
+                return false;
+
+            names.Clear();
+            Changed();
+            return true;
         }
 
         internal bool Remove(IEnumerable<IFrostyMod> mods)

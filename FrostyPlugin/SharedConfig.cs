@@ -13,7 +13,7 @@ using Newtonsoft.Json.Linq;
 
 namespace Frosty.Core
 {
-    // [DAI fix] settings the Mod Manager and the Editor both use are kept in one file, so they can't differ between the two
+    // [Fork] settings the Mod Manager and the Editor both use are kept in one file, so they can't differ between the two
     public static class SharedConfig
     {
         // the Editor's own switch for going back to separate settings
@@ -39,7 +39,7 @@ namespace Frosty.Core
             "CommandLineArgs",
             "DatapathFixEnabled", "DatapathFixFirstLaunch",
             "PlatformLaunchingEnabled", "Platform", "ShouldRelaunchPlatform",
-            DaiPatchVersion.VersionKey, DaiPatchVersion.AskKey, Windows.DaiPatchVersionOptionsData.ShadowRepairKey,
+            DaiPatchVersion.VersionKey, DaiPatchVersion.AskKey, Windows.DaiPatchVersionOptionsData.ShadowRepairKey, Windows.DaiPatchVersionOptionsData.HairLodKey,
             Windows.DeadSpaceOptionsData.AddOnsKey, Windows.DeadSpaceOptionsData.SaveFilesKey,
             DeadSpaceOtherFrosty.CheckKey, DeadSpaceOtherFrosty.FilesNoAskKey, DeadSpaceOtherFrosty.DataNoAskKey,
             MirrorsEdgeOfflineFix.EnabledKey,
