@@ -29,6 +29,17 @@ DAV is a much newer Frostbite and shares little with DAI.
 - The cache is several times bigger than any other game's. `CasAssetLoader.Veilguard.cs` reads each bundle's asset lists straight from its bytes on the worker threads, and `CacheReadStream` reads the cache file in blocks.
 - Data numbers: cache revision 0, ModData version 2.
 
+### Meshes
+
+What the Editor's mesh import relies on, checked against the whole game in December 2026 (a census of 8,929 meshes and a round trip of 541 outfits):
+
+- Each LOD has named visible sections and unnamed depth sections (ZOnly and Shadow). A section's `MaterialId` is its index in the mesh asset's `Materials` list.
+- Most materials have a depth section of their own. A material without one shares another's, and in 99.4% of the game's part LODs that's the first Shadow depth section without UVs. 7,661 depth sections hold two parts or more, none of them with UVs.
+- Whether a depth section has `TexCoord0` follows the material's shader. `Character_Wardrobe_Master` has none, `Human_BodySkin_Master` and `Character_Wardrobe_Master_2Sided_Alpha` have it.
+- Imported skin smears under FSR upscaling when it's drawn in its own depth section (the one with UVs), while the game's own skin there is fine. Why is still unknown. The import moves the skin to the plain shadow section.
+- `BonesPerVertex` keeps the bone count in its low 4 bits. The high 4 bits are kept as they are (meaning unknown). A vertex's bones fill 8 slots from the end: `BoneIndices` and `BoneWeights` are slots 4 to 7, `BoneIndices2` and `BoneWeights2` slots 0 to 3. Depth sections on LOD 2 to 5 often have only the first pair and a limit of 4, 2 or 1 bones.
+- The per-bone bounding boxes and the surface area can stay as the game has them. Rebuilding them on import was tried and changed nothing in game.
+
 ### Launch
 
 Like the other newer games, DAV needs Frosty's `CryptBase.dll` in the game folder. On some Windows 10 setups it loaded too late and the game closed about a second after starting.

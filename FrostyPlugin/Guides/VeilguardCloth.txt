@@ -75,6 +75,10 @@ Revert the mesh. The game's cloth wrapping and simulation that an import changed
 
 To keep your mesh and only get the game's simulation back, open View > Chunk/Res Editor, find the simulation (type EAClothAssetData), right-click it and pick Revert.
 
+## Ghosting in motion
+
+A mesh imported with an older Editor can ghost, blur or smear when it moves with frame generation or upscaling on. To fix it, import the FBX of every mesh of the outfit again and leave **Don't Fix Stretched Shadows** unticked, then save. When the mesh has skin, the Log shows `the skin's shadow now uses the shadow section without UVs` for each LOD. Jewelry and other thin parts can still fade with FSR upscaling, and body paint smears under FSR in the game's own outfits too.
+
 ## Known limits
 
 - A new simulation can't be made from nothing. A garment needs the game's cloth to start from.
