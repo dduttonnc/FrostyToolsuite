@@ -76,6 +76,10 @@ namespace Frosty.Core.Controls.Editors
         private void FrostyCStringControl_TargetUpdated(object sender, DataTransferEventArgs e)
         {
             Text = Value;
+
+            // [Editor fix] a string ID shows its text again after the value changes (a revert, for example), as in Frosty 1.0.6.3
+            if (!IsKeyboardFocusWithin)
+                ShowStringDisplay();
         }
     }
 }

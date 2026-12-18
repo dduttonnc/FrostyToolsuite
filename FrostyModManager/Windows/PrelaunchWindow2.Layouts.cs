@@ -14,8 +14,7 @@ using System.Windows.Threading;
 
 namespace FrostyModManager.Windows
 {
-    // [DAI fix] Layout drop-down: the Original Load Profile window and the Split View and Shelves layouts, all on the same game list.
-    // Categories and Manual sort are only in the new layouts
+    // [Fork] Layout drop-down: Original, Split View and Shelves share one game list; categories and Manual sort are only in the two new ones
     public partial class PrelaunchWindow2
     {
         private const string LayoutKey = "ProfileLayout";
@@ -63,7 +62,7 @@ namespace FrostyModManager.Windows
                 SortComboBox.SelectedIndex = Array.IndexOf(profileSorts, "AToZ");
         }
 
-        // [DAI fix] CPU Threads in Shelves, kept in step with the Original one
+        // [Fork] CPU Threads in Shelves, kept in step with the Original one
         private void FillShelvesThreadsComboBox()
         {
             foreach (ComboBoxItem item in ThreadsComboBox.Items)
@@ -74,7 +73,7 @@ namespace FrostyModManager.Windows
 
         private bool minSizePending;
 
-        // [DAI fix] the window can't shrink past its bars or the clicked game's options
+        // [Fork] the window can't shrink past its bars or the clicked game's options
         private void ScheduleMinSize()
         {
             if (minSizePending || !IsLoaded)
@@ -113,7 +112,7 @@ namespace FrostyModManager.Windows
             switch (layout)
             {
                 case SplitViewLayout:
-                    double options = new[] { V3ShadowPanel, V3PatchRow, V3EarlyLoaderPanel }.Max(RowWidth) + 64;
+                    double options = new[] { V3ShadowPanel, V3PatchRow, V3EarlyLoaderPanel, V3SteamRestartPanel }.Max(RowWidth) + 64;
                     width = V3Root.ColumnDefinitions[0].ActualWidth + Math.Max(28 + RowWidth(V3FooterLeft) + RowWidth(V3FooterRight), options);
                     height = 360;
                     if (V3Details.Visibility == Visibility.Visible)
@@ -243,6 +242,7 @@ namespace FrostyModManager.Windows
                 V3StatusText.Text = v3.NotSupported ? "Not Supported" : IsTested(v3.ProfileName) ? "Tested" : "Untested";
                 V3StatusText.SetResourceReference(TextBlock.ForegroundProperty, status);
                 V3StatusBack.SetResourceReference(Border.BackgroundProperty, status);
+                V3AntiCheatBadge.Visibility = v3.AntiCheat ? Visibility.Visible : Visibility.Collapsed;
                 V3StatusBadge.ToolTip = v3.NotSupported ? NotSupportedReason(v3.ProfileName) : IsTested(v3.ProfileName) ? "Tested with this version of Frosty." : "Nobody has tested this game with this version of Frosty yet.";
 
                 bool grouped = ConfigurationListView.Items.GroupDescriptions.Count > 0;
@@ -252,6 +252,7 @@ namespace FrostyModManager.Windows
             FillPatchComboBox(V3PatchComboBox, v3);
             FillShadowPanel(V3ShadowPanel, v3);
             FillEarlyLoaderPanel(V3EarlyLoaderPanel, v3);
+            FillSteamRestartPanel(V3SteamRestartPanel, v3);
             bool anyOption = V3PatchComboBox.Visibility == Visibility.Visible || V3ShadowPanel.Visibility == Visibility.Visible || V3EarlyLoaderPanel.Visibility == Visibility.Visible;
             V3NoOptionsText.Visibility = anyOption ? Visibility.Collapsed : Visibility.Visible;
 
@@ -262,6 +263,7 @@ namespace FrostyModManager.Windows
             FillPatchComboBox(V4PatchComboBox, v4);
             FillShadowPanel(V4ShadowPanel, v4);
             FillEarlyLoaderPanel(V4EarlyLoaderPanel, v4);
+            FillSteamRestartPanel(V4SteamRestartPanel, v4);
         }
 
         // the patch dropdown for the clicked game, where the layout shows one outside the rows
@@ -357,8 +359,8 @@ namespace FrostyModManager.Windows
         }
     }
 
-    // [DAI fix] the amber Untested marks in the new layouts
-    // [DAI fix] Shelves Detailed cards: as many columns as fit, never fewer than two
+    // [Fork] the amber Untested marks in the new layouts
+    // [Fork] Shelves Detailed cards: as many columns as fit, never fewer than two
     public class CardColumnsPanel : Panel
     {
         public double MinColumnWidth { get; set; } = 380;

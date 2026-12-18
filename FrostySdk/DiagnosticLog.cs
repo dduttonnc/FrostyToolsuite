@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 
 namespace FrostySdk
 {
-    // [DAI fix] Options > Logging > Diagnostic Logging: extra lines in the log, and the whole log copied to a file in Logs
+    // [Fork] Options > Logging > Diagnostic Logging: extra lines in the log, and the whole log copied to a file in Logs
     public static class DiagnosticLog
     {
         public static bool Enabled { get; private set; }
@@ -19,7 +19,7 @@ namespace FrostySdk
         private static LogFile s_file;
         private static LogFile s_logFile;
 
-        // [DAI fix] the Log tab's text, always saved to Logs as Log_<date>.txt
+        // [Fork] the Log tab's text, always saved to Logs as Log_<date>.txt
         public static string LogFilePath => s_logFile?.FileName;
 
         static DiagnosticLog()
@@ -27,7 +27,7 @@ namespace FrostySdk
             AppDomain.CurrentDomain.ProcessExit += (s, e) => Flush();
         }
 
-        // [DAI fix] closed between writes, so Explorer shows its real size and it can be opened or copied while Frosty runs
+        // [Fork] closed between writes, so Explorer shows its real size and it can be opened or copied while Frosty runs
         private sealed class LogFile
         {
             public readonly string FileName;
@@ -125,7 +125,7 @@ namespace FrostySdk
             Log((error == null) ? "Diagnostic logging is on. The whole log is also saved to " + FilePath : "Diagnostic logging is on, but the log file could not be created: " + error);
         }
 
-        // [DAI fix] Options > Logging > Automatic Log Cleanup; only Frosty's own Log, Diagnostics and ModData Build Log files
+        // [Fork] Options > Logging > Automatic Log Cleanup; only Frosty's own Log, Diagnostics and ModData Build Log files
         public static int DeleteOldFiles(string folder, int days)
         {
             if (!Directory.Exists(folder))

@@ -884,7 +884,7 @@ namespace FrostySdk
             return outGuid;
         }
 
-        // [DAI fix] the system SHA1 gives the same hash several times faster than SHA1Managed
+        // [Fork] the system SHA1 gives the same hash several times faster than SHA1Managed
         [ThreadStatic] private static SHA1 s_sha1;
 
         public static Sha1 GenerateSha1(byte[] buffer)
@@ -1011,7 +1011,7 @@ namespace FrostySdk
             }
         }
 
-        // [DAI fix] for Frosty's own cache: zlib level 1 is many times faster than 9 and reads back the same
+        // [Fork] for Frosty's own cache: zlib level 1 is many times faster than 9 and reads back the same
         public static byte[] CompressFileForCache(byte[] inData) => CompressFile(inData, null, ResourceType.Invalid, CompressionType.Default, 0, 1);
 
         private static CompressionType GetCompressionType(Texture texture, ResourceType resType, CompressionType compressionOverride)
@@ -1144,7 +1144,7 @@ namespace FrostySdk
             return outMs.ToArray();
         }
 
-        // [DAI fix] same bytes as CompressFile, block by block on all threads
+        // [Fork] same bytes as CompressFile, block by block on all threads
         public static byte[][] CompressFiles(IList<byte[]> inputs, IList<ResourceType> resTypes)
         {
             int count = inputs.Count;

@@ -53,6 +53,9 @@ namespace TestPlugin.TypeOverrides
                     Unlocks.Add(new PointerRef());
                 }
             }
+            // [Editor fix] SWBF (2015) has no ArcadeUnlockGuids
+            if (((object)unlockCollection).GetType().GetProperty("ArcadeUnlockGuids") == null)
+                return;
             foreach (var guid in unlockCollection.ArcadeUnlockGuids)
             {
                 if (mapping.ContainsKey(guid))

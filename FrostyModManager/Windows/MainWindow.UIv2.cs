@@ -1,4 +1,4 @@
-using Frosty.Controls;
+﻿using Frosty.Controls;
 using Frosty.Core;
 using Frosty.Core.Mod;
 using Frosty.Core.Windows;
@@ -17,6 +17,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -24,7 +25,7 @@ using System.Windows.Threading;
 
 namespace FrostyModManager
 {
-    // [DAI fix] UIv2 (Options > Theme > Layout): the UIv1 controls are moved into a second layout, so both run the same code
+    // [Fork] UIv2 (Options > Theme > Layout): the UIv1 controls are moved into a second layout, so both run the same code
     public partial class MainWindow
     {
         private const string LayoutKey = "UILayout";
@@ -113,7 +114,9 @@ namespace FrostyModManager
             MoveTo(availableModsFilterTextBox, v2SearchHost, 0);
             SetV2(availableModsFilterTextBox, HeightProperty, 28.0);
             SetV2(availableModsFilterTextBox, PaddingProperty, new Thickness(4, 0, 26, 0));
-            SetV2(availableModsFilterTextBox, FrostyWatermarkTextBox.WatermarkTextProperty, "Search mods, then press Enter");
+            SetV2(availableModsFilterTextBox, FrostyWatermarkTextBox.WatermarkTextProperty, FilterAsYouType ? "Search mods" : "Search mods, then press Enter");
+            MoveTo(clearNewButton, v2FilterHost);
+            SetV2(clearNewButton, MarginProperty, new Thickness(0, 0, 8, 0));
             MoveTo(availableExpandAllButton, v2FilterHost);
             MoveTo(availableCollapseAllButton, v2FilterHost);
             SetV2(availableExpandAllButton, MarginProperty, new Thickness(0, 0, 4, 0));
@@ -123,7 +126,10 @@ namespace FrostyModManager
             MoveTo(appliedModsFilterButton, v2FilterHost);
             MoveTo(notAppliedModsFilterButton, v2FilterHost);
             SetV2(notAppliedModsFilterButton, MarginProperty, new Thickness(4, 0, 0, 0));
+            MoveTo(rootDescriptionFilterButton, v2FilterHost);
+            SetV2(rootDescriptionFilterButton, MarginProperty, new Thickness(4, 0, 0, 0));
             MoveTo(availableModsList, v2LibraryListHost);
+            MoveTo(notInstalledDrawer, v2DrawerHost);
             SetV2(availableModsList, ListView.ViewProperty, null);
             SetV2(availableModsList, ItemsControl.ItemTemplateProperty, FindResource("V2LibraryRowTemplate"));
             SetV2(availableModsList, ItemsControl.ItemContainerStyleProperty, FindResource("V2LibraryItemStyle"));
@@ -156,7 +162,7 @@ namespace FrostyModManager
 
             // other pages
             MoveTo(tb, v2LogHost);
-            MoveTo(LoadedDEXMods, v2DexHost);
+            MoveTo(dexPagePanel, v2DexHost);
 
             // Tools menu entries that only make sense in UIv1
             SetV2(resetColumnsMenuItem, VisibilityProperty, Visibility.Collapsed);
@@ -500,14 +506,58 @@ namespace FrostyModManager
         private void v2ThemeButton_Click(object sender, RoutedEventArgs e)
         {
             ContextMenu menu = new ContextMenu { PlacementTarget = (UIElement)sender, Placement = PlacementMode.Bottom };
+            FillThemeMenu(menu.Items);
+            menu.IsOpen = true;
+        }
+
+        // [Fork] the UIv1 Themes menu shows the same list as the UIv2 Theme drop-down
+        private void themesMenuItem_SubmenuOpened(object sender, RoutedEventArgs e)
+        {
+            if (e.OriginalSource == themesMenuItem)
+                FillThemeMenu(themesMenuItem.Items);
+        }
+
+        private void FillThemeMenu(ItemCollection items)
+        {
+            items.Clear();
             for (int i = 0; i < FrostyThemeManager.ThemeNames.Length; i++)
             {
                 string name = FrostyThemeManager.ThemeNames[i];
                 MenuItem item = new MenuItem { Header = FrostyThemeManager.ThemeDisplayNames[i], IsChecked = name == FrostyThemeManager.CurrentTheme };
                 item.Click += (s, a) => PickTheme(name);
-                menu.Items.Add(item);
+                items.Add(item);
             }
-            menu.IsOpen = true;
+
+            items.Add(new Separator());
+            // a title, not a choice; a disabled item would draw it in the dim disabled color
+            MenuItem title = new MenuItem { Header = "UI Layout", FontWeight = FontWeights.SemiBold, IsHitTestVisible = false, Focusable = false };
+            title.SetResourceReference(ForegroundProperty, "HeaderFontBrush");
+            items.Add(title);
+            string current = IsUIv2Wanted ? "UIv2" : "UIv1";
+            string[] layouts = { "UIv1", "UIv2" };
+            string[] headers = { "UI Version 1", "UI Version 2 (experimental)" };
+            for (int i = 0; i < layouts.Length; i++)
+            {
+                string layout = layouts[i];
+                MenuItem item = new MenuItem { Header = headers[i], IsChecked = layout == current };
+                item.Click += (s, a) => PickLayout(layout);
+                items.Add(item);
+            }
+        }
+
+        // the same switch as Options > Theme > Layout; waits for the menu to close, since the switch moves the controls
+        private void PickLayout(string layout)
+        {
+            if ((layout == "UIv2") == IsUIv2Wanted)
+                return;
+            Config.Add(LayoutKey, layout);
+            Config.Save();
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                ApplyLayoutAndPanes();
+                UpdateFilterWatermark();
+                GroupAvailableMods();
+            }), DispatcherPriority.Background);
         }
 
         // during Dragon Age Day the event theme would win, so a pick here also sets the event's theme
@@ -527,12 +577,44 @@ namespace FrostyModManager
         private void ApplyV2CategoryList()
         {
             v2FoldersToggle.IsChecked = v2CategoryListOn;
-            v2SidebarColumn.Width = new GridLength(v2CategoryListOn ? 190 : 0);
+            v2SidebarColumn.Width = new GridLength(v2CategoryListOn ? Math.Max(V2SidebarMinWidth, Config.Get<double>(V2SidebarWidthKey, 190)) : 0);
             v2Sidebar.Visibility = v2CategoryListOn ? Visibility.Visible : Visibility.Collapsed;
+            v2SidebarGrip.Visibility = v2Sidebar.Visibility;
             availableExpandAllButton.Visibility = v2CategoryListOn ? Visibility.Collapsed : Visibility.Visible;
             availableCollapseAllButton.Visibility = availableExpandAllButton.Visibility;
             if (!v2CategoryListOn)
                 v2Category = null;
+            if (v2)
+                ShowV2Columns(!v2CategoryListOn);
+        }
+
+        // [Fork] the categories list can be made wider, and keeps its width
+        private const string V2SidebarWidthKey = "V2CategoriesWidth";
+        private const double V2SidebarMinWidth = 150;
+
+        private void v2SidebarGrip_DragDelta(object sender, System.Windows.Controls.Primitives.DragDeltaEventArgs e)
+        {
+            Grid grid = (Grid)v2Sidebar.Parent;
+            double max = Math.Max(V2SidebarMinWidth, grid.ActualWidth - v2DrawerHost.ActualWidth - 250);
+            double width = Math.Max(V2SidebarMinWidth, Math.Min(v2SidebarColumn.ActualWidth + e.HorizontalChange, max));
+            v2SidebarColumn.Width = new GridLength(width);
+        }
+
+        private void v2SidebarGrip_DragCompleted(object sender, System.Windows.Controls.Primitives.DragCompletedEventArgs e)
+        {
+            Config.Add(V2SidebarWidthKey, v2SidebarColumn.Width.Value);
+            Config.Save();
+        }
+
+        // [Fork] with Categories off, the Mod Collection uses the UIv1 columns, so they can sort the list
+        private void ShowV2Columns(bool columns)
+        {
+            availableModsList.View = columns ? availableGridView : null;
+            availableModsList.ItemTemplate = columns ? null : (DataTemplate)FindResource("V2LibraryRowTemplate");
+            availableModsList.ItemContainerStyle = (Style)FindResource(columns ? "ModTooltipListViewItemStyle" : "V2LibraryItemStyle");
+            ScrollViewer.SetHorizontalScrollBarVisibility(availableModsList, columns ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled);
+            resetColumnsMenuItem.Visibility = columns ? Visibility.Visible : Visibility.Collapsed;
+            BuildOnlyVisibleRows();
         }
 
         private void v2FoldersToggle_Click(object sender, RoutedEventArgs e)
@@ -557,6 +639,9 @@ namespace FrostyModManager
             if (!v2)
                 return;
 
+            // a column sort would hide the change
+            columnSort.Column = null;
+            Config.Add(ColumnSortKey, "");
             Config.Add(SortKey, v2Sort.Mode);
             if (availableModsList.ItemsSource != null)
                 GroupAvailableMods();
@@ -567,6 +652,9 @@ namespace FrostyModManager
             if (!V2FlatList || v2Category == null)
                 return true;
 
+            // [DAV fix] mods in the Needs Custom Swap Library entry stay in their own category too
+            if (IsRootDescriptionGroup(v2Category))
+                return modCategories.InRootGroup(mod);
             string category = modCategories.CategoryOf(mod);
             return ModCategoryGrouping.Nested
                 ? ModCategoryGrouping.IsSameOrInside(category, v2Category)
@@ -580,30 +668,61 @@ namespace FrostyModManager
 
             v2NewCategoryButton.Visibility = ManualCategories ? Visibility.Visible : Visibility.Collapsed;
 
-            List<V2Category> list = new List<V2Category> { new V2Category(null, "All Mods", availableMods.Count, 0) };
-            foreach (string path in modCategories.AllNames())
+            List<string> paths = modCategories.AllNames().ToList();
+            // [Fork] subcategories fold under their parent, remembered with the grouped list's folded categories
+            bool tree = ModCategoryGrouping.Nested && paths.Any(path => ModCategoryGrouping.Depth(path) > 1);
+
+            // [Fork] Highlight New Mods
+            List<IFrostyMod> newMods = availableMods.Where(NewMods.Current.IsNew).ToList();
+            List<string> newCategories = newMods.Select(mod => modCategories.CategoryOf(mod)).ToList();
+            if (newMods.Any(modCategories.InRootGroup))
+                newCategories.Add(ModCategoryGrouping.RootDescriptionCategory);
+            bool HasNew(string path) => newCategories.Any(category => ModCategoryGrouping.Nested ? ModCategoryGrouping.IsSameOrInside(category, path) : string.Equals(category, path, StringComparison.OrdinalIgnoreCase));
+
+            List<V2Category> list = new List<V2Category> { new V2Category(null, "All Mods", availableMods.Count, 0) { IsNew = newCategories.Count > 0 } };
+            // [DAV fix] Needs Custom Swap Library, under All Mods
+            if (modCategories.RootGroup)
             {
+                string root = ModCategoryGrouping.RootDescriptionCategory;
+                list.Add(new V2Category(root, RootGroupName, availableMods.Count(modCategories.InRootGroup), 0, tree, false, false) { IsNew = HasNew(root) });
+            }
+            foreach (string path in paths)
+            {
+                if (tree && paths.Any(parent => V2Folded(parent) && IsInside(path, parent)))
+                    continue;
+
                 int count = ModCategoryGrouping.Nested
                     ? availableMods.Count(mod => ModCategoryGrouping.IsSameOrInside(modCategories.CategoryOf(mod), path))
                     : availableMods.Count(mod => string.Equals(modCategories.CategoryOf(mod), path, StringComparison.OrdinalIgnoreCase));
                 int depth = ModCategoryGrouping.Nested ? ModCategoryGrouping.Depth(path) - 1 : 0;
-                list.Add(new V2Category(path, ModCategoryGrouping.Nested ? ModCategoryGrouping.LastPart(path) : path, count, depth));
+                bool hasChildren = tree && paths.Any(child => IsInside(child, path));
+                list.Add(new V2Category(path, ModCategoryGrouping.Nested ? ModCategoryGrouping.LastPart(path) : path, count, depth, tree, hasChildren, hasChildren && V2Folded(path)) { IsNew = HasNew(path) });
             }
+            // [Fork] Input Mod Folders; not while the drawer shows them
+            if (notInstalledMods.Count > 0 && !drawerOpen)
+                list.Add(new V2Category(InputMods.Category, InputMods.Category, notInstalledMods.Count(mod => !mod.IsPlaceholder), 0, tree, false, false));
 
-            string signature = string.Join("|", list.Select(c => c.Path + ":" + c.Count));
+            string signature = string.Join("|", list.Select(c => c.Path + ":" + c.Count + ":" + c.IsFolded + ":" + c.IsNew));
             if (signature == v2CategorySignature)
                 return;
             v2CategorySignature = signature;
+
+            ScrollViewer scroller = FindDescendant<ScrollViewer>(v2CategoryList);
+            double offset = scroller?.VerticalOffset ?? 0;
 
             v2Updating = true;
             try
             {
                 v2CategoryList.ItemsSource = list;
-                V2Category selected = list.FirstOrDefault(c => c.Path != null && string.Equals(c.Path, v2Category, StringComparison.OrdinalIgnoreCase)) ?? list[0];
+                // a category inside a folded one is shown as the folded one
+                V2Category selected = null;
+                for (string path = v2Category; path != null && selected == null; path = ModCategoryGrouping.Nested ? ModCategoryGrouping.ParentOf(path) : null)
+                    selected = list.FirstOrDefault(c => c.Path != null && string.Equals(c.Path, path, StringComparison.OrdinalIgnoreCase));
+                selected = selected ?? list[0];
                 v2CategoryList.SelectedItem = selected;
-                if (selected.Path == null && v2Category != null)
+                if (!string.Equals(selected.Path, v2Category, StringComparison.OrdinalIgnoreCase))
                 {
-                    v2Category = null;
+                    v2Category = selected.Path;
                     Dispatcher.BeginInvoke(new Action(RefreshFilter), DispatcherPriority.Background);
                 }
             }
@@ -611,6 +730,127 @@ namespace FrostyModManager
             {
                 v2Updating = false;
             }
+
+            if (scroller != null)
+                Dispatcher.BeginInvoke(new Action(() => scroller.ScrollToVerticalOffset(offset)), DispatcherPriority.Loaded);
+        }
+
+        private static bool IsInside(string path, string parent) => ModCategoryGrouping.IsSameOrInside(path, parent) && !string.Equals(path, parent, StringComparison.OrdinalIgnoreCase);
+
+        private bool V2Folded(string path) => foldedModGroups != null && foldedModGroups.Contains(path);
+
+        private void SetV2Folded(string path, bool folded)
+        {
+            if (foldedModGroups == null || path == null || IsNotInstalledGroup(path))
+                return;
+
+            if (folded ? foldedModGroups.Add(path) : foldedModGroups.Remove(path))
+            {
+                Config.Add(FoldedGroupsKey, string.Join("|", foldedModGroups), ConfigScope.Game);
+                RefreshV2Categories();
+            }
+        }
+
+        // opens every category the path is in, so it shows in the list
+        private void UnfoldV2Parents(string path)
+        {
+            if (foldedModGroups == null || !ModCategoryGrouping.Nested)
+                return;
+
+            bool changed = false;
+            for (string parent = ModCategoryGrouping.ParentOf(path); parent != null; parent = ModCategoryGrouping.ParentOf(parent))
+                changed |= foldedModGroups.Remove(parent);
+
+            if (changed)
+            {
+                Config.Add(FoldedGroupsKey, string.Join("|", foldedModGroups), ConfigScope.Game);
+                RefreshV2Categories();
+            }
+        }
+
+        private void SetAllV2CategoriesFolded(bool folded)
+        {
+            if (foldedModGroups == null)
+                return;
+
+            foreach (string path in modCategories.AllNames())
+            {
+                if (folded)
+                    foldedModGroups.Add(path);
+                else
+                    foldedModGroups.Remove(path);
+            }
+            Config.Add(FoldedGroupsKey, string.Join("|", foldedModGroups), ConfigScope.Game);
+            RefreshV2Categories();
+        }
+
+        private void v2ExpandAll_Click(object sender, RoutedEventArgs e) => SetAllV2CategoriesFolded(false);
+
+        private void v2CollapseAll_Click(object sender, RoutedEventArgs e) => SetAllV2CategoriesFolded(true);
+
+        private void v2CategoryChevron_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            // keeps the click from selecting the row
+            e.Handled = true;
+            if (e.ClickCount == 1 && (sender as FrameworkElement)?.DataContext is V2Category category && category.HasChildren)
+                SetV2Folded(category.Path, !category.IsFolded);
+        }
+
+        private void v2CategoryList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+        {
+            DependencyObject source = e.OriginalSource as DependencyObject;
+            if (e.ChangedButton != MouseButton.Left || IsChevron(source))
+                return;
+
+            if ((ItemsControl.ContainerFromElement(v2CategoryList, source) as ListBoxItem)?.DataContext is V2Category category && category.HasChildren)
+                SetV2Folded(category.Path, !category.IsFolded);
+        }
+
+        private static bool IsChevron(DependencyObject element)
+        {
+            for (; element != null && !(element is ListBoxItem); element = element is Visual || element is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(element) : LogicalTreeHelper.GetParent(element))
+            {
+                if (element is FrameworkElement frameworkElement && Equals(frameworkElement.Tag, "chevron"))
+                    return true;
+            }
+            return false;
+        }
+
+        // Left folds (or goes to the parent), Right opens, like a folder tree
+        private void v2CategoryList_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (!(v2CategoryList.SelectedItem is V2Category category) || category.Path == null)
+                return;
+
+            if (e.Key == Key.Right && category.HasChildren && category.IsFolded)
+            {
+                SetV2Folded(category.Path, false);
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Left && category.HasChildren && !category.IsFolded)
+            {
+                SetV2Folded(category.Path, true);
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Left && ModCategoryGrouping.Nested && ModCategoryGrouping.ParentOf(category.Path) is string parent)
+            {
+                SelectV2Category(parent);
+                (v2CategoryList.ItemContainerGenerator.ContainerFromItem(v2CategoryList.SelectedItem) as ListBoxItem)?.Focus();
+                e.Handled = true;
+            }
+        }
+
+        private static T FindDescendant<T>(DependencyObject parent) where T : DependencyObject
+        {
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            {
+                DependencyObject child = VisualTreeHelper.GetChild(parent, i);
+                if (child is T found)
+                    return found;
+                if (FindDescendant<T>(child) is T deeper)
+                    return deeper;
+            }
+            return null;
         }
 
         private void v2CategoryList_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -630,6 +870,19 @@ namespace FrostyModManager
             DependencyObject container = ItemsControl.ContainerFromElement(v2CategoryList, e.OriginalSource as DependencyObject);
             string path = ((container as ListBoxItem)?.DataContext as V2Category)?.Path;
 
+            // [Fork] Input Mod Folders
+            if (IsNotInstalledGroup(path))
+            {
+                menu.Items.Add(CategoryMenuItem("Open in Drawer", OpenNotInstalledDrawer));
+                menu.Items.Add(CategoryMenuItem("Read Input Folders Again", ReadInputFoldersAgain));
+                return;
+            }
+            if (IsRootDescriptionGroup(path))
+            {
+                AddRootGroupItems(menu.Items);
+                return;
+            }
+
             if (ManualCategories)
             {
                 if (path != null)
@@ -637,6 +890,9 @@ namespace FrostyModManager
                 menu.Items.Add(CategoryMenuItem("New Category...", () => NewCategory(false)));
                 menu.Items.Add(new Separator());
             }
+            menu.Items.Add(CategoryMenuItem("Expand All Categories", () => SetAllV2CategoriesFolded(false)));
+            menu.Items.Add(CategoryMenuItem("Collapse All Categories", () => SetAllV2CategoriesFolded(true)));
+            menu.Items.Add(new Separator());
             menu.Items.Add(ManualCategoriesMenuItem());
         }
 
@@ -739,14 +995,26 @@ namespace FrostyModManager
         public int Count { get; }
         public Thickness Indent { get; }
         public Visibility IconVisibility { get; }
+        public bool HasChildren { get; }
+        public bool IsFolded { get; }
+        // the arrow keeps its space on every row of a tree, so the names line up
+        public Visibility ChevronVisibility { get; }
+        public double ChevronAngle => IsFolded ? -90 : 0;
+        public string ChevronToolTip => IsFolded ? "Show subcategories" : "Hide subcategories";
+        public bool IsNew { get; set; }
+        public string CountText => IsNew ? Count + "*" : Count.ToString();
+        public FontWeight NameWeight => IsNew ? FontWeights.Bold : FontWeights.Normal;
 
-        public V2Category(string path, string name, int count, int depth)
+        public V2Category(string path, string name, int count, int depth, bool tree = false, bool hasChildren = false, bool folded = false)
         {
             Path = path;
             Name = name;
             Count = count;
             Indent = new Thickness(4 + 14 * depth, 0, 0, 0);
             IconVisibility = depth == 0 ? Visibility.Visible : Visibility.Collapsed;
+            HasChildren = hasChildren;
+            IsFolded = folded;
+            ChevronVisibility = hasChildren ? Visibility.Visible : tree ? Visibility.Hidden : Visibility.Collapsed;
         }
     }
 
@@ -773,7 +1041,7 @@ namespace FrostyModManager
         }
     }
 
-    // [DAI fix] UIv2 order of the Mod Collection: by name or author, inside the category groups when they are shown
+    // [Fork] UIv2 order of the Mod Collection: by name or author, inside the category groups when they are shown
     internal class V2ModSort : IComparer
     {
         public int Mode { get; set; }
@@ -781,14 +1049,16 @@ namespace FrostyModManager
 
         public int Compare(object x, object y)
         {
+            int notInstalled = ModCategoryGrouping.CompareNotInstalled(x, y, out bool handled);
+            if (handled)
+                return notInstalled;
+
             IFrostyMod a = x as IFrostyMod;
             IFrostyMod b = y as IFrostyMod;
 
             if (Grouping is ModCategoryGrouping groups)
             {
-                string first = groups.CategoryOf(a);
-                string second = groups.CategoryOf(b);
-                int category = ModCategoryGrouping.Nested ? ModCategoryGrouping.ComparePaths(first, second) : string.Compare(first, second, StringComparison.CurrentCultureIgnoreCase);
+                int category = groups.CompareCategories(a, b);
                 if (category != 0)
                     return category;
             }
@@ -806,7 +1076,7 @@ namespace FrostyModManager
         }
     }
 
-    // [DAI fix] UIv2 Mod Collection second line: category, author and version
+    // [Fork] UIv2 Mod Collection second line: category, author and version
     public class ModSubtitleConverter : IValueConverter
     {
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
@@ -830,7 +1100,7 @@ namespace FrostyModManager
         public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
     }
 
-    // [DAI fix] UIv2: mods dropped on a category in the list on the left move to it (Manual Mod Categories)
+    // [Fork] UIv2: mods dropped on a category in the list on the left move to it (Manual Mod Categories)
     public class V2CategoryDropHandler : DefaultDropHandler
     {
         private static bool TryGetTarget(IDropInfo dropInfo, out MainWindow window, out string category, out List<IFrostyMod> mods)
@@ -838,7 +1108,7 @@ namespace FrostyModManager
             window = Application.Current.MainWindow as MainWindow;
             category = (dropInfo.TargetItem as V2Category)?.Path;
             mods = dropInfo.Data is IFrostyMod single ? new List<IFrostyMod> { single } : (dropInfo.Data as IEnumerable)?.OfType<IFrostyMod>().ToList();
-            return window != null && window.ManualCategories && category != null && mods != null && mods.Count > 0;
+            return window != null && window.ManualCategories && category != null && category != ModCategoryGrouping.RootDescriptionCategory && mods != null && mods.Count > 0;
         }
 
         public override void DragOver(IDropInfo dropInfo)

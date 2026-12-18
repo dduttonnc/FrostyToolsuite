@@ -11,7 +11,7 @@ using System.Windows;
 
 namespace FrostyModManager
 {
-    // [DAI fix] mods made for another game: say which game, and move strays found in this game's Mods folder
+    // [Fork] mods made for another game: say which game, and move strays found in this game's Mods folder
     public static class WrongGameMods
     {
         public static string Error(string modProfile)
@@ -103,7 +103,7 @@ namespace FrostyModManager
                     text.Append(string.Join("\r\n", left));
                     text.Append($"\r\n\r\nFolder:\r\n{modsDir.FullName}");
                 }
-                FrostyMessageBox.Show(text.ToString(), "Frosty Mod Manager");
+                FrostyMessageBox.Show(text.ToString(), "Universal Frosty Mod Manager");
             }
 
             if (duplicateLines.Count > 0)
@@ -118,7 +118,7 @@ namespace FrostyModManager
                 + $"If you pick No, they stay where they are and aren't loaded. You'll need to move or delete them yourself, and this message shows again each time {current} is opened until you do.\r\n\r\n"
                 + $"Folder:\r\n{modsDir.FullName}";
 
-            if (FrostyMessageBox.Show(text, "Frosty Mod Manager", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+            if (FrostyMessageBox.Show(text, "Universal Frosty Mod Manager", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
                 return;
 
             List<string> failed = new List<string>();
@@ -136,7 +136,7 @@ namespace FrostyModManager
             }
 
             if (failed.Count > 0)
-                FrostyMessageBox.Show($"These files couldn't be deleted. Close anything using them, or delete them yourself:\r\n\r\n{string.Join("\r\n", failed)}\r\n\r\nFolder:\r\n{modsDir.FullName}", "Frosty Mod Manager");
+                FrostyMessageBox.Show($"These files couldn't be deleted. Close anything using them, or delete them yourself:\r\n\r\n{string.Join("\r\n", failed)}\r\n\r\nFolder:\r\n{modsDir.FullName}", "Universal Frosty Mod Manager");
         }
 
         // only this mod's own name_NN.archive files, not those of a mod whose name starts the same

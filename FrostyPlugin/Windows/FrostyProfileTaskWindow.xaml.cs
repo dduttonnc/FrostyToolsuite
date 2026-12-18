@@ -27,7 +27,7 @@ namespace Frosty.Core.Windows
             InitializeComponent();
 
             versionTextBlock.Text = App.Version;
-            TaskbarItemInfo = new System.Windows.Shell.TaskbarItemInfo();
+            TaskbarProgress.For(this);
 
             Owner = owner;
             TaskLogger = new FrostyProfileTaskWindowLogger(this);

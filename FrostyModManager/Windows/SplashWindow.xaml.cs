@@ -110,9 +110,9 @@ namespace FrostyModManager.Windows
                     Source = this
                 });
 
-                parent.TaskbarItemInfo.ProgressState = TaskbarItemProgressState.Normal;
+                TaskbarProgress.For(parent).ProgressState = TaskbarItemProgressState.Normal;
 
-                BindingOperations.SetBinding(parent.TaskbarItemInfo, TaskbarItemInfo.ProgressValueProperty, new Binding("Progress")
+                BindingOperations.SetBinding(TaskbarProgress.For(parent), TaskbarItemInfo.ProgressValueProperty, new Binding("Progress")
                 {
                     Converter = new DelegateBasedValueConverter(),
                     ConverterParameter = new Func<object, object>(delegate (object value) {
@@ -161,17 +161,17 @@ namespace FrostyModManager.Windows
         {
             InitializeComponent();
 
-            // [DAI fix] also holds the height if a line comes out taller than the hidden ones
+            // [Fork] also holds the height if a line comes out taller than the hidden ones
             loadingListPanel.SizeChanged += (s, e) => loadingListPanel.MinHeight = Math.Max(loadingListPanel.MinHeight, e.NewSize.Height);
 
-            // [DAI fix] the window grows while data loads; keep it centered
+            // [Fork] the window grows while data loads; keep it centered
             SizeChanged += (s, e) =>
             {
                 if (e.HeightChanged && e.PreviousSize.Height > 0)
                     Top -= (e.NewSize.Height - e.PreviousSize.Height) / 2;
             };
 
-            TaskbarItemInfo = new System.Windows.Shell.TaskbarItemInfo();
+            TaskbarProgress.For(this);
         }
 
         private async void Window_Loaded(object sender, RoutedEventArgs e)
@@ -186,7 +186,7 @@ namespace FrostyModManager.Windows
                     KeyPromptWindow keyPromptWin = new KeyPromptWindow();
                     if (keyPromptWin.ShowDialog() == false)
                     {
-                        FrostyMessageBox.Show("Encryption key not entered. Unable to load profile.", "Frosty Mod Manager");
+                        FrostyMessageBox.Show("Encryption key not entered. Unable to load profile.", "Universal Frosty Mod Manager");
                         Close();
                         return;
                     }
@@ -212,7 +212,7 @@ namespace FrostyModManager.Windows
                 catch
                 {
                     File.Delete(ProfilesLibrary.CacheName + ".key");
-                    FrostyMessageBox.Show("Encryption key is invalid. Unable to load profile.", "Frosty Mod Manager");
+                    FrostyMessageBox.Show("Encryption key is invalid. Unable to load profile.", "Universal Frosty Mod Manager");
                     Close();
                     return;
                 }
@@ -233,7 +233,7 @@ namespace FrostyModManager.Windows
                     catch
                     {
                         File.Delete(ProfilesLibrary.CacheName + ".key");
-                        FrostyMessageBox.Show("Encryption key is invalid. Unable to load profile.", "Frosty Mod Manager");
+                        FrostyMessageBox.Show("Encryption key is invalid. Unable to load profile.", "Universal Frosty Mod Manager");
                         Close();
                         return;
                     }
@@ -280,7 +280,7 @@ namespace FrostyModManager.Windows
             ILogger logger = new SplashWindowLogger(this);
             AssetManagerImportResult result = new AssetManagerImportResult();
 
-            // [DAI fix] Diagnostic Logging: the cache as found, before loading may rebuild it
+            // [Fork] Diagnostic Logging: the cache as found, before loading may rebuild it
             DiagnosticReport.LogCacheFile("Cache before loading");
 
             // load data from game or cache
@@ -295,7 +295,9 @@ namespace FrostyModManager.Windows
             {
                 var skipSdkUpdate = new List<ProfileVersion>
                 {
-                    ProfileVersion.Anthem
+                    ProfileVersion.Anthem,
+                    // [GW2 fix] its anti-cheat stops the SDK dump, so the bundled SDK is used
+                    ProfileVersion.PlantsVsZombiesGardenWarfare2
                 };
 
                 // requires updating
@@ -320,7 +322,7 @@ namespace FrostyModManager.Windows
             App.Logger.Log("Initialization complete");
             App.NotificationManager.Show("Initialization complete");
 
-            // [DAI fix] the managers kept this window in memory through its logger
+            // [Fork] the managers kept this window in memory through its logger
             Frosty.Core.App.AssetManager.ClearLogger();
             Frosty.Core.App.ResourceManager.ClearLogger();
 
