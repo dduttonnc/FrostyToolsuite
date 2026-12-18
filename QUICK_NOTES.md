@@ -40,7 +40,7 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 ### General
 - .daimod files are only mentioned when Dragon Age: Inquisition is loaded
 - Crashes that left nothing in the log are now logged, and the next start adds any Frosty crash Windows recorded
-- The log warns when CryptBase.dll is missing. Without it mods don't load, and antivirus can delete it (idea from shoushou1106)
+- Launch warns you when CryptBase.dll is missing, before the game hangs or crashes. Antivirus can delete it (idea from shoushou1106)
 
 ### DAI
 - Hair mods that only show on Mesh Quality Ultra can show on every setting: new experimental option, off by default

@@ -46,7 +46,7 @@ Performance:
 
 General:
 - .daimod files are only mentioned when Dragon Age: Inquisition is loaded: the Install Mod window only offers them there, and the Input Mod Folders description and Diagnostic Logging no longer name them
-- When you launch a game that needs Frosty's CryptBase.dll (every game except DAI), the log now warns if it's missing from both Frosty's ThirdParty folder and the game folder. Without it the game won't load mods, and antivirus programs sometimes delete it (idea from shoushou1106)
+- When the Mod Manager launches a game that needs Frosty's CryptBase.dll (every game except DAI) and it's missing from both Frosty's ThirdParty folder and the game folder, a box now says so before mods are applied, with Cancel and Launch Anyway. The log warns too. Without it the game won't load mods and can hang in the background or crash. Antivirus programs sometimes delete it (idea from shoushou1106)
 - Frosty 1.7.7.1 to 1.7.8 and the early 1.7.9 test builds came with the Mirror's Edge Catalyst offline fix in ThirdParty\MecOfflineFix, and some antivirus programs flag it. When the new version is installed over an old one, Frosty now deletes that old copy at startup. xpawelsky's own release of the fix, if you put it there yourself, and the fix in the game folder are left alone. If Frosty can't delete it, the log asks you to delete the folder yourself
 - An error Frosty can't recover from, like a crash inside Windows' own code, is now written to the log before Frosty closes. Frosty also checks the Windows event log at startup, and when Frosty crashed since the last run, the log gets a warning with the details
 
