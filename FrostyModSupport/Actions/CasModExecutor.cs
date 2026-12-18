@@ -71,7 +71,7 @@ namespace Frosty.ModSupport
             public Exception Exception { get; private set; }
             public bool HasSb = true;
 
-            // [DAI fix] read by the detailed progress window; 0 until started and after it ends
+            // [Fork] read by the detailed progress window; 0 until started and after it ends
             private long startTicks;
 
             public string Describe()
@@ -1417,7 +1417,7 @@ namespace Frosty.ModSupport
 
                     casWriter?.Close();
 
-                    // [DAI fix] Diagnostic Logging: where this superbundle's changes went
+                    // [Fork] Diagnostic Logging: where this superbundle's changes went
                     if (DiagnosticLog.Enabled && (isDefaultTocModified || isSplitTocModified.Any(b => b) || m_casWritten.Count > 0))
                     try
                     {
@@ -1451,7 +1451,7 @@ namespace Frosty.ModSupport
 
             public void ThreadPoolCallback(object threadContext)
             {
-                // [DAI fix] superbundles not started yet are skipped after a cancel
+                // [Fork] superbundles not started yet are skipped after a cancel
                 if (!parent.m_cancelToken.IsCancellationRequested)
                 {
                     Interlocked.Exchange(ref startTicks, Stopwatch.GetTimestamp());

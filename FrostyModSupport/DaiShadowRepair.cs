@@ -457,8 +457,7 @@ namespace Frosty.ModSupport
             return bins;
         }
 
-        // No clean cut: the triangles that touch the dropped bones go to the spare section, which draws from the same vertices.
-        // Bones both parts use get the same slot in both bone lists, so the shared vertices are right in either.
+        // no clean cut: triangles touching the dropped bones go to the spare section; bones both parts use share a slot, so shared vertices are right in either
         private static Patch[] SplitSameVertices(byte[] res, Section section, Section spare, Layout layout, byte[] chunk, uint vertexBufferSize, uint indexBufferSize, int indexSize)
         {
             int count = section.BoneCount;

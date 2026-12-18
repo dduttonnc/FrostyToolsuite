@@ -129,7 +129,7 @@ namespace Frosty.Controls
             return ShowInternal(text, title, button, false, ref rememberAction);
         }
 
-        // [DAI fix] shows a "Don't ask again" checkbox; rememberAction comes back as its tick
+        // [Fork] shows a "Don't ask again" checkbox; rememberAction comes back as its tick
         public static MessageBoxResult Show(string text, string title, MessageBoxButton button, ref bool rememberAction)
         {
             return ShowInternal(text, title, button, true, ref rememberAction);

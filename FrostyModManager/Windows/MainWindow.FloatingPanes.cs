@@ -13,7 +13,7 @@ using Forms = System.Windows.Forms;
 
 namespace FrostyModManager
 {
-    // [DAI fix] Floating Panes option: the top bar, Available Mods and Applied Mods become separate windows
+    // [Fork] Floating Panes option: the top bar, Available Mods and Applied Mods become separate windows
     public partial class MainWindow
     {
         private const string FloatKey = "FloatingPanes";
@@ -93,7 +93,7 @@ namespace FrostyModManager
                 DockPanes();
         }
 
-        // [DAI fix] the top bar has a fixed height, which follows the Font Size option
+        // [Fork] the top bar has a fixed height, which follows the Font Size option
         private void FontScale_Changed(double oldScale, double newScale)
         {
             if (!floating || closingPanes || oldScale <= 0)
@@ -136,7 +136,7 @@ namespace FrostyModManager
                 paneSplit = Math.Min(0.8, Math.Max(0.2, host.ColumnDefinitions[0].ActualWidth / host.ActualWidth));
 
             // what is left of the window without the two panels: title bar, menu and toolbar
-            // [DAI fix] the panels are measured before the Font Size scale
+            // [Fork] the panels are measured before the Font Size scale
             double scale = FrostyFontScale.Scale;
             barHeight = ActualHeight - (contentGrid.ActualHeight + contentGrid.Margin.Top + contentGrid.Margin.Bottom) * scale;
             if (double.IsNaN(barHeight) || barHeight < 60 * scale || barHeight > 200 * scale)
@@ -180,7 +180,7 @@ namespace FrostyModManager
                 ApplyV2FloatingPage();
         }
 
-        // [DAI fix] UIv1 floats Available Mods and Applied Mods, UIv2 the Mod Collection and Active Pack cards
+        // [Fork] UIv1 floats Available Mods and Applied Mods, UIv2 the Mod Collection and Active Pack cards
         private FrameworkElement FloatLeft => v2 ? (FrameworkElement)v2LibraryCard : availablePanel;
         private FrameworkElement FloatRight => v2 ? (FrameworkElement)v2PackCard : appliedPanel;
         private Grid FloatHost => v2 ? v2ModsPage : contentGrid;
@@ -308,7 +308,7 @@ namespace FrostyModManager
             if (!floating || closingPanes)
                 return;
 
-            // [DAI fix] UIv2: the Plugins, Dex Mods and Log pages show in the bar, the mod panes wait behind
+            // [Fork] UIv2: the Plugins, Dex Mods and Log pages show in the bar, the mod panes wait behind
             show = show && !V2PageOverPanes;
 
             foreach (Window pane in new Window[] { availableWindow, appliedWindow })
@@ -579,7 +579,7 @@ namespace FrostyModManager
             StoreFloatingBounds();
         }
 
-        // [DAI fix] the main window opens where and how big it was last time; kept without the Font Size scale, which is applied on load
+        // [Fork] the main window opens where and how big it was last time; kept without the Font Size scale, which is applied on load
         private void StoreMainBounds()
         {
             if (floating || !IsLoaded)

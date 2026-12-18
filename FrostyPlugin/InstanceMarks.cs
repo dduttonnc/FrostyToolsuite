@@ -4,7 +4,7 @@ using System.Threading;
 
 namespace Frosty.Core
 {
-    // [DAI fix] lets a second Frosty see what this one is busy with; a mark is gone as soon as the process is
+    // [Fork] lets a second Frosty see what this one is busy with; a mark is gone as soon as the process is
     public static class InstanceMarks
     {
         public const string ApplyingMods = "ApplyingMods";

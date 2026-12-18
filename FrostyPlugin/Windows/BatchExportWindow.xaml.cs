@@ -20,7 +20,7 @@ namespace Frosty.Core.Windows
         WithTextures
     }
 
-    // [DAI fix] the choices for a batch export of meshes and textures
+    // [Fork] the choices for a batch export of meshes and textures
     public partial class BatchExportWindow : FrostyDockableWindow
     {
         private class Candidate
@@ -168,7 +168,7 @@ namespace Frosty.Core.Windows
         {
             InitializeComponent();
             Owner = Application.Current.MainWindow;
-            // [DAI fix] the first size from SizeToContent left black bands on the right and bottom until the content changed size
+            // [Fork] the first size from SizeToContent left black bands on the right and bottom until the content changed size
             ContentRendered += (sender, e) =>
             {
                 SizeToContent = SizeToContent.Manual;

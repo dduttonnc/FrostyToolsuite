@@ -4,8 +4,7 @@ using System.IO;
 
 namespace FrostySdk.IO
 {
-    // [DAI fix] a patched bundle for the cache build and for applying mods. Same entries as LegacyBinarySbReader gives,
-    // but only the entries that differ from the base bundle get their data unpacked, the rest is never used
+    // [Fork] a patched bundle for the cache build and mod apply: the entries LegacyBinarySbReader gives, but only those that differ from the base get unpacked
     public static class LegacyDeltaSbReader
     {
         private class Wanted

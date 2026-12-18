@@ -16,7 +16,7 @@ using System.Windows.Threading;
 
 namespace FrostyModManager
 {
-    // [DAI fix] Input Mod Folders: a Not Installed category in Available Mods for mods sitting in the player's own folders
+    // [Fork] Input Mod Folders: a Not Installed category in Available Mods for mods sitting in the player's own folders
     public partial class MainWindow
     {
         private readonly List<NotInstalledMod> notInstalledMods = new List<NotInstalledMod>();

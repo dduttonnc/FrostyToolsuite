@@ -16,7 +16,7 @@ using System.Windows.Shell;
 
 namespace FrostyModManager
 {
-    // [DAI fix] Tools > Create Desktop Shortcut: the shortcut starts Frosty with -shortcut "<profile>" "<pack>", which quick launches the game without the Load Profile window
+    // [Fork] Tools > Create Desktop Shortcut: the shortcut starts Frosty with -shortcut "<profile>" "<pack>", which quick launches the game without the Load Profile window
     public static class DesktopShortcut
     {
         public const string Argument = "-shortcut";

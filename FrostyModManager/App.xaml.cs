@@ -33,15 +33,15 @@ namespace FrostyModManager
 
         public static string LaunchProfile { get; private set; }
 
-        // [DAI fix] set when the Mod Manager restarts itself into the same game
+        // [Fork] set when the Mod Manager restarts itself into the same game
         public static string StartProfile { get; private set; }
 
-        // [DAI fix] Launch on the Load Profile window: StartPlay repeats it after a restart, LaunchAfterLoad launches once the Mod Manager has loaded
+        // [Fork] Launch on the Load Profile window: StartPlay repeats it after a restart, LaunchAfterLoad launches once the Mod Manager has loaded
         public static bool StartPlay { get; private set; }
         public static bool LaunchAfterLoad { get; set; }
         public static string LaunchArgs { get; private set; }
 
-        // [DAI fix] Shift held at start shows the game list even when a game is remembered
+        // [Fork] Shift held at start shows the game list even when a game is remembered
         public static bool ShiftAtStart { get; private set; }
 
         [System.Runtime.InteropServices.DllImport("user32.dll")]
@@ -62,7 +62,7 @@ namespace FrostyModManager
         public App()
         {
             Assembly entryAssembly = Assembly.GetEntryAssembly();
-            // [DAI fix] Show the fork version (e.g. 1.0.7-dai.1) when one is set.
+            // [Fork] the fork's own version (e.g. 1.8) when one is set
             string version = entryAssembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
                 ?? entryAssembly.GetName().Version.ToString();
             Frosty.Core.App.Version = version + " - " + Frosty.Core.App.BuildVersion;
@@ -145,16 +145,16 @@ namespace FrostyModManager
             }
 
             Config.Load();
-            // [DAI fix] CPU Threads and CPU Priority options
+            // [Fork] CPU Threads and CPU Priority options
             Frosty.Core.Windows.ModManagerOptionsData.ApplyPerformanceSettings();
             Frosty.Core.Windows.ModManagerOptionsData.ApplyLogCleanup();
-            // [DAI fix] the log is always saved to the Logs folder
+            // [Fork] the log is always saved to the Logs folder
             DiagnosticLog.StartLogFile(DiagnosticLog.LogsFolder, (Logger as FrostyLogger)?.LogText);
             Frosty.Core.Windows.ModManagerOptionsData.ApplyDiagnosticSetting();
             // [MEC fix] older builds shipped the offline fix dll, which antivirus flags
             MirrorsEdgeOfflineFix.RemoveOldShippedCopy();
             Frosty.Core.Windows.ModManagerOptionsData.ApplyTheme();
-            // [DAI fix] Icons and Font Size options
+            // [Fork] Icons and Font Size options
             Frosty.Core.Windows.ModManagerOptionsData.ApplyIconSet();
             Frosty.Core.Windows.ModManagerOptionsData.ApplyFontSize();
             Frosty.Core.Windows.ModManagerOptionsData.ApplyColumnDividers();
@@ -165,7 +165,7 @@ namespace FrostyModManager
             Frosty.Core.Windows.ModManagerOptionsData.ApplyPaneArt();
             Frosty.Core.Windows.ModManagerOptionsData.ApplyLogWrap();
 
-            // [DAI fix] Single Instance option; a desktop shortcut still launches while Frosty is open
+            // [Fork] Single Instance option; a desktop shortcut still launches while Frosty is open
             bool shortcut = e.Args.Length > 2 && e.Args[0] == DesktopShortcut.Argument;
             if (!shortcut && !SingleInstance.Check())
             {
@@ -195,7 +195,7 @@ namespace FrostyModManager
                         sb.Append(arg + " ");
                     }
                 }
-                // [DAI fix] desktop shortcut: -shortcut "<profile>" "<pack>" [game args]
+                // [Fork] desktop shortcut: -shortcut "<profile>" "<pack>" [game args]
                 else if (arg == DesktopShortcut.Argument && e.Args.Length > 2)
                 {
                     for (int i = 3; i < e.Args.Length; i++)
@@ -218,7 +218,7 @@ namespace FrostyModManager
 
             LaunchArgs = sb.ToString().Trim();
 
-            // [DAI fix] set here so a desktop shortcut can start without the Load Profile window
+            // [Fork] set here so a desktop shortcut can start without the Load Profile window
             StartupUri = new Uri("/FrostyModManager;component/Windows/PrelaunchWindow2.xaml", UriKind.Relative);
         }
 
@@ -246,7 +246,7 @@ namespace FrostyModManager
             }
             catch (Exception e)
             {
-                // [DAI fix] a failed update check is logged instead of shown at every startup
+                // [Fork] a failed update check is logged instead of shown at every startup
                 Frosty.Core.App.Logger?.Log("Update check skipped: {0}", e.Message);
             }
         }

@@ -148,7 +148,7 @@ namespace Frosty.Core
         {
             if (Current.Games.ContainsKey(profile))
             {
-                // [DAI fix] refilled in order, so a game added later goes last (the Load Profile list can sort by order added)
+                // [Fork] refilled in order, so a game added later goes last (the Load Profile list can sort by order added)
                 List<KeyValuePair<string, GameOptions>> rest = Current.Games.Where(g => g.Key != profile).ToList();
                 Current.Games.Clear();
                 foreach (KeyValuePair<string, GameOptions> game in rest)
@@ -239,7 +239,7 @@ namespace Frosty.Core
         /// <param name="profile">The profile the option belongs to. If null, the currently active profile will be used.</param>
         public static T Get<T>(string option, T defaultValue, ConfigScope scope = ConfigScope.Global, string profile = null)
         {
-            // [DAI fix] settings shared by the Mod Manager and the Editor come from their one file
+            // [Fork] settings shared by the Mod Manager and the Editor come from their one file
             ConfigScope sharedScope = (scope == ConfigScope.Global && s_perGameOptions.Contains(option)) ? ConfigScope.Game : scope;
             if (!SharedConfig.TryGet(option, sharedScope, profile ?? ProfilesLibrary.ProfileName, out object retrievedValue))
             {
@@ -272,7 +272,7 @@ namespace Frosty.Core
             return (T)(retrievedValue ?? defaultValue);
         }
 
-        // [DAI fix] DatapathFix stores these globally, so one answer applied to DAI, MEA and Veilguard alike
+        // [Fork] DatapathFix stores these globally, so one answer applied to DAI, MEA and Veilguard alike
         private static readonly HashSet<string> s_perGameOptions = new HashSet<string>() { "DatapathFixEnabled", "DatapathFixFirstLaunch" };
 
         private static bool IsPerGameOption(string option, ConfigScope scope, string profile)
@@ -501,7 +501,7 @@ namespace Frosty.Core
             }
         }
 
-        // [DAI fix] set once a backup is restored, so the closing Mod Manager can't write its old settings over it
+        // [Fork] set once a backup is restored, so the closing Mod Manager can't write its old settings over it
         public static bool SkipSaves { get; set; }
 
         /// <summary>

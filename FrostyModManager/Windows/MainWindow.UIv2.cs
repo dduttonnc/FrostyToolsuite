@@ -25,7 +25,7 @@ using System.Windows.Threading;
 
 namespace FrostyModManager
 {
-    // [DAI fix] UIv2 (Options > Theme > Layout): the UIv1 controls are moved into a second layout, so both run the same code
+    // [Fork] UIv2 (Options > Theme > Layout): the UIv1 controls are moved into a second layout, so both run the same code
     public partial class MainWindow
     {
         private const string LayoutKey = "UILayout";
@@ -510,7 +510,7 @@ namespace FrostyModManager
             menu.IsOpen = true;
         }
 
-        // [DAI fix] the UIv1 Themes menu shows the same list as the UIv2 Theme drop-down
+        // [Fork] the UIv1 Themes menu shows the same list as the UIv2 Theme drop-down
         private void themesMenuItem_SubmenuOpened(object sender, RoutedEventArgs e)
         {
             if (e.OriginalSource == themesMenuItem)
@@ -588,7 +588,7 @@ namespace FrostyModManager
                 ShowV2Columns(!v2CategoryListOn);
         }
 
-        // [DAI fix] the categories list can be made wider, and keeps its width
+        // [Fork] the categories list can be made wider, and keeps its width
         private const string V2SidebarWidthKey = "V2CategoriesWidth";
         private const double V2SidebarMinWidth = 150;
 
@@ -606,7 +606,7 @@ namespace FrostyModManager
             Config.Save();
         }
 
-        // [DAI fix] with Categories off, the Mod Collection uses the UIv1 columns, so they can sort the list
+        // [Fork] with Categories off, the Mod Collection uses the UIv1 columns, so they can sort the list
         private void ShowV2Columns(bool columns)
         {
             availableModsList.View = columns ? availableGridView : null;
@@ -669,10 +669,10 @@ namespace FrostyModManager
             v2NewCategoryButton.Visibility = ManualCategories ? Visibility.Visible : Visibility.Collapsed;
 
             List<string> paths = modCategories.AllNames().ToList();
-            // [DAI fix] subcategories fold under their parent, remembered with the grouped list's folded categories
+            // [Fork] subcategories fold under their parent, remembered with the grouped list's folded categories
             bool tree = ModCategoryGrouping.Nested && paths.Any(path => ModCategoryGrouping.Depth(path) > 1);
 
-            // [DAI fix] Highlight New Mods
+            // [Fork] Highlight New Mods
             List<IFrostyMod> newMods = availableMods.Where(NewMods.Current.IsNew).ToList();
             List<string> newCategories = newMods.Select(mod => modCategories.CategoryOf(mod)).ToList();
             if (newMods.Any(modCategories.InRootGroup))
@@ -698,7 +698,7 @@ namespace FrostyModManager
                 bool hasChildren = tree && paths.Any(child => IsInside(child, path));
                 list.Add(new V2Category(path, ModCategoryGrouping.Nested ? ModCategoryGrouping.LastPart(path) : path, count, depth, tree, hasChildren, hasChildren && V2Folded(path)) { IsNew = HasNew(path) });
             }
-            // [DAI fix] Input Mod Folders; not while the drawer shows them
+            // [Fork] Input Mod Folders; not while the drawer shows them
             if (notInstalledMods.Count > 0 && !drawerOpen)
                 list.Add(new V2Category(InputMods.Category, InputMods.Category, notInstalledMods.Count(mod => !mod.IsPlaceholder), 0, tree, false, false));
 
@@ -870,7 +870,7 @@ namespace FrostyModManager
             DependencyObject container = ItemsControl.ContainerFromElement(v2CategoryList, e.OriginalSource as DependencyObject);
             string path = ((container as ListBoxItem)?.DataContext as V2Category)?.Path;
 
-            // [DAI fix] Input Mod Folders
+            // [Fork] Input Mod Folders
             if (IsNotInstalledGroup(path))
             {
                 menu.Items.Add(CategoryMenuItem("Open in Drawer", OpenNotInstalledDrawer));
@@ -1041,7 +1041,7 @@ namespace FrostyModManager
         }
     }
 
-    // [DAI fix] UIv2 order of the Mod Collection: by name or author, inside the category groups when they are shown
+    // [Fork] UIv2 order of the Mod Collection: by name or author, inside the category groups when they are shown
     internal class V2ModSort : IComparer
     {
         public int Mode { get; set; }
@@ -1076,7 +1076,7 @@ namespace FrostyModManager
         }
     }
 
-    // [DAI fix] UIv2 Mod Collection second line: category, author and version
+    // [Fork] UIv2 Mod Collection second line: category, author and version
     public class ModSubtitleConverter : IValueConverter
     {
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
@@ -1100,7 +1100,7 @@ namespace FrostyModManager
         public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
     }
 
-    // [DAI fix] UIv2: mods dropped on a category in the list on the left move to it (Manual Mod Categories)
+    // [Fork] UIv2: mods dropped on a category in the list on the left move to it (Manual Mod Categories)
     public class V2CategoryDropHandler : DefaultDropHandler
     {
         private static bool TryGetTarget(IDropInfo dropInfo, out MainWindow window, out string category, out List<IFrostyMod> mods)
