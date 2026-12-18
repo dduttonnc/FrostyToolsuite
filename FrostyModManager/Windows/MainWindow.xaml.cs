@@ -4589,8 +4589,9 @@ namespace FrostyModManager
                             // [Fork] .archive files and collections used to be left out, so the pack failed to import
                             foreach (string part in PackFiles(mod.Mod))
                             {
+                                // stored, not deflated: mod data is already compressed
                                 if (written.Add(Path.GetFileName(part)))
-                                    archive.CreateEntryFromFile(part, Path.GetFileName(part));
+                                    archive.CreateEntryFromFile(part, Path.GetFileName(part), CompressionLevel.NoCompression);
                             }
                         }
 
