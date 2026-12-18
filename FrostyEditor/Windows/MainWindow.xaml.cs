@@ -315,6 +315,16 @@ namespace FrostyEditor.Windows
             {
                 InitFifaMenu();
             }
+
+            // Help > Guides lists the guides for the loaded game
+            foreach (Guide guide in Guide.ForLoadedGame())
+            {
+                Guide shown = guide;
+                MenuItem item = new MenuItem { Header = guide.Title, Height = 22 };
+                item.Click += (s, e) => GuideWindow.Show(shown);
+                guidesMenuItem.Items.Add(item);
+                guidesMenuItem.Visibility = Visibility.Visible;
+            }
         }
 
         private void InitFifaMenu()

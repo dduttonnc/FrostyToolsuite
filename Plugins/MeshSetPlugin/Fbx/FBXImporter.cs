@@ -125,6 +125,9 @@ namespace MeshSetPlugin
         // set when the modder said no to moving bone weights
         public bool DaiKeepBoneWeights { get; set; }
 
+        // [DAV fix] set when the creator ticked Reshape Cloth Simulation
+        public bool DavReshapeCloth { get; set; }
+
         public FBXImporter(ILogger inLogger)
         {
             m_logger = inLogger;
@@ -160,7 +163,7 @@ namespace MeshSetPlugin
             m_pendingEdits.Clear();
 
             // [DAV fix] a cloth mesh's wrapping res is rebuilt along with the mesh
-            m_cloth = ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard) ? ClothWrappingImport.Create(entry, m_resEntry, m_logger) : null;
+            m_cloth = ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard) ? ClothWrappingImport.Create(entry, m_resEntry, m_logger, DavReshapeCloth) : null;
 
             using (FbxManager manager = new FbxManager())
             {

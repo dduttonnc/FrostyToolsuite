@@ -50,7 +50,16 @@ Ties every mesh vertex to the simulation.
 
 Clasps, pendants and other stiff parts hang on the cloth as rigid pieces. All vertices of a piece use the piece's number four times with full weight.
 
-The trailer holds, per LOD, the list of pieces with the triangle slots each one rides on (one or two per piece where we looked), and then one matrix per piece (four rows of three floats, each row after a 32 bit 1). A mesh without rigid pieces has a trailer of 16 bytes plus 24 per LOD, 160 for six LODs. 98 meshes have vertices on rigid pieces. The trailer doesn't change with the vertex count. The exact layout of the piece list and how the piece matrix is built are **unverified**.
+The trailer holds them, in two halves. All numbers are 32 bit:
+
+| Part | Layout |
+|---|---|
+| Start | a 1 and the LOD count |
+| Per LOD | a 1, the piece count, a slot count, 8 bytes per piece, then that many triangle slot numbers: the slots the pieces ride on (one or two per piece where we looked) |
+| Then | a 1 and the LOD count again |
+| Per LOD | a 1, the piece count, a 1, then one matrix per piece (four rows of three floats, each row after a 1) |
+
+This reads to the last byte on all 667 wrappings. A mesh without rigid pieces has a trailer of 16 bytes plus 24 per LOD, 160 for six LODs. 98 meshes have rigid pieces. The trailer doesn't change with the vertex count. What the 8 bytes per piece hold and how the piece matrix is built are **unverified**.
 
 ## Simulation res (`EAClothAssetData`)
 
@@ -95,9 +104,11 @@ The dragon wings share one structure over several shapes. Between two of them on
 2. normals
 3. the rest lengths of the three link blocks
 4. tether lengths
-5. one float array per point in the middle section: the length of the shortest path along the first link block to the first point group. The rule fits 529 of the 543 files that have tethers
+5. one float array per point in the middle section: the length of a path along the first link block back to the first point group. The game goes outward from the first group one link at a time, and a point takes the shortest way through the points one step nearer, which is not always the shortest way overall. Added up in single precision, that rule gives every value of all 556 files that have a first group and points outside it, to the last bit. 11 files have no first group (rings, bracelets, a hair card, a feather and a few more), and we haven't found the rule for their array
 6. the triangle matrices
 
 The index tables, bone weights, collision shapes and the two float arrays after the links are the same. The normals equal the triangles' area weighted normals in 492 files and not in the other 77.
 
 Tested in game on one cape: the lower half of the simulation points moved down by up to 16 cm, with numbers 1 to 5 recalculated, once with the game's triangle matrices and once with new ones. The game loaded both and the cloth moved normally. A second test followed a mesh edit: the hanging part of the cape was reshaped by up to 18 cm, the simulation points outside the first group were moved along with it and numbers 1 to 6 rewritten to match. In game the cape kept its new shape and moved normally. With the game's own simulation file the same mesh came out creased.
+
+The Editor can do this on mesh import: see Reshape Cloth Simulation in [editor.md](editor.md#veilguard-cloth-meshes).
