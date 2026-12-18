@@ -40,6 +40,7 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 ### General
 - .daimod files are only mentioned when Dragon Age: Inquisition is loaded
 - Crashes that left nothing in the log are now logged, and the next start adds any Frosty crash Windows recorded
+- Launch warns you when CryptBase.dll is missing, before the game hangs or crashes. Antivirus can delete it (idea from shoushou1106)
 
 ### DAI
 - Hair mods that only show on Mesh Quality Ultra can show on every setting: new experimental option, off by default
@@ -48,6 +49,8 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 
 ### DAV
 - Linux (Steam): Steam no longer asks about 'custom arguments' when Veilguard's Launch Options already have -dataPath (untested on Linux)
+- Veilguard settings have their own page: Options > Dragon Age The Veilguard
+- Steam: new 'Skip Steam Restart' option, off by default. A last resort for the game closing right after launch when Steam runs in Windows compatibility mode. Launch asks about it when it finds that mode (untested on Steam)
 
 ### Bug fixes
 - The Resources tab no longer freezes Frosty when 'Show conflicts only' is turned off
@@ -67,6 +70,7 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 - DAI: no more DirectX 'CreateTexture2D' crash from converted .daimods like Blue Faction Uniforms in Haven (found by NoelMoonStone)
 - Windows 11 24H2 and later: no more silent crash while a game opens (a Windows taskbar bug)
 - A mod missing its .archive file no longer makes the next mods in the same .zip fail too
+- Diagnostic Logging names Windows 11 correctly
 
 ## 1.7.9.1
 

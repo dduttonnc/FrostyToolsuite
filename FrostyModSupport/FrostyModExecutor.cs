@@ -2835,11 +2835,7 @@ namespace Frosty.ModSupport
 
             cancelToken.ThrowIfCancellationRequested();
 
-            // DAI and NFS dont require bcrypt
-            bool usesCryptBase = !ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition,
-                ProfileVersion.Battlefield4,
-                ProfileVersion.NeedForSpeed,
-                ProfileVersion.NeedForSpeedRivals);
+            bool usesCryptBase = UsesCryptBase;
             if (usesCryptBase)
             {
                 // delete old useless bcrypt
@@ -2848,6 +2844,12 @@ namespace Frosty.ModSupport
 
                 // copy over new CryptBase
                 CopyFileIfRequired("ThirdParty/CryptBase.dll", m_fs.BasePath + "CryptBase.dll");
+                if (CryptBaseMissing(m_fs.BasePath))
+                {
+                    const string missing = "CryptBase.dll is missing from Frosty's ThirdParty folder and the game folder, so the game won't load mods. Antivirus may have removed it: restore it from the Frosty download and allow it in your antivirus";
+                    App.Logger.LogWarning(missing);
+                    DiagnosticLog.Log(missing);
+                }
                 if (DiagnosticLog.Enabled)
                     DiagnosticLog.Log("Frosty's CryptBase.dll in the game folder: " + DiagnosticLog.DescribeFile(m_fs.BasePath + "CryptBase.dll"));
             }
@@ -2862,6 +2864,22 @@ namespace Frosty.ModSupport
                     DiagnosticLog.Log(shimResult);
                     if (DiagnosticLog.Enabled)
                         DiagnosticLog.Log("Early mod loader version.dll in the game folder: " + DiagnosticLog.DescribeFile(m_fs.BasePath + "version.dll"));
+                }
+                else
+                {
+                    App.Logger.Log("Early mod loader is off (Options > Dragon Age The Veilguard > Early Mod Loader).");
+                }
+
+                // removing needs Frosty's marker, so it's safe on any copy
+                bool noRestart = Config.Get<bool>("SteamNoRestart", false);
+                if (!noRestart || SteamCompatMode.IsSteamCopy(m_fs.BasePath, m_fs.Head))
+                {
+                    string appIdResult = SteamAppIdFile.Apply(m_fs.BasePath, "1845910", noRestart);
+                    if (!string.IsNullOrEmpty(appIdResult))
+                    {
+                        App.Logger.Log(appIdResult);
+                        DiagnosticLog.Log(appIdResult);
+                    }
                 }
             }
             CopyFileIfRequired(m_fs.BasePath + "user.cfg", modDataPath + "user.cfg");
@@ -5624,6 +5642,18 @@ namespace Frosty.ModSupport
             FileInfo modFi = new FileInfo(dest);
             if (baseFi.Exists && (!modFi.Exists || baseFi.LastWriteTimeUtc != modFi.LastWriteTimeUtc || baseFi.Length != modFi.Length))
                 File.Copy(baseFi.FullName, modFi.FullName, true);
+        }
+
+        // DAI and NFS dont require bcrypt
+        public static bool UsesCryptBase => !ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition,
+            ProfileVersion.Battlefield4,
+            ProfileVersion.NeedForSpeed,
+            ProfileVersion.NeedForSpeedRivals);
+
+        // [Fork] antivirus sometimes deletes it, and then the game rejects the mods without saying why
+        public static bool CryptBaseMissing(string gamePath)
+        {
+            return UsesCryptBase && !File.Exists("ThirdParty/CryptBase.dll") && !File.Exists(gamePath + "CryptBase.dll");
         }
 
         private void CopyFileIfRequired(string source, string dest, bool checkLength = true)

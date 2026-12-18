@@ -46,6 +46,7 @@ Performance:
 
 General:
 - .daimod files are only mentioned when Dragon Age: Inquisition is loaded: the Install Mod window only offers them there, and the Input Mod Folders description and Diagnostic Logging no longer name them
+- When the Mod Manager launches a game that needs Frosty's CryptBase.dll (every game except DAI) and it's missing from both Frosty's ThirdParty folder and the game folder, a box now says so before mods are applied, with Cancel and Launch Anyway. The log warns too. Without it the game won't load mods and can hang in the background or crash. Antivirus programs sometimes delete it (idea from shoushou1106)
 - Frosty 1.7.7.1 to 1.7.8 and the early 1.7.9 test builds came with the Mirror's Edge Catalyst offline fix in ThirdParty\MecOfflineFix, and some antivirus programs flag it. When the new version is installed over an old one, Frosty now deletes that old copy at startup. xpawelsky's own release of the fix, if you put it there yourself, and the fix in the game folder are left alone. If Frosty can't delete it, the log asks you to delete the folder yourself
 - An error Frosty can't recover from, like a crash inside Windows' own code, is now written to the log before Frosty closes. Frosty also checks the Windows event log at startup, and when Frosty crashed since the last run, the log gets a warning with the details
 
@@ -56,6 +57,11 @@ DAI:
 
 DAV:
 - Linux (Steam): when Veilguard's Launch Options in Steam already have -dataPath for the pack you launch, Frosty starts the game without arguments, so Steam no longer asks about 'custom arguments'. Without them, the log shows the line you can add to skip that question. Untested on Linux
+- Veilguard settings have their own page: Options > Dragon Age The Veilguard. Early Mod Loader moved there from Options > Launch
+- New 'Skip Steam Restart' option for Steam copies (Options > Dragon Age The Veilguard, or on the Load Profile window), off by default. It's a last resort for the game closing right after launch with mods when Steam runs in Windows compatibility mode and the Early Mod Loader didn't help. It puts a steam_appid.txt in the game folder so Steam doesn't restart the game, and the Steam overlay may not show. Turning it off removes Frosty's file on the next launch. The real fix is taking Steam out of compatibility mode. Untested on Steam
+- When Steam runs in Windows compatibility mode, Launch and Quick Launch ask whether to turn on Skip Steam Restart. No launches the game as before, and 'Don't ask again' stops the question. Untested on Steam
+- The Log tab says when the Early Mod Loader is off. Diagnostic Logging also shows the loader setting, whether the game loaded the loader, and any Windows compatibility mode set on Steam, the EA app or Epic or active in the game (Steam and Epic untested)
+- The Early Mod Loader tips say some Windows setups need it, instead of naming only Windows 10
 
 Bug Fixes:
 - Resources tab: turning off 'Show conflicts only' no longer freezes Frosty for minutes, and the box stays off when you switch tabs and come back, until Frosty is closed. Clicking a row no longer rebuilds the whole tab, and the tab only draws the rows on screen, so it stays quick with thousands of resources
@@ -75,6 +81,7 @@ Bug Fixes:
 - DAI: some converted .daimod mods crashed the game with a DirectX error ('CreateTexture2D ... failed with E_INVALIDARG'), for example Blue Faction Uniforms in Haven. Since 1.7.9, a texture that a mod lists for an area the game doesn't keep it in got its header there without the picture data. Frosty now leaves the texture out of those areas, as the game does (found by NoelMoonStone)
 - Windows 11 24H2 and later: Frosty could close with no message and no crash log, most often while a game was opening. A bug in Windows' taskbar code (explorerframe.dll) crashed it when Frosty's taskbar button was set up. Frosty now shows its progress on the taskbar its own way, without the call that crashes
 - Installing a .zip, .7z or .rar where one mod is missing its .archive file no longer says the same about the mods after it. .archive files are found in any letter case, and a mod in a folder with '.fbmod' in its name is no longer turned away
+- Diagnostic Logging names Windows 11 correctly. It showed Windows 10 on Windows 11 PCs
 
 v1.7.9.1 - 2026.12.10.2
 --------
