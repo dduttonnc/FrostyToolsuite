@@ -51,7 +51,7 @@ namespace FrostyModManager.Windows
                 return;
             }
 
-            // [DAI fix] checked after trimming, so "Default " can't make a second Default pack; a rename only clashes with the other packs
+            // [Fork] checked after trimming, so "Default " can't make a second Default pack; a rename only clashes with the other packs
             if (packs.Any(s => s.Name != currentName && string.Equals(s.Name, profileName, StringComparison.OrdinalIgnoreCase)))
             {
                 FrostyMessageBox.Show("A pack with this name already exists", "Universal Frosty Mod Manager");

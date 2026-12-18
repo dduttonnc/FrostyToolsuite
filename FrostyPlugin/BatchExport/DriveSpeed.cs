@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 
 namespace Frosty.Core
 {
-    // [DAI fix] asks Windows whether a drive has a seek penalty (a spinning disk), to pre-tick Slow storage
+    // [Fork] asks Windows whether a drive has a seek penalty (a spinning disk), to pre-tick Slow storage
     public static class DriveSpeed
     {
         private const uint IOCTL_STORAGE_QUERY_PROPERTY = 0x002D1400;

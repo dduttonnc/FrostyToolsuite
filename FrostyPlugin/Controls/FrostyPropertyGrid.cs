@@ -26,7 +26,7 @@ namespace Frosty.Core.Controls
 {
     #region -- Converters/Comparers --
 
-    // [DAI fix] each row is a category name followed by its property names, in display order
+    // [Fork] each row is a category name followed by its property names, in display order
     public interface IPropertyGridLayout
     {
         string[][] GetCategoryLayout();
@@ -207,7 +207,7 @@ namespace Frosty.Core.Controls
             }
         }
 
-        // [DAI fix] a dropdown setting can describe the choice that is picked
+        // [Fork] a dropdown setting can describe the choice that is picked
         private static string ChoiceDescription(FrostyPropertyGridItemData item)
         {
             string[] choices = item.GetCustomAttribute<ChoiceDescriptionsAttribute>()?.Descriptions;
@@ -451,7 +451,7 @@ namespace Frosty.Core.Controls
             }
         }
         public bool IsCategory { get => _isCategory; set => _isCategory = value; }
-        // [DAI fix] a group inside a group ("Main Window/Mod Lists" in a layout); its settings are indented
+        // [Fork] a group inside a group ("Main Window/Mod Lists" in a layout); its settings are indented
         public bool IsSubCategory { get; set; }
         public bool KeepsChildPadding => IsCategory && !IsSubCategory;
         public bool IsExpanded { get => _isExpanded; set { _isExpanded = value; NotifyPropertyChanged(); } }
@@ -582,7 +582,7 @@ namespace Frosty.Core.Controls
         private bool _isHidden;
         private FrostyPropertyGridItemFlags _flags;
         private IValueConverter _valueConverter;
-        // [DAI fix] set by MarkSaved: bold then means changed since the last save, not different from the default
+        // [Fork] set by MarkSaved: bold then means changed since the last save, not different from the default
         private bool _tracksSaved;
         private object _savedValue;
 
@@ -639,7 +639,7 @@ namespace Frosty.Core.Controls
             return FilterPropertyName(filterText, refObjects, doNotHideSubObjects, false);
         }
 
-        // [DAI fix] matchText also searches the shown name and the description, for the Options window
+        // [Fork] matchText also searches the shown name and the description, for the Options window
         public bool FilterPropertyName(string filterText, List<object> refObjects, bool doNotHideSubObjects, bool matchText)
         {
             if (_value is PointerRef pr)
@@ -1576,7 +1576,7 @@ namespace Frosty.Core.Controls
         #endregion
 
         #region -- DescriptionResizable --
-        // [DAI fix] turned on by the Options window: the description at the bottom can be resized by its top edge, and DescriptionHeight keeps its height
+        // [Fork] turned on by the Options window: the description at the bottom can be resized by its top edge, and DescriptionHeight keeps its height
         public static readonly DependencyProperty DescriptionResizableProperty = DependencyProperty.Register("DescriptionResizable", typeof(bool), typeof(FrostyPropertyGrid), new UIPropertyMetadata(false, OnDescriptionHeightChanged));
         public bool DescriptionResizable
         {
@@ -1729,7 +1729,7 @@ namespace Frosty.Core.Controls
             await RunFilter(filterBox.Text);
         }
 
-        // [DAI fix] lets the Options window's sidebar search filter every page
+        // [Fork] lets the Options window's sidebar search filter every page
         public Task FilterAsync(string filterText)
         {
             if (filterBox == null)
@@ -1803,7 +1803,7 @@ namespace Frosty.Core.Controls
             Object = obj;
         }
 
-        // [DAI fix] used by the Options window when it opens and after each save
+        // [Fork] used by the Options window when it opens and after each save
         public void MarkSaved()
         {
             if (rootChild == null)
@@ -1813,10 +1813,10 @@ namespace Frosty.Core.Controls
                 item.MarkSaved();
         }
 
-        // [DAI fix] set by the Options window: the filter also searches shown names and descriptions
+        // [Fork] set by the Options window: the filter also searches shown names and descriptions
         public bool FilterDisplayText { get; set; }
 
-        // [DAI fix] set by the Options window: Expand All and Collapse All buttons beside the filter
+        // [Fork] set by the Options window: Expand All and Collapse All buttons beside the filter
         public bool FoldButtons
         {
             get => foldButtons;
@@ -1859,7 +1859,7 @@ namespace Frosty.Core.Controls
 
         private List<string> collapsedBeforeFilter;
 
-        // [DAI fix] a filter opens the folded groups so matches show, clearing it folds them again
+        // [Fork] a filter opens the folded groups so matches show, clearing it folds them again
         private void UpdateFilterFolding(bool filtering)
         {
             if (filtering)
@@ -1899,7 +1899,7 @@ namespace Frosty.Core.Controls
                 row.IsExpanded = expanded;
         }
 
-        // [DAI fix] folded groups, so the Options window can remember them
+        // [Fork] folded groups, so the Options window can remember them
         public List<string> GetCollapsedCategories()
         {
             if (collapsedBeforeFilter != null)
@@ -1949,7 +1949,7 @@ namespace Frosty.Core.Controls
             }
         }
 
-        // [DAI fix] set by the Options window's sidebar: hides the filter bar, which the sidebar replaces
+        // [Fork] set by the Options window's sidebar: hides the filter bar, which the sidebar replaces
         public bool FilterBarVisible
         {
             get => filterBarVisible;
@@ -1973,7 +1973,7 @@ namespace Frosty.Core.Controls
 
         private bool IsShown(FrostyPropertyGridItemData item) => shownCategories == null || shownCategories.Contains(item.DisplayName);
 
-        // [DAI fix] the Options window's sidebar shows only some groups of a page; null shows them all
+        // [Fork] the Options window's sidebar shows only some groups of a page; null shows them all
         public void ShowCategories(ICollection<string> names)
         {
             if (items == null)
@@ -2003,7 +2003,7 @@ namespace Frosty.Core.Controls
             }
         }
 
-        // [DAI fix] every group and sub group, as GetCollapsedCategories names them
+        // [Fork] every group and sub group, as GetCollapsedCategories names them
         public List<string> GetCategoryNames()
         {
             List<string> names = new List<string>();

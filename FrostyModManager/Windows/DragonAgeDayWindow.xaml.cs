@@ -12,7 +12,7 @@ using Frosty.Core;
 
 namespace FrostyModManager.Windows
 {
-    // [DAI fix] countdown to Dragon Age Day, shown at startup from December 1 to 4
+    // [Fork] countdown to Dragon Age Day, shown at startup from December 1 to 4
     public partial class DragonAgeDayWindow : Window
     {
         // the 'Dragon Age Day Window' option

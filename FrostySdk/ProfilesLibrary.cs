@@ -248,10 +248,10 @@ namespace FrostySdk
             return name;
         }
 
-        // [DAI fix] every game Frosty has a profile for, for the Supported Games list
+        // [Fork] every game Frosty has a profile for, for the Supported Games list
         public static IEnumerable<string> ProfileKeys => m_profiles.Select(p => p.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
-        // [DAI fix] GetProfileDisplayName also switches the loaded profile, this one only looks the name up
+        // [Fork] GetProfileDisplayName also switches the loaded profile, this one only looks the name up
         public static string FindDisplayName(string profileKey)
         {
             int index = m_profiles.FindIndex((Profile a) => a.Name.Equals(profileKey, StringComparison.OrdinalIgnoreCase));

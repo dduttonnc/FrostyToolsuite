@@ -9,7 +9,7 @@ using System.Threading;
 
 namespace FrostyModManager
 {
-    // [DAI fix] sends files to the Recycle Bin (the trash on Linux); a file it can't take stays where it is
+    // [Fork] sends files to the Recycle Bin (the trash on Linux); a file it can't take stays where it is
     internal static class RecycleBin
     {
         public static string Name => WineSupport.IsWine ? "trash" : "Recycle Bin";

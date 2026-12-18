@@ -4,7 +4,7 @@ using System.Threading;
 
 namespace FrostySdk
 {
-    // [DAI fix] the most memory Frosty used while a build ran, for the log
+    // [Fork] the most memory Frosty used while a build ran, for the log
     public sealed class MemoryPeak : IDisposable
     {
         [StructLayout(LayoutKind.Sequential)]
