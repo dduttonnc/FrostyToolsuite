@@ -116,7 +116,7 @@ namespace MeshSetPlugin
         // [DAV fix] set while importing a mesh that has a cloth wrapping res
         private ClothWrappingImport m_cloth;
 
-        // test build: materials on the body skin shader
+        // [DAV fix] materials on the body skin shader, by their index in the mesh's material list
         private readonly HashSet<int> m_skinMaterials = new HashSet<int>();
 
         // [DAI fix] what the import tried to split and couldn't, for the box after the import
@@ -250,7 +250,7 @@ namespace MeshSetPlugin
                     {
                         Guid shaderGuid = ((dynamic)matRef.Internal).Shader.Shader.External.FileGuid;
                         EbxAssetEntry shaderEntry = App.AssetManager.GetEbxEntry(shaderGuid);
-                        if (shaderEntry != null && shaderEntry.Name.IndexOf("BodySkin", StringComparison.OrdinalIgnoreCase) >= 0)
+                        if (shaderEntry != null && shaderEntry.Filename.Equals("Human_BodySkin_Master", StringComparison.OrdinalIgnoreCase))
                         {
                             m_skinMaterials.Add(matIndex);
                         }
@@ -1186,7 +1186,7 @@ namespace MeshSetPlugin
                     depthNodes[target] = depthNodes[target].Concat(leftover).ToArray();
                 }
 
-                // test build: the skin goes in the first shadow depth section without UVs, its own depth section is left empty
+                // [DAV fix] imported skin smears under upscaling when it is drawn in its own depth section (the one with UVs), so it joins the first shadow depth section without UVs
                 if (m_skinMaterials.Count > 0)
                 {
                     Func<MeshSetSection, bool> hasUvs = d => d.GeometryDeclDesc[0].Elements.Take(d.GeometryDeclDesc[0].ElementCount).Any(e => e.Usage >= VertexElementUsage.TexCoord0 && e.Usage <= VertexElementUsage.TexCoord7);
@@ -1197,6 +1197,7 @@ namespace MeshSetPlugin
                         {
                             depthNodes[plain] = depthNodes[plain].Concat(depthNodes[d]).ToArray();
                             depthNodes[d] = new FbxNode[0];
+                            m_logger?.Log("LOD {0}: the skin's shadow now uses the shadow section without UVs.", lodIndex);
                         }
                     }
                 }
