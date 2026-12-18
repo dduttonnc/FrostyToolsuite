@@ -320,7 +320,7 @@ namespace FrostyEditor.Windows
             foreach (Guide guide in Guide.ForLoadedGame())
             {
                 Guide shown = guide;
-                MenuItem item = new MenuItem { Header = guide.Title, Height = 22 };
+                MenuItem item = new MenuItem { Header = guide.Title, Height = 22, ToolTip = guide.Tip };
                 item.Click += (s, e) => GuideWindow.Show(shown);
                 guidesMenuItem.Items.Add(item);
                 guidesMenuItem.Visibility = Visibility.Visible;

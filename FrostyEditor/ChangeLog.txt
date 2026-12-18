@@ -51,7 +51,8 @@ DAV:
 - When Steam runs in Windows compatibility mode, Launch and Quick Launch ask whether to turn on Skip Steam Restart. No launches the game as before, and 'Don't ask again' stops the question. Untested on Steam
 - The Log tab says when the Early Mod Loader is off. Diagnostic Logging also shows the loader setting, whether the game loaded the loader, and any Windows compatibility mode set on Steam, the EA app or Epic or active in the game (Steam and Epic untested)
 - The Early Mod Loader tips say some Windows setups need it, instead of naming only Windows 10
-- Naerys's guide to making a custom swap library opens in its own window inside Frosty now, instead of in the browser. It has her screenshots (click one to see it full size) and a link to her online copy. The new Help > Guides menu lists it, and the 'How to make a custom swap library' links next to the group, in its right-click menu and in the warning open it. Thanks to Naerys (aka NaerysDellamorte) for letting us include it
+- Naerys's guide to making a custom swap library opens in its own window inside Frosty now, instead of in the browser. It has her screenshots (click one to see it full size) and a link to her online copy. The new Help > Guides menu lists it, and the 'How to make a custom swap library' links next to the group, in its right-click menu and in the warning open it. Thanks to Naerys (aka NaerysDellamorte) for letting us include it. Short Frosty notes next to her links say how the guides she links to fit this Frosty
+- Help > Guides also links to Maze's in-depth guide to library mods and bundles, which opens in your browser
 
 Bug Fixes:
 - Resources tab: turning off 'Show conflicts only' no longer freezes Frosty for minutes, and the box stays off when you switch tabs and come back, until Frosty is closed. Clicking a row no longer rebuilds the whole tab, and the tab only draws the rows on screen, so it stays quick with thousands of resources

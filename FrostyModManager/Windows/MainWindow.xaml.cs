@@ -775,7 +775,7 @@ namespace FrostyModManager
             foreach (Guide guide in Guide.ForLoadedGame())
             {
                 Guide shown = guide;
-                MenuItem item = new MenuItem { Header = guide.Title };
+                MenuItem item = new MenuItem { Header = guide.Title, ToolTip = guide.Tip };
                 item.Click += (s, a) => GuideWindow.Show(shown);
                 guidesMenuItem.Items.Add(item);
                 guidesMenuItem.Visibility = Visibility.Visible;

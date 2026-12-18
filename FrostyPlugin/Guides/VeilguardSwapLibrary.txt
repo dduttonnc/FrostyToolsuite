@@ -6,10 +6,14 @@ This guide aims to be a bit shorter than the in-depth guide on nexus. This guide
 
 You can find the other guide [here](https://www.nexusmods.com/dragonagetheveilguard/mods/2473).
 
+> **Frosty note:** Maze's in-depth guide is also under Help > Guides. It was written for J-Lyt's Frosty, and the steps work the same in this one.
+
 ## How to find stuff in Frosty Editor
 The editor is required for making a library mod (and mods in general, duh). The setup is the same as setting up the mod manager.
 
 [This guide may be helpful to remember how to set up Frosty.](https://docs.google.com/document/d/1F6X8fjh6RS_IHX7cqx36lyhCEpLPZSYknki-M28w_K0/edit?tab=t.0#heading=h.kvak42tu0v94)
+
+> **Frosty note:** that setup guide was written for J-Lyt's Frosty Mod Manager. This Frosty does the same job, so you don't need to download that one. The DataPath Fix plugin it mentions comes with this Frosty too.
 
 Back to the editor itself.
 
@@ -18,6 +22,8 @@ Navigating Frosty Editor might be a bit overwhelming in the beginning, but it’
 ![The search bar, marked red](SwapLibrary/image01.png)
 
 Gabett made an in depth tutorial for Frosty Editor. You can find it [here](https://docs.google.com/document/d/1_S15sW7wtlIreNaxkDAQ6O-vTgj27dDHb4W-vMl17XE/edit?tab=t.0)!
+
+> **Frosty note:** Gabett's tutorial is also under Help > Guides in the Editor. It was written for J-Lyt's Frosty Editor. Most menus are the same, and this Editor works for every game, so you don't need a separate copy for Veilguard.
 
 ## The Description File
 The description file is essentially what causes us headaches when we try to use two mods together that both edit this file. The why’s and how’s are explained in the in-depth guide to library mods I linked in the beginning. If you’re interested in that, I’d highly recommend to read the longer guide.
