@@ -857,17 +857,6 @@ namespace MeshSetPlugin.Resources
             reader.Position = curPos;
         }
 
-        // [DAV fix] Veilguard keeps the section's surface area in the middle of these bytes
-        public void SetSurfaceArea(float area)
-        {
-            if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard))
-            {
-                byte[] bytes = (byte[])m_unknownBytesSection.Clone();
-                Array.Copy(BitConverter.GetBytes(area), 0, bytes, 8, 4);
-                m_unknownBytesSection = bytes;
-            }
-        }
-
         public void SetBones(IEnumerable<ushort> bones)
         {
             m_boneList.Clear();
