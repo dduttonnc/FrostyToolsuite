@@ -71,7 +71,7 @@ namespace Frosty.ModSupport
             public Exception Exception { get; private set; }
             public bool HasSb = true;
 
-            // [DAI fix] read by the detailed progress window; 0 until started and after it ends
+            // [Fork] read by the detailed progress window; 0 until started and after it ends
             private long startTicks;
 
             public string Describe()
@@ -1417,7 +1417,7 @@ namespace Frosty.ModSupport
 
                     casWriter?.Close();
 
-                    // [DAI fix] Diagnostic Logging: where this superbundle's changes went
+                    // [Fork] Diagnostic Logging: where this superbundle's changes went
                     if (DiagnosticLog.Enabled && (isDefaultTocModified || isSplitTocModified.Any(b => b) || m_casWritten.Count > 0))
                     try
                     {
@@ -1451,9 +1451,13 @@ namespace Frosty.ModSupport
 
             public void ThreadPoolCallback(object threadContext)
             {
-                Interlocked.Exchange(ref startTicks, Stopwatch.GetTimestamp());
-                Run();
-                Interlocked.Exchange(ref startTicks, 0);
+                // [Fork] superbundles not started yet are skipped after a cancel
+                if (!parent.m_cancelToken.IsCancellationRequested)
+                {
+                    Interlocked.Exchange(ref startTicks, Stopwatch.GetTimestamp());
+                    Run();
+                    Interlocked.Exchange(ref startTicks, 0);
+                }
 
                 // are all threads done?
                 if (Interlocked.Decrement(ref parent.m_numTasks) == 0)
@@ -1809,7 +1813,8 @@ namespace Frosty.ModSupport
                 FileInfo fi = new FileInfo(parent.m_fs.BasePath + parent.m_modDirName + "\\" + parent.m_patchPath + "\\" + catName + "\\cas_" + casFileIndex.ToString("D2") + ".cas");
                 Directory.CreateDirectory(fi.DirectoryName);
                 // [NFSU fix] never write through a link into the game's own cas file
-                if (fi.Exists && fi.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                // [Linux fix] under Wine it can be a hard link to the game's cas, which Create would overwrite
+                if (fi.Exists && (fi.Attributes.HasFlag(FileAttributes.ReparsePoint) || WineSupport.IsWine))
                     fi.Delete();
                 m_casWritten.Add(catName + "\\cas_" + casFileIndex.ToString("D2") + ".cas");
 

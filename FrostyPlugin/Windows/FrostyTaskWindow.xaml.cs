@@ -1,9 +1,11 @@
-﻿using FrostySdk.Converters;
+﻿using Frosty.Core.Controls;
+using FrostySdk.Converters;
 using FrostySdk.Interfaces;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Data;
@@ -31,6 +33,16 @@ namespace Frosty.Core.Windows
         private string details = "";
 
         private readonly DetailsSizer detailsSizer = new DetailsSizer();
+
+        private Exception error;
+
+        private static int running;
+
+        // [Editor fix] lets the autosave wait while a task is changing the project
+        public static bool IsRunning => Volatile.Read(ref running) > 0;
+
+        // [Editor fix] so callers don't report success after a task that threw
+        public static bool LastTaskFailed { get; private set; }
 
         public event PropertyChangedEventHandler PropertyChanged;
 
@@ -66,7 +78,7 @@ namespace Frosty.Core.Windows
             }
         }
 
-        // [DAI fix] the Detailed progress view's extra lines
+        // [Fork] the Detailed progress view's extra lines
         public string Details {
             get {
                 return details;
@@ -92,7 +104,7 @@ namespace Frosty.Core.Windows
         {
             InitializeComponent();
 
-            // [DAI fix] a banner (e.g. the splash's) in place of the task name
+            // [Fork] a banner (e.g. the splash's) in place of the task name
             if (header != null)
             {
                 HasHeader = true;
@@ -113,10 +125,10 @@ namespace Frosty.Core.Windows
             TaskLogger = new FrostyTaskLogger(this);
             Loaded += FrostyTaskWindow_Loaded;
 
-            // [DAI fix] also holds the height if a line comes out taller than the hidden ones
+            // [Fork] also holds the height if a line comes out taller than the hidden ones
             detailsPanel.SizeChanged += (s, e) => detailsPanel.MinHeight = Math.Max(detailsPanel.MinHeight, e.NewSize.Height);
 
-            // [DAI fix] stay centered while the details make the window grow
+            // [Fork] stay centered while the details make the window grow
             SizeChanged += (s, e) =>
             {
                 if (e.PreviousSize.Width > 0 && e.PreviousSize.Height > 0)
@@ -155,20 +167,51 @@ namespace Frosty.Core.Windows
 
         private void CancelButton_Click(object sender, RoutedEventArgs e)
         {
+            // [Fork] Esc still came here after the button was disabled
+            if (!cancelButton.IsEnabled)
+                return;
+
             cancelButton.IsEnabled = false;
             _cancelCallback(this);
         }
 
+        // [Fork] for a cancel callback that asked first and was told no
+        public void EnableCancel()
+        {
+            cancelButton.IsEnabled = true;
+        }
+
         private async void FrostyTaskWindow_Loaded(object sender, RoutedEventArgs e)
         {
-            await Task.Run(() =>
+            Interlocked.Increment(ref running);
+            try
             {
-                _callback(this);
-            });
+                await Task.Run(() =>
+                {
+                    // [Editor fix] an error in the task no longer closes the Editor
+                    if (!App.IsEditor)
+                    {
+                        _callback(this);
+                        return;
+                    }
+                    try
+                    {
+                        _callback(this);
+                    }
+                    catch (Exception ex)
+                    {
+                        error = ex;
+                    }
+                });
+            }
+            finally
+            {
+                Interlocked.Decrement(ref running);
+            }
 
             Application.Current.MainWindow.TaskbarItemInfo.ProgressState = TaskbarItemProgressState.None;
 
-            // [DAI fix] its animation would keep running after the window closes
+            // [Fork] its animation would keep running after the window closes
             taskProgressBar.IsIndeterminate = false;
 
             Close();
@@ -201,6 +244,8 @@ namespace Frosty.Core.Windows
         {
             FrostyTaskWindow win = new FrostyTaskWindow(owner, task, initialStatus, callback, showCancelButton, cancelCallback);
             win.ShowDialog();
+            LastTaskFailed = win.error != null;
+            win.ReportError();
         }
 
         public static void Show(string task, string initialStatus, FrostyTaskCallback callback, bool showCancelButton = false, FrostyTaskCancelCallback cancelCallback = null)
@@ -208,11 +253,29 @@ namespace Frosty.Core.Windows
             Show(Application.Current.MainWindow, task, initialStatus, callback, showCancelButton, cancelCallback);
         }
 
-        // [DAI fix] new overload so plugins built against the old Show still load
+        // [Fork] new overload so plugins built against the old Show still load
         public static void ShowWithHeader(string task, string initialStatus, UIElement header, FrostyTaskCallback callback, bool showCancelButton = false, FrostyTaskCancelCallback cancelCallback = null)
         {
             FrostyTaskWindow win = new FrostyTaskWindow(Application.Current.MainWindow, task, initialStatus, callback, showCancelButton, cancelCallback, header);
             win.ShowDialog();
+            LastTaskFailed = win.error != null;
+            win.ReportError();
+        }
+
+        private void ReportError()
+        {
+            if (error == null)
+                return;
+
+            Exception e = error is AggregateException ae && ae.InnerExceptions.Count == 1 ? ae.InnerException : error;
+            if (e is OperationCanceledException)
+            {
+                App.Logger.Log("{0}: cancelled", taskTextBlock.Text);
+                return;
+            }
+
+            App.Logger.LogError("{0} failed: {1}. The Editor is still open. Check what this task was changing before you save.", taskTextBlock.Text, e.Message.TrimEnd('.'));
+            FrostyExceptionBox.Show(e, "Universal Frosty Editor", taskTextBlock.Text + " failed. The Editor is still open.");
         }
 
         private void NotifyPropertyChanged([CallerMemberName] string propertyName = "")

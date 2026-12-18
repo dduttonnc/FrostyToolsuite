@@ -3,6 +3,7 @@ using FrostySdk.IO;
 using FrostySdk.Managers;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Windows;
 using Frosty.Core;
 using System.Windows.Media;
@@ -94,6 +95,8 @@ namespace MeshSetPlugin
                     {
                         // export
                         ExportInternal(entry, path, settings, filterType);
+                        if (FrostyTaskWindow.LastTaskFailed)
+                            return false;
 
                         // save out settings to config
                         PostExport(settings);
@@ -104,6 +107,122 @@ namespace MeshSetPlugin
             return false;
         }
 
+        // the FBX library crashes when two meshes are written at once
+        private static readonly object s_fbxLock = new object();
+        private static int s_endHooked;
+
+        // [Fork] batch export: settings from the batch window, skeleton from the mesh name
+        public override BatchExportItemResult BatchExport(EbxAssetEntry entry, string basePath, BatchExportSettings settings)
+        {
+            if (settings.MeshFormat != "fbx" && settings.MeshFormat != "obj")
+            {
+                return BatchExportItemResult.NotSupported();
+            }
+
+            System.Diagnostics.Stopwatch timing = System.Diagnostics.Stopwatch.StartNew();
+            EbxAsset asset = App.AssetManager.GetEbx(entry);
+            dynamic meshAsset = (dynamic)asset.RootObject;
+            ResAssetEntry rEntry = App.AssetManager.GetResEntry((ulong)meshAsset.MeshSetResource);
+            if (rEntry == null)
+            {
+                return BatchExportItemResult.Failed("its mesh data wasn't found");
+            }
+            MeshSet meshSet = App.AssetManager.GetResAs<MeshSet>(rEntry);
+            if (meshSet == null)
+            {
+                return BatchExportItemResult.Failed("its mesh data couldn't be read");
+            }
+
+            string skeleton = "";
+            string note = "";
+            if (meshSet.Type == MeshType.MeshType_Skinned)
+            {
+                skeleton = DaiSkeletonPicker.FromName(entry.Name);
+                if (skeleton == null)
+                {
+                    return DaiSkeletonPicker.HasRaceCode(entry.Name)
+                        ? BatchExportItemResult.Failed("the skeleton for the race code in its name wasn't found")
+                        : BatchExportItemResult.Skipped("no race code (hm, ef, qm ...) in the name to pick a skeleton from");
+                }
+                note = "skeleton " + skeleton.Substring(skeleton.LastIndexOf('/') + 1);
+            }
+
+            string path = basePath + "." + settings.MeshFormat;
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+
+            BatchExportTiming.Add(BatchExportTiming.Load, timing);
+
+            // [Fork] everything that isn't an FBX call happens here, so only the FBX part waits for the lock
+            Dictionary<Guid, byte[]> chunks = new Dictionary<Guid, byte[]>();
+            foreach (MeshSetLod lod in meshSet.Lods)
+            {
+                if (lod.ChunkId != Guid.Empty && !chunks.ContainsKey(lod.ChunkId))
+                {
+                    using (Stream stream = App.AssetManager.GetChunk(App.AssetManager.GetChunkEntry(lod.ChunkId)))
+                    using (MemoryStream copy = new MemoryStream())
+                    {
+                        stream.CopyTo(copy);
+                        chunks[lod.ChunkId] = copy.ToArray();
+                    }
+                }
+                if (settings.ExportSingleLod)
+                {
+                    break;
+                }
+            }
+            BatchExportTiming.Add(BatchExportTiming.Chunks, timing);
+
+            dynamic skeletonAsset = skeleton != "" ? App.AssetManager.GetEbx(App.AssetManager.GetEbxEntry(skeleton))?.RootObject : null;
+            BatchExportTiming.Add(BatchExportTiming.Load, timing);
+
+            FBXExporter exporter = new FBXExporter(null) { PreloadedChunks = chunks, Timing = timing, PreloadedSkeleton = skeletonAsset, UncompressedArrays = settings.FasterMeshes };
+            exporter.Prepare(settings.ExportSingleLod, false, skeleton != "" || meshSet.Type == MeshType.MeshType_Composite, meshSet);
+            BatchExportTiming.Add(BatchExportTiming.Decode, timing);
+            if (System.Threading.Interlocked.Exchange(ref s_endHooked, 1) == 0)
+            {
+                // [Fork] the FBX manager kept between meshes is destroyed when the batch ends
+                BatchExportTiming.AtEnd(() => { lock (s_fbxLock) FBXExporter.ReleaseShared(); });
+            }
+            lock (s_fbxLock)
+            {
+                BatchExportTiming.Add(BatchExportTiming.Wait, timing);
+                exporter.ExportFBX(meshAsset, path, settings.FbxVersion.Replace("FBX_", ""), settings.Scale, settings.FlattenHierarchy, settings.ExportSingleLod, false, skeleton, (settings.MeshFormat == "fbx") ? "binary" : "obj", meshSet);
+            }
+            BatchExportTiming.SampleMemory();
+
+            if (!File.Exists(path))
+            {
+                return BatchExportItemResult.Failed("the FBX library didn't write the file");
+            }
+            return BatchExportItemResult.Exported(new[] { path }, note);
+        }
+
+        public override BatchExportMeasure MeasureForBatchExport(EbxAssetEntry entry)
+        {
+            dynamic meshAsset = App.AssetManager.GetEbx(entry).RootObject;
+            ResAssetEntry rEntry = App.AssetManager.GetResEntry((ulong)meshAsset.MeshSetResource);
+            MeshSet meshSet = rEntry != null ? App.AssetManager.GetResAs<MeshSet>(rEntry) : null;
+            if (meshSet == null || meshSet.Lods.Count == 0)
+            {
+                return null;
+            }
+
+            BatchExportMeasure measure = new BatchExportMeasure();
+            foreach (MeshSetLod lod in meshSet.Lods)
+            {
+                long bytes = (long)lod.VertexBufferSize + lod.IndexBufferSize;
+                if (measure.FirstLodBytes == 0)
+                {
+                    measure.FirstLodBytes = bytes;
+                }
+                measure.AllLodBytes += bytes;
+            }
+            return measure;
+        }
+
         private bool PreExport(EbxAssetEntry entry, out MeshExportSettings outSettings)
         {
             MeshExportSettings settings = (entry.Type == "SkinnedMeshAsset")
@@ -111,7 +230,7 @@ namespace MeshSetPlugin
                 : new MeshExportSettings();
 
             string Version = Config.Get<string>("MeshSetExportVersion", "FBX_2012", ConfigScope.Game);
-            string Scale = Config.Get<string>("MeshSetExportScale", "Centimeters", ConfigScope.Game);
+            string Scale = Config.Get<string>("MeshSetExportScale", "Meters", ConfigScope.Game); // [Fork] Meters suits Blender; a saved choice still wins
             bool flattenHierarchy = Config.Get<bool>("MeshSetExportFlattenHierarchy", false, ConfigScope.Game);
             bool exportSingleLod = Config.Get<bool>("MeshSetExportExportSingleLod", false, ConfigScope.Game);
             bool exportAdditionalMeshes = Config.Get<bool>("MeshSetExportExportAdditionalMeshes", false, ConfigScope.Game);
@@ -127,7 +246,7 @@ namespace MeshSetPlugin
 
             if (settings is SkinnedMeshExportSettings exportSettings)
             {
-                exportSettings.SkeletonAsset = skeleton;
+                exportSettings.SkeletonAsset = DaiSkeletonPicker.Pick(entry.Name, skeleton);
             }
 
             outSettings = settings;

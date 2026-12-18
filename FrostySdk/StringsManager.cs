@@ -5,6 +5,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Text;
 using System.Threading;
@@ -32,69 +33,91 @@ namespace FrostySdk
         /// <param name="path">The file to be read from for hashes.</param>
         public static void LoadStringList(string path = "strings.txt", ILogger logger = null)
         {
-            if (!File.Exists(path)) return;
+            // [DAV fix] Veilguard's names ship with the Editor; a strings.txt next to the exe still wins
+            string gameList = ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard) ? "Resources/Strings/DragonAgeTheVeilguard.txt.gz" : null;
+            bool hasGameList = gameList != null && File.Exists(gameList);
+            if (!File.Exists(path) && !hasGameList) return;
 
             strings.Clear();
 
             try
             {
-                var allLines = File.ReadAllLines(path);
-                int totalLines = allLines.Length;
-                // ProcessCount - 1 in order to leave one core readily available for the UI thread
-                int concurrencyLevel = Math.Max(Environment.ProcessorCount - 1, 1);
-                var partitioner = Partitioner.Create(0, totalLines, Math.Max(totalLines / concurrencyLevel, 1));
-                var stringPartitionResults = new ConcurrentBag<StringPartitionResult>();
-
-                int processedCount = 0;
-                int logIntervals = 20;
-                int logInterval = Math.Max(totalLines / logIntervals, 1);
-
-                Parallel.ForEach(partitioner, range =>
-                {
-                    var localDict = new Dictionary<int, string>(range.Item2 - range.Item1);
-
-                    for (int i = range.Item1; i < range.Item2; i++)
-                    {
-                        var currentString = allLines[i];
-                        int hash = Fnv1.HashString(currentString);
-                        localDict[hash] = currentString;
-
-                        if (logger != null)
-                        {
-                            int countSoFar = Interlocked.Increment(ref processedCount);
-                            if (countSoFar % logInterval == 0 || countSoFar == totalLines)
-                            {
-                                double progress = (double)countSoFar / totalLines * 100.0;
-                                logger.Log($"progress: {progress}");
-                            }
-                        }
-                    }
-
-                    stringPartitionResults.Add(new StringPartitionResult(range.Item1, range.Item2, localDict));
-                });
-
-                // Sort partitions by start index so we overwrite from earliest to latest in file order
-                var sortedPartitionResults = stringPartitionResults
-                    .OrderBy(pr => pr.StartIndex)
-                    .ToList();
-
-                var finalDictionary = new Dictionary<int, string>(totalLines);
-
-                // Merging from lowest StartIndex to highest ensures that collisions
-                // are ultimately overwritten by lines that appear later in the file.
-                foreach (var pr in sortedPartitionResults)
-                {
-                    foreach (var kvp in pr.LocalDictionary)
-                    {
-                        finalDictionary[kvp.Key] = kvp.Value;
-                    }
-                }
-
-                strings = finalDictionary;
+                var merged = new Dictionary<int, string>();
+                if (hasGameList)
+                    HashLines(ReadGzipLines(gameList), merged, logger);
+                if (File.Exists(path))
+                    HashLines(File.ReadAllLines(path), merged, logger);
+                strings = merged;
             }
             catch (Exception ex)
             {
                 logger?.Log($"Error loading strings: {ex.Message}");
+            }
+        }
+
+        private static string[] ReadGzipLines(string path)
+        {
+            var lines = new List<string>();
+            using (var reader = new StreamReader(new GZipStream(File.OpenRead(path), CompressionMode.Decompress)))
+            {
+                string line;
+                while ((line = reader.ReadLine()) != null)
+                    lines.Add(line);
+            }
+            return lines.ToArray();
+        }
+
+        private static void HashLines(string[] allLines, Dictionary<int, string> finalDictionary, ILogger logger)
+        {
+            if (allLines.Length == 0) return;
+
+            int totalLines = allLines.Length;
+            // ProcessCount - 1 in order to leave one core readily available for the UI thread
+            int concurrencyLevel = Math.Max(Environment.ProcessorCount - 1, 1);
+            var partitioner = Partitioner.Create(0, totalLines, Math.Max(totalLines / concurrencyLevel, 1));
+            var stringPartitionResults = new ConcurrentBag<StringPartitionResult>();
+
+            int processedCount = 0;
+            int logIntervals = 20;
+            int logInterval = Math.Max(totalLines / logIntervals, 1);
+
+            Parallel.ForEach(partitioner, range =>
+            {
+                var localDict = new Dictionary<int, string>(range.Item2 - range.Item1);
+
+                for (int i = range.Item1; i < range.Item2; i++)
+                {
+                    var currentString = allLines[i];
+                    int hash = Fnv1.HashString(currentString);
+                    localDict[hash] = currentString;
+
+                    if (logger != null)
+                    {
+                        int countSoFar = Interlocked.Increment(ref processedCount);
+                        if (countSoFar % logInterval == 0 || countSoFar == totalLines)
+                        {
+                            double progress = (double)countSoFar / totalLines * 100.0;
+                            logger.Log($"progress: {progress}");
+                        }
+                    }
+                }
+
+                stringPartitionResults.Add(new StringPartitionResult(range.Item1, range.Item2, localDict));
+            });
+
+            // Sort partitions by start index so we overwrite from earliest to latest in file order
+            var sortedPartitionResults = stringPartitionResults
+                .OrderBy(pr => pr.StartIndex)
+                .ToList();
+
+            // Merging from lowest StartIndex to highest ensures that collisions
+            // are ultimately overwritten by lines that appear later in the file.
+            foreach (var pr in sortedPartitionResults)
+            {
+                foreach (var kvp in pr.LocalDictionary)
+                {
+                    finalDictionary[kvp.Key] = kvp.Value;
+                }
             }
         }
 

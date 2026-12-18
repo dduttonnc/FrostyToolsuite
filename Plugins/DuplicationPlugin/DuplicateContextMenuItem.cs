@@ -235,15 +235,21 @@ namespace DuplicationPlugin
             // Duplicate the ebx
             EbxAssetEntry newEntry = base.DuplicateAsset(entry, newName, createNew, newType);
             EbxAsset newAsset = App.AssetManager.GetEbx(newEntry);
-            dynamic newRoot = newAsset.RootObject;
+            object newRoot = newAsset.RootObject;
 
-            // Duplicate the res
-            ResAssetEntry resEntry = App.AssetManager.GetResEntry(newRoot.ClothAssetResource);
-            ResAssetEntry newResEntry = DuplicateRes(resEntry, newEntry.Name, ResourceType.EAClothAssetData);
+            // [Editor fix] DAI and other older games call the res field HavokClothResource
+            PropertyInfo resField = newRoot.GetType().GetProperty("ClothAssetResource") ?? newRoot.GetType().GetProperty("HavokClothResource");
+            ResAssetEntry resEntry = resField != null ? App.AssetManager.GetResEntry((ResourceRef)resField.GetValue(newRoot)) : null;
+            if (resEntry != null)
+            {
+                // Duplicate the res
+                ResourceType resType = resField.Name == "ClothAssetResource" ? ResourceType.EAClothAssetData : (ResourceType)resEntry.ResType;
+                ResAssetEntry newResEntry = DuplicateRes(resEntry, newEntry.Name, resType);
 
-            // Update the ebx
-            newRoot.ClothAssetResource = newResEntry.ResRid;
-            newEntry.LinkAsset(newResEntry);
+                // Update the ebx
+                resField.SetValue(newRoot, (ResourceRef)newResEntry.ResRid);
+                newEntry.LinkAsset(newResEntry);
+            }
 
             App.AssetManager.ModifyEbx(newEntry.Name, newAsset);
 
@@ -481,6 +487,74 @@ namespace DuplicationPlugin
             newBundle.Blueprint = newEntry;
 
             return newEntry;
+        }
+    }
+
+    // [Editor fix] the next two are from the Frosty 1.0.6.3 Duplication plugin
+    public class SubWorldDataExtension : DuplicateAssetExtension
+    {
+        public override string AssetType => "SubWorldData";
+
+        public override EbxAssetEntry DuplicateAsset(EbxAssetEntry entry, string newName, bool createNew, Type newType)
+        {
+            // Duplicate the ebx
+            EbxAssetEntry newEntry = base.DuplicateAsset(entry, newName, createNew, newType);
+
+            // Add new bundle, in the superbundle of the original
+            int superBundleId = 0;
+            foreach (int bundleId in entry.EnumerateBundles())
+            {
+                superBundleId = App.AssetManager.GetBundleEntry(bundleId).SuperBundleId;
+                break;
+            }
+            BundleEntry newBundle = App.AssetManager.AddBundle("win32/" + newName.ToLower(), BundleType.SubLevel, superBundleId);
+
+            newEntry.AddedBundles.Clear();
+            newEntry.AddedBundles.Add(App.AssetManager.GetBundleId(newBundle));
+
+            newBundle.Blueprint = newEntry;
+            newEntry.LinkAsset(entry);
+
+            return newEntry;
+        }
+    }
+
+    public class PathfindingExtension : DuplicateAssetExtension
+    {
+        public override string AssetType => "PathfindingBlobAsset";
+
+        public override EbxAssetEntry DuplicateAsset(EbxAssetEntry entry, string newName, bool createNew, Type newType)
+        {
+            EbxAssetEntry newEntry = base.DuplicateAsset(entry, newName, createNew, newType);
+
+            EbxAsset newAsset = App.AssetManager.GetEbx(newEntry);
+            dynamic newRoot = newAsset.RootObject;
+
+            // [Editor fix] DAI and other older games keep a list of blobs (Blobs) instead of one
+            if (((object)newRoot).GetType().GetProperty("Blob") != null)
+            {
+                DuplicateBlob(newEntry, (object)newRoot.Blob);
+            }
+            else if (((object)newRoot).GetType().GetProperty("Blobs") != null)
+            {
+                foreach (dynamic blob in newRoot.Blobs)
+                    DuplicateBlob(newEntry, (object)blob);
+            }
+
+            App.AssetManager.ModifyEbx(newEntry.Name, newAsset);
+
+            return newEntry;
+        }
+
+        private void DuplicateBlob(EbxAssetEntry newEntry, dynamic blob)
+        {
+            ChunkAssetEntry pathfindingChunk = App.AssetManager.GetChunkEntry(blob.BlobId);
+            if (pathfindingChunk != null)
+            {
+                ChunkAssetEntry newPathfindingChunk = DuplicateChunk(pathfindingChunk);
+                blob.BlobId = newPathfindingChunk.Id;
+                newEntry.LinkAsset(newPathfindingChunk);
+            }
         }
     }
 

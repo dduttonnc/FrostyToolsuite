@@ -6,7 +6,7 @@ using Forms = System.Windows.Forms;
 
 namespace FrostyModManager
 {
-    // [DAI fix] Post Launch Behavior > Minimize to System Tray: the window hides and an icon by the clock brings it back
+    // [Fork] Post Launch Behavior > Minimize to System Tray: the window hides and an icon by the clock brings it back
     public static class TrayIcon
     {
         private static Forms.NotifyIcon icon;
@@ -21,7 +21,7 @@ namespace FrostyModManager
             try
             {
                 Forms.ContextMenuStrip menu = new Forms.ContextMenuStrip();
-                Forms.ToolStripItem restore = menu.Items.Add("Restore Frosty Mod Manager", null, (s, e) => Later(Restore));
+                Forms.ToolStripItem restore = menu.Items.Add("Restore Universal Frosty Mod Manager", null, (s, e) => Later(Restore));
                 restore.Font = new System.Drawing.Font(restore.Font, System.Drawing.FontStyle.Bold);
                 menu.Items.Add("Launch " + game.Replace("&", "&&"), null, (s, e) => Later(() =>
                 {
@@ -32,7 +32,7 @@ namespace FrostyModManager
                 menu.Items.Add("Exit", null, (s, e) => Later(Exit));
 
                 // Windows allows 63 characters here
-                string text = "Frosty Mod Manager - " + game;
+                string text = "Universal Frosty Mod Manager - " + game;
                 icon = new Forms.NotifyIcon
                 {
                     Icon = LoadIcon(),

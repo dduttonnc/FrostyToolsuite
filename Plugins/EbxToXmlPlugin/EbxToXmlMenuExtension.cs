@@ -204,7 +204,8 @@ namespace EbxToXmlPlugin
                         }
                     });
 
-                    FrostyMessageBox.Show("Successfully exported EBX to " + outDir, "Frosty Editor");
+                    if (!FrostyTaskWindow.LastTaskFailed)
+                        FrostyMessageBox.Show("Successfully exported EBX to " + outDir, "Frosty Editor");
                 }
             }
         });

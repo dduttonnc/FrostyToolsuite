@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
@@ -15,6 +15,7 @@ using Frosty.ModSupport;
 using FrostyModManager.Controls;
 using FrostyModManager.Compression;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.ComponentModel;
 using Frosty.Hash;
 using System.Threading;
@@ -57,10 +58,17 @@ namespace FrostyModManager
     
     public class AppliedModsDropHandler : DefaultDropHandler
     {
+        public override void DragOver(IDropInfo dropInfo)
+        {
+            base.DragOver(dropInfo);
+            if (dropInfo is AppliedDropInfo applied && applied.LineRow != null && dropInfo.DropTargetAdorner == DropTargetAdorners.Insert)
+                dropInfo.DropTargetAdorner = typeof(AppliedInsertionAdorner);
+        }
+
         public override void Drop(IDropInfo dropInfo)
         {
             Window mainWindow = Application.Current.MainWindow;
-            // [DAI fix] a folded category keeps its mods when rows are dragged
+            // [Fork] a folded category keeps its mods when rows are dragged
             List<List<FrostyAppliedMod>> blocks = (mainWindow as MainWindow)?.AppliedBlocksForDrop();
 
             base.Drop(dropInfo);
@@ -72,20 +80,113 @@ namespace FrostyModManager
         }
     }
 
+    // [Fork] Top wins shows the pack upside down (rows docked from the bottom), so the drop and its line follow the half of the row under the mouse
+    public class AppliedDropInfoBuilder : IDropInfoBuilder
+    {
+        public IDropInfo CreateDropInfo(object sender, DragEventArgs e, IDragInfo dragInfo, EventType eventType) => new AppliedDropInfo(sender, e, dragInfo, eventType);
+    }
+
+    public class AppliedDropInfo : DropInfo
+    {
+        public FrameworkElement LineRow { get; }
+        public bool LineAtBottom { get; }
+
+        public AppliedDropInfo(object sender, DragEventArgs e, IDragInfo dragInfo, EventType eventType)
+            : base(sender, e, dragInfo, eventType)
+        {
+            bool after = InsertPosition.HasFlag(RelativeInsertPosition.AfterTargetItem);
+            bool before = InsertPosition.HasFlag(RelativeInsertPosition.BeforeTargetItem);
+            if (!(sender is ItemsControl list) || VisualTargetOrientation != Orientation.Vertical || (!after && !before))
+                return;
+
+            int row = after ? InsertIndex - 1 : InsertIndex;
+            if (!(list.ItemContainerGenerator.ContainerFromIndex(row) is FrameworkElement container) || DockPanel.GetDock(container) != Dock.Bottom)
+                return;
+
+            bool lowerHalf = e.GetPosition(container).Y > container.ActualHeight / 2;
+            InsertIndex = lowerHalf ? row : row + 1;
+            InsertPosition = (InsertPosition & RelativeInsertPosition.TargetItemCenter) | (lowerHalf ? RelativeInsertPosition.BeforeTargetItem : RelativeInsertPosition.AfterTargetItem);
+            LineRow = container;
+            LineAtBottom = lowerHalf;
+        }
+    }
+
+    public class AppliedInsertionAdorner : DropTargetAdorner
+    {
+        public AppliedInsertionAdorner(UIElement adornedElement, IDropInfo dropInfo)
+            : base(adornedElement, dropInfo)
+        {
+        }
+
+        protected override void OnRender(DrawingContext drawingContext)
+        {
+            if (!(DropInfo is AppliedDropInfo info) || info.LineRow == null || !info.LineRow.IsVisible)
+                return;
+
+            Point corner = info.LineRow.TranslatePoint(new Point(0, info.LineAtBottom ? info.LineRow.ActualHeight : 0), AdornedElement);
+            double width = info.LineRow.ActualWidth;
+            if (info.TargetScrollViewer != null && info.TargetScrollViewer.ScrollableWidth != 0)
+                width = Math.Min(width, info.TargetScrollViewer.ViewportWidth);
+
+            Point left = new Point(Math.Max(0, corner.X), corner.Y);
+            Point right = new Point(corner.X + width, corner.Y);
+            drawingContext.DrawLine(Pen, left, right);
+            DrawTriangle(drawingContext, left, 0);
+            DrawTriangle(drawingContext, right, 180);
+        }
+
+        private void DrawTriangle(DrawingContext drawingContext, Point origin, double rotation)
+        {
+            drawingContext.PushTransform(new TranslateTransform(origin.X, origin.Y));
+            drawingContext.PushTransform(new RotateTransform(rotation));
+            drawingContext.DrawGeometry(Pen.Brush, null, Triangle);
+            drawingContext.Pop();
+            drawingContext.Pop();
+        }
+
+        private static readonly Geometry Triangle = MakeTriangle();
+
+        private static Geometry MakeTriangle()
+        {
+            Geometry triangle = Geometry.Parse("M5,0 L0,-5 L0,5 Z");
+            triangle.Freeze();
+            return triangle;
+        }
+    }
+
+    // [Fork] closes the dragged row's copy after every drop (gong only does it for drops on its own lists)
+    public class ModListDragHandler : DefaultDragHandler
+    {
+        private static readonly PropertyInfo previewProperty = typeof(GongSolutions.Wpf.DragDrop.DragDrop).GetProperty("DragDropPreview", BindingFlags.NonPublic | BindingFlags.Static);
+
+        public static IDragInfo Current { get; private set; }
+
+        public override void StartDrag(IDragInfo dragInfo)
+        {
+            base.StartDrag(dragInfo);
+            Current = dragInfo;
+        }
+
+        public override void DragDropOperationFinished(DragDropEffects operationResult, IDragInfo dragInfo)
+        {
+            Current = null;
+            previewProperty?.SetValue(null, null);
+            base.DragDropOperationFinished(operationResult, dragInfo);
+        }
+
+        public override void DragCancelled()
+        {
+            Current = null;
+            base.DragCancelled();
+        }
+    }
+
     public class ModDescriptionConverter : IValueConverter
     {
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
         {
-            IFrostyMod mod = (IFrostyMod)value;
-            if (!mod.HasWarnings)
-                return mod.ModDetails.Description;
-
-            string desc = "";
-            foreach (string warning in mod.Warnings)
-                desc += $"(WARNING: {warning})\n";
-            desc += "\n";
-            desc += mod.ModDetails.Description;
-            return desc;
+            // [Fork] warnings are shown in their own box above the description
+            return ((IFrostyMod)value).ModDetails.Description;
         }
 
         public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
@@ -94,7 +195,22 @@ namespace FrostyModManager
         }
     }
 
-    // [DAI fix] hover tooltip with the start of a mod's description (Mod Description Tooltips option)
+    // [Fork] the mod's warnings, one per line, for the warning box on the description page and pane
+    public class ModWarningsConverter : IValueConverter
+    {
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            IFrostyMod mod = value as IFrostyMod;
+            return mod != null && mod.HasWarnings ? string.Join("\n", mod.Warnings) : "";
+        }
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            throw new NotImplementedException();
+        }
+    }
+
+    // [Fork] hover tooltip with the mod's file name and the start of its description (Mod Description Tooltips option)
     public class ModTooltipConverter : IValueConverter
     {
         private const int MaxLines = 6;
@@ -103,14 +219,34 @@ namespace FrostyModManager
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
         {
             IFrostyMod mod = (value is FrostyAppliedMod appliedMod) ? appliedMod.Mod : value as IFrostyMod;
-            string excerpt = GetExcerpt(mod?.ModDetails?.Description);
-            if (excerpt == null)
+            NotInstalledMod notInstalled = value as NotInstalledMod;
+            FrostyModDetails details = mod?.ModDetails ?? notInstalled?.ModDetails;
+            string filename = mod?.Filename ?? notInstalled?.Filename;
+            if (details == null || notInstalled?.IsPlaceholder == true)
                 return null;
 
             TextBlock text = new TextBlock { MaxWidth = 420, TextWrapping = TextWrapping.Wrap };
-            text.Inlines.Add(new System.Windows.Documents.Run(mod.ModDetails.Title) { FontWeight = FontWeights.SemiBold });
-            text.Inlines.Add(new System.Windows.Documents.LineBreak());
-            text.Inlines.Add(new System.Windows.Documents.Run(excerpt));
+            text.Inlines.Add(new System.Windows.Documents.Run(details.Title) { FontWeight = FontWeights.SemiBold });
+            if (!string.IsNullOrEmpty(filename))
+            {
+                text.Inlines.Add(new System.Windows.Documents.LineBreak());
+                System.Windows.Documents.Run file = new System.Windows.Documents.Run("File: " + filename);
+                file.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "SecondaryFontBrush");
+                text.Inlines.Add(file);
+            }
+            if (notInstalled != null)
+            {
+                text.Inlines.Add(new System.Windows.Documents.LineBreak());
+                text.Inlines.Add(new System.Windows.Documents.Run("Not installed. Double-click to install.") { FontStyle = FontStyles.Italic });
+            }
+
+            string excerpt = GetExcerpt(details.Description);
+            if (excerpt != null)
+            {
+                text.Inlines.Add(new System.Windows.Documents.LineBreak());
+                text.Inlines.Add(new System.Windows.Documents.LineBreak());
+                text.Inlines.Add(new System.Windows.Documents.Run(excerpt));
+            }
             return text;
         }
 
@@ -407,13 +543,15 @@ namespace FrostyModManager
         public FrostyPack selectedPack { get; private set; }
         private FileSystemManager fs => Frosty.Core.App.FileSystemManager;
         private DirectoryInfo modsDir = new DirectoryInfo(Path.Combine("Mods", ProfilesLibrary.ProfileName));
+        private System.Collections.Concurrent.ConcurrentDictionary<string, string> otherGameMods;
 
         private static int manifestVersion = 1;
 
-        // [DAI fix] for Build ModData and the Advanced tools
+        // [Fork] for Build ModData and the Advanced tools
         private uint startupHead;
         private DateTime lastLaunch = DateTime.MinValue;
         private bool restarting;
+        private bool dexInstalled;
 
         public MainWindow()
         {
@@ -425,6 +563,8 @@ namespace FrostyModManager
 
             InitFloatingPanes();
             LoadColumnWidths();
+            InitUIv2();
+            InitListTools();
         }
 
         private void FrostyWindow_FrostyLoaded(object sender, EventArgs e)
@@ -432,7 +572,7 @@ namespace FrostyModManager
             (App.Logger as FrostyLogger).AddBinding(tb, TextBox.TextProperty);
 
             Config.Save();
-            Title = "Frosty Mod Manager - " + Frosty.Core.App.Version + " (" + ProfilesLibrary.DisplayName + ")";
+            Title = "Universal Frosty Mod Manager - " + Frosty.Core.App.Version + " (" + ProfilesLibrary.DisplayName + ")";
             startupHead = fs.Head;
 
             LoadMenuExtensions();
@@ -454,18 +594,20 @@ namespace FrostyModManager
 
                 int currentMod = 0;
                 int totalMods = modsDir.EnumerateFiles().Count();
+                otherGameMods = new System.Collections.Concurrent.ConcurrentDictionary<string, string>();
 
                 // load mods
                 Parallel.ForEach(modsDir.EnumerateFiles(), fi =>
                 {
-                    // [DAI fix] a file that fails to load is logged and skipped instead of closing the Mod Manager
+                    // [Fork] a file that fails to load is logged and skipped instead of closing the Mod Manager
                     try
                     {
                         if (fi.Extension == ".fbmod")
                         {
                             int retCode = 0;
+                            string modProfile;
                             using (FileStream stream = new FileStream(fi.FullName, FileMode.Open, FileAccess.Read))
-                                retCode = VerifyMod(stream);
+                                retCode = VerifyMod(stream, out modProfile);
 
                             if (retCode >= 0)
                             {
@@ -480,6 +622,10 @@ namespace FrostyModManager
                                     File.Delete(fi.FullName);
                                     File.Delete(fi.FullName.Replace(".fbmod", "_01.archive"));
                                 }
+                            }
+                            else if (retCode == -2)
+                            {
+                                otherGameMods[fi.FullName] = modProfile;
                             }
                             else if (retCode == -3)
                             {
@@ -513,13 +659,27 @@ namespace FrostyModManager
                 });
             });
             availableMods = availableMods.OrderBy(o => o.Filename).ToList();
-            availableModsList.ItemsSource = availableMods;
+            foreach (IFrostyMod mod in availableMods.Where(DaiOfficialPatch.Is))
+                ((FrostyMod)mod).AddWarning(DaiOfficialPatch.Warning);
+            // [Fork] the Not Installed rows of Input Mod Folders are shown after the mods
+            availableModsList.ItemsSource = new AvailableModsSource(() => availableMods, () => notInstalledMods);
 
             // Re-run filter to update the status bar text.
             RefreshFilter();
 
+            LoadNewMods();
             GroupAvailableMods();
 
+            // [Fork] read once the window is up, so Frosty never waits for it
+            Dispatcher.BeginInvoke(new Action(() => { StartInputModScan(); ApplyKeepDrawerOpen(); }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+
+            // [Linux fix] again now the window is up, in case Proton started Xalia after Frosty
+            string xalia = WineSupport.EndXalia();
+            if (xalia != null)
+                App.Logger.Log("{0}", xalia);
+
+            List<FrostyPack> daiBlockedPacks = new List<FrostyPack>();
+            List<IFrostyMod> daiBlockedMods = new List<IFrostyMod>();
             foreach (string packName in Config.EnumerateKeys(ConfigScope.Pack))
             {
                 string values = Config.Get(packName, "", ConfigScope.Pack);
@@ -535,6 +695,16 @@ namespace FrostyModManager
                     bool isEnabled = bool.Parse(modEnabledPair[1]);
 
                     IFrostyMod mod = availableMods.Find((IFrostyMod a) => a.Filename == modEnabledPair[0]);
+
+                    // [DAI fix] an applied Official Patch is taken off the pack, here or after Restore moved it aside
+                    if (DaiOfficialPatch.Is(mod) || (mod == null && ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition) && DaiOfficialPatch.IsMovedAside(modsDir.FullName, backupFileName)))
+                    {
+                        if (!daiBlockedPacks.Contains(pack))
+                            daiBlockedPacks.Add(pack);
+                        if (mod != null && !daiBlockedMods.Contains(mod))
+                            daiBlockedMods.Add(mod);
+                        continue;
+                    }
                     if (mod == null)
                     {
                         List<IFrostyMod> collections = availableMods.FindAll((IFrostyMod a) => a is FrostyModCollection);
@@ -550,6 +720,11 @@ namespace FrostyModManager
                 }
             }
 
+            if (daiBlockedPacks.Count > 0)
+                DaiRemoveAppliedOfficialPatch(daiBlockedPacks, daiBlockedMods);
+
+            WrongGameMods.HandleStartup(modsDir, otherGameMods);
+
             if (packs.Count == 0)
                 AddPack("Default");
             packsComboBox.ItemsSource = packs;
@@ -559,7 +734,7 @@ namespace FrostyModManager
                 int index = packs.FindIndex((FrostyPack a) => a.Name.Equals(App.LaunchProfile, StringComparison.OrdinalIgnoreCase));
                 if (index == -1)
                 {
-                    FrostyMessageBox.Show(string.Format("Unable to find pack with name {0}. Launch request cancelled", App.LaunchProfile), "Frosty Mod Manager");
+                    FrostyMessageBox.Show(string.Format("Unable to find pack with name {0}. Launch request cancelled", App.LaunchProfile), "Universal Frosty Mod Manager");
                     App.LaunchGameImmediately = false;
                 }
                 else
@@ -601,24 +776,31 @@ namespace FrostyModManager
             {
             }
 
-            // [DAI fix] Veilguard only: d3d11.dll alone (e.g. ReShade) showed the Dex menu and tab for DAI and MEA
-            if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard) && (File.Exists($"{fs.BasePath}d3d11.dll") || File.Exists($"{fs.BasePath}DAVE.asi")))
+            // [DAV fix] Veilguard only: d3d11.dll alone (e.g. ReShade) showed the Dex menu and tab for DAI and MEA
+            // [Fork] the Dex page shows without Dex too, so players can find where to get it
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard))
             {
+                dexInstalled = File.Exists($"{fs.BasePath}d3d11.dll") || File.Exists($"{fs.BasePath}DAVE.asi");
                 RefreshDexMods();
 
                 dexTabItem.Visibility = Visibility.Visible;
+                v2DexTab.Visibility = Visibility.Visible;
                 dexHeader.Visibility = Visibility.Visible;
-                dexInstall.Header = "Installed";
-                dexInstall.IsEnabled = false;
 
-                string d3d11 = "d3d11.dll";
-
-                if (File.Exists($"{fs.BasePath}DAVE.asi"))
+                if (dexInstalled)
                 {
-                    d3d11 = "DAVE.asi";
-                }
+                    dexInstall.Header = "Installed";
+                    dexInstall.IsEnabled = false;
 
-                App.Logger.Log($"DAVExtender(Dex) is installed: {fs.BasePath}{d3d11}");
+                    string d3d11 = "d3d11.dll";
+
+                    if (File.Exists($"{fs.BasePath}DAVE.asi"))
+                    {
+                        d3d11 = "DAVE.asi";
+                    }
+
+                    App.Logger.Log($"DAVExtender(Dex) is installed: {fs.BasePath}{d3d11}");
+                }
             }
 
             LoadedPluginsList.ItemsSource = App.PluginManager.LoadedPlugins;
@@ -635,7 +817,7 @@ namespace FrostyModManager
             if (Environment.CurrentDirectory.Contains("OneDrive"))
             {
                 SystemSounds.Exclamation.Play();
-                FrostyMessageBox.Show($"Your Frosty Mod Manager installation is located within OneDrive.\n\n{Environment.CurrentDirectory}\n\nThis is known to cause issues when creating symbolic links for ModData. Please move your installation to another location.", "Frosty Mod Manager");
+                FrostyMessageBox.Show($"Your Frosty Mod Manager installation is located within OneDrive.\n\n{Environment.CurrentDirectory}\n\nThis is known to cause issues when creating symbolic links for ModData. Please move your installation to another location.", "Universal Frosty Mod Manager");
             }
 
             CheckGameFlags();
@@ -645,7 +827,7 @@ namespace FrostyModManager
                 openSettingsEditor.IsEnabled = false;
             }
             
-            // [DAI fix] not while launching straight from the Load Profile window: the update window would open over the launch
+            // [Fork] not while launching straight from the Load Profile window: the update window would open over the launch
             if (!App.LaunchAfterLoad && (Config.Get<bool>("UpdateCheck", true) || Config.Get<bool>("UpdateCheckPrerelease", false)))
             {
                 App.CheckVersion();
@@ -653,7 +835,7 @@ namespace FrostyModManager
 
             GC.Collect();
 
-            // [DAI fix] Launch on the Load Profile window, when ModData had to be built first
+            // [Fork] Launch on the Load Profile window, when ModData had to be built first
             if (App.LaunchAfterLoad)
             {
                 App.LaunchAfterLoad = false;
@@ -665,7 +847,7 @@ namespace FrostyModManager
         {
             var activeMods = new List<ActiveMod>();
 
-            // [DAI fix] the folder name, not the pack name: spaces are left out of it
+            // [Fork] the folder name, not the pack name: spaces are left out of it
             string selectedPackName = Config.Get<string>("SelectedPack", "", ConfigScope.Game).CleanPackName();
             string modPath = $"{fs.BasePath}ModData\\{selectedPackName}\\Data\\DAVExtender";
 
@@ -694,6 +876,12 @@ namespace FrostyModManager
             }
 
             LoadedDEXMods.ItemsSource = activeMods;
+
+            if (!dexInstalled)
+                dexHintText.Text = "DAVExtender (Dex) isn't installed. Dex mods need it to run. Get it from its Nexus Mods page and follow the install steps there, then restart Frosty.";
+            else if (activeMods.Count == 0)
+                dexHintText.Text = "No Dex mods in this pack yet. Dex mods show here once they're turned on in the pack and you Launch or Build ModData. Mods with a Dex part have a zip icon under Flags in the mod list.";
+            dexHintText.Visibility = !dexInstalled || activeMods.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private static void CheckGameFlags()
@@ -704,7 +892,7 @@ namespace FrostyModManager
 
             if (keyName != null && keyName.Contains("DISABLEDXMAXIMIZEDWINDOWEDMODE"))
             {
-                FrostyMessageBox.Show($"\"Disable full-screen optimisations\" is enabled for '{processName}'\n\nThis is known to cause issues when launching the game with Frosty. Please disable it prior to launch.", "Frosty Mod Manager");
+                FrostyMessageBox.Show($"\"Disable full-screen optimisations\" is enabled for '{processName}'\n\nThis is known to cause issues when launching the game with Frosty. Please disable it prior to launch.", "Universal Frosty Mod Manager");
             }
         }
 
@@ -737,16 +925,16 @@ namespace FrostyModManager
         {
             if (packsComboBox.Items.Count == 1)
             {
-                FrostyMessageBox.Show("There must be at least one active pack", "Frosty Mod Manager");
+                FrostyMessageBox.Show("There must be at least one active pack", "Universal Frosty Mod Manager");
                 return;
             }
 
-            if (FrostyMessageBox.Show("Are you sure you want to delete this pack?", "Frosty Mod Manager", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
+            if (FrostyMessageBox.Show("Are you sure you want to delete this pack?", "Universal Frosty Mod Manager", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
             {
                 Config.Remove(selectedPack.Name, ConfigScope.Pack);
                 packs.Remove(selectedPack);
 
-                // [DAI fix] the pack's own ModData folder (spaces left out), kept while another pack still uses it
+                // [Fork] the pack's own ModData folder (spaces left out), kept while another pack still uses it
                 string folderName = selectedPack.Name.CleanPackName();
                 DirectoryInfo di = new DirectoryInfo(fs.BasePath + "ModData\\" + folderName);
                 if (di.Exists && !packs.Any(p => string.Equals(p.Name.CleanPackName(), folderName, StringComparison.OrdinalIgnoreCase)))
@@ -755,12 +943,13 @@ namespace FrostyModManager
                     {
                         if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace))
                             FrostyModExecutor.SaveAddOnFiles(fs.BasePath, di.FullName);
+                        WineSupport.PrepareDelete(di.FullName);
                         di.Delete(true);
                     }
                     catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
                     {
                         App.Logger.LogWarning("ModData for this pack could not be deleted ({0})", ex.Message);
-                        FrostyMessageBox.Show($"The pack was deleted, but its ModData folder could not be removed. Close the game if it's running, then delete it in Tools > Manage ModData.\r\n\r\n{ex.Message}", "Frosty Mod Manager");
+                        FrostyMessageBox.Show($"The pack was deleted, but its ModData folder could not be removed. Close the game if it's running, then delete it in Tools > Manage ModData.\r\n\r\n{ex.Message}", "Universal Frosty Mod Manager");
                     }
                 }
 
@@ -842,7 +1031,7 @@ namespace FrostyModManager
 
         private void upButton_Click(object sender, RoutedEventArgs e)
         {
-            // [DAI fix] with a folded category the rows move as shown
+            // [Fork] with a folded category the rows move as shown
             if (MoveAppliedRows(true))
             {
             }
@@ -919,9 +1108,15 @@ namespace FrostyModManager
                 return;
             }
 
+            if (!CheckAntiCheat("Launch") || !CheckMecOfflineFix("Launch") || !CheckModConflicts("Launch", null, true))
+            {
+                App.Logger.Log("Launch Cancelled");
+                return;
+            }
+
             int retCode = ApplyMods(false, false, out _);
 
-            // [DAI fix] Diagnostic Logging: how the game runs and exits
+            // [Fork] Diagnostic Logging: how the game runs and exits
             if (retCode == 0)
             {
                 DiagnosticReport.WatchGame();
@@ -931,14 +1126,14 @@ namespace FrostyModManager
             // kill the application if launched from the command line
             if (App.LaunchGameImmediately)
                 Close();
-            // [DAI fix] Post Launch Behavior option
+            // [Fork] Post Launch Behavior option
             else if (retCode != -1)
                 PostLaunch.Apply(this, ProfilesLibrary.ProfileName, () => launchButton_Click(this, new RoutedEventArgs()));
 
             GC.Collect();
         }
 
-        // [DAI fix] shared by Launch and Build ModData; buildOnly stops once ModData is written
+        // [Fork] shared by Launch and Build ModData; buildOnly stops once ModData is written
         private int ApplyMods(bool buildOnly, bool forceRebuild, out bool built)
         {
             Config.Save();
@@ -947,7 +1142,8 @@ namespace FrostyModManager
             Frosty.Core.App.FileSystemManager = new FileSystemManager(Config.Get<string>("GamePath", "", ConfigScope.Game));
             foreach (FileSystemSource source in ProfilesLibrary.Sources)
                 Frosty.Core.App.FileSystemManager.AddSource(source.Path, source.SubDirs);
-            Frosty.Core.App.FileSystemManager.Initialize();
+            // [Fork] games with an encrypted initfs need the key here too (reported by shoushou1106)
+            Frosty.Core.App.FileSystemManager.Initialize(KeyManager.Instance.GetKey("Key1"));
 
             built = false;
             if (buildOnly && fs.Head != startupHead)
@@ -978,8 +1174,9 @@ namespace FrostyModManager
             // launch
             int retCode = 0;
             FrostyModExecutor modExecutor = new FrostyModExecutor { BuildOnly = buildOnly, ForceRebuild = forceRebuild };
+            modExecutor.AskDaiHairLodFix = mods => Dispatcher.Invoke(() => AskHairLodFix(mods));
 
-            // [DAI fix] the Detailed view uses the splash banner, so it looks like the cache window
+            // [Fork] the Detailed view uses the splash banner, so it looks like the cache window
             SplashHeader header = null;
             if (ModManagerOptionsData.IsDetailedProgressView())
             {
@@ -991,7 +1188,7 @@ namespace FrostyModManager
             {
                 try
                 {
-                    // [DAI fix] launch plugins (Launch Platform, DatapathFix) only run when the game is launched
+                    // [Fork] launch plugins (Launch Platform, DatapathFix) only run when the game is launched
                     if (!buildOnly)
                         App.PluginManager.RunPreLaunchActions(task.TaskLogger, PluginManagerType.ModManager, cancelToken.Token);
 
@@ -1012,13 +1209,13 @@ namespace FrostyModManager
 
                     string modDataPath = $"{fs.BasePath}ModData\\{App.SelectedPack}";
 
-                    // [DAI fix] only ModData left half-written is deleted
+                    // [Fork] only ModData left half-written is deleted
                     if (modExecutor.ModDataChanging && Directory.Exists(modDataPath))
                     {
                         // [DS fix] keep what add-ons made there
                         if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace))
                             FrostyModExecutor.SaveAddOnFiles(fs.BasePath, modDataPath);
-                        Directory.Delete(modDataPath, true);
+                        DeleteCancelledModData(modDataPath);
                     }
                     
                     if (ex is SymbolicLinkException symEx)
@@ -1034,7 +1231,17 @@ namespace FrostyModManager
                     }
                 }
 
-            }, showCancelButton: true, cancelCallback: (task) => cancelToken.Cancel());
+            }, showCancelButton: true, cancelCallback: (task) =>
+            {
+                if (!ConfirmStopApply(modExecutor))
+                {
+                    task.EnableCancel();
+                    return;
+                }
+
+                task.Update("Cancelling...");
+                cancelToken.Cancel();
+            });
 
             RefreshDexMods();
 
@@ -1042,13 +1249,55 @@ namespace FrostyModManager
             return retCode;
         }
 
-        #region -- [DAI fix] Build ModData and the Advanced tools --
+        // [Fork] a stray click or Esc threw away a long build; before ModData is touched it stops without asking
+        private static bool ConfirmStopApply(FrostyModExecutor modExecutor)
+        {
+            if (!modExecutor.ModDataChanging || !Config.Get<bool>("ConfirmStopApply", true))
+                return true;
+
+            bool dontAsk = false;
+            MessageBoxResult result = FrostyMessageBox.Show("Mods are still being applied. Stop now?\r\n\r\nYour game files aren't changed. The unfinished ModData is removed and built again on the next launch.", "Stop Applying Mods", MessageBoxButton.YesNo, ref dontAsk);
+            if (dontAsk && result == MessageBoxResult.Yes)
+            {
+                Config.Add("ConfirmStopApply", false);
+                Config.Save();
+            }
+            return result == MessageBoxResult.Yes;
+        }
+
+        // [Fork] a file still in use crashed the Mod Manager; ModData is rebuilt on the next launch either way
+        private static void DeleteCancelledModData(string modDataPath)
+        {
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    WineSupport.PrepareDelete(modDataPath);
+                    Directory.Delete(modDataPath, true);
+                    return;
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    if (attempt == 5)
+                    {
+                        App.Logger.LogWarning("Could not remove all of the unfinished ModData ({0}). It will be rebuilt on the next launch.", e.Message);
+                        return;
+                    }
+                    Thread.Sleep(500);
+                }
+            }
+        }
+
+        #region -- [Fork] Build ModData and the Advanced tools --
 
         private void buildModDataButton_Click(object sender, RoutedEventArgs e) => BuildModData(false);
 
         private void BuildModData(bool force)
         {
             if (!ConfirmIfGameStarting())
+                return;
+
+            if (!CheckAntiCheat("Build ModData") || !(force ? CheckSwapLibrary("Build ModData", SwapLibraryWarningMods()) : CheckModConflicts("Build ModData", null, true)))
                 return;
 
             Stopwatch watch = Stopwatch.StartNew();
@@ -1248,6 +1497,7 @@ namespace FrostyModManager
         // straight back into this game, without the Load Profile window and without changing Remember Profile Choice
         private void RestartIntoThisGame()
         {
+            StoreWindowBounds();
             SaveColumnWidths();
             Config.Save();
             Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location, $"-profile \"{ProfilesLibrary.ProfileName}\"") { WorkingDirectory = Environment.CurrentDirectory });
@@ -1276,9 +1526,20 @@ namespace FrostyModManager
             if (!ConfirmIfGameStarting())
                 return;
 
-            List<string> games = BackupTools.Restore();
+            // the safety copy and the restore window go by the settings on disk
+            StoreWindowBounds();
+            SaveColumnWidths();
+            Config.Save();
+
+            List<string> games = BackupTools.Restore(out bool modsOnly);
             if (games == null)
                 return;
+
+            if (modsOnly)
+            {
+                RestartIntoThisGame();
+                return;
+            }
 
             // back into this game if the backup has it, else the Load Profile window
             BackupTools.Restart(games.Contains(ProfilesLibrary.ProfileName) ? ProfilesLibrary.ProfileName : null);
@@ -1294,12 +1555,12 @@ namespace FrostyModManager
                 return true;
 
             string ago = (seconds < 2) ? "just now" : $"{(int)seconds} seconds ago";
-            return FrostyMessageBox.Show($"{ProfilesLibrary.DisplayName} was launched {ago} and may still be starting.\r\n\r\nContinue anyway?", "Frosty Mod Manager", MessageBoxButton.YesNo) == MessageBoxResult.Yes;
+            return FrostyMessageBox.Show($"{ProfilesLibrary.DisplayName} was launched {ago} and may still be starting.\r\n\r\nContinue anyway?", "Universal Frosty Mod Manager", MessageBoxButton.YesNo) == MessageBoxResult.Yes;
         }
 
         #endregion
 
-        // [DAI fix] the Options checkbox alone decides whether this is asked, so a "No" is asked again next launch
+        // [Fork] the Options checkbox alone decides whether this is asked, so a "No" is asked again next launch
         // false when the player cancelled, so nothing should be launched
         internal static bool AskDaiSavePatchVersion()
         {
@@ -1328,7 +1589,7 @@ namespace FrostyModManager
 
             // the X counts as Cancel
             bool dontAskAgain = false;
-            MessageBoxResult answer = FrostyMessageBox.Show(text, "Frosty Mod Manager", MessageBoxButton.YesNoCancel, ref dontAskAgain);
+            MessageBoxResult answer = FrostyMessageBox.Show(text, "Universal Frosty Mod Manager", MessageBoxButton.YesNoCancel, ref dontAskAgain);
             if (answer != MessageBoxResult.Yes && answer != MessageBoxResult.No)
                 return false;
 
@@ -1348,12 +1609,12 @@ namespace FrostyModManager
             FloatingPanesClosing();
             SaveColumnWidths();
 
-            // [DAI fix] already saved; saving again could clash with the restarted Mod Manager reading it
+            // [Fork] already saved; saving again could clash with the restarted Mod Manager reading it
             if (!restarting)
                 Config.Save();
         }
 
-        // [DAI fix] an imported pack never takes over an existing pack's name and mod list
+        // [Fork] an imported pack never takes over an existing pack's name and mod list
         private string UniquePackName(string packName)
         {
             string name = string.IsNullOrWhiteSpace(packName) ? "Imported Pack" : packName.Trim();
@@ -1382,7 +1643,10 @@ namespace FrostyModManager
         {
             OpenFileDialog ofd = new OpenFileDialog
             {
-                Filter = "(All supported formats)|*.fbmod;*.rar;*.zip;*.7z;*.daimod" + "|*.fbmod (Frostbite Mod)|*.fbmod" + "|*.rar (Rar File)|*.rar" + "|*.zip (Zip File)|*.zip" + "|*.7z (7z File)|*.7z" + "|*.daimod (DragonAge Mod)|*.daimod",
+                // [DAI fix] .daimod is only offered for DAI
+                Filter = ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition)
+                    ? "(All supported formats)|*.fbmod;*.rar;*.zip;*.7z;*.daimod" + "|*.fbmod (Frostbite Mod)|*.fbmod" + "|*.rar (Rar File)|*.rar" + "|*.zip (Zip File)|*.zip" + "|*.7z (7z File)|*.7z" + "|*.daimod (DragonAge Mod)|*.daimod"
+                    : "(All supported formats)|*.fbmod;*.rar;*.zip;*.7z" + "|*.fbmod (Frostbite Mod)|*.fbmod" + "|*.rar (Rar File)|*.rar" + "|*.zip (Zip File)|*.zip" + "|*.7z (7z File)|*.7z",
                 Title = "Install Mod",
                 Multiselect = true
             };
@@ -1399,7 +1663,13 @@ namespace FrostyModManager
         private void uninstallModButton_Click(object sender, RoutedEventArgs e)
         {
             // Copy the selected items into a separate list to avoid modifying the collection while iterating.
-            foreach (IFrostyMod mod in availableModsList.SelectedItems.OfType<IFrostyMod>().ToList())
+            UninstallMods(availableModsList.SelectedItems.OfType<IFrostyMod>().Distinct().ToList());
+        }
+
+        private void UninstallMods(List<IFrostyMod> removing)
+        {
+            HashSet<string> inUse = ModFilesInUse(availableMods.Except(removing));
+            foreach (IFrostyMod mod in removing)
             {
                 FileInfo fi = new FileInfo(mod.Path);
 
@@ -1407,9 +1677,7 @@ namespace FrostyModManager
                 availableMods.Remove(mod);
 
                 // remove from current pack
-                int idx = selectedPack.AppliedMods.FindIndex((FrostyAppliedMod a) => a.Mod == mod);
-                if (idx != -1)
-                    selectedPack.AppliedMods.RemoveAt(idx);
+                selectedPack.AppliedMods.RemoveAll((FrostyAppliedMod a) => a.Mod != null && SameModFile(a.Mod, mod));
 
                 // [DAI fix] also delete the copy kept for Reconfigure
                 DaiDeleteOriginal(mod);
@@ -1417,14 +1685,14 @@ namespace FrostyModManager
                 if (!fi.Exists)
                     continue;
 
-                File.Delete(fi.FullName);
+                DeleteModFiles(fi.FullName, inUse);
 
                 if (mod is FrostyModCollection && Config.Get<bool>("DeleteCollectionMods", true))
                 {
                     foreach (FrostyMod cmod in ((FrostyModCollection)mod).Mods)
                     {
                         fi = new FileInfo(cmod.Path);
-                        File.Delete(fi.FullName);
+                        DeleteModFiles(fi.FullName, inUse);
                     }
                 }
 
@@ -1438,12 +1706,64 @@ namespace FrostyModManager
 
             selectedPack.Refresh();
             appliedModsList.Items.Refresh();
+            UpdateNotInstalled();
 
-            FrostyMessageBox.Show("Mod(s) has been successfully uninstalled", "Frosty Mod Manager");
+            FrostyMessageBox.Show("Mod(s) has been successfully uninstalled", "Universal Frosty Mod Manager");
         }
 
-        private int VerifyMod(Stream stream)
+        // [Fork] only this mod's own name_NN.archive files, not those of a mod whose name starts the same
+        internal static List<string> ModArchives(string modPath)
         {
+            string folder = Path.GetDirectoryName(modPath);
+            if (!modPath.EndsWith(".fbmod", StringComparison.OrdinalIgnoreCase) || !Directory.Exists(folder))
+                return new List<string>();
+
+            string baseName = Path.GetFileNameWithoutExtension(modPath);
+            Regex archive = new Regex("^" + Regex.Escape(baseName) + @"_[0-9]+\.archive$", RegexOptions.IgnoreCase);
+            return Directory.GetFiles(folder, baseName + "_*.archive").Where(f => archive.IsMatch(Path.GetFileName(f))).ToList();
+        }
+
+        internal static HashSet<string> ModFilesInUse(IEnumerable<IFrostyMod> mods)
+        {
+            HashSet<string> paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (IFrostyMod mod in mods)
+            {
+                if (!string.IsNullOrEmpty(mod.Path))
+                    paths.Add(Path.GetFullPath(mod.Path));
+                if (mod is FrostyModCollection collection)
+                {
+                    foreach (string listed in collection.ListedModPaths)
+                        paths.Add(Path.GetFullPath(listed));
+                }
+            }
+            return paths;
+        }
+
+        // [Fork] a file another installed mod still uses is kept
+        private static void DeleteModFiles(string modPath, HashSet<string> inUse)
+        {
+            if (inUse.Contains(Path.GetFullPath(modPath)))
+            {
+                App.Logger.Log("Kept {0}: another installed mod uses it", Path.GetFileName(modPath));
+                return;
+            }
+
+            File.Delete(modPath);
+            try
+            {
+                foreach (string archive in ModArchives(modPath))
+                    File.Delete(archive);
+            }
+            catch (Exception e)
+            {
+                App.Logger.LogWarning("Could not delete all .archive files of {0}: {1}", Path.GetFileName(modPath), e.Message);
+            }
+        }
+
+        // [Fork] -2 (another game) now also covers new-format mods, and modProfile names that game
+        private int VerifyMod(Stream stream, out string modProfile)
+        {
+            modProfile = null;
             using (DbReader reader = new DbReader(stream, null))
             {
                 ulong magic = reader.ReadULong();
@@ -1455,7 +1775,10 @@ namespace FrostyModManager
                     if (modObj == null)
                         return -1;
 
-                    if (modObj.GetValue<string>("gameProfile").ToLower() != ProfilesLibrary.ProfileName.ToLower())
+                    modProfile = modObj.GetValue<string>("gameProfile");
+                    if (modProfile == null)
+                        return -1;
+                    if (!string.Equals(modProfile, ProfilesLibrary.ProfileName, StringComparison.OrdinalIgnoreCase))
                         return -2;
 
                     if (modObj.GetValue<int>("gameVersion") != fs.Head)
@@ -1466,8 +1789,9 @@ namespace FrostyModManager
                     reader.Position = 0;
                     using (FrostyModReader modReader = new FrostyModReader(stream))
                     {
+                        modProfile = modReader.ProfileName;
                         if (!modReader.IsValid)
-                            return -1;
+                            return (!string.IsNullOrEmpty(modProfile) && !string.Equals(modProfile, ProfilesLibrary.ProfileName, StringComparison.OrdinalIgnoreCase)) ? -2 : -1;
 
                         return modReader.GameVersion != fs.Head ? 0x8001 : 0x8000;
                     }
@@ -1488,6 +1812,18 @@ namespace FrostyModManager
             return mod;
         }
 
+        // [Fork] shown on the description page and pane instead of the install popup
+        private string GameVersionWarning(FrostyMod mod)
+        {
+            uint modVersion = (uint)mod.GameVersion;
+            string yours = DiagnosticLog.DescribeGameVersion(fs.Head);
+            if (modVersion == 0)
+                return $"This mod may have been made for a different version of the game, so there could be issues. Your game version: {yours}.";
+
+            string which = modVersion < fs.Head ? "an earlier" : "a newer";
+            return $"This mod was made for {which} version of the game, so there could be issues. Made for game version {DiagnosticLog.DescribeGameVersion(modVersion)}, your game version: {yours}.";
+        }
+
         // [DAI fix] shared with Reconfigure
         private FrostyMod LoadMod(string modFilename, int format)
         {
@@ -1505,66 +1841,14 @@ namespace FrostyModManager
                 mod = new FrostyMod(modFilename, modObj);
             }
 
-            bool equalGameVersion = mod.GameVersion == fs.Head;
+            if ((uint)mod.GameVersion != fs.Head)
+                mod.AddWarning(GameVersionWarning(mod));
 
-            if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard))
+            // [Fork] legacy-format mods have no resource list; [DAV fix] the files come from SwapLibraryFiles
+            string[] swapLibraryFiles = SwapLibraryFilesForGame();
+            foreach (BaseModResource resource in mod.NewFormat && swapLibraryFiles.Length > 0 ? mod.Resources : Enumerable.Empty<BaseModResource>())
             {
-                const string forPatch = "Mod was designed for Patch";
-
-                switch (!equalGameVersion)
-                {
-                    case true when mod.GameVersion == GameVersions.DragonAgeTheVeilguardSteam[4]:
-                        mod.AddWarning($"{forPatch} 5 (Steam)");
-                        break;
-                    case true when mod.GameVersion == GameVersions.DragonAgeTheVeilguardEA[4]:
-                        mod.AddWarning($"{forPatch} 5 (EA)");
-                        break;
-                    case true when mod.GameVersion == GameVersions.DragonAgeTheVeilguardSteam[3]:
-                        mod.AddWarning($"{forPatch} 4 (Steam)");
-                        break;
-                    case true when mod.GameVersion == GameVersions.DragonAgeTheVeilguardEA[3]:
-                        mod.AddWarning($"{forPatch} 4 (EA)");
-                        break;
-                    case true when mod.GameVersion == GameVersions.DragonAgeTheVeilguardSteam[2]:
-                        mod.AddWarning($"{forPatch} 3 (Steam)");
-                        break;
-                    case true when mod.GameVersion == GameVersions.DragonAgeTheVeilguardEA[2]:
-                        mod.AddWarning($"{forPatch} 3 (EA)");
-                        break;
-                    case true when mod.GameVersion == GameVersions.DragonAgeTheVeilguardSteam[1]:
-                        mod.AddWarning($"{forPatch} 2 (Steam)");
-                        break;
-                    case true when mod.GameVersion == GameVersions.DragonAgeTheVeilguardEA[1]:
-                        mod.AddWarning($"{forPatch} 2 (EA)");
-                        break;
-                    case true when mod.GameVersion == GameVersions.DragonAgeTheVeilguardSteam[0]:
-                        mod.AddWarning($"{forPatch} 1 (Steam)");
-                        break;
-                    case true when mod.GameVersion == GameVersions.DragonAgeTheVeilguardEA[0]:
-                        mod.AddWarning($"{forPatch} 1 (EA)");
-                        break;
-                    case true:
-#if FROSTY_DEVELOPER
-                        mod.AddWarning($"Mod was designed for a different game version ({mod.GameVersion})");
-#elif !FROSTY_DEVELOPER
-                        mod.AddWarning("Mod was designed for a different game version");
-#endif
-                        break;
-                }
-            }
-            else if (!equalGameVersion)
-            {
-#if FROSTY_DEVELOPER
-                mod.AddWarning($"Mod was designed for a different game version ({mod.GameVersion})");
-#elif !FROSTY_DEVELOPER
-                mod.AddWarning("Mod was designed for a different game version");
-#endif
-            }
-
-            // [DAI fix] legacy-format mods have no resource list
-            foreach (BaseModResource resource in mod.NewFormat ? mod.Resources : Enumerable.Empty<BaseModResource>())
-            {
-                if (resource.Type == ModResourceType.Ebx && resource.Name.Equals("levels/root/rootlevel/rootlevel/description"))
+                if (resource.Type == ModResourceType.Ebx && swapLibraryFiles.Contains(resource.Name))
                 {
                     mod.ModDetails.HasRootResource = true;
                     break;
@@ -1583,7 +1867,7 @@ namespace FrostyModManager
             }
             catch (Exception e)
             {
-                // [DAI fix] this runs on a worker thread, where a message box throws
+                // [Fork] this runs on a worker thread, where a message box throws
                 App.Logger.LogError("Could not load {0}: {1}", Path.GetFileName(collectionFilename), e.Message);
                 return null;
             }
@@ -1618,6 +1902,8 @@ namespace FrostyModManager
         {
             if ((ListView)e.OriginalSource != availableModsList)
                 availableModsList.SelectedIndex = -1;
+            else
+                NewModsSelectionChanged(e);
 
             IFrostyMod mod = ((ListView)e.OriginalSource).SelectedItem as IFrostyMod;
             if (mod == null)
@@ -1661,6 +1947,43 @@ namespace FrostyModManager
                 return;
 
             imagePanel.Visibility = Visibility.Collapsed;
+        }
+
+        // [Fork] only mod files can be dropped on the window itself
+        private void FrostyWindow_DragOver(object sender, DragEventArgs e)
+        {
+            if (!e.Data.GetDataPresent(DataFormats.FileDrop, true))
+            {
+                e.Effects = DragDropEffects.None;
+                e.Handled = true;
+            }
+        }
+
+        // [Fork] the empty space under the last applied mod moves dropped mods to the bottom
+        private void appliedModsSpace_DragOver(object sender, DragEventArgs e)
+        {
+            if (AppliedModsDrag(e) == null)
+                return;
+            e.Effects = DragDropEffects.Move;
+            e.Handled = true;
+        }
+
+        private void appliedModsSpace_Drop(object sender, DragEventArgs e)
+        {
+            IDragInfo dragInfo = AppliedModsDrag(e);
+            if (dragInfo == null)
+                return;
+
+            e.Handled = true;
+            DropInfo dropInfo = new DropInfo(appliedModsList, e, dragInfo, EventType.Bubbled) { Effects = DragDropEffects.Move };
+            GongSolutions.Wpf.DragDrop.DragDrop.GetDropHandler(appliedModsList)?.Drop(dropInfo);
+            e.Effects = DragDropEffects.Move;
+        }
+
+        private IDragInfo AppliedModsDrag(DragEventArgs e)
+        {
+            IDragInfo dragInfo = ModListDragHandler.Current;
+            return dragInfo?.VisualSource == appliedModsList && e.Data.GetDataPresent(dragInfo.DataFormat.Name) ? dragInfo : null;
         }
 
         private void FrostyWindow_Drop(object sender, DragEventArgs e)
@@ -1989,11 +2312,12 @@ namespace FrostyModManager
         // DAI Mod Manager skipped a file whose game copy was no longer the one the mod was made from
         private static class DaiPatchCheck
         {
-            public static List<string> FindChangedFiles(AssetManager am, System.Xml.XmlElement resourcesElem, List<ScriptResourceEntry> scriptEntries, out int checkedFiles)
+            public static List<string> FindChangedFiles(AssetManager am, System.Xml.XmlElement resourcesElem, List<ScriptResourceEntry> scriptEntries, out int checkedFiles, out int uncheckedFiles)
             {
                 List<string> changed = new List<string>();
                 HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 checkedFiles = 0;
+                uncheckedFiles = 0;
                 if (am == null || resourcesElem == null)
                     return changed;
 
@@ -2004,27 +2328,46 @@ namespace FrostyModManager
                     if (elem == null)
                         continue;
                     index++;
-                    if (elem.GetAttribute("action") != "modify" || !elem.HasAttribute("originalSha1") || !DaiEntryEnabled(scriptEntries, index))
-                        continue;
-
+                    string action = elem.GetAttribute("action");
                     string type = elem.GetAttribute("type");
+                    if (action == "remove" || (type != "ebx" && type != "res") || !DaiEntryEnabled(scriptEntries, index))
+                        continue;
+
                     string name = elem.GetAttribute("name");
-                    AssetEntry entry = (type == "ebx") ? (AssetEntry)am.GetEbxEntry(name) : (type == "res") ? am.GetResEntry(name) : null;
-                    if (entry == null || !seen.Add(name))
-                        continue;
+                    bool first = seen.Add(type + ":" + name);
+                    AssetEntry entry = (type == "ebx") ? (AssetEntry)am.GetEbxEntry(name) : am.GetResEntry(name);
 
-                    Sha1 original;
-                    try
+                    // an add of a file the game already has replaces it unchecked
+                    if (action != "modify")
                     {
-                        original = new Sha1(elem.GetAttribute("originalSha1"));
-                    }
-                    catch (Exception)
-                    {
+                        if (entry != null)
+                            uncheckedFiles++;
                         continue;
                     }
 
-                    checkedFiles++;
-                    if (entry.Sha1 != original)
+                    Sha1 original = default;
+                    bool hasHash = entry != null && elem.HasAttribute("originalSha1");
+                    if (hasHash)
+                    {
+                        try
+                        {
+                            original = new Sha1(elem.GetAttribute("originalSha1"));
+                        }
+                        catch (Exception)
+                        {
+                            hasHash = false;
+                        }
+                    }
+
+                    if (!hasHash)
+                    {
+                        uncheckedFiles++;
+                        continue;
+                    }
+
+                    if (first)
+                        checkedFiles++;
+                    if (entry.Sha1 != original && !changed.Contains(name))
                         changed.Add(name);
                 }
                 return changed;
@@ -2230,12 +2573,69 @@ namespace FrostyModManager
             }
         }
 
+        // [DAI fix] a converted Official Patch added as a .fbmod is refused like its .daimod
+        private FrostyMod DaiRefuseInstalledPatch(FrostyMod mod, List<ImportErrorInfo> errors)
+        {
+            if (!DaiOfficialPatch.Is(mod))
+                return mod;
+
+            lock (availableMods)
+                availableMods.Remove(mod);
+            DaiOfficialPatch.Delete(mod.Path);
+            errors.Add(new ImportErrorInfo() { filename = mod.Filename, error = "Not installed. " + DaiOfficialPatch.Reason });
+            return null;
+        }
+
+        // true when one of the mods is an Official Patch, after saying why it can't be applied
+        private bool DaiRefuseOfficialPatch(IEnumerable<IFrostyMod> mods)
+        {
+            if (!mods.Any(DaiOfficialPatch.Is))
+                return false;
+
+            FrostyMessageBox.Show($"{DaiOfficialPatch.Title} by {DaiOfficialPatch.Author} can't be applied.\r\n\r\n{DaiOfficialPatch.Reason}\r\n\r\nRemove it from Available Mods with Uninstall Mod(s).", "Universal Frosty Mod Manager");
+            return true;
+        }
+
+        private void DaiRemoveAppliedOfficialPatch(List<FrostyPack> changedPacks, List<IFrostyMod> blockedMods)
+        {
+            foreach (FrostyPack pack in changedPacks)
+                pack.Refresh();
+
+            string folder = DaiOfficialPatch.Folder(modsDir.FullName);
+            List<string> failed = new List<string>();
+            foreach (IFrostyMod mod in blockedMods)
+            {
+                availableMods.Remove(mod);
+                try
+                {
+                    DaiOfficialPatch.MoveAside(mod.Path);
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    failed.Add(mod.Filename);
+                    App.Logger.LogWarning("Could not move {0} to {1}: {2}", mod.Filename, folder, e.Message);
+                }
+            }
+            RefreshFilter();
+            GroupAvailableMods();
+
+            string packNames = string.Join(", ", changedPacks.Select(p => p.Name));
+            App.Logger.LogWarning("{0} by {1} was taken off the applied mods of pack(s): {2}", DaiOfficialPatch.Title, DaiOfficialPatch.Author, packNames);
+
+            string text = $"{DaiOfficialPatch.Title} by {DaiOfficialPatch.Author} was taken off your applied mods (pack: {packNames}){((blockedMods.Count > 0) ? " and off Available Mods" : "")}.\r\n\r\n{DaiOfficialPatch.Reason}";
+            text += (failed.Count > 0)
+                ? $"\r\n\r\nIts files couldn't be moved. Close anything using them, or delete them from the Mods folder:\r\n{string.Join("\r\n", failed)}"
+                : $"\r\n\r\nIts files are kept in:\r\n{folder}";
+            text += "\r\n\r\nIf ModData was built with it, build ModData again.";
+            FrostyMessageBox.Show(text, "Universal Frosty Mod Manager");
+        }
+
         private static bool DaiCheckProfile(string displayName, List<ImportErrorInfo> errors)
         {
             if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition))
                 return true;
 
-            errors.Add(new ImportErrorInfo() { filename = displayName, error = "Mod was not designed for this game." });
+            errors.Add(new ImportErrorInfo() { filename = displayName, error = WrongGameMods.DaiModError() });
             return false;
         }
 
@@ -2333,7 +2733,7 @@ namespace FrostyModManager
             {
                 // imported before Reconfigure existed: ask for the original, pre-fill from the description
                 if (FrostyMessageBox.Show("Frosty doesn't have a copy of the original .daimod for \"" + title + "\", because it was imported before Reconfigure was added.\r\n\r\n" +
-                    "Choose the original .daimod file now? Frosty keeps a copy, so you only need to do this once.", "Frosty Mod Manager", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+                    "Choose the original .daimod file now? Frosty keeps a copy, so you only need to do this once.", "Universal Frosty Mod Manager", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
                     return;
 
                 OpenFileDialog ofd = new OpenFileDialog
@@ -2354,25 +2754,25 @@ namespace FrostyModManager
             {
                 if (!DaiReadHeader(sourcePath, out daimodTitle, out hasScript))
                 {
-                    FrostyMessageBox.Show(Path.GetFileName(sourcePath) + " is not a valid DAI mod.", "Frosty Mod Manager");
+                    FrostyMessageBox.Show(Path.GetFileName(sourcePath) + " is not a valid DAI mod.", "Universal Frosty Mod Manager");
                     return;
                 }
             }
             catch (Exception e)
             {
-                FrostyMessageBox.Show("Could not read " + Path.GetFileName(sourcePath) + ": " + e.Message, "Frosty Mod Manager");
+                FrostyMessageBox.Show("Could not read " + Path.GetFileName(sourcePath) + ": " + e.Message, "Universal Frosty Mod Manager");
                 return;
             }
 
             if (!hasScript)
             {
-                FrostyMessageBox.Show("\"" + title + "\" has no settings to configure.", "Frosty Mod Manager");
+                FrostyMessageBox.Show("\"" + title + "\" has no settings to configure.", "Universal Frosty Mod Manager");
                 return;
             }
 
             if (legacyDescription != null && !string.IsNullOrEmpty(daimodTitle) && daimodTitle != title)
             {
-                if (FrostyMessageBox.Show("The file you chose is \"" + daimodTitle + "\", not \"" + title + "\". Use it anyway?", "Frosty Mod Manager", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+                if (FrostyMessageBox.Show("The file you chose is \"" + daimodTitle + "\", not \"" + title + "\". Use it anyway?", "Universal Frosty Mod Manager", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
                     return;
             }
 
@@ -2449,30 +2849,80 @@ namespace FrostyModManager
             }
             else if (newMod != null)
             {
-                FrostyMessageBox.Show("\"" + title + "\" has been reconfigured. Its load order and enabled state are unchanged.", "Frosty Mod Manager");
+                FrostyMessageBox.Show("\"" + title + "\" has been reconfigured. Its load order and enabled state are unchanged.", "Universal Frosty Mod Manager");
             }
         }
 
         private void availableModsList_ContextMenuOpening(object sender, ContextMenuEventArgs e)
         {
             IFrostyMod mod = availableModsList.SelectedItems.Count == 1 ? availableModsList.SelectedItem as IFrostyMod : null;
-            availableModsReconfigureMenuItem.Visibility = (mod != null && DaiCanReconfigure(mod)) ? Visibility.Visible : Visibility.Collapsed;
-            // [DAI fix] Manual categories
+            // [Fork] Input Mod Folders: Not Installed rows can be installed
+            List<NotInstalledMod> notInstalled = SelectedNotInstalled();
+            bool install = notInstalled.Count > 0;
+            bool showFile = HasModFile(mod) || (notInstalled.Count == 1 && availableModsList.SelectedItems.Count == 1);
+            bool reconfigure = mod != null && DaiCanReconfigure(mod);
+            int installed = availableModsList.SelectedItems.OfType<IFrostyMod>().Distinct().Count();
+            availableModsUninstallMenuItem.Visibility = installed > 0 ? Visibility.Visible : Visibility.Collapsed;
+            availableModsUninstallMenuItem.Header = installed > 1 ? $"Uninstall {installed} Mods" : "Uninstall";
+            SetDeleteMenuItem(availableModsDeleteMenuItem, installed + notInstalled.Count);
+            availableModsDeleteSeparator.Visibility = availableModsDeleteMenuItem.Visibility;
+            availableModsInstallMenuItem.Visibility = install ? Visibility.Visible : Visibility.Collapsed;
+            availableModsInstallMenuItem.Header = notInstalled.Count > 1 ? $"Install {notInstalled.Count} Mods" : "Install";
+            availableModsShowInFolderMenuItem.Visibility = showFile ? Visibility.Visible : Visibility.Collapsed;
+            availableModsReconfigureMenuItem.Visibility = reconfigure ? Visibility.Visible : Visibility.Collapsed;
+            availableModsFileSeparator.Visibility = (install || showFile || reconfigure || installed > 0) ? Visibility.Visible : Visibility.Collapsed;
+            // [Fork] Manual categories
             BuildCategoryMenu(e.OriginalSource as DependencyObject);
         }
 
         private void appliedModsList_ContextMenuOpening(object sender, ContextMenuEventArgs e)
         {
             IFrostyMod mod = appliedModsList.SelectedItems.Count == 1 ? (appliedModsList.SelectedItem as FrostyAppliedMod)?.Mod : null;
+            bool showFile = HasModFile(mod);
             bool reconfigure = mod != null && DaiCanReconfigure(mod);
-            // [DAI fix] Expand All and Collapse All show when the pack has categories
+            // [Fork] Expand All and Collapse All show when the pack has categories
             bool categories = selectedPack != null && selectedPack.AppliedMods.Any(applied => applied.IsSeparator);
+            // [Fork] Unapply does what the X button does
+            int unapply = appliedModsList.SelectedItems.OfType<FrostyAppliedMod>().Count(applied => !applied.IsSeparator);
+            appliedModsUnapplyMenuItem.Visibility = unapply > 0 ? Visibility.Visible : Visibility.Collapsed;
+            appliedModsUnapplyMenuItem.Header = unapply > 1 ? $"Unapply {unapply} Mods" : "Unapply";
+            // [Fork] Disable, Uninstall and Delete Everywhere
+            List<FrostyAppliedMod> found = appliedModsList.SelectedItems.OfType<FrostyAppliedMod>().Where(applied => applied.IsFound).ToList();
+            string toggle = found.Any(applied => applied.IsEnabled) ? "Disable" : "Enable";
+            appliedModsDisableMenuItem.Visibility = found.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            appliedModsDisableMenuItem.Header = found.Count > 1 ? $"{toggle} {found.Count} Mods" : toggle;
+            List<IFrostyMod> mods = SelectedAppliedMods();
+            bool uninstall = mods.Count > 0 && mods.All(availableMods.Contains);
+            appliedModsUninstallMenuItem.Visibility = uninstall ? Visibility.Visible : Visibility.Collapsed;
+            appliedModsUninstallMenuItem.Header = mods.Count > 1 ? $"Uninstall {mods.Count} Mods" : "Uninstall";
+            SetDeleteMenuItem(appliedModsDeleteMenuItem, mods.Count);
+            appliedModsDeleteSeparator.Visibility = appliedModsDeleteMenuItem.Visibility;
+            appliedModsUnapplySeparator.Visibility = (unapply > 0 && (showFile || reconfigure || categories)) ? Visibility.Visible : Visibility.Collapsed;
+            appliedModsShowInFolderMenuItem.Visibility = showFile ? Visibility.Visible : Visibility.Collapsed;
             appliedModsReconfigureMenuItem.Visibility = reconfigure ? Visibility.Visible : Visibility.Collapsed;
-            appliedModsFoldSeparator.Visibility = (reconfigure && categories) ? Visibility.Visible : Visibility.Collapsed;
-            foreach (MenuItem item in appliedModsList.ContextMenu.Items.OfType<MenuItem>().Where(item => item != appliedModsReconfigureMenuItem))
-                item.Visibility = categories ? Visibility.Visible : Visibility.Collapsed;
-            if (!reconfigure && !categories)
+            appliedModsFoldSeparator.Visibility = ((showFile || reconfigure) && categories) ? Visibility.Visible : Visibility.Collapsed;
+            appliedModsExpandAllMenuItem.Visibility = categories ? Visibility.Visible : Visibility.Collapsed;
+            appliedModsCollapseAllMenuItem.Visibility = appliedModsExpandAllMenuItem.Visibility;
+            if (unapply == 0 && !showFile && !reconfigure && !categories)
                 e.Handled = true;
+        }
+
+        // [Fork] the Uninstall Mod(s) button from the right-click menu, which asks first
+        private void availableModsUninstallMenuItem_Click(object sender, RoutedEventArgs e) => AskUninstallMods(availableModsList.SelectedItems.OfType<IFrostyMod>().Distinct().ToList());
+
+        private void AskUninstallMods(List<IFrostyMod> mods)
+        {
+            if (mods.Count == 0)
+                return;
+
+            string question = mods.Count == 1
+                ? $"Uninstall {mods[0].ModDetails.Title}?"
+                : $"Uninstall these {mods.Count} mods?";
+            question += mods.Count == 1
+                ? "\r\n\r\nIts file is deleted from Frosty's Mods folder and it's taken out of the current pack. Copies in your input folders stay."
+                : "\r\n\r\nTheir files are deleted from Frosty's Mods folder and they're taken out of the current pack. Copies in your input folders stay.";
+            if (FrostyMessageBox.Show(question, "Uninstall Mod(s)", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
+                UninstallMods(mods);
         }
 
         private void availableModsReconfigureMenuItem_Click(object sender, RoutedEventArgs e)
@@ -2576,7 +3026,7 @@ namespace FrostyModManager
                     return false;
                 }
 
-                string newDesc = "(Converted from .daimod)\r\n\r\n" + DaiXmlText(elem, "description") + "\r\n\r\n" + configValues;
+                string newDesc = DaiConvertedPrefix + "\r\n\r\n" + DaiXmlText(elem, "description") + "\r\n\r\n" + configValues;
 
                 DbObject modObject = new DbObject();
                 modObject.AddValue("magic", "FBMODV3");
@@ -2668,7 +3118,7 @@ namespace FrostyModManager
                 Dictionary<Guid, DaiTextureLayout> textureLayouts = DaiReadTextureLayouts(resourcesElem, resources, scriptEntries);
 
                 // [DAI fix] files a game patch changed after the mod was made
-                List<string> changedFiles = DaiPatchCheck.FindChangedFiles(am, resourcesElem, scriptEntries, out int checkedFiles);
+                List<string> changedFiles = DaiPatchCheck.FindChangedFiles(am, resourcesElem, scriptEntries, out int checkedFiles, out int uncheckedFiles);
 
                 foreach (System.Xml.XmlNode resNode in resourcesElem.ChildNodes)
                 {
@@ -2881,9 +3331,21 @@ namespace FrostyModManager
                     numFallback > 0 ? string.Format(" ({0} decided from the .daimod's own add/modify flag because the bundle was not found in the game data)", numFallback) : "",
                     changedFiles.Count > 0 ? string.Format(", {0} of {1} modified files updated by a later game patch: {2}", changedFiles.Count, checkedFiles, string.Join(", ", changedFiles)) : ""));
 
-                // [DAI fix] a mod that matches this game gets its version, so it no longer shows the "different game version" warning
-                if (am != null && numFallback == 0 && changedFiles.Count == 0)
+                // [DAI fix] only when every file it changes is provably the game's current copy; otherwise it stays 0 (unknown)
+                if (am != null && numFallback == 0 && changedFiles.Count == 0 && checkedFiles > 0 && uncheckedFiles == 0)
+                {
                     modObject.SetValue("gameVersion", (int)fs.Head);
+                    // the first line stays as is: older Frosty versions find converted mods by it
+                    modObject.SetValue("description", newDesc.Insert(DaiConvertedPrefix.Length, "\r\nThe game files it changes match your game, but later patches could still affect it."));
+                }
+                else if (changedFiles.Count == 0)
+                {
+                    string reason = am == null ? "the game data wasn't loaded"
+                        : numFallback > 0 ? string.Format("{0} of its bundles weren't found in the game data", numFallback)
+                        : uncheckedFiles > 0 ? string.Format("{0} of the game files it replaces can't be compared with the game's copy", uncheckedFiles)
+                        : "it replaces no game ebx or res that can be compared";
+                    App.Logger.Log(string.Format("[DAI] {0}: game version left unknown, {1}", fi.Name, reason));
+                }
 
                 if (numDelta > 0)
                     errors.Add(new ImportErrorInfo() { filename = fi.Name, error = string.Format("{0} of this mod's files were skipped: they are stored as changes to the game's own copy (a patch delta), which Frosty can't install from a .daimod. The rest of the mod is installed.", numDelta), isWarning = true });
@@ -2954,6 +3416,7 @@ namespace FrostyModManager
         {
             IFrostyMod lastInstalledMod = null;
             List<ImportErrorInfo> errors = new List<ImportErrorInfo>();
+            HashSet<IFrostyMod> installedBefore = new HashSet<IFrostyMod>(availableMods);
 
             PackManifest packManifest = null;
 
@@ -2974,6 +3437,7 @@ namespace FrostyModManager
                             List<string> archives = new List<string>();
                             List<CompressedFileInfo> daimods = new List<CompressedFileInfo>();
                             int fbpacks = 0;
+                            int refused = 0;
 
                             // create decompressor
                             IDecompressor decompressor = new SharpSevenZipDecompressor();
@@ -3020,10 +3484,10 @@ namespace FrostyModManager
 
                                         using (MemoryStream ms = new MemoryStream(buffer))
                                         {
-                                            int retCode = VerifyMod(ms);
+                                            int retCode = VerifyMod(ms, out string modProfile);
                                             if (retCode >= 0)
                                             {
-                                                if ((retCode & 1) != 0)
+                                                if ((retCode & 1) != 0 && ReportOtherGameVersions)
                                                 {
                                                     // continue with import (warning)
                                                     errors.Add(new ImportErrorInfo() { filename = modFilename, error = "Mod was designed for a different game version, it may or may not work.", isWarning = true });
@@ -3033,10 +3497,16 @@ namespace FrostyModManager
                                                 mods.Add(compressedFi.Filename);
                                                 format.Add((retCode & 0x8000) != 0 ? 1 : 0);
                                             }
-                                            // ignore RetCode -1 here
+                                            // [Fork] these used to be skipped without a word
                                             else if (retCode == -2)
                                             {
-                                                errors.Add(new ImportErrorInfo() { filename = modFilename, error = "Mod was not designed for this game." });
+                                                errors.Add(new ImportErrorInfo() { filename = modFilename, error = WrongGameMods.Error(modProfile) });
+                                                refused++;
+                                            }
+                                            else
+                                            {
+                                                errors.Add(new ImportErrorInfo() { filename = modFilename, error = "File is not a valid Frosty Mod." });
+                                                refused++;
                                             }
                                         }
                                     }
@@ -3066,7 +3536,8 @@ namespace FrostyModManager
                             if (mods.Count == 0 && fbpacks == 0 && daimods.Count == 0)
                             {
                                 // no point continuing with this archive
-                                errors.Add(new ImportErrorInfo() { filename = fi.Name, error = "Archive contains no installable mods.", isWarning = true });
+                                if (refused == 0)
+                                    errors.Add(new ImportErrorInfo() { filename = fi.Name, error = "Archive contains no installable mods.", isWarning = true });
                                 continue;
                             }
 
@@ -3091,9 +3562,10 @@ namespace FrostyModManager
                                 if (existingMod != null)
                                 {
                                     availableMods.Remove(existingMod);
-                                    foreach (FileInfo archiveFi in modsDir.GetFiles(mod.Replace(".fbmod", "") + "*.archive"))
+                                    // [Fork] only this mod's own archives
+                                    foreach (string archive in ModArchives(Path.Combine(modsDir.FullName, mod)))
                                     {
-                                        File.Delete(archiveFi.FullName);
+                                        File.Delete(archive);
                                     }
                                 }
                             }
@@ -3125,7 +3597,7 @@ namespace FrostyModManager
                                 for (int i = 0; i < mods.Count; i++)
                                 {
                                     fi = new FileInfo(Path.Combine(modsDir.FullName, mods[i]));
-                                    lastInstalledMod = AddMod(fi.FullName, format[i]);
+                                    lastInstalledMod = DaiRefuseInstalledPatch(AddMod(fi.FullName, format[i]), errors) ?? lastInstalledMod;
                                 }
                             }
 
@@ -3156,7 +3628,17 @@ namespace FrostyModManager
                                 for (int i = 0; i < collections.Count; i++)
                                 {
                                     fi = new FileInfo(Path.Combine(modsDir.FullName, collections[i]));
-                                    lastInstalledMod = AddCollection(fi.FullName, 0);
+                                    FrostyModCollection collection = AddCollection(fi.FullName, 0);
+                                    if (collection != null)
+                                    {
+                                        lastInstalledMod = collection;
+                                    }
+                                    else
+                                    {
+                                        // [Fork] used to stay in the Mods folder without a word
+                                        errors.Add(new ImportErrorInfo { filename = collections[i], error = "Collection not installed: one or more of its mods are missing or couldn't be installed." });
+                                        File.Delete(fi.FullName);
+                                    }
                                 }
                             }
                         }
@@ -3182,19 +3664,22 @@ namespace FrostyModManager
                             bool newFormat = false;
                             using (FileStream stream = new FileStream(fi.FullName, FileMode.Open, FileAccess.Read))
                             {
-                                int retCode = VerifyMod(stream);
-                                if ((retCode & 1) != 0)
+                                int retCode = VerifyMod(stream, out string modProfile);
+                                // [Fork] -1 and -3 used to pass the version check below
+                                if (retCode >= 0 && (retCode & 1) != 0)
                                 {
                                     // continue with import (warning)
-                                    errors.Add(new ImportErrorInfo { filename = fi.Name, error = "Mod was designed for a different game version, it may or may not work.", isWarning = true });
+                                    if (ReportOtherGameVersions)
+                                        errors.Add(new ImportErrorInfo { filename = fi.Name, error = "Mod was designed for a different game version, it may or may not work.", isWarning = true });
                                 }
                                 else if (retCode == -1)
                                 {
                                     errors.Add(new ImportErrorInfo { filename = fi.Name, error = "File is not a valid Frosty Mod." });
+                                    continue;
                                 }
                                 else if (retCode == -2)
                                 {
-                                    errors.Add(new ImportErrorInfo { filename = fi.Name, error = "Mod was not designed for this game." });
+                                    errors.Add(new ImportErrorInfo { filename = fi.Name, error = WrongGameMods.Error(modProfile) });
                                     continue;
                                 }
                                 else if (retCode == -3)
@@ -3217,30 +3702,70 @@ namespace FrostyModManager
                                 }
                             }
 
-                            // check for existing mod of same name
+                            string destMod = Path.Combine(modsDir.FullName, fi.Name);
+                            // [Fork] installing the Mods folder's own copy used to delete it, then crash
+                            if (string.Equals(Path.GetFullPath(fi.FullName), Path.GetFullPath(destMod), StringComparison.OrdinalIgnoreCase))
                             {
-                                FrostyMod existingMod = availableMods.Find((IFrostyMod a) => a.Filename.ToLower().CompareTo(fi.Name.ToLower()) == 0) as FrostyMod;
-                                if (existingMod != null)
-                                {
-                                    availableMods.Remove(existingMod);
-                                    foreach (FileInfo archiveFi in modsDir.GetFiles(fi.Name.Replace(".fbmod", "") + "_*.archive"))
-                                    {
-                                        File.Delete(archiveFi.FullName);
-                                    }
-                                    File.Delete(modsDir.FullName + "/" + fi.Name);
-                                }
+                                errors.Add(new ImportErrorInfo { filename = fi.Name, error = "Not installed: this is the copy in Frosty's Mods folder. Install it from the original download instead." });
+                                continue;
                             }
 
-                            // copy mod over
-                            File.Copy(fi.FullName, Path.Combine(modsDir.FullName, fi.Name));
-                            foreach (FileInfo archiveFi in fi.Directory.GetFiles(fi.Name.Replace(".fbmod", "") + "_*.archive"))
+                            // check for existing mod of same name
+                            FrostyMod existingMod = availableMods.Find((IFrostyMod a) => a.Filename.ToLower().CompareTo(fi.Name.ToLower()) == 0) as FrostyMod;
+                            if (existingMod != null)
                             {
-                                File.Copy(archiveFi.FullName, Path.Combine(modsDir.FullName, archiveFi.Name));
+                                // [Fork] a locked file used to crash Frosty with the mod already gone from the list
+                                try
+                                {
+                                    File.Delete(destMod);
+                                }
+                                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                                {
+                                    errors.Add(new ImportErrorInfo { filename = fi.Name, error = "Not installed: the installed version couldn't be replaced. " + e.Message });
+                                    continue;
+                                }
+                                availableMods.Remove(existingMod);
+                            }
+
+                            // [Fork] e.g. a collection's mod, which isn't in the list on its own
+                            if (File.Exists(destMod))
+                            {
+                                errors.Add(new ImportErrorInfo { filename = fi.Name, error = "Not installed: Frosty's Mods folder already has a file with this name (for example, a mod inside an installed collection)." });
+                                continue;
+                            }
+
+                            try
+                            {
+                                // [Fork] the replaced version's archives, or ones older builds left behind on Remove
+                                foreach (string archive in ModArchives(destMod))
+                                    File.Delete(archive);
+
+                                // copy mod over
+                                File.Copy(fi.FullName, destMod);
+                                // [Fork] only this mod's own archives
+                                foreach (string archive in ModArchives(fi.FullName))
+                                {
+                                    File.Copy(archive, Path.Combine(modsDir.FullName, Path.GetFileName(archive)));
+                                }
+                            }
+                            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                            {
+                                string removed = existingMod != null ? ", and the previous version was removed" : "";
+                                errors.Add(new ImportErrorInfo { filename = fi.Name, error = $"Not installed{removed}: {e.Message}" });
+                                // no half-copied mod left behind
+                                try
+                                {
+                                    foreach (string archive in ModArchives(destMod))
+                                        File.Delete(archive);
+                                    File.Delete(destMod);
+                                }
+                                catch (Exception) { }
+                                continue;
                             }
 
                             // add mod to manager
                             fi = new FileInfo(Path.Combine(modsDir.FullName, fi.Name));
-                            lastInstalledMod = AddMod(fi.FullName, newFormat ? 1 : 0);
+                            lastInstalledMod = DaiRefuseInstalledPatch(AddMod(fi.FullName, newFormat ? 1 : 0), errors) ?? lastInstalledMod;
                         }
                     }
                     catch (FrostyModLoadException e)
@@ -3255,12 +3780,13 @@ namespace FrostyModManager
             });
 
             GroupAvailableMods();
+            MarkNewMods(installedBefore);
 
             if (lastInstalledMod != null)
             {
                 // set description to last installed mod
                 tabControl.SelectedIndex = 1;
-                availableModsList.SelectedItem = lastInstalledMod;
+                SelectForCode(lastInstalledMod);
             }
 
             if (errors.Count > 0)
@@ -3290,15 +3816,20 @@ namespace FrostyModManager
                     // focus on tab item
                     appliedModsTabItem.IsSelected = true;
 
-                    FrostyMessageBox.Show("Pack has been successfully imported", "Frosty Mod Manager");
+                    FrostyMessageBox.Show("Pack has been successfully imported", "Universal Frosty Mod Manager");
                 }
             }
 
             // Re-run filter since we might be filtering on applied mods.
             RefreshFilter();
+            UpdateNotInstalled();
         }
 
-        private bool IsCompressed(FileInfo fi) => fi.Extension == ".rar" || fi.Extension == ".zip" || fi.Extension == ".7z" || fi.Extension == ".fbpack";
+        // [Fork] off by default: those mods show their warning on the description page and pane instead
+        private static bool ReportOtherGameVersions => Config.Get<bool>("ReportOtherGameVersions", false);
+
+        // [Fork] upper case extensions too
+        private bool IsCompressed(FileInfo fi) => new[] { ".rar", ".zip", ".7z", ".fbpack" }.Contains(fi.Extension.ToLowerInvariant());
 
         private void launchOptionsMenuItem_Click(object sender, RoutedEventArgs e)
         {
@@ -3343,7 +3874,7 @@ namespace FrostyModManager
             }
             catch
             {
-                FrostyMessageBox.Show($"{modsPath} could not be found.", "Frosty Mod Manager", MessageBoxButton.OK);
+                FrostyMessageBox.Show($"{modsPath} could not be found.", "Universal Frosty Mod Manager", MessageBoxButton.OK);
             }
         }
 
@@ -3355,7 +3886,7 @@ namespace FrostyModManager
             }
             catch
             {
-                FrostyMessageBox.Show($"{Frosty.Core.App.GlobalSettingsPath}/manager_config.json could not be found.", "Frosty Mod Manager", MessageBoxButton.OK);
+                FrostyMessageBox.Show($"{Frosty.Core.App.GlobalSettingsPath}/manager_config.json could not be found.", "Universal Frosty Mod Manager", MessageBoxButton.OK);
             }
         }
 
@@ -3365,7 +3896,7 @@ namespace FrostyModManager
                 DesktopShortcut.Create(selectedPack.Name);
         }
 
-        // [DAI fix] opens Logs with this session's log file selected
+        // [Fork] opens Logs with this session's log file selected
         private void openLogFolder_Click(object sender, RoutedEventArgs e)
         {
             string folder = DiagnosticLog.LogsFolder;
@@ -3379,7 +3910,7 @@ namespace FrostyModManager
             }
             catch (Exception ex)
             {
-                FrostyMessageBox.Show($"The Logs folder could not be opened.\r\n\r\n{folder}\r\n\r\n{ex.Message}", "Frosty Mod Manager");
+                FrostyMessageBox.Show($"The Logs folder could not be opened.\r\n\r\n{folder}\r\n\r\n{ex.Message}", "Universal Frosty Mod Manager");
             }
         }
 
@@ -3391,7 +3922,7 @@ namespace FrostyModManager
             }
             catch
             {
-                FrostyMessageBox.Show($"{Frosty.Core.App.GlobalSettingsPath}/editor_config.json could not be found.", "Frosty Mod Manager", MessageBoxButton.OK);
+                FrostyMessageBox.Show($"{Frosty.Core.App.GlobalSettingsPath}/editor_config.json could not be found.", "Universal Frosty Mod Manager", MessageBoxButton.OK);
             }
         }
 
@@ -3400,9 +3931,10 @@ namespace FrostyModManager
             DeselectHiddenAppliedMods();
             updateAppliedModButtons();
             updateAppliedModDescription();
+            FollowAppliedSelection();
         }
 
-        // [DAI fix] description of the selected applied mod, under the Applied Mods list
+        // [Fork] description of the selected applied mod, under the Applied Mods list
         private double appliedModDescHeight = 150;
         private readonly ModDescriptionConverter appliedModDescConverter = new ModDescriptionConverter();
 
@@ -3432,6 +3964,10 @@ namespace FrostyModManager
             appliedModDescTitle.Text = mod.ModDetails.Title;
             appliedModDescAuthor.Text = string.IsNullOrWhiteSpace(mod.ModDetails.Author) ? "" : $"by {mod.ModDetails.Author}";
             appliedModDescVersion.Text = mod.ModDetails.Version;
+            appliedModDescFile.Text = mod.Filename ?? "";
+
+            appliedModDescWarningText.Text = mod.HasWarnings ? string.Join("\n", mod.Warnings) : "";
+            appliedModDescWarning.Visibility = mod.HasWarnings ? Visibility.Visible : Visibility.Collapsed;
 
             string desc = appliedModDescConverter.Convert(mod, typeof(string), null, CultureInfo.CurrentCulture) as string;
             appliedModDescText.Text = string.IsNullOrWhiteSpace(desc) ? "This mod has no description." : desc;
@@ -3478,8 +4014,18 @@ namespace FrostyModManager
             if (availableModsList.SelectedIndex == -1)
                 return;
 
+            // [Fork] Input Mod Folders: double-click installs
+            if (availableModsList.SelectedItem is NotInstalledMod)
+            {
+                InstallNotInstalled(SelectedNotInstalled());
+                return;
+            }
+
             IFrostyMod selectedMod = availableModsList.SelectedItem as IFrostyMod;
+            if (DaiRefuseOfficialPatch(new[] { selectedMod }))
+                return;
             selectedPack.AddMod(selectedMod);
+            ClearNewMods(new[] { selectedMod });
             appliedModsList.Items.Refresh();
 
             // focus on tab item
@@ -3491,8 +4037,13 @@ namespace FrostyModManager
 
         private void addModButton_Click(object sender, RoutedEventArgs e)
         {
-            foreach (IFrostyMod mod in availableModsList.SelectedItems)
+            List<IFrostyMod> selected = availableModsList.SelectedItems.OfType<IFrostyMod>().Distinct().ToList();
+            if (DaiRefuseOfficialPatch(selected) && selected.All(DaiOfficialPatch.Is))
+                return;
+
+            foreach (IFrostyMod mod in selected)
                 selectedPack.AddMod(mod);
+            ClearNewMods(selected);
 
             appliedModsList.Items.Refresh();
 
@@ -3501,11 +4052,15 @@ namespace FrostyModManager
 
             // Re-run filter since we might be filtering on applied mods.
             RefreshFilter();
+
+            CheckModConflicts(null, selected);
         }
 
         private void SelectedProfile_AppliedModsUpdated(object sender, RoutedEventArgs e)
         {
+            AppliedModsChangedForFilter();
             UpdateAppliedCategories();
+            UpdateV2Counts();
             if (tabControl.SelectedItem.Equals(conflictsTabItem))
                 UpdateConflicts();
 
@@ -3730,6 +4285,40 @@ namespace FrostyModManager
             Dispatcher.BeginInvoke((Action)(() => tabControl.SelectedItem = conflictsTabItem));
             conflictsListView.ItemsSource = totalResourceList;
             conflictsListView.SelectedIndex = 0;
+            FitResourceColumnLater(columns[0]);
+        }
+
+        private GridViewColumn resourceColumnToFit;
+        private bool resourceColumnHooked;
+
+        // [Fork] GridView sizes an auto column on its first layout only, and in UIv2 that pass could miss the rows
+        private void FitResourceColumnLater(GridViewColumn column)
+        {
+            resourceColumnToFit = column;
+            if (!resourceColumnHooked)
+            {
+                resourceColumnHooked = true;
+                conflictsListView.IsVisibleChanged += (s, e) =>
+                {
+                    if (conflictsListView.IsVisible)
+                        Dispatcher.BeginInvoke((Action)FitResourceColumn, System.Windows.Threading.DispatcherPriority.ContextIdle);
+                };
+            }
+            Dispatcher.BeginInvoke((Action)FitResourceColumn, System.Windows.Threading.DispatcherPriority.ContextIdle);
+        }
+
+        private void FitResourceColumn()
+        {
+            GridViewColumn column = resourceColumnToFit;
+            if (column == null || !conflictsListView.IsVisible)
+                return;
+
+            resourceColumnToFit = null;
+            if (!(conflictsListView.View is GridView gv) || !gv.Columns.Contains(column) || !double.IsNaN(column.Width))
+                return;
+
+            column.Width = column.ActualWidth;
+            column.Width = double.NaN;
         }
 
         private void AddResourceAction(List<ModResourceInfo> totalResourceList, string modName, string modTitle, string resourceName, string resourceType, ModPrimaryActionType type)
@@ -3769,6 +4358,7 @@ namespace FrostyModManager
         {
             Config.Add("UseDefaultProfile2", false);
             Config.Remove("DefaultProfile2");
+            StoreWindowBounds();
             Config.Save();
 
             Process.Start(Assembly.GetExecutingAssembly().Location);
@@ -3780,22 +4370,6 @@ namespace FrostyModManager
             if (tb.IsFocused)
                 tb.MoveFocus(new TraversalRequest(FocusNavigationDirection.Previous));
             tb.ScrollToEnd();
-        }
-
-        private void availableModsFilter_KeyUp(object sender, KeyEventArgs e)
-        {
-            if (e.Key == Key.Enter)
-                RefreshFilter();
-        }
-
-        private void availableModsFilter_LostFocus(object sender, RoutedEventArgs e)
-        {
-            //RefreshFilter();
-            // J-Lyt | RefreshFilter() is no longer applied on focus loss. If the textbox contains text when focus is lost, the textbox is cleared.
-            if (availableModsFilterTextBox.Text != "")
-            {
-                availableModsFilterTextBox.Text = "";
-            }
         }
 
         private void RefreshFilter()
@@ -3824,25 +4398,37 @@ namespace FrostyModManager
                 return true;
             };
 
-            availableModsList.Items.Filter = new Predicate<object>((object a) => appliedOrNotFilter((IFrostyMod)a) && nameFilter((IFrostyMod)a));
+            // [Fork] Not Installed rows have their own filter and aren't counted
+            UpdateRootDescriptionButton();
+            bool rootOnly = rootDescriptionFilterButton.IsChecked == true;
+            availableModsList.Items.Filter = new Predicate<object>((object a) => a is NotInstalledMod notInstalled ? NotInstalledFilter(notInstalled) : appliedOrNotFilter((IFrostyMod)a) && nameFilter((IFrostyMod)a) && V2CategoryMatch((IFrostyMod)a) && (!rootOnly || HasRootDescription((IFrostyMod)a)));
+            UpdateV2Counts();
+            // a mod in the swap library group is listed twice
+            int shownMods = availableModsList.Items.OfType<IFrostyMod>().Distinct().Count();
 
             // J-Lyt | Changed text based on applied filter.
             if (availableModsFilterTextBox.Text != "")
             {
-                availableModsStatusBar.Text = string.Format("{0} Filtered Mod(s)", availableModsList.Items.Count);
+                availableModsStatusBar.Text = string.Format("{0} Filtered Mod(s)", shownMods);
+            }
+            else if (rootOnly)
+            {
+                availableModsStatusBar.Text = string.Format("{0} Mod(s) That Need a Custom Swap Library", shownMods);
             }
             else if (appliedModsFilterButton.IsChecked.GetValueOrDefault())
             {
-                availableModsStatusBar.Text = string.Format("{0} Applied Mod(s)", availableModsList.Items.Count);
+                availableModsStatusBar.Text = string.Format("{0} Applied Mod(s)", shownMods);
             }
             else if (notAppliedModsFilterButton.IsChecked.GetValueOrDefault())
             {
-                availableModsStatusBar.Text = string.Format("{0} Mod(s) Not Applied", availableModsList.Items.Count);
+                availableModsStatusBar.Text = string.Format("{0} Mod(s) Not Applied", shownMods);
             }
             else
             {
-                availableModsStatusBar.Text = string.Format("{0} Available Mod(s)", availableModsList.Items.Count);
+                availableModsStatusBar.Text = string.Format("{0} Available Mod(s)", shownMods);
             }
+            if (V2FlatList && v2Category == InputMods.Category)
+                availableModsStatusBar.Text = string.Format("{0} Not Installed Mod(s)", notInstalledMods.Count(mod => !mod.IsPlaceholder));
         }
 
         private void appliedModsFilterButton_Click(object sender, RoutedEventArgs e)
@@ -3908,10 +4494,14 @@ namespace FrostyModManager
 
         private void optionsMenuItem_Click(object sender, RoutedEventArgs e)
         {
+            string inputFolders = Config.Get<string>(InputMods.FoldersKey, "");
             OptionsWindow win = new OptionsWindow();
             win.ShowDialog();
-            ApplyFloatingPanes();
+            ApplyLayoutAndPanes();
+            UpdateFilterWatermark();
             GroupAvailableMods();
+            InputFoldersChanged(inputFolders);
+            ApplyHighlightNewMods();
         }
 
         private void ZipPack(string filename)
@@ -3976,13 +4566,13 @@ namespace FrostyModManager
                 catch
                 {
                     App.Logger.LogError($"{file} has failed to export.");
-                    FrostyMessageBox.Show("Failed to Export Pack", "Frosty Mod Manager");
+                    FrostyMessageBox.Show("Failed to Export Pack", "Universal Frosty Mod Manager");
                     File.Delete(filename);
                 }
 #endif
             });
 
-            if (zipped && FrostyMessageBox.Show($"{file} has been exported successfully.\n\nDo you wish to open the export folder?", "Frosty Mod Manager", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
+            if (zipped && FrostyMessageBox.Show($"{file} has been exported successfully.\n\nDo you wish to open the export folder?", "Universal Frosty Mod Manager", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
             {
                 Process.Start(filepath);
             }
@@ -4028,6 +4618,7 @@ namespace FrostyModManager
 
             IFrostyMod selectedMod = collectionModsList.SelectedItem as IFrostyMod;
             selectedPack.AddMod(selectedMod);
+            ClearNewMods(new[] { selectedMod });
             appliedModsList.Items.Refresh();
 
             // focus on tab item

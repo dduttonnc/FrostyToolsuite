@@ -2,7 +2,7 @@
 
 Editor notes for three Frosty programs, each with its own version numbers, newest first:
 
-1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.8, v1.7.7.2, v1.7.7.1, v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
+1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.9.1, v1.7.9, v1.7.8, v1.7.7.2, v1.7.7.1, v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
 2. [J-Lyt's Frosty](#2-j-lyts-frosty): v1.0.7 builds
 3. [Original Frosty Toolsuite](#3-original-frosty-toolsuite): v1.0.0 to v1.0.6.4
 
@@ -14,66 +14,222 @@ Mod Manager changes, and changes the two programs share, are in [PATCH_NOTES.md]
 
 Frosty Editor changes. Changes it shares with the Mod Manager (game support, cache, applying mods, launching) are in PATCH_NOTES.md. https://github.com/dduttonnc/FrostyToolsuite
 
+Not released yet
+--------
+The Editor was not released in this version. The changes below will be in the first Editor release.
+
+Thanks:
+- Editor (Veilguard): a huge thank you to flowersforthemachines and ɱετλτίκί. Cloth meshes no longer explode after a mesh import and modded meshes ghost far less in motion because the two of them reported the problems, sent their projects, logs and videos and tested one build after another in game
+
+New:
+- Editor: batch export for Dragon Age: Inquisition. Right-click a folder in the Data Explorer and pick Export Folder... to export its meshes and textures, each in its game folder; the window has a folder tree with tick boxes to add or leave out more folders, and Tools > Batch Export... opens it with nothing ticked. Right-clicking the top of the tree exports the whole game, after a warning with the counts and size. In the list, Export Selected... exports several assets at once (Ctrl or Shift click to pick them), and Export With Textures... exports meshes with every texture they use, also from other folders. One set of choices for the whole batch: formats (FBX and PNG to start), mesh settings, only what the search shows, skip or overwrite files already there. Skeletons are picked from each mesh name, and textures that use alpha are saved as TGA. Textures are converted on several threads (CPU Threads in Options) with one thread writing the files, and up to four meshes are read and prepared at once; a Slow storage box, ticked by itself for hard drives, does one asset at a time. A Faster mesh export box leaves out the compression inside the FBX files: meshes export quicker and the files come out about 3 times bigger. The window shows a rough size and the drive's free space, the export can be cancelled, and a log in the export folder lists what was skipped or failed and why. Other games and EBX come later
+- Editor (Veilguard): new Reshape Cloth Simulation tick box in the mesh import window, off by default and still being tested. Until now a garment's cloth simulation kept the game's shape, so a cape or skirt you made longer, shorter or wider was pulled back toward the old shape in game. With the box ticked the simulation is moved along with the cloth part of your mesh on import. It goes by the game's vertices that you moved, so vertices you only added don't change it. It works on the game's own meshes, best when the FBX keeps their vertices and only moves them, and the part where the cloth is attached to the body should keep its shape. If the log says the simulation is also used by another garment, duplicate the Cloth asset, set Cloth in the ClothEntityData of the blueprint the log names to the copy and import again. The log says what was reshaped or why the simulation was left alone. Reverting the mesh reverts the reshaped simulation too (first in-game tests by flowersforthemachines)
+- Editor: new Help > Guides menu with how-to guides for the game that is loaded. A guide opens in its own window that scrolls and stays open while you work. The first guide is for Veilguard and covers editing cloth meshes: what the Editor does on import, taking parts out of the cloth, reshaping the cloth, working on a copy of a garment and fixing ghosting in motion
+
+UI:
+- Editor: has its own icon now, the winter moon with a pencil badge, so it's easy to tell apart from the Mod Manager on the taskbar. The title bar logo gets the badge too, in your theme's colors
+
+QoL:
+- Editor: Data Explorer search is easier. A Types button next to the filter lists the game's asset types; type "mesh" to narrow it and tick as many as you like. Ticked types show as tags under the filter, each with an × to remove it. A new "Name contains" box takes plain words (hawke hf) with no filter syntax. AND, OR and NOT now work in any case, two terms with nothing between them both have to match, and the ? button lists every filter word
+- Editor: after a search the tree opens its folders down to every match, instead of only showing the top folder. Big results open only part of the way, with a note, so the Editor stays responsive. Turn it off with "Open folders to matches" next to "Show only modified". New Expand all and Collapse all buttons next to Find Opened Asset
+- Editor: mesh export starts on Meters instead of Centimeters, the scale most Blender tutorials use. A scale you picked before is kept
+
+DAI:
+- Editor: a model from an imported .daimod (hair, for example) goes back onto the game's own chunks, the way the Editor's own mesh import writes it. It no longer freezes the game at the Black Emporium
+- Editor: Import Project shows a "Show on All Mesh Quality" box next to hair from a mod that only replaces LOD0, the most detailed version. Ticked, every detail level gets LOD0, so the hair no longer vanishes below Mesh Quality Ultra. Experimental, only tested with a few hair mods so far, so feedback helps
+
+Bug Fixes:
+- Editor: exporting a 3D or array texture as PNG, TGA or HDR could overrun memory and crash the Editor, then or a bit later. Every slice of it is exported now
+- Editor: exporting a texture the converter can't read (Enlighten lighting data and a few others) as PNG, TGA or HDR closed the Editor with "Value cannot be null" and left an empty file. Now a message says the format can't be converted and to export it as DDS; batch export saves those as DDS, lists them in its log and puts a warning with the count in the Log window
+- Editor: Check for Updates no longer offers Mod Manager releases. It only counts releases with Editor in their title
+- Editor: exporting a mod no longer crashes when an asset a plugin normally saves (a weapon difficulty table, for example) was edited in an early project or an imported mod. It goes into the mod whole and the log names it
+- Editor: outside Dragon Age: Inquisition, the Import Project tooltip and the message for an old-format mod no longer mention .daimod files
+- Editor: replacing a sound with a longer one no longer crashes with 'Array dimensions exceeded supported range'. Importing into one of several sounds that share a file also keeps the other sounds and the right start point, and a sound too long to import is cut with a warning in the log instead of silently. A track that shares its audio with another track is refused with a message in the log
+- Editor: a save that hits an error no longer closes the Editor with nothing saved. A message names the asset that could not be saved, your edits stay open and still count as unsaved, and the project file already on disk is kept
+- Editor: autosave no longer stops for the rest of the session after one failed autosave. The error goes in the Log window and it tries again at the next autosave. It also waits while an import, export or save is running
+- Editor: answering Yes to "save changes?" and then cancelling Save As, or a save that fails, now stops New Project, Open, Recent Projects and closing the Editor, instead of carrying on and losing the changes
+- Editor: opening a recent project with unsaved changes no longer crashes right after saving
+- Editor: an error during an import, export or another task with a progress window no longer closes the Editor. The error shows, goes in the Log window and a crash log, and a failed texture import is no longer logged as a success. Check what the task was changing before you save
+- Editor: the crash copy of a project goes to your custom autosave folder when one is set, and a crash copy that fails no longer hides the crash window
+- Editor: a mesh import that fails partway (a bone missing from the skeleton, missing UVs, too few LODs) no longer leaves half an import in the project. Nothing is changed, an earlier import of that mesh is kept and Revert still works on it, and other edits to the mesh asset are no longer thrown away
+- Editor: an export or import that stops with an error (texture, mesh, sound, atlas texture, SVG image, res, chunk, localized strings, custom texts, EBX to XML) no longer also says it worked, and a batch export stopped by an error says so instead of "cancelled". The error window now names the task that failed and says the Editor is still open
+- Editor (Veilguard): importing a mesh straight back from an FBX the Editor exported no longer fails with "Mesh must be exported with at least one UV channel". When merging the mesh parts for the shadow would lose their UVs, the shadow is built from the parts themselves. Meshes edited in Blender import as before
+- Editor: meshes that keep the tangent in the same value as the binormal sign (some Veilguard outfits) export with their tangents now. The FBX used to come out with none, so a mesh imported straight back from it was black in the Editor and sparkled in game. Meshes exported from Blender get their tangents from Blender and were never affected. If you imported such a mesh straight from an Editor-exported FBX before, revert it, export it again and import the new FBX
+- Editor (Veilguard): importing a mesh now recalculates the bounding boxes of the mesh and of each of its parts. They used to stay as the game's own mesh had them, which no longer fits once the shape changes. Meshes imported before keep their old boxes until you import them again
+- Editor (Veilguard): cloth meshes (capes, skirts, hair with physics) no longer explode in game after an import that adds, removes or reorders vertices. The mesh's cloth wrapping is rebuilt on every import, and the cloth region and blend values an FBX can't hold are put back. To fix a mesh broken by an older import, import its FBX again, or export the mesh from the project and import that FBX. The cloth simulation itself is not changed, so parts moved far from the original cloth follow its nearest part. If the log says the wrapping is also used by another blueprint, duplicate the wrapping asset and point the blueprint the log names at the copy (reported and tested by flowersforthemachines and ɱετλτίκί)
+- Editor (Veilguard): a part of a cloth mesh can be taken out of the cloth. Paint its BlendWeights vertex colours black in Blender (vertex paint, not weight paint) and it follows the bones only, also when a whole material is painted. Do that for parts hidden inside the body, which otherwise keep moving with the cloth. The log names materials that sit far from the cloth they follow (tested by flowersforthemachines)
+- Editor (Veilguard): a duplicated cloth mesh can take a mesh import without its cloth breaking. A copy has no game original to rebuild the cloth wrapping from, so when the copy's own mesh and wrapping don't match, the Editor takes the wrapping from the game mesh the copy was made from. To set a copy up, duplicate the mesh, the wrapping asset and the cloth blueprint. Then open the copied blueprint and in its ClothEntityData set Mesh to the mesh copy and ClothWrapping to the wrapping copy. Leave Cloth as it is. The log warning about a wrapping used by two meshes now names the blueprint to change (reported by flowersforthemachines and ɱετλτίκί)
+- Editor (Veilguard): the depth and shadow copy of each mesh part now goes to the slot of that part's own material, as in the game's own meshes. The slots used to be filled in order, which could swap them between parts. A part whose material has no slot of its own goes to the shared slot without UVs, as in the game's meshes, so it keeps its shadow. Don't Fix Stretched Shadows still puts everything in one slot. Meshes imported before stay as they were until you import them again
+- Editor (Veilguard): meshes changed in the Editor no longer blur or smear in motion with FSR upscaling or frame generation on. Each part's depth copy goes to the slot of its own material, and the skin's goes to the shared slot without UVs. To get this for a mesh from an older import, import its FBX again and leave Don't Fix Stretched Shadows unticked. Two things are left. Jewelry and other thin parts can still fade with FSR upscaling, and body paint smears under FSR in the game's own outfits too, which can blur the edges of clothes over it (found by ɱετλτίκί, tested by ɱετλτίκί and flowersforthemachines)
+
+v1.7.9.1 - 2026.12.10.2
+--------
+The Editor was not released in this version.
+
+v1.7.9 - 2026.12.10.1
+--------
+The Editor was not released in this version. The changes below will be in the first Editor release.
+DAI outfits with too many bones are split on import.
+
+New:
+- Editor: new Import Project and Import Folder (toolbar buttons and File menu) bring the edits of other projects into the one you have open. Pick several projects, or a folder to take every project in it (and in its subfolders, if you turn that on in Options), and they all show in one list before anything changes. Whole folders can be ticked at once. Assets edited in both projects keep your edits unless you tick them, and when two of the imported projects edit the same asset you pick which one is used. Projects saved by early Frosty Editors are converted as they are read, so they can be imported without opening and saving them first. A backup of your project can be saved first, even if it was never saved. If an import fails, your project is left as it was
+- Editor: Import Project and Import Folder also take mods (.fbmod, and .daimod when Dragon Age Inquisition is loaded). The mod's edits come into your project as normal edits, so you can change them and export your own mod. The list shows the mod's title and author. Click a column title in the list to sort by it, again to reverse. The Priority column numbers the files, 1 being the one whose copy starts ticked when files edit the same asset. It and the A-Z column put the files themselves in that order, and Fit Columns sizes the columns to what is in them (untick it to get your own widths back). When two files edit the same asset, a note in yellow at the top says how to pick which one is used
+- Editor: File > Open opens a mod too. It starts a new project, brings the mod's edits in and fills in its title, author, version, category, description and link for the export
+- Editor: edits a project can't hold are left out of an imported mod and the log names them: removed assets, edits a plugin saved in its own mod format, game files outside the bundles, and .daimod patch deltas. A mod converted by the Mod Manager (the old mod format) is refused. Import the original .daimod instead
+- Editor (DAI and MEA): projects are saved in the format Frosty Editor 1.0.6 opens, and exported mods in the format its Mod Manager reads. Other games save as before
+- Editor: new 'Always Save In The Newest Format' (Options > Editor, off by default) saves every game in this Editor's newest format, the way it did before
+- Editor (DAI and MEA): the mod page link and edits from plugins Frosty 1.0.6 can't read stay in the project for this Editor. Those plugin edits are left out of the exported mod, and the log names them
+- Editor: the log says which project format a save used and which mod format an export used, and which Frosty reads it
+
+UI:
+- Frosty Mod Manager is now Universal Frosty Mod Manager and the Frosty Editor is now Universal Frosty Editor, with a new winter moon icon on the program, title bars and taskbar. The program files keep their names, so shortcuts still work
+- The logo in the top left of the Editor and its Load Profile window is the new moon too, drawn in your theme's colors
+- Editor: the Dragon Age Inquisition settings and wording in the mesh import window only show when Dragon Age Inquisition is loaded. Other games see their own settings as before
+- Editor: with 'Set as Default Installation' on, .fbproject files get their own icon, and the registry is only written when something changed
+- Options: every group starts folded once, except Launch, so the window is easier to read. After that your folds are remembered as before
+
+QoL:
+- Editor (DAI and DAV): 'Single Depth Section' is now called 'Don't Fix Stretched Shadows' in the import window. It works the same, unticked is still the fix
+- Editor (DAI and DAV): importing with a 'Don't Fix' box ticked asks first and explains what can happen in game
+- Editor: importing a mesh with the wrong skeleton now names the missing bone and says to pick the skeleton it was exported with, instead of 'Index was out of range'
+- Editor (DAI): the mesh export and import windows fill in the skeleton from the race code in the mesh's name (hm, hf, em, ef, dm, df, qm, qf, cm). You can still change it. New 'Pick Skeleton From Mesh Name' (Options > Mesh Options, on by default) turns it off
+- Editor: number boxes take sums again, as in Frosty 1.0.6.3. Type 2*3+1 or 90/4 and press Enter
+- Editor: rotations show as X, Y, Z angles again, as in Frosty 1.0.6.3. Editing a transform no longer changes a rotation that turns on more than one axis
+- Editor: new 'Show Rotations As Yaw, Pitch, Roll' (Options > Editor, off by default) shows rotations the way this Editor did before
+- Editor: a mod export can be cancelled. A cancelled or failed export no longer leaves a half written mod, and a mod that was already there is kept
+- Editor: SubWorldData and Pathfinding assets can be duplicated (from the Frosty 1.0.6.3 Duplication plugin)
+- Editor: the localized string list exports as UTF-8, as in Frosty 1.0.6.3, so other programs read it. Import reads the new and the old lists. Pick the UTF-16 file type in the save window for a list older Editors can import
+- Editor: opening a .fbproject from Explorer loads the project's own game without asking. If that game is not in the list, a box names the game it needs
+- Editor: holding Shift while the Editor starts shows the game list, even with Remember Profile on. Other Frosty Editors share this setting, so one of them could make this Editor start a game it couldn't load
+
+Performance:
+- Editor: the first start after a game update no longer sits for many minutes on 'Processing patch results'. Veilguard could take over 20 minutes
+
+General:
+- Editor: projects saved by the Dead Space and NFS Unbound Editor open. It uses the same project number as the Veilguard Editor for a different layout, so they read wrong before (not tested with a real project yet)
+- Editor: the edits inside a project are read by what they are, not by the project number, so projects from other 1.0.7 based Editors keep their edits (Battle for Neighborville untested)
+- Editor: a project that can't be opened is refused before anything changes, and a box says why (saved by a newer Editor, made for another game, damaged). What you had open stays as it was
+- Editor: a project with edits from a plugin you don't have still opens. The log names what was left out
+- Editor: when a project has edits to assets the game doesn't have (a missing DLC or patch, for example), the log names them. They were left out without a word before
+
+DAI:
+- Editor: an outfit section with more than 63 bones is split on import into the game's empty section of the same name, so coat tails and other parts don't shoot out into spikes in game
+- Editor for modders: leave the new 'Don't Fix Exploding Outfits' unticked (the default) in the import window so the Editor tries the split. Tick it to keep each part in one piece as before
+- Editor: when the game's mesh has no empty section to split into, the import can move the weights of the few least used bones onto the bones next to them, the same last step the Mod Manager uses. It names the bones and asks first
+- Editor: when an outfit is left over the limit, a box lists what still uses more than 63 bones, names the bones each part uses least and says what to change in Blender
+- Editor: a .daimod with a configuration script (settings you pick when it is installed) is refused with a message, and so is the official patch. Install those with the Mod Manager
+- Editor: imported textures keep the game's own chunk and stay whole, the way DAI Mod Manager writes them. Textures in mods made by older Editors are moved back onto the game's chunk when the mod is imported, and textures split by older Editors are written whole when a mod is exported. Projects from older Editors get the same move when they are opened or imported. The log says how many textures moved; save the project to keep it
+
+DAV:
+- Editor: property, link and event connections show names such as Vec3Interpolator.Out and Interface.OnFocus again instead of numbers, using the name list from J-Lyt's Editor. Names the list doesn't have still show as numbers. Saving is not changed
+
+MEA:
+- Editor: the Bundle Editor no longer crashes on DefaultGeometryModifier and DynamicMorphHeadData assets (untested)
+
+Star Wars Battlefront (2015):
+- Editor: opening an UnlockDataCollection asset no longer crashes, the game has no arcade unlock list (untested)
+
+SWBF2:
+- Editor: saving a project with edited assets no longer crashes with 'Nullable object must have a value'. The same fix covers the other games of that generation, FIFA 18 to Battlefield V and NFS Heat (untested)
+
+Bug Fixes:
+- Editor (Battlefront II, Battlefront 2015, Garden Warfare 2): loading the game a second time no longer crashes with 'Could not find a part of the path ... AssetBankProfiles'
+- Editor: a string ID box shows its text again after the asset is reverted
+- Editor (games other than the BioWare, FIFA and Madden ones): the text for a string ID typed with lower case letters is found
+- Editor: bundles added by one project no longer stay in the list when another project is opened or a new one is started
+- Editor for plugin makers: a plugin's bundle whitelist applies to launches from the Editor again, so only edited assets in the listed bundles are built into the test mod
+- Editor: sounds made of several segments play right. Each segment was followed by the rest of the file before
+- Editor: importing a localized string list no longer doubles the quote marks in the text
+- Editor: importing a localized string list only changes the strings that differ from the game. Unchanged strings were all marked as edited before, line breaks were lost, and the log counted them as added
+- Editor: the mesh viewer's camera no longer drifts backwards after saving with Ctrl+S while a mesh is open. Holding the left mouse button moves you forward again
+- Editor: Add to Bundle and Remove from Bundle in the Bundle Editor no longer crash on cloth assets in DAI and other older games ('does not contain a definition for ClothAssetResource'). The cloth data now goes into the bundle with the asset
+- Editor: Duplicate now works on cloth assets in DAI and other older games. Before, it logged 'Failed to duplicate' and left a half-made copy that shared the original's cloth data
+- Editor: Duplicate now works on pathfinding assets (PathfindingBlobAsset) in DAI and other older games. Before, it logged 'Failed to duplicate' and left a half-made copy. Each of the asset's blobs gets its own copy
+- Editor: exporting a VersionData asset as text no longer crashes in older games that have no data branch id. DAI and MEA have no VersionData asset, so they were never affected (untested)
+- Editor: Find & Replace in the mesh variation database no longer crashes on shaders in DAI, MEA and other older games, which have no shader ids there. It now says only namehashes can be replaced
+- Editor: Find & Replace in the mesh variation database says 'no namehashes' instead of 'no shaders' when a namehash isn't found
+
 v1.7.8 - 2026.12.02.1
 --------
+The Editor was not released in this version. The changes below will be in the first Editor release.
 The Editor now uses the settings saved in the Mod Manager for everything the two share.
 
-Improvements:
-- Editor: Options now has the Mod Manager's Launch, Mods & ModData, Logging, Interface, Performance and Updates settings, and they are shared. Change one in either program and both use it
-- Editor: the game pages (Dragon Age Inquisition, Dead Space, Mirror's Edge Catalyst) and the Launch Platform and DatapathFix settings are shared with the Mod Manager the same way
+UI:
 - Editor: follows the Theme option. Changing the theme in the Mod Manager or the Editor changes both, right away when both are open
-- Editor: launching the game uses the Command Line Arguments option, like the Mod Manager
-- Editor: Diagnostic Logging and Automatic Log Cleanup work in the Editor too, with a Logs folder next to its exe
-- Editor: turn off the new 'Share Settings With Mod Manager' option (Options > Editor) to give the Editor its own settings again
 - Editor: on the Light and Frosty themes the small white icons are drawn dark so they can be seen
-- Editor (DAI): imported outfit meshes no longer cast long stretched shadows in game. The shadow is split on import so no piece has more than 63 bones
-- Editor (DAI) for modders: leave 'Single Depth Section' unticked (the default) in the import window to get the split. Tick it for the old one piece shadow
-- Editor (DAI): the log warns when a piece of the mesh or its shadow still has more than 63 bones. If it does, use fewer bones or more materials
-- Editor (DAI): a mesh exported by the Editor can be imported straight back (was 'Mesh must be exported with at least one UV channel')
-- Editor: the mesh import window shows a short description of the setting you click
-- Editor: projects made with the 1.0.6.x Editor that have meshes or textures in them can be opened. They loaded wrong or not at all before
-- Editor: a project that can't be read stops with an error in the log and a blank project, it no longer loads forever
-- Editor (DAI): textures in mods exported from the Editor, or launched from it, were black with rainbow patches in game. Fixed
-- Editor: its changes now have their own notes (EDITOR_PATCH_NOTES.md and EDITOR_QUICK_NOTES.md). The Change Log on the start page and the update window list Editor changes only
 - Editor: the lines between list columns are easy to see in every theme, and easier to grab to resize a column. Turn off the new 'Column Dividers' option (Options > Interface) for the old faint lines. Shared with the Mod Manager
 - Editor: four new themes for Dragon Age Day, 'Dragon Age 1' to 'Dragon Age 4', with dragons and class icons in the title bar. From December 1 to December 4 the Editor shows the one picked in the new 'Dragon Age Day Theme' option (Options > Interface). Set it to Off to keep your own theme
 - Editor: much less ghosting (text shown twice or jumping) while dragging a window's left or top edge to resize it. If a window flashes black or lags while you resize it, turn off the new 'Smooth Window Resize' option (Options > Interface). Shared with the Mod Manager
 - Editor: the top right corner of a window can be grabbed to resize it. The close button used to cover it
+
+QoL:
+- Editor: the mesh import window shows a short description of the setting you click
 - Editor: a group you fold in Options stays folded the next time you open Options
 - Editor: the Filter box in Options also searches the names and descriptions you see
 - Editor: Expand All and Collapse All buttons beside the Filter box in Options
 
+General:
+- Editor: Options now has the Mod Manager's Launch, Mods & ModData, Logging, Interface, Performance and Updates settings, and they are shared. Change one in either program and both use it
+- Editor: the game pages (Dragon Age Inquisition, Dead Space, Mirror's Edge Catalyst) and the Launch Platform and DatapathFix settings are shared with the Mod Manager the same way
+- Editor: launching the game uses the Command Line Arguments option, like the Mod Manager
+- Editor: Diagnostic Logging and Automatic Log Cleanup work in the Editor too, with a Logs folder next to its exe
+- Editor: turn off the new 'Share Settings With Mod Manager' option (Options > Editor) to give the Editor its own settings again
+- Editor: its changes now have their own notes (EDITOR_PATCH_NOTES.md and EDITOR_QUICK_NOTES.md). The Change Log on the start page and the update window list Editor changes only
+
+DAI:
+- Editor: imported outfit meshes no longer cast long stretched shadows in game. The shadow is split on import so no piece has more than 63 bones
+- Editor for modders: leave 'Single Depth Section' unticked (the default) in the import window to get the split. Tick it for the old one piece shadow
+- Editor: the log warns when a piece of the mesh or its shadow still has more than 63 bones. If it does, use fewer bones or more materials
+- Editor: a mesh exported by the Editor can be imported straight back (was 'Mesh must be exported with at least one UV channel')
+- Editor: textures in mods exported from the Editor, or launched from it, were black with rainbow patches in game. Fixed
+
 Bug Fixes:
+- Editor: projects made with the 1.0.6.x Editor that have meshes or textures in them can be opened. They loaded wrong or not at all before
+- Editor: a project that can't be read stops with an error in the log and a blank project, it no longer loads forever
 - Editor: settings shared with the Mod Manager that you change in an older Frosty Editor are no longer put back when this Editor starts
 
 v1.7.7.2 - 2026.12.01.1
 --------
-Nothing Editor-specific in this version.
+The Editor was not released in this version.
 
 v1.7.7.1 - 2026.11.30.1
 --------
-Improvements:
+The Editor was not released in this version. The changes below will be in the first Editor release.
+
+UI:
 - The Options window can be resized in the Mod Manager and Editor and opens at its last size. Its description panel can be resized too and keeps its height
 - Discord links are back in the About window and the Editor's start page, for this version (1.7+) and for the original Frosty. The Veilguard modding server link stays hidden
-- Plugins made for Frosty 1.0.6.x load again (some may still fail). For SWBF2, copy Mophead's Swbf2 Gameplay Merger (Swbf2MergerPlugin.dll) from the old Frosty's Plugins folder (limited testing, EA app only, Steam/Epic untested)
+
+Performance:
 - DAI, MEA and SWBF2 (and other games with the same ebx writer): 'Applying Handlers' is much faster with big plugin merges (64 s down to about 1.5 s), and so is saving in the Editor
-- SWBF2: the Mod Manager no longer asks 'Untested Profile' when the game is picked. The Editor still does (editing SWBF2 is untested)
+
+General:
+- Plugins made for Frosty 1.0.6.x load again (some may still fail). For SWBF2, copy Mophead's Swbf2 Gameplay Merger (Swbf2MergerPlugin.dll) from the old Frosty's Plugins folder (limited testing, EA app only, Steam/Epic untested)
+
+SWBF2:
+- The Mod Manager no longer asks 'Untested Profile' when the game is picked. The Editor still does (editing SWBF2 is untested)
+- Editor: projects saved with Frosty 1.0.6.3 open again
 
 Bug Fixes:
 - Editor, DAI, MEA and other older games: saved projects open with their edits again, including projects from Frosty 1.0.6.3
-- Editor, SWBF2: projects saved with Frosty 1.0.6.3 open again
 - DAI, MEA and SWBF2: the last value in some lists is no longer zeroed when the Editor saves or exports, or when a plugin like the Gameplay Merger merges mods
 
 v1.7.6 - 2026.11.27.1
 --------
-Improvements:
+The Editor was not released in this version. The changes below will be in the first Editor release.
+
+UI:
 - Mod Manager Options are sorted into groups (Launch, Mods & ModData, Logging, Interface, Performance, Updates), and 'Print Log' is now 'ModData Build Log' (Editor too). Saved settings are kept
-- Launching while the game is stuck in the background now offers to end it, from the Editor too (anything unsaved in the game is lost). New 'Terminate Stuck Game' option (Options > Launch), on by default
 - The Mod Manager has a new look with five themes (Options > Interface > Theme): Dark (default), Light, Frosty, Dark Frosty and Original (classic greys). The Editor gets the Dark look
+
+QoL:
+- Launching while the game is stuck in the background now offers to end it, from the Editor too (anything unsaved in the game is lost). New 'Terminate Stuck Game' option (Options > Launch), on by default
 
 v1.7.5 - 2026.11.26.1
 --------
-Improvements:
+The Editor was not released in this version. The changes below will be in the first Editor release.
+
+UI:
 - Applying mods gets a Detailed window like the cache window (always Detailed in the Editor). New 'Progress View' option (Options > Manager) sets both to Detailed (default) or Simple, the old one-line look
 
 Bug Fixes:
@@ -81,30 +237,31 @@ Bug Fixes:
 
 v1.7.4 - 2026.11.25.1
 --------
-Nothing Editor-specific in this version.
+The Editor was not released in this version.
 
 v1.7.3 - 2026.11.24.3
 --------
-Nothing Editor-specific in this version.
+The Editor was not released in this version.
 
 v1.7.2 - 2026.11.24.2
 --------
-Nothing Editor-specific in this version.
+The Editor was not released in this version.
 
 v1.7.1 - 2026.11.24.1
 --------
-Nothing Editor-specific in this version.
+The Editor was not released in this version.
 
 v1.7 - 2026.11.21.1
 --------
+The Editor was not released in this version. The changes below will be in the first Editor release.
 Built on J-Lyt's Veilguard Frosty (v1.0.7 - 2026.08.21.0).
 
-Misc:
+General:
 - Version is now 1.7, in the Mod Manager and the Editor
 
 v1.0.6.4-dai.1 - 2026.11.19.0
 --------
-Nothing Editor-specific in this version.
+The Editor was not released in this version.
 
 # 2. J-Lyt's Frosty
 

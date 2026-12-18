@@ -18,7 +18,7 @@ namespace Frosty.Core.Mod
         public ImageSource Icon { get; private set; }
         public List<ImageSource> Screenshots { get; } = new List<ImageSource>();
         public List<FrostyModRequirement> Requirements { get; } = new List<FrostyModRequirement>();
-        // [DAI fix] old .fbcollection files have no Dex field (null)
+        // [Fork] old .fbcollection files have no Dex field (null)
         public bool HasDexResource => !string.IsNullOrEmpty(DexResourceName);
         public bool HasRootResource { get; set; }
         public int GridColumn => HasDexResource && HasRootResource ? 1 : 0;
@@ -90,7 +90,7 @@ namespace Frosty.Core.Mod
             if (buffer == null || buffer.Length == 0)
                 return null;
 
-            // [DAI fix] a damaged icon or screenshot is left out instead of dropping the mod or closing the Mod Manager
+            // [Fork] a damaged icon or screenshot is left out instead of dropping the mod or closing the Mod Manager
             try
             {
                 BitmapImage image = new BitmapImage();

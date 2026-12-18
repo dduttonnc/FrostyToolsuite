@@ -6,7 +6,7 @@
         xmlns:ctrl2="clr-namespace:Frosty.Controls;assembly=FrostyControls"
         xmlns:ctrl="clr-namespace:FrostyModManager.Controls"
         mc:Ignorable="d"
-        Title="Frosty Editor" SizeToContent="Height" Width="600" WindowStyle="None" AllowsTransparency="True"
+        Title="Universal Frosty Mod Manager" SizeToContent="Height" Width="600" WindowStyle="None" AllowsTransparency="True"
         WindowStartupLocation="CenterScreen" ResizeMode="NoResize" Background="Transparent"
         Loaded="Window_Loaded" Icon="/FrostyCore;component/AppIcon.ico">
 
@@ -25,7 +25,7 @@
                 <Rectangle Grid.Row="0" Height="2" VerticalAlignment="Top" Fill="{DynamicResource AccentGradientBrush}" IsHitTestVisible="False"/>
                 <Rectangle Grid.Row="0" Height="1" VerticalAlignment="Bottom" Fill="{DynamicResource DividerBrush}" IsHitTestVisible="False"/>
 
-                <!-- [DAI fix] every superbundle being loaded; collapsed until there is one, then the hidden text holds the height -->
+                <!-- [Fork] every superbundle being loaded; collapsed until there is one, then the hidden text holds the height -->
                 <Grid x:Name="loadingListPanel" Grid.Row="1">
                     <Grid.Style>
                         <Style TargetType="Grid">

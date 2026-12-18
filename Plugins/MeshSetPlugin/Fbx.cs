@@ -255,6 +255,16 @@ namespace MeshSetPlugin.Fbx
             Dispose(true);
         }
 
+        // [Fork] recursive also destroys the objects this one owns
+        public void Destroy(bool recursive)
+        {
+            if (pHandle != IntPtr.Zero)
+            {
+                DestroyInternal(pHandle, recursive);
+                pHandle = IntPtr.Zero;
+            }
+        }
+
         protected virtual void Dispose(bool bDisposing)
         {
             if (pHandle != IntPtr.Zero)
@@ -1957,6 +1967,57 @@ namespace MeshSetPlugin.Fbx
 
         [DllImport("thirdparty/libfbxsdk", EntryPoint = "?GetAt@FbxLayerElementArray@fbxsdk@@QEBA_NHPEAPEAXW4EFbxType@2@@Z")]
         private static extern bool GetAtInternal(IntPtr handle, int pIndex, IntPtr pItem, EFbxType pValueType);
+
+        [DllImport("thirdparty/libfbxsdk", EntryPoint = "?Resize@FbxLayerElementArray@fbxsdk@@QEAA_NHW4EFbxMemoryClearMode@2@@Z")]
+        [return: MarshalAs(UnmanagedType.I1)]
+        private static extern bool ResizeInternal(IntPtr handle, int pItemCount, int pMemClearMode);
+
+        [DllImport("thirdparty/libfbxsdk", EntryPoint = "?GetLocked@FbxLayerElementArray@fbxsdk@@UEAAPEAXW4ELockMode@12@W4EFbxType@2@@Z")]
+        private static extern IntPtr GetLockedInternal(IntPtr handle, int pLockMode, EFbxType pDataType);
+
+        [DllImport("thirdparty/libfbxsdk", EntryPoint = "?Release@FbxLayerElementArray@fbxsdk@@UEAAXPEAPEAXW4EFbxType@2@@Z")]
+        private static extern void ReleaseInternal(IntPtr handle, ref IntPtr pDataPtr, EFbxType pDataType);
+
+        private const int ReadWriteLock = 3;
+
+        // [Fork] batch export writes a whole layer array as one block
+        [ThreadStatic] public static bool BlockWrites;
+
+        // values laid out as the array stores them: 2 doubles per UV, 4 per anything else
+        public void AddRange(double[] values, int count, int stride)
+        {
+            EFbxType type = stride == 2 ? EFbxType.eFbxDouble2 : EFbxType.eFbxDouble4;
+            if (count == 0)
+            {
+                return;
+            }
+
+            if (!BlockWrites)
+            {
+                IntPtr ptr = FbxUtils.FbxMalloc((ulong)(stride * 8));
+                for (int i = 0; i + stride <= count; i += stride)
+                {
+                    Marshal.Copy(values, i, ptr, stride);
+                    AddInternal(pHandle, ptr, type);
+                }
+                FbxUtils.FbxFree(ptr);
+                return;
+            }
+
+            int start = GetCountInternal(pHandle);
+            // every new item is overwritten below, so the clear mode doesn't matter
+            if (!ResizeInternal(pHandle, start + count / stride, 0))
+            {
+                throw new InvalidOperationException("The FBX library couldn't grow a layer array");
+            }
+            IntPtr data = GetLockedInternal(pHandle, ReadWriteLock, type);
+            if (data == IntPtr.Zero)
+            {
+                throw new InvalidOperationException("The FBX library couldn't lock a layer array for writing");
+            }
+            Marshal.Copy(values, 0, data + start * stride * 8, count);
+            ReleaseInternal(pHandle, ref data, type);
+        }
 
         public int Count => GetCountInternal(pHandle);
 
