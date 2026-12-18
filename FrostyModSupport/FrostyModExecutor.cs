@@ -1135,12 +1135,14 @@ namespace Frosty.ModSupport
 
             HashSet<int> sharedChunks = new HashSet<int>();
             HashSet<int> keptGameChunks = new HashSet<int>();
+            Dictionary<int, HashSet<int>> textureGameBundles = new Dictionary<int, HashSet<int>>();
             if (isConvertedDaimod)
-                DaiReuseGameChunkIds(resources, resourceData, sharedChunks, keptGameChunks);
+                DaiReuseGameChunkIds(resources, resourceData, sharedChunks, keptGameChunks, textureGameBundles);
 
             // obtain bundles to modify
             HashSet<int> modifiedIds = new HashSet<int>();
             HashSet<Tuple<int, int>> listedActions = new HashSet<Tuple<int, int>>();
+            Dictionary<int, int> leftOut = new Dictionary<int, int>();
             foreach (DbObject action in mod.GetValue<DbObject>("actions"))
             {
                 int bundle = Fnv1.HashString(action.GetValue<string>("bundle").ToLower());
@@ -1149,6 +1151,14 @@ namespace Frosty.ModSupport
 
                 if (actionType == "remove" && keptGameChunks.Contains(resourceId))
                     continue;
+
+                // [DAI fix] a bundle without the game's texture would get the header but no data, which crashes the game
+                if (bundle != s_chunksBundleHash && textureGameBundles.TryGetValue(resourceId, out HashSet<int> gameBundles) && !gameBundles.Contains(bundle))
+                {
+                    leftOut[resourceId] = leftOut.TryGetValue(resourceId, out int count) ? count + 1 : 1;
+                    continue;
+                }
+
                 if (actionType == "add" && sharedChunks.Contains(resourceId) && bundle != s_chunksBundleHash)
                     actionType = "modify";
 
@@ -1197,6 +1207,13 @@ namespace Frosty.ModSupport
                         case "chunk": modBundle.Remove.Chunks.Add(new Guid(resName)); break;
                     }
                 }
+            }
+
+            foreach (KeyValuePair<int, int> skipped in leftOut)
+            {
+                DbObject resource = resourceList[skipped.Key] as DbObject;
+                if (resource.GetValue<string>("type") == "res")
+                    DiagnosticLog.Log($"Textures: {resource.GetValue<string>("name")} from '{Path.GetFileName(modPath)}' left out of {skipped.Value} bundle(s) the game doesn't keep it in");
             }
 
             // [DAI fix] old mods and converted .daimods list only the bundles their author knew, which leaves out DLC areas
@@ -5205,7 +5222,7 @@ namespace Frosty.ModSupport
         }
 
         // [DAI fix] a .daimod moves each texture to a new chunk id, which shows garbage on Low and Very Low; keep the game's id instead
-        private void DaiReuseGameChunkIds(List<DbObject> resources, LegacyResourceData[] data, HashSet<int> sharedChunks, HashSet<int> keptGameChunks)
+        private void DaiReuseGameChunkIds(List<DbObject> resources, LegacyResourceData[] data, HashSet<int> sharedChunks, HashSet<int> keptGameChunks, Dictionary<int, HashSet<int>> textureGameBundles)
         {
             Dictionary<Guid, int> added = new Dictionary<Guid, int>();
             Dictionary<Guid, int> removed = new Dictionary<Guid, int>();
@@ -5247,6 +5264,10 @@ namespace Frosty.ModSupport
                         || !added.TryGetValue(modId, out int chunkIndex) || !removed.TryGetValue(gameId, out int removalIndex) || !used.Add(gameId))
                         continue;
 
+                    HashSet<int> gameBundles = new HashSet<int>();
+                    foreach (int bid in original.Bundles)
+                        gameBundles.Add(HashBundle(m_am.GetBundleEntry(bid)));
+
                     Array.Copy(gameId.ToByteArray(), 0, header, 28, 16);
                     byte[] buffer = Utils.CompressFile(header);
                     data[i].Buffer = buffer;
@@ -5257,6 +5278,8 @@ namespace Frosty.ModSupport
                     resources[chunkIndex].SetValue("name", gameId.ToString());
                     sharedChunks.Add(chunkIndex);
                     keptGameChunks.Add(removalIndex);
+                    textureGameBundles[i] = gameBundles;
+                    textureGameBundles[chunkIndex] = gameBundles;
                 }
                 catch (Exception)
                 {
