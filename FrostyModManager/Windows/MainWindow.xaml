@@ -1682,7 +1682,7 @@
                                     </Border>
 
                                     <Border Grid.Row="1" Background="{DynamicResource ListBackground}" Margin="0">
-                                        <ListView x:Name="conflictsListView">
+                                        <ListView x:Name="conflictsListView" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Standard" ScrollViewer.CanContentScroll="True">
                                             <ListView.Resources>
                                                 <local:ModPrimaryActionConverter x:Key="ModPrimaryActionConverter"/>
                                                 <DataTemplate x:Key="conflictsNameHeaderTemplate">
