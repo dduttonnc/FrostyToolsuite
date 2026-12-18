@@ -673,6 +673,11 @@ namespace FrostyModManager
             // [Fork] read once the window is up, so Frosty never waits for it
             Dispatcher.BeginInvoke(new Action(() => { StartInputModScan(); ApplyKeepDrawerOpen(); }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
 
+            // [Linux fix] again now the window is up, in case Proton started Xalia after Frosty
+            string xalia = WineSupport.EndXalia();
+            if (xalia != null)
+                App.Logger.Log("{0}", xalia);
+
             List<FrostyPack> daiBlockedPacks = new List<FrostyPack>();
             List<IFrostyMod> daiBlockedMods = new List<IFrostyMod>();
             foreach (string packName in Config.EnumerateKeys(ConfigScope.Pack))

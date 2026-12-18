@@ -73,7 +73,26 @@ namespace FrostyModManager
             Logger = new FrostyLogger();
             Logger.Log("Universal Frosty Mod Manager v{0}", Frosty.Core.App.Version);
             if (WineSupport.IsWine)
+            {
                 Logger.Log(WineSupport.Describe());
+                string xalia = WineSupport.EndXalia();
+                if (xalia != null)
+                    Logger.Log("{0}", xalia);
+
+                // [Linux fix] backups and safety copies use the Linux user's own Documents, not the one inside the prefix
+                try
+                {
+                    string documents = WineSupport.HostDocuments;
+                    Logger.Log((documents != null) ? "Linux: backups and safety copies use {0}" : "Linux: your Linux home folder wasn't found, so safety copies stay in the Documents folder Wine gives Frosty", documents);
+                    int moved = BackupTools.MoveLinuxSafetyCopies(out string safetyFolder);
+                    if (moved > 0)
+                        Logger.Log("Linux: moved {0} 'Settings before restore' {1} to {2}", moved, (moved == 1) ? "copy" : "copies", safetyFolder);
+                }
+                catch (Exception e)
+                {
+                    Logger.Log("Linux: could not check where backups go ({0})", e.Message);
+                }
+            }
 
             FileUnblocker.UnblockDirectory(".\\");
             AppDomain.CurrentDomain.AssemblyResolve += CurrentDomain_AssemblyResolve;
