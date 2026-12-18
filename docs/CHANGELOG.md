@@ -36,6 +36,7 @@ Data numbers: DAI ModData 10 -> 11.
 
 ### General
 - `.daimod` is named for DAI only: the Install Mod file filter leaves it out for other games, `InputModFolders` description reworded, and the old-format line in `LogModDiagnostics` names it for DAI only (`FrostyModManager/Windows/MainWindow.xaml.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyModSupport/FrostyModExecutor.cs`)
+- Launch logs a warning, in Diagnostic Logging too, when `ThirdParty/CryptBase.dll` and the game folder's `CryptBase.dll` are both missing, for profiles that use it (all but DAI, BF4, NFS 2015 and NFS Rivals). Idea from shoushou1106 (upstream PR #368), our own code. Marked `[Fork]` (`FrostyModSupport/FrostyModExecutor.cs`)
 - New `MirrorsEdgeOfflineFix.RemoveOldShippedCopy`, called at Mod Manager startup: deletes `ThirdParty\MecOfflineFix\Engine.BuildInfo_Win64_retail.dll` only when it is 30,720 bytes (the copy shipped in 1.7.7.1 to 1.7.9-A3; xpawelsky's release dll is 30,208), `LICENSE.txt` next to it when it is 2,911 or 2,851 bytes, then the folder if empty. Each step is caught on its own; a failed delete logs a warning asking the player to delete the folder. Sizes only, so antivirus isn't triggered by reading the file. Game folder copies are not touched. Marked `[MEC fix]` (`FrostyPlugin/MirrorsEdgeOfflineFix.cs`, `FrostyModManager/App.xaml.cs`)
 
 ### DAI

@@ -2831,6 +2831,13 @@ namespace Frosty.ModSupport
 
                 // copy over new CryptBase
                 CopyFileIfRequired("ThirdParty/CryptBase.dll", m_fs.BasePath + "CryptBase.dll");
+                // [Fork] antivirus sometimes deletes it, and then the game rejects the mods without saying why
+                if (!File.Exists("ThirdParty/CryptBase.dll") && !File.Exists(m_fs.BasePath + "CryptBase.dll"))
+                {
+                    const string missing = "CryptBase.dll is missing from Frosty's ThirdParty folder and the game folder, so the game won't load mods. Antivirus may have removed it: restore it from the Frosty download and allow it in your antivirus";
+                    App.Logger.LogWarning(missing);
+                    DiagnosticLog.Log(missing);
+                }
                 if (DiagnosticLog.Enabled)
                     DiagnosticLog.Log("Frosty's CryptBase.dll in the game folder: " + DiagnosticLog.DescribeFile(m_fs.BasePath + "CryptBase.dll"));
             }
