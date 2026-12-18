@@ -1197,9 +1197,12 @@ namespace MeshSetPlugin
                         {
                             depthNodes[plain] = depthNodes[plain].Concat(depthNodes[d]).ToArray();
                             depthNodes[d] = new FbxNode[0];
-                            if (depthSections[d].BonesPerVertex > depthSections[plain].BonesPerVertex)
+                            // keep the skin's bone count, up to what the section's vertex layout has room for
+                            int boneSlots = 4 * depthSections[plain].GeometryDeclDesc[0].Elements.Take(depthSections[plain].GeometryDeclDesc[0].ElementCount).Count(e => e.Usage == VertexElementUsage.BoneIndices || e.Usage == VertexElementUsage.BoneIndices2);
+                            int skinBones = Math.Min((int)depthSections[d].BonesPerVertex, boneSlots);
+                            if (skinBones > depthSections[plain].BonesPerVertex)
                             {
-                                depthSections[plain].BonesPerVertex = depthSections[d].BonesPerVertex;
+                                depthSections[plain].BonesPerVertex = (byte)skinBones;
                             }
                             m_logger?.Log("LOD {0}: the skin's shadow now uses the shadow section without UVs.", lodIndex);
                         }
