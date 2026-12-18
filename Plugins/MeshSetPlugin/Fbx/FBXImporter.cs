@@ -675,8 +675,7 @@ namespace MeshSetPlugin
             }
         }
 
-        // Keeps the most used bones. The weight of each dropped bone goes to the heaviest kept bone of the same vertex, or else to the kept bone it is most often paired with.
-        // Returns each dropped bone that had weight with the bone that got most of it, or null when the section can't be read.
+        // keeps the most used bones, a dropped bone's weight going to the heaviest kept bone of its vertex or its most frequent partner; returns where each went, null when unreadable
         private static List<KeyValuePair<ushort, ushort>> FoldSectionBones(MeshSetSection section, byte[] vertices)
         {
             int stride = (int)section.VertexStride;

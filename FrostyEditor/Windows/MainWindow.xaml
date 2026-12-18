@@ -684,7 +684,7 @@
                         <ctrl2:FrostyTabItem x:Name="dataExplorerTabItem" Icon="/FrostyEditor;component/Images/Database.png" Header="Data Explorer" CloseButtonVisible="False">
                             <Border BorderBrush="{DynamicResource ControlBackground}" BorderThickness="0,2,0,0">
                                 <core:FrostyDataExplorer x:Name="dataExplorer" SelectedAssetDoubleClick="dataExplorer_SelectedAssetDoubleClick" SelectionChanged="dataExplorer_SelectionChanged" BookmarkContext="Asset Bookmarks">
-                                    <!-- [DAI fix] batch export of a folder -->
+                                    <!-- [Fork] batch export of a folder -->
                                     <core:FrostyDataExplorer.FolderContextMenu>
                                         <ContextMenu Opened="dataExplorerFolderMenu_Opened">
                                             <MenuItem x:Name="contextMenuExportFolder" Header="Export Folder..." Click="contextMenuExportFolder_Click"

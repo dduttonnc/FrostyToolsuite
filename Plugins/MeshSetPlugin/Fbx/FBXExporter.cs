@@ -26,23 +26,23 @@ namespace MeshSetPlugin
         private bool m_flattenHierarchy = true;
         private bool m_exportSingleLod = false;
         private bool m_exportNonRenderable = false;
-        // [DAI fix] null for batch export, which has its own progress
+        // [Fork] null for batch export, which has its own progress
         private FrostyTaskWindow m_task;
 
-        // [DAI fix] set by batch export only: what it read before the FBX lock, and its stopwatch (non-null marks a batch mesh)
+        // [Fork] set by batch export only: what it read before the FBX lock, and its stopwatch (non-null marks a batch mesh)
         public Dictionary<Guid, byte[]> PreloadedChunks { get; set; }
         public System.Diagnostics.Stopwatch Timing { get; set; }
         public dynamic PreloadedSkeleton { get; set; }
         public bool UncompressedArrays { get; set; }
         private Dictionary<MeshSetSection, SectionData> m_prepared;
 
-        // [DAI fix] batch export keeps one FBX manager between meshes. Only touched inside the FBX lock.
+        // [Fork] batch export keeps one FBX manager between meshes. Only touched inside the FBX lock.
         private const int SharedManagerMeshes = 256;
         private static FbxManager s_sharedManager;
         private static FbxIOSettings s_sharedSettings;
         private static int s_sharedUses;
 
-        // [DAI fix] and one scene with its skeleton per skeleton; destroying the manager destroys them
+        // [Fork] and one scene with its skeleton per skeleton; destroying the manager destroys them
         private class KeptScene
         {
             public FbxScene Scene;
@@ -114,14 +114,14 @@ namespace MeshSetPlugin
                 settings.SetBoolProp(FbxIOSettings.EXP_FBX_SHAPE, true);
                 if (reuse)
                 {
-                    // [DAI fix] batch export: the same bytes for the same mesh every time, layer arrays written in one block
+                    // [Fork] batch export: the same bytes for the same mesh every time, layer arrays written in one block
                     settings.SetBoolProp(FbxIOSettings.EXP_FBX + "|Compress_Arrays", !UncompressedArrays);
                     settings.SetBoolProp(FbxIOSettings.EXP_FBX + "|DeterministicFbx", true);
                     FbxLayerElementArray.BlockWrites = true;
                 }
                 manager.SetIOSettings(settings);
 
-                // [DAI fix] a composite mesh's skeleton is its own, so its scene isn't kept
+                // [Fork] a composite mesh's skeleton is its own, so its scene isn't kept
                 bool withSkeleton = meshSets[0].Lods[0].Type == MeshType.MeshType_Skinned && skeleton != "";
                 string keptKey = null;
                 if (reuse && ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition)
@@ -185,7 +185,7 @@ namespace MeshSetPlugin
                 // only use the primary mesh asset to export skeleton
                 if (kept != null)
                 {
-                    // [DAI fix] the kept scene already has this skeleton
+                    // [Fork] the kept scene already has this skeleton
                 }
                 else if (withSkeleton)
                 {
@@ -279,7 +279,7 @@ namespace MeshSetPlugin
             {
                 if (reuse && finished && kept != null)
                 {
-                    // [DAI fix] only the mesh's own objects go, newest first; a recursive cluster destroy would take its bone too
+                    // [Fork] only the mesh's own objects go, newest first; a recursive cluster destroy would take its bone too
                     for (int i = m_meshObjects.Count - 1; i >= 0; i--)
                     {
                         m_meshObjects[i].Destroy(false);
@@ -287,7 +287,7 @@ namespace MeshSetPlugin
                 }
                 else if (reuse && finished)
                 {
-                    // [DAI fix] the manager stays for the next mesh; the scene and what it owns go
+                    // [Fork] the manager stays for the next mesh; the scene and what it owns go
                     scene.Destroy(true);
                 }
                 else if (manager != null)
@@ -579,7 +579,7 @@ namespace MeshSetPlugin
                 : new MemoryStream(lod.InlineData);
         }
 
-        // [DAI fix] batch export decodes every section ExportFBX will write here, before it takes the FBX lock
+        // [Fork] batch export decodes every section ExportFBX will write here, before it takes the FBX lock
         public void Prepare(bool exportSingleLod, bool exportNonRenderable, bool withSkin, params MeshSet[] meshSets)
         {
             Dictionary<MeshSetSection, SectionData> prepared = new Dictionary<MeshSetSection, SectionData>(new SectionComparer());
@@ -647,7 +647,7 @@ namespace MeshSetPlugin
 
                     m_task?.Update(progress: (m_currentProgress++ / (double)m_totalExportCount) * 100.0);
 
-                    // [DAI fix] batch export decoded this section before the FBX lock; single export decodes it here
+                    // [Fork] batch export decoded this section before the FBX lock; single export decodes it here
                     System.Diagnostics.Stopwatch part = Timing != null ? System.Diagnostics.Stopwatch.StartNew() : null;
                     SectionData data = null;
                     if (m_prepared == null || !m_prepared.TryGetValue(section, out data))
@@ -709,7 +709,7 @@ namespace MeshSetPlugin
             }
         }
 
-        // [DAI fix] reads a section's bone indices and weights, 8 per vertex. No FBX calls.
+        // [Fork] reads a section's bone indices and weights, 8 per vertex. No FBX calls.
         private void DecodeSkin(MeshSetSection section, MeshType meshType, NativeReader reader, SectionData data)
         {
             ushort[] allIndices = new ushort[section.VertexCount * 8];
@@ -909,7 +909,7 @@ namespace MeshSetPlugin
                 FbxPose fbxPose = new FbxPose(scene, section.Name) { IsBindPose = true };
                 m_meshObjects?.Add(fbxPose);
 
-                // [DAI fix] in a kept scene, skip the library's check of each entry against the scene's other bind poses: slow, and the bones never differ
+                // [Fork] in a kept scene, skip the library's check of each entry against the scene's other bind poses: slow, and the bones never differ
                 bool keptScene = m_meshObjects != null;
                 for (int i = 0; i < totalNodes.Count; i++)
                 {
@@ -923,7 +923,7 @@ namespace MeshSetPlugin
             }
         }
 
-        // [DAI fix] a section's vertex data as plain arrays, so decoding needs no FBX calls
+        // [Fork] a section's vertex data as plain arrays, so decoding needs no FBX calls
         private enum LayerKind { Normal, Tangent, Binormal, UV, VertexColor }
 
         private class LayerBuf
@@ -1002,7 +1002,7 @@ namespace MeshSetPlugin
 
         private static readonly object s_gpuLock = new object();
 
-        // [DAI fix] reads a section's vertices and triangles into plain arrays, with no FBX calls
+        // [Fork] reads a section's vertices and triangles into plain arrays, with no FBX calls
         private SectionData DecodeSection(MeshSetSection section, long indicesOffset, int indexSize, NativeReader reader)
         {
             const int MAX_CHANNELS = 15;
@@ -1523,7 +1523,7 @@ namespace MeshSetPlugin
             return data;
         }
 
-        // [DAI fix] the FBX half: builds the mesh from decoded data, FBX objects made in the same order as before
+        // [Fork] the FBX half: builds the mesh from decoded data, FBX objects made in the same order as before
         private FbxNode EmitSection(FbxScene scene, MeshSetSection section, SectionData data, System.Diagnostics.Stopwatch part)
         {
             const int MAX_CHANNELS = 15;
@@ -1681,7 +1681,7 @@ namespace MeshSetPlugin
             return actor;
         }
 
-        // [DAI fix] the set answers "already added?" without scanning the list; the list keeps its order
+        // [Fork] the set answers "already added?" without scanning the list; the list keeps its order
         private void FBXAddNodeRecursively(List<FbxNode> nodes, HashSet<IntPtr> seen, FbxNode node)
         {
             if (node != null)
