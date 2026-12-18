@@ -23,7 +23,7 @@ namespace Frosty.Core.Windows
             
             if (!App.IsEditor)
             {
-                Title = "About Frosty Mod Manager";
+                Title = "About Universal Frosty Mod Manager";
                 
                 using (StreamReader reader = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("Frosty.Core.CreditsFMM.txt")))
                 {

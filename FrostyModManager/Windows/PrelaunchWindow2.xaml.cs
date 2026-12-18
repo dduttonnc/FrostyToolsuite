@@ -30,7 +30,7 @@ namespace FrostyModManager.Windows
     {
         private ObservableCollection<FrostyConfiguration> configurations = new ObservableCollection<FrostyConfiguration>();
         private FrostyConfiguration defaultConfiguration;
-        private static readonly string[] profileSorts = { "AToZ", "ZToA", "Added" };
+        private static readonly string[] profileSorts = { "AToZ", "ZToA", "Added", "Manual" };
         private bool simpleView;
         private bool restarting;
         private readonly ItemsPanelTemplate rowPanel;
@@ -40,9 +40,12 @@ namespace FrostyModManager.Windows
             InitializeComponent();
 
             // the Launching window shows its progress on this window's taskbar button
-            TaskbarItemInfo = new System.Windows.Shell.TaskbarItemInfo();
+            TaskbarProgress.For(this);
 
             rowPanel = ConfigurationListView.ItemsPanel;
+            SetUpCategories();
+            layout = ReadLayout();
+            ShowLayout();
             ApplyView(!Frosty.Core.Windows.ModManagerOptionsData.IsDetailedProfileView());
 
             // no maximize button; a title bar double-click would maximize past the screen edges
@@ -53,22 +56,21 @@ namespace FrostyModManager.Windows
             };
         }
 
-        // [DAI fix] Load Profile View option: Simple brings back the old icon grid
+        // [Fork] Load Profile View option: Simple brings back the old icon grid
         private void ApplyView(bool simple)
         {
             simpleView = simple;
-            ConfigurationListView.ItemsPanel = simple ? (ItemsPanelTemplate)FindResource("IconPanel") : rowPanel;
-            ConfigurationListView.ItemTemplate = (DataTemplate)FindResource(simple ? "IconTemplate" : "RowTemplate");
-            ConfigurationListView.ItemContainerStyle = (Style)FindResource(simple ? "IconItemStyle" : "RowItemStyle");
+            ApplyLayoutTemplates();
             rowPatchComboBox = null;
+            UpdateViewToggles();
 
-            // each view has its own size
-            Width = MinWidth;
-            Height = simple ? 250 : 400;
+            // each view has its own size, in each layout
+            Width = layoutWidths[layout] * SizeScale;
+            Height = (simple ? layoutSimpleHeights[layout] : layoutDetailedHeights[layout]) * SizeScale;
             RestoreSize();
         }
 
-        // [DAI fix] View dropdown: the same setting as Load Profile View in Options
+        // [Fork] View dropdown: the same setting as Load Profile View in Options
         private void ViewComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             bool simple = ViewComboBox.SelectedIndex == 1;
@@ -86,30 +88,40 @@ namespace FrostyModManager.Windows
         // icons alone don't say which game it is, so the simple view names it at the top as before
         private void UpdateGameInfo()
         {
-            FrostyConfiguration configuration = simpleView ? ConfigurationListView.SelectedItem as FrostyConfiguration : null;
-            ProfileNameTextBlock.Text = configuration?.GameName;
+            FrostyConfiguration selected = ConfigurationListView.SelectedItem as FrostyConfiguration;
+            FrostyConfiguration configuration = (simpleView && layout == OriginalLayout) ? selected : null;
+            ProfileNameTextBlock.Text = configuration?.ListName;
             ProfilePathTextBlock.Text = configuration?.Location;
             GameInfoStackPanel.Visibility = (configuration != null) ? Visibility.Visible : Visibility.Collapsed;
             SelectGameTextBlock.Visibility = (configuration != null) ? Visibility.Collapsed : Visibility.Visible;
             FillPatchComboBox(SimplePatchComboBox, configuration);
+            FillShadowPanel(SimpleShadowPanel, configuration);
+            FillEarlyLoaderPanel(SimpleEarlyLoaderPanel, configuration);
+            FillSteamRestartPanel(SimpleSteamRestartPanel, configuration);
+            UpdateLayoutGameInfo(selected);
+            ScheduleMinSize();
         }
 
-        // [DAI fix] the window is resizable and keeps its size between sessions (one size per view), like the Options window
+        // [Fork] the window is resizable and keeps its size between sessions (one size per view), like the Options window
         private Size openedSize;
-        private string SizeKey => simpleView ? "ProfileWindowSimple" : "ProfileWindow";
+        private string SizeKey => (layout == OriginalLayout ? "ProfileWindow" : "ProfileWindow" + layoutNames[layout]) + (simpleView ? "Simple" : "");
+
+        // [Fork] sizes are saved as they are at 100% Font Size; the window is scaled as it loads, so only a loaded one scales here
+        private double SizeScale => IsLoaded ? FrostyFontScale.Scale : 1.0;
 
         private void RestoreSize()
         {
             Rect workArea = SystemParameters.WorkArea;
+            double scale = SizeScale;
             int width = Config.Get<int>(SizeKey + "Width", 0);
             int height = Config.Get<int>(SizeKey + "Height", 0);
 
             if (width > 0)
-                Width = Math.Max(MinWidth, Math.Min(width, workArea.Width));
+                Width = Math.Max(MinWidth, Math.Min(width * scale, workArea.Width));
             if (height > 0)
-                Height = Math.Max(MinHeight, Math.Min(height, workArea.Height));
+                Height = Math.Max(MinHeight, Math.Min(height * scale, workArea.Height));
 
-            openedSize = new Size(Math.Round(Width), Math.Round(Height));
+            openedSize = new Size(Math.Round(Width / scale), Math.Round(Height / scale));
         }
 
         private void Window_Closing(object sender, CancelEventArgs e)
@@ -124,10 +136,12 @@ namespace FrostyModManager.Windows
             if (WindowState != WindowState.Normal)
                 return;
 
-            int width = (int)Math.Round(ActualWidth);
-            int height = (int)Math.Round(ActualHeight);
+            double scale = FrostyFontScale.Scale;
+            int width = (int)Math.Round(ActualWidth / scale);
+            int height = (int)Math.Round(ActualHeight / scale);
+            int slack = (scale == 1.0) ? 0 : 1;
 
-            if (width != openedSize.Width || height != openedSize.Height)
+            if (Math.Abs(width - openedSize.Width) > slack || Math.Abs(height - openedSize.Height) > slack)
             {
                 Config.Add(SizeKey + "Width", width);
                 Config.Add(SizeKey + "Height", height);
@@ -140,7 +154,7 @@ namespace FrostyModManager.Windows
             // load profiles
             if (!ProfilesLibrary.SelectProfile(profile))
             {
-                FrostyMessageBox.Show("There was an error when trying to load game using specified profile.", "Frosty Mod Manager");
+                FrostyMessageBox.Show("There was an error when trying to load game using specified profile.", "Universal Frosty Mod Manager");
                 Close();
                 return;
             }
@@ -164,11 +178,11 @@ namespace FrostyModManager.Windows
             }
         }
 
-        #region -- [DAI fix] Launch and Open Folder --
+        #region -- [Fork] Launch and Open Folder --
 
         private void LaunchGameButton_OnClick(object sender, RoutedEventArgs e)
         {
-            if (ConfigurationListView.SelectedItem is FrostyConfiguration configuration && ConfirmUntested(configuration))
+            if (ConfigurationListView.SelectedItem is FrostyConfiguration configuration && !BlockNotSupported(configuration) && ConfirmUntested(configuration) && ConfirmAntiCheat(configuration))
                 LaunchGame(configuration.ProfileName);
         }
 
@@ -181,7 +195,7 @@ namespace FrostyModManager.Windows
 
             if (mods.Count == 0 && !confirmed)
             {
-                MessageBoxResult answer = FrostyMessageBox.Show($"Are you sure you want to launch the game with 0 mods?\r\n\r\nPack \"{pack}\" has no mods turned on. No opens the Mod Manager for {ProfilesLibrary.DisplayName} instead.", "Frosty Mod Manager", MessageBoxButton.YesNo);
+                MessageBoxResult answer = FrostyMessageBox.Show($"Are you sure you want to launch the game with 0 mods?\r\n\r\nPack \"{pack}\" has no mods turned on. No opens the Mod Manager for {ProfilesLibrary.DisplayName} instead.", "Universal Frosty Mod Manager", MessageBoxButton.YesNo);
                 if (answer == MessageBoxResult.No)
                     OpenModManager(profile, false);
                 if (answer != MessageBoxResult.Yes)
@@ -207,7 +221,7 @@ namespace FrostyModManager.Windows
                 case QuickLaunch.Result.Launched:
                     RememberProfile(profile);
                     DiagnosticReport.WatchGame();
-                    WindowState = WindowState.Minimized;
+                    PostLaunch.Apply(this, profile, () => LaunchGame(profile));
                     break;
                 case QuickLaunch.Result.NeedsBuild:
                     OpenModManager(profile, true);
@@ -215,36 +229,10 @@ namespace FrostyModManager.Windows
             }
         }
 
-        // the EA app signs you out when a second game is launched while one is running, so the running one is ended first if the player agrees
         private bool EndOtherGames(string profile)
         {
             string nextGame = configurations.FirstOrDefault(x => x.ProfileName == profile)?.GameName ?? ProfilesLibrary.DisplayName;
-            foreach (FrostyConfiguration other in configurations.Where(x => x.ProfileName != profile && IsRunning(x.ProfileName)).ToList())
-            {
-                bool ended = false;
-                FrostyTaskWindow.Show("Launching", "", (task) =>
-                {
-                    ended = new FrostyModExecutor { Logger = task.TaskLogger }.EndRunningGame(true, other.ProfileName, other.GameName, nextGame);
-
-                    // the EA app needs a moment after a game closes
-                    if (ended)
-                    {
-                        task.Update("Waiting a moment before launching");
-                        Thread.Sleep(3000);
-                    }
-                });
-                if (!ended)
-                    return false;
-            }
-            return true;
-        }
-
-        private static bool IsRunning(string processName)
-        {
-            Process[] processes = Process.GetProcessesByName(processName);
-            foreach (Process process in processes)
-                process.Dispose();
-            return processes.Length > 0;
+            return QuickLaunch.EndOtherGames(profile, nextGame, configurations.Select(x => new KeyValuePair<string, string>(x.ProfileName, x.GameName)));
         }
 
         private void OpenModManager(string profile, bool launchAfter)
@@ -278,7 +266,7 @@ namespace FrostyModManager.Windows
 
             if (!Directory.Exists(configuration.GamePath))
             {
-                FrostyMessageBox.Show($"The folder for {configuration.GameName} could not be found.\r\n\r\n{configuration.GamePath}", "Frosty Mod Manager");
+                FrostyMessageBox.Show($"The folder for {configuration.GameName} could not be found.\r\n\r\n{configuration.GamePath}", "Universal Frosty Mod Manager");
                 return;
             }
             Process.Start("explorer.exe", $"\"{configuration.GamePath.TrimEnd('\\')}\"");
@@ -286,9 +274,10 @@ namespace FrostyModManager.Windows
 
         #endregion
 
-        #region -- [DAI fix] DAI save patch dropdown --
+        #region -- [DAI fix] DAI save patch and shadow repair dropdowns --
 
         private const string DaiProfile = "DragonAgeInquisition";
+        private const string DavProfile = "Dragon Age The Veilguard";
         private ComboBox rowPatchComboBox;
         private SortedDictionary<int, int> daiSaves;
         private bool fillingPatch;
@@ -296,6 +285,7 @@ namespace FrostyModManager.Windows
         private void PatchComboBox_Loaded(object sender, RoutedEventArgs e)
         {
             ComboBox combo = (ComboBox)sender;
+            rowPatchComboBox = combo;
             FillPatchComboBox(combo, combo.DataContext as FrostyConfiguration);
         }
 
@@ -307,9 +297,6 @@ namespace FrostyModManager.Windows
                 combo.Visibility = Visibility.Collapsed;
                 return;
             }
-
-            if (!simpleView)
-                rowPatchComboBox = combo;
 
             int chosen = Math.Max(gamePatch, Config.Get<int>(DaiPatchVersion.VersionKey, 0, ConfigScope.Game, DaiProfile));
             if (daiSaves == null)
@@ -330,9 +317,10 @@ namespace FrostyModManager.Windows
         private void RefreshPatchComboBox()
         {
             daiSaves = null;
-            if (simpleView)
-                FillPatchComboBox(SimplePatchComboBox, ConfigurationListView.SelectedItem as FrostyConfiguration);
-            else if (rowPatchComboBox != null)
+            ComboBox selectedCombo = SelectedGamePatchComboBox();
+            if (selectedCombo != null)
+                FillPatchComboBox(selectedCombo, ConfigurationListView.SelectedItem as FrostyConfiguration);
+            if (rowPatchComboBox != null && !simpleView && layout == OriginalLayout)
                 FillPatchComboBox(rowPatchComboBox, rowPatchComboBox.DataContext as FrostyConfiguration);
         }
 
@@ -370,6 +358,109 @@ namespace FrostyModManager.Windows
             }
 
             Config.Add(DaiPatchVersion.VersionKey, picked, ConfigScope.Game, DaiProfile);
+            Config.Save();
+        }
+
+        private bool fillingShadow;
+
+        private void ShadowPanel_Loaded(object sender, RoutedEventArgs e)
+        {
+            StackPanel panel = (StackPanel)sender;
+            FillShadowPanel(panel, panel.DataContext as FrostyConfiguration);
+        }
+
+        // Yes / No for the same setting as the Fix Stretched Mod Outfits checkbox in Options
+        private void FillShadowPanel(StackPanel panel, FrostyConfiguration configuration)
+        {
+            if (configuration?.ProfileName != DaiProfile)
+            {
+                panel.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            fillingShadow = true;
+            panel.Children.OfType<ComboBox>().First().SelectedIndex = Config.Get<bool>(DaiPatchVersionOptionsData.ShadowRepairKey, true, ConfigScope.Game, DaiProfile) ? 0 : 1;
+            panel.Visibility = Visibility.Visible;
+            fillingShadow = false;
+        }
+
+        private void ShadowComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            e.Handled = true;
+
+            ComboBox combo = (ComboBox)sender;
+            if (fillingShadow || combo.SelectedIndex < 0)
+                return;
+
+            Config.Add(DaiPatchVersionOptionsData.ShadowRepairKey, combo.SelectedIndex == 0, ConfigScope.Game, DaiProfile);
+            Config.Save();
+        }
+
+        private bool fillingEarlyLoader;
+
+        private void EarlyLoaderPanel_Loaded(object sender, RoutedEventArgs e)
+        {
+            StackPanel panel = (StackPanel)sender;
+            FillEarlyLoaderPanel(panel, panel.DataContext as FrostyConfiguration);
+        }
+
+        // [DAV fix] Yes / No for Early Mod Loader in Options > Dragon Age The Veilguard
+        private void FillEarlyLoaderPanel(StackPanel panel, FrostyConfiguration configuration)
+        {
+            if (configuration?.ProfileName != DavProfile)
+            {
+                panel.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            fillingEarlyLoader = true;
+            panel.Children.OfType<ComboBox>().First().SelectedIndex = Config.Get<bool>("EarlyModLoader", true) ? 0 : 1;
+            panel.Visibility = Visibility.Visible;
+            fillingEarlyLoader = false;
+        }
+
+        private void EarlyLoaderComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            e.Handled = true;
+
+            ComboBox combo = (ComboBox)sender;
+            if (fillingEarlyLoader || combo.SelectedIndex < 0)
+                return;
+
+            Config.Add("EarlyModLoader", combo.SelectedIndex == 0);
+            Config.Save();
+        }
+
+        private void SteamRestartPanel_Loaded(object sender, RoutedEventArgs e)
+        {
+            StackPanel panel = (StackPanel)sender;
+            FillSteamRestartPanel(panel, panel.DataContext as FrostyConfiguration);
+        }
+
+        // [DAV fix] Yes / No for Skip Steam Restart, Steam copies only
+        private void FillSteamRestartPanel(StackPanel panel, FrostyConfiguration configuration)
+        {
+            if (configuration?.ProfileName != DavProfile || configuration.Platform != "Steam")
+            {
+                panel.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            fillingEarlyLoader = true;
+            panel.Children.OfType<ComboBox>().First().SelectedIndex = Config.Get<bool>("SteamNoRestart", false) ? 0 : 1;
+            panel.Visibility = Visibility.Visible;
+            fillingEarlyLoader = false;
+        }
+
+        private void SteamRestartComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            e.Handled = true;
+
+            ComboBox combo = (ComboBox)sender;
+            if (fillingEarlyLoader || combo.SelectedIndex < 0)
+                return;
+
+            Config.Add("SteamNoRestart", combo.SelectedIndex == 0);
             Config.Save();
         }
 
@@ -412,12 +503,17 @@ namespace FrostyModManager.Windows
             LaunchGameButton.IsEnabled = false;
             OpenFolderButton.IsEnabled = false;
             SortComboBox.SelectedIndex = Math.Max(0, Array.IndexOf(profileSorts, Config.Get("ProfileSort", "AToZ")));
+            if (!CategoriesShown && ManualSort)
+                SortComboBox.SelectedIndex = Array.IndexOf(profileSorts, "AToZ");
             ViewComboBox.SelectedIndex = simpleView ? 1 : 0;
+            LayoutComboBox.SelectedIndex = layout;
+            ScheduleMinSize();
 
             for (int i = 1; i <= Environment.ProcessorCount; i++)
                 ThreadsComboBox.Items.Add(new ComboBoxItem { Content = (i == WorkerPool.DefaultThreads) ? i + " (default)" : i.ToString(), Tag = i });
             ThreadsComboBox.SelectedIndex = Math.Min(WorkerPool.MaxThreads, ThreadsComboBox.Items.Count) - 1;
             ThreadsComboBox.ToolTip = "CPU threads Frosty uses to build its cache and apply mods. The same setting as in Options > Performance.";
+            FillShelvesThreadsComboBox();
 
             RefreshConfigurationList();
 
@@ -434,8 +530,10 @@ namespace FrostyModManager.Windows
                 }
             }
 
-            // [DAI fix] Frosty restarting itself goes straight back to the same game
+            // [Fork] Frosty restarting itself goes straight back to the same game
             FrostyConfiguration restartGame = configurations.FirstOrDefault(x => x.ProfileName == App.StartProfile);
+            if (restartGame != null && BlockNotSupported(restartGame))
+                restartGame = null;
             if (restartGame != null)
             {
                 await Task.Delay(1);
@@ -449,7 +547,14 @@ namespace FrostyModManager.Windows
                 return;
             }
 
-            if (Config.Get<bool>("UseDefaultProfile2", false))
+            // [Fork] Dragon Age Day countdown, December 1 to 4
+            if (DragonAgeDayWindow.ShouldShow())
+            {
+                await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                new DragonAgeDayWindow { Owner = this }.ShowDialog();
+            }
+
+            if (Config.Get<bool>("UseDefaultProfile2", false) && !App.ShiftAtStart && !App.ShiftHeld())
             {
                 string defaultConfigurationName = Config.Get<string>("DefaultProfile2", null);
 
@@ -459,9 +564,11 @@ namespace FrostyModManager.Windows
 
                     if (defaultConfiguration == null)
                     {
-                        FrostyMessageBox.Show("There was an error when trying to load game using specified profile.", "Frosty Mod Manager");
+                        FrostyMessageBox.Show("There was an error when trying to load game using specified profile.", "Universal Frosty Mod Manager");
                         return;
                     }
+                    if (BlockNotSupported(defaultConfiguration))
+                        return;
 
                     await Task.Delay(1);
                     LaunchConfiguration(defaultConfiguration.ProfileName);
@@ -481,13 +588,13 @@ namespace FrostyModManager.Windows
             bool selected = configuration != null;
             ModifyConfigurationButton.IsEnabled = selected;
             RemoveConfigurationButton.IsEnabled = selected;
-            LaunchConfigurationButton.IsEnabled = selected;
-            LaunchGameButton.IsEnabled = selected;
+            LaunchConfigurationButton.IsEnabled = selected && !configuration.NotSupported;
+            LaunchGameButton.IsEnabled = selected && !configuration.NotSupported;
             OpenFolderButton.IsEnabled = selected;
             UpdateGameInfo();
         }
 
-        // [DAI fix] the sort choice is remembered for next time
+        // [Fork] the sort choice is remembered for next time
         private void SortComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             string sort = profileSorts[Math.Max(0, SortComboBox.SelectedIndex)];
@@ -497,12 +604,10 @@ namespace FrostyModManager.Windows
                 Config.Save();
             }
 
-            ConfigurationListView.Items.SortDescriptions.Clear();
-            if (sort != "Added")
-                ConfigurationListView.Items.SortDescriptions.Add(new SortDescription(nameof(FrostyConfiguration.GameName), sort == "ZToA" ? ListSortDirection.Descending : ListSortDirection.Ascending));
+            ApplySort();
         }
 
-        // [DAI fix] CPU Threads dropdown: the same setting as in Options
+        // [Fork] CPU Threads dropdown: the same setting as in Options
         private void ThreadsComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (!(ThreadsComboBox.SelectedItem is ComboBoxItem item) || (int)item.Tag == WorkerPool.MaxThreads)
@@ -515,8 +620,8 @@ namespace FrostyModManager.Windows
 
         private void ConfigurationListView_OnMouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
-            // [DAI fix] a double-click on the patch dropdown isn't a double-click on the game
-            if (IsInComboBox(e.OriginalSource as DependencyObject))
+            // [Fork] a double-click on the patch dropdown or a category header isn't a double-click on the game
+            if (IsInComboBox(e.OriginalSource as DependencyObject) || FindParent<ListBoxItem>(e.OriginalSource as DependencyObject) == null)
                 return;
 
             SelectConfiguration();
@@ -532,7 +637,7 @@ namespace FrostyModManager.Windows
 
             if (ofd.ShowDialog() == false)
             {
-                FrostyMessageBox.Show("No game executable chosen.", "Frosty Mod Manager");
+                FrostyMessageBox.Show("No game executable chosen.", "Universal Frosty Mod Manager");
                 return;
             }
 
@@ -541,7 +646,7 @@ namespace FrostyModManager.Windows
             // try to load game profile
             if (!ProfilesLibrary.HasProfile(fi.Name.Remove(fi.Name.Length - 4)))
             {
-                FrostyMessageBox.Show("There was an error when trying to load game using specified profile.", "Frosty Mod Manager");
+                FrostyMessageBox.Show("There was an error when trying to load game using specified profile.", "Universal Frosty Mod Manager");
                 return;
             }
 
@@ -550,17 +655,18 @@ namespace FrostyModManager.Windows
             {
                 if (configuration.ProfileName == fi.Name.Remove(fi.Name.Length - 4))
                 {
-                    FrostyMessageBox.Show($"{configuration.GameName} already has a profile.", "Frosty Mod Manager");
+                    FrostyMessageBox.Show($"{configuration.GameName} already has a profile.", "Universal Frosty Mod Manager");
                     return;
                 }
             }
 
             // create
             Config.AddGame(fi.Name.Remove(fi.Name.Length - 4), fi.DirectoryName);
-            configurations.Add(new FrostyConfiguration(fi.Name.Remove(fi.Name.Length - 4)));
+            configurations.Add(new FrostyConfiguration(fi.Name.Remove(fi.Name.Length - 4)) { NotSupported = IsNotSupported(fi.Name.Remove(fi.Name.Length - 4)), AntiCheat = HasAntiCheat(fi.Name.Remove(fi.Name.Length - 4)) });
             Config.Save();
 
             ConfigurationListView.Items.Refresh();
+            ApplyCategories();
         }
 
         private void ScanButton_OnClick(object sender, RoutedEventArgs e)
@@ -574,7 +680,7 @@ namespace FrostyModManager.Windows
 
         private void IterateSubKeys(RegistryKey subKey, ref int totalCount)
         {
-            // [DAI fix] one unreadable key or folder no longer stops the whole scan
+            // [Fork] one unreadable key or folder no longer stops the whole scan
             foreach (string subKeyName in subKey.GetSubKeyNames())
             {
                 try
@@ -625,7 +731,7 @@ namespace FrostyModManager.Windows
                             return false;
 
                         Config.AddGame(profileName, fi.DirectoryName);
-                        configurations.Add(new FrostyConfiguration(profileName));
+                        configurations.Add(new FrostyConfiguration(profileName) { NotSupported = IsNotSupported(profileName), AntiCheat = HasAntiCheat(profileName) });
                         return true;
                     });
                     if (added)
@@ -639,7 +745,7 @@ namespace FrostyModManager.Windows
             return count;
         }
 
-        // [DAI fix] Steam and Epic copies are found too, since most of them never write the "Install Dir" value the registry scan looks for
+        // [Fork] Steam and Epic copies are found too, since most of them never write the "Install Dir" value the registry scan looks for
         private static List<string> GetLauncherGameFolders()
         {
             List<string> folders = new List<string>();
@@ -689,6 +795,17 @@ namespace FrostyModManager.Windows
         private static List<string> GetSteamLibraries()
         {
             List<string> libraries = new List<string>();
+
+            // [Linux fix] under Proton the registry only knows Proton's own Steam folder, not the real libraries
+            if (WineSupport.IsWine)
+            {
+                foreach (string library in WineSupport.SteamLibraries().Distinct(StringComparer.OrdinalIgnoreCase))
+                {
+                    App.Logger?.Log("Scan: Linux Steam library {0}", library);
+                    libraries.Add(library);
+                }
+            }
+
             try
             {
                 string steamPath = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string;
@@ -718,7 +835,7 @@ namespace FrostyModManager.Windows
 
         private void RemoveConfigurationButton_OnClick(object sender, RoutedEventArgs e)
         {
-            if (FrostyMessageBox.Show("Are you sure you want to remove this profile?", "Frosty Mod Manager", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
+            if (FrostyMessageBox.Show("Are you sure you want to remove this profile?", "Universal Frosty Mod Manager", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
             {
                 FrostyConfiguration selectedItem = ConfigurationListView.SelectedItem as FrostyConfiguration;
 
@@ -726,6 +843,7 @@ namespace FrostyModManager.Windows
 
                 configurations.Remove(selectedItem);
                 ConfigurationListView.Items.Refresh();
+                ApplyCategories();
 
                 ConfigurationListView.SelectedIndex = -1;
                 Config.Save();
@@ -734,7 +852,7 @@ namespace FrostyModManager.Windows
         
         private void ModifyConfigurationButton_OnClick(object sender, RoutedEventArgs e)
         {
-            if (FrostyMessageBox.Show("Are you sure you want to change the game path for this profile?", "Frosty Mod Manager", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
+            if (FrostyMessageBox.Show("Are you sure you want to change the game path for this profile?", "Universal Frosty Mod Manager", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
             {
                 FrostyConfiguration selectedItem = ConfigurationListView.SelectedItem as FrostyConfiguration;
 
@@ -754,7 +872,7 @@ namespace FrostyModManager.Windows
                 {
                     try
                     {
-                        configurations.Add(new FrostyConfiguration(profile));
+                        configurations.Add(new FrostyConfiguration(profile) { NotSupported = IsNotSupported(profile), AntiCheat = HasAntiCheat(profile) });
                     }
                     catch (FileNotFoundException)
                     {
@@ -775,6 +893,7 @@ namespace FrostyModManager.Windows
                 }
 
                 ConfigurationListView.ItemsSource = configurations;
+                ApplyCategories();
             });
         }
         
@@ -788,7 +907,7 @@ namespace FrostyModManager.Windows
 
             if (ofd.ShowDialog() == false)
             {
-                FrostyMessageBox.Show("No game executable chosen.", "Frosty Mod Manager");
+                FrostyMessageBox.Show("No game executable chosen.", "Universal Frosty Mod Manager");
                 return;
             }
 
@@ -797,7 +916,7 @@ namespace FrostyModManager.Windows
             // try to load game profile
             if (!ProfilesLibrary.HasProfile(profile))
             {
-                FrostyMessageBox.Show("There was an error when trying to load game using specified profile.", "Frosty Mod Manager");
+                FrostyMessageBox.Show("There was an error when trying to load game using specified profile.", "Universal Frosty Mod Manager");
                 return;
             }
             
@@ -812,18 +931,73 @@ namespace FrostyModManager.Windows
             if (ConfigurationListView.SelectedIndex == -1)
                 return;
 
-            if (ConfigurationListView.SelectedItem is FrostyConfiguration configuration && ConfirmUntested(configuration))
+            if (ConfigurationListView.SelectedItem is FrostyConfiguration configuration && !BlockNotSupported(configuration) && ConfirmUntested(configuration))
                 OpenModManager(configuration.ProfileName, false);
             ConfigurationListView.SelectedIndex = -1;
         }
 
-        private static bool ConfirmUntested(FrostyConfiguration configuration)
+        // [Fork] online-only games that will never get mod support: Garden Warfare, Anthem, NFS Edge, Battlefield 2042
+        private static readonly string[] notSupportedProfiles = { "PVZ.Main_Win64_Retail", "Anthem", "NFSOL", "BF2042" };
+
+        // [GW2 fix] games with single player that use EA's anti-cheat: they load, with a warning. Frosty never gets around anti-cheat
+        private static readonly string[] antiCheatProfiles = { "GW2.Main_Win64_Retail" };
+
+        public static bool IsNotSupported(string profile) => profile != null && notSupportedProfiles.Contains(profile, StringComparer.OrdinalIgnoreCase);
+
+        public static string NotSupportedReason(string profile) => "It's an online-only game, so Frosty won't load mods for it.";
+
+        internal static string NotSupportedShort(string profile) => "online only";
+
+        public static bool HasAntiCheat(string profile) => profile != null && antiCheatProfiles.Contains(profile, StringComparer.OrdinalIgnoreCase);
+
+        public static string AntiCheatWarning(string gameName)
         {
-            // [DAI fix] DAI is supported again; [MEA fix] so is MEA; [DS fix] and Dead Space; [SWBF2 fix] and Battlefront II; [MEC fix] and Mirror's Edge Catalyst; [NFSU fix] and NFS Unbound
-            if (configuration.ProfileName == "Dragon Age The Veilguard" || configuration.ProfileName == "DragonAgeInquisition" || configuration.ProfileName == "MassEffectAndromeda" || configuration.ProfileName == "Dead Space" || configuration.ProfileName == "starwarsbattlefrontii" || configuration.ProfileName == "MirrorsEdgeCatalyst" || configuration.ProfileName == "NeedForSpeedUnbound")
+            return $"{gameName} uses EA's anti-cheat (Javelin). Mods may not load, and running modified files could put your EA account at risk. Frosty does not bypass or disable anti-cheat.\r\n\r\nContinue at your own risk?";
+        }
+
+        private bool ConfirmAntiCheat(FrostyConfiguration configuration)
+        {
+            if (!HasAntiCheat(configuration.ProfileName))
+                return true;
+            return GameWarnings.Confirm(this, GameWarnings.AntiCheat, configuration.ProfileName, "Anti-cheat", AntiCheatWarning(configuration.GameName), null, "Launch");
+        }
+
+        private void SupportedGamesButton_Click(object sender, RoutedEventArgs e)
+        {
+            new SupportedGamesWindow { Owner = this }.ShowDialog();
+        }
+
+        private static bool BlockNotSupported(FrostyConfiguration configuration)
+        {
+            if (!configuration.NotSupported)
+                return false;
+
+            FrostyMessageBox.Show($"{configuration.GameName} isn't supported. {NotSupportedReason(configuration.ProfileName)}", "Not Supported");
+            return true;
+        }
+
+        // [DAI fix] DAI is supported again; [MEA fix] so is MEA; [DS fix] and Dead Space; [SWBF2 fix] and Battlefront II; [MEC fix] and Mirror's Edge Catalyst; [NFSU fix] and NFS Unbound; [SWBF fix] and Battlefront (2015)
+        private static readonly (string Profile, string ShortName)[] testedProfiles =
+        {
+            ("DragonAgeInquisition", "DA:I"),
+            ("Dragon Age The Veilguard", "DA:V"),
+            ("MassEffectAndromeda", "MEA"),
+            ("Dead Space", "DS"),
+            ("starwarsbattlefront", "SWBF"),
+            ("starwarsbattlefrontii", "SWBF2"),
+            ("MirrorsEdgeCatalyst", "MEC"),
+            ("NeedForSpeedUnbound", "NFS:U"),
+        };
+
+        internal static bool IsTested(string profile) => profile != null && testedProfiles.Any(t => string.Equals(t.Profile, profile, StringComparison.OrdinalIgnoreCase));
+
+        // [Fork] "Don't warn me again for this game" turns it off for that game
+        private bool ConfirmUntested(FrostyConfiguration configuration)
+        {
+            if (IsTested(configuration.ProfileName))
                 return true;
 
-            return FrostyMessageBox.Show($"{configuration.GameName} hasn't been tested with this version of Frosty.\n\nTested games: Dragon Age\u2122: Inquisition, Dragon Age\u2122: The Veilguard, Mass Effect\u2122: Andromeda, Dead Space\u2122, STAR WARS\u2122 Battlefront\u2122 II, Mirror's Edge\u2122 Catalyst and Need for Speed\u2122 Unbound\n\nDo you wish to continue anyway?", "Untested Profile", MessageBoxButton.YesNo) == MessageBoxResult.Yes;
+            return GameWarnings.Confirm(this, GameWarnings.Untested, configuration.ProfileName, "Untested Profile", $"{configuration.GameName} hasn't been tested with this version of Frosty.\n\nTested games: {string.Join(", ", testedProfiles.Select(t => t.ShortName))}\n\nDo you wish to continue anyway?", null, "Yes", "No");
         }
 
         private async Task ScanGames()
@@ -862,6 +1036,17 @@ namespace FrostyModManager.Windows
 
         private void CancelButton_OnClick(object sender, RoutedEventArgs e)
         {
+            Close();
+        }
+
+        private void RestoreBackupButton_OnClick(object sender, RoutedEventArgs e)
+        {
+            // mods only: no setting changed, so nothing to restart for
+            if (BackupTools.Restore(out bool modsOnly, true) == null || modsOnly)
+                return;
+
+            BackupTools.Restart(null);
+            restarting = true;
             Close();
         }
     }

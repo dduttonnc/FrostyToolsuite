@@ -17,7 +17,7 @@
         </ResourceDictionary>
     </Window.Resources>
 
-    <Grid Background="{StaticResource ListBackground}">
+    <Grid Background="{DynamicResource ListBackground}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition/>
@@ -25,13 +25,13 @@
         </Grid.RowDefinitions>
 
         <!-- Warning message -->
-        <Border Grid.Row="0" Background="{StaticResource ListBackground}" Padding="8" BorderBrush="White" BorderThickness="1" Margin="5">
+        <Border Grid.Row="0" Background="{DynamicResource ListBackground}" Padding="8" BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1" Margin="5">
             <TextBlock Text="⚠ This will export all Ebx files from the game to disk. This process can take a considerable amount of time."
-                       TextWrapping="Wrap" Foreground="White" HorizontalAlignment="Center"/>
+                       TextWrapping="Wrap" Foreground="{DynamicResource FontColor}" HorizontalAlignment="Center"/>
         </Border>
 
         <!-- Main content -->
-        <Grid x:Name="PageOne" Grid.Row="1" Visibility="Visible" Background="{StaticResource ListBackground}" Margin="10">
+        <Grid x:Name="PageOne" Grid.Row="1" Visibility="Visible" Background="{DynamicResource ListBackground}" Margin="10">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
@@ -40,14 +40,14 @@
 
             <!-- Export as YAML Section -->
             <StackPanel Grid.Row="0" Margin="0,0,0,10">
-                <CheckBox x:Name="exportAsYamlCheckBox" Content="Export as Yaml" Padding="4, 0, 0, 4" Foreground="White"/>
+                <CheckBox x:Name="exportAsYamlCheckBox" Content="Export as Yaml" Padding="4, 0, 0, 4" Foreground="{DynamicResource FontColor}"/>
             </StackPanel>
 
             <!-- Skip Folders Section -->
             <StackPanel Grid.Row="1" Margin="0,0,0,10">
-                <TextBlock Text="Skip the following folders?" Margin="0,0,0,5" Foreground="White"/>
-                <CheckBox x:Name="skipConversationsCheckBox" Content="Conversations" Padding="4, 0, 0, 4" Foreground="White"/>
-                <CheckBox x:Name="skipVirtualCheckBox" Content="Virtual" Padding="4, 0, 0, 4" Foreground="White"/>
+                <TextBlock Text="Skip the following folders?" Margin="0,0,0,5" Foreground="{DynamicResource FontColor}"/>
+                <CheckBox x:Name="skipConversationsCheckBox" Content="Conversations" Padding="4, 0, 0, 4" Foreground="{DynamicResource FontColor}"/>
+                <CheckBox x:Name="skipVirtualCheckBox" Content="Virtual" Padding="4, 0, 0, 4" Foreground="{DynamicResource FontColor}"/>
             </StackPanel>
         </Grid>
 

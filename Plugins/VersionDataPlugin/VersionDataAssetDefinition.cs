@@ -49,7 +49,9 @@ namespace VersionDataPlugin
                         writer.WriteLine("version: " + versionData.Version);
                         writer.WriteLine("datetime: " + versionData.DateTime);
                         writer.WriteLine("branchid: " + versionData.BranchId);
-                        writer.WriteLine("databranchid: " + versionData.DataBranchId);
+                        // [Editor fix] DAI, MEA and other older games have no DataBranchId
+                        if (((object)versionData).GetType().GetProperty("DataBranchId") != null)
+                            writer.WriteLine("databranchid: " + versionData.DataBranchId);
                         writer.WriteLine("gamename: " + versionData.GameName);
                     }
 

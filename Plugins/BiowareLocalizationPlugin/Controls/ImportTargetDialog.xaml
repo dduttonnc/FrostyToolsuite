@@ -17,7 +17,7 @@
         </ResourceDictionary>
     </Window.Resources>
 
-    <Grid Background="{StaticResource WindowBackground}">
+    <Grid Background="{DynamicResource WindowBackground}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="26"/>
@@ -25,47 +25,47 @@
             <RowDefinition Height="26"/>
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0" Background="{StaticResource ListBackground}">
+        <Grid Grid.Row="0" Background="{DynamicResource ListBackground}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="0.5*"/>
                 <ColumnDefinition Width="2"/>
                 <ColumnDefinition Width="0.5*"/>
             </Grid.ColumnDefinitions>
             <Label Grid.Column="0" x:Name="textFileLabel" Content="Text File:" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="1,1,4,1"/>
-            <Border Grid.Column="1" Background="{StaticResource ControlBackground}"/>
+            <Border Grid.Column="1" Background="{DynamicResource ControlBackground}"/>
             <Label Grid.Column="2" x:Name="targetLabel" Content="Target:" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="1,1,4,1"/>
         </Grid>
 
-        <Grid Grid.Row="1" Background="{StaticResource ListBackground}">
+        <Grid Grid.Row="1" Background="{DynamicResource ListBackground}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="0.5*"/>
                 <ColumnDefinition Width="2"/>
                 <ColumnDefinition Width="0.5*"/>
             </Grid.ColumnDefinitions>
-            <TextBlock Grid.Column="0" x:Name="languageTextBox" Foreground="{StaticResource FontColor}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="1,1,4,1"/>
-            <Border Grid.Column="1" Background="{StaticResource ControlBackground}"/>
+            <TextBlock Grid.Column="0" x:Name="languageTextBox" Foreground="{DynamicResource FontColor}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="1,1,4,1"/>
+            <Border Grid.Column="1" Background="{DynamicResource ControlBackground}"/>
             <ComboBox Grid.Column="2" x:Name="languageSelector" HorizontalAlignment="Stretch" VerticalAlignment="Top" Margin="1,1,4,1"/>
         </Grid>
 
         <DataGrid Grid.Row="2" x:Name="datagrid" AutoGenerateColumns="False" CanUserAddRows="False"
                   CanUserDeleteRows="False" CanUserReorderColumns="False" CanUserSortColumns="False"
                   HeadersVisibility="Column" GridLinesVisibility="All"
-                  HorizontalAlignment="Stretch" Background="{StaticResource ListBackground}" Foreground="{StaticResource FontColor}">
+                  HorizontalAlignment="Stretch" Background="{DynamicResource ListBackground}" Foreground="{DynamicResource FontColor}">
             <DataGrid.Columns>
                 <DataGridTextColumn x:Name="importResources" Header="Textfile Resources" Binding="{Binding TextResource}" IsReadOnly="True" Width="0.5*">
                     <DataGridTextColumn.HeaderStyle>
                         <Style TargetType="{x:Type DataGridColumnHeader}">
-                            <Setter Property="Background" Value="{StaticResource ListBackground}"/>
-                            <Setter Property="Foreground" Value="{StaticResource FontColor}"/>
+                            <Setter Property="Background" Value="{DynamicResource ListBackground}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource FontColor}"/>
                             <Setter Property="FontWeight" Value="Bold"/>
                             <Setter Property="BorderThickness" Value="2"/>
-                            <Setter Property="BorderBrush" Value="{StaticResource ControlBackground}"/>
+                            <Setter Property="BorderBrush" Value="{DynamicResource ControlBackground}"/>
                         </Style>
                     </DataGridTextColumn.HeaderStyle>
                     <DataGridTextColumn.CellStyle>
                         <Style TargetType="DataGridCell">
-                            <Setter Property="Background" Value="{StaticResource ListBackground}"/>
-                            <Setter Property="Foreground" Value="{StaticResource FontColor}"/>
+                            <Setter Property="Background" Value="{DynamicResource ListBackground}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource FontColor}"/>
                             <Setter Property="BorderThickness" Value="0"/>
                         </Style>
                     </DataGridTextColumn.CellStyle>
@@ -76,17 +76,17 @@
                     Width="0.5*">
                     <DataGridComboBoxColumn.HeaderStyle>
                         <Style TargetType="{x:Type DataGridColumnHeader}">
-                            <Setter Property="Background" Value="{StaticResource ListBackground}"/>
-                            <Setter Property="Foreground" Value="{StaticResource FontColor}"/>
+                            <Setter Property="Background" Value="{DynamicResource ListBackground}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource FontColor}"/>
                             <Setter Property="FontWeight" Value="Bold"/>
                             <Setter Property="BorderThickness" Value="2"/>
-                            <Setter Property="BorderBrush" Value="{StaticResource ControlBackground}"/>
+                            <Setter Property="BorderBrush" Value="{DynamicResource ControlBackground}"/>
                         </Style>
                     </DataGridComboBoxColumn.HeaderStyle>
                     <DataGridComboBoxColumn.CellStyle>
                         <Style TargetType="DataGridCell">
-                            <Setter Property="Background" Value="{StaticResource WindowBackground}"/>
-                            <Setter Property="Foreground" Value="{StaticResource FontColor}"/>
+                            <Setter Property="Background" Value="{DynamicResource WindowBackground}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource FontColor}"/>
                             <Setter Property="BorderThickness" Value="0"/>
                         </Style>
                     </DataGridComboBoxColumn.CellStyle>

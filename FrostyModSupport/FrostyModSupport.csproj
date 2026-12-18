@@ -80,8 +80,11 @@
   <ItemGroup>
     <Compile Include="Actions\CasModExecutor.cs" />
     <Compile Include="Actions\HeatModExecutor.cs" />
+    <Compile Include="DaiShadowRepair.cs" />
     <Compile Include="FrostyLegacyScripting.cs" />
     <Compile Include="FrostyModExecutor.cs" />
+    <Compile Include="StartupShim.cs" />
+    <Compile Include="SteamAppIdFile.cs" />
     <Compile Include="ModDataDiagnostics.cs" />
     <Compile Include="Actions\FifaModExecutor.cs" />
     <Compile Include="Actions\ManifestModExecutor.cs" />
@@ -114,13 +117,10 @@
     <Content Include="ThirdParty\CryptBase.dll">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <Content Include="ThirdParty\FrostyStartup\version.dll">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <Content Include="ThirdParty\fifaconfig.exe">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
-    <Content Include="ThirdParty\MecOfflineFix\Engine.BuildInfo_Win64_retail.dll">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
-    <Content Include="ThirdParty\MecOfflineFix\LICENSE.txt">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="ThirdParty\liblz4.so.1.8.0.dll">

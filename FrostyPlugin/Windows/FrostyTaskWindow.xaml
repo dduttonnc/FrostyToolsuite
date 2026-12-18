@@ -30,7 +30,7 @@
                                   ShadowDepth="3"
                                   Opacity="0.35" />
             </Border.Effect>
-            <!-- [DAI fix] splash width with a banner or once the Detailed progress view has lines to show -->
+            <!-- [Fork] splash width with a banner or once the Detailed progress view has lines to show -->
             <Border.Style>
                 <Style TargetType="{x:Type Border}">
                     <Setter Property="Width"
@@ -81,7 +81,7 @@
                                 Grid.Row="0"
                                 Visibility="Collapsed" />
 
-                <!-- [DAI fix] collapsed until the Detailed view has lines; the hidden text holds the height so the window never shrinks -->
+                <!-- [Fork] collapsed until the Detailed view has lines; the hidden text holds the height so the window never shrinks -->
                 <Grid x:Name="detailsPanel"
                       Grid.Row="1"
                       Background="{DynamicResource WindowBackground}">

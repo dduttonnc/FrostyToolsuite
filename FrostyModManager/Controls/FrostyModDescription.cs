@@ -88,6 +88,12 @@ namespace FrostyModManager.Controls
             modFilesListBox = GetTemplateChild(PART_ModFilesListBox) as ListBox;
             loadingText = GetTemplateChild(PART_LoadingText) as TextBlock;
 
+            // [Fork] file name line with Show in Folder
+            if (GetTemplateChild("PART_FilePanel") is FrameworkElement filePanel)
+                filePanel.Visibility = MainWindow.HasModFile(Mod) ? Visibility.Visible : Visibility.Collapsed;
+            if (GetTemplateChild("PART_ShowInFolder") is TextBlock showInFolder)
+                showInFolder.AddHandler(System.Windows.Documents.Hyperlink.ClickEvent, new RoutedEventHandler((s, e) => MainWindow.ShowModInFolder(Mod)));
+
             Loaded += FrostyModDescription_Loaded;
         }
 
@@ -116,6 +122,8 @@ namespace FrostyModManager.Controls
                         screenshotClicked?.Invoke(this, new ScreenshotButtonEventArgs(img.Source));
                     };
                 }
+                if (idx > 0 && GetTemplateChild("PART_ScreenshotArea") is FrameworkElement screenshotArea)
+                    screenshotArea.Visibility = Visibility.Visible;
 
                 List<AffectedFileInfo> affectedFiles = new List<AffectedFileInfo>();
                 FrostyMod[] localMods;

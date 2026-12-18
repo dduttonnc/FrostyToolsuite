@@ -17,13 +17,13 @@
         </ResourceDictionary>
     </Window.Resources>
 
-    <Grid Background="{StaticResource WindowBackground}">
+    <Grid Background="{DynamicResource WindowBackground}">
         <Grid.RowDefinitions>
             <RowDefinition/>
             <RowDefinition Height="38"/>
         </Grid.RowDefinitions>
 
-        <Grid x:Name="PageOne" Visibility="Visible" Background="{StaticResource ListBackground}">
+        <Grid x:Name="PageOne" Visibility="Visible" Background="{DynamicResource ListBackground}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition/>
@@ -39,7 +39,7 @@
                     <TextBox x:Name="assetTypeTextBox" Padding="4" FontFamily="Global User Interface" IsEnabled="False" BorderThickness="1" TextChanged="AssetNameTextBox_TextChanged"/>
                 </DockPanel>
             </StackPanel>
-            <Border Margin="5,1,5,5" Grid.Row="1" BorderBrush="{StaticResource ControlBackground}" BorderThickness="0">
+            <Border Margin="5,1,5,5" Grid.Row="1" BorderBrush="{DynamicResource ControlBackground}" BorderThickness="0">
                 <core:FrostyDataExplorer x:Name="pathSelector" ToolbarVisible="False" AssetListVisible="False" InitialHeight="0"/>
             </Border>
         </Grid>

@@ -16,13 +16,13 @@
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Window.Resources>
-    <Grid Background="{StaticResource WindowBackground}">
+    <Grid Background="{DynamicResource WindowBackground}">
         <Grid.RowDefinitions>
             <RowDefinition/>
             <RowDefinition Height="38"/>
         </Grid.RowDefinitions>
 
-        <Grid Background="{StaticResource ListBackground}">
+        <Grid Background="{DynamicResource ListBackground}">
             <StackPanel>
                 <DockPanel Margin="5,0,5,5" LastChildFill="True">
                     <Label Content="Current Value: " FontFamily="Global User Interface" Width="100"/>
@@ -34,7 +34,7 @@
                 </DockPanel>
                 <DockPanel Margin="5,0,5,5" LastChildFill="True">
                     <Label Content="Case Sensitivity: " FontFamily="Global User Interface" Width="100"/>
-                    <ComboBox Name="varCaseComboBox" Margin="1" BorderThickness="1" Background="{StaticResource MenuItemBackground}"/>
+                    <ComboBox Name="varCaseComboBox" Margin="1" BorderThickness="1" Background="{DynamicResource MenuItemBackground}"/>
                 </DockPanel>
                 <DockPanel Margin="5,0,5,5" LastChildFill="True">
                     <Label Content="Replace Entire Contents Of String: " FontFamily="Global User Interface" Width="200"/>

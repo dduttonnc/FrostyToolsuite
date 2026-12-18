@@ -7,6 +7,7 @@ using FrostySdk;
 using FrostySdk.Managers;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -14,7 +15,7 @@ using System.Windows;
 
 namespace FrostyModManager
 {
-    // [DAI fix] Launch on the Load Profile window: starts the game with its selected pack when ModData is already built, without loading the cache or the mod list
+    // [Fork] Launch on the Load Profile window and desktop shortcuts: starts the game with a pack when ModData is already built, without loading the cache or the mod list
     public static class QuickLaunch
     {
         public enum Result
@@ -57,6 +58,37 @@ namespace FrostyModManager
             return mods;
         }
 
+        // the EA app signs you out when a second game is launched while one is running, so the running one is ended first if the player agrees
+        public static bool EndOtherGames(string profile, string nextGame, IEnumerable<KeyValuePair<string, string>> games)
+        {
+            foreach (KeyValuePair<string, string> other in games.Where(x => x.Key != profile && IsRunning(x.Key)).ToList())
+            {
+                bool ended = false;
+                FrostyTaskWindow.Show("Launching", "", (task) =>
+                {
+                    ended = new FrostyModExecutor { Logger = task.TaskLogger }.EndRunningGame(true, other.Key, other.Value, nextGame);
+
+                    // the EA app needs a moment after a game closes
+                    if (ended)
+                    {
+                        task.Update("Waiting a moment before launching");
+                        Thread.Sleep(3000);
+                    }
+                });
+                if (!ended)
+                    return false;
+            }
+            return true;
+        }
+
+        public static bool IsRunning(string processName)
+        {
+            Process[] processes = Process.GetProcessesByName(processName);
+            foreach (Process process in processes)
+                process.Dispose();
+            return processes.Length > 0;
+        }
+
         public static Result Launch(string pack, List<string> mods)
         {
             Result result = Result.Cancelled;
@@ -81,7 +113,7 @@ namespace FrostyModManager
                     FileSystemManager fs = new FileSystemManager(Config.Get<string>("GamePath", "", ConfigScope.Game));
                     foreach (FileSystemSource source in ProfilesLibrary.Sources)
                         fs.AddSource(source.Path, source.SubDirs);
-                    fs.Initialize();
+                    fs.Initialize(KeyManager.Instance.GetKey("Key1"));
 
                     FrostyModExecutor check = new FrostyModExecutor { CheckOnly = true };
                     if (check.Run(fs, cancelToken.Token, task.TaskLogger, modsFolder, packFolder, args, mods.ToArray()) != 0)
@@ -97,7 +129,9 @@ namespace FrostyModManager
                     bool cancelled = false;
                     Application.Current.Dispatcher.Invoke(() =>
                     {
-                        cancelled = !MainWindow.AskDaiSavePatchVersion();
+                        cancelled = !GameWarnings.ConfirmCryptBaseMissing(task, fs.BasePath, "Launch") || !MainWindow.AskDaiSavePatchVersion();
+                        if (!cancelled)
+                            MainWindow.AskSteamNoRestart();
                         Config.Save();
                     });
                     if (cancelled)
@@ -140,14 +174,14 @@ namespace FrostyModManager
                 }
                 catch (Exception e)
                 {
-                    App.Logger.LogError("Launch from the Load Profile window failed: {0}", e.Message);
-                    DiagnosticLog.Log("Launch from the Load Profile window failed: " + e);
+                    App.Logger.LogError("Quick launch failed: {0}", e.Message);
+                    DiagnosticLog.Log("Quick launch failed: " + e);
 
                     // the Mod Manager shows what is wrong with the game folder or ModData
                     if (checking)
                         result = Result.NeedsBuild;
                     else
-                        FrostyMessageBox.Show($"The game couldn't be launched.\r\n\r\n{e.Message}", "Frosty Mod Manager");
+                        FrostyMessageBox.Show($"The game couldn't be launched.\r\n\r\n{e.Message}", "Universal Frosty Mod Manager");
                 }
             }, showCancelButton: true, cancelCallback: (task) => cancelToken.Cancel());
 

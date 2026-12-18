@@ -12,7 +12,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type bwctr:BiowareLocalizedStringEditor}">
-                    <Grid Background="{StaticResource ControlBackground}">
+                    <Grid Background="{DynamicResource ControlBackground}">
                         <Grid Margin="2">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="26"/>
@@ -22,8 +22,8 @@
                             
                             <Border Margin="1">
                                 <DockPanel>
-                                    <Border Background="{StaticResource ControlBackground}" CornerRadius="2">
-                                        <Grid Background="{StaticResource ListBackground}">
+                                    <Border Background="{DynamicResource ControlBackground}" CornerRadius="2">
+                                        <Grid Background="{DynamicResource ListBackground}">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="Auto"/>
                                                 <ColumnDefinition Width="Auto"/>
@@ -64,7 +64,7 @@
                                 </DockPanel>
                             </Border>
 
-                            <Grid Grid.Row="1" Background="{StaticResource ListBackground}">
+                            <Grid Grid.Row="1" Background="{DynamicResource ListBackground}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="0.5*"/>
                                     <ColumnDefinition Width="2"/>
@@ -74,13 +74,13 @@
                                 <Grid Grid.Column="0">
                                     <ListBox x:Name="PART_StringIdList" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
                                 </Grid>
-                                <Border Grid.Column="1" Background="{StaticResource ControlBackground}"/>
-                                <Grid Grid.Column="2" Background="{StaticResource WindowBackground}">
+                                <Border Grid.Column="1" Background="{DynamicResource ControlBackground}"/>
+                                <Grid Grid.Column="2" Background="{DynamicResource WindowBackground}">
                                     <TextBox x:Name="PART_LocalizedString" TextWrapping="Wrap" Padding="4" Text="" IsReadOnly="True" VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Disabled"/>
                                 </Grid>
                             </Grid>
 
-                            <Grid Grid.Row="2" Background="{StaticResource ListBackground}">
+                            <Grid Grid.Row="2" Background="{DynamicResource ListBackground}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="Auto"/>
