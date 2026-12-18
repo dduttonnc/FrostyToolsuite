@@ -14,7 +14,7 @@ using System.Threading;
 
 namespace Frosty.Core
 {
-    // [DAI fix] what Diagnostic Logging adds about the PC, the game install and the launched game
+    // [Fork] what Diagnostic Logging adds about the PC, the game install and the launched game
     public static class DiagnosticReport
     {
         public static void LogProfile()

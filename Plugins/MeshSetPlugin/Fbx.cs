@@ -255,7 +255,7 @@ namespace MeshSetPlugin.Fbx
             Dispose(true);
         }
 
-        // [DAI fix] recursive also destroys the objects this one owns
+        // [Fork] recursive also destroys the objects this one owns
         public void Destroy(bool recursive)
         {
             if (pHandle != IntPtr.Zero)
@@ -1980,7 +1980,7 @@ namespace MeshSetPlugin.Fbx
 
         private const int ReadWriteLock = 3;
 
-        // [DAI fix] batch export writes a whole layer array as one block
+        // [Fork] batch export writes a whole layer array as one block
         [ThreadStatic] public static bool BlockWrites;
 
         // values laid out as the array stores them: 2 doubles per UV, 4 per anything else

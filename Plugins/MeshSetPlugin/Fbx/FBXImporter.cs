@@ -113,6 +113,12 @@ namespace MeshSetPlugin
         // [Editor fix] chunk and depot edits wait until every LOD imported, so a failed import changes nothing
         private readonly List<Action> m_pendingEdits = new List<Action>();
 
+        // [DAV fix] set while importing a mesh that has a cloth wrapping res
+        private ClothWrappingImport m_cloth;
+
+        // [DAV fix] materials on the body skin shader, by their index in the mesh's material list
+        private readonly HashSet<int> m_skinMaterials = new HashSet<int>();
+
         // [DAI fix] what the import tried to split and couldn't, for the box after the import
         public List<string> DaiUnfixed { get; } = new List<string>();
 
@@ -121,6 +127,9 @@ namespace MeshSetPlugin
 
         // set when the modder said no to moving bone weights
         public bool DaiKeepBoneWeights { get; set; }
+
+        // [DAV fix] set when the creator ticked Reshape Cloth Simulation
+        public bool DavReshapeCloth { get; set; }
 
         public FBXImporter(ILogger inLogger)
         {
@@ -155,6 +164,9 @@ namespace MeshSetPlugin
             }
 
             m_pendingEdits.Clear();
+
+            // [DAV fix] a cloth mesh's wrapping res is rebuilt along with the mesh
+            m_cloth = ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard) ? ClothWrappingImport.Create(entry, m_resEntry, m_logger, DavReshapeCloth) : null;
 
             using (FbxManager manager = new FbxManager())
             {
@@ -229,6 +241,22 @@ namespace MeshSetPlugin
                         materialShaderMap[id] = matGuid;
                     }
                 }
+
+                m_skinMaterials.Clear();
+                if (hasDepth && ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard))
+                {
+                    int matIndex = 0;
+                    foreach (PointerRef matRef in ((dynamic)asset.RootObject).Materials)
+                    {
+                        Guid shaderGuid = ((dynamic)matRef.Internal).Shader.Shader.External.FileGuid;
+                        EbxAssetEntry shaderEntry = App.AssetManager.GetEbxEntry(shaderGuid);
+                        if (shaderEntry != null && shaderEntry.Filename.Equals("Human_BodySkin_Master", StringComparison.OrdinalIgnoreCase))
+                        {
+                            m_skinMaterials.Add(matIndex);
+                        }
+                        matIndex++;
+                    }
+                }
                 
                 FbxGeometryConverter converter = new FbxGeometryConverter(manager);
                 
@@ -240,6 +268,11 @@ namespace MeshSetPlugin
                     
                     // [DAI fix] ProcessLod builds the depth sections from the nodes themselves, as 1.0.6.x did
                     if (hasDepth && ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition))
+                    {
+                        depthNodes = null;
+                    }
+                    // [DAV fix] ProcessLod gives each depth section the mesh of the visible section with its material
+                    else if (hasDepth && ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard) && !m_settings.SingleDepthSection)
                     {
                         depthNodes = null;
                     }
@@ -281,12 +314,40 @@ namespace MeshSetPlugin
 
                         foreach (var group in depthGroups)
                         {
-                            depthNodes.Add(new FbxNode[] { converter.MergeMeshes(group, scene) });
+                            FbxNode merged = converter.MergeMeshes(group, scene);
+
+                            // [DAV fix] merging an FBX the Editor exported loses its UVs, so Veilguard then uses the group's own meshes
+                            if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard) && !HasUvs(merged))
+                            {
+                                FbxNode[] meshNodes = group.Where(n => n.GetNodeAttribute(FbxNodeAttribute.EType.eMesh) != null).ToArray();
+                                depthNodes.Add(meshNodes.Length > 0 ? meshNodes : new FbxNode[] { merged });
+                                continue;
+                            }
+
+                            depthNodes.Add(new FbxNode[] { merged });
                         }
                     }
                     
                     task.Update($"Processing LOD {i}", progress += hasDepth ? 5 : 15);
                     ProcessLod(lodNodes[i], i, depthNodes);
+                }
+            }
+
+            // [DAV fix] the mesh's box is the one around every section's box, as in the game's own meshes
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard))
+            {
+                Vector3 meshMin = new Vector3(float.MaxValue);
+                Vector3 meshMax = new Vector3(float.MinValue);
+                foreach (MeshSetSection section in m_meshSet.Lods.SelectMany(l => l.Sections).Where(s => s.VertexCount > 0))
+                {
+                    AxisAlignedBox box = section.BoundingBox;
+                    meshMin = Vector3.Min(meshMin, new Vector3(box.min.x, box.min.y, box.min.z));
+                    meshMax = Vector3.Max(meshMax, new Vector3(box.max.x, box.max.y, box.max.z));
+                }
+
+                if (meshMin.X <= meshMax.X)
+                {
+                    m_meshSet.BoundingBox = ToBox(meshMin, meshMax);
                 }
             }
 
@@ -298,6 +359,12 @@ namespace MeshSetPlugin
             // @hack
             entry.LinkedAssets.Clear();
             m_resEntry.LinkedAssets.Clear();
+
+            // [DAV fix] the rebuilt cloth wrapping goes in with the mesh's other edits
+            if (m_cloth != null)
+            {
+                m_pendingEdits.Add(() => m_cloth.Apply(m_resEntry));
+            }
 
             foreach (Action edit in m_pendingEdits)
                 edit();
@@ -608,8 +675,7 @@ namespace MeshSetPlugin
             }
         }
 
-        // Keeps the most used bones. The weight of each dropped bone goes to the heaviest kept bone of the same vertex, or else to the kept bone it is most often paired with.
-        // Returns each dropped bone that had weight with the bone that got most of it, or null when the section can't be read.
+        // keeps the most used bones, a dropped bone's weight going to the heaviest kept bone of its vertex or its most frequent partner; returns where each went, null when unreadable
         private static List<KeyValuePair<ushort, ushort>> FoldSectionBones(MeshSetSection section, byte[] vertices)
         {
             int stride = (int)section.VertexStride;
@@ -963,6 +1029,12 @@ namespace MeshSetPlugin
             return c;
         }
 
+        private static bool HasUvs(FbxNode node)
+        {
+            FbxNodeAttribute attr = node?.GetNodeAttribute(FbxNodeAttribute.EType.eMesh);
+            return attr != null && new FbxMesh(attr).GetElementUV(0, FbxLayerElement.EType.eUnknown) != null;
+        }
+
         private void ProcessLod(List<FbxNode> nodes, int lodIndex, List<FbxNode[]> depthNodes)
         {
             MeshSetLod meshLod = m_meshSet.Lods[lodIndex];
@@ -1008,6 +1080,7 @@ namespace MeshSetPlugin
             List<FbxNode> sectionNodeMapping = new List<FbxNode>();
             List<FbxNode> unclaimedNodes = new List<FbxNode>();
             List<FbxNode> allNodes = new List<FbxNode>();
+            List<KeyValuePair<MeshSetSection, FbxNode>> usedNodes = new List<KeyValuePair<MeshSetSection, FbxNode>>();
             sectionNodeMapping.AddRange(new FbxNode[meshSections.Count]);
 
             foreach (var node in sectionNodes)
@@ -1077,6 +1150,68 @@ namespace MeshSetPlugin
                 vertices.Dispose();
 
                 allNodes.Add(node);
+                usedNodes.Add(new KeyValuePair<MeshSetSection, FbxNode>(meshSections[i], node));
+            }
+
+            // [DAV fix] the game's own meshes have one depth section per visible section, with the same material. Filling them in order mixed them up
+            if (depthNodes == null && ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard))
+            {
+                depthNodes = new List<FbxNode[]>();
+                foreach (MeshSetSection depth in depthSections)
+                {
+                    List<MeshSetSection> twins = depthSections.Where(d => d.MaterialId == depth.MaterialId).ToList();
+                    List<FbxNode> match = usedNodes.Where(u => u.Key.MaterialId == depth.MaterialId).Select(u => u.Value).ToList();
+
+                    // several depth sections with one material each take one of its meshes, the last takes what is left
+                    int place = twins.IndexOf(depth);
+                    depthNodes.Add((twins.Count == 1 ? match : place == twins.Count - 1 ? match.Skip(place) : match.Skip(place).Take(1)).ToArray());
+                }
+
+                // an opaque material with no depth section of its own shares one, as in the game's meshes: the first shadow depth section without UVs
+                List<FbxNode> leftover = usedNodes.Where(u => !depthSections.Any(d => d.MaterialId == u.Key.MaterialId)
+                    && meshLod.IsSectionInCategory(u.Key, MeshSubsetCategory.MeshSubsetCategory_Opaque)).Select(u => u.Value).ToList();
+                if (leftover.Count > 0 && depthSections.Count > 0)
+                {
+                    Func<MeshSetSection, bool> noUvs = d => !d.GeometryDeclDesc[0].Elements.Take(d.GeometryDeclDesc[0].ElementCount).Any(e => e.Usage >= VertexElementUsage.TexCoord0 && e.Usage <= VertexElementUsage.TexCoord7);
+                    int target = depthSections.FindIndex(d => noUvs(d) && meshLod.IsSectionInCategory(d, MeshSubsetCategory.MeshSubsetCategory_Shadow));
+                    if (target < 0)
+                    {
+                        target = depthSections.FindIndex(d => noUvs(d));
+                    }
+                    if (target < 0)
+                    {
+                        target = 0;
+                    }
+                    depthNodes[target] = depthNodes[target].Concat(leftover).ToArray();
+                }
+
+                // [DAV fix] imported skin smears under upscaling when it is drawn in its own depth section (the one with UVs), so it joins the first shadow depth section without UVs
+                if (m_skinMaterials.Count > 0)
+                {
+                    Func<MeshSetSection, bool> hasUvs = d => d.GeometryDeclDesc[0].Elements.Take(d.GeometryDeclDesc[0].ElementCount).Any(e => e.Usage >= VertexElementUsage.TexCoord0 && e.Usage <= VertexElementUsage.TexCoord7);
+                    int plain = depthSections.FindIndex(d => !hasUvs(d) && meshLod.IsSectionInCategory(d, MeshSubsetCategory.MeshSubsetCategory_Shadow));
+                    for (int d = 0; d < depthSections.Count && plain >= 0; d++)
+                    {
+                        if (d != plain && m_skinMaterials.Contains(depthSections[d].MaterialId) && hasUvs(depthSections[d]))
+                        {
+                            depthNodes[plain] = depthNodes[plain].Concat(depthNodes[d]).ToArray();
+                            depthNodes[d] = new FbxNode[0];
+                            // keep the skin's bone count, up to what the section's vertex layout has room for
+                            int boneSlots = 4 * depthSections[plain].GeometryDeclDesc[0].Elements.Take(depthSections[plain].GeometryDeclDesc[0].ElementCount).Count(e => e.Usage == VertexElementUsage.BoneIndices || e.Usage == VertexElementUsage.BoneIndices2);
+                            int skinBones = Math.Min((int)depthSections[d].BonesPerVertex, boneSlots);
+                            if (skinBones > depthSections[plain].BonesPerVertex)
+                            {
+                                depthSections[plain].BonesPerVertex = (byte)skinBones;
+                            }
+                            m_logger?.Log("LOD {0}: the skin's shadow now uses the shadow section without UVs.", lodIndex);
+                        }
+                    }
+                }
+
+                if (depthNodes.All(d => d.Length == 0))
+                {
+                    depthNodes = new List<FbxNode[]> { allNodes.ToArray() };
+                }
             }
 
             // [DAI fix] merging the nodes first loses the UVs of a mesh the Editor exported, and one section with too many bones stretches the shadow
@@ -1095,7 +1230,7 @@ namespace MeshSetPlugin
             {
                 int sectionIndex = meshLod.Sections.IndexOf(depthSections[i]);
 
-                if (i < depthNodes.Count)
+                if (i < depthNodes.Count && (depthNodes[i].Length > 0 || !ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard)))
                 {
                     MemoryStream vertices = new MemoryStream();
                     List<uint> indices = new List<uint>();
@@ -1182,6 +1317,9 @@ namespace MeshSetPlugin
                     });
                 }
             }
+
+            // [DAV fix] the cloth wrapping follows the new vertices, and the cloth values the FBX can't carry come back
+            m_cloth?.ProcessLod(lodIndex, processedSections, sectionsVertices);
 
             bool largeIndexBuffer = false;
             foreach (var section in meshLod.Sections)
@@ -1270,6 +1408,14 @@ namespace MeshSetPlugin
 
             meshSection.VertexCount = 0;
             meshSection.PrimitiveCount = 0;
+
+            // [Editor fix] the game reads a stream's vertices back to back, so a section built from several meshes collects each stream apart
+            int streamCount = meshSection.GeometryDeclDesc[0].Streams.Length;
+            MemoryStream[] streamData = new MemoryStream[streamCount];
+            long lastStreamPadMissing = 0;
+
+            Vector3 boxMin = new Vector3(float.MaxValue);
+            Vector3 boxMax = new Vector3(float.MinValue);
 
             List<ushort> boneList = new List<ushort>();
             List<string> boneNames = new List<string>();
@@ -1395,6 +1541,12 @@ namespace MeshSetPlugin
                 FbxSkin fskin = (fmesh.GetDeformerCount(FbxDeformer.EDeformerType.eSkin) != 0)
                     ? new FbxSkin(fmesh.GetDeformer(0, FbxDeformer.EDeformerType.eSkin))
                     : null;
+
+                // [DAV fix] cloth: black blend colours are a part painted out of the cloth, no colours at all are not
+                if (m_cloth != null && fmesh.GetElementVertexColor("BlendWeights") == null)
+                {
+                    m_cloth.NoBlendColours(meshSection);
+                }
 
                 // check for mandatory UVs/tangents/binormals
                 if (fmesh.GetElementUV(0, FbxLayerElement.EType.eUnknown) == null)
@@ -1934,10 +2086,11 @@ namespace MeshSetPlugin
                 }
 
                 // write new vertices
-                using (NativeWriter chunkWriter = new NativeWriter(verticesBuffer, true))
+                MemoryStream nodeVertices = new MemoryStream();
+                long[] streamStart = new long[streamCount];
+                long[] streamEnd = new long[streamCount];
+                using (NativeWriter chunkWriter = new NativeWriter(nodeVertices, true))
                 {
-                    chunkWriter.Position = chunkWriter.Length;
-
                     for (int i = 0; i < meshSection.GeometryDeclDesc[0].Streams.Length; i++)
                     {
                         GeometryDeclarationDesc.Stream stream = meshSection.GeometryDeclDesc[0].Streams[i];
@@ -1945,6 +2098,8 @@ namespace MeshSetPlugin
                         {
                             continue;
                         }
+
+                        streamStart[i] = chunkWriter.Position;
 
                         foreach (DbObject vertex in vertices)
                         {
@@ -1986,6 +2141,9 @@ namespace MeshSetPlugin
                                     {
                                         case VertexElementUsage.Pos:
                                             {
+                                                boxMin = Vector3.Min(boxMin, new Vector3(position.X, position.Y, position.Z));
+                                                boxMax = Vector3.Max(boxMax, new Vector3(position.X, position.Y, position.Z));
+
                                                 if (elem.Format == VertexElementFormat.Float3 || elem.Format == VertexElementFormat.Float4)
                                                 {
                                                     chunkWriter.Write(position.X);
@@ -2339,10 +2497,34 @@ namespace MeshSetPlugin
                                 chunkWriter.Position += stream.VertexStride - currentStride;
                             }
                         }
+
+                        streamEnd[i] = chunkWriter.Position;
                     }
 
                     meshSection.VertexCount += (uint)vertices.Count;
                 }
+
+                byte[] nodeBytes = nodeVertices.GetBuffer();
+                for (int i = 0; i < streamCount; i++)
+                {
+                    if (streamEnd[i] <= streamStart[i])
+                    {
+                        continue;
+                    }
+
+                    if (streamData[i] == null)
+                    {
+                        streamData[i] = new MemoryStream();
+                    }
+
+                    // padding after the stream's last vertex was never written, so it's zeros
+                    long written = Math.Min(streamEnd[i], nodeVertices.Length);
+                    streamData[i].Write(nodeBytes, (int)streamStart[i], (int)(written - streamStart[i]));
+                    streamData[i].SetLength(streamData[i].Length + (streamEnd[i] - written));
+                    streamData[i].Position = streamData[i].Length;
+                    lastStreamPadMissing = streamEnd[i] - written;
+                }
+                nodeVertices.Dispose();
 
                 // write indices
                 int numIndices = 0;
@@ -2357,6 +2539,36 @@ namespace MeshSetPlugin
                 startIndex += (uint)numIndices;
                 indexOffset += (uint)vertices.Count;
             }
+
+            int lastStream = Array.FindLastIndex(streamData, d => d != null);
+            verticesBuffer.Position = verticesBuffer.Length;
+            for (int i = 0; i <= lastStream; i++)
+            {
+                if (streamData[i] == null)
+                {
+                    continue;
+                }
+
+                // as before, the section ends at the last vertex's data, without its padding
+                long length = (i == lastStream) ? streamData[i].Length - lastStreamPadMissing : streamData[i].Length;
+                verticesBuffer.Write(streamData[i].GetBuffer(), 0, (int)length);
+                streamData[i].Dispose();
+            }
+
+            // [DAV fix] the section kept the box of the game's own mesh, which no longer fits an edited one
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard) && boxMin.X <= boxMax.X)
+            {
+                meshSection.BoundingBox = ToBox(boxMin, boxMax);
+            }
+        }
+
+        private static AxisAlignedBox ToBox(Vector3 min, Vector3 max)
+        {
+            return new AxisAlignedBox
+            {
+                min = new Vec3 { x = min.X, y = min.Y, z = min.Z },
+                max = new Vec3 { x = max.X, y = max.Y, z = max.Z }
+            };
         }
     }
 }

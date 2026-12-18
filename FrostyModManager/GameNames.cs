@@ -4,7 +4,7 @@ using System.Collections.Generic;
 
 namespace FrostyModManager
 {
-    // [DAI fix] short game names for messages
+    // [Fork] short game names for messages
     public static class GameNames
     {
         private static readonly Dictionary<string, string> shortNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)

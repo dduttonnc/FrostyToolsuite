@@ -6,7 +6,7 @@ using System.Windows;
 
 namespace FrostyModManager
 {
-    // [DAI fix] warnings the player can turn off per game; Options > Mods & ModData brings them all back
+    // [Fork] warnings the player can turn off per game; Options > Mods & ModData brings them all back
     internal static class GameWarnings
     {
         internal const string Untested = "NoWarnUntested";

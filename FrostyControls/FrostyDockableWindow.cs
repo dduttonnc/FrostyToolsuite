@@ -8,7 +8,7 @@ namespace Frosty.Controls
     {
         public DependencyObject WindowParent { get; set; }
 
-        // [DAI fix] shows the theme-colored app logo in place of the window's icon
+        // [Fork] shows the theme-colored app logo in place of the window's icon
         public static readonly DependencyProperty ShowAppLogoProperty = DependencyProperty.Register("ShowAppLogo", typeof(bool), typeof(FrostyDockableWindow), new FrameworkPropertyMetadata(false));
         public bool ShowAppLogo
         {
@@ -27,7 +27,7 @@ namespace Frosty.Controls
 
         protected override double CaptionAreaHeight => 22;
 
-        // [DAI fix] these windows have no maximize button, so a title bar double-click maximized them by accident
+        // [Fork] these windows have no maximize button, so a title bar double-click maximized them by accident
         protected override void OnSourceInitialized(EventArgs e)
         {
             base.OnSourceInitialized(e);

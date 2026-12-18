@@ -11,6 +11,7 @@ Anything we haven't proven in the code or in game is marked **unverified**.
 - [mod-apply.md](mod-apply.md): what happens on Launch or Build ModData, the ModData folder, when it rebuilds
 - [dai.md](dai.md): Dragon Age: Inquisition specifics (chunks, how the game stores and streams textures, DLC bundles, binary superbundles, the 63 bone limit, .daimod conversion)
 - [dav-and-mea.md](dav-and-mea.md): how Veilguard and Andromeda differ from DAI
+- [dav-cloth.md](dav-cloth.md): Veilguard cloth meshes (the wrapping res, the simulation res, how a vertex follows the cloth)
 - [editor.md](editor.md): projects, save formats, exporting mods, plugins
 
 The change history is in [CHANGELOG.md](CHANGELOG.md) (Mod Manager) and [EDITOR_CHANGELOG.md](EDITOR_CHANGELOG.md) (Editor).

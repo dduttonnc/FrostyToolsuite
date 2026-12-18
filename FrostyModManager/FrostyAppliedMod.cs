@@ -14,7 +14,7 @@ namespace FrostyModManager
     {
         public event PropertyChangedEventHandler PropertyChanged;
 
-        // [DAI fix] a separator is a category: it folds the rows shown under it, up to the next separator
+        // [Fork] a separator is a category: it folds the rows shown under it, up to the next separator
         public bool IsSeparator => Mod == null && BackupFileName != null && BackupFileName.EndsWith("_Separator");
         public bool IsFolded { get; private set; }
         public bool IsHiddenInCategory { get; private set; }

@@ -39,7 +39,7 @@ namespace Frosty.Controls
             return rotation;
         }
 
-        // [DAI fix] spins only while on screen; started from the template it kept running after its window had closed
+        // [Fork] spins only while on screen; started from the template it kept running after its window had closed
         private void Spin()
         {
             Spin(outer, 360, 0.8);

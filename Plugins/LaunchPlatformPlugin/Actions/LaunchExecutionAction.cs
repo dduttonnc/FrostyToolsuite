@@ -124,7 +124,7 @@ namespace LaunchPlatformPlugin.Actions
                 {
                     // run platfrom with the needed environmental variables
                     string modPath = $"ModData\\{App.SelectedPack}";
-                    // [DAI fix] App.FileSystem is now App.FileSystemManager; the 1.0.6.3 DLL crashed on the old name
+                    // [Fork] App.FileSystem is now App.FileSystemManager; the 1.0.6.3 DLL crashed on the old name
                     RunPlatformProcess(m_selectedPlatform.Path, App.FileSystemManager.BasePath + modPath);
                 }
                 else
@@ -167,7 +167,7 @@ namespace LaunchPlatformPlugin.Actions
                             gameProcess = WaitForProcess(ProfilesLibrary.ProfileName, cancelToken, false, logger);
                         }
 
-                        // [DAI fix] watching only this process closed Steam and the EA app as soon as it handed the launch over to them
+                        // [Fork] watching only this process closed Steam and the EA app as soon as it handed the launch over to them
                         int launchId = Volatile.Read(ref m_launchId);
                         string gameName = ProfilesLibrary.ProfileName;
                         Platform selectedPlatform = m_selectedPlatform;
@@ -193,7 +193,7 @@ namespace LaunchPlatformPlugin.Actions
             }
         });
 
-        // [DAI fix] DatapathFix relaunches the game through its stub exe; closing the launchers when the stub exits breaks that relaunch
+        // [Fork] DatapathFix relaunches the game through its stub exe; closing the launchers when the stub exits breaks that relaunch
         private static bool IsDatapathFixEnabled()
         {
             return Config.Get("DatapathFixEnabled", false)

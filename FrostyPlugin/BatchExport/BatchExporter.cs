@@ -17,7 +17,7 @@ using System.Windows;
 
 namespace Frosty.Core
 {
-    // [DAI fix] what a batch export writes and where
+    // [Fork] what a batch export writes and where
     public class BatchExportJob
     {
         public string Title { get; set; } = "";
@@ -31,7 +31,7 @@ namespace Frosty.Core
         public BatchExportSettings Settings { get; set; } = new BatchExportSettings();
     }
 
-    // [DAI fix] runs a batch export on one background thread, with Cancel, a log file and a summary
+    // [Fork] runs a batch export on one background thread, with Cancel, a log file and a summary
     public static class BatchExporter
     {
         public const long LowDiskFloor = 1L << 30;
@@ -242,7 +242,7 @@ namespace Frosty.Core
                 ended = true;
             }, showCancelButton: true, cancelCallback: task => state.Cancel = true);
 
-            // [DAI fix] the window was closed some other way: stop the threads still working
+            // [Fork] the window was closed some other way: stop the threads still working
             if (!ended)
                 state.Cancel = true;
             if (FrostyTaskWindow.LastTaskFailed && state.Error == null)
@@ -270,7 +270,7 @@ namespace Frosty.Core
             return job.SlowStorage ? "slow storage: one file at a time" : $"{threads} threads, up to {MeshesAtOnce(job, threads)} meshes at a time";
         }
 
-        // [DAI fix] only one mesh at a time is inside the FBX library; the others read and decode theirs meanwhile
+        // [Fork] only one mesh at a time is inside the FBX library; the others read and decode theirs meanwhile
         private static int MeshesAtOnce(BatchExportJob job, int threads)
         {
             return job.SlowStorage ? 1 : Math.Min(4, threads);

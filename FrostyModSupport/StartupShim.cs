@@ -4,9 +4,7 @@ using System.Security.Cryptography;
 
 namespace Frosty.ModSupport
 {
-    // [DAV fix] drop a version.dll proxy into the game folder so Frosty's signature
-    // bypass loads before the game validates mod data. The game imports version.dll at startup;
-    // some Windows 10 setups loaded CryptBase.dll too late and the game rejected the mods.
+    // [DAV fix] a version.dll proxy in the game folder loads Frosty's signature bypass early; some Windows 10 setups loaded CryptBase.dll too late and the mods were rejected
     internal static class StartupShim
     {
         private const string ProxyName = "version.dll";

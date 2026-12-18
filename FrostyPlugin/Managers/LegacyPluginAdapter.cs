@@ -7,8 +7,7 @@ using System.Linq;
 
 namespace Frosty.Core.Managers
 {
-    // [SWBF2 fix] plugins built for Frosty 1.0.6.x name types that have since moved and call methods that have
-    // since gained optional parameters; this points those references at the current code, in memory only
+    // [SWBF2 fix] points a 1.0.6.x plugin's references to moved types, and to methods that gained optional parameters, at the current code, in memory only
     internal sealed class LegacyPluginAdapter : IDisposable
     {
         private static readonly string[] s_frostyAssemblies = { "FrostySdk", "FrostyCore", "FrostyControls", "FrostyHash", "FrostyModSupport" };
