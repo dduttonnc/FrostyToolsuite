@@ -6,6 +6,46 @@ DAI = Dragon Age: Inquisition, DAV = Dragon Age: The Veilguard, MEA = Mass Effec
 
 Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
+## Not released yet
+
+The Editor was not released in this version. These changes will be in the first Editor release.
+
+### Thanks
+- A huge thank you to flowersforthemachines and ɱετλτίκί. The Veilguard cloth fixes and the ghosting fix exist because they found the problems, sent projects and videos and tested build after build in game
+
+### New
+- DAI batch export: Export Folder... on a folder in the Data Explorer (tick more folders in the window, or the whole game; also Tools > Batch Export...), Export Selected... and Export With Textures... in the list. Meshes and textures on several threads (Slow storage box for hard drives, Faster mesh export box for quicker but bigger FBX files), skeletons picked from the mesh name, a log of anything skipped
+- DAV: new Reshape Cloth Simulation tick box in the mesh import window. Tick it after you reshaped the cloth part of a cape, skirt or hair, and the cloth hangs and moves in its new shape and is no longer pulled back to the old one. Off by default and still being tested (first in-game tests by flowersforthemachines)
+- Help > Guides: how-to guides inside the Editor that stay open next to your work. The first one covers editing Veilguard cloth meshes
+
+### UI
+- Own icon, the moon with a pencil badge, so it's easy to tell apart from the Mod Manager on the taskbar
+
+### QoL
+- Data Explorer: a Types picker (type "mesh" to narrow it, tick several; they show as tags), a plain "Name contains" box, AND/OR/NOT in any case and a ? help button
+- After a search the tree opens down to every match ("Open folders to matches" turns it off), plus Expand all and Collapse all buttons
+- Mesh export starts on Meters (a scale you picked before is kept)
+
+### DAI
+- Hair and other models from an imported .daimod keep the game's own chunks, so they no longer freeze the Black Emporium
+- Import Project shows a "Show on All Mesh Quality" box next to hair from a mod that only replaces LOD0, the most detailed version. Ticked, every detail level gets LOD0, so the hair no longer vanishes below Mesh Quality Ultra. Experimental, only tested with a few hair mods so far, so feedback helps
+
+### Bug fixes
+- Exporting a 3D or array texture as an image no longer risks a crash
+- Textures that can't be converted to an image now say so (batch export saves them as DDS)
+- Check for Updates no longer offers Mod Manager releases
+- Exporting a mod no longer crashes on weapon difficulty tables and other plugin-saved assets from early projects or imported mods
+- .daimod files are only mentioned when Dragon Age: Inquisition is loaded
+- Replacing a sound with a longer one no longer crashes
+- DAV: a mesh imports straight back from the FBX the Editor exported, without the "at least one UV channel" error
+- Mesh export keeps the tangents of meshes that store them with the binormal sign (some DAV outfits came back black in the Editor and sparkling in game)
+- DAV: cloth meshes (capes, skirts, hair with physics) no longer explode in game after a mesh import that adds or removes vertices (found by flowersforthemachines and ɱετλτίκί)
+- DAV: a whole cloth material painted black in BlendWeights now leaves the cloth and follows the bones
+- DAV: a duplicated cloth mesh keeps working cloth after a mesh import (found by flowersforthemachines and ɱετλτίκί)
+- DAV: meshes changed in the Editor no longer blur or smear in motion with FSR upscaling or frame generation on. Jewelry can still fade with FSR (found by ɱετλτίκί, tested by ɱετλτίκί and flowersforthemachines)
+- Windows 11 24H2 and later: no more silent crash from a Windows taskbar bug
+- The Autodesk FBX SDK is updated to 2020.3.12, with Autodesk's security fixes for harmful FBX files
+
 ## 1.7.9
 
 The Editor was not released in this version. These changes will be in the first Editor release.

@@ -46,7 +46,8 @@ namespace BiowareLocalizationPlugin.ExportImport
                     }
                 });
 
-                App.Logger.Log("Custom texts saved to {0}", saveDialog.FileName);
+                if (!FrostyTaskWindow.LastTaskFailed)
+                    App.Logger.Log("Custom texts saved to {0}", saveDialog.FileName);
             }
         }
 

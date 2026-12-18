@@ -76,7 +76,7 @@ How a replaced texture behaves depends on its chunk id and on how the chunk is l
 
 - **One chunk per texture per bundle.** When mods change the same texture, or an old .daimod conversion added a new chunk without removing the old one, a bundle could end up with two chunks for one texture. `ReconcileTextureChunks` keeps the chunk the winning header points at and drops the rest, and keeps chunks0 in step.
 - **Converted .daimods keep their textures whole.** For a mod whose description starts with `(Converted from .daimod)`, every split texture chunk is put back whole: range 0 to the chunk size, logical offset 0, firstMip 0. The split versions showed speckles up close and broken textures on Low.
-- **Converted .daimods reuse the game's chunk id.** A .daimod gives each changed texture a brand-new chunk id. In game that showed garbage on Low and Very Low texture quality (see above). `DaiReuseGameChunkIds` patches the header back to the game's chunk id when the mod both removes the game's chunk and adds its own, renames the mod's chunk to match, drops the removal and turns the per-bundle add into a modify. Old mods that went through the normal (non-converted) path are left alone.
+- **Converted .daimods reuse the game's chunk id.** A .daimod gives each changed texture a brand-new chunk id. In game that showed garbage on Low and Very Low texture quality (see above). `DaiReuseGameChunkIds` patches the header back to the game's chunk id when the mod both removes the game's chunk and adds its own, renames the mod's chunk to match, drops the removal and turns the per-bundle add into a modify. Old mods that went through the normal (non-converted) path are left alone. A bundle the mod lists that doesn't hold the texture in the game gets none of it: a modify can't put the data there, and a header with no data crashes the game (DirectX `CreateTexture2D`, E_INVALIDARG).
 
 ## Legacy mods and DLC bundles
 
@@ -103,6 +103,14 @@ Two places deal with it:
 - **Mod Manager** (`DaiShadowRepair`, run after handlers): a visible or shadow section over the limit is split into the LOD's empty spare section with the same name, material, vertex layout and categories. It cuts where the triangles stop sharing vertices, or else moves the triangles that touch the dropped bones to the spare, which draws from the same vertices with shared bones on the same slots. With no spare, the least used bones are merged into the heaviest bone the same vertex already has. New bone lists go in before the res pointer table, chunk sizes don't change. Option 'Fix Stretched Mod Outfits' (`DaiShadowRepair`, per game, default on). It's part of the ModData marker, so switching it rebuilds ModData.
 - **Editor** mesh import (MeshSetPlugin, `FBXImporter.DaiMaxSectionBones`): splits parts over 63 bones at import, and as a last resort asks before moving the weights of the least used bones. The import boxes 'Don't Fix Stretched Shadows' and 'Don't Fix Exploding Outfits' turn this off.
 
+## Hair that needs Mesh Quality Ultra
+
+Most hair mods only replace LOD0. Below Mesh Quality Ultra, and on characters further from the camera, the game draws a lower LOD, which is still the game's hair. Tested in game with Big Bun (mh_qf_121): a copy with LOD0's geometry in all six LODs shows the bun from Low to Ultra.
+
+- `DaiHairLods.OnlyLod0Changed` (FrostySdk): a mesh counts when LOD0 differs from the game's and every other LOD has the game's section count and section triangles, vertices, material and stride. Buffer sizes and bones are not compared: mods made in the Editor import the game's lower LODs again, which pads the index buffer and rebuilds the bone lists (Big Bun LOD1: index buffer 9,408 bytes against the game's 9,396, 4 bones against 5). Only skinned meshes with 'hair' in the name, no inline data.
+- `DaiHairLods.CopyLod0`: each other LOD gets copies of LOD0's sections, section bone lists, categories and bone arrays, appended before the res pointer table, and LOD0's index format and buffer sizes. Its own chunk id, names, name hash and flags stay (LODs 3 to 5 have `IsBaseLod`). The old LOD data stays in the res, unused. The header's total section count (u16 at 110) is updated. Each LOD chunk then needs LOD0's chunk data.
+- **Mod Manager** (`FixDaiHairLods`, after `DaiShadowRepair`): only whole chunks the mod supplies are rewritten, and a mesh is skipped when another mesh uses one of its chunks (another modified mesh, or a game chunk whose `h32` is another mesh's). A launch from the Editor only logs it, so modders see the hair as it will ship. Option 'Fix Hair Mods That Need Ultra' (`DaiHairLodFix`, per game, default off), part of the ModData marker. With it off, a box asks while ModData is built (`NoWarnHairLods` turns it off).
+
 ## .daimod
 
 DAI Mod Manager's format. The Mod Manager converts it on install (`MainWindow.DaiConvertMod`) into a legacy FBMODV3 .fbmod plus a `_01.archive`.
@@ -127,7 +135,7 @@ What the converter does:
 - A .daimod replaces a texture by removing the game's chunk and adding its own under a new id.
 - Each chunk also gets an add action for the `chunks` bundle.
 - It warns when a game patch changed a file the mod replaces (the .daimod's `originalSha1` against the cache).
-- If everything matched the game, the mod gets the game's `head` so it doesn't show the "different game version" warning.
+- The mod gets the game's `head`, so it doesn't show the "different game version" warning, only when every ebx and res it modifies has an `originalSha1` that matches the game's copy, at least one was checked, and it doesn't add an ebx or res the game already has. Otherwise its game version stays 0. Chunks are not compared.
 
 **Scripted .daimods**: the script is C#, compiled at install with `CSharpCodeProvider` and run in the configuration window (`ConfigWindow`). Its choices can turn resources off or point them at other data. The original .daimod and the chosen settings are kept in `DAI originals\` inside the game's mods folder (`Mods\DragonAgeInquisition` unless a custom mods folder is set), so Reconfigure... can convert it again with new settings.
 

@@ -37,6 +37,10 @@ namespace Frosty.Core
             // rows of other imported projects that edit the same assets: only one of them can be imported
             public List<Item> SharedWith { get; } = new List<Item>();
 
+            // [DAI fix] a hair mesh a mod changes only on LOD0; FixHair copies LOD0 into its other LODs on import
+            public bool CanFixHair { get; internal set; }
+            public bool FixHair { get; set; }
+
             internal readonly List<object> Records = new List<object>();
         }
 
@@ -149,8 +153,7 @@ namespace Frosty.Core
             return import;
         }
 
-        // [Editor fix] reads a project saved by an early Editor (a DbObject, project format 2 to 8) the way
-        // FrostyProject.LegacyLoad opens it. Data is only kept when data is given, as a list the spans point into.
+        // [Editor fix] reads an early Editor's project (DbObject, format 2 to 8) like FrostyProject.LegacyLoad; data is kept only when given, as a list the spans point into
         private static ProjectFile ReadEarlyProject(Stream stream, List<byte[]> data, out uint version)
         {
             DbObject project;
@@ -672,8 +675,7 @@ namespace Frosty.Core
             return Apply(new List<(ProjectImport, List<Item>)> { (this, chosen.ToList()) }, progress);
         }
 
-        // All edits of every project are read before anything changes, and a failure puts the open project back as it was.
-        // Projects are merged in list order.
+        // every project's edits are read before anything changes, then merged in list order; a failure puts the open project back
         public static Result Apply(IList<(ProjectImport Import, List<Item> Items)> parts, Action<string, double> progress)
         {
             parts = parts.Where(p => p.Items.Count > 0).ToList();
@@ -723,6 +725,8 @@ namespace Frosty.Core
                 progress("Merging edits", 90.0);
                 for (int i = 0; i < parts.Count; i++)
                     parts[i].Import.ApplyRecords(records[i], data[i], undo, newBundles, result);
+                for (int i = 0; i < parts.Count; i++)
+                    parts[i].Import.FixHairLods(parts[i].Items, undo, result);
             }
             catch
             {

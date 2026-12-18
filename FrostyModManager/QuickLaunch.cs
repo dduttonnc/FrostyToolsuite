@@ -15,7 +15,7 @@ using System.Windows;
 
 namespace FrostyModManager
 {
-    // [DAI fix] Launch on the Load Profile window and desktop shortcuts: starts the game with a pack when ModData is already built, without loading the cache or the mod list
+    // [Fork] Launch on the Load Profile window and desktop shortcuts: starts the game with a pack when ModData is already built, without loading the cache or the mod list
     public static class QuickLaunch
     {
         public enum Result
@@ -113,7 +113,7 @@ namespace FrostyModManager
                     FileSystemManager fs = new FileSystemManager(Config.Get<string>("GamePath", "", ConfigScope.Game));
                     foreach (FileSystemSource source in ProfilesLibrary.Sources)
                         fs.AddSource(source.Path, source.SubDirs);
-                    fs.Initialize();
+                    fs.Initialize(KeyManager.Instance.GetKey("Key1"));
 
                     FrostyModExecutor check = new FrostyModExecutor { CheckOnly = true };
                     if (check.Run(fs, cancelToken.Token, task.TaskLogger, modsFolder, packFolder, args, mods.ToArray()) != 0)
@@ -129,7 +129,9 @@ namespace FrostyModManager
                     bool cancelled = false;
                     Application.Current.Dispatcher.Invoke(() =>
                     {
-                        cancelled = !MainWindow.AskDaiSavePatchVersion();
+                        cancelled = !GameWarnings.ConfirmCryptBaseMissing(task, fs.BasePath, "Launch") || !MainWindow.AskDaiSavePatchVersion();
+                        if (!cancelled)
+                            MainWindow.AskSteamNoRestart();
                         Config.Save();
                     });
                     if (cancelled)

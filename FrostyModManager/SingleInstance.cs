@@ -11,7 +11,7 @@ using System.Windows;
 
 namespace FrostyModManager
 {
-    // [DAI fix] Single Instance option: a second Mod Manager asks whether to end the one already running
+    // [Fork] Single Instance option: a second Mod Manager asks whether to end the one already running
     public static class SingleInstance
     {
         private const int RestartWaitMs = 15000;

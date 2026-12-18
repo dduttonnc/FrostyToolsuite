@@ -8,6 +8,70 @@ Tested games: DAI, DAV, MEA, Dead Space (2023), Star Wars Battlefront (2015), SW
 
 Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
+## Not released yet
+
+DAI: ModData is rebuilt once on the next launch, nothing to delete.
+
+### New
+- Delete Everywhere (right-click a mod): deletes it from Frosty, every pack and your input folders. Files go to the Recycle Bin. It warns first, can make a full backup before deleting, and shows a report after
+
+### UI
+- Mods made for another game version no longer open the Installation Report. Their description shows a warning box with both game versions instead (the report can be turned back on in Options > Mods & ModData)
+- Remove Mod(s) is now called Uninstall Mod(s)
+- Right-click an applied mod to disable or uninstall it
+- Options has a sidebar with a search box in both layouts. The page with tabs is gone
+- The Untested Profile warning uses short game names
+
+### QoL
+- Update Profile SDK window: new Skip and Cancel buttons (idea from shoushou1106)
+- Not Installed lists a mod once when it's in your input folders as a .zip and a loose file, in several folders, or downloaded more than once like Mod (2).fbmod. A new option picks which copy shows
+- Input Mod Folders can be reordered. The top folder has the highest priority
+- Restore From Backup shows the backup's age and what you'd lose (games, packs, categories) before you confirm
+- Restore From Backup: new Mods Only button brings the mods back without touching your settings
+- Backup file names include the time
+- Safety copies made before a restore are kept for 30 days
+- Linux: safety copies go to your own Documents folder, and saving a backup inside the Proton prefix asks first (tested on a Steam Deck)
+- Mods missing their .archive file can be moved to the Recycle Bin after a failed install
+
+### Performance
+- Removing, uninstalling or adding lots of mods at once is much faster, and so is the Resources tab
+- The Mod Manager opens faster when your packs hold lots of mods
+
+### General
+- .daimod files are only mentioned when Dragon Age: Inquisition is loaded
+- Crashes that left nothing in the log are now logged, and the next start adds any Frosty crash Windows recorded
+- Launch warns you when CryptBase.dll is missing, before the game hangs or crashes. Antivirus can delete it (idea from shoushou1106)
+
+### DAI
+- Hair mods that only show on Mesh Quality Ultra can show on every setting: new experimental option, off by default
+- Fixed the game hanging in the background with no window when ModData's link to the game's files had become a plain folder
+- A .daimod is only marked as made for your game version when every file it changes is proven to match, and its description says so
+
+### DAV
+- Linux (Steam): Steam no longer asks about 'custom arguments' when Veilguard's Launch Options already have -dataPath (untested on Linux)
+- Veilguard settings have their own page: Options > Dragon Age The Veilguard
+- Steam: new 'Skip Steam Restart' option, off by default. A last resort for the game closing right after launch when Steam runs in Windows compatibility mode. Launch asks about it when it finds that mode (untested on Steam)
+
+### Bug fixes
+- The Resources tab no longer freezes Frosty when 'Show conflicts only' is turned off
+- DAV, Dead Space and NFS Unbound: applying mods no longer skips the game's encrypted startup files (found by shoushou1106)
+- Removing a mod that changed the game's startup files now takes its changes out on the next ModData build
+- Rebuilding the SDK works again for DAI and other older games
+- No more empty strip under the description of mods without screenshots (found by AdamRaichu)
+- Closing the Update Profile SDK window mid-update now stops the update first
+- Uninstall Mod(s) (was Remove Mod(s)) now also deletes the mod's .archive files
+- Installing or updating a mod no longer touches the .archive files of mods with similar names
+- No more crash when adding a mod again whose old .archive file was left behind
+- No more crash or lost mod when adding a file that's already in the Mods folder
+- Export Pack now includes the .archive files some mods need, and collections, so the whole pack imports
+- Export Pack is much faster
+- The Not Installed drawer no longer sticks on 'Reading your input folders...' after you add a folder
+- Linux: the Installation Report no longer freezes Frosty
+- DAI: no more DirectX 'CreateTexture2D' crash from converted .daimods like Blue Faction Uniforms in Haven (found by NoelMoonStone)
+- Windows 11 24H2 and later: no more silent crash while a game opens (a Windows taskbar bug)
+- A mod missing its .archive file no longer makes the next mods in the same .zip fail too
+- Diagnostic Logging names Windows 11 correctly
+
 ## 1.7.9.1
 
 SWBF2 and Star Wars Battlefront (2015) work again after the December 2026 game patches.

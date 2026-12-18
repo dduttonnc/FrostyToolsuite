@@ -12,7 +12,7 @@
                            ResizeMode="CanResize" WindowStartupLocation="CenterScreen" SnapsToDevicePixels="True">
 
     <ctrl:FrostyDockableWindow.Resources>
-        <!-- [DAI fix] Detailed view: one game per row with its name, platform and folder; icons alone were hard to tell apart -->
+        <!-- [Fork] Detailed view: one game per row with its name, platform and folder; icons alone were hard to tell apart -->
         <DataTemplate x:Key="RowTemplate">
             <Grid>
                 <Grid.ColumnDefinitions>
@@ -37,10 +37,17 @@
                         </ComboBox>
                     </StackPanel>
                     <ComboBox Width="190" Height="24" Margin="10,0,0,0" Padding="4,2,4,2" VerticalAlignment="Center" Visibility="Collapsed" ToolTip="Patch version reported to the game,&#x0a;for saves made with DAI Mod Manager.&#x0a;&#x0a;Same setting as in Options > Dragon Age Inquisition." Loaded="PatchComboBox_Loaded" SelectionChanged="PatchComboBox_SelectionChanged" DropDownOpened="PatchComboBox_DropDownOpened" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel"/>
-                    <!-- [DAV fix] Veilguard Early Mod Loader from Options > Launch, as Yes / No -->
-                    <StackPanel Orientation="Horizontal" Margin="10,0,0,0" Visibility="Collapsed" ToolTip="Loads Frosty's mod support before Veilguard starts,&#x0a;so mods apply reliably.&#x0a;Some Windows 10 setups need this.&#x0a;&#x0a;Same setting as Veilguard Early Mod Loader in&#x0a;Options > Launch." Loaded="EarlyLoaderPanel_Loaded">
+                    <!-- [DAV fix] Early Mod Loader and Skip Steam Restart from Options > Dragon Age The Veilguard, as Yes / No -->
+                    <StackPanel Orientation="Horizontal" Margin="10,0,0,0" Visibility="Collapsed" ToolTip="Loads Frosty's mod support before Veilguard starts,&#x0a;so mods apply reliably.&#x0a;Some Windows setups need this.&#x0a;&#x0a;Same setting as Early Mod Loader in&#x0a;Options > Dragon Age The Veilguard." Loaded="EarlyLoaderPanel_Loaded">
                         <TextBlock Text="Early Mod Loader:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
                         <ComboBox Width="58" Height="24" Margin="6,0,0,0" Padding="4,2,4,2" VerticalAlignment="Center" SelectionChanged="EarlyLoaderComboBox_SelectionChanged" DropDownOpened="PatchComboBox_DropDownOpened" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
+                            <ComboBoxItem Content="Yes"/>
+                            <ComboBoxItem Content="No"/>
+                        </ComboBox>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="10,0,0,0" Visibility="Collapsed" ToolTip="Last resort, Steam copies only. Leave it off unless&#x0a;the game closes right after launch with mods and&#x0a;Early Mod Loader and removing Compatibility settings&#x0a;from Steam and the game didn't help.&#x0a;Keeps Steam from restarting Veilguard.&#x0a;The Steam overlay may not show.&#x0a;&#x0a;Same setting as Skip Steam Restart in&#x0a;Options > Dragon Age The Veilguard." Loaded="SteamRestartPanel_Loaded">
+                        <TextBlock Text="Skip Steam Restart:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                        <ComboBox Width="58" Height="24" Margin="6,0,0,0" Padding="4,2,4,2" VerticalAlignment="Center" SelectionChanged="SteamRestartComboBox_SelectionChanged" DropDownOpened="PatchComboBox_DropDownOpened" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
                             <ComboBoxItem Content="Yes"/>
                             <ComboBoxItem Content="No"/>
                         </ComboBox>
@@ -81,7 +88,7 @@
             </Setter>
         </Style>
 
-        <!-- [DAI fix] Simple view (Load Profile View option): the icon grid from earlier versions -->
+        <!-- [Fork] Simple view (Load Profile View option): the icon grid from earlier versions -->
         <ItemsPanelTemplate x:Key="IconPanel">
             <WrapPanel IsItemsHost="True" Orientation="Horizontal"/>
         </ItemsPanelTemplate>
@@ -124,7 +131,7 @@
             </Setter>
         </Style>
 
-        <!-- [DAI fix] a category of games: a header that folds, then its games -->
+        <!-- [Fork] a category of games: a header that folds, then its games -->
         <Style x:Key="CategoryContainerStyle" TargetType="{x:Type GroupItem}">
             <Setter Property="Template">
                 <Setter.Value>
@@ -183,7 +190,7 @@
             </Setter>
         </Style>
 
-        <!-- [DAI fix] Split View and Shelves Load Profile layouts (temporary Layout drop-down), their looks -->
+        <!-- [Fork] Split View and Shelves Load Profile layouts (temporary Layout drop-down), their looks -->
         <local:UntestedVisibilityConverter x:Key="UntestedVisibility"/>
         <PathGeometry x:Key="LpPlus" Figures="M5 12h14 M12 5v14"/>
         <PathGeometry x:Key="LpPencil" Figures="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5Z"/>
@@ -475,7 +482,7 @@
                 <TextBlock x:Name="ProfilePathTextBlock" Foreground="{DynamicResource SecondaryFontBrush}" FontSize="10" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
             <StackPanel x:Name="OriginalHeaderOptions" Grid.Column="1" Orientation="Horizontal" Margin="0,8,8,8">
-                <!-- [DAI fix] the Load Profile View option, switched without reopening the window -->
+                <!-- [Fork] the Load Profile View option, switched without reopening the window -->
                 <TextBlock Text="View:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
                 <ComboBox x:Name="ViewComboBox" Width="85" Height="24" Margin="6,0,12,0" Padding="4,2,4,2" SelectionChanged="ViewComboBox_SelectionChanged">
                     <ComboBoxItem Content="Detailed"/>
@@ -488,10 +495,10 @@
                     <ComboBoxItem Content="Order added"/>
                     <ComboBoxItem x:Name="ManualSortItem" Content="Manual" ToolTip="No automatic sorting.&#x0a;Drag games into the order you want."/>
                 </ComboBox>
-                <!-- [DAI fix] the CPU Threads option, so it can be changed before the cache is built -->
+                <!-- [Fork] the CPU Threads option, so it can be changed before the cache is built -->
                 <TextBlock Text="CPU Threads:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
                 <ComboBox x:Name="ThreadsComboBox" Width="100" Height="24" Margin="6,0,0,0" Padding="4,2,4,2" SelectionChanged="ThreadsComboBox_SelectionChanged"/>
-                <!-- [DAI fix] picks the Load Profile layout: Original, Split View or Shelves; last, like in Shelves -->
+                <!-- [Fork] picks the Load Profile layout: Original, Split View or Shelves; last, like in Shelves -->
                 <Border Width="1" Height="20" Margin="12,0,12,0" Background="{DynamicResource DividerBrush}"/>
                 <TextBlock Text="Layout:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
                 <ComboBox x:Name="LayoutComboBox" Width="100" Height="24" Margin="6,0,0,0" Padding="4,2,4,2" ToolTip="How the Load Profile window looks." SelectionChanged="LayoutComboBox_SelectionChanged">
@@ -499,7 +506,7 @@
                     <ComboBoxItem Content="Split View"/>
                     <ComboBoxItem Content="Shelves"/>
                 </ComboBox>
-                <!-- [DAI fix] the tested / untested / not supported list -->
+                <!-- [Fork] the tested / untested / not supported list -->
                 <Button Content="Supported Games" Height="24" Padding="10,0" Margin="10,0,0,0" VerticalAlignment="Center" Click="SupportedGamesButton_Click" ToolTip="Which games are tested, untested or not supported in this version of Frosty."/>
             </StackPanel>
         </Grid>
@@ -521,9 +528,16 @@
             </StackPanel>
             <!-- [DAI fix] Simple view: shown while Dragon Age Inquisition is the clicked game -->
             <StackPanel x:Name="OriginalOptionsRow" HorizontalAlignment="Right" Orientation="Horizontal">
-                <StackPanel x:Name="SimpleEarlyLoaderPanel" Orientation="Horizontal" Margin="0,0,12,0" Visibility="Collapsed" ToolTip="Loads Frosty's mod support before Veilguard starts,&#x0a;so mods apply reliably.&#x0a;Some Windows 10 setups need this.&#x0a;&#x0a;Same setting as Veilguard Early Mod Loader in&#x0a;Options > Launch.">
+                <StackPanel x:Name="SimpleEarlyLoaderPanel" Orientation="Horizontal" Margin="0,0,12,0" Visibility="Collapsed" ToolTip="Loads Frosty's mod support before Veilguard starts,&#x0a;so mods apply reliably.&#x0a;Some Windows setups need this.&#x0a;&#x0a;Same setting as Early Mod Loader in&#x0a;Options > Dragon Age The Veilguard.">
                     <TextBlock Text="Early Mod Loader:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
                     <ComboBox Width="58" Height="22" Margin="6,0,0,0" Padding="4,1,4,1" VerticalAlignment="Center" SelectionChanged="EarlyLoaderComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
+                        <ComboBoxItem Content="Yes"/>
+                        <ComboBoxItem Content="No"/>
+                    </ComboBox>
+                </StackPanel>
+                <StackPanel x:Name="SimpleSteamRestartPanel" Orientation="Horizontal" Margin="0,0,12,0" Visibility="Collapsed" ToolTip="Last resort, Steam copies only. Leave it off unless&#x0a;the game closes right after launch with mods and&#x0a;Early Mod Loader and removing Compatibility settings&#x0a;from Steam and the game didn't help.&#x0a;Keeps Steam from restarting Veilguard.&#x0a;The Steam overlay may not show.&#x0a;&#x0a;Same setting as Skip Steam Restart in&#x0a;Options > Dragon Age The Veilguard.">
+                    <TextBlock Text="Skip Steam Restart:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                    <ComboBox Width="58" Height="22" Margin="6,0,0,0" Padding="4,1,4,1" VerticalAlignment="Center" SelectionChanged="SteamRestartComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
                         <ComboBoxItem Content="Yes"/>
                         <ComboBoxItem Content="No"/>
                     </ComboBox>
@@ -543,7 +557,7 @@
         
         <Grid Grid.Row="6" Background="{DynamicResource SurfaceAltBrush}" >
             <StackPanel x:Name="OriginalButtonsRight" HorizontalAlignment="Right" Orientation="Horizontal">
-                <!-- [DAI fix] Launch starts the game with its selected pack without opening the Mod Manager -->
+                <!-- [Fork] Launch starts the game with its selected pack without opening the Mod Manager -->
                 <Button x:Name="LaunchGameButton" Content="Quick Launch" ToolTip="Launch the game with its mods without opening the Mod Manager." Padding="12,0" Margin="6,6,0,6" Click="LaunchGameButton_OnClick" Style="{StaticResource AccentButtonStyle}"/>
                 <Border Width="1" Margin="8,6,2,6" Background="{DynamicResource SecondaryFontBrush}" Opacity="0.7"/>
                 <Button x:Name="LaunchConfigurationButton" Content="Load" ToolTip="Open the Mod Manager for this game." Padding="12,0" Margin="6,6,0,6" Click="LaunchConfigurationButton_OnClick" Style="{StaticResource AccentButtonStyle}"/>
@@ -556,13 +570,13 @@
             <StackPanel x:Name="OriginalButtonsLeft" HorizontalAlignment="Left" Orientation="Horizontal">
                 <Button x:Name="CancelButton" Content="Cancel" Padding="12,0" Margin="6,6,0,6" Click="CancelButton_OnClick"/>
                 <Button x:Name="ScanButton" Content="Scan" Padding="12,0" Margin="6,6,0,6" Click="ScanButton_OnClick"/>
-                <!-- [DAI fix] a backup can be restored before any game is set up -->
+                <!-- [Fork] a backup can be restored before any game is set up -->
                 <Button x:Name="RestoreBackupButton" Content="Restore Backup" ToolTip="Bring back your settings and mods from a Frosty backup file,&#x0a;or your keys from a Frosty key backup.&#x0a;Backups are made in the Mod Manager, under Advanced." Padding="12,0" Margin="6,6,0,6" Click="RestoreBackupButton_OnClick"/>
             </StackPanel>
         </Grid>
     </Grid>
 
-        <!-- [DAI fix] Split View layout: a slim game list on the left, the clicked game on the right -->
+        <!-- [Fork] Split View layout: a slim game list on the left, the clicked game on the right -->
         <Grid x:Name="V3Root" Visibility="Collapsed">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="300"/>
@@ -706,9 +720,19 @@
                                 <StackPanel x:Name="V3EarlyLoaderPanel" Orientation="Horizontal" Margin="12,10,12,10" Visibility="Collapsed">
                                     <StackPanel Width="250">
                                         <TextBlock Text="Veilguard Early Mod Loader" Foreground="{DynamicResource FontColor}"/>
-                                        <TextBlock Text="Loads Frosty's mod support before Veilguard starts, so mods apply reliably. Some Windows 10 setups need this." FontSize="10.5" Foreground="{DynamicResource SecondaryFontBrush}" TextWrapping="Wrap"/>
+                                        <TextBlock Text="Loads Frosty's mod support before Veilguard starts, so mods apply reliably. Some Windows setups need this." FontSize="10.5" Foreground="{DynamicResource SecondaryFontBrush}" TextWrapping="Wrap"/>
                                     </StackPanel>
                                     <ComboBox Width="70" Height="24" Margin="12,0,0,0" Padding="4,2,4,2" VerticalAlignment="Center" SelectionChanged="EarlyLoaderComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
+                                        <ComboBoxItem Content="Yes"/>
+                                        <ComboBoxItem Content="No"/>
+                                    </ComboBox>
+                                </StackPanel>
+                                <StackPanel x:Name="V3SteamRestartPanel" Orientation="Horizontal" Margin="12,10,12,10" Visibility="Collapsed">
+                                    <StackPanel Width="250">
+                                        <TextBlock Text="Skip Steam Restart" Foreground="{DynamicResource FontColor}"/>
+                                        <TextBlock Text="Last resort. Leave it off unless the game closes right after launch and Early Mod Loader and removing Compatibility settings didn't help. The Steam overlay may not show." FontSize="10.5" Foreground="{DynamicResource SecondaryFontBrush}" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                    <ComboBox Width="70" Height="24" Margin="12,0,0,0" Padding="4,2,4,2" VerticalAlignment="Center" SelectionChanged="SteamRestartComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
                                         <ComboBoxItem Content="Yes"/>
                                         <ComboBoxItem Content="No"/>
                                     </ComboBox>
@@ -738,7 +762,7 @@
             </Grid>
         </Grid>
 
-        <!-- [DAI fix] Shelves layout: categories as boxes side by side, the clicked game in a bar at the bottom -->
+        <!-- [Fork] Shelves layout: categories as boxes side by side, the clicked game in a bar at the bottom -->
         <Grid x:Name="V4Root" Visibility="Collapsed">
             <Grid.RowDefinitions>
                 <RowDefinition Height="46"/>
@@ -830,9 +854,16 @@
                             </StackPanel>
                             <TextBlock Text="Save patch" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}" Visibility="{Binding Visibility, ElementName=V4PatchComboBox}"/>
                             <ComboBox x:Name="V4PatchComboBox" Width="190" Margin="6,0,14,0" Style="{StaticResource LpSmallCombo}" Visibility="Collapsed" ToolTip="Patch version reported to the game,&#x0a;for saves made with DAI Mod Manager.&#x0a;&#x0a;Same setting as in Options > Dragon Age Inquisition." SelectionChanged="PatchComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel"/>
-                            <StackPanel x:Name="V4EarlyLoaderPanel" Orientation="Horizontal" Margin="0,0,14,0" Visibility="Collapsed" ToolTip="Loads Frosty's mod support before Veilguard starts,&#x0a;so mods apply reliably.&#x0a;Some Windows 10 setups need this.&#x0a;&#x0a;Same setting as Veilguard Early Mod Loader in&#x0a;Options > Launch.">
+                            <StackPanel x:Name="V4EarlyLoaderPanel" Orientation="Horizontal" Margin="0,0,14,0" Visibility="Collapsed" ToolTip="Loads Frosty's mod support before Veilguard starts,&#x0a;so mods apply reliably.&#x0a;Some Windows setups need this.&#x0a;&#x0a;Same setting as Early Mod Loader in&#x0a;Options > Dragon Age The Veilguard.">
                                 <TextBlock Text="Early Mod Loader" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
                                 <ComboBox Width="56" Margin="6,0,0,0" Style="{StaticResource LpSmallCombo}" SelectionChanged="EarlyLoaderComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
+                                    <ComboBoxItem Content="Yes"/>
+                                    <ComboBoxItem Content="No"/>
+                                </ComboBox>
+                            </StackPanel>
+                            <StackPanel x:Name="V4SteamRestartPanel" Orientation="Horizontal" Margin="0,0,14,0" Visibility="Collapsed" ToolTip="Last resort, Steam copies only. Leave it off unless&#x0a;the game closes right after launch with mods and&#x0a;Early Mod Loader and removing Compatibility settings&#x0a;from Steam and the game didn't help.&#x0a;Keeps Steam from restarting Veilguard.&#x0a;The Steam overlay may not show.&#x0a;&#x0a;Same setting as Skip Steam Restart in&#x0a;Options > Dragon Age The Veilguard.">
+                                <TextBlock Text="Skip Steam Restart" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                                <ComboBox Width="56" Margin="6,0,0,0" Style="{StaticResource LpSmallCombo}" SelectionChanged="SteamRestartComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
                                     <ComboBoxItem Content="Yes"/>
                                     <ComboBoxItem Content="No"/>
                                 </ComboBox>

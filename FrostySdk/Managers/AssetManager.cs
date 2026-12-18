@@ -50,7 +50,7 @@ namespace FrostySdk.Managers
 
             public void FilterAndAddBundleData(DbObject baseList, DbObject deltaList) => AddPreparedBundleData(PrepareBundleData(baseList, deltaList));
 
-            // [DAI fix] the slow part runs on any thread; AddPreparedBundleData applies it in order
+            // [Fork] the slow part runs on any thread; AddPreparedBundleData applies it in order
             public static PreparedBundleData PrepareBundleData(DbObject baseList, DbObject deltaList)
             {
                 return new PreparedBundleData
@@ -120,7 +120,7 @@ namespace FrostySdk.Managers
             private static List<PreparedEntry> PrepareList(DbObject baseList, DbObject deltaList, string listName)
             {
                 long matchStart = LoadTimings.Now;
-                // [DAI fix] was a scan of the whole base list for every patched entry
+                // [Fork] was a scan of the whole base list for every patched entry
                 Dictionary<Sha1, DbObject> baseBySha1 = new Dictionary<Sha1, DbObject>();
                 if (baseList != null)
                 {
@@ -341,7 +341,7 @@ namespace FrostySdk.Managers
                     {
                         WriteToLog("Processing patch results");
 
-                        // [DAI fix] was a list, so checking every ebx against it took many minutes on Veilguard
+                        // [Fork] was a list, so checking every ebx against it took many minutes on Veilguard
                         HashSet<Guid> foundObjs = new HashSet<Guid>();
                         List<EbxAssetEntry> modifiedObjs = new List<EbxAssetEntry>();
                         List<EbxAssetEntry> addedObjs = new List<EbxAssetEntry>();
@@ -411,7 +411,7 @@ namespace FrostySdk.Managers
             }
         }
 
-        // [DAI fix] every loader runs at the CPU priority option and can list what it loads on the splash screen
+        // [Fork] every loader runs at the CPU priority option and can list what it loads on the splash screen
         private void LoadAssets(IAssetLoader loader, BinarySbDataHelper helper)
         {
             Thread thread = Thread.CurrentThread;
@@ -1516,7 +1516,7 @@ namespace FrostySdk.Managers
         #endregion
 
         #region -- Process Functions --
-        // [DAI fix] timed for the log; these run on the loading thread
+        // [Fork] timed for the log; these run on the loading thread
         private void ProcessBundleEbx(DbObject sb, int bundleId, BinarySbDataHelper helper)
         {
             long start = LoadTimings.Now;
@@ -1660,7 +1660,7 @@ namespace FrostySdk.Managers
             return ProcessTocChunks(toc, superBundleName, helper, isBase);
         }
 
-        // [DAI fix] split from the above so the loader can read tocs on other threads
+        // [Fork] split from the above so the loader can read tocs on other threads
         private DbObject AddTocChunkEntries(DbObject toc, string superBundleName, BinarySbDataHelper helper, bool isBase)
         {
             if (isBase && !(ProfilesLibrary.DataVersion == (int)ProfileVersion.DragonAgeInquisition || ProfilesLibrary.DataVersion == (int)ProfileVersion.Battlefield4 || ProfilesLibrary.DataVersion == (int)ProfileVersion.NeedForSpeed || ProfilesLibrary.DataVersion == (int)ProfileVersion.PlantsVsZombiesGardenWarfare2 || ProfilesLibrary.DataVersion == (int)ProfileVersion.NeedForSpeedRivals ||
@@ -1947,7 +1947,7 @@ namespace FrostySdk.Managers
                     return false;
 
                 uint version = reader.ReadUInt();
-                // [DAI fix] per-game revision, so a release that changes one game's cache rebuilds only that game
+                // [Fork] per-game revision, so a release that changes one game's cache rebuilds only that game
                 if (version != CacheVersion + DataVersions.CacheRevision)
                     return false;
 

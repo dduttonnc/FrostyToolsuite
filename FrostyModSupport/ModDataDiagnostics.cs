@@ -14,7 +14,7 @@ using System.Text;
 
 namespace Frosty.ModSupport
 {
-    // [DAI fix] Diagnostic Logging: checks run on every launch that ModData's links open and the files Frosty rewrote read back
+    // [Fork] Diagnostic Logging: checks run on every launch that ModData's links open and the files Frosty rewrote read back
     public static class ModDataDiagnostics
     {
         public static void CheckLinks(string modDataPath)

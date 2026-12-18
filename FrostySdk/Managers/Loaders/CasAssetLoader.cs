@@ -22,7 +22,7 @@ namespace FrostySdk.Managers
     {
         internal partial class CasAssetLoader : IAssetLoader
         {
-            // [DAI fix] same order as the old list, without a full search for every bundle name
+            // [Fork] same order as the old list, without a full search for every bundle name
             private class BundleList
             {
                 private readonly List<BaseBundleInfo> items = new List<BaseBundleInfo>();
@@ -47,7 +47,7 @@ namespace FrostySdk.Managers
                 public List<BaseBundleInfo> ToList() => items.FindAll(bi => bi != null);
             }
 
-            // [DAI fix] parsed ahead on the worker pool, added here in the original order
+            // [Fork] parsed ahead on the worker pool, added here in the original order
             public void Load(AssetManager parent, BinarySbDataHelper helper)
             {
                 // [DAV fix] Veilguard has far more assets than the other games and gets its own faster path

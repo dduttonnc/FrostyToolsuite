@@ -25,6 +25,26 @@ Online only games (Plants vs Zombies Garden Warfare, Anthem, Need for Speed Edge
 Frosty can mod games with online parts using single player mods, but it will never bypass anti-cheat itself.
 Games with anti-cheat that aren't 100% online, like Plants vs Zombies Garden Warfare 2, can be loaded with a warning first. Their anti-cheat may stop mods from loading.
 
+## Delisted games
+
+EA has delisted these Frostbite games on PC, so I will never be able to test them with the Mod Manager. Whether they work depends on community testing and feedback. If you still own one, please let us know how it goes on [Discord](https://discord.gg/Fwxf3sxRu5).
+
+The Mod Manager can load these, but they are untested:
+
+* FIFA 17, 18, 19, 20, 21, 22 and 23 (2016 to 2022)
+* Madden NFL 19, 20, 22 and 23 (2018 to 2022)
+
+Frosty has no game profile for these, so the Mod Manager can't load them:
+
+* Battlefield: Bad Company 2 (2010)
+* Medal of Honor: Warfighter (2012)
+* Need for Speed: The Run (2011)
+* Madden NFL 21 (2020)
+* EA Sports FC 24 (2023) and EA Sports FC 25 (2024)
+* Madden NFL 24 (2023) and Madden NFL 25 (2024)
+
+Anthem (2019) is delisted too, but it's online only and its servers are closed, so it stays Not Supported.
+
 ## Release
 
 Download the latest release from [releases](https://github.com/dduttonnc/FrostyToolsuite/releases/latest). 
@@ -77,3 +97,7 @@ The icons from Lucide, and the `FrostyLucide.ttf` icon font built from them, kee
 The Mesh Variation Database plugin (`Plugins/MeshVariationDbPlugin`) keeps its own license, GPL-3. The full text is in its `LICENSE` file.
 
 The other icon sets, and the `Frosty<set>.ttf` icon fonts built from them, keep their own licenses too: Tabler Icons, Phosphor Icons and Ionicons are MIT, Material Design Icons is Apache 2.0. The Material icons were made into a font and resized, nothing else was changed. The full texts are next to the Lucide one (`Tabler-LICENSE.txt`, `Phosphor-LICENSE.txt`, `Material-LICENSE.txt`, `Ionicons-LICENSE.txt`).
+
+The Autodesk FBX SDK (`libfbxsdk.dll`), which the Editor uses to export and import FBX files, keeps its own license from Autodesk:
+
+> This software contains Autodesk® FBX® code developed by Autodesk, Inc. Copyright 2019 Autodesk, Inc. All rights, reserved. Such code is provided “as is” and Autodesk, Inc. disclaims any and all warranties, whether express or implied, including without limitation the implied warranties of merchantability, fitness for a particular purpose or non-infringement of third party rights. In no event shall Autodesk, Inc. be liable for any direct, indirect, incidental, special, exemplary, or consequential damages (including, but not limited to, procurement of substitute goods or services; loss of use, data, or profits; or business interruption) however caused and on any theory of liability, whether in contract, strict liability, or tort (including negligence or otherwise) arising in any way out of such code.

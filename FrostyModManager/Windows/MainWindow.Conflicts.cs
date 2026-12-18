@@ -8,7 +8,7 @@ namespace FrostyModManager
 {
     public partial class MainWindow
     {
-        // [DAI fix] mods that replace only part of another mod are logged, and shown in a box where they can be turned off or ignored
+        // [Fork] mods that replace only part of another mod are logged, and shown in a box where they can be turned off or ignored
         // false means the player cancelled; action names the step that follows, null when nothing does.
         // [DAV fix] withSwapLibrary: the swap library warning goes in the same box, or on its own when there are no conflicts
         private bool CheckModConflicts(string action, ICollection<IFrostyMod> onlyWith = null, bool withSwapLibrary = false)
@@ -74,7 +74,7 @@ namespace FrostyModManager
                 mods, action, "Cancel", SwapLibraryTutorial != null ? "How to make a custom swap library" : null, OpenSwapLibraryTutorial);
         }
 
-        // [DAI fix] Frosty never gets around anti-cheat; the player is told before mods are applied
+        // [Fork] Frosty never gets around anti-cheat; the player is told before mods are applied
         private bool CheckAntiCheat(string action)
         {
             string profile = ProfilesLibrary.ProfileName;
@@ -82,6 +82,35 @@ namespace FrostyModManager
                 return true;
 
             return GameWarnings.Confirm(this, GameWarnings.AntiCheat, profile, "Anti-cheat", Windows.PrelaunchWindow2.AntiCheatWarning(ProfilesLibrary.DisplayName), null, action);
+        }
+
+        // [DAI fix] asked while ModData is built; true fixes the hair now and turns the option on
+        private bool AskHairLodFix(List<string> mods)
+        {
+            if (App.LaunchGameImmediately || GameWarnings.IsTurnedOff(GameWarnings.HairLods, ProfilesLibrary.ProfileName))
+                return false;
+
+            GameWarningWindow win = new GameWarningWindow("Hair Needs Mesh Quality Ultra",
+                (mods.Count == 1 ? "This hair mod only replaces" : $"These {mods.Count} hair mods only replace") + " the most detailed version of the hair, so the game's own hair shows when Mesh Quality is below Ultra, and on characters further from the camera.\r\n\r\n"
+                + "Frosty can make the hair show on every Mesh Quality setting by copying it into every detail level while it applies mods. This doesn't repair the mod files: they stay as they are, and the change is only made in the game's ModData.\r\n\r\n"
+                + "Turn On Hair Fix also turns on Fix Hair Mods That Need Ultra in Options (Dragon Age Inquisition > Mods), so it stays on for every launch. You can turn it off there at any time.\r\n\r\n"
+                + "This is experimental and has only been tested with a few hair mods. Please let us know how it works for yours.",
+                mods, "Turn On Hair Fix", "Not Now", null, null);
+            System.Windows.Window owner = System.Windows.Application.Current.Windows.OfType<System.Windows.Window>().FirstOrDefault(w => w.IsActive) ?? this;
+            if (owner.IsLoaded)
+                win.Owner = owner;
+            else
+                win.WindowStartupLocation = System.Windows.WindowStartupLocation.CenterScreen;
+            win.ShowDialog();
+
+            if (win.DontWarnAgain)
+                GameWarnings.TurnOff(GameWarnings.HairLods, ProfilesLibrary.ProfileName);
+            if (!win.Continue)
+                return false;
+
+            Config.Add(Frosty.Core.Windows.DaiPatchVersionOptionsData.HairLodKey, true, ConfigScope.Game);
+            Config.Save();
+            return true;
         }
 
         // [MEC fix] Frosty no longer includes the offline fix, so the player is told where to get it
@@ -95,6 +124,11 @@ namespace FrostyModManager
                 "Since EA shut down its servers, Mirror's Edge Catalyst gets stuck on the server warning when it starts. xpawelsky's offline fix gets it past the warning, and Frosty no longer includes it.\r\n\r\n"
                 + "Get it from the link below and follow its install steps, then launch again. Frosty leaves it in the game folder.",
                 null, action, "Cancel", "Get the offline fix (xpawelsky's GitHub page)", OpenMecOfflineFixPage);
+        }
+
+        private bool CheckCryptBase(string action)
+        {
+            return App.LaunchGameImmediately || GameWarnings.ConfirmCryptBaseMissing(this, fs.BasePath, action);
         }
 
         private static void OpenMecOfflineFixPage()

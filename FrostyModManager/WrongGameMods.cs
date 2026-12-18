@@ -11,7 +11,7 @@ using System.Windows;
 
 namespace FrostyModManager
 {
-    // [DAI fix] mods made for another game: say which game, and move strays found in this game's Mods folder
+    // [Fork] mods made for another game: say which game, and move strays found in this game's Mods folder
     public static class WrongGameMods
     {
         public static string Error(string modProfile)

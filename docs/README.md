@@ -11,6 +11,7 @@ Anything we haven't proven in the code or in game is marked **unverified**.
 - [mod-apply.md](mod-apply.md): what happens on Launch or Build ModData, the ModData folder, when it rebuilds
 - [dai.md](dai.md): Dragon Age: Inquisition specifics (chunks, how the game stores and streams textures, DLC bundles, binary superbundles, the 63 bone limit, .daimod conversion)
 - [dav-and-mea.md](dav-and-mea.md): how Veilguard and Andromeda differ from DAI
+- [dav-cloth.md](dav-cloth.md): Veilguard cloth meshes (the wrapping res, the simulation res, how a vertex follows the cloth)
 - [editor.md](editor.md): projects, save formats, exporting mods, plugins
 
 The change history is in [CHANGELOG.md](CHANGELOG.md) (Mod Manager) and [EDITOR_CHANGELOG.md](EDITOR_CHANGELOG.md) (Editor).
@@ -41,4 +42,4 @@ The solution is `FrostyEditor/FrostyEditor.sln`.
 - If a release changes what Frosty writes for a game, raise that game's number in `FrostySdk/DataVersions.cs`. See [cache.md](cache.md) and [mod-apply.md](mod-apply.md).
 - Every change gets a line in the notes files. Mod Manager: `QUICK_NOTES.md`, `PATCH_NOTES.md`, `FrostyEditor/ChangeLog.txt`, `docs/CHANGELOG.md`. Editor: `EDITOR_QUICK_NOTES.md`, `EDITOR_PATCH_NOTES.md`, `FrostyEditor/EditorChangeLog.txt`, `docs/EDITOR_CHANGELOG.md`.
 - The update window downloads `FrostyEditor/ChangeLog.txt` (or `EditorChangeLog.txt` in the Editor) from main and shows everything above the line holding `" - " + BuildVersion` (`UpdateCheckerWindow`). Keep their `vX - <build date>` headers exactly in that form. Both files start with a UTF-8 BOM, keep it.
-- Versions: alpha builds are `1.7.9-A1`, `-A2`..., betas `-B1`..., and the full release drops the suffix. Only `AssemblyInformationalVersion` (both `Properties/AssemblyInfo.cs`) gets the suffix, the file version stays four numbers. `BuildVersion` in `FrostyPlugin/App.cs` is the release tag (build date, e.g. `2026.12.08.1`) and is what the update check compares. Alpha and beta builds get their own notes sections, merged into one at the full release.
+- Versions: alpha builds are `1.7.9-A1`, `-A2`..., betas `-B1`..., and the full release drops the suffix. Only `AssemblyInformationalVersion` (both `Properties/AssemblyInfo.cs`) gets the suffix, the file version stays four numbers. `BuildVersion` in `FrostyPlugin/App.cs` is the release tag (build date, e.g. `2026.12.08.1`) and is what the update check compares. The Editor only counts releases with "Editor" in their GitHub title, so a release that ships the Editor needs it there. Alpha and beta builds get their own notes sections, merged into one at the full release.

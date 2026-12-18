@@ -9,7 +9,7 @@ using System.Windows.Media.Imaging;
 
 namespace Frosty.Controls
 {
-    // [DAI fix] the small white icons can't be seen on the light themes, so there they are redrawn in the theme's icon color
+    // [Fork] the small white icons can't be seen on the light themes, so there they are redrawn in the theme's icon color
     public static class FrostyIconTint
     {
         private const int MaxIconSize = 64;
@@ -103,7 +103,7 @@ namespace Frosty.Controls
                     return;
 
                 ImageSource original = originals.TryGetValue(current, out ImageSource found) ? found : current;
-                // [DAI fix] the Icons option swaps some pictures for line icons
+                // [Fork] the Icons option swaps some pictures for line icons
                 ImageSource replaced = FrostyIconSet.Replace(original);
                 if (replaced != null && !originals.TryGetValue(replaced, out _))
                     originals.Add(replaced, original);

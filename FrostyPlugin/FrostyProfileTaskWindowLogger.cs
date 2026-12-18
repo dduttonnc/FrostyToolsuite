@@ -70,9 +70,9 @@ namespace Frosty.Core
                 Source = this
             });
 
-            parent.TaskbarItemInfo.ProgressState = TaskbarItemProgressState.Normal;
+            TaskbarProgress.For(parent).ProgressState = TaskbarItemProgressState.Normal;
 
-            BindingOperations.SetBinding(parent.TaskbarItemInfo, TaskbarItemInfo.ProgressValueProperty, new Binding("Progress")
+            BindingOperations.SetBinding(TaskbarProgress.For(parent), TaskbarItemInfo.ProgressValueProperty, new Binding("Progress")
             {
                 Converter = new DelegateBasedValueConverter(),
                 ConverterParameter = new Func<object, object>(delegate (object value) {
