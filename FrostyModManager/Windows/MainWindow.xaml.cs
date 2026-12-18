@@ -1898,7 +1898,12 @@ namespace FrostyModManager
                 }
             }
 
-            lock (availableMods) availableMods.Add(collection);
+            lock (availableMods)
+            {
+                // [Fork] installing a collection again used to list it twice
+                availableMods.RemoveAll(a => a is FrostyModCollection && string.Equals(a.Filename, collection.Filename, StringComparison.OrdinalIgnoreCase));
+                availableMods.Add(collection);
+            }
 
             return collection;
         }
@@ -3424,6 +3429,7 @@ namespace FrostyModManager
         {
             IFrostyMod lastInstalledMod = null;
             List<ImportErrorInfo> errors = new List<ImportErrorInfo>();
+            List<string> missingArchive = new List<string>();
             HashSet<IFrostyMod> installedBefore = new HashSet<IFrostyMod>(availableMods);
 
             PackManifest packManifest = null;
@@ -3446,6 +3452,9 @@ namespace FrostyModManager
                             List<CompressedFileInfo> daimods = new List<CompressedFileInfo>();
                             int fbpacks = 0;
                             int refused = 0;
+                            int noArchive = 0;
+                            bool readFailed = false;
+                            bool otherFiles = false;
 
                             // create decompressor
                             IDecompressor decompressor = new SharpSevenZipDecompressor();
@@ -3461,6 +3470,7 @@ namespace FrostyModManager
 
                                 foreach (CompressedFileInfo compressedFi in decompressor.EnumerateFiles())
                                 {
+                                    otherFiles |= !OnlyModOrNote(compressedFi.Extension);
                                     if (compressedFi.Extension == ".fbpack")
                                     {
                                         //create temp file
@@ -3518,7 +3528,8 @@ namespace FrostyModManager
                                             }
                                         }
                                     }
-                                    else if (compressedFi.Extension == ".archive")
+                                    // [Fork] any letter case
+                                    else if (string.Equals(compressedFi.Extension, ".archive", StringComparison.OrdinalIgnoreCase))
                                     {
                                         archives.Add(compressedFi.Filename);
                                     }
@@ -3539,6 +3550,7 @@ namespace FrostyModManager
                             catch
                             {
                                 errors.Add(new ImportErrorInfo() { filename = fi.Name, error = "Failed to read Archive." });
+                                readFailed = true;
                             }
 
                             if (mods.Count == 0 && fbpacks == 0 && daimods.Count == 0)
@@ -3556,10 +3568,13 @@ namespace FrostyModManager
                                 if (format[i] == 0)
                                 {
                                     // old legacy format requires an archive
-                                    if (!archives.Contains(mod.Replace(".fbmod", "_01.archive")))
+                                    if (!archives.Contains(Path.GetFileNameWithoutExtension(mod) + "_01.archive", StringComparer.OrdinalIgnoreCase))
                                     {
                                         errors.Add(new ImportErrorInfo() { filename = mod, error = "Mod is missing the archive component." });
                                         mods.RemoveAt(i);
+                                        // [Fork] format used to stay behind, so later mods were checked with the wrong format
+                                        format.RemoveAt(i);
+                                        noArchive++;
                                         i--;
                                         continue;
                                     }
@@ -3578,11 +3593,17 @@ namespace FrostyModManager
                                 }
                             }
 
+                            // [Fork] only a file with nothing else in it that could install
+                            if (noArchive > 0 && mods.Count == 0 && fbpacks == 0 && daimods.Count == 0 && collections.Count == 0 && refused == 0 && !readFailed && !otherFiles && archives.Count == 0)
+                                missingArchive.Add(fi.FullName);
+
                             // remove unreferenced .archives
                             for (int i = 0; i < archives.Count; i++)
                             {
                                 string archive = archives[i];
-                                if (!mods.Contains(archive.Replace("_01.archive", ".fbmod")))
+                                // [Fork] every name_NN.archive, not just _01
+                                Match owner = Regex.Match(archive, @"^(.+)_[0-9]+\.archive$", RegexOptions.IgnoreCase);
+                                if (!owner.Success || !mods.Contains(owner.Groups[1].Value + ".fbmod", StringComparer.OrdinalIgnoreCase))
                                 {
                                     archives.RemoveAt(i);
                                     i--;
@@ -3703,9 +3724,14 @@ namespace FrostyModManager
                             if (!newFormat)
                             {
                                 // make sure mod has archive file
-                                if (!File.Exists(fi.FullName.Replace(".fbmod", "_01.archive")))
+                                // [Fork] built from the file name: Replace also changed ".fbmod" in folder names
+                                if (!File.Exists(Path.Combine(fi.DirectoryName, Path.GetFileNameWithoutExtension(fi.Name) + "_01.archive")))
                                 {
                                     errors.Add(new ImportErrorInfo { filename = fi.Name, error = "Mod is missing the archive component." });
+                                    // [Fork] not offered when the archive may only be misnamed, as with a repeated download like Mod (2).fbmod
+                                    string downloadName = Regex.Replace(Path.GetFileNameWithoutExtension(fi.Name), @"\s*\(\d+\)$", "");
+                                    if (!File.Exists(Path.Combine(fi.DirectoryName, downloadName + "_01.archive")))
+                                        missingArchive.Add(fi.FullName);
                                     continue;
                                 }
                             }
@@ -3804,6 +3830,9 @@ namespace FrostyModManager
                 win.ShowDialog();
             }
 
+            if (missingArchive.Count > 0)
+                OfferDeleteMissingArchive(missingArchive);
+
             if (packManifest != null)
             {
                 if (AddPack(UniquePackName(packManifest.name)))
@@ -3811,10 +3840,14 @@ namespace FrostyModManager
                     List<IFrostyMod> packMods = new List<IFrostyMod>();
                     foreach (string modName in packManifest.mods)
                     {
-                        FrostyMod mod = availableMods.Find((IFrostyMod a) =>
+                        // [Fork] collections too
+                        IFrostyMod mod = availableMods.Find((IFrostyMod a) =>
                         {
                             return a.Filename.CompareTo(modName) == 0;
-                        }) as FrostyMod;
+                        });
+                        // [Fork] a mod that an installed collection now holds, as when packs load at startup
+                        if (mod == null)
+                            mod = availableMods.OfType<FrostyModCollection>().SelectMany(c => c.Mods).FirstOrDefault(a => a.Filename == modName);
 
                         if (mod != null)
                             packMods.Add(mod);
@@ -4566,15 +4599,22 @@ namespace FrostyModManager
                     using (ZipArchive archive = ZipFile.Open(filename, ZipArchiveMode.Create))
                     {
                         int progress = 0;
+                        HashSet<string> written = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                         foreach (FrostyAppliedMod mod in selectedPack.AppliedMods)
                         {
-                            if (mod.Mod == null || mod.Mod is FrostyModCollection)
+                            if (mod.Mod == null)
                                 continue;
                             
                             task.Update(mod.Mod.Filename, (progress / (double)selectedPack.AppliedMods.Count) * 100);
                             progress++;
                             
-                            archive.CreateEntryFromFile(((FrostyMod)mod.Mod).Path, mod.Mod.Filename);
+                            // [Fork] .archive files and collections used to be left out, so the pack failed to import
+                            foreach (string part in PackFiles(mod.Mod))
+                            {
+                                // stored, not deflated: mod data is already compressed
+                                if (written.Add(Path.GetFileName(part)))
+                                    archive.CreateEntryFromFile(part, Path.GetFileName(part), CompressionLevel.NoCompression);
+                            }
                         }
 
                         ZipArchiveEntry manifestEntry = archive.CreateEntry("manifest.json");
@@ -4603,6 +4643,21 @@ namespace FrostyModManager
             {
                 Process.Start(filepath);
             }
+        }
+
+        private static List<string> PackFiles(IFrostyMod mod)
+        {
+            List<string> mods = new List<string> { mod.Path };
+            if (mod is FrostyModCollection collection)
+                mods.AddRange(collection.ListedModPaths.Where(File.Exists));
+
+            List<string> files = new List<string>();
+            foreach (string path in mods)
+            {
+                files.Add(path);
+                files.AddRange(ModArchives(path));
+            }
+            return files;
         }
 
         private void packImport_Click(object sender, RoutedEventArgs e)
