@@ -4365,7 +4365,11 @@ namespace FrostyModManager
 
             if (conflictsTabItem.IsSelected && showOnlyReplacementsCheckBox.IsChecked == false)
             {
-                showOnlyReplacementsCheckBox.IsChecked = true;
+                // [Fork] once turned off, Show conflicts only stays off until Frosty closes
+                if (showAllResources)
+                    UpdateConflicts();
+                else
+                    showOnlyReplacementsCheckBox.IsChecked = true;
             }
             else if (conflictsTabItem.IsSelected && showOnlyReplacementsCheckBox.IsChecked == true)
             {
@@ -4486,8 +4490,11 @@ namespace FrostyModManager
             RefreshFilter();
         }
 
+        private bool showAllResources;
+
         private void PART_ShowOnlyReplacementsCheckBox_Checked(object sender, RoutedEventArgs e)
         {
+            showAllResources = false;
             UpdateConflicts();
 
             // Re-run filter since we might be filtering on applied mods.
@@ -4500,6 +4507,7 @@ namespace FrostyModManager
 
             if (result == MessageBoxResult.Yes)
             {
+                showAllResources = true;
                 UpdateConflicts();
 
                 // Re-run filter since we might be filtering on applied mods.
