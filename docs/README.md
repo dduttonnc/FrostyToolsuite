@@ -32,6 +32,7 @@ The solution is `FrostyEditor/FrostyEditor.sln`.
 | FrostyShaders | `Shaders` | Viewport shader sources (see building.md) |
 | FrostyCmd, FrostyStringGeneration | | Command line tools |
 | Plugins | `Plugins/*` | Editor and Mod Manager plugins, mostly one project per folder (`Plugins/Fifa` holds six) |
+| | `tools` | Scripts for working on the fork, not part of the build |
 
 `Plugins/DatapathFixPlugin` and `Plugins/MeshVariationDbPlugin` are git submodules (J-Lyt's repos), so clone with `--recurse-submodules`.
 
@@ -39,7 +40,7 @@ The solution is `FrostyEditor/FrostyEditor.sln`.
 
 - Our code changes carry a short marker comment: `[DAI fix]`, and `[DAV fix]`, `[MEA fix]`, `[DS fix]`, `[SWBF2 fix]`, `[MEC fix]`, `[NFSU fix]`, `[SWBF fix]`, `[GW2 fix]` for those games, `[Editor fix]` in the Editor. `[DAI fix]` is also used for general fixes that started as DAI work. Grep for them to find what this fork changed.
 - Keep a fix to its game where you can: check `ProfilesLibrary.IsLoaded(ProfileVersion.X)` (or the `IsDai` helper in the executor).
-- If a release changes what Frosty writes for a game, raise that game's number in `FrostySdk/DataVersions.cs`. See [cache.md](cache.md) and [mod-apply.md](mod-apply.md).
+- If a release changes what Frosty writes for a game, raise that game's number in `FrostySdk/DataVersions.cs`. See [cache.md](cache.md) and [mod-apply.md](mod-apply.md). Before each release, `tools\Check-DataVersions.ps1` lists the changes since the last release that may need it and the games whose numbers weren't raised.
 - Every change gets a line in the notes files. Mod Manager: `QUICK_NOTES.md`, `PATCH_NOTES.md`, `FrostyEditor/ChangeLog.txt`, `docs/CHANGELOG.md`. Editor: `EDITOR_QUICK_NOTES.md`, `EDITOR_PATCH_NOTES.md`, `FrostyEditor/EditorChangeLog.txt`, `docs/EDITOR_CHANGELOG.md`.
 - The update window downloads `FrostyEditor/ChangeLog.txt` (or `EditorChangeLog.txt` in the Editor) from main and shows everything above the line holding `" - " + BuildVersion` (`UpdateCheckerWindow`). Keep their `vX - <build date>` headers exactly in that form. Both files start with a UTF-8 BOM, keep it.
 - Versions: alpha builds are `1.7.9-A1`, `-A2`..., betas `-B1`..., and the full release drops the suffix. Only `AssemblyInformationalVersion` (both `Properties/AssemblyInfo.cs`) gets the suffix, the file version stays four numbers. `BuildVersion` in `FrostyPlugin/App.cs` is the release tag (build date, e.g. `2026.12.08.1`) and is what the update check compares. The Editor only counts releases with "Editor" in their GitHub title, so a release that ships the Editor needs it there. Alpha and beta builds get their own notes sections, merged into one at the full release.

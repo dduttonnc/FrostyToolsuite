@@ -76,6 +76,7 @@ This is a merge of multiple forks with multiple bug fixes, performance enhanceme
 * **Dead Space (2023) mod support**: based on HarGabt's Frosty 1.0.7 fork, https://github.com/HarGabt/FrostyToolsuite
 * **Mirror's Edge Catalyst offline fix** (not included, get it from the link): xpawelsky, https://github.com/xpawelsky/me-catalyst-offline-menu-fix
 * **Bioware Localization plugin**: KrrKs
+* **Veilguard swap library guide** (Help > Guides in the Mod Manager and Editor): Naerys, aka NaerysDellamorte, used with her permission
 * **Mesh Variation Database plugin**: J-Lyt, https://github.com/J-Lyt/MeshVariationDbPlugin. We use a fork with two Find & Replace fixes for older games, https://github.com/dduttonnc/MeshVariationDbPlugin
 * **Contributors along the way**: Mophead, Wannkunstbeikor, Brawltendo, Dyvinia, Zhpete, NoOneOfSignificance, AllyJaxx, MrJTGaming, Wavebend, CosmicDreamsofCode
 * **Frosty Toolsuite v2**, the next generation, is at https://github.com/FrostyToolsuite/FrostyToolsuite
