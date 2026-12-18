@@ -113,9 +113,6 @@ namespace MeshSetPlugin
         // [Editor fix] chunk and depot edits wait until every LOD imported, so a failed import changes nothing
         private readonly List<Action> m_pendingEdits = new List<Action>();
 
-        // [DAV fix] box of the vertices that count for each skeleton bone, gathered while the sections are written
-        private readonly Dictionary<ushort, float[]> m_boneBoxes = new Dictionary<ushort, float[]>();
-
         // [DAV fix] set while importing a mesh that has a cloth wrapping res
         private ClothWrappingImport m_cloth;
 
@@ -164,7 +161,6 @@ namespace MeshSetPlugin
             }
 
             m_pendingEdits.Clear();
-            m_boneBoxes.Clear();
 
             // [DAV fix] a cloth mesh's wrapping res is rebuilt along with the mesh
             m_cloth = ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard) ? ClothWrappingImport.Create(entry, m_resEntry, m_logger, DavReshapeCloth) : null;
@@ -334,8 +330,6 @@ namespace MeshSetPlugin
                 {
                     m_meshSet.BoundingBox = ToBox(meshMin, meshMax);
                 }
-
-                RebuildBoneBoxes();
             }
 
             // written before anything changes, so a failure here also leaves the project as it was
@@ -2108,7 +2102,6 @@ namespace MeshSetPlugin
                                             {
                                                 boxMin = Vector3.Min(boxMin, new Vector3(position.X, position.Y, position.Z));
                                                 boxMax = Vector3.Max(boxMax, new Vector3(position.X, position.Y, position.Z));
-                                                GrowBoneBoxes(meshSection, position, finalBoneIndices, finalBoneWeights);
 
                                                 if (elem.Format == VertexElementFormat.Float3 || elem.Format == VertexElementFormat.Float4)
                                                 {
@@ -2526,66 +2519,6 @@ namespace MeshSetPlugin
             {
                 meshSection.BoundingBox = ToBox(boxMin, boxMax);
             }
-        }
-
-        // [DAV fix] the game keeps a box per bone around the vertices that bone mainly moves
-        private void GrowBoneBoxes(MeshSetSection section, Vector4 position, ushort[] bones, byte[] weights)
-        {
-            if (m_meshSet.Type != MeshType.MeshType_Skinned || !ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard))
-            {
-                return;
-            }
-
-            // between equal weights the game's own boxes follow the bone that comes later in the skeleton
-            int highest = -1;
-            for (int i = 0; i < weights.Length && i < bones.Length; i++)
-            {
-                if (bones[i] < section.BoneList.Count && (highest < 0 || weights[i] > weights[highest] || (weights[i] == weights[highest] && bones[i] >= bones[highest])))
-                {
-                    highest = i;
-                }
-            }
-
-            for (int i = 0; i < weights.Length && i < bones.Length; i++)
-            {
-                if (bones[i] >= section.BoneList.Count || !BoneBoxes.Counts(weights[i], i == highest))
-                {
-                    continue;
-                }
-
-                ushort bone = section.BoneList[bones[i]];
-                if (!m_boneBoxes.TryGetValue(bone, out float[] box))
-                {
-                    m_boneBoxes[bone] = box = new float[] { float.MaxValue, float.MaxValue, float.MaxValue, float.MinValue, float.MinValue, float.MinValue };
-                }
-                BoneBoxes.Grow(box, position.X, position.Y, position.Z);
-            }
-        }
-
-        // [DAV fix] the per-bone boxes stayed as the game's own mesh had them, whatever the new shape and weights
-        private void RebuildBoneBoxes()
-        {
-            if (m_boneBoxes.Count == 0 || m_meshSet.BoneBoxBones.Count == 0 || m_settings == null || string.IsNullOrEmpty(m_settings.SkeletonAsset))
-            {
-                return;
-            }
-
-            dynamic skeleton = App.AssetManager.GetEbx(App.AssetManager.GetEbxEntry(m_settings.SkeletonAsset)).RootObject;
-            List<int> parents = new List<int>();
-            foreach (dynamic parent in skeleton.Hierarchy)
-            {
-                parents.Add((int)parent);
-            }
-
-            List<KeyValuePair<ushort, float[]>> boxes = BoneBoxes.Build(m_meshSet.BoneBoxBones, parents, m_boneBoxes);
-            if (boxes.Count == 0)
-            {
-                return;
-            }
-
-            int before = m_meshSet.BoneBoxBones.Count;
-            m_meshSet.SetBoneBoxes(boxes.Select(b => b.Key), boxes.Select(b => ToBox(new Vector3(b.Value[0], b.Value[1], b.Value[2]), new Vector3(b.Value[3], b.Value[4], b.Value[5]))));
-            m_logger.Log("Mesh import: bounding boxes rebuilt for {0} bones (the mesh had {1}).", boxes.Count, before);
         }
 
         private static AxisAlignedBox ToBox(Vector3 min, Vector3 max)
