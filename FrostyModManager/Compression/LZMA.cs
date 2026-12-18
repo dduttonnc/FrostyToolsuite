@@ -57,7 +57,7 @@ namespace FrostyModManager.Compression
             }
         }
 
-        // [DAI fix] streams to disk and matches the full path, so same-named files in different folders stay apart
+        // [Fork] streams to disk and matches the full path, so same-named files in different folders stay apart
         public void ExtractToFile(CompressedFileInfo fileInfo, string filename)
         {
             using (var executor = new SharpSevenZipExtractor(archiveName))

@@ -158,7 +158,7 @@ namespace FrostyEditor.Windows
 
                 if (buffer.Length > (32 * 1024 * 1024))
                 {
-                    FrostyMessageBox.Show("DEX Archive cannot be larger than 32 MB", "Frosty Editor");
+                    FrostyMessageBox.Show("DEX Archive cannot be larger than 32 MB", "Universal Frosty Editor");
                     DexButtonEnabled();
                     return;
                 }
@@ -195,7 +195,7 @@ namespace FrostyEditor.Windows
 
             if (archive.GetEntry(filename) == null)
             {
-                FrostyMessageBox.Show($"{filename} cannot be found in {archiveName}. It is either missing or stored within a folder.\n\nAll files and folders must be at the root of the archive.", "Frosty Editor");
+                FrostyMessageBox.Show($"{filename} cannot be found in {archiveName}. It is either missing or stored within a folder.\n\nAll files and folders must be at the root of the archive.", "Universal Frosty Editor");
                 return false;
             }
 
@@ -247,7 +247,7 @@ namespace FrostyEditor.Windows
 
             if (string.IsNullOrWhiteSpace(mTTB) || string.IsNullOrWhiteSpace(mATB) || string.IsNullOrWhiteSpace(mCTB) || string.IsNullOrWhiteSpace(mVTB))
             {
-                FrostyMessageBox.Show("Title, Author, Category and Version are mandatory fields", "Frosty Editor");
+                FrostyMessageBox.Show("Title, Author, Category and Version are mandatory fields", "Universal Frosty Editor");
                 return;
             }
 
@@ -256,7 +256,7 @@ namespace FrostyEditor.Windows
             if (invalidChars.Any(mTTB.Contains) || invalidChars.Any(mATB.Contains) || invalidChars.Any(mCTB.Contains) || invalidChars.Any(mVTB.Contains))
             {
                 string invalidCharsJoin = String.Join(" ", invalidChars);
-                FrostyMessageBox.Show($"Invalid Characters: {invalidCharsJoin}", "Frosty Editor");
+                FrostyMessageBox.Show($"Invalid Characters: {invalidCharsJoin}", "Universal Frosty Editor");
                 return;
             }
 
@@ -264,7 +264,7 @@ namespace FrostyEditor.Windows
 
             if (mLTB != "" && (!Uri.IsWellFormedUriString(mLTB, UriKind.Absolute) || !mLTB.StartsWith("https://www.") || !approvedDomains.Any(mLTB.Contains)))
             {
-                FrostyMessageBox.Show("Link must be valid:\n\nhttps://www.nexusmods.com/{GAME}/mods/{ID}\nhttps://www.moddb.com/mods/{MOD}", "Frosty Editor");
+                FrostyMessageBox.Show("Link must be valid:\n\nhttps://www.nexusmods.com/{GAME}/mods/{ID}\nhttps://www.moddb.com/mods/{MOD}", "Universal Frosty Editor");
                 return;
             }
 

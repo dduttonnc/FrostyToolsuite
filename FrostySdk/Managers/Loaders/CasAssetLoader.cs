@@ -1,4 +1,5 @@
-﻿using FrostySdk.IO;
+﻿using FrostySdk.Deobfuscators;
+using FrostySdk.IO;
 using FrostySdk.Managers.Entries;
 using System;
 using System.Collections.Generic;
@@ -19,9 +20,9 @@ namespace FrostySdk.Managers
 
     public partial class AssetManager
     {
-        internal class CasAssetLoader : IAssetLoader
+        internal partial class CasAssetLoader : IAssetLoader
         {
-            // [DAI fix] same order as the old list, without a full search for every bundle name
+            // [Fork] same order as the old list, without a full search for every bundle name
             private class BundleList
             {
                 private readonly List<BaseBundleInfo> items = new List<BaseBundleInfo>();
@@ -46,14 +47,21 @@ namespace FrostySdk.Managers
                 public List<BaseBundleInfo> ToList() => items.FindAll(bi => bi != null);
             }
 
-            // [DAI fix] parsed ahead on the worker pool, added here in the original order
+            // [Fork] parsed ahead on the worker pool, added here in the original order
             public void Load(AssetManager parent, BinarySbDataHelper helper)
             {
+                // [DAV fix] Veilguard has far more assets than the other games and gets its own faster path
+                if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard) && parent.m_fileSystem.CreateDeobfuscator() is NullDeobfuscator)
+                {
+                    LoadVeilguard(parent, helper);
+                    return;
+                }
+
                 List<SuperBundleInfo> sbInfos = new List<SuperBundleInfo>(parent.m_fileSystem.EnumerateSuperBundleInfos());
                 LoadPipeline<PreparedSuperBundle> pipeline = new LoadPipeline<PreparedSuperBundle>(parent, sbInfos.ConvertAll(sbInfo => sbInfo.Name),
                     i => ReadTocs(parent, sbInfos[i], i),
                     sb => sb.Bundles.Count,
-                    (sb, start, count) => ReadBundles(parent, sb.Bundles, start, count));
+                    (sb, start, count) => ReadBundles(parent, sb.Bundles, start, count, data => ParseBundle(parent, data)));
                 int sbCount = pipeline.Count;
 
                 for (int sbIndex = 0; sbIndex < sbCount; sbIndex++)
@@ -331,9 +339,9 @@ namespace FrostySdk.Managers
                 }
             }
 
-            private static DbObject[] ReadBundles(AssetManager parent, List<BaseBundleInfo> bundles, int start, int count)
+            private static T[] ReadBundles<T>(AssetManager parent, List<BaseBundleInfo> bundles, int start, int count, Func<byte[], T> parse)
             {
-                DbObject[] parsed = new DbObject[count];
+                T[] parsed = new T[count];
                 string patchSbPath = "";
                 string baseSbPath = "";
                 NativeReader patchReader = null;
@@ -377,7 +385,7 @@ namespace FrostySdk.Managers
 
                         // TODO: make deobfuscator remove the obfs header
                         reader.Position = flag == 1 ? bi.Offset + 0x22C : bi.Offset;
-                        parsed[i] = ParseBundle(parent, reader.ReadBytes((int)(bi.Size & ~0xC0000000)));
+                        parsed[i] = parse(reader.ReadBytes((int)(bi.Size & ~0xC0000000)));
                     }
                 }
                 finally

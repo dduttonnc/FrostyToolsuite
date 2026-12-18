@@ -1,0 +1,55 @@
+﻿<ctrl:FrostyDockableWindow x:Class="Frosty.Core.Windows.FolderListWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
+        mc:Ignorable="d"
+        Title="Folders" Height="420" Width="560" MinHeight="320" MinWidth="420"
+        ResizeMode="CanResizeWithGrip" WindowStartupLocation="CenterOwner" PreviewKeyDown="Window_PreviewKeyDown">
+    <Grid Background="{DynamicResource ListBackground}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="34"/>
+        </Grid.RowDefinitions>
+        <TextBlock x:Name="hintText" Margin="8,8,8,6" TextWrapping="Wrap" Foreground="{DynamicResource FontColor}"/>
+
+        <Grid Grid.Row="1" Margin="8,0,8,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <ListBox x:Name="folderList" SelectionMode="Extended" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="folderList_SelectionChanged" MouseDoubleClick="folderList_MouseDoubleClick" KeyDown="folderList_KeyDown" PreviewMouseLeftButtonDown="folderList_PreviewMouseLeftButtonDown" PreviewMouseMove="folderList_PreviewMouseMove" PreviewMouseLeftButtonUp="folderList_PreviewMouseLeftButtonUp">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Margin="2,3,2,3" ToolTip="{Binding Path=Path}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding Path=Number}" MinWidth="16" Margin="0,0,6,0" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="{Binding Path=Path}" Foreground="{DynamicResource FontColor}" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="Folder not found" FontStyle="Italic" Foreground="{DynamicResource SecondaryFontBrush}" Visibility="{Binding Path=MissingVisibility}"/>
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <StackPanel Grid.Column="1" Margin="8,0,0,0" Width="90">
+                <Button x:Name="addButton" Content="Add..." Height="24" Margin="0,0,0,4" ToolTip="Add a folder" Click="addButton_Click"/>
+                <Button x:Name="changeButton" Content="Change..." Height="24" Margin="0,0,0,4" ToolTip="Pick another folder in place of the selected one" Click="changeButton_Click"/>
+                <Button x:Name="removeButton" Content="Remove" Height="24" Margin="0,0,0,4" ToolTip="Take the selected folders off the list. Nothing is deleted from your PC." Click="removeButton_Click"/>
+                <Button x:Name="openButton" Content="Open" Height="24" Margin="0,0,0,12" ToolTip="Open the selected folders in Explorer" Click="openButton_Click"/>
+                <Button x:Name="upButton" Content="Move Up" Height="24" Margin="0,0,0,4" ToolTip="Move the selected folders up, to a higher priority (Alt+Up). You can also drag a folder." Click="upButton_Click"/>
+                <Button x:Name="downButton" Content="Move Down" Height="24" Margin="0,0,0,4" ToolTip="Move the selected folders down, to a lower priority (Alt+Down). You can also drag a folder." Click="downButton_Click"/>
+            </StackPanel>
+        </Grid>
+
+        <Grid Grid.Row="2" Margin="8,6,8,6">
+            <Button x:Name="cancelButton" Content="Cancel" Width="60" Height="22" HorizontalAlignment="Left" Click="cancelButton_Click"/>
+            <Button x:Name="doneButton" Content="Done" Width="60" Height="22" HorizontalAlignment="Right" Click="doneButton_Click"/>
+        </Grid>
+    </Grid>
+</ctrl:FrostyDockableWindow>

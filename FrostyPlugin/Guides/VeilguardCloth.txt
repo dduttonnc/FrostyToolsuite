@@ -1,0 +1,92 @@
+﻿# Editing Veilguard cloth meshes
+
+Capes, skirts, coat tails and hair with physics are cloth meshes. This guide covers what the Editor does when you import an edited one, and the few things it needs from you. Everything the Editor does or skips is written to the Log in lines that start with `Cloth:`, so keep the Log open while you import.
+
+## The short version
+
+1. Export the garment's mesh to FBX, edit it in Blender, and import it back into the same mesh.
+2. The Editor rebuilds the cloth data for your new vertices on every import. You don't have to do anything for that.
+3. Read the `Cloth:` lines in the Log. A warning says what happened and usually what to do next.
+4. Save, export the mod and check the garment in game.
+
+> A mesh that exploded in game after an import with an older Editor is fixed by importing its FBX again. No FBX any more? Export the mesh from your project and import that file.
+
+## What a cloth garment is made of
+
+A cloth garment has a blueprint (type ClothObjectBlueprint, same name as the mesh without the ending). Inside it, a ClothEntityData names three assets:
+
+- **Mesh**: the mesh you edit.
+- **ClothWrapping**: ties every vertex of the mesh to the cloth. The Editor rebuilds it on import.
+- **Cloth**: the simulation, which is the cloth itself: its points, its shape at rest and what it collides with. Several garments can share one.
+
+The data files behind the wrapping and the simulation show under View > Chunk/Res Editor, with the types EAClothEntityData and EAClothAssetData.
+
+## Editing a mesh
+
+You can move, add and delete vertices. Each new vertex takes the cloth data of the game's vertex it came from, or of the nearest one.
+
+- Keep new geometry close to the cloth it should move with. The Log warns when vertices sit more than 10 cm from the cloth they follow, because those parts can spike or move on their own in game.
+- After a good import the Log says `Cloth: wrapping rebuilt for the imported mesh`.
+
+## Parts that should not move with the cloth
+
+A part you tucked inside the body, or one that should stay stiff, can be taken out of the cloth:
+
+1. In Blender, select the mesh and switch to Vertex Paint (not Weight Paint).
+2. Pick the colour attribute named `BlendWeights`.
+3. Paint the part black. Black follows the bones only. Leave the rest as it is.
+4. Export the FBX and import it.
+
+The FBX the Editor exports already has the `BlendWeights` colours. A mesh without them gets the game's values back.
+
+## Changing the cloth's shape
+
+New and still being tested. Without this, an import leaves the simulation alone. The game's simulation has the game's shape, so a cape or skirt you made longer, shorter or wider is pulled back toward the old shape and can look creased.
+
+1. Reshape the cloth part in Blender and export the FBX.
+2. Import it and tick **Reshape Cloth Simulation** in the import settings.
+3. The Log says `Cloth: simulation ... reshaped with the mesh` and how many points moved.
+
+It works best when you follow these:
+
+- Edit the game's own mesh. A duplicated mesh is not reshaped yet.
+- Move, scale or sculpt the cloth. Keep the game's vertices where you can. Extra geometry is fine while most of the cloth is still the game's vertices, but a part you model anew doesn't move the simulation. Only the game's vertices you moved do.
+- Leave the part where the cloth is attached to the body in its shape. That part of the simulation stays where the game has it.
+- Leave the cloth right under clasps, pendants and other stiff pieces in its shape. Many garments have such pieces. If one is in the way, the Log says so and the simulation is left alone.
+- Don't fold the cloth onto itself, and don't stretch a part to more than three times its length or squeeze it to less than a third.
+
+Every import starts from the game's own simulation, so importing again never adds up. The box stays ticked for your next imports until you untick it.
+
+> If the Log says the simulation is also used by another garment: duplicate the Cloth asset it names, open the blueprint the Log tells you to open, set **Cloth** in its ClothEntityData to the copy, save, and import the mesh again. That way the other garment keeps its own shape.
+
+## Working on a copy of a garment
+
+New and still being tested. To edit a copy and leave the original garment alone:
+
+1. In the Data Explorer, duplicate the mesh, the wrapping asset (`..._ClothWrappingAsset`) and the blueprint.
+2. Open the copied blueprint. In its ClothEntityData set **Mesh** to the mesh copy and **ClothWrapping** to the wrapping copy. Leave **Cloth** as it is. Save.
+3. Import your FBX into the mesh copy.
+
+Every blueprint needs a wrapping copy of its own. If two blueprints use the same one, the Log says so and names the blueprint to change.
+
+## Going back
+
+Revert the mesh. The game's cloth wrapping and simulation that an import changed are reverted with it. Copies you made of them stay as they are.
+
+To keep your mesh and only get the game's simulation back, open View > Chunk/Res Editor, find the simulation (type EAClothAssetData), right-click it and pick Revert.
+
+## Ghosting in motion
+
+A mesh imported with an older Editor can ghost, blur or smear when it moves with frame generation or upscaling on. To fix it, import the FBX of every mesh of the outfit again and leave **Don't Fix Stretched Shadows** unticked, then save. When the mesh has skin, the Log shows `the skin's shadow now uses the shadow section without UVs` for each LOD. Jewelry and other thin parts can still fade with FSR upscaling, and body paint smears under FSR in the game's own outfits too.
+
+## Known limits
+
+- A new simulation can't be made from nothing. A garment needs the game's cloth to start from.
+- What the cloth collides with stays where the game has it.
+- Two layers of cloth can pass through each other. The game's own garments do that too.
+- Pieces placed right on top of each other can take each other's cloth data. Keep a little room between them.
+- A few garments (14 in the game) use a second, larger kind of cloth data. They import fine, but a repainted `BlendWeights` is not picked up for them yet.
+
+## When you ask for help
+
+Send the `Cloth:` lines from the Log, your FBX or project, and a short video from the game. A before and after in the same spot helps most.

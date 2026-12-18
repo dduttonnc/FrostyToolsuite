@@ -316,17 +316,143 @@ namespace MeshSetPlugin
         }
     }
 
+    // [DAI fix] DAI mesh names carry their race code (hm_, bdy_em_, uni_hf_, mh_qf_), which names the skeleton
+    public static class DaiSkeletonPicker
+    {
+        private static readonly Dictionary<string, string> skeletons = new Dictionary<string, string>
+        {
+            { "hm", "DA3/Animation/Humanoid/Human/AdultMale/hm_skeleton" },
+            { "hf", "DA3/Animation/Humanoid/Human/AdultFemale/hf_skeleton" },
+            { "em", "DA3/Animation/Humanoid/Elf/AdultMale/em_skeleton" },
+            { "ef", "DA3/Animation/Humanoid/Elf/AdultFemale/ef_skeleton" },
+            { "dm", "DA3/Animation/Humanoid/Dwarf/AdultMale/dm_skeleton" },
+            { "df", "DA3/Animation/Humanoid/Dwarf/AdultFemale/df_skeleton" },
+            { "qm", "DA3/Animation/Humanoid/Qunari/AdultMale/qm_skeleton" },
+            { "qf", "DA3/Animation/Humanoid/Qunari/AdultFemale/qf_skeleton" },
+            { "cm", "DA3/Animation/Humanoid/Human/Child/ChildMale/cm_skeleton" }
+        };
+
+        public static string Pick(string meshName, string lastUsed)
+        {
+            if (!ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition) || !Config.Get<bool>("MeshSetPickDaiSkeleton", true, ConfigScope.Game))
+            {
+                return lastUsed;
+            }
+
+            string code = RaceCode(meshName);
+            if (code == null)
+            {
+                return lastUsed;
+            }
+
+            EbxAssetEntry entry = App.AssetManager.GetEbxEntry(skeletons[code]);
+            if (entry == null)
+            {
+                App.Logger.LogWarning("No skeleton found for '{0}' in the mesh name, using the last one", code);
+                return lastUsed;
+            }
+            App.Logger.Log("Skeleton picked from the mesh name: {0}", entry.Filename);
+            return entry.Name;
+        }
+
+        // [DAI fix] for batch export: the skeleton from the name alone, null when the name has no race code
+        public static string FromName(string meshName)
+        {
+            if (!ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition))
+            {
+                return null;
+            }
+
+            string code = RaceCode(meshName);
+            return code == null ? null : App.AssetManager.GetEbxEntry(skeletons[code])?.Name;
+        }
+
+        public static bool HasRaceCode(string meshName) => RaceCode(meshName) != null;
+
+        private static string RaceCode(string meshName)
+        {
+            string[] parts = meshName.Substring(meshName.LastIndexOf('/') + 1).ToLower().Split('_');
+
+            // creatures (c_hm_hurlock, c_qm_hurlockalpha) can have their own skeleton
+            if (parts[0] == "c")
+            {
+                return null;
+            }
+
+            for (int i = 0; i < parts.Length && i < 3; i++)
+            {
+                if (skeletons.ContainsKey(parts[i]))
+                {
+                    return parts[i];
+                }
+            }
+            return null;
+        }
+    }
+
+    [DisplayName("Mesh Import Settings")]
+    [Description("Click a setting to see what it does. If you're not sure, leave both 'Don't Fix' boxes unticked.")]
     public class FrostyMeshImportSettings
     {
         [DisplayName("Skeleton")]
+        [Description("The skeleton the mesh is weighted to. Use the same one as for the export.")]
         [Editor(typeof(FrostySkeletonEditor))]
         public string SkeletonAsset { get; set; } = "";
         
-        [DisplayName("Single Depth Section")]
+        [DisplayName("Don't Fix Stretched Shadows")]
+        [Description("Leave unticked. The Editor then tries to keep the outfit's shadow from stretching out in game, and tells you if it can't. Tick only if the whole outfit uses 63 bones or fewer, or to import the old way. This setting used to be called Single Depth Section.")]
         public bool SingleDepthSection { get; set; }
         
+        [DisplayName("Don't Fix Exploding Outfits")]
+        [Description("Leave unticked. The Editor then tries to split any part that uses more than 63 bones, so coat tails and other parts don't shoot out into long spikes in game. If the game's mesh has no room for a split, it asks before moving the weights of the few least used bones onto the bones next to them, and names them. Tick only if you've already kept every part at 63 bones or fewer, or to import the old way.")]
+        public bool KeepSectionsWhole { get; set; }
+
         [DisplayName("Kill Depth Sections")]
+        [Description("Empties the mesh's depth sections instead of filling them.")]
         public bool KillDepthSections { get; set; }
+    }
+
+    // [DAI fix] what the import window shows for other games, without the DAI-only setting and wording
+    [DisplayName("Mesh Import Settings")]
+    [Description("Click a setting to see what it does.")]
+    public class FrostyMeshImportSettingsOtherGames
+    {
+        [DisplayName("Skeleton")]
+        [Description("The skeleton the mesh is weighted to. Use the same one as for the export.")]
+        [Editor(typeof(FrostySkeletonEditor))]
+        public string SkeletonAsset { get; set; } = "";
+
+        [DisplayName("Single Depth Section")]
+        [Description("Unticked (default): the shadow gets one depth section per shader. Ticked: one depth section for the whole mesh.")]
+        public bool SingleDepthSection { get; set; }
+
+        [DisplayName("Kill Depth Sections")]
+        [Description("Empties the mesh's depth sections instead of filling them.")]
+        public bool KillDepthSections { get; set; }
+    }
+
+    // Veilguard: same settings as other games, with the clearer name for Single Depth Section
+    [DisplayName("Mesh Import Settings")]
+    [Description("Click a setting to see what it does. If you're not sure, leave 'Don't Fix Stretched Shadows' unticked.")]
+    public class FrostyMeshImportSettingsVeilguard
+    {
+        [DisplayName("Skeleton")]
+        [Description("The skeleton the mesh is weighted to. Use the same one as for the export.")]
+        [Editor(typeof(FrostySkeletonEditor))]
+        public string SkeletonAsset { get; set; } = "";
+
+        [DisplayName("Don't Fix Stretched Shadows")]
+        [Description("Leave unticked. The outfit's shadow is then imported in separate pieces, one per material, which keeps it from exploding or stretching out in game. Tick only to import it in one piece, the old way. This setting used to be called Single Depth Section.")]
+        public bool SingleDepthSection { get; set; }
+
+        [DisplayName("Kill Depth Sections")]
+        [Description("Empties the mesh's depth sections instead of filling them.")]
+        public bool KillDepthSections { get; set; }
+
+        // [DAV fix] moves the cloth simulation along with a reshaped cloth mesh
+        [DisplayName("Reshape Cloth Simulation")]
+        [Description("Only for meshes with cloth (capes, skirts, hair with physics). Tick it when you changed the shape of the cloth part. The cloth simulation is then moved along with your mesh, so the cloth hangs and moves in its new shape and isn't pulled back to the old one. The part where the cloth is attached to the body should keep its shape. Leave unticked when the cloth kept its shape. New and still being tested: read the Log after the import. Help > Guides has the steps.")]
+        public bool ReshapeClothSimulation { get; set; }
     }
 
     [TemplatePart(Name = PART_LodComboBox, Type = typeof(ComboBox))]
@@ -893,19 +1019,25 @@ namespace MeshSetPlugin
             m_screen.RenderMode = (DebugRenderMode)m_renderModeComboBox.SelectedIndex;
         }
 
+        private MeshSet LoadMeshSet()
+        {
+            ulong resRid = ((dynamic)RootObject).MeshSetResource;
+            ResAssetEntry rEntry = App.AssetManager.GetResEntry(resRid);
+
+            MeshSet meshSet = App.AssetManager.GetResAs<MeshSet>(rEntry);
+            // not needed?
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.Madden19, ProfileVersion.Madden20))
+            {
+                meshSet.TangentSpaceCompressionType = (TangentSpaceCompressionType)((dynamic)RootObject).TangentSpaceCompressionType;
+            }
+            return meshSet;
+        }
+
         private void FrostyMeshSetEditor_Loaded(object sender, RoutedEventArgs e)
         {
             if (m_firstTimeLoad)
             {
-                ulong resRid = ((dynamic)RootObject).MeshSetResource;
-                ResAssetEntry rEntry = App.AssetManager.GetResEntry(resRid);
-
-                m_meshSet = App.AssetManager.GetResAs<MeshSet>(rEntry);
-                // not needed?
-                if (ProfilesLibrary.IsLoaded(ProfileVersion.Madden19, ProfileVersion.Madden20))
-                {
-                    m_meshSet.TangentSpaceCompressionType = (TangentSpaceCompressionType)((dynamic)RootObject).TangentSpaceCompressionType;
-                }
+                m_meshSet = LoadMeshSet();
 
                 m_meshGuid = App.AssetManager.GetEbxEntry(m_meshSet.FullName).Guid;
 
@@ -1480,7 +1612,7 @@ namespace MeshSetPlugin
 
             // load settings
             string Version = Config.Get<string>("MeshSetExportVersion", "FBX_2012", ConfigScope.Game);
-            string Scale = Config.Get<string>("MeshSetExportScale", "Centimeters", ConfigScope.Game);
+            string Scale = Config.Get<string>("MeshSetExportScale", "Meters", ConfigScope.Game); // [Fork] Meters suits Blender; a saved choice still wins
             bool flattenHierarchy = Config.Get<bool>("MeshSetExportFlattenHierarchy", false, ConfigScope.Game);
             bool exportSingleLod = Config.Get<bool>("MeshSetExportExportSingleLod", false, ConfigScope.Game);
             bool exportAdditionalMeshes = Config.Get<bool>("MeshSetExportExportAdditionalMeshes", false, ConfigScope.Game);
@@ -1496,7 +1628,7 @@ namespace MeshSetPlugin
 
             if (settings is SkinnedMeshExportSettings exportSettings)
             {
-                exportSettings.SkeletonAsset = skeleton;
+                exportSettings.SkeletonAsset = DaiSkeletonPicker.Pick(AssetEntry.Name, skeleton);
             }
 
             // show settings box
@@ -1537,7 +1669,8 @@ namespace MeshSetPlugin
                         exporter.ExportFBX(RootObject, sfd.FileName, settings.Version.ToString().Replace("FBX_", ""), settings.Scale.ToString(), settings.FlattenHierarchy, settings.ExportSingleLod, settings.ExportNonRenderable, skeleton, fileTypes[sfd.FilterIndex - 1], meshSets.ToArray());
                     });
 
-                    logger.Log("Exported {0} to {1}", entry.Name, sfd.FileName);
+                    if (!FrostyTaskWindow.LastTaskFailed)
+                        logger.Log("Exported {0} to {1}", entry.Name, sfd.FileName);
 
                     // save settings
                     Config.Add("MeshSetExportVersion", settings.Version.ToString(), ConfigScope.Game);
@@ -1559,6 +1692,128 @@ namespace MeshSetPlugin
             m_viewport.SetPaused(false);
         }
 
+        private static string MovedWeightsText(List<string[]> folded)
+        {
+            // the part and its shadow usually get the same change, so they share one entry
+            List<string> entries = folded.GroupBy(f => f[0] + "\n" + f[2])
+                .Select(g => g.First()[0] + ", " + string.Join(" and ", g.Select(f => f[1])) + ":\r\n    " + g.First()[2]).ToList();
+            string list = string.Join("\r\n", entries.Take(6));
+            if (entries.Count > 6)
+            {
+                list += "\r\nand " + (entries.Count - 6) + " more, see the Log";
+            }
+            return "Some parts use more than 63 bones and the game's mesh has no empty part to split them into. As a last resort the Editor can move the weights of their least used bones onto the bones next to them:\r\n\r\n" + list
+                + "\r\n\r\nYes: the weights are moved. Those spots may bend a little differently and could glitch in game, so check them in game. LOD 0 is the closest view, higher numbers are farther away."
+                + "\r\n\r\nNo: nothing is moved. Those parts keep more than 63 bones and can stretch or shoot out into spikes in game until you fix them in Blender."
+                + "\r\n\r\nMove the weights?";
+        }
+
+        private static string CouldNotFixText(List<string> unfixed, bool declined)
+        {
+            string list = string.Join("\r\n", unfixed.Take(6));
+            if (unfixed.Count > 6)
+            {
+                list += "\r\nand " + (unfixed.Count - 6) + " more, see the Log";
+            }
+            return (declined ? "The mesh was imported without moving bone weights." : "The mesh was imported, but the Editor couldn't fix all of it.")
+                + " These still use more than 63 bones and can stretch or shoot out into spikes in game:\r\n\r\n" + list
+                + "\r\n\r\nTo fix it in Blender, do one of these and import again:\r\n- Use fewer bones in that part. The bones named above are the ones it uses least, so removing their weights changes the least.\r\n- Split that part over more of the mesh's materials, so each one uses 63 bones or fewer."
+                + "\r\n\r\nIf you leave it, the Mod Manager's 'Fix Stretched Mod Outfits' setting still fixes it for players who keep it on.";
+        }
+
+        private static string FixesOffWarning(int off)
+        {
+            string text = off == 3 ? "'Don't Fix Stretched Shadows' and 'Don't Fix Exploding Outfits' are ticked."
+                : off == 1 ? "'Don't Fix Stretched Shadows' is ticked." : "'Don't Fix Exploding Outfits' is ticked.";
+            if ((off & 1) != 0)
+            {
+                text += "\r\n\r\nThe shadow is imported in one piece. If the whole outfit uses more than 63 bones, its shadow can stretch out in game.";
+            }
+            if ((off & 2) != 0)
+            {
+                text += "\r\n\r\nEach part is imported as it is. If a part uses more than 63 bones, it can shoot out into long spikes in game.";
+            }
+            return text + "\r\n\r\nTick only if you've already taken care of that in Blender. If you're not sure, click No and untick, and the Editor tries to fix it for you.\r\n\r\nImport anyway?";
+        }
+
+        // 'Don't ask again' holds until a box is ticked that wasn't ticked then
+        private static bool ConfirmFixesOff(int off, string warning)
+        {
+            int accepted = Config.Get<int>("MeshSetImportFixesOffAccepted", 0, ConfigScope.Game);
+            if ((accepted & off) != accepted)
+            {
+                accepted &= off;
+                Config.Add("MeshSetImportFixesOffAccepted", accepted, ConfigScope.Game);
+            }
+            if (off == accepted)
+            {
+                return true;
+            }
+
+            bool dontAsk = false;
+            if (FrostyMessageBox.Show(warning, "Frosty Editor", MessageBoxButton.YesNo, ref dontAsk) != MessageBoxResult.Yes)
+            {
+                return false;
+            }
+            if (dontAsk)
+            {
+                Config.Add("MeshSetImportFixesOffAccepted", off, ConfigScope.Game);
+            }
+            return true;
+        }
+
+        private static MessageBoxResult ShowImportSettings(FrostyMeshImportSettings settings, ref bool reshapeCloth)
+        {
+            while (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition))
+            {
+                MessageBoxResult daiResult = FrostyImportExportBox.Show<FrostyMeshImportSettings>("Import Skinned Mesh", FrostyImportExportType.Import, settings);
+                if (daiResult != MessageBoxResult.OK)
+                {
+                    return daiResult;
+                }
+
+                int off = (settings.SingleDepthSection ? 1 : 0) | (settings.KeepSectionsWhole ? 2 : 0);
+                if (ConfirmFixesOff(off, FixesOffWarning(off)))
+                {
+                    return daiResult;
+                }
+            }
+
+            while (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard))
+            {
+                FrostyMeshImportSettingsVeilguard dav = new FrostyMeshImportSettingsVeilguard
+                {
+                    SkeletonAsset = settings.SkeletonAsset,
+                    SingleDepthSection = settings.SingleDepthSection,
+                    KillDepthSections = settings.KillDepthSections,
+                    ReshapeClothSimulation = reshapeCloth
+                };
+                MessageBoxResult davResult = FrostyImportExportBox.Show<FrostyMeshImportSettingsVeilguard>("Import Skinned Mesh", FrostyImportExportType.Import, dav);
+                settings.SkeletonAsset = dav.SkeletonAsset;
+                settings.SingleDepthSection = dav.SingleDepthSection;
+                settings.KillDepthSections = dav.KillDepthSections;
+                reshapeCloth = dav.ReshapeClothSimulation;
+
+                if (davResult != MessageBoxResult.OK || ConfirmFixesOff(settings.SingleDepthSection ? 1 : 0,
+                    "'Don't Fix Stretched Shadows' is ticked.\r\n\r\nThe shadow is imported in one piece. On some meshes it can then explode or stretch out in game.\r\n\r\nIf you're not sure, click No and untick.\r\n\r\nImport anyway?"))
+                {
+                    return davResult;
+                }
+            }
+
+            FrostyMeshImportSettingsOtherGames shown = new FrostyMeshImportSettingsOtherGames
+            {
+                SkeletonAsset = settings.SkeletonAsset,
+                SingleDepthSection = settings.SingleDepthSection,
+                KillDepthSections = settings.KillDepthSections
+            };
+            MessageBoxResult result = FrostyImportExportBox.Show<FrostyMeshImportSettingsOtherGames>("Import Skinned Mesh", FrostyImportExportType.Import, shown);
+            settings.SkeletonAsset = shown.SkeletonAsset;
+            settings.SingleDepthSection = shown.SingleDepthSection;
+            settings.KillDepthSections = shown.KillDepthSections;
+            return result;
+        }
+
         private void ImportButton_Click(object sender, RoutedEventArgs e)
         {
             m_viewport.SetPaused(true);
@@ -1567,10 +1822,14 @@ namespace MeshSetPlugin
             
             bool singleDepthSection = Config.Get<bool>("MeshSetImportSingleDepthSection", false, ConfigScope.Game);
             bool killDepthSections = Config.Get<bool>("MeshSetImportKillDepthSections", false, ConfigScope.Game);
+            bool keepSectionsWhole = Config.Get<bool>("MeshSetImportKeepSectionsWhole", false, ConfigScope.Game);
             string skeleton = Config.Get<string>("MeshSetImportSkeleton", "", ConfigScope.Game);
+            // [DAV fix] the Reshape Cloth Simulation tick box
+            bool reshapeCloth = Config.Get<bool>("MeshSetImportReshapeCloth", false, ConfigScope.Game);
             
             settings.SingleDepthSection = singleDepthSection;
             settings.KillDepthSections = killDepthSections;
+            settings.KeepSectionsWhole = keepSectionsWhole;
             settings.SkeletonAsset = skeleton;
 
             FrostyOpenFileDialog ofd = new FrostyOpenFileDialog("Import MeshSet", "*.fbx (FBX Files)|*.fbx", "Mesh");
@@ -1580,11 +1839,14 @@ namespace MeshSetPlugin
 
                 if (m_meshSet.Type == MeshType.MeshType_Skinned)
                 {
-                    if (FrostyImportExportBox.Show<FrostyMeshImportSettings>("Import Skinned Mesh", FrostyImportExportType.Import, settings) == MessageBoxResult.OK)
+                    settings.SkeletonAsset = DaiSkeletonPicker.Pick(AssetEntry.Name, skeleton);
+                    if (ShowImportSettings(settings, ref reshapeCloth) == MessageBoxResult.OK)
                     {
                         bOk = true;
+                        Config.Add("MeshSetImportReshapeCloth", reshapeCloth, ConfigScope.Game);
                         Config.Add("MeshSetImportSingleDepthSection", settings.SingleDepthSection, ConfigScope.Game);
                         Config.Add("MeshSetImportKillDepthSections", settings.KillDepthSections, ConfigScope.Game);
+                        Config.Add("MeshSetImportKeepSectionsWhole", settings.KeepSectionsWhole, ConfigScope.Game);
                         Config.Add("MeshSetImportSkeleton", settings.SkeletonAsset, ConfigScope.Game);
                     }
                 }
@@ -1603,27 +1865,75 @@ namespace MeshSetPlugin
                     EbxAssetEntry localEntry = AssetEntry as EbxAssetEntry;
                     //List<ShaderBlockEntry> tmpShaderBlockEntries = new List<ShaderBlockEntry>();
 
-                    Application.Current.Dispatcher.Invoke(() =>
-                    {
-                        FrostyTaskWindow.Show("Importing", $"{Path.GetFileName(ofd.FileName)}", (task) =>
-                        {
-                            try
-                            {
-                                // import
-                                FBXImporter importer = new FBXImporter(logger);
-                                importer.ImportFBX(ofd.FileName, m_meshSet, localAsset, localEntry, settings, task);
-                            }
-                            catch (Exception exp)
-                            {
-                                if (!localEntry.IsAdded)
-                                {
-                                    App.AssetManager.RevertAsset(localEntry);
-                                }
+                    List<string> unfixed = new List<string>();
+                    List<string[]> folded = new List<string[]>();
 
-                                logger.LogError(exp.Message);
-                            }
+                    bool RunImport(bool keepBoneWeights)
+                    {
+                        unfixed.Clear();
+                        folded.Clear();
+                        bool imported = false;
+
+                        Application.Current.Dispatcher.Invoke(() =>
+                        {
+                            FrostyTaskWindow.Show("Importing", $"{Path.GetFileName(ofd.FileName)}", (task) =>
+                            {
+                                try
+                                {
+                                    // import
+                                    FBXImporter importer = new FBXImporter(logger) { DaiKeepBoneWeights = keepBoneWeights, DavReshapeCloth = reshapeCloth && m_meshSet.Type == MeshType.MeshType_Skinned };
+                                    importer.ImportFBX(ofd.FileName, m_meshSet, localAsset, localEntry, settings, task);
+                                    unfixed.AddRange(importer.DaiUnfixed);
+                                    folded.AddRange(importer.DaiFolded);
+                                    imported = true;
+                                }
+                                catch (Exception exp)
+                                {
+                                    // [Editor fix] the importer changed nothing, so only the copy in this tab is reloaded
+                                    logger.LogError("{0}. {1}", exp.Message.TrimEnd('.'), keepBoneWeights
+                                        ? "Importing again without moving bone weights failed, so the import with moved bone weights is kept."
+                                        : "Nothing was imported, the mesh is as it was.");
+                                    try
+                                    {
+                                        m_meshSet = LoadMeshSet();
+                                    }
+                                    catch (Exception reloadExp)
+                                    {
+                                        logger.LogError("Could not reload the mesh, close and reopen its tab: {0}", reloadExp.Message);
+                                    }
+                                }
+                            });
                         });
-                    });
+                        return imported;
+                    }
+
+                    RunImport(false);
+
+                    // [DAI fix] moving bone weights is the modder's call; No imports again without it
+                    bool declined = folded.Count > 0 && FrostyMessageBox.Show(MovedWeightsText(folded), "Frosty Editor", MessageBoxButton.YesNo) != MessageBoxResult.Yes;
+                    if (declined)
+                    {
+                        List<string> lods = folded.Select(f => f[0]).Distinct().ToList();
+                        logger.Log("Importing again without moving bone weights.");
+                        if (RunImport(true))
+                        {
+                            foreach (string lod in lods)
+                            {
+                                logger.LogWarning(lod + ": imported without moving bone weights, not repaired.");
+                            }
+                        }
+                    }
+                    else
+                    {
+                        foreach (IGrouping<string, string[]> moved in folded.GroupBy(f => f[0] + "\n" + f[2]))
+                        {
+                            logger.Log(moved.First()[0] + ": imported and repaired. Bone weights moved: " + moved.First()[2] + ". Check it in game.");
+                        }
+                    }
+                    if (unfixed.Count > 0)
+                    {
+                        FrostyMessageBox.Show(CouldNotFixText(unfixed, declined), "Frosty Editor");
+                    }
 
                     // @todo: Reload the main mesh shader block depot
 

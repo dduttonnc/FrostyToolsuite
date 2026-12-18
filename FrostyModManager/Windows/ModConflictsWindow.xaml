@@ -1,0 +1,91 @@
+﻿<ctrl:FrostyDockableWindow x:Class="FrostyModManager.ModConflictsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
+        Title="Mod Conflicts" Height="520" Width="760"
+        ResizeMode="CanResize" MinHeight="320" MinWidth="560" WindowStartupLocation="CenterOwner"
+        Icon="/FrostyModManager;component/AppIcon.ico" ShowAppLogo="True">
+    <Grid Background="{DynamicResource WindowBackground}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="38"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel>
+            <!-- [DAV fix] the swap library warning, when it's due at the same time -->
+            <Border x:Name="swapPanel" Margin="12,10,12,0" Padding="10,8" Background="{DynamicResource ListBackground}" BorderBrush="{DynamicResource WarningBrush}" BorderThickness="1" Visibility="Collapsed">
+                <StackPanel>
+                    <TextBlock Text="Custom Swap Library Needed" FontWeight="SemiBold" Foreground="{DynamicResource HeaderFontBrush}"/>
+                    <TextBlock x:Name="swapText" Margin="0,4,0,4" TextWrapping="Wrap" Foreground="{DynamicResource FontColor}"/>
+                    <ItemsControl x:Name="swapList" Margin="12,0,0,4">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding StringFormat={}&#x2022;  {0}}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource HeaderFontBrush}" Margin="0,1"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock x:Name="swapLinkBlock" Margin="0,0,0,4" Visibility="Collapsed">
+                        <Hyperlink Click="swapLink_Click" Foreground="{DynamicResource AccentBrush}" TextDecorations="{x:Null}" FocusVisualStyle="{x:Null}">How to make a custom swap library</Hyperlink>
+                    </TextBlock>
+                    <CheckBox x:Name="swapDontWarnCheckBox" Margin="0,2,0,0" Foreground="{DynamicResource FontColor}" ToolTip="Bring it back with Show Turned Off Warnings Again (Options > Mods &amp; ModData)">
+                        <TextBlock Text="Don't warn me again about the swap library for this game" Margin="4,-1,0,0" Foreground="{DynamicResource FontColor}"/>
+                    </CheckBox>
+                </StackPanel>
+            </Border>
+            <TextBlock x:Name="introText" Margin="12,10,12,8" TextWrapping="Wrap" Foreground="{DynamicResource FontColor}"/>
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl x:Name="groupsList" Margin="12,0,12,8">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Background="{DynamicResource ListBackground}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" Padding="10,8" Margin="0,0,0,8">
+                            <StackPanel>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="Ignore" Width="75" Click="ignoreButton_Click" ToolTip="Keep these mods as they are and don't warn about this again"/>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Path=Name}" FontWeight="SemiBold" Foreground="{DynamicResource HeaderFontBrush}"/>
+                                        <TextBlock Text="{Binding Path=Path}" Foreground="{DynamicResource SecondaryFontBrush}" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </DockPanel>
+                                <ItemsControl ItemsSource="{Binding Path=Mods}" Margin="0,6,0,0">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel Margin="0,2">
+                                                <Button DockPanel.Dock="Right" Content="Turn Off" Width="75" Click="turnOffButton_Click" ToolTip="Turn this mod off in the pack. It stays in the list"/>
+                                                <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource FontColor}">
+                                                    <Run Text="{Binding Path=Title, Mode=OneWay}" FontWeight="SemiBold"/>
+                                                    <Run Text="{Binding Path=Detail, Mode=OneWay}" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                                                </TextBlock>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Expander Header="{Binding Path=FilesHeader}" Margin="0,4,0,0" Foreground="{DynamicResource FontColor}">
+                                    <ItemsControl ItemsSource="{Binding Path=Files}" Margin="20,2,0,0">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Path=Text}" TextWrapping="Wrap" Foreground="{DynamicResource FontColor}"/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Expander>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <Border Grid.Row="2" Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0">
+            <DockPanel LastChildFill="False">
+                <CheckBox x:Name="dontShowCheckBox" DockPanel.Dock="Left" VerticalAlignment="Center" Margin="12,0,0,0" Foreground="{DynamicResource FontColor}" ToolTip="Turn this back on with 'Warn About Mod Conflicts' (Options > Mods &amp; ModData)">
+                    <TextBlock Text="Don't show this again" Margin="4,-1,0,0" Foreground="{DynamicResource FontColor}"/>
+                </CheckBox>
+                <Button x:Name="cancelButton" DockPanel.Dock="Right" Content="Cancel" Width="75" Margin="0,7,8,8" Click="cancelButton_Click"/>
+                <Button x:Name="continueButton" DockPanel.Dock="Right" Content="Continue" Width="90" Margin="8,7,8,8" Click="continueButton_Click" Style="{StaticResource AccentButtonStyle}"/>
+            </DockPanel>
+        </Border>
+    </Grid>
+</ctrl:FrostyDockableWindow>

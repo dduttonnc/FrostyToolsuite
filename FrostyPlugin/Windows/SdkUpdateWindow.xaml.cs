@@ -8,6 +8,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 
@@ -30,6 +31,7 @@ namespace Frosty.Core.Windows
         public string StatusMessage { get => statusMessage; set { statusMessage = value; NotifyPropertyChanged(); } }
         public string FailMessage { get => failMessage; set { failMessage = value; NotifyPropertyChanged(); } }
         public TaskDelegate Task { get; set; }
+        public CancellationToken CancelToken { get; set; }
 
         private string displayName;
         private SdkUpdateTaskState state;
@@ -57,11 +59,51 @@ namespace Frosty.Core.Windows
     {
         public string ProfileName => ProfilesLibrary.DisplayName;
         private SdkUpdateTask failedTask = null;
+        private readonly CancellationTokenSource cancelSource = new CancellationTokenSource();
+        private bool running;
+        private bool writingSdk;
 
         public SdkUpdateWindow(Window owner)
         {
             InitializeComponent();
             Owner = owner;
+
+            // [SDK fix] Skip keeps the current SDK, so it's only offered when there is one
+            if (TypeLibrary.GetSdkVersion() == 0)
+                skipButton.Visibility = Visibility.Collapsed;
+
+            Closing += SdkUpdateWindow_Closing;
+        }
+
+        private void SkipButton_Click(object sender, RoutedEventArgs e)
+        {
+            App.Logger.LogWarning("SDK update skipped, the old SDK may not match the game");
+            DialogResult = false;
+        }
+
+        private void CancelButton_Click(object sender, RoutedEventArgs e)
+        {
+            RequestCancel();
+        }
+
+        // [SDK fix] the window waits for the running step to stop, so nothing reads the game data while loading carries on
+        private void SdkUpdateWindow_Closing(object sender, CancelEventArgs e)
+        {
+            if (!running)
+                return;
+
+            e.Cancel = true;
+            RequestCancel();
+        }
+
+        private void RequestCancel()
+        {
+            if (writingSdk || cancelSource.IsCancellationRequested)
+                return;
+
+            cancelSource.Cancel();
+            cancelButton.IsEnabled = false;
+            cancelButton.Content = "Cancelling...";
         }
 
         private async void NextButton_Click(object sender, RoutedEventArgs e)
@@ -78,12 +120,26 @@ namespace Frosty.Core.Windows
                 new SdkUpdateTask() { DisplayName = "Cross referencing assets", Task = OnCrossReferenceAssets },
                 new SdkUpdateTask() { DisplayName = "Creating SDK", Task = OnCreateSdk }
             };
+            foreach (var task in tasks)
+                task.CancelToken = cancelSource.Token;
+            SdkUpdateTask createSdkTask = tasks[tasks.Count - 1];
             tasksListBox.ItemsSource = tasks;
 
             SdkUpdateState state = new SdkUpdateState();
+            running = true;
 
             foreach (var task in tasks)
             {
+                if (cancelSource.IsCancellationRequested)
+                    break;
+
+                // writing the SDK files can't be stopped halfway
+                if (task == createSdkTask)
+                {
+                    writingSdk = true;
+                    cancelButton.IsEnabled = false;
+                }
+
                 // set current task to active and execute
                 task.State = SdkUpdateTaskState.Active;
                 Stopwatch timer = Stopwatch.StartNew();
@@ -92,6 +148,9 @@ namespace Frosty.Core.Windows
                     ? $"{timer.Elapsed.TotalSeconds:0} s"
                     : $"{task.StatusMessage}, {timer.Elapsed.TotalSeconds:0} s";
 
+                if (cancelSource.IsCancellationRequested && !writingSdk)
+                    break;
+
                 if (task.State == SdkUpdateTaskState.CompletedFail)
                 {
                     failedTask = task;
@@ -99,6 +158,16 @@ namespace Frosty.Core.Windows
                 }
             }
 
+            running = false;
+            if (cancelSource.IsCancellationRequested && !writingSdk)
+            {
+                App.Logger.LogWarning("SDK update cancelled, the old SDK may not match the game");
+                DialogResult = false;
+                return;
+            }
+
+            cancelButton.Visibility = Visibility.Collapsed;
+            quitButton.Visibility = Visibility.Visible;
             successMessage.Visibility = (failedTask == null) ? Visibility.Visible : Visibility.Collapsed;
             failMessage.Text = (failedTask != null) ? failedTask.FailMessage : "";
             quitButton.IsEnabled = true;
@@ -130,6 +199,9 @@ namespace Frosty.Core.Windows
 
             while (true)
             {
+                if (task.CancelToken.IsCancellationRequested)
+                    return false;
+
                 foreach (var process in Process.GetProcesses())
                 {
                     try
@@ -160,7 +232,11 @@ namespace Frosty.Core.Windows
                 if (foundProcess != null)
                 {
                     while (foundProcess.MainWindowHandle == IntPtr.Zero)
+                    {
+                        if (task.CancelToken.IsCancellationRequested)
+                            return false;
                         System.Threading.Thread.Sleep(TimeSpan.FromSeconds(1));
+                    }
 
                     updateState.Process = foundProcess;
                     task.StatusMessage = foundProcess.ProcessName;
@@ -187,14 +263,35 @@ namespace Frosty.Core.Windows
                 return false;
             }
 
+            // [SDK fix] older games like DAI and SWBF2 need the earlier patterns back as fallbacks
             string[] patterns = new string[]
             {
-                "48391D???????? ???? 488b4310"
+                "48391D???????? ???? 488b4310",
+                "488b05???????? 48894108 48890d???????? 48???? C3",
+                "488b05???????? 48894108 48890d???????? C3",
+                "488b05???????? 48894108 48890d????????",
+                "488b05???????? 488905???????? 488d05???????? 488905???????? E9"
             };
+
+            // [NFSU fix] Unbound needs the original 1.0.7 patterns, tried in their original order
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.NeedForSpeedUnbound))
+            {
+                patterns = new string[]
+                {
+                    "488b05???????? 48894108 48890d???????? 48???? C3",
+                    "488b05???????? 48894108 48890d???????? C3",
+                    "488b05???????? 48894108 48890d????????",
+                    "488b05???????? 488905???????? 488d05???????? 488905???????? E9",
+                    "48391D???????? ???? 488b4310"
+                };
+            }
 
             IList<long> offsets = null;
             foreach (var pattern in patterns)
             {
+                if (task.CancelToken.IsCancellationRequested)
+                    return false;
+
                 reader.Position = startAddress;
                 offsets = reader.scan(pattern);
                 if (offsets.Count != 0)

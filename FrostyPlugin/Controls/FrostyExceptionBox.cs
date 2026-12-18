@@ -71,6 +71,13 @@ namespace Frosty.Core.Controls
             set => SetValue(ExceptionMessageTextProperty, value);
         }
 
+        // [Editor fix] a task error is handled, so it gets its own heading
+        public static readonly DependencyProperty HeaderTextProperty = DependencyProperty.Register("HeaderText", typeof(string), typeof(FrostyExceptionBox), new PropertyMetadata("An unhandled exception has occurred"));
+        public string HeaderText {
+            get => (string)GetValue(HeaderTextProperty);
+            set => SetValue(HeaderTextProperty, value);
+        }
+
         public static readonly DependencyProperty LogTextProperty = DependencyProperty.Register("LogText", typeof(string), typeof(FrostyExceptionBox), new PropertyMetadata(""));
         public string LogText {
             get => (string)GetValue(LogTextProperty);
@@ -110,6 +117,11 @@ namespace Frosty.Core.Controls
 
         public static MessageBoxResult Show(Exception e, string title)
         {
+            return Show(e, title, null);
+        }
+
+        public static MessageBoxResult Show(Exception e, string title, string header)
+        {
             FrostyExceptionBox window = new FrostyExceptionBox
             {
                 Title = title,
@@ -117,6 +129,8 @@ namespace Frosty.Core.Controls
                 LogText = (App.Logger as FrostyCore.FrostyLogger).LogText,
                 ExceptionMessageText = e.Message
             };
+            if (header != null)
+                window.HeaderText = header;
 
             // Write crash log
             try
@@ -194,10 +208,10 @@ namespace Frosty.Core.Controls
                     sb.AppendLine("Failed to retrieve OS Information.");
                 }
 
-                string AppText = "Frosty Editor v";
+                string AppText = "Universal Frosty Editor v";
 
                 if (!App.IsEditor)
-                    AppText = "Frosty Mod Manager v";
+                    AppText = "Universal Frosty Mod Manager v";
 
                 sb.Append("App=");
                 sb.AppendLine(AppText + App.Version.Replace(" (Developer)", ""));
@@ -258,10 +272,10 @@ namespace Frosty.Core.Controls
                     sb.AppendLine("Failed to retrieve OS Information.");
                 }
 
-                string AppText = "Frosty Editor v";
+                string AppText = "Universal Frosty Editor v";
 
                 if (!App.IsEditor)
-                    AppText = "Frosty Mod Manager v";
+                    AppText = "Universal Frosty Mod Manager v";
 
                 sb.Append("App=");
                 sb.AppendLine(AppText + App.Version.Replace(" (Developer)", ""));
