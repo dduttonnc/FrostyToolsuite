@@ -26,6 +26,7 @@ namespace FrostyModManager
 
         private Task inputScanTask;
         private bool deletingMods;
+        private bool conflictsSkipped;
 
         private static void SetDeleteMenuItem(MenuItem item, int count)
         {
@@ -86,6 +87,12 @@ namespace FrostyModManager
                 deletingMods = false;
                 if (inputSources == null)
                     StartInputModScan();
+                if (conflictsSkipped)
+                {
+                    conflictsSkipped = false;
+                    if (tabControl.SelectedItem.Equals(conflictsTabItem))
+                        UpdateConflicts();
+                }
             }
         }
 

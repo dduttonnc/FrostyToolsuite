@@ -482,6 +482,7 @@ namespace FrostyModManager
         public int FirstModToModifyIndex { get; private set; } = -1;
 
         private readonly int nameHash;
+        public int NameHash => nameHash;
         private List<ModAction> mods = new List<ModAction>();
         private List<int> addBundles = new List<int>();
 
@@ -556,7 +557,7 @@ namespace FrostyModManager
         public MainWindow()
         {
             InitializeComponent();
-            TaskbarItemInfo = new System.Windows.Shell.TaskbarItemInfo();
+            TaskbarProgress.For(this);
 
             tabContent.HeaderControl = tabControl;
             availableModsTabContent.HeaderControl = availableModsTabControl;
@@ -680,6 +681,7 @@ namespace FrostyModManager
 
             List<FrostyPack> daiBlockedPacks = new List<FrostyPack>();
             List<IFrostyMod> daiBlockedMods = new List<IFrostyMod>();
+            List<FrostyPack> loadedPacks = new List<FrostyPack>();
             foreach (string packName in Config.EnumerateKeys(ConfigScope.Pack))
             {
                 string values = Config.Get(packName, "", ConfigScope.Pack);
@@ -716,9 +718,16 @@ namespace FrostyModManager
                         }
                     }
 
-                    pack.AddMod(mod, isEnabled, backupFileName);
+                    if (pack.LoadMod(mod, isEnabled, backupFileName) && !loadedPacks.Contains(pack))
+                        loadedPacks.Add(pack);
                 }
             }
+
+            // [Fork] one config save for all packs, not one per mod
+            foreach (FrostyPack pack in loadedPacks)
+                pack.WriteToConfig();
+            if (loadedPacks.Count > 0)
+                Config.Save();
 
             if (daiBlockedPacks.Count > 0)
                 DaiRemoveAppliedOfficialPatch(daiBlockedPacks, daiBlockedMods);
@@ -1017,8 +1026,7 @@ namespace FrostyModManager
         {
             int selectedIndex = appliedModsList.SelectedIndex;
 
-            foreach (FrostyAppliedMod mod in appliedModsList.SelectedItems)
-                selectedPack.RemoveMod(mod);
+            selectedPack.RemoveMods(appliedModsList.SelectedItems.Cast<FrostyAppliedMod>().ToList());
 
             appliedModsList.Items.Refresh();
 
@@ -1695,10 +1703,10 @@ namespace FrostyModManager
                         DeleteModFiles(fi.FullName, inUse);
                     }
                 }
-
-                // Re-run filter since we might be filtering on applied mods.
-                RefreshFilter();
             }
+
+            // [Fork] once after the loop: a full list refresh per mod made big uninstalls slow
+            RefreshFilter();
 
             availableModsList.SelectedItem = null;
             ICollectionView view = CollectionViewSource.GetDefaultView(availableModsList.ItemsSource);
@@ -3807,6 +3815,7 @@ namespace FrostyModManager
             {
                 if (AddPack(UniquePackName(packManifest.name)))
                 {
+                    List<IFrostyMod> packMods = new List<IFrostyMod>();
                     foreach (string modName in packManifest.mods)
                     {
                         // [Fork] collections too
@@ -3819,8 +3828,9 @@ namespace FrostyModManager
                             mod = availableMods.OfType<FrostyModCollection>().SelectMany(c => c.Mods).FirstOrDefault(a => a.Filename == modName);
 
                         if (mod != null)
-                            selectedPack.AddMod(mod);
+                            packMods.Add(mod);
                     }
+                    selectedPack.AddMods(packMods);
 
                     appliedModsList.Items.Refresh();
 
@@ -4052,8 +4062,7 @@ namespace FrostyModManager
             if (DaiRefuseOfficialPatch(selected) && selected.All(DaiOfficialPatch.Is))
                 return;
 
-            foreach (IFrostyMod mod in selected)
-                selectedPack.AddMod(mod);
+            selectedPack.AddMods(selected);
             ClearNewMods(selected);
 
             appliedModsList.Items.Refresh();
@@ -4072,7 +4081,10 @@ namespace FrostyModManager
             AppliedModsChangedForFilter();
             UpdateAppliedCategories();
             UpdateV2Counts();
-            if (tabControl.SelectedItem.Equals(conflictsTabItem))
+            // [Fork] Delete Everywhere changes the pack once per mod, so the Resources tab updates once when it ends
+            if (deletingMods)
+                conflictsSkipped = true;
+            else if (tabControl.SelectedItem.Equals(conflictsTabItem))
                 UpdateConflicts();
 
             conflictsTabItem.Visibility = Visibility.Visible;
@@ -4107,6 +4119,7 @@ namespace FrostyModManager
 
             StringBuilder sb = new StringBuilder();
             List<ModResourceInfo> totalResourceList = new List<ModResourceInfo>();
+            Dictionary<int, int> resourceIndex = new Dictionary<int, int>();
             List<string> replacementTitles = new List<string>();
 
             CancellationTokenSource cancelToken = new CancellationTokenSource();
@@ -4154,14 +4167,7 @@ namespace FrostyModManager
                                         resourceName = arr[1];
                                     }
 
-                                    int index = totalResourceList.FindIndex((ModResourceInfo a) => a.Equals(resType + "/" + resourceName));
-
-                                    if (index == -1)
-                                    {
-                                        ModResourceInfo resInfo = new ModResourceInfo(resourceName, resType);
-                                        totalResourceList.Add(resInfo);
-                                        index = totalResourceList.Count - 1;
-                                    }
+                                    int index = ResourceIndex(totalResourceList, resourceIndex, resourceName, resType);
 
                                     cancelToken.Token.ThrowIfCancellationRequested();
 
@@ -4185,7 +4191,7 @@ namespace FrostyModManager
                                                 foreach (string actionString in handler.GetResourceActions(resource.Name, mod.GetResourceData(resource)))
                                                 {
                                                     string[] arr = actionString.Split(';');
-                                                    AddResourceAction(totalResourceList, mod.Filename, mod.ModDetails.Title, arr[0], arr[1], (ModPrimaryActionType)Enum.Parse(typeof(ModPrimaryActionType), arr[2]));
+                                                    AddResourceAction(totalResourceList, resourceIndex, mod.Filename, mod.ModDetails.Title, arr[0], arr[1], (ModPrimaryActionType)Enum.Parse(typeof(ModPrimaryActionType), arr[2]));
                                                 }
                                                 primaryAction = ModPrimaryActionType.Merge;
                                             }
@@ -4332,21 +4338,30 @@ namespace FrostyModManager
             column.Width = double.NaN;
         }
 
-        private void AddResourceAction(List<ModResourceInfo> totalResourceList, string modName, string modTitle, string resourceName, string resourceType, ModPrimaryActionType type)
+        private void AddResourceAction(List<ModResourceInfo> totalResourceList, Dictionary<int, int> resourceIndex, string modName, string modTitle, string resourceName, string resourceType, ModPrimaryActionType type)
         {
-            int index = totalResourceList.FindIndex((ModResourceInfo a) => a.Equals(resourceType + "/" + resourceName));
-            if (index == -1)
-            {
-                ModResourceInfo resInfo = new ModResourceInfo(resourceName, resourceType);
-                totalResourceList.Add(resInfo);
-                index = totalResourceList.Count - 1;
-            }
-
+            int index = ResourceIndex(totalResourceList, resourceIndex, resourceName, resourceType);
             totalResourceList[index].AddMod(modName, modTitle, type, null);
+        }
+
+        // [Fork] looked up by name hash, the same match as before without searching the whole list each time
+        private static int ResourceIndex(List<ModResourceInfo> totalResourceList, Dictionary<int, int> resourceIndex, string resourceName, string resourceType)
+        {
+            ModResourceInfo resInfo = new ModResourceInfo(resourceName, resourceType);
+            if (resourceIndex.TryGetValue(resInfo.NameHash, out int index))
+                return index;
+
+            totalResourceList.Add(resInfo);
+            resourceIndex.Add(resInfo.NameHash, totalResourceList.Count - 1);
+            return totalResourceList.Count - 1;
         }
 
         private void tabControlPrimary_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+            // [Fork] list selections inside the tabs bubble up here too
+            if (e.OriginalSource != sender)
+                return;
+
             if (dexTabItem.IsSelected)
             {
                 RefreshDexMods();
@@ -4355,9 +4370,17 @@ namespace FrostyModManager
         
         private void tabControlSecondary_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+            // [Fork] a click in the Resources list bubbled up here and rebuilt the whole tab, and turned Show conflicts only back on
+            if (e.OriginalSource != sender)
+                return;
+
             if (conflictsTabItem.IsSelected && showOnlyReplacementsCheckBox.IsChecked == false)
             {
-                showOnlyReplacementsCheckBox.IsChecked = true;
+                // [Fork] once turned off, Show conflicts only stays off until Frosty closes
+                if (showAllResources)
+                    UpdateConflicts();
+                else
+                    showOnlyReplacementsCheckBox.IsChecked = true;
             }
             else if (conflictsTabItem.IsSelected && showOnlyReplacementsCheckBox.IsChecked == true)
             {
@@ -4478,8 +4501,11 @@ namespace FrostyModManager
             RefreshFilter();
         }
 
+        private bool showAllResources;
+
         private void PART_ShowOnlyReplacementsCheckBox_Checked(object sender, RoutedEventArgs e)
         {
+            showAllResources = false;
             UpdateConflicts();
 
             // Re-run filter since we might be filtering on applied mods.
@@ -4492,6 +4518,7 @@ namespace FrostyModManager
 
             if (result == MessageBoxResult.Yes)
             {
+                showAllResources = true;
                 UpdateConflicts();
 
                 // Re-run filter since we might be filtering on applied mods.

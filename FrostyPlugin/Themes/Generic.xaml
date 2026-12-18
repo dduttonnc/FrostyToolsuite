@@ -908,7 +908,10 @@
                                                 </MultiBinding>
                                             </TextBlock.Text>
                                         </TextBlock>
-                                        <Path Grid.Column="1" Fill="{DynamicResource SecondaryFontBrush}" Width="11" Height="11" Data="m 4 9 h 2 v 2 H 4 Z M 1 4 V 1 H 2 V 0 H 8 V 1 H 9 V 6 H 8 V 7 H 6 V 8 H 4 V 6 H 5 V 5 H 7 V 2 H 3 v 2 z"/>
+                                        <!-- [Fork] the ? only marks the description, so it says so on hover -->
+                                        <Border Grid.Column="1" Background="Transparent" ToolTip="Description of the selected setting">
+                                            <Path Fill="{DynamicResource SecondaryFontBrush}" Width="11" Height="11" Data="m 4 9 h 2 v 2 H 4 Z M 1 4 V 1 H 2 V 0 H 8 V 1 H 9 V 6 H 8 V 7 H 6 V 8 H 4 V 6 H 5 V 5 H 7 V 2 H 3 v 2 z"/>
+                                        </Border>
                                     </Grid>
                                 </Border>
 
