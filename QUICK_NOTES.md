@@ -20,6 +20,7 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 - Remove Mod(s) is now called Uninstall Mod(s)
 - Right-click an applied mod to disable or uninstall it
 - Options has a sidebar with a search box in both layouts. The page with tabs is gone
+- The Untested Profile warning uses short game names
 
 ### QoL
 - Update Profile SDK window: new Skip and Cancel buttons (idea from shoushou1106)

@@ -16,6 +16,7 @@ UI:
 - Applied Mods right-click menu: new Disable (or Enable) and Uninstall, next to Unapply. Tooltips say where the mod ends up
 - Options uses the sidebar layout in UI Version 1 too: groups on the left under a search box, the picked group's settings on the right. The page with tabs and the 'Options Sidebar' setting are gone
 - The ? above the description box in Options shows a tooltip, so it no longer looks like a button that does nothing
+- The Untested Profile warning lists the tested games by short name (DA:I, DA:V, MEA, DS, SWBF, SWBF2, MEC and NFS:U) instead of their full names
 
 QoL:
 - Update Profile SDK window: a Skip button keeps the current SDK (only when there is one), and a Cancel button stops the update while Frosty reads the game. Before, the only way out was closing the window (idea from shoushou1106)
