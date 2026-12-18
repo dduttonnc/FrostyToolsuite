@@ -2865,6 +2865,22 @@ namespace Frosty.ModSupport
                     if (DiagnosticLog.Enabled)
                         DiagnosticLog.Log("Early mod loader version.dll in the game folder: " + DiagnosticLog.DescribeFile(m_fs.BasePath + "version.dll"));
                 }
+                else
+                {
+                    App.Logger.Log("Early mod loader is off (Options > Dragon Age The Veilguard > Early Mod Loader).");
+                }
+
+                // removing needs Frosty's marker, so it's safe on any copy
+                bool noRestart = Config.Get<bool>("SteamNoRestart", false);
+                if (!noRestart || SteamCompatMode.IsSteamCopy(m_fs.BasePath, m_fs.Head))
+                {
+                    string appIdResult = SteamAppIdFile.Apply(m_fs.BasePath, "1845910", noRestart);
+                    if (!string.IsNullOrEmpty(appIdResult))
+                    {
+                        App.Logger.Log(appIdResult);
+                        DiagnosticLog.Log(appIdResult);
+                    }
+                }
             }
             CopyFileIfRequired(m_fs.BasePath + "user.cfg", modDataPath + "user.cfg");
 
