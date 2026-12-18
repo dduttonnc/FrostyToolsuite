@@ -4,6 +4,8 @@ using Microsoft.Win32;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Diagnostics.Eventing.Reader;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Management;
@@ -54,6 +56,92 @@ namespace Frosty.Core
                 }
             }
             DiagnosticLog.Log($"{label}: {DiagnosticLog.DescribeFile(Path.GetFullPath(path))}{builtFor}");
+        }
+
+        // [Fork] a crash that closed Frosty with no log line (e.g. inside Windows' own code) is read back from the Windows event log on the next start
+        public static void LogPreviousCrash()
+        {
+            try
+            {
+                string current = DiagnosticLog.LogFilePath;
+                if (current == null)
+                    return;
+
+                string currentName = Path.GetFileNameWithoutExtension(current);
+                DateTime? lastRun = Directory.GetFiles(Path.GetDirectoryName(current), "Log_*.txt")
+                    .Select(Path.GetFileNameWithoutExtension)
+                    .Where(n => string.CompareOrdinal(n, currentName) < 0)
+                    .Select(n => DateTime.TryParseExact(n.Substring(4), "yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime t) ? t : (DateTime?)null)
+                    .Max();
+                if (lastRun == null)
+                    return;
+
+                string exePath;
+                using (Process self = Process.GetCurrentProcess())
+                    exePath = self.MainModule.FileName;
+                string exeName = Path.GetFileName(exePath);
+
+                // Application Error (1000) names the crashing module; .NET Runtime (1026) has the error and its stack
+                List<(DateTime time, string module, string code, string offset, string text)> crashes = new List<(DateTime, string, string, string, string)>();
+                List<(DateTime time, string error, string text)> errors = new List<(DateTime, string, string)>();
+
+                long ms = Math.Max(1000, (long)(DateTime.Now - lastRun.Value).TotalMilliseconds);
+                string xpath = $"*[System[Provider[@Name='Application Error' or @Name='.NET Runtime'] and (EventID=1000 or EventID=1026) and TimeCreated[timediff(@SystemTime) <= {ms}]]]";
+                using (EventLogReader reader = new EventLogReader(new EventLogQuery("Application", PathType.LogName, xpath)))
+                {
+                    for (EventRecord record = reader.ReadEvent(); record != null; record = reader.ReadEvent())
+                    {
+                        using (record)
+                        {
+                            string Property(int i) => (i < record.Properties.Count) ? record.Properties[i].Value?.ToString() ?? "" : "";
+                            DateTime time = record.TimeCreated ?? DateTime.Now;
+
+                            if (record.Id == 1000)
+                            {
+                                if (!string.Equals(Property(10), exePath, StringComparison.OrdinalIgnoreCase))
+                                    continue;
+                                crashes.Add((time, Property(3), Property(6).Replace("0x", ""), Property(7).Replace("0x", ""), record.FormatDescription()));
+                            }
+                            else if (Property(0).IndexOf("Application: " + exeName, StringComparison.OrdinalIgnoreCase) >= 0)
+                            {
+                                string text = record.FormatDescription() ?? Property(0);
+                                string error = text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(l => l.StartsWith("Exception Info:"))?.Substring(15).Trim();
+                                errors.Add((time, error ?? "unhandled error", text));
+                            }
+                        }
+                    }
+                }
+
+                foreach (var crash in crashes)
+                {
+                    var error = errors.FirstOrDefault(e => Math.Abs((e.time - crash.time).TotalSeconds) < 30);
+                    if (error.text != null)
+                        errors.Remove(error);
+
+                    App.Logger.LogWarning("Frosty closed unexpectedly last time, at {0:yyyy-MM-dd HH:mm:ss}: {1}crash in {2} (exception code 0x{3}, offset 0x{4}). From the Windows event log; details below in the log file", crash.time, (error.text != null) ? error.error + ", " : "", crash.module, crash.code, crash.offset);
+                    WriteEventText(error.text);
+                    WriteEventText(crash.text);
+                }
+
+                // no Application Error entry (e.g. Windows Error Reporting turned off); can't tell which Frosty folder it was
+                foreach (var error in errors)
+                {
+                    App.Logger.LogWarning("A Frosty Mod Manager closed unexpectedly at {0:yyyy-MM-dd HH:mm:ss}: {1}. From the Windows event log; details below in the log file", error.time, error.error);
+                    WriteEventText(error.text);
+                }
+            }
+            catch (Exception e)
+            {
+                DiagnosticLog.Log("Could not read the Windows event log for an earlier crash: " + e.Message);
+            }
+        }
+
+        private static void WriteEventText(string text)
+        {
+            if (text == null)
+                return;
+            foreach (string line in text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+                DiagnosticLog.WriteLine("    " + line.TrimEnd());
         }
 
         public static void WatchGame()

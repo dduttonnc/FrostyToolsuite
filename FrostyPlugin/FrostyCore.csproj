@@ -321,6 +321,7 @@
     <Compile Include="Windows\ClassSelector.xaml.cs">
       <DependentUpon>ClassSelector.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Windows\TaskbarProgress.cs" />
     <Compile Include="Windows\FrostyTaskWindow.xaml.cs">
       <DependentUpon>FrostyTaskWindow.xaml</DependentUpon>
     </Compile>

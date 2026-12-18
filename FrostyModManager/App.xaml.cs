@@ -11,6 +11,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Media;
 using System.Reflection;
+using System.Runtime.ExceptionServices;
+using System.Security;
 using System.Text;
 using System.Windows;
 
@@ -105,6 +107,8 @@ namespace FrostyModManager
 
             // for displaying exception box on all unhandled exceptions
             DispatcherUnhandledException += App_DispatcherUnhandledException;
+            // [Fork] errors on other threads, and access violations, closed Frosty with nothing in the log
+            AppDomain.CurrentDomain.UnhandledException += CurrentDomain_UnhandledException;
 
 #if FROSTY_DEVELOPER
             Frosty.Core.App.Version += " (Developer)";
@@ -123,6 +127,19 @@ namespace FrostyModManager
 
             FrostyExceptionBox.Show(exp, "Universal Frosty Mod Manager");
             Environment.Exit(0);
+        }
+
+        [HandleProcessCorruptedStateExceptions, SecurityCritical]
+        private static void CurrentDomain_UnhandledException(object sender, UnhandledExceptionEventArgs e)
+        {
+            try
+            {
+                DiagnosticLog.WriteLine($"[{DateTime.Now.ToLongTimeString()}]: [Core] (ERROR) Frosty closed because of an error it couldn't recover from: {e.ExceptionObject}");
+                DiagnosticLog.Flush();
+            }
+            catch
+            {
+            }
         }
 
         private static Assembly CurrentDomain_AssemblyResolve(object sender, ResolveEventArgs args)
@@ -169,6 +186,7 @@ namespace FrostyModManager
             Frosty.Core.Windows.ModManagerOptionsData.ApplyLogCleanup();
             // [Fork] the log is always saved to the Logs folder
             DiagnosticLog.StartLogFile(DiagnosticLog.LogsFolder, (Logger as FrostyLogger)?.LogText);
+            System.Threading.Tasks.Task.Run(() => DiagnosticReport.LogPreviousCrash());
             Frosty.Core.Windows.ModManagerOptionsData.ApplyDiagnosticSetting();
             // [MEC fix] older builds shipped the offline fix dll, which antivirus flags
             MirrorsEdgeOfflineFix.RemoveOldShippedCopy();

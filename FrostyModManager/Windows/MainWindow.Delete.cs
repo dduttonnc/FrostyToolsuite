@@ -26,6 +26,7 @@ namespace FrostyModManager
 
         private Task inputScanTask;
         private bool deletingMods;
+        private bool conflictsSkipped;
 
         private static void SetDeleteMenuItem(MenuItem item, int count)
         {
@@ -86,6 +87,12 @@ namespace FrostyModManager
                 deletingMods = false;
                 if (inputSources == null)
                     StartInputModScan();
+                if (conflictsSkipped)
+                {
+                    conflictsSkipped = false;
+                    if (tabControl.SelectedItem.Equals(conflictsTabItem))
+                        UpdateConflicts();
+                }
             }
         }
 
@@ -324,5 +331,74 @@ namespace FrostyModManager
                     App.Logger.LogWarning("Delete Everywhere: {0}: not deleted {1}: {2}", target.Title, file.Path, file.Reason);
             }
         }
+
+        // [Fork] a legacy .fbmod without its .archive can never work, so offer to send the download to the Recycle Bin
+        private void OfferDeleteMissingArchive(List<string> files)
+        {
+            List<string> skipped = GameModsFolders().Append(Path.GetFullPath("temp")).Select(folder => folder.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar).ToList();
+            files = files.Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase)
+                .Where(file => !skipped.Any(folder => file.StartsWith(folder, StringComparison.OrdinalIgnoreCase)) && File.Exists(file))
+                .ToList();
+            if (files.Count == 0)
+                return;
+
+            const int listed = 15;
+            bool one = files.Count == 1;
+            string names = string.Join("\r\n", files.Take(listed).Select(Path.GetFileName)) + (files.Count > listed ? $"\r\n...and {files.Count - listed} more" : "");
+            string text = (one ? "This file couldn't be installed because" : $"These {files.Count} files couldn't be installed because")
+                + " the .archive file each mod needs is missing. A mod can't work without it, so it has to be downloaded again.\r\n\r\n"
+                + names + "\r\n\r\n"
+                + $"Move {(one ? "it" : "them")} to the {RecycleBin.Name}? A .zip, .7z or .rar is only listed when nothing in it could be installed, and then the whole file is moved. Nothing in Frosty's Mods folder is touched.\r\n\r\n{RecycleBin.Warning}";
+            if (FrostyMessageBox.Show(text, MissingArchiveTitle, MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+                return;
+
+            IntPtr owner = new WindowInteropHelper(this).Handle;
+            List<string> kept = new List<string>();
+            HashSet<string> moved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            // the running scan holds files open
+            inputScanCancel?.Cancel();
+            Task scan = inputScanTask;
+            BackupTools.ShowTask("Moving Mods to the " + RecycleBin.Name, "", (task) =>
+            {
+                try
+                {
+                    scan?.Wait();
+                }
+                catch (AggregateException)
+                {
+                }
+                for (int i = 0; i < files.Count; i++)
+                {
+                    task.Update(Path.GetFileName(files[i]), i * 100.0 / files.Count);
+                    string problem = RecycleBin.Send(files[i], owner);
+                    if (problem == null)
+                    {
+                        moved.Add(files[i]);
+                        App.Logger.Log("Moved {0} to the {1}: its .archive file is missing", files[i], RecycleBin.Name);
+                    }
+                    else
+                    {
+                        kept.Add(Path.GetFileName(files[i]) + ": " + problem);
+                        App.Logger.LogWarning("Could not move {0} to the {1}: {2}", files[i], RecycleBin.Name, problem);
+                    }
+                }
+            });
+
+            inputSources?.RemoveAll(source => moved.Contains(source.Path));
+            if (moved.Count > 0 && inputSources != null)
+                StartInputModScan();
+
+            if (kept.Count > 0)
+            {
+                string notMoved = string.Join("\r\n", kept.Take(listed)) + (kept.Count > listed ? $"\r\n...and {kept.Count - listed} more (see the log)" : "");
+                FrostyMessageBox.Show((kept.Count == 1 ? "This file was not moved:" : $"These {kept.Count} files were not moved:") + "\r\n\r\n" + notMoved, MissingArchiveTitle);
+            }
+        }
+
+        private const string MissingArchiveTitle = "Mods Missing Their .archive File";
+
+        // all a download may hold for it to be offered; an .FBMOD in another case is never installed, so it counts as other content
+        private static bool OnlyModOrNote(string extension)
+            => extension == ".fbmod" || new[] { ".archive", ".txt", ".md", ".rtf", ".pdf", ".url", ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp" }.Contains(extension, StringComparer.OrdinalIgnoreCase);
     }
 }

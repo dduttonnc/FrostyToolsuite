@@ -129,7 +129,7 @@ namespace FrostyEditor.Windows
                 Bookmarks.BookmarkDb.CurrentContext.TargetUnavailable += CurrentBookmarkContext_TargetUnavailable;
             }
             BookmarkContextPicker.SelectedItem = Bookmarks.BookmarkDb.CurrentContext;
-            TaskbarItemInfo = new System.Windows.Shell.TaskbarItemInfo();
+            TaskbarProgress.For(this);
 
             m_clearRecentsMenuItem.Click += delegate (object sender, RoutedEventArgs e) {
                 m_recentProjects.Clear();

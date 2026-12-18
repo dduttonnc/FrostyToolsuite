@@ -40,7 +40,7 @@ namespace FrostyModManager.Windows
             InitializeComponent();
 
             // the Launching window shows its progress on this window's taskbar button
-            TaskbarItemInfo = new System.Windows.Shell.TaskbarItemInfo();
+            TaskbarProgress.For(this);
 
             rowPanel = ConfigurationListView.ItemsPanel;
             SetUpCategories();
