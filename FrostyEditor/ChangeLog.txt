@@ -14,6 +14,7 @@ UI:
 - Mods made for a different version of the game no longer open the Installation Report when you add them. They keep the yellow warning triangle, and the Description tab and the description under Applied Mods now show a warning box that says the mod was made for an earlier (or newer) version of the game and there could be issues, with both game versions. To get the report back, turn on 'Report Mods Made for Another Game Version' (Options > Mods & ModData)
 - Remove Mod(s) is now called Uninstall Mod(s), in the right-click menu too. It still only deletes Frosty's own copy, so a mod that is also in an input folder goes back to Not Installed
 - Applied Mods right-click menu: new Disable (or Enable) and Uninstall, next to Unapply. Tooltips say where the mod ends up
+- The Untested Profile warning lists the tested games by short name (DA:I, DA:V, MEA, DS, SWBF, SWBF2, MEC and NFS:U) instead of their full names
 
 QoL:
 - Update Profile SDK window: a Skip button keeps the current SDK (only when there is one), and a Cancel button stops the update while Frosty reads the game. Before, the only way out was closing the window (idea from shoushou1106)

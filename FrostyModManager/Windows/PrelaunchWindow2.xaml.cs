@@ -943,9 +943,19 @@ namespace FrostyModManager.Windows
         }
 
         // [DAI fix] DAI is supported again; [MEA fix] so is MEA; [DS fix] and Dead Space; [SWBF2 fix] and Battlefront II; [MEC fix] and Mirror's Edge Catalyst; [NFSU fix] and NFS Unbound; [SWBF fix] and Battlefront (2015)
-        private static readonly string[] testedProfiles = { "Dragon Age The Veilguard", "DragonAgeInquisition", "MassEffectAndromeda", "Dead Space", "starwarsbattlefrontii", "MirrorsEdgeCatalyst", "NeedForSpeedUnbound", "starwarsbattlefront" };
+        private static readonly (string Profile, string ShortName)[] testedProfiles =
+        {
+            ("DragonAgeInquisition", "DA:I"),
+            ("Dragon Age The Veilguard", "DA:V"),
+            ("MassEffectAndromeda", "MEA"),
+            ("Dead Space", "DS"),
+            ("starwarsbattlefront", "SWBF"),
+            ("starwarsbattlefrontii", "SWBF2"),
+            ("MirrorsEdgeCatalyst", "MEC"),
+            ("NeedForSpeedUnbound", "NFS:U"),
+        };
 
-        internal static bool IsTested(string profile) => profile != null && testedProfiles.Contains(profile, StringComparer.OrdinalIgnoreCase);
+        internal static bool IsTested(string profile) => profile != null && testedProfiles.Any(t => string.Equals(t.Profile, profile, StringComparison.OrdinalIgnoreCase));
 
         // [Fork] "Don't warn me again for this game" turns it off for that game
         private bool ConfirmUntested(FrostyConfiguration configuration)
@@ -953,7 +963,7 @@ namespace FrostyModManager.Windows
             if (IsTested(configuration.ProfileName))
                 return true;
 
-            return GameWarnings.Confirm(this, GameWarnings.Untested, configuration.ProfileName, "Untested Profile", $"{configuration.GameName} hasn't been tested with this version of Frosty.\n\nTested games: Dragon Age\u2122: Inquisition, Dragon Age\u2122: The Veilguard, Mass Effect\u2122: Andromeda, Dead Space\u2122, STAR WARS\u2122 Battlefront\u2122 (2015), STAR WARS\u2122 Battlefront\u2122 II, Mirror's Edge\u2122 Catalyst and Need for Speed\u2122 Unbound\n\nDo you wish to continue anyway?", null, "Yes", "No");
+            return GameWarnings.Confirm(this, GameWarnings.Untested, configuration.ProfileName, "Untested Profile", $"{configuration.GameName} hasn't been tested with this version of Frosty.\n\nTested games: {string.Join(", ", testedProfiles.Select(t => t.ShortName))}\n\nDo you wish to continue anyway?", null, "Yes", "No");
         }
 
         private async Task ScanGames()
