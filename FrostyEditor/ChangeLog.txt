@@ -23,7 +23,7 @@ QoL:
 - Restore From Backup: a backup with mods in it has a new Mods Only button. It copies the mods back and leaves every setting as it is: the game list, packs, load orders and categories
 - Backup file names now include the time, so a second backup on the same day doesn't get the first one's name
 - Restore From Backup keeps every 'Settings before restore' safety copy from the last 30 days, plus the newest 10. Before, only the newest 10 were kept, so a run of restores could delete the copy from before the first one
-- Linux (Proton): 'Settings before restore' safety copies are now saved to Frosty Backups in your own Linux Documents folder. Before, they went inside the Proton prefix Frosty runs in and were lost if that prefix was deleted or replaced. Copies already inside the prefix are moved when Frosty starts. The Save and Open windows for backups and key backups start in your Linux Documents folder, and saving inside the prefix asks first. Untested on Linux
+- Linux (Proton): 'Settings before restore' safety copies are now saved to Frosty Backups in your own Linux Documents folder. Before, they went inside the Proton prefix Frosty runs in and were lost if that prefix was deleted or replaced. Copies already inside the prefix are moved when Frosty starts. The Save and Open windows for backups and key backups start in your Linux Documents folder, and saving inside the prefix asks first. Tested on a Steam Deck
 
 General:
 - .daimod files are only mentioned when Dragon Age: Inquisition is loaded: the Install Mod window only offers them there, and the Input Mod Folders description and Diagnostic Logging no longer name them
