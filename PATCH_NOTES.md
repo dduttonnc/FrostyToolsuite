@@ -58,6 +58,7 @@ Bug Fixes:
 - Installing a mod no longer copies, and installing a new version no longer deletes, the .archive files of other mods whose names start the same way
 - Adding a mod again after removing it no longer crashes Frosty when an older version left its .archive file in the Mods folder
 - Adding a mod file that's already in Frosty's Mods folder, or one named like a mod inside an installed collection, now shows a message. Before, Frosty crashed, and in the first case the mod was deleted
+- Export Pack now includes the .archive files that older .fbmods and converted .daimods need, and the mods inside any collection in the pack. Before, they were left out, so importing the pack stopped with 'Mod is missing the archive component' or skipped the collection. Packs exported with an older version are still missing them, so export them again
 - The Not Installed drawer no longer stays on 'Reading your input folders...' after you add an input folder or click Read Again. Before, the drawer kept its old list until Frosty was restarted
 - Linux (Proton): the Installation Report shown after adding a mod with a warning could freeze Frosty, so nothing could be clicked and Frosty had to be closed. Proton's gamepad helper (Xalia) caused it. Frosty now closes that helper for its own session and its windows no longer answer the helper's requests. To keep the helper, add FROSTY_KEEP_XALIA=1 to Frosty's Launch Options in Steam.
 

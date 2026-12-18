@@ -51,6 +51,7 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 - Installing or updating a mod no longer touches the .archive files of mods with similar names
 - No more crash when adding a mod again whose old .archive file was left behind
 - No more crash or lost mod when adding a file that's already in the Mods folder
+- Export Pack now includes the .archive files some mods need, and collections, so the whole pack imports
 - The Not Installed drawer no longer sticks on 'Reading your input folders...' after you add a folder
 - Linux: the Installation Report no longer freezes Frosty
 

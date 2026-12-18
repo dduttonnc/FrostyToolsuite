@@ -1890,7 +1890,12 @@ namespace FrostyModManager
                 }
             }
 
-            lock (availableMods) availableMods.Add(collection);
+            lock (availableMods)
+            {
+                // [Fork] installing a collection again used to list it twice
+                availableMods.RemoveAll(a => a is FrostyModCollection && string.Equals(a.Filename, collection.Filename, StringComparison.OrdinalIgnoreCase));
+                availableMods.Add(collection);
+            }
 
             return collection;
         }
@@ -3574,7 +3579,9 @@ namespace FrostyModManager
                             for (int i = 0; i < archives.Count; i++)
                             {
                                 string archive = archives[i];
-                                if (!mods.Contains(archive.Replace("_01.archive", ".fbmod")))
+                                // [Fork] every name_NN.archive, not just _01
+                                Match owner = Regex.Match(archive, @"^(.+)_[0-9]+\.archive$", RegexOptions.IgnoreCase);
+                                if (!owner.Success || !mods.Contains(owner.Groups[1].Value + ".fbmod"))
                                 {
                                     archives.RemoveAt(i);
                                     i--;
@@ -3802,10 +3809,14 @@ namespace FrostyModManager
                 {
                     foreach (string modName in packManifest.mods)
                     {
-                        FrostyMod mod = availableMods.Find((IFrostyMod a) =>
+                        // [Fork] collections too
+                        IFrostyMod mod = availableMods.Find((IFrostyMod a) =>
                         {
                             return a.Filename.CompareTo(modName) == 0;
-                        }) as FrostyMod;
+                        });
+                        // [Fork] a mod that an installed collection now holds, as when packs load at startup
+                        if (mod == null)
+                            mod = availableMods.OfType<FrostyModCollection>().SelectMany(c => c.Mods).FirstOrDefault(a => a.Filename == modName);
 
                         if (mod != null)
                             selectedPack.AddMod(mod);
@@ -4539,15 +4550,21 @@ namespace FrostyModManager
                     using (ZipArchive archive = ZipFile.Open(filename, ZipArchiveMode.Create))
                     {
                         int progress = 0;
+                        HashSet<string> written = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                         foreach (FrostyAppliedMod mod in selectedPack.AppliedMods)
                         {
-                            if (mod.Mod == null || mod.Mod is FrostyModCollection)
+                            if (mod.Mod == null)
                                 continue;
                             
                             task.Update(mod.Mod.Filename, (progress / (double)selectedPack.AppliedMods.Count) * 100);
                             progress++;
                             
-                            archive.CreateEntryFromFile(((FrostyMod)mod.Mod).Path, mod.Mod.Filename);
+                            // [Fork] .archive files and collections used to be left out, so the pack failed to import
+                            foreach (string part in PackFiles(mod.Mod))
+                            {
+                                if (written.Add(Path.GetFileName(part)))
+                                    archive.CreateEntryFromFile(part, Path.GetFileName(part));
+                            }
                         }
 
                         ZipArchiveEntry manifestEntry = archive.CreateEntry("manifest.json");
@@ -4576,6 +4593,21 @@ namespace FrostyModManager
             {
                 Process.Start(filepath);
             }
+        }
+
+        private static List<string> PackFiles(IFrostyMod mod)
+        {
+            List<string> mods = new List<string> { mod.Path };
+            if (mod is FrostyModCollection collection)
+                mods.AddRange(collection.ListedModPaths.Where(File.Exists));
+
+            List<string> files = new List<string>();
+            foreach (string path in mods)
+            {
+                files.Add(path);
+                files.AddRange(ModArchives(path));
+            }
+            return files;
         }
 
         private void packImport_Click(object sender, RoutedEventArgs e)
