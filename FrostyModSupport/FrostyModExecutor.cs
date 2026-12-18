@@ -1135,12 +1135,14 @@ namespace Frosty.ModSupport
 
             HashSet<int> sharedChunks = new HashSet<int>();
             HashSet<int> keptGameChunks = new HashSet<int>();
+            Dictionary<int, HashSet<int>> textureGameBundles = new Dictionary<int, HashSet<int>>();
             if (isConvertedDaimod)
-                DaiReuseGameChunkIds(resources, resourceData, sharedChunks, keptGameChunks);
+                DaiReuseGameChunkIds(resources, resourceData, sharedChunks, keptGameChunks, textureGameBundles);
 
             // obtain bundles to modify
             HashSet<int> modifiedIds = new HashSet<int>();
             HashSet<Tuple<int, int>> listedActions = new HashSet<Tuple<int, int>>();
+            Dictionary<int, int> leftOut = new Dictionary<int, int>();
             foreach (DbObject action in mod.GetValue<DbObject>("actions"))
             {
                 int bundle = Fnv1.HashString(action.GetValue<string>("bundle").ToLower());
@@ -1149,6 +1151,14 @@ namespace Frosty.ModSupport
 
                 if (actionType == "remove" && keptGameChunks.Contains(resourceId))
                     continue;
+
+                // [DAI fix] a bundle without the game's texture would get the header but no data, which crashes the game
+                if (bundle != s_chunksBundleHash && textureGameBundles.TryGetValue(resourceId, out HashSet<int> gameBundles) && !gameBundles.Contains(bundle))
+                {
+                    leftOut[resourceId] = leftOut.TryGetValue(resourceId, out int count) ? count + 1 : 1;
+                    continue;
+                }
+
                 if (actionType == "add" && sharedChunks.Contains(resourceId) && bundle != s_chunksBundleHash)
                     actionType = "modify";
 
@@ -1197,6 +1207,13 @@ namespace Frosty.ModSupport
                         case "chunk": modBundle.Remove.Chunks.Add(new Guid(resName)); break;
                     }
                 }
+            }
+
+            foreach (KeyValuePair<int, int> skipped in leftOut)
+            {
+                DbObject resource = resourceList[skipped.Key] as DbObject;
+                if (resource.GetValue<string>("type") == "res")
+                    DiagnosticLog.Log($"Textures: {resource.GetValue<string>("name")} from '{Path.GetFileName(modPath)}' left out of {skipped.Value} bundle(s) the game doesn't keep it in");
             }
 
             // [DAI fix] old mods and converted .daimods list only the bundles their author knew, which leaves out DLC areas
@@ -2818,11 +2835,7 @@ namespace Frosty.ModSupport
 
             cancelToken.ThrowIfCancellationRequested();
 
-            // DAI and NFS dont require bcrypt
-            bool usesCryptBase = !ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition,
-                ProfileVersion.Battlefield4,
-                ProfileVersion.NeedForSpeed,
-                ProfileVersion.NeedForSpeedRivals);
+            bool usesCryptBase = UsesCryptBase;
             if (usesCryptBase)
             {
                 // delete old useless bcrypt
@@ -2831,6 +2844,12 @@ namespace Frosty.ModSupport
 
                 // copy over new CryptBase
                 CopyFileIfRequired("ThirdParty/CryptBase.dll", m_fs.BasePath + "CryptBase.dll");
+                if (CryptBaseMissing(m_fs.BasePath))
+                {
+                    const string missing = "CryptBase.dll is missing from Frosty's ThirdParty folder and the game folder, so the game won't load mods. Antivirus may have removed it: restore it from the Frosty download and allow it in your antivirus";
+                    App.Logger.LogWarning(missing);
+                    DiagnosticLog.Log(missing);
+                }
                 if (DiagnosticLog.Enabled)
                     DiagnosticLog.Log("Frosty's CryptBase.dll in the game folder: " + DiagnosticLog.DescribeFile(m_fs.BasePath + "CryptBase.dll"));
             }
@@ -2845,6 +2864,22 @@ namespace Frosty.ModSupport
                     DiagnosticLog.Log(shimResult);
                     if (DiagnosticLog.Enabled)
                         DiagnosticLog.Log("Early mod loader version.dll in the game folder: " + DiagnosticLog.DescribeFile(m_fs.BasePath + "version.dll"));
+                }
+                else
+                {
+                    App.Logger.Log("Early mod loader is off (Options > Dragon Age The Veilguard > Early Mod Loader).");
+                }
+
+                // removing needs Frosty's marker, so it's safe on any copy
+                bool noRestart = Config.Get<bool>("SteamNoRestart", false);
+                if (!noRestart || SteamCompatMode.IsSteamCopy(m_fs.BasePath, m_fs.Head))
+                {
+                    string appIdResult = SteamAppIdFile.Apply(m_fs.BasePath, "1845910", noRestart);
+                    if (!string.IsNullOrEmpty(appIdResult))
+                    {
+                        App.Logger.Log(appIdResult);
+                        DiagnosticLog.Log(appIdResult);
+                    }
                 }
             }
             CopyFileIfRequired(m_fs.BasePath + "user.cfg", modDataPath + "user.cfg");
@@ -5198,7 +5233,7 @@ namespace Frosty.ModSupport
         }
 
         // [DAI fix] a .daimod moves each texture to a new chunk id, which shows garbage on Low and Very Low; keep the game's id instead
-        private void DaiReuseGameChunkIds(List<DbObject> resources, LegacyResourceData[] data, HashSet<int> sharedChunks, HashSet<int> keptGameChunks)
+        private void DaiReuseGameChunkIds(List<DbObject> resources, LegacyResourceData[] data, HashSet<int> sharedChunks, HashSet<int> keptGameChunks, Dictionary<int, HashSet<int>> textureGameBundles)
         {
             Dictionary<Guid, int> added = new Dictionary<Guid, int>();
             Dictionary<Guid, int> removed = new Dictionary<Guid, int>();
@@ -5240,6 +5275,10 @@ namespace Frosty.ModSupport
                         || !added.TryGetValue(modId, out int chunkIndex) || !removed.TryGetValue(gameId, out int removalIndex) || !used.Add(gameId))
                         continue;
 
+                    HashSet<int> gameBundles = new HashSet<int>();
+                    foreach (int bid in original.Bundles)
+                        gameBundles.Add(HashBundle(m_am.GetBundleEntry(bid)));
+
                     Array.Copy(gameId.ToByteArray(), 0, header, 28, 16);
                     byte[] buffer = Utils.CompressFile(header);
                     data[i].Buffer = buffer;
@@ -5250,6 +5289,8 @@ namespace Frosty.ModSupport
                     resources[chunkIndex].SetValue("name", gameId.ToString());
                     sharedChunks.Add(chunkIndex);
                     keptGameChunks.Add(removalIndex);
+                    textureGameBundles[i] = gameBundles;
+                    textureGameBundles[chunkIndex] = gameBundles;
                 }
                 catch (Exception)
                 {
@@ -5601,6 +5642,18 @@ namespace Frosty.ModSupport
             FileInfo modFi = new FileInfo(dest);
             if (baseFi.Exists && (!modFi.Exists || baseFi.LastWriteTimeUtc != modFi.LastWriteTimeUtc || baseFi.Length != modFi.Length))
                 File.Copy(baseFi.FullName, modFi.FullName, true);
+        }
+
+        // DAI and NFS dont require bcrypt
+        public static bool UsesCryptBase => !ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition,
+            ProfileVersion.Battlefield4,
+            ProfileVersion.NeedForSpeed,
+            ProfileVersion.NeedForSpeedRivals);
+
+        // [Fork] antivirus sometimes deletes it, and then the game rejects the mods without saying why
+        public static bool CryptBaseMissing(string gamePath)
+        {
+            return UsesCryptBase && !File.Exists("ThirdParty/CryptBase.dll") && !File.Exists(gamePath + "CryptBase.dll");
         }
 
         private void CopyFileIfRequired(string source, string dest, bool checkLength = true)
