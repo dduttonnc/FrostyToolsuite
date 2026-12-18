@@ -23,7 +23,7 @@
 
         <ctrl:FrostyTabControl x:Name="optionsTabControl" Grid.Row="1"/>
 
-        <!-- [Fork] UI Version 2's page: groups on the left, the picked one's settings on the right -->
+        <!-- [Fork] the Mod Manager's page: groups on the left, the picked one's settings on the right -->
         <Grid x:Name="sidebarRoot" Grid.Row="1" Visibility="Collapsed">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="176"/>
