@@ -118,7 +118,7 @@
                     </MenuItem>
                 </MenuItem>
                 <MenuItem Header="Help" Height="22">
-                    <MenuItem x:Name="guidesMenuItem" Header="Guides" Visibility="Collapsed" ToolTip="How-to guides for the game that is loaded"/>
+                    <MenuItem x:Name="guidesMenuItem" Header="Guides" Visibility="Collapsed"/>
                     <MenuItem x:Name="AboutMenuItem" Header="About Universal Frosty Editor" Click="aboutMenuItem_Click"/>
                 </MenuItem>
             </Menu>
