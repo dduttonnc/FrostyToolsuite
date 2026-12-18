@@ -96,12 +96,6 @@ namespace Frosty.Core.Windows
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool UseSteamProtocol { get; set; } = false;
 
-        [Category("Launch")]
-        [DisplayName("Veilguard Early Mod Loader")]
-        [Description("Loads Frosty's mod support before Veilguard starts, so mods apply reliably. Some Windows 10 setups need this. Turn off to use the previous method.")]
-        [EbxFieldMeta(EbxFieldType.Boolean)]
-        public bool EarlyModLoader { get; set; } = true;
-
         [Category("Logging")]
         [DisplayName("ModData Build Log")]
         [Description("Each time ModData is built, saves a file to the Logs folder next to the exe (ModDataBuild_ with the date and time) listing the superbundles, bundles and chunks the mods added or changed, by name and ID.\r\n\r\nMeant for mod authors. Diagnostic Logging covers troubleshooting. Automatic Log Cleanup deletes old files.")]
@@ -299,7 +293,6 @@ namespace Frosty.Core.Windows
             DisableLaunchProcessCheck = Config.Get<bool>("DisableLaunchProcessCheck", false);
             DisableShaderCacheSymLink = Config.Get<bool>("DisableShaderCacheSymLink", false);
             UseSteamProtocol = Config.Get<bool>("UseSteamProtocol", false);
-            EarlyModLoader = Config.Get<bool>("EarlyModLoader", true);
             PrintLog = Config.Get<bool>("PrintLog", false);
             UseAltSymLink = Config.Get<bool>("UseAltSymLink", false);
 
@@ -356,7 +349,6 @@ namespace Frosty.Core.Windows
             Config.Add("DisableLaunchProcessCheck", DisableLaunchProcessCheck);
             Config.Add("DisableShaderCacheSymLink", DisableShaderCacheSymLink);
             Config.Add("UseSteamProtocol", UseSteamProtocol);
-            Config.Add("EarlyModLoader", EarlyModLoader);
             Config.Add("PrintLog", PrintLog);
             Config.Add("UseAltSymLink", UseAltSymLink);
 
@@ -395,7 +387,7 @@ namespace Frosty.Core.Windows
             new[] { "Text Editor", nameof(TextEditorTabSize), nameof(TextEditorIndentOnEnter) },
             new[] { "Export to XML", nameof(ExportTabSize), nameof(ExportWithOffsets) },
             new[] { "Discord RPC", nameof(DiscordEnabled), nameof(DiscordHideProject), nameof(DiscordHideAsset) },
-            new[] { "Launch", nameof(UseSteamProtocol), nameof(EarlyModLoader), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(CommandLineArgs) },
+            new[] { "Launch", nameof(UseSteamProtocol), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(CommandLineArgs) },
             new[] { "Mods & ModData", nameof(MaxCasFileSize), nameof(UseAltSymLink) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
             new[] { "Interface", nameof(Theme), nameof(DragonAgeDayTheme), nameof(ColumnDividers), nameof(SmoothResize), nameof(ProgressView) },
@@ -717,11 +709,11 @@ namespace Frosty.Core.Windows
         // [Fork] groups and order shown on this page; settings keep their config keys
         private static readonly string[][] categoryLayout =
         {
-            new[] { "Launch", nameof(UseSteamProtocol), nameof(EarlyModLoader), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(PostLaunchBehavior), nameof(CommandLineArgs) },
+            new[] { "Launch", nameof(UseSteamProtocol), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(PostLaunchBehavior), nameof(CommandLineArgs) },
             new[] { "Mods & ModData", nameof(ConfirmStopApply), nameof(WarnModConflicts), nameof(ReportOtherGameVersions), nameof(ShowWarningsAgain), nameof(MaxCasFileSize), nameof(UseAltSymLink) },
             new[] { "Mods & ModData/Mod Folders", nameof(UseCustomModsDirectory), nameof(CustomModsDirectory), nameof(InputModFolders), nameof(InputDuplicates), nameof(KeepDrawerOpen) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
-            new[] { "Theme", nameof(Layout), nameof(OptionsSidebar), nameof(Theme), nameof(IconSet), nameof(FontSize), nameof(ColumnDividers), nameof(CenterPaneArt) },
+            new[] { "Theme", nameof(Layout), nameof(Theme), nameof(IconSet), nameof(FontSize), nameof(ColumnDividers), nameof(CenterPaneArt) },
             new[] { "Dragon Age Day", nameof(DragonAgeDayTheme), nameof(DragonAgeDaySplash) },
             new[] { "Main Window", nameof(FloatingPanes), nameof(MovePanesTogether), nameof(ToolbarTools), nameof(ShortcutButton), nameof(LogWrap), nameof(SmoothResize) },
             new[] { "Main Window/Mod Lists", nameof(ModTooltips), nameof(FollowSelection), nameof(HighlightNewMods), nameof(FilterAsYouType), nameof(RootDescriptionGroup), nameof(ManualCategories) },
@@ -1023,15 +1015,6 @@ namespace Frosty.Core.Windows
 
         private static readonly List<string> layoutValues = new List<string>() { "UIv1", "UIv2" };
 
-        // [Fork] off gives UI Version 2 the classic Options page with tabs
-        [Category("Interface")]
-        [DisplayName("Options Sidebar")]
-        [Description("In UI Version 2, this Options window lists its groups on the left, with a search box, and shows the picked group's settings on the right. Turn off for the classic page with tabs. UI Version 1 always uses the classic page. The change shows the next time Options opens.")]
-        [EbxFieldMeta(EbxFieldType.Boolean)]
-        public bool OptionsSidebar { get; set; } = true;
-
-        public static bool UsesOptionsSidebar() => Config.Get<string>("UILayout", "UIv1") == "UIv2" && Config.Get<bool>("OptionsSidebar", true);
-
         // [Fork] off is the single window; the Mod Manager switches when Options closes
         [Category("Interface")]
         [DisplayName("Floating Panes")]
@@ -1072,7 +1055,6 @@ namespace Frosty.Core.Windows
             LogWrap = Config.Get<bool>("LogWrap", true);
             FloatingPanes = Config.Get<bool>("FloatingPanes", false);
             MovePanesTogether = Config.Get<bool>("FloatingPanesMoveTogether", false);
-            OptionsSidebar = Config.Get<bool>("OptionsSidebar", true);
 
             Layout = new CustomComboData<string, string>(layoutValues, new List<string>() { "UI Version 1 (default)", "UI Version 2 (experimental)" });
             Layout.SelectedIndex = Math.Max(0, layoutValues.IndexOf(Config.Get<string>("UILayout", "UIv1")));
@@ -1134,7 +1116,6 @@ namespace Frosty.Core.Windows
             Config.Add("FloatingPanes", FloatingPanes);
             Config.Add("FloatingPanesMoveTogether", MovePanesTogether);
             Config.Add("UILayout", Layout.SelectedValue);
-            Config.Add("OptionsSidebar", OptionsSidebar);
             Config.Add("IconSet", IconSet.SelectedValue);
             Config.Add("FontSize", FontSize.SelectedValue);
             ApplyIconSet();
@@ -1329,6 +1310,48 @@ namespace Frosty.Core.Windows
         }
     }
 
+    // [DAV fix] Veilguard's launch settings, on their own page
+    [DisplayName("Dragon Age The Veilguard")]
+    public class VeilguardOptionsData : OptionsExtension
+    {
+        public const string SteamNoRestartKey = "SteamNoRestart";
+        public const string SteamNoRestartAskKey = "SteamNoRestartAsk";
+
+        [Category("Launch")]
+        [DisplayName("Early Mod Loader")]
+        [Description("Loads Frosty's mod support before Veilguard starts, so mods apply reliably. Some Windows setups need this. Turn off to use the previous method.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool EarlyModLoader { get; set; } = true;
+
+        [Category("Steam")]
+        [DisplayName("Skip Steam Restart")]
+        [Description("Last resort, Steam copies only. Leave it off unless the game closes right after launch with mods and Early Mod Loader didn't help.\r\n\r\nSteam running in Windows compatibility mode passes that mode on to the game when it restarts it, and Frosty's mod support can't load then. This puts a steam_appid.txt file in the game folder so Steam doesn't restart the game. The Steam overlay may not show. The permanent fix is taking Steam out of compatibility mode. Turning this off removes Frosty's file on the next launch.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool SteamNoRestart { get; set; } = false;
+
+        [Category("Steam")]
+        [DisplayName("Ask When Steam Is in Compatibility Mode")]
+        [Description("On Launch, if Steam is running in Windows compatibility mode, ask whether to turn on Skip Steam Restart.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool SteamNoRestartAsk { get; set; } = true;
+
+        public override void Load()
+        {
+            base.Load();
+            EarlyModLoader = Config.Get<bool>("EarlyModLoader", true);
+            SteamNoRestart = Config.Get<bool>(SteamNoRestartKey, false);
+            SteamNoRestartAsk = Config.Get<bool>(SteamNoRestartAskKey, true);
+        }
+
+        public override void Save()
+        {
+            base.Save();
+            Config.Add("EarlyModLoader", EarlyModLoader);
+            Config.Add(SteamNoRestartKey, SteamNoRestart);
+            Config.Add(SteamNoRestartAskKey, SteamNoRestartAsk);
+        }
+    }
+
     // [MEC fix] EA shut the game's servers down and it hangs at start without the fix
     [DisplayName("Mirror's Edge Catalyst")]
     public class MirrorsEdgeOptionsData : OptionsExtension
@@ -1503,6 +1526,8 @@ namespace Frosty.Core.Windows
                 optionDataList.Add(new DeadSpaceOptionsData());
             if (ProfilesLibrary.IsLoaded(ProfileVersion.MirrorsEdgeCatalyst))
                 optionDataList.Add(new MirrorsEdgeOptionsData());
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard))
+                optionDataList.Add(new VeilguardOptionsData());
 
             // Add plugin settings
             foreach (var optionExtType in App.PluginManager.OptionsExtensions)

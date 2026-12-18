@@ -250,6 +250,7 @@
     <Compile Include="InstanceMarks.cs" />
     <Compile Include="DiagnosticReport.cs" />
     <Compile Include="MirrorsEdgeOfflineFix.cs" />
+    <Compile Include="SteamCompatMode.cs" />
     <Compile Include="Controls\Editors\FrostyArrayEditor.cs" />
     <Compile Include="Controls\Editors\FrostyBlobEditor.cs" />
     <Compile Include="Controls\Editors\FrostyBooleanEditor.cs" />
@@ -321,6 +322,7 @@
     <Compile Include="Windows\ClassSelector.xaml.cs">
       <DependentUpon>ClassSelector.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Windows\TaskbarProgress.cs" />
     <Compile Include="Windows\FrostyTaskWindow.xaml.cs">
       <DependentUpon>FrostyTaskWindow.xaml</DependentUpon>
     </Compile>

@@ -126,6 +126,11 @@ namespace FrostyModManager
                 null, action, "Cancel", "Get the offline fix (xpawelsky's GitHub page)", OpenMecOfflineFixPage);
         }
 
+        private bool CheckCryptBase(string action)
+        {
+            return App.LaunchGameImmediately || GameWarnings.ConfirmCryptBaseMissing(this, fs.BasePath, action);
+        }
+
         private static void OpenMecOfflineFixPage()
         {
             try
