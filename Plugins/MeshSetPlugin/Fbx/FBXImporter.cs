@@ -113,6 +113,9 @@ namespace MeshSetPlugin
         // [Editor fix] chunk and depot edits wait until every LOD imported, so a failed import changes nothing
         private readonly List<Action> m_pendingEdits = new List<Action>();
 
+        // [DAV fix] set while importing a mesh that has a cloth wrapping res
+        private ClothWrappingImport m_cloth;
+
         // [DAI fix] what the import tried to split and couldn't, for the box after the import
         public List<string> DaiUnfixed { get; } = new List<string>();
 
@@ -155,6 +158,9 @@ namespace MeshSetPlugin
             }
 
             m_pendingEdits.Clear();
+
+            // [DAV fix] a cloth mesh's wrapping res is rebuilt along with the mesh
+            m_cloth = ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard) ? ClothWrappingImport.Create(entry, m_resEntry, m_logger) : null;
 
             using (FbxManager manager = new FbxManager())
             {
@@ -308,6 +314,12 @@ namespace MeshSetPlugin
             // @hack
             entry.LinkedAssets.Clear();
             m_resEntry.LinkedAssets.Clear();
+
+            // [DAV fix] the rebuilt cloth wrapping goes in with the mesh's other edits
+            if (m_cloth != null)
+            {
+                m_pendingEdits.Add(() => m_cloth.Apply(m_resEntry));
+            }
 
             foreach (Action edit in m_pendingEdits)
                 edit();
@@ -1199,6 +1211,9 @@ namespace MeshSetPlugin
                 }
             }
 
+            // [DAV fix] the cloth wrapping follows the new vertices, and the cloth values the FBX can't carry come back
+            m_cloth?.ProcessLod(lodIndex, processedSections, sectionsVertices);
+
             bool largeIndexBuffer = false;
             foreach (var section in meshLod.Sections)
             {
@@ -1416,6 +1431,12 @@ namespace MeshSetPlugin
                 FbxSkin fskin = (fmesh.GetDeformerCount(FbxDeformer.EDeformerType.eSkin) != 0)
                     ? new FbxSkin(fmesh.GetDeformer(0, FbxDeformer.EDeformerType.eSkin))
                     : null;
+
+                // [DAV fix] cloth: black blend colours are a part painted out of the cloth, no colours at all are not
+                if (m_cloth != null && fmesh.GetElementVertexColor("BlendWeights") == null)
+                {
+                    m_cloth.NoBlendColours(meshSection);
+                }
 
                 // check for mandatory UVs/tangents/binormals
                 if (fmesh.GetElementUV(0, FbxLayerElement.EType.eUnknown) == null)
