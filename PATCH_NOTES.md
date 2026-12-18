@@ -34,6 +34,7 @@ QoL:
 - Restore From Backup: a backup with mods in it has a new Mods Only button. It copies the mods back and leaves every setting as it is: the game list, packs, load orders and categories
 - Backup file names now include the time, so a second backup on the same day doesn't get the first one's name
 - Restore From Backup keeps every 'Settings before restore' safety copy from the last 30 days, plus the newest 10. Before, only the newest 10 were kept, so a run of restores could delete the copy from before the first one
+- Linux (Proton): 'Settings before restore' safety copies are now saved to Frosty Backups in your own Linux Documents folder. Before, they went inside the Proton prefix Frosty runs in and were lost if that prefix was deleted or replaced. Copies already inside the prefix are moved when Frosty starts. The Save and Open windows for backups and key backups start in your Linux Documents folder, and saving inside the prefix asks first. Tested on a Steam Deck
 
 General:
 - .daimod files are only mentioned when Dragon Age: Inquisition is loaded: the Install Mod window only offers them there, and the Input Mod Folders description and Diagnostic Logging no longer name them
@@ -58,6 +59,7 @@ Bug Fixes:
 - Adding a mod again after removing it no longer crashes Frosty when an older version left its .archive file in the Mods folder
 - Adding a mod file that's already in Frosty's Mods folder, or one named like a mod inside an installed collection, now shows a message. Before, Frosty crashed, and in the first case the mod was deleted
 - The Not Installed drawer no longer stays on 'Reading your input folders...' after you add an input folder or click Read Again. Before, the drawer kept its old list until Frosty was restarted
+- Linux (Proton): the Installation Report shown after adding a mod with a warning could freeze Frosty, so nothing could be clicked and Frosty had to be closed. Proton's gamepad helper (Xalia) caused it. Frosty now closes that helper for its own session and its windows no longer answer the helper's requests. To keep the helper, add FROSTY_KEEP_XALIA=1 to Frosty's Launch Options in Steam.
 - DAI: some converted .daimod mods crashed the game with a DirectX error ('CreateTexture2D ... failed with E_INVALIDARG'), for example Blue Faction Uniforms in Haven. Since 1.7.9, a texture that a mod lists for an area the game doesn't keep it in got its header there without the picture data. Frosty now leaves the texture out of those areas, as the game does (found by NoelMoonStone)
 
 v1.7.9.1 - 2026.12.10.2

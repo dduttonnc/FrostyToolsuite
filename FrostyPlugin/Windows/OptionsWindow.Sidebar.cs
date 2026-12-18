@@ -11,7 +11,7 @@ using System.Windows.Threading;
 
 namespace Frosty.Core.Windows
 {
-    // [DAI fix] UI Version 2's Options page: groups in a sidebar, the picked one's settings on the right
+    // [Fork] UI Version 2's Options page: groups in a sidebar, the picked one's settings on the right
     public partial class OptionsWindow
     {
         public class SidebarEntry

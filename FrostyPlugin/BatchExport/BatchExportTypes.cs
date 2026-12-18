@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Frosty.Core
 {
-    // [DAI fix] one set of choices for a whole batch export
+    // [Fork] one set of choices for a whole batch export
     public class BatchExportSettings
     {
         public string MeshFormat { get; set; } = "fbx";
@@ -14,7 +14,7 @@ namespace Frosty.Core
         public string Scale { get; set; } = "Meters";
         public bool FlattenHierarchy { get; set; } = true;
         public bool ExportSingleLod { get; set; } = true;
-        // [DAI fix] FBX files without the compression inside them: quicker to write, about 3 times the size
+        // [Fork] FBX files without the compression inside them: quicker to write, about 3 times the size
         public bool FasterMeshes { get; set; }
 
         // set by the batch exporter: hands a finished file to its writer thread; null writes straight away
@@ -31,7 +31,7 @@ namespace Frosty.Core
         }
     }
 
-    // [DAI fix] where batch export's mesh time goes, summed over all threads, for the timing line in the export log
+    // [Fork] where batch export's mesh time goes, summed over all threads, for the timing line in the export log
     public static class BatchExportTiming
     {
         public static readonly string[] Names = { "ebx+res", "chunks", "waiting for FBX", "FBX setup", "skeleton", "building", "writing file", "of building: vertices", "triangles", "edges+smoothing", "skin+bind pose", "decoding before the lock", "of writing: open file", "export", "close file", "FBX cleanup", "of building: bone nodes" };
@@ -110,7 +110,7 @@ namespace Frosty.Core
         }
     }
 
-    // [DAI fix] raw sizes for the rough disk space estimate
+    // [Fork] raw sizes for the rough disk space estimate
     public class BatchExportMeasure
     {
         public long Pixels { get; set; }

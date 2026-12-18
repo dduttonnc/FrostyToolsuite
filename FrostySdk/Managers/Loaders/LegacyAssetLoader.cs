@@ -25,7 +25,7 @@ namespace FrostySdk.Managers
 
             public void Load(AssetManager parent, BinarySbDataHelper helper)
             {
-                // [DAI fix] parsed ahead on other threads, added here in the original order
+                // [Fork] parsed ahead on other threads, added here in the original order
                 List<string> superBundleNames = new List<string>(parent.m_fileSystem.SuperBundles);
                 Task<PreloadedSuperBundle>[] preloads = new Task<PreloadedSuperBundle>[superBundleNames.Count];
                 int window = Math.Max(2, WorkerPool.MaxThreads);
@@ -62,7 +62,7 @@ namespace FrostySdk.Managers
                     DbObject baseToc = parent.ProcessTocChunks(preload.BaseToc, string.Format("native_data/{0}.toc", superBundleName), helper, true);
                     bool isBinarySuperBundle = !baseToc.GetValue<bool>("cas");
 
-                    // [DAI fix] show the count and progress, since several superbundles are in flight at once
+                    // [Fork] show the count and progress, since several superbundles are in flight at once
                     parent.WriteToLog("Loading Data {0}/{1} (up to {2} at once): {3}", sbIndex + 1, superBundleNames.Count, WorkerPool.MaxThreads, superBundleName);
                     parent.WriteToLog("progress:{0}", (sbIndex + 1) * 100.0 / superBundleNames.Count);
                     loadingList.Update(sbIndex, "adding");
@@ -99,7 +99,7 @@ namespace FrostySdk.Managers
                         continue;
                     }
 
-                    // [DAI fix] the superbundle files are read on other threads, so this one only adds
+                    // [Fork] the superbundle files are read on other threads, so this one only adds
                     string basePath = parent.m_fileSystem.ResolvePath(string.Format("native_data/{0}.sb", superBundleName));
                     string patchPath = patchFileExists
                         ? parent.m_fileSystem.ResolvePath(string.Format("native_patch/{0}.sb", superBundleName))
@@ -111,7 +111,7 @@ namespace FrostySdk.Managers
                 binary.Dispose();
             }
 
-            // [DAI fix] the superbundles in flight, for the splash screen
+            // [Fork] the superbundles in flight, for the splash screen
             private class SuperBundleList
             {
                 private readonly AssetManager parent;
@@ -168,13 +168,13 @@ namespace FrostySdk.Managers
                 public int Started;
             }
 
-            // [DAI fix] runs across superbundle boundaries so cores don't idle at the end of each one
+            // [Fork] runs across superbundle boundaries so cores don't idle at the end of each one
             private class BinaryPipeline : IDisposable
             {
                 private readonly AssetManager parent;
                 private readonly List<string> superBundleNames;
                 private readonly Task<PreloadedSuperBundle>[] preloads;
-                // [DAI fix] small bundles may run further ahead, so one slow bundle doesn't leave the other threads idle
+                // [Fork] small bundles may run further ahead, so one slow bundle doesn't leave the other threads idle
                 private const long AheadBytes = 256L * 1024 * 1024;
 
                 private readonly int maxInFlight;
@@ -336,7 +336,7 @@ namespace FrostySdk.Managers
                 binary.Close(sbIndex);
             }
 
-            // [DAI fix] one part of a superbundle file, read by the thread that parses it
+            // [Fork] one part of a superbundle file, read by the thread that parses it
             private static byte[] ReadBundleBytes(string path, long offset, long size)
             {
                 long start = LoadTimings.Now;
@@ -371,7 +371,7 @@ namespace FrostySdk.Managers
                 {
                     return WorkerPool.Run(() =>
                     {
-                        // [DAI fix] only the entry lists and block sizes are read, the data in between is stepped over
+                        // [Fork] only the entry lists and block sizes are read, the data in between is stepped over
                         long start = LoadTimings.Now;
                         Stream stream = new FileWindowStream(path, offset, size);
                         using (BinarySbReader reader = new LegacyBinarySbReader(stream, offset, parent.m_fileSystem.CreateDeobfuscator()))
@@ -397,7 +397,7 @@ namespace FrostySdk.Managers
                             baseSb = reader.ReadDbObject();
                     }
 
-                    // [DAI fix] the base bundle used to be read and unpacked whole, now only what the patch changed is
+                    // [Fork] the base bundle used to be read and unpacked whole, now only what the patch changed is
                     DbObject sb;
                     using (Stream baseStream = (bi != null) ? new FileWindowStream(basePath, bi.Offset, bi.Size) : null)
                     using (Stream stream = new MemoryStream(patchBytes, false))
@@ -491,7 +491,7 @@ namespace FrostySdk.Managers
                     return reader.ReadDbObject();
             }
 
-            // [DAI fix] bundles of large superbundles are parsed on several cores, then added one at a time in toc order
+            // [Fork] bundles of large superbundles are parsed on several cores, then added one at a time in toc order
             private static void LoadCasBundles(AssetManager parent, BinarySbDataHelper helper, DbObject bundleList, string basePath, string patchPath)
             {
                 const int batchSize = 256;

@@ -31,7 +31,7 @@ namespace Frosty.Core.Windows
             {
                 string changeLogRaw = await new HttpClient().GetStringAsync(App.IsEditor ? UpdateCheckerUtils.EditorChangeLogUrl : UpdateCheckerUtils.ChangeLogUrl);
 
-                // [DAI fix] everything newer than this build's entry ("v<version> - <build date>"), or all of it
+                // [Fork] everything newer than this build's entry ("v<version> - <build date>"), or all of it
                 int index = changeLogRaw.IndexOf(" - " + App.BuildVersion, StringComparison.Ordinal);
                 if (index >= 0)
                     index = changeLogRaw.LastIndexOf('\n', index) + 1;

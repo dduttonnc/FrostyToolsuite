@@ -7,7 +7,7 @@ using System.Windows.Media.Imaging;
 
 namespace Frosty.Controls
 {
-    // [DAI fix] Icons option: each set is a font in ThirdParty (Frosty<set>.ttf, license in <set>-LICENSE.txt), Original is the Windows icon font
+    // [Fork] Icons option: each set is a font in ThirdParty (Frosty<set>.ttf, license in <set>-LICENSE.txt), Original is the Windows icon font
     public static class FrostyIconSet
     {
         public const string Original = "Original";

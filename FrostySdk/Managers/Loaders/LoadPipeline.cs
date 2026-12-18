@@ -9,7 +9,7 @@ namespace FrostySdk.Managers
 {
     public partial class AssetManager
     {
-        // [DAI fix] lists what is being loaded on the splash screen, at most ten times a second
+        // [Fork] lists what is being loaded on the splash screen, at most ten times a second
         internal class LoadingList
         {
             private const int MaxLines = 32;
@@ -90,7 +90,7 @@ namespace FrostySdk.Managers
             }
         }
 
-        // [DAI fix] shared by the loaders: tocs and bundles are read ahead on the worker pool and handed back in load order
+        // [Fork] shared by the loaders: tocs and bundles are read ahead on the worker pool and handed back in load order
         internal class LoadPipeline<TToc, TBundle>
         {
             private class BundleBatch

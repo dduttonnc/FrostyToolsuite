@@ -10,7 +10,7 @@ namespace Frosty.Core.IO
         public bool IsValid { get; } = false;
         public int GameVersion { get; }
         public uint Version { get; }
-        // [DAI fix] kept so a mod for another game can be named
+        // [Fork] kept so a mod for another game can be named
         public string ProfileName { get; }
 
         private readonly long dataOffset;

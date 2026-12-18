@@ -15,7 +15,7 @@ namespace Frosty.Core.Controls.Editors
         }
     }
 
-    // [DAI fix] several folders separated by "; ": the folder button opens a list to add, change or remove them, Clear removes them all
+    // [Fork] several folders separated by "; ": the folder button opens a list to add, change or remove them, Clear removes them all
     public class FrostyFolderListEditor : FrostyFolderPathEditor
     {
         protected override void CustomizeEditor(FrostyFolderPathControl editor, FrostyPropertyGridItemData item)

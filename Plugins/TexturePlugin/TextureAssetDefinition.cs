@@ -62,7 +62,7 @@ namespace TexturePlugin
             return false;
         }
 
-        // [DAI fix] batch export; with the alpha option on, a 2D texture whose pixels use alpha goes out as TGA
+        // [Fork] batch export; with the alpha option on, a 2D texture whose pixels use alpha goes out as TGA
         public override BatchExportItemResult BatchExport(EbxAssetEntry entry, string basePath, BatchExportSettings settings)
         {
             string format = settings.TextureFormat;

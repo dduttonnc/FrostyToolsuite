@@ -10,8 +10,13 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 The Editor was not released in this version. These changes will be in the first Editor release.
 
+### Thanks
+- A huge thank you to flowersforthemachines and ɱετλτίκί. The Veilguard cloth fixes and the ghosting fix exist because they found the problems, sent projects and videos and tested build after build in game
+
 ### New
 - DAI batch export: Export Folder... on a folder in the Data Explorer (tick more folders in the window, or the whole game; also Tools > Batch Export...), Export Selected... and Export With Textures... in the list. Meshes and textures on several threads (Slow storage box for hard drives, Faster mesh export box for quicker but bigger FBX files), skeletons picked from the mesh name, a log of anything skipped
+- DAV: new Reshape Cloth Simulation tick box in the mesh import window. Tick it after you reshaped the cloth part of a cape, skirt or hair, and the cloth hangs and moves in its new shape and is no longer pulled back to the old one. Off by default and still being tested (first in-game tests by flowersforthemachines)
+- Help > Guides: how-to guides inside the Editor that stay open next to your work. The first one covers editing Veilguard cloth meshes
 
 ### UI
 - Own icon, the moon with a pencil badge, so it's easy to tell apart from the Mod Manager on the taskbar
@@ -32,6 +37,12 @@ The Editor was not released in this version. These changes will be in the first 
 - Exporting a mod no longer crashes on weapon difficulty tables and other plugin-saved assets from early projects or imported mods
 - .daimod files are only mentioned when Dragon Age: Inquisition is loaded
 - Replacing a sound with a longer one no longer crashes
+- DAV: a mesh imports straight back from the FBX the Editor exported, without the "at least one UV channel" error
+- Mesh export keeps the tangents of meshes that store them with the binormal sign (some DAV outfits came back black in the Editor and sparkling in game)
+- DAV: cloth meshes (capes, skirts, hair with physics) no longer explode in game after a mesh import that adds or removes vertices (found by flowersforthemachines and ɱετλτίκί)
+- DAV: a whole cloth material painted black in BlendWeights now leaves the cloth and follows the bones
+- DAV: a duplicated cloth mesh keeps working cloth after a mesh import (found by flowersforthemachines and ɱετλτίκί)
+- DAV: meshes changed in the Editor no longer blur or smear in motion with FSR upscaling or frame generation on. Jewelry can still fade with FSR (found by ɱετλτίκί, tested by ɱετλτίκί and flowersforthemachines)
 
 ## 1.7.9
 

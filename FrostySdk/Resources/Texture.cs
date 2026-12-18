@@ -242,7 +242,7 @@ namespace FrostySdk.Resources
                 Data = am.GetChunk(am.GetChunkEntry(m_chunkId));
         }
 
-        // [DAI fix] size and format without loading the pixel data, for export size estimates
+        // [Fork] size and format without loading the pixel data, for export size estimates
         [ThreadStatic] private static bool s_headerOnly;
 
         public static Texture ReadHeader(AssetManager am, ResAssetEntry entry)

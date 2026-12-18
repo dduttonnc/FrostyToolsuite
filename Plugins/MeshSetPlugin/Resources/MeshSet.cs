@@ -471,6 +471,7 @@ namespace MeshSetPlugin.Resources
         public uint StartIndex { get => m_startIndex; set => m_startIndex = value; }
         public uint VertexOffset { get => m_vertexOffset; set => m_vertexOffset = value; }
         public uint VertexCount { get => m_vertexCount; set => m_vertexCount = value; }
+        public AxisAlignedBox BoundingBox { get => m_boundingBox; set => m_boundingBox = value; }
         public GeometryDeclarationDesc[] GeometryDeclDesc => m_geometryDeclarationDesc;
         public List<ushort> BoneList => m_boneList;
         public uint VertexStride => m_vertexStride;
@@ -1855,7 +1856,7 @@ namespace MeshSetPlugin.Resources
                 }
             }
         }
-        public AxisAlignedBox BoundingBox => m_boundingBox;
+        public AxisAlignedBox BoundingBox { get => m_boundingBox; set => m_boundingBox = value; }
         public List<MeshSetLod> Lods => m_lods;
         public MeshType Type { get => m_meshType; set => m_meshType = value; }
         public MeshSetLayoutFlags Flags => m_flags;

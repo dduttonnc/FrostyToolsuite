@@ -231,7 +231,7 @@ namespace Frosty.Core.Controls
 
         private const string ExpandMatchesConfigKey = "DataExplorerExpandMatches";
 
-        // [DAI fix] the tree builds every open row at once, so bigger results stay closed to keep the Editor responsive
+        // [Fork] the tree builds every open row at once, so bigger results stay closed to keep the Editor responsive
         private const int ExpandMatchesRowBudget = 300;
         private const int ExpandAllRowBudget = 1000;
 
@@ -432,7 +432,7 @@ namespace Frosty.Core.Controls
         #endregion
 
         #region -- FolderContextMenu --
-        // [DAI fix] right-click menu for the folders in the tree; right-clicking a folder selects it first
+        // [Fork] right-click menu for the folders in the tree; right-clicking a folder selects it first
         public static readonly DependencyProperty FolderContextMenuProperty = DependencyProperty.Register(nameof(FolderContextMenu), typeof(ContextMenu), typeof(FrostyDataExplorer), new FrameworkPropertyMetadata(null));
         public ContextMenu FolderContextMenu
         {
@@ -839,7 +839,7 @@ namespace Frosty.Core.Controls
                 item.IsSelected = true;
         }
 
-        // [DAI fix] for batch export: what the list has selected, whether a search or filter is on, and what it shows
+        // [Fork] for batch export: what the list has selected, whether a search or filter is on, and what it shows
         public List<AssetEntry> GetSelectedListAssets()
         {
             return m_assetListView?.SelectedItems.OfType<AssetEntry>().ToList() ?? new List<AssetEntry>();
@@ -1197,7 +1197,7 @@ namespace Frosty.Core.Controls
 
         private static string PathKey(AssetPath path) => path.IsRoot ? "/" : path.FullPath;
 
-        // [DAI fix] opens the tree to the matches of a new search, and closes what the last search opened
+        // [Fork] opens the tree to the matches of a new search, and closes what the last search opened
         private void UpdateMatchExpansion(AssetPath newRoot)
         {
             string signature = (m_filter.Count == 0 ? "" : m_prevFilterText.Trim()) + "\n" + string.Join(" ", m_keywords) + "\n" + string.Join(" ", m_appliedTypes.OrderBy(t => t, StringComparer.OrdinalIgnoreCase));
@@ -1434,7 +1434,7 @@ namespace Frosty.Core.Controls
             if (filterText == "")
                 return;
 
-            // [DAI fix] AND, OR, NOT and command names work in any case; plain words are contains terms
+            // [Fork] AND, OR, NOT and command names work in any case; plain words are contains terms
             string[] subStr = filterText.Split(new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             try
             {

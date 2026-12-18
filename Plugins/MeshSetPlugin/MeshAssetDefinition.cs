@@ -111,7 +111,7 @@ namespace MeshSetPlugin
         private static readonly object s_fbxLock = new object();
         private static int s_endHooked;
 
-        // [DAI fix] batch export: settings from the batch window, skeleton from the mesh name
+        // [Fork] batch export: settings from the batch window, skeleton from the mesh name
         public override BatchExportItemResult BatchExport(EbxAssetEntry entry, string basePath, BatchExportSettings settings)
         {
             if (settings.MeshFormat != "fbx" && settings.MeshFormat != "obj")
@@ -155,7 +155,7 @@ namespace MeshSetPlugin
 
             BatchExportTiming.Add(BatchExportTiming.Load, timing);
 
-            // [DAI fix] everything that isn't an FBX call happens here, so only the FBX part waits for the lock
+            // [Fork] everything that isn't an FBX call happens here, so only the FBX part waits for the lock
             Dictionary<Guid, byte[]> chunks = new Dictionary<Guid, byte[]>();
             foreach (MeshSetLod lod in meshSet.Lods)
             {
@@ -183,7 +183,7 @@ namespace MeshSetPlugin
             BatchExportTiming.Add(BatchExportTiming.Decode, timing);
             if (System.Threading.Interlocked.Exchange(ref s_endHooked, 1) == 0)
             {
-                // [DAI fix] the FBX manager kept between meshes is destroyed when the batch ends
+                // [Fork] the FBX manager kept between meshes is destroyed when the batch ends
                 BatchExportTiming.AtEnd(() => { lock (s_fbxLock) FBXExporter.ReleaseShared(); });
             }
             lock (s_fbxLock)
@@ -230,7 +230,7 @@ namespace MeshSetPlugin
                 : new MeshExportSettings();
 
             string Version = Config.Get<string>("MeshSetExportVersion", "FBX_2012", ConfigScope.Game);
-            string Scale = Config.Get<string>("MeshSetExportScale", "Meters", ConfigScope.Game); // [DAI fix] Meters suits Blender; a saved choice still wins
+            string Scale = Config.Get<string>("MeshSetExportScale", "Meters", ConfigScope.Game); // [Fork] Meters suits Blender; a saved choice still wins
             bool flattenHierarchy = Config.Get<bool>("MeshSetExportFlattenHierarchy", false, ConfigScope.Game);
             bool exportSingleLod = Config.Get<bool>("MeshSetExportExportSingleLod", false, ConfigScope.Game);
             bool exportAdditionalMeshes = Config.Get<bool>("MeshSetExportExportAdditionalMeshes", false, ConfigScope.Game);

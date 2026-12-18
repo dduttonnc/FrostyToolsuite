@@ -225,12 +225,12 @@ namespace Frosty.ModSupport
 
         public ILogger Logger { get => m_logger; set => m_logger = value; }
 
-        // [DAI fix] Build ModData in the Mod Manager: stops once ModData is written, without launching
+        // [Fork] Build ModData in the Mod Manager: stops once ModData is written, without launching
         public bool BuildOnly { get; set; }
         public bool ForceRebuild { get; set; }
         public bool ModDataBuilt { get; private set; }
 
-        // [DAI fix] Launch on the Load Profile window: CheckOnly only reports whether ModData needs building, NoBuild launches only when it doesn't
+        // [Fork] Launch on the Load Profile window: CheckOnly only reports whether ModData needs building, NoBuild launches only when it doesn't
         public bool CheckOnly { get; set; }
         public bool NoBuild { get; set; }
         public bool NeedsBuild { get; private set; }
@@ -238,12 +238,12 @@ namespace Frosty.ModSupport
         // [DAI fix] asked with the mods that have hair only on LOD0 while the fix is off; true fixes them in this build
         public Func<List<string>, bool> AskDaiHairLodFix { get; set; }
 
-        // [DAI fix] true only while ModData is half-written, so a cancel doesn't delete ModData that was untouched or finished
+        // [Fork] true only while ModData is half-written, so a cancel doesn't delete ModData that was untouched or finished
         public bool ModDataChanging { get; private set; }
 
         private void PrintLog(string modPackName)
         {
-            // [DAI fix] dated file in Logs (was log.txt next to the exe), so Automatic Log Cleanup can delete old ones
+            // [Fork] dated file in Logs (was log.txt next to the exe), so Automatic Log Cleanup can delete old ones
             string path;
             FileStream stream;
             try
@@ -418,7 +418,7 @@ namespace Frosty.ModSupport
             App.Logger.Log("ModData Build Log saved to {0}", path);
         }
 
-        // [DAI fix] the Detailed progress window: finished steps with their times, the current step and each running task
+        // [Fork] the Detailed progress window: finished steps with their times, the current step and each running task
         private class ProgressDetails
         {
             private const int MaxLines = 32;
@@ -492,7 +492,7 @@ namespace Frosty.ModSupport
 
         private int m_lastProgress = -1;
 
-        // [DAI fix] only tell the window when the bar moves by 0.1%, not once per file
+        // [Fork] only tell the window when the bar moves by 0.1%, not once per file
         private void ReportProgress(int current, int total)
         {
             if (total > 0)
@@ -541,7 +541,7 @@ namespace Frosty.ModSupport
             public NullEntryException() : base() { }
         }
 
-        // [DAI fix] archive ref counts are updated from several threads
+        // [Fork] archive ref counts are updated from several threads
         private readonly object archiveDataLock = new object();
 
         private void AddArchiveRef(Sha1 sha1, byte[] data)
@@ -574,7 +574,7 @@ namespace Frosty.ModSupport
         private static bool DaiHairLodFixOn => Config.Get<bool>(Frosty.Core.Windows.DaiPatchVersionOptionsData.HairLodKey, false, ConfigScope.Game);
 
         // an option that changes what is written is part of the marker, so switching it rebuilds ModData once
-        // [DAI fix] the marker also notes when mods.json was written, so ModData another Frosty version rebuilt is noticed
+        // [Fork] the marker also notes when mods.json was written, so ModData another Frosty version rebuilt is noticed
         private string ModsJsonStamp(string modDataPath)
         {
             FileInfo modsJson = new FileInfo(Path.Combine(modDataPath, m_patchPath, "mods.json"));
@@ -683,7 +683,7 @@ namespace Frosty.ModSupport
                                 if (existingEntry.Sha1 == resource.Sha1)
                                     goto label_add_bundles;
 
-                                // [DAI fix] thread-safe
+                                // [Fork] thread-safe
                                 if (!ReleaseArchiveRef(existingEntry.Sha1))
                                 {
                                     return;
@@ -725,7 +725,7 @@ namespace Frosty.ModSupport
                             entry.Size = data.Length;
 
                             m_modifiedEbx.TryAdd(entry.Name, entry);
-                            AddArchiveRef(entry.Sha1, data); // [DAI fix] thread-safe
+                            AddArchiveRef(entry.Sha1, data); // [Fork] thread-safe
                             m_numArchiveEntries++;
                         }
                     }
@@ -780,7 +780,7 @@ namespace Frosty.ModSupport
                                 if (existingEntry.Sha1 == resource.Sha1)
                                     goto label_add_bundles;
 
-                                // [DAI fix] thread-safe
+                                // [Fork] thread-safe
                                 if (!ReleaseArchiveRef(existingEntry.Sha1))
                                 {
                                     return;
@@ -826,7 +826,7 @@ namespace Frosty.ModSupport
 
                             m_modifiedRes.TryAdd(entry.Name, entry);
                             NoteMeshMod(entry);
-                            AddArchiveRef(entry.Sha1, data); // [DAI fix] thread-safe
+                            AddArchiveRef(entry.Sha1, data); // [Fork] thread-safe
                             m_numArchiveEntries++;
                         }
                     }
@@ -891,7 +891,7 @@ namespace Frosty.ModSupport
                                 if (existingEntry.Sha1 == resource.Sha1)
                                     goto label_add_bundles;
 
-                                // [DAI fix] thread-safe
+                                // [Fork] thread-safe
                                 if (!ReleaseArchiveRef(existingEntry.Sha1))
                                 {
                                     return;
@@ -1011,7 +1011,7 @@ namespace Frosty.ModSupport
                             entry.Size = data.Length;
 
                             m_modifiedChunks.TryAdd(guid, entry);
-                            AddArchiveRef(entry.Sha1, data); // [DAI fix] thread-safe
+                            AddArchiveRef(entry.Sha1, data); // [Fork] thread-safe
                             m_numArchiveEntries++;
                         }
                     }
@@ -1297,7 +1297,7 @@ namespace Frosty.ModSupport
 
                         if (!m_archiveData.ContainsKey(existingEntry.Sha1))
                         {
-                            // [DAI fix] skip only this asset, as 1.0.6.3 did
+                            // [Fork] skip only this asset, as 1.0.6.3 did
                             continue;
                         }
 
@@ -1341,7 +1341,7 @@ namespace Frosty.ModSupport
 
                         if (!m_archiveData.ContainsKey(existingEntry.Sha1))
                         {
-                            // [DAI fix] skip only this asset, as 1.0.6.3 did
+                            // [Fork] skip only this asset, as 1.0.6.3 did
                             continue;
                         }
 
@@ -1388,7 +1388,7 @@ namespace Frosty.ModSupport
 
                         if (!m_archiveData.ContainsKey(existingEntry.Sha1))
                         {
-                            // [DAI fix] skip only this asset, as 1.0.6.3 did
+                            // [Fork] skip only this asset, as 1.0.6.3 did
                             continue;
                         }
 
@@ -1545,7 +1545,7 @@ namespace Frosty.ModSupport
 
         public int Run(FileSystemManager inFs, CancellationToken cancelToken, ILogger inLogger, string rootPath, string modPackName, string additionalArgs, params string[] modPaths)
         {
-            // [DAI fix] a second Mod Manager warns before it ends this one part way through
+            // [Fork] a second Mod Manager warns before it ends this one part way through
             using (CheckOnly ? null : InstanceMarks.Set(InstanceMarks.ApplyingMods))
             {
                 try
@@ -1565,7 +1565,7 @@ namespace Frosty.ModSupport
             }
         }
 
-        // [DAI fix] a cancel left superbundle threads writing into ModData while it was deleted
+        // [Fork] a cancel left superbundle threads writing into ModData while it was deleted
         private void WaitForBundleTasks()
         {
             Stopwatch wait = Stopwatch.StartNew();
@@ -1573,7 +1573,7 @@ namespace Frosty.ModSupport
                 Thread.Sleep(20);
         }
 
-        // [DAI fix] the mod data and the game's asset lists stayed in memory after a build until some later cleanup, which an idle Frosty may never run
+        // [Fork] the mod data and the game's asset lists stayed in memory after a build until some later cleanup, which an idle Frosty may never run
         private void ReleaseBuildData()
         {
             m_memory?.Dispose();
@@ -1640,8 +1640,7 @@ namespace Frosty.ModSupport
                 }
             }
 
-            // check for already running process ([DAI fix] always for a build, since the game holds ModData's files open;
-            // a plain build only checks once it knows ModData needs rebuilding)
+            // check for already running process ([Fork] always for a build, since the game holds ModData's files open; a plain build checks once it knows a rebuild is needed)
             bool checkGameLater = (BuildOnly && !ForceRebuild) || CheckOnly;
             if (!checkGameLater && (BuildOnly || !Config.Get<bool>("DisableLaunchProcessCheck", false)) && !EndRunningGame(!BuildOnly))
                 return -1;
@@ -1696,7 +1695,7 @@ namespace Frosty.ModSupport
                 }
             }
 
-            // [DAI fix] ModData from a Frosty version that applied this game's mods differently is rebuilt
+            // [Fork] ModData from a Frosty version that applied this game's mods differently is rebuilt
             string dataVersionPath = Path.Combine(modDataPath, m_patchPath, "moddata_version.txt");
             string[] marker = File.Exists(dataVersionPath) ? File.ReadAllLines(dataVersionPath) : new string[0];
             if (!needsModding && (marker.Length == 0 || marker[0].Trim() != ModDataMarker))
@@ -1714,7 +1713,7 @@ namespace Frosty.ModSupport
 
             MatchDataFolderName(modDataPath, false);
 
-            // [DAI fix] ModData saved as finished but missing links to the game (left by an older build, or the game folder was moved) is rebuilt
+            // [Fork] ModData saved as finished but missing links to the game (left by an older build, or the game folder was moved) is rebuilt
             if (!needsModding)
             {
                 try
@@ -1760,7 +1759,7 @@ namespace Frosty.ModSupport
             if (needsModding)
             {
                 cancelToken.ThrowIfCancellationRequested();
-                // [DAI fix] each step's time goes to the log, to see where applying mods spends its time
+                // [Fork] each step's time goes to the log, to see where applying mods spends its time
                 Stopwatch stepWatch = Stopwatch.StartNew();
                 m_memory = new MemoryPeak();
                 bool listsTasks = !ProfilesLibrary.IsLoaded(ProfileVersion.Fifa19, ProfileVersion.Fifa20, ProfileVersion.Madden20,
@@ -1790,7 +1789,7 @@ namespace Frosty.ModSupport
                     }
                 }
 
-                // [DAI fix] the Mod Manager already has this game's cache loaded, so it isn't loaded a second time
+                // [Fork] the Mod Manager already has this game's cache loaded, so it isn't loaded a second time
                 AssetManager loaded = App.IsEditor ? null : App.AssetManager;
                 if (loaded != null && App.ResourceManager != null && loaded.FileSystem != null && loaded.FileSystem.Head == m_fs.Head
                     && string.Equals(loaded.FileSystem.BasePath, m_fs.BasePath, StringComparison.OrdinalIgnoreCase))
@@ -1850,7 +1849,7 @@ namespace Frosty.ModSupport
                         {
                             ProcessModResources(mod);
                         }
-                        // [DAI fix] the worker pool rethrows the error unwrapped, so catch both forms
+                        // [Fork] the worker pool rethrows the error unwrapped, so catch both forms
                         catch (Exception caught) when (caught is AggregateException || caught is NullEntryException)
                         {
                             AggregateException ae = caught as AggregateException ?? new AggregateException(caught);
@@ -1980,7 +1979,7 @@ namespace Frosty.ModSupport
                 m_fs.ResetManifest();
                 DeleteSelectFiles(modDataPath + m_patchPath);
 
-                // [DAI fix] the links to the game's data are checked on every build, not only for a new folder, so ModData left half-made (Frosty closed or crashed before the links were made) gets them back
+                // [Fork] the links to the game's data are checked on every build, not only for a new folder, so ModData left half-made (Frosty closed or crashed before the links were made) gets them back
                 if (!Directory.Exists(modDataPath))
                 {
                     newInstallation = true;
@@ -2450,7 +2449,7 @@ namespace Frosty.ModSupport
                 // remaining games
                 else
                 {
-                    // [DAI fix] superbundles, mod loading and handlers run on WorkerPool (CPU threads / priority options)
+                    // [Fork] superbundles, mod loading and handlers run on WorkerPool (CPU threads / priority options)
                     List<SuperBundleAction> actions = new List<SuperBundleAction>();
                     ManualResetEvent doneEvent = new ManualResetEvent(false);
 
@@ -2465,7 +2464,7 @@ namespace Frosty.ModSupport
                     foreach (string superBundle in m_addedSuperBundles)
                         actions.Add(new SuperBundleAction(superBundle, doneEvent, this, m_modDirName + "/" + m_patchPath, cancelToken));
 
-                    // [DAI fix] start the biggest superbundles first; results are still used in the original order
+                    // [DAI fix] [MEA fix] start the biggest superbundles first; results are still used in the original order
                     List<SuperBundleAction> startOrder = new List<SuperBundleAction>(actions);
                     if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition, ProfileVersion.MassEffectAndromeda))
                         startOrder = actions.OrderByDescending(a => GetSuperBundleSize(a.SuperBundle)).ToList();
@@ -2494,7 +2493,7 @@ namespace Frosty.ModSupport
                             throw completedAction.Exception;
                         }
 
-                        // [DAI fix] nothing to link when the game has no such file (a failed link now stops the build)
+                        // [Fork] nothing to link when the game has no such file (a failed link now stops the build)
                         string tocSrcPath = completedAction.TocModified ? string.Empty : m_fs.ResolvePath(completedAction.SuperBundle + ".toc");
                         if (tocSrcPath != string.Empty)
                         {
@@ -2539,7 +2538,7 @@ namespace Frosty.ModSupport
                         }
                     }
 
-                    // [DAI fix] the slowest superbundles go to the log, to see what holds up this step
+                    // [Fork] the slowest superbundles go to the log, to see what holds up this step
                     foreach (SuperBundleAction slowAction in actions.Where(a => a.Seconds >= 1.0).OrderByDescending(a => a.Seconds).Take(3))
                     {
                         string details = (slowAction.ReadSeconds + slowAction.CompressSeconds > 0)
@@ -2555,7 +2554,7 @@ namespace Frosty.ModSupport
                     DiagnosticLog.Log($"{cmdArgs.Count} links to unchanged toc/sb files to create");
                     if (!RunSymbolicLinkProcess(cmdArgs))
                     {
-                        // [DAI fix] ModData missing these links was saved as finished, so the game started without them on every launch after
+                        // [Fork] ModData missing these links was saved as finished, so the game started without them on every launch after
                         DiagnosticLog.Log("Some of those links could not be created");
                         if (!WineSupport.IsWine)
                             FrostyMessageBox.Show("Frosty needs to generate symbolic links, please ensure that you accept this so you don't have to regenerate ModData.", "Frosty Toolsuite");
@@ -2811,7 +2810,7 @@ namespace Frosty.ModSupport
                     App.Logger.Log($"Applied Mods in {watch.Elapsed.TotalSeconds:0.0}s ({WorkerPool.MaxThreads} CPU threads)");
                 }
 
-                // [DAI fix] the most memory the build used and what is left once its data is let go, to see what a change does to memory
+                // [Fork] the most memory the build used and what is left once its data is let go, to see what a change does to memory
                 MemoryPeak memory = m_memory;
                 ReleaseBuildData();
                 string memoryLine = memory.Finish(true);
@@ -2887,7 +2886,7 @@ namespace Frosty.ModSupport
                 CopyFileIfRequired("thirdparty/fifaconfig.exe", m_fs.BasePath + "FIFASetup\\fifaconfig.exe");
             }
 
-            // [DAI fix] Diagnostic Logging: ModData's links and rewritten files, built now or reused
+            // [Fork] Diagnostic Logging: ModData's links and rewritten files, built now or reused
             if (DiagnosticLog.Enabled)
             {
                 LogDiagnostics(() => ModDataDiagnostics.CheckLinks(modDataPath));
@@ -2923,7 +2922,7 @@ namespace Frosty.ModSupport
             return 0;
         }
 
-        // [DAI fix] a game left running (e.g. its window closed but the process stayed) can be ended from here
+        // [Fork] a game left running (e.g. its window closed but the process stayed) can be ended from here
         // launching false: for Build ModData and Delete ModData, which can't change ModData while the game has it open
         public bool EndRunningGame(bool launching) => EndRunningGame(launching, ProfilesLibrary.ProfileName, ProfilesLibrary.DisplayName, null);
 
@@ -3161,8 +3160,7 @@ namespace Frosty.ModSupport
         private static readonly object s_linkLock = new object();
         private static readonly HashSet<string> ProgramExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".exe", ".dll", ".asi", ".sys", ".bat", ".cmd", ".ps1", ".vbs", ".com", ".scr" };
 
-        // [DS fix] files add-ons made in ModData while the game ran (screenshots, presets, logs) are moved to the game folder and linked back, so deleting ModData doesn't lose them.
-        // Program files are left alone, so nothing new loads in a normal launch, and a file already in the game folder is never replaced
+        // [DS fix] files add-ons make in ModData (screenshots, presets, logs) move to the game folder and are linked back; program files stay, and a game folder file is never replaced
         public static void SaveAddOnFiles(string basePath, string modDataPath)
         {
             if (!Config.Get<bool>(Frosty.Core.Windows.DeadSpaceOptionsData.AddOnsKey, true, ConfigScope.Game) || !Config.Get<bool>(Frosty.Core.Windows.DeadSpaceOptionsData.SaveFilesKey, true, ConfigScope.Game))
@@ -3386,8 +3384,7 @@ namespace Frosty.ModSupport
                 if (IsSameFile(existing.FullName, original.FullName))
                     return LinkResult.Same;
 
-                // only replace the exe or a link Frosty made (the same file it recorded); before the list existed, the DLLs it always renewed.
-                // anything else is an add-on's saved settings or a file the user put here
+                // only the exe or a link Frosty recorded is replaced (before the list existed, the DLLs it always renewed); anything else is an add-on's settings or the user's own file
                 bool frostysLink = linkedBefore.TryGetValue(file, out string described) && SameId(described, DescribeForList(existing.FullName));
                 bool oldStyleLink = firstRun && (folder.Length == 0 || folder.Equals("x64", StringComparison.OrdinalIgnoreCase))
                     && Path.GetExtension(file).Equals(".dll", StringComparison.OrdinalIgnoreCase);
@@ -3717,7 +3714,7 @@ namespace Frosty.ModSupport
             }
         }
 
-        // [DAI fix] Diagnostic Logging: what each applied mod contains and which game version it was made for
+        // [Fork] Diagnostic Logging: what each applied mod contains and which game version it was made for
         private void LogModDiagnostics(List<FrostyMod> modList)
         {
             DiagnosticLog.Log($"Applying {modList.Count} mods in this order:");
@@ -4337,7 +4334,7 @@ namespace Frosty.ModSupport
             return false;
         }
 
-        // [DAI fix] Delete ModData in the Mod Manager: links are removed, never what they point to, and anything that can't be deleted is skipped and returned
+        // [Fork] Delete ModData in the Mod Manager: links are removed, never what they point to, and anything that can't be deleted is skipped and returned
         public static List<string> DeleteModData(string basePath, string packFolderName)
         {
             List<string> failed = new List<string>();
@@ -4538,7 +4535,7 @@ namespace Frosty.ModSupport
             }
         }
 
-        // [DAI fix] the links ModData needs to the game's own data, the same list for building ModData and for checking it before a launch
+        // [Fork] the links ModData needs to the game's own data, the same list for building ModData and for checking it before a launch
         private List<SymLinkStruct> GetBaseLinks(string modDataPath)
         {
             List<SymLinkStruct> links = new List<SymLinkStruct>();
@@ -5557,7 +5554,7 @@ namespace Frosty.ModSupport
             public Sha1 GetSha1() => (Buffer != null) ? Sha1 : Utils.GenerateSha1(Buffer);
         }
 
-        // [DAI fix] read and hash on all threads; applying stays in mod order
+        // [Fork] read and hash on all threads; applying stays in mod order
         private LegacyResourceData[] ReadLegacyResourceData(string modPath, List<DbObject> resources)
         {
             LegacyResourceData[] result = new LegacyResourceData[resources.Count];
@@ -5620,7 +5617,7 @@ namespace Frosty.ModSupport
             }
         }
 
-        // [DAI fix] copies keep the game's date, so any other date or size means a removed mod changed it
+        // [Fork] copies keep the game's date, so any other date or size means a removed mod changed it
         private void CopyInitFsIfChanged(string source, string dest)
         {
             FileInfo baseFi = new FileInfo(source);
