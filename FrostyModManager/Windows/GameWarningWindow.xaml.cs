@@ -35,11 +35,13 @@ namespace FrostyModManager
             }
         }
 
-        // [Fork] for a warning that should never be turned off: no tick box, Enter picks Cancel
+        // [Fork] for a warning that should never be turned off: no tick box, Cancel is blue and picked by Enter
         public void CancelByDefault()
         {
             dontWarnCheckBox.Visibility = Visibility.Collapsed;
             cancelButton.IsDefault = true;
+            cancelButton.Style = (Style)FindResource("AccentButtonStyle");
+            continueButton.ClearValue(StyleProperty);
             Loaded += (s, e) => cancelButton.Focus();
         }
 
