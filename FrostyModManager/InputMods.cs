@@ -14,7 +14,7 @@ using System.Threading;
 
 namespace FrostyModManager
 {
-    // [DAI fix] Input Mod Folders: mod files and archives the player hasn't installed yet, read in the background and cached
+    // [Fork] Input Mod Folders: mod files and archives the player hasn't installed yet, read in the background and cached
     internal static class InputMods
     {
         public const string FoldersKey = "InputModFolders";
@@ -506,7 +506,7 @@ namespace FrostyModManager
         }
     }
 
-    // [DAI fix] a row in the Not Installed category; not an IFrostyMod, so nothing can apply or uninstall it
+    // [Fork] a row in the Not Installed category; not an IFrostyMod, so nothing can apply or uninstall it
     public class NotInstalledMod
     {
         public FrostyModDetails ModDetails { get; }
@@ -544,7 +544,7 @@ namespace FrostyModManager
         internal static NotInstalledMod Placeholder(string title) => new NotInstalledMod(title);
     }
 
-    // [DAI fix] what the Available Mods list shows: the installed mods, then the Not Installed rows; read live so the old code keeps using availableMods
+    // [Fork] what the Available Mods list shows: the installed mods, then the Not Installed rows; read live so the old code keeps using availableMods
     internal sealed class AvailableModsSource : IList
     {
         private readonly Func<IList> installed;

@@ -78,7 +78,7 @@ namespace Frosty.Core.Windows
             }
         }
 
-        // [DAI fix] the Detailed progress view's extra lines
+        // [Fork] the Detailed progress view's extra lines
         public string Details {
             get {
                 return details;
@@ -104,7 +104,7 @@ namespace Frosty.Core.Windows
         {
             InitializeComponent();
 
-            // [DAI fix] a banner (e.g. the splash's) in place of the task name
+            // [Fork] a banner (e.g. the splash's) in place of the task name
             if (header != null)
             {
                 HasHeader = true;
@@ -125,10 +125,10 @@ namespace Frosty.Core.Windows
             TaskLogger = new FrostyTaskLogger(this);
             Loaded += FrostyTaskWindow_Loaded;
 
-            // [DAI fix] also holds the height if a line comes out taller than the hidden ones
+            // [Fork] also holds the height if a line comes out taller than the hidden ones
             detailsPanel.SizeChanged += (s, e) => detailsPanel.MinHeight = Math.Max(detailsPanel.MinHeight, e.NewSize.Height);
 
-            // [DAI fix] stay centered while the details make the window grow
+            // [Fork] stay centered while the details make the window grow
             SizeChanged += (s, e) =>
             {
                 if (e.PreviousSize.Width > 0 && e.PreviousSize.Height > 0)
@@ -167,7 +167,7 @@ namespace Frosty.Core.Windows
 
         private void CancelButton_Click(object sender, RoutedEventArgs e)
         {
-            // [DAI fix] Esc still came here after the button was disabled
+            // [Fork] Esc still came here after the button was disabled
             if (!cancelButton.IsEnabled)
                 return;
 
@@ -175,7 +175,7 @@ namespace Frosty.Core.Windows
             _cancelCallback(this);
         }
 
-        // [DAI fix] for a cancel callback that asked first and was told no
+        // [Fork] for a cancel callback that asked first and was told no
         public void EnableCancel()
         {
             cancelButton.IsEnabled = true;
@@ -211,7 +211,7 @@ namespace Frosty.Core.Windows
 
             Application.Current.MainWindow.TaskbarItemInfo.ProgressState = TaskbarItemProgressState.None;
 
-            // [DAI fix] its animation would keep running after the window closes
+            // [Fork] its animation would keep running after the window closes
             taskProgressBar.IsIndeterminate = false;
 
             Close();
@@ -253,7 +253,7 @@ namespace Frosty.Core.Windows
             Show(Application.Current.MainWindow, task, initialStatus, callback, showCancelButton, cancelCallback);
         }
 
-        // [DAI fix] new overload so plugins built against the old Show still load
+        // [Fork] new overload so plugins built against the old Show still load
         public static void ShowWithHeader(string task, string initialStatus, UIElement header, FrostyTaskCallback callback, bool showCancelButton = false, FrostyTaskCancelCallback cancelCallback = null)
         {
             FrostyTaskWindow win = new FrostyTaskWindow(Application.Current.MainWindow, task, initialStatus, callback, showCancelButton, cancelCallback, header);

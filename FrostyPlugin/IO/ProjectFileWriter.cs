@@ -203,8 +203,7 @@ namespace Frosty.Core.IO
             count++;
         }
 
-        // Block after the custom actions for what this layout cannot hold. Other Editors stop reading before it.
-        // customActionCount entries must follow. False (nothing written) when there is nothing to keep.
+        // block after the custom actions for what this layout can't hold (other Editors stop before it); customActionCount entries must follow, false when nothing was written
         public bool WriteExtra(string link, List<ProjectFile.ChunkRecord> chunks, int customActionCount)
         {
             string extraLink = Format.HasLink ? "" : (link ?? "");

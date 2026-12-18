@@ -34,7 +34,7 @@ namespace TypeExplorerPlugin
         private RichTextBox typeFieldsTextBox;
         private CheckBox hideEmptyCheckBox;
 
-        // [DAI fix] plain text follows the theme, so it can be read on the light ones
+        // [Fork] plain text follows the theme, so it can be read on the light ones
         private static Brush TextColor => (Application.Current?.TryFindResource("FontColor") as Brush) ?? Brushes.Gainsboro;
         private static readonly SolidColorBrush EnumColor = new SolidColorBrush(Color.FromRgb(0xB8, 0xD7, 0xA3));
         private static readonly SolidColorBrush ClassColor = new SolidColorBrush(Color.FromRgb(0x4E, 0xC9, 0xB0));

@@ -135,8 +135,7 @@ namespace FrostyEditor.Windows
                 ProjectIndex = projectIndex;
             }
 
-            // edits in your project start unticked, so yours are kept unless you choose otherwise;
-            // of two imported projects that edit the same asset, the lower one in the list is ticked
+            // your own edits start unticked so they're kept; of two imported projects that edit the same asset, the lower one is ticked
             internal void SetStart()
             {
                 IsWarning = IsConflict || !CanImport || Rivals.Count > 0;

@@ -13,7 +13,7 @@ namespace Frosty.Core
     {
         public string Name;
 
-        // [DAI fix] release tags are the build date (e.g. 2026.11.20.1), a leading 'v' is allowed
+        // [Fork] release tags are the build date (e.g. 2026.11.20.1), a leading 'v' is allowed
         [JsonProperty(PropertyName = "tag_name")]
         public string Tag;
 
@@ -28,16 +28,16 @@ namespace Frosty.Core
 
     public static class UpdateCheckerUtils
     {
-        // [DAI fix] this fork's releases instead of J-Lyt's
+        // [Fork] this fork's releases instead of J-Lyt's
         public const string Repository = "dduttonnc/FrostyToolsuite";
         public const string ReleasesUrl = "https://github.com/" + Repository + "/releases/latest";
-        // [DAI fix] the Mod Manager's notes stay at this path, published builds read them from here
+        // [Fork] the Mod Manager's notes stay at this path, published builds read them from here
         public const string ChangeLogUrl = "https://raw.githubusercontent.com/" + Repository + "/refs/heads/main/FrostyEditor/ChangeLog.txt";
         public const string EditorChangeLogUrl = "https://raw.githubusercontent.com/" + Repository + "/refs/heads/main/FrostyEditor/EditorChangeLog.txt";
 
         public static string UpdateUrl { get; private set; } = ReleasesUrl;
 
-        // [DAI fix] no release yet, no connection or an unreadable answer all count as "no update"
+        // [Fork] no release yet, no connection or an unreadable answer all count as "no update"
         private static T GetReleases<T>(string url) where T : class
         {
             try

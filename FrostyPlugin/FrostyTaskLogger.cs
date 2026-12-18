@@ -18,7 +18,7 @@ namespace Frosty.Core
             task = inTask;
         }
 
-        // [DAI fix] the extra lines of the Detailed progress view
+        // [Fork] the extra lines of the Detailed progress view
         public void LogLoadingList(string text)
         {
             if (detailed)

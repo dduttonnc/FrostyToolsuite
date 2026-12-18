@@ -6,7 +6,7 @@ using Forms = System.Windows.Forms;
 
 namespace FrostyModManager
 {
-    // [DAI fix] Post Launch Behavior > Minimize to System Tray: the window hides and an icon by the clock brings it back
+    // [Fork] Post Launch Behavior > Minimize to System Tray: the window hides and an icon by the clock brings it back
     public static class TrayIcon
     {
         private static Forms.NotifyIcon icon;

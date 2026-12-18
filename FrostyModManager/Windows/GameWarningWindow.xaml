@@ -4,7 +4,7 @@
         xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
         Width="520" SizeToContent="Height" ResizeMode="NoResize" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Icon="/FrostyModManager;component/AppIcon.ico" ShowAppLogo="True">
-    <!-- [DAI fix] a warning with "Don't warn me again for this game" -->
+    <!-- [Fork] a warning with "Don't warn me again for this game" -->
     <Grid Background="{DynamicResource WindowBackground}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>

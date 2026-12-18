@@ -17,7 +17,7 @@ using System.Windows.Interop;
 
 namespace FrostyModManager
 {
-    // [DAI fix] Delete Everywhere, and the right-click Disable, Uninstall and Delete Everywhere items
+    // [Fork] Delete Everywhere, and the right-click Disable, Uninstall and Delete Everywhere items
     public partial class MainWindow
     {
         private const string DeleteTitle = "Delete Everywhere";
