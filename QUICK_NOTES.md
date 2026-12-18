@@ -46,6 +46,7 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 - Linux (Steam): Steam no longer asks about 'custom arguments' when Veilguard's Launch Options already have -dataPath (untested on Linux)
 
 ### Bug fixes
+- The Resources tab no longer freezes Frosty when 'Show conflicts only' is turned off
 - DAV, Dead Space and NFS Unbound: applying mods no longer skips the game's encrypted startup files (found by shoushou1106)
 - Removing a mod that changed the game's startup files now takes its changes out on the next ModData build
 - Rebuilding the SDK works again for DAI and other older games

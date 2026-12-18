@@ -4347,6 +4347,10 @@ namespace FrostyModManager
 
         private void tabControlPrimary_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+            // [Fork] list selections inside the tabs bubble up here too
+            if (e.OriginalSource != sender)
+                return;
+
             if (dexTabItem.IsSelected)
             {
                 RefreshDexMods();
@@ -4355,6 +4359,10 @@ namespace FrostyModManager
         
         private void tabControlSecondary_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+            // [Fork] a click in the Resources list bubbled up here and rebuilt the whole tab, and turned Show conflicts only back on
+            if (e.OriginalSource != sender)
+                return;
+
             if (conflictsTabItem.IsSelected && showOnlyReplacementsCheckBox.IsChecked == false)
             {
                 showOnlyReplacementsCheckBox.IsChecked = true;
