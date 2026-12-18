@@ -1155,6 +1155,24 @@ namespace MeshSetPlugin
                     depthNodes.Add((twins.Count == 1 ? match : place == twins.Count - 1 ? match.Skip(place) : match.Skip(place).Take(1)).ToArray());
                 }
 
+                // an opaque material with no depth section of its own shares one, as in the game's meshes: the first shadow depth section without UVs
+                List<FbxNode> leftover = usedNodes.Where(u => !depthSections.Any(d => d.MaterialId == u.Key.MaterialId)
+                    && meshLod.IsSectionInCategory(u.Key, MeshSubsetCategory.MeshSubsetCategory_Opaque)).Select(u => u.Value).ToList();
+                if (leftover.Count > 0 && depthSections.Count > 0)
+                {
+                    Func<MeshSetSection, bool> noUvs = d => !d.GeometryDeclDesc[0].Elements.Take(d.GeometryDeclDesc[0].ElementCount).Any(e => e.Usage >= VertexElementUsage.TexCoord0 && e.Usage <= VertexElementUsage.TexCoord7);
+                    int target = depthSections.FindIndex(d => noUvs(d) && meshLod.IsSectionInCategory(d, MeshSubsetCategory.MeshSubsetCategory_Shadow));
+                    if (target < 0)
+                    {
+                        target = depthSections.FindIndex(d => noUvs(d));
+                    }
+                    if (target < 0)
+                    {
+                        target = 0;
+                    }
+                    depthNodes[target] = depthNodes[target].Concat(leftover).ToArray();
+                }
+
                 if (depthNodes.All(d => d.Length == 0))
                 {
                     depthNodes = new List<FbxNode[]> { allNodes.ToArray() };
