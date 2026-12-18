@@ -4,7 +4,7 @@
         xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
         Title="Restore From Backup" Width="640" SizeToContent="Height" MaxHeight="720" ResizeMode="NoResize" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Icon="/FrostyModManager;component/AppIcon.ico" ShowAppLogo="True">
-    <!-- [DAI fix] Restore From Backup: what the backup is, what it takes away, and the Mods Only choice -->
+    <!-- [Fork] Restore From Backup: what the backup is, what it takes away, and the Mods Only choice -->
     <Grid Background="{DynamicResource WindowBackground}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>

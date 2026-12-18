@@ -18,7 +18,7 @@ using System.Windows;
 
 namespace FrostyModManager
 {
-    // [DAI fix] Backup and Restore in the Advanced tools
+    // [Fork] Backup and Restore in the Advanced tools
     public static class BackupTools
     {
         public const string Extension = ".frostybackup";

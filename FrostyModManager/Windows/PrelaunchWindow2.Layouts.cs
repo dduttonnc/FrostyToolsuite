@@ -14,8 +14,7 @@ using System.Windows.Threading;
 
 namespace FrostyModManager.Windows
 {
-    // [DAI fix] Layout drop-down: the Original Load Profile window and the Split View and Shelves layouts, all on the same game list.
-    // Categories and Manual sort are only in the new layouts
+    // [Fork] Layout drop-down: Original, Split View and Shelves share one game list; categories and Manual sort are only in the two new ones
     public partial class PrelaunchWindow2
     {
         private const string LayoutKey = "ProfileLayout";
@@ -63,7 +62,7 @@ namespace FrostyModManager.Windows
                 SortComboBox.SelectedIndex = Array.IndexOf(profileSorts, "AToZ");
         }
 
-        // [DAI fix] CPU Threads in Shelves, kept in step with the Original one
+        // [Fork] CPU Threads in Shelves, kept in step with the Original one
         private void FillShelvesThreadsComboBox()
         {
             foreach (ComboBoxItem item in ThreadsComboBox.Items)
@@ -74,7 +73,7 @@ namespace FrostyModManager.Windows
 
         private bool minSizePending;
 
-        // [DAI fix] the window can't shrink past its bars or the clicked game's options
+        // [Fork] the window can't shrink past its bars or the clicked game's options
         private void ScheduleMinSize()
         {
             if (minSizePending || !IsLoaded)
@@ -358,8 +357,8 @@ namespace FrostyModManager.Windows
         }
     }
 
-    // [DAI fix] the amber Untested marks in the new layouts
-    // [DAI fix] Shelves Detailed cards: as many columns as fit, never fewer than two
+    // [Fork] the amber Untested marks in the new layouts
+    // [Fork] Shelves Detailed cards: as many columns as fit, never fewer than two
     public class CardColumnsPanel : Panel
     {
         public double MinColumnWidth { get; set; } = 380;

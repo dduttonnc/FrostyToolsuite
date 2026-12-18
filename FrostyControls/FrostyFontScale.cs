@@ -5,7 +5,7 @@ using System.Windows.Shell;
 
 namespace Frosty.Controls
 {
-    // [DAI fix] Font Size option: every window is drawn larger or smaller, so nothing gets cut off
+    // [Fork] Font Size option: every window is drawn larger or smaller, so nothing gets cut off
     public static class FrostyFontScale
     {
         public const double MinScale = 0.7;

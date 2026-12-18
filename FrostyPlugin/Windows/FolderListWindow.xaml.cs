@@ -13,7 +13,7 @@ using System.Windows.Input;
 
 namespace Frosty.Core.Windows
 {
-    // [DAI fix] edits a list of folders one at a time (Input Mod Folders)
+    // [Fork] edits a list of folders one at a time (Input Mod Folders)
     public partial class FolderListWindow
     {
         public List<string> Folders => folders.Select(folder => folder.Path).ToList();

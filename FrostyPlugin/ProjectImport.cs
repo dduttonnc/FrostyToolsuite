@@ -153,8 +153,7 @@ namespace Frosty.Core
             return import;
         }
 
-        // [Editor fix] reads a project saved by an early Editor (a DbObject, project format 2 to 8) the way
-        // FrostyProject.LegacyLoad opens it. Data is only kept when data is given, as a list the spans point into.
+        // [Editor fix] reads an early Editor's project (DbObject, format 2 to 8) like FrostyProject.LegacyLoad; data is kept only when given, as a list the spans point into
         private static ProjectFile ReadEarlyProject(Stream stream, List<byte[]> data, out uint version)
         {
             DbObject project;
@@ -676,8 +675,7 @@ namespace Frosty.Core
             return Apply(new List<(ProjectImport, List<Item>)> { (this, chosen.ToList()) }, progress);
         }
 
-        // All edits of every project are read before anything changes, and a failure puts the open project back as it was.
-        // Projects are merged in list order.
+        // every project's edits are read before anything changes, then merged in list order; a failure puts the open project back
         public static Result Apply(IList<(ProjectImport Import, List<Item> Items)> parts, Action<string, double> progress)
         {
             parts = parts.Where(p => p.Items.Count > 0).ToList();

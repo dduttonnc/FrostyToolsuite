@@ -14,7 +14,7 @@ using System.Windows.Media;
 
 namespace FrostyModManager.Windows
 {
-    // [DAI fix] Load Profile categories: the player's own groups for the game list, with a locked Not Supported group
+    // [Fork] Load Profile categories: the player's own groups for the game list, with a locked Not Supported group
     public partial class PrelaunchWindow2
     {
         internal const string CategoryNamesKey = "ProfileCategories";
@@ -496,7 +496,7 @@ namespace FrostyModManager.Windows
         }
     }
 
-    // [DAI fix] the category a game is listed under
+    // [Fork] the category a game is listed under
     public class GameCategoryConverter : IValueConverter
     {
         private readonly PrelaunchWindow2 window;
@@ -511,7 +511,7 @@ namespace FrostyModManager.Windows
         public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
     }
 
-    // [DAI fix] games that aren't supported can't be dragged, and nothing drags until there's a category or a Manual sort
+    // [Fork] games that aren't supported can't be dragged, and nothing drags until there's a category or a Manual sort
     public class GameDragHandler : DefaultDragHandler
     {
         private readonly PrelaunchWindow2 window;
@@ -524,8 +524,7 @@ namespace FrostyModManager.Windows
         }
     }
 
-    // [DAI fix] a game dropped on a category, or on a game in it, moves there; Not Supported takes no games.
-    // With Sort on Manual a game dropped on another game takes its place, and a dragged category header takes the other category's place
+    // [Fork] a game dropped on a category or a game in it moves there (Not Supported takes none); with Manual sort it takes the target game's place, and a dragged header the other category's
     public class GameDropHandler : DefaultDropHandler
     {
         private readonly PrelaunchWindow2 window;
@@ -586,7 +585,7 @@ namespace FrostyModManager.Windows
         }
     }
 
-    // [DAI fix] Manual sort: the order the player dragged the games into
+    // [Fork] Manual sort: the order the player dragged the games into
     public class ManualGameOrder : System.Collections.IComparer
     {
         private readonly PrelaunchWindow2 window;

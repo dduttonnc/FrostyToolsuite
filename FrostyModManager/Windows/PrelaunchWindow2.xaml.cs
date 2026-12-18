@@ -56,7 +56,7 @@ namespace FrostyModManager.Windows
             };
         }
 
-        // [DAI fix] Load Profile View option: Simple brings back the old icon grid
+        // [Fork] Load Profile View option: Simple brings back the old icon grid
         private void ApplyView(bool simple)
         {
             simpleView = simple;
@@ -70,7 +70,7 @@ namespace FrostyModManager.Windows
             RestoreSize();
         }
 
-        // [DAI fix] View dropdown: the same setting as Load Profile View in Options
+        // [Fork] View dropdown: the same setting as Load Profile View in Options
         private void ViewComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             bool simple = ViewComboBox.SelectedIndex == 1;
@@ -101,11 +101,11 @@ namespace FrostyModManager.Windows
             ScheduleMinSize();
         }
 
-        // [DAI fix] the window is resizable and keeps its size between sessions (one size per view), like the Options window
+        // [Fork] the window is resizable and keeps its size between sessions (one size per view), like the Options window
         private Size openedSize;
         private string SizeKey => (layout == OriginalLayout ? "ProfileWindow" : "ProfileWindow" + layoutNames[layout]) + (simpleView ? "Simple" : "");
 
-        // [DAI fix] sizes are saved as they are at 100% Font Size; the window is scaled as it loads, so only a loaded one scales here
+        // [Fork] sizes are saved as they are at 100% Font Size; the window is scaled as it loads, so only a loaded one scales here
         private double SizeScale => IsLoaded ? FrostyFontScale.Scale : 1.0;
 
         private void RestoreSize()
@@ -177,7 +177,7 @@ namespace FrostyModManager.Windows
             }
         }
 
-        #region -- [DAI fix] Launch and Open Folder --
+        #region -- [Fork] Launch and Open Folder --
 
         private void LaunchGameButton_OnClick(object sender, RoutedEventArgs e)
         {
@@ -496,7 +496,7 @@ namespace FrostyModManager.Windows
                 }
             }
 
-            // [DAI fix] Frosty restarting itself goes straight back to the same game
+            // [Fork] Frosty restarting itself goes straight back to the same game
             FrostyConfiguration restartGame = configurations.FirstOrDefault(x => x.ProfileName == App.StartProfile);
             if (restartGame != null && BlockNotSupported(restartGame))
                 restartGame = null;
@@ -513,7 +513,7 @@ namespace FrostyModManager.Windows
                 return;
             }
 
-            // [DAI fix] Dragon Age Day countdown, December 1 to 4
+            // [Fork] Dragon Age Day countdown, December 1 to 4
             if (DragonAgeDayWindow.ShouldShow())
             {
                 await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
@@ -560,7 +560,7 @@ namespace FrostyModManager.Windows
             UpdateGameInfo();
         }
 
-        // [DAI fix] the sort choice is remembered for next time
+        // [Fork] the sort choice is remembered for next time
         private void SortComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             string sort = profileSorts[Math.Max(0, SortComboBox.SelectedIndex)];
@@ -573,7 +573,7 @@ namespace FrostyModManager.Windows
             ApplySort();
         }
 
-        // [DAI fix] CPU Threads dropdown: the same setting as in Options
+        // [Fork] CPU Threads dropdown: the same setting as in Options
         private void ThreadsComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (!(ThreadsComboBox.SelectedItem is ComboBoxItem item) || (int)item.Tag == WorkerPool.MaxThreads)
@@ -586,7 +586,7 @@ namespace FrostyModManager.Windows
 
         private void ConfigurationListView_OnMouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
-            // [DAI fix] a double-click on the patch dropdown or a category header isn't a double-click on the game
+            // [Fork] a double-click on the patch dropdown or a category header isn't a double-click on the game
             if (IsInComboBox(e.OriginalSource as DependencyObject) || FindParent<ListBoxItem>(e.OriginalSource as DependencyObject) == null)
                 return;
 
@@ -646,7 +646,7 @@ namespace FrostyModManager.Windows
 
         private void IterateSubKeys(RegistryKey subKey, ref int totalCount)
         {
-            // [DAI fix] one unreadable key or folder no longer stops the whole scan
+            // [Fork] one unreadable key or folder no longer stops the whole scan
             foreach (string subKeyName in subKey.GetSubKeyNames())
             {
                 try
@@ -711,7 +711,7 @@ namespace FrostyModManager.Windows
             return count;
         }
 
-        // [DAI fix] Steam and Epic copies are found too, since most of them never write the "Install Dir" value the registry scan looks for
+        // [Fork] Steam and Epic copies are found too, since most of them never write the "Install Dir" value the registry scan looks for
         private static List<string> GetLauncherGameFolders()
         {
             List<string> folders = new List<string>();
@@ -902,7 +902,7 @@ namespace FrostyModManager.Windows
             ConfigurationListView.SelectedIndex = -1;
         }
 
-        // [DAI fix] online-only games that will never get mod support: Garden Warfare, Anthem, NFS Edge, Battlefield 2042
+        // [Fork] online-only games that will never get mod support: Garden Warfare, Anthem, NFS Edge, Battlefield 2042
         private static readonly string[] notSupportedProfiles = { "PVZ.Main_Win64_Retail", "Anthem", "NFSOL", "BF2042" };
 
         // [GW2 fix] games with single player that use EA's anti-cheat: they load, with a warning. Frosty never gets around anti-cheat
@@ -947,7 +947,7 @@ namespace FrostyModManager.Windows
 
         internal static bool IsTested(string profile) => profile != null && testedProfiles.Contains(profile, StringComparer.OrdinalIgnoreCase);
 
-        // [DAI fix] "Don't warn me again for this game" turns it off for that game
+        // [Fork] "Don't warn me again for this game" turns it off for that game
         private bool ConfirmUntested(FrostyConfiguration configuration)
         {
             if (IsTested(configuration.ProfileName))

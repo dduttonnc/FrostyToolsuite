@@ -9,7 +9,7 @@ using System.Windows.Input;
 
 namespace FrostyModManager
 {
-    // [DAI fix] Applied Mods: a category (separator) folds the mods shown under it. The load order is never changed by folding
+    // [Fork] Applied Mods: a category (separator) folds the mods shown under it. The load order is never changed by folding
     public partial class MainWindow
     {
         private const string FoldedCategoriesKey = "AppliedModsFoldedCategories";

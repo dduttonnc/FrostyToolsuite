@@ -2,7 +2,7 @@
 
 namespace Frosty.Core
 {
-    // [DAI fix] hidden text as tall as the most lines the Detailed progress view has shown, so its window never shrinks
+    // [Fork] hidden text as tall as the most lines the Detailed progress view has shown, so its window never shrinks
     public class DetailsSizer
     {
         private int lines;

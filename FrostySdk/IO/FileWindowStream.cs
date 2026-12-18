@@ -3,7 +3,7 @@ using System.IO;
 
 namespace FrostySdk.IO
 {
-    // [DAI fix] one bundle inside a superbundle file, read from disk only where the reader asks
+    // [Fork] one bundle inside a superbundle file, read from disk only where the reader asks
     public class FileWindowStream : Stream
     {
         private const int BufferSize = 4096;

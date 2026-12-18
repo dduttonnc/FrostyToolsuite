@@ -51,7 +51,7 @@ namespace Frosty.Controls
             UpdateWatermark();
         }
 
-        // [DAI fix] text set from code (not typed) also hides the watermark
+        // [Fork] text set from code (not typed) also hides the watermark
         protected override void OnTextChanged(TextChangedEventArgs e)
         {
             base.OnTextChanged(e);

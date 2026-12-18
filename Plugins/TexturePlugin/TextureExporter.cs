@@ -74,7 +74,7 @@ namespace TexturePlugin
             ExportFiles(textureAsset, filename, filterType);
         }
 
-        // [DAI fix] same as Export, and lists the files written (cube and array textures write several)
+        // [Fork] same as Export, and lists the files written (cube and array textures write several)
         public List<string> ExportFiles(Texture textureAsset, string filename, string filterType)
         {
             List<string> written = new List<string> { filename };
@@ -160,7 +160,7 @@ namespace TexturePlugin
             return written;
         }
 
-        // [DAI fix] batch export: the same files ExportFiles writes, kept in memory for the writer thread
+        // [Fork] batch export: the same files ExportFiles writes, kept in memory for the writer thread
         public List<KeyValuePair<string, byte[]>> ExportToMemory(Texture textureAsset, string filename, string filterType)
         {
             List<KeyValuePair<string, byte[]>> files = new List<KeyValuePair<string, byte[]>>();
@@ -217,8 +217,7 @@ namespace TexturePlugin
 
         private static readonly object s_slicesLock = new object();
 
-        // [DAI fix] dxtex fills one entry per image in the DDS (6 for a cube, the depth for 3D and array textures) and ignores
-        // the count it's given, so the buffer is sized for the most it can write; the multi-image call also runs one at a time
+        // [Fork] dxtex fills one entry per DDS image (6 for a cube, the depth for 3D and arrays) whatever count it's given, so the buffer fits the most; multi-image calls run one at a time
         private static BlobData[] ConvertSlices(byte[] ddsData, ImageFormat format, Texture textureAsset, int wanted)
         {
             int images = Math.Max(Math.Max(wanted, 6), Math.Max((int)textureAsset.Depth, (int)textureAsset.SliceCount));
@@ -245,7 +244,7 @@ namespace TexturePlugin
             return Enumerable.Range(0, SliceImages(textureAsset)).Select(i => $"{stem}_{i:D3}{fi.Extension}").ToArray();
         }
 
-        // [DAI fix] the DDS from WriteToDDS holds Depth images for 3D and array textures, which can be more than SliceCount
+        // [Fork] the DDS from WriteToDDS holds Depth images for 3D and array textures, which can be more than SliceCount
         public static int SliceImages(Texture textureAsset)
         {
             if (textureAsset.Type == TextureType.TT_3d || textureAsset.Type == TextureType.TT_2dArray)
@@ -253,7 +252,7 @@ namespace TexturePlugin
             return textureAsset.SliceCount;
         }
 
-        // [DAI fix] a 2D texture as an image file in memory, or null when the converter gives nothing back
+        // [Fork] a 2D texture as an image file in memory, or null when the converter gives nothing back
         public byte[] ConvertToImage(Texture textureAsset, ImageFormat format)
         {
             byte[] ddsData = WriteToDDS(textureAsset);
@@ -279,10 +278,10 @@ namespace TexturePlugin
             "R8_UNORM", "R9G9B9E5F", "R9G9B9E5_FLOAT", "L8", "L16"
         };
 
-        // [DAI fix] pixel formats with no alpha channel at all
+        // [Fork] pixel formats with no alpha channel at all
         public static bool MayHaveAlpha(string pixelFormat) => !s_noAlphaFormats.Contains(pixelFormat);
 
-        // [DAI fix] true when any pixel of a TGA file is less than fully opaque, null when the layout isn't one this reads
+        // [Fork] true when any pixel of a TGA file is less than fully opaque, null when the layout isn't one this reads
         public static bool? TgaUsesAlpha(byte[] tga)
         {
             if (tga == null || tga.Length < 18)

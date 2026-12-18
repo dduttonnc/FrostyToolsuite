@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Frosty.Core.Misc
 {
-    // [DAI fix] one line per choice of a dropdown setting; the property grid shows the picked one's under the setting's description
+    // [Fork] one line per choice of a dropdown setting; the property grid shows the picked one's under the setting's description
     [AttributeUsage(AttributeTargets.Property)]
     public class ChoiceDescriptionsAttribute : Attribute
     {
