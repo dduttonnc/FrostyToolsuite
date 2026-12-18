@@ -83,9 +83,6 @@ namespace Frosty.Core.Windows
             viewer.Document = Build(text);
         }
 
-        // TEST ONLY: shows the sections with no guides too; turn off once the sections pass
-        private static readonly bool ShowEmptySections = true;
-
         // Help > Guides: the loaded game's guides, then guides for any game, then the program's own, each under a grey label; false when there are none
         public static bool FillMenu(MenuItem menu, double itemHeight = double.NaN)
         {
@@ -101,7 +98,7 @@ namespace Frosty.Core.Windows
             menu.Items.Clear();
             foreach (var section in sections)
             {
-                if (section.Guides.Count == 0 && !ShowEmptySections)
+                if (section.Guides.Count == 0)
                 {
                     continue;
                 }
@@ -118,17 +115,13 @@ namespace Frosty.Core.Windows
                     item.Click += (s, e) => Show(shown);
                     menu.Items.Add(item);
                 }
-                if (section.Guides.Count == 0)
-                {
-                    menu.Items.Add(SectionLabel("No guides yet", itemHeight, false));
-                }
             }
-            return guides.Count > 0 || ShowEmptySections;
+            return guides.Count > 0;
         }
 
-        private static MenuItem SectionLabel(string text, double height, bool bold = true)
+        private static MenuItem SectionLabel(string text, double height)
         {
-            TextBlock header = new TextBlock { Text = text, FontSize = 11, FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal, FontStyle = bold ? FontStyles.Normal : FontStyles.Italic };
+            TextBlock header = new TextBlock { Text = text, FontSize = 11, FontWeight = FontWeights.SemiBold };
             header.SetResourceReference(TextBlock.ForegroundProperty, "SecondaryFontBrush");
             return new MenuItem { Header = header, Height = height, IsHitTestVisible = false, Focusable = false };
         }
