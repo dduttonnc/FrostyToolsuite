@@ -3429,6 +3429,7 @@ namespace FrostyModManager
         {
             IFrostyMod lastInstalledMod = null;
             List<ImportErrorInfo> errors = new List<ImportErrorInfo>();
+            List<string> missingArchive = new List<string>();
             HashSet<IFrostyMod> installedBefore = new HashSet<IFrostyMod>(availableMods);
 
             PackManifest packManifest = null;
@@ -3451,6 +3452,9 @@ namespace FrostyModManager
                             List<CompressedFileInfo> daimods = new List<CompressedFileInfo>();
                             int fbpacks = 0;
                             int refused = 0;
+                            int noArchive = 0;
+                            bool readFailed = false;
+                            bool otherFiles = false;
 
                             // create decompressor
                             IDecompressor decompressor = new SharpSevenZipDecompressor();
@@ -3466,6 +3470,7 @@ namespace FrostyModManager
 
                                 foreach (CompressedFileInfo compressedFi in decompressor.EnumerateFiles())
                                 {
+                                    otherFiles |= !OnlyModOrNote(compressedFi.Extension);
                                     if (compressedFi.Extension == ".fbpack")
                                     {
                                         //create temp file
@@ -3523,7 +3528,8 @@ namespace FrostyModManager
                                             }
                                         }
                                     }
-                                    else if (compressedFi.Extension == ".archive")
+                                    // [Fork] any letter case
+                                    else if (string.Equals(compressedFi.Extension, ".archive", StringComparison.OrdinalIgnoreCase))
                                     {
                                         archives.Add(compressedFi.Filename);
                                     }
@@ -3544,6 +3550,7 @@ namespace FrostyModManager
                             catch
                             {
                                 errors.Add(new ImportErrorInfo() { filename = fi.Name, error = "Failed to read Archive." });
+                                readFailed = true;
                             }
 
                             if (mods.Count == 0 && fbpacks == 0 && daimods.Count == 0)
@@ -3561,10 +3568,13 @@ namespace FrostyModManager
                                 if (format[i] == 0)
                                 {
                                     // old legacy format requires an archive
-                                    if (!archives.Contains(mod.Replace(".fbmod", "_01.archive")))
+                                    if (!archives.Contains(Path.GetFileNameWithoutExtension(mod) + "_01.archive", StringComparer.OrdinalIgnoreCase))
                                     {
                                         errors.Add(new ImportErrorInfo() { filename = mod, error = "Mod is missing the archive component." });
                                         mods.RemoveAt(i);
+                                        // [Fork] format used to stay behind, so later mods were checked with the wrong format
+                                        format.RemoveAt(i);
+                                        noArchive++;
                                         i--;
                                         continue;
                                     }
@@ -3583,13 +3593,17 @@ namespace FrostyModManager
                                 }
                             }
 
+                            // [Fork] only a file with nothing else in it that could install
+                            if (noArchive > 0 && mods.Count == 0 && fbpacks == 0 && daimods.Count == 0 && collections.Count == 0 && refused == 0 && !readFailed && !otherFiles && archives.Count == 0)
+                                missingArchive.Add(fi.FullName);
+
                             // remove unreferenced .archives
                             for (int i = 0; i < archives.Count; i++)
                             {
                                 string archive = archives[i];
                                 // [Fork] every name_NN.archive, not just _01
                                 Match owner = Regex.Match(archive, @"^(.+)_[0-9]+\.archive$", RegexOptions.IgnoreCase);
-                                if (!owner.Success || !mods.Contains(owner.Groups[1].Value + ".fbmod"))
+                                if (!owner.Success || !mods.Contains(owner.Groups[1].Value + ".fbmod", StringComparer.OrdinalIgnoreCase))
                                 {
                                     archives.RemoveAt(i);
                                     i--;
@@ -3710,9 +3724,14 @@ namespace FrostyModManager
                             if (!newFormat)
                             {
                                 // make sure mod has archive file
-                                if (!File.Exists(fi.FullName.Replace(".fbmod", "_01.archive")))
+                                // [Fork] built from the file name: Replace also changed ".fbmod" in folder names
+                                if (!File.Exists(Path.Combine(fi.DirectoryName, Path.GetFileNameWithoutExtension(fi.Name) + "_01.archive")))
                                 {
                                     errors.Add(new ImportErrorInfo { filename = fi.Name, error = "Mod is missing the archive component." });
+                                    // [Fork] not offered when the archive may only be misnamed, as with a repeated download like Mod (2).fbmod
+                                    string downloadName = Regex.Replace(Path.GetFileNameWithoutExtension(fi.Name), @"\s*\(\d+\)$", "");
+                                    if (!File.Exists(Path.Combine(fi.DirectoryName, downloadName + "_01.archive")))
+                                        missingArchive.Add(fi.FullName);
                                     continue;
                                 }
                             }
@@ -3810,6 +3829,9 @@ namespace FrostyModManager
                 InstallErrorsWindow win = new InstallErrorsWindow(errors);
                 win.ShowDialog();
             }
+
+            if (missingArchive.Count > 0)
+                OfferDeleteMissingArchive(missingArchive);
 
             if (packManifest != null)
             {

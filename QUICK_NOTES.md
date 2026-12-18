@@ -30,6 +30,7 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 - Backup file names include the time
 - Safety copies made before a restore are kept for 30 days
 - Linux: safety copies go to your own Documents folder, and saving a backup inside the Proton prefix asks first (tested on a Steam Deck)
+- Mods missing their .archive file can be moved to the Recycle Bin after a failed install
 
 ### Performance
 - Removing, uninstalling or adding lots of mods at once is much faster, and so is the Resources tab
@@ -64,6 +65,7 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 - Linux: the Installation Report no longer freezes Frosty
 - DAI: no more DirectX 'CreateTexture2D' crash from converted .daimods like Blue Faction Uniforms in Haven (found by NoelMoonStone)
 - Windows 11 24H2 and later: no more silent crash while a game opens (a Windows taskbar bug)
+- A mod missing its .archive file no longer makes the next mods in the same .zip fail too
 
 ## 1.7.9.1
 
