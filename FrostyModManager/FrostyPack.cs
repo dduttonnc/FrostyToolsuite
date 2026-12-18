@@ -26,22 +26,40 @@ namespace FrostyModManager
 
         public void AddMod(IFrostyMod mod, bool isEnabled = true, string backupFileName = "")
         {
+            if (AddEntry(mod, isEnabled, backupFileName))
+                Refresh();
+        }
+
+        // [Fork] many mods at once save the pack and update the lists once, not once per mod
+        public void AddMods(IEnumerable<IFrostyMod> mods)
+        {
+            bool added = false;
+            foreach (IFrostyMod mod in mods)
+                added |= AddEntry(mod, true, "");
+            if (added)
+                Refresh();
+        }
+
+        // [Fork] startup load: entries only, the caller writes every pack and saves the config once
+        public bool LoadMod(IFrostyMod mod, bool isEnabled, string backupFileName) => AddEntry(mod, isEnabled, backupFileName);
+
+        public void WriteToConfig() => Config.Add(Name, ToConfigString(), ConfigScope.Pack);
+
+        private bool AddEntry(IFrostyMod mod, bool isEnabled, string backupFileName)
+        {
             if (DaiOfficialPatch.Is(mod))
-                return;
+                return false;
 
             int index = AppliedMods.FindIndex((FrostyAppliedMod a) => a.Mod != null ? a.Mod == mod : a.ModName == backupFileName);
             if (index != -1)
-                return;
+                return false;
 
             // if mod is null and couldn't be found, create a FrostyAppliedMod with IsFound to false
             if (mod != null)
                 AppliedMods.Add(new FrostyAppliedMod(mod, isEnabled));
             else
                 AppliedMods.Add(new FrostyAppliedMod(backupFileName, isEnabled));
-
-            Config.Add(Name, ToConfigString(), ConfigScope.Pack);
-            Config.Save();
-            AppliedModsUpdated?.Invoke(this, new RoutedEventArgs());
+            return true;
         }
 
         // [DAI fix] for Reconfigure: keeps the load order position and enabled state
@@ -64,6 +82,15 @@ namespace FrostyModManager
             Config.Add(Name, ToConfigString(), ConfigScope.Pack);
             Config.Save();
             AppliedModsUpdated?.Invoke(this, new RoutedEventArgs());
+        }
+
+        public void RemoveMods(IEnumerable<FrostyAppliedMod> mods)
+        {
+            bool removed = false;
+            foreach (FrostyAppliedMod mod in mods)
+                removed |= AppliedMods.Remove(mod);
+            if (removed)
+                Refresh();
         }
 
         public void MoveModUp(FrostyAppliedMod mod)

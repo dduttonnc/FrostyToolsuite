@@ -27,6 +27,10 @@ QoL:
 - Restore From Backup keeps every 'Settings before restore' safety copy from the last 30 days, plus the newest 10. Before, only the newest 10 were kept, so a run of restores could delete the copy from before the first one
 - Linux (Proton): 'Settings before restore' safety copies are now saved to Frosty Backups in your own Linux Documents folder. Before, they went inside the Proton prefix Frosty runs in and were lost if that prefix was deleted or replaced. Copies already inside the prefix are moved when Frosty starts. The Save and Open windows for backups and key backups start in your Linux Documents folder, and saving inside the prefix asks first. Tested on a Steam Deck
 
+Performance:
+- Removing, uninstalling or adding many mods at once is much faster, also with the Resources tab open, where it could take minutes with a couple of hundred mods. The Resources tab itself opens much faster with lots of mods applied
+- The Mod Manager opens faster after a game is picked when your packs hold many mods
+
 General:
 - .daimod files are only mentioned when Dragon Age: Inquisition is loaded: the Install Mod window only offers them there, and the Input Mod Folders description and Diagnostic Logging no longer name them
 - Frosty 1.7.7.1 to 1.7.8 and the early 1.7.9 test builds came with the Mirror's Edge Catalyst offline fix in ThirdParty\MecOfflineFix, and some antivirus programs flag it. When the new version is installed over an old one, Frosty now deletes that old copy at startup. xpawelsky's own release of the fix, if you put it there yourself, and the fix in the game folder are left alone. If Frosty can't delete it, the log asks you to delete the folder yourself
