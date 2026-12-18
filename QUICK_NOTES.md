@@ -53,6 +53,7 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 - No more crash or lost mod when adding a file that's already in the Mods folder
 - The Not Installed drawer no longer sticks on 'Reading your input folders...' after you add a folder
 - Linux: the Installation Report no longer freezes Frosty
+- DAI: no more DirectX 'CreateTexture2D' crash from converted .daimods like Blue Faction Uniforms in Haven (found by NoelMoonStone)
 
 ## 1.7.9.1
 
