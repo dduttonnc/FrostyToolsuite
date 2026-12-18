@@ -1,5 +1,6 @@
 using Frosty.Core;
 using Frosty.Core.Mod;
+using Frosty.Core.Windows;
 using FrostySdk;
 using System;
 using System.Collections;
@@ -141,8 +142,8 @@ namespace FrostyModManager
 
         internal const string SwapLibraryGroupTip = "These mods change the root description file. Each works on its own.\nTwo or more together can make bodies invisible in game, unless you make a custom swap library for them.\n\nRight-click to rename this group. Turn it off in Options > Main Window > Mod Lists.";
 
-        // [DAV fix] Naerys's guide to making a custom swap library; null hides the links
-        internal static readonly string SwapLibraryTutorial = "https://docs.google.com/document/d/1inMfihu0ggXNoQXVdvcVrsWen15ybKA4u3g_7F1Zm-A/edit?tab=t.0";
+        // [DAV fix] Naerys's guide to making a custom swap library, shown in Frosty with a link to her online copy; null hides the links
+        internal static readonly Guide SwapLibraryTutorial = Guide.VeilguardSwapLibrary;
 
         // [DAV fix] ebx that two applied mods can't both change without a custom swap library; another game is one more line
         private static readonly Dictionary<ProfileVersion, string[]> SwapLibraryFiles = new Dictionary<ProfileVersion, string[]>
@@ -210,11 +211,11 @@ namespace FrostyModManager
                 return;
             try
             {
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(SwapLibraryTutorial) { UseShellExecute = true });
+                GuideWindow.Show(SwapLibraryTutorial);
             }
             catch (Exception e)
             {
-                App.Logger.Log("Couldn't open {0} ({1})", SwapLibraryTutorial, e.Message);
+                App.Logger.Log("Couldn't open the guide {0} ({1})", SwapLibraryTutorial.Title, e.Message);
             }
         }
 

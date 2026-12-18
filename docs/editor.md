@@ -98,9 +98,9 @@ The simulation is left alone, and the log says why, when the mesh is a duplicate
 
 ## Guides
 
-Help > Guides opens how-to texts that ship inside the program, so a creator can't miss them the way an external page is missed. `Guide.All` (`FrostyPlugin/Windows/GuideWindow.xaml.cs`) lists them with a title, a file and the games each one is for, and the Editor's Help menu shows the ones for the loaded game. The texts are resources under `FrostyPlugin/Guides`.
+Help > Guides opens how-to texts that ship inside the program, so a creator can't miss them the way an external page is missed. `Guide.All` (`FrostyPlugin/Windows/GuideWindow.xaml.cs`) lists them with a title, a file, the games each one is for and the programs that list it (`Guide.Programs`: the Editor, the Mod Manager or both). Each program's Help > Guides shows the ones for the loaded game. The texts are resources under `FrostyPlugin/Guides`.
 
-To add a guide, put a text file there, add it to `FrostyCore.csproj` as a `Resource` and add a line to `Guide.All`. The window reads a small markup: `# ` title, `## ` heading, `- ` bullet, `1. ` numbered step (a list starts at the number its first step has), `> ` note box, a blank line between blocks, and inside a line backticks for names and `**` for bold. `GuideWindow.Show` opens one window per guide and doesn't block the Editor, so it can stay open next to the work.
+To add a guide, put a text file there, add it to `FrostyCore.csproj` as a `Resource` and add a line to `Guide.All`. The window reads a small markup: `# ` title, `## ` heading, `- ` bullet, `1. ` numbered step (a list starts at the number its first step has), `> ` note box, a blank line between blocks, and inside a line backticks for names, `**` for bold and `[text](https://...)` for a link (only https links open). A line `![tip](Folder/picture.png)` shows a picture from `FrostyPlugin/Guides`, at its own size or smaller to fit, and a click opens it full size. Add each picture to `FrostyCore.csproj` as a `Resource` too. `GuideWindow.Show` opens one window per guide and doesn't block the Editor, so it can stay open next to the work.
 
 ## MeshVariationDatabase
 

@@ -771,6 +771,16 @@ namespace FrostyModManager
             optionsMenuItem.Click += optionsMenuItem_Click;
             toolsMenuItem.Items.Add(optionsMenuItem);
 
+            // [Fork] Help > Guides lists the guides for the loaded game, like the Editor's
+            foreach (Guide guide in Guide.ForLoadedGame())
+            {
+                Guide shown = guide;
+                MenuItem item = new MenuItem { Header = guide.Title };
+                item.Click += (s, a) => GuideWindow.Show(shown);
+                guidesMenuItem.Items.Add(item);
+                guidesMenuItem.Visibility = Visibility.Visible;
+            }
+
             string selectedPackName = Config.Get<string>("SelectedPack", "", ConfigScope.Game);
             int selectedIndex = 0;
             if (selectedPackName != null)
