@@ -42,7 +42,7 @@ The Editor was not released in this version. These changes will be in the first 
 - DAV: cloth meshes (capes, skirts, hair with physics) no longer explode in game after a mesh import that adds or removes vertices (found by flowersforthemachines and ɱετλτίκί)
 - DAV: a whole cloth material painted black in BlendWeights now leaves the cloth and follows the bones
 - DAV: a duplicated cloth mesh keeps working cloth after a mesh import (found by flowersforthemachines and ɱετλτίκί)
-- DAV: meshes changed in the Editor ghost and smear far less in motion with frame generation or upscaling on. FSR upscaling can still leave trails on thin parts (found by ɱετλτίκί, tested by ɱετλτίκί and flowersforthemachines)
+- DAV: meshes changed in the Editor no longer blur or smear in motion with FSR upscaling or frame generation on. Jewelry can still fade with FSR (found by ɱετλτίκί, tested by ɱετλτίκί and flowersforthemachines)
 
 ## 1.7.9
 

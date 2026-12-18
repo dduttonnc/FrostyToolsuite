@@ -598,7 +598,7 @@ namespace FrostyEditor.Windows
             ModSettings editorSettings = new ModSettings { Title = editorModName, Author = "Frosty Editor", Version = Frosty.Core.App.Version, Category = "Editor" };
 
             // apply mod
-            // [DAI fix] the same Command Line Arguments option the Mod Manager launches with
+            // [Fork] the same Command Line Arguments option the Mod Manager launches with
             string additionalArgs = Config.Get<string>("CommandLineArgs", "", ConfigScope.Game).Trim();
             FrostyModExecutor executor = new FrostyModExecutor();
             int retCode = -1;
@@ -655,7 +655,7 @@ namespace FrostyEditor.Windows
                 App.NotificationManager.Show("Launch Cancelled");
             }
 
-            // [DAI fix] Diagnostic Logging: how the game runs and exits
+            // [Fork] Diagnostic Logging: how the game runs and exits
             if (retCode == 0)
                 DiagnosticReport.WatchGame();
 
@@ -926,7 +926,7 @@ namespace FrostyEditor.Windows
                     App.Logger.LogError("Could not open project {0}: {1}. Nothing was loaded.", filename, newProject.LoadError.TrimEnd('.'));
                     if (newProject.EditsReverted)
                     {
-                        // [DAI fix] the load already reverted every open edit, so continue with a blank project
+                        // [Fork] the load already reverted every open edit, so continue with a blank project
                         RemoveAllTabs();
                         ResetItemsSources();
                         m_project = new FrostyProject();
@@ -1713,7 +1713,7 @@ namespace FrostyEditor.Windows
             }
         }
 
-        // [DAI fix] batch export
+        // [Fork] batch export
         private void dataExplorerFolderMenu_Opened(object sender, RoutedEventArgs e)
         {
             // the root ("") is the whole game; the window asks before a big export

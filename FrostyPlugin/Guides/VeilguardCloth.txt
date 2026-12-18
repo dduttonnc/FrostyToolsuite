@@ -77,7 +77,7 @@ To keep your mesh and only get the game's simulation back, open View > Chunk/Res
 
 ## Ghosting in motion
 
-A mesh imported with an older Editor can ghost or smear when it moves with frame generation or upscaling on. To fix it, import the FBX of every mesh of the outfit again and leave **Don't Fix Stretched Shadows** unticked, then save. For a skinned mesh the Log shows `Mesh import: bounding boxes rebuilt for N bones` when it worked. Expect far less ghosting, not none. FSR upscaling can still leave trails on thin parts such as bracelets, DLSS upscaling showed very little of it in the tests so far and XeSS none.
+A mesh imported with an older Editor can ghost, blur or smear when it moves with frame generation or upscaling on. To fix it, import the FBX of every mesh of the outfit again and leave **Don't Fix Stretched Shadows** unticked, then save. When the mesh has skin, the Log shows `the skin's shadow now uses the shadow section without UVs` for each LOD. Jewelry and other thin parts can still fade with FSR upscaling, and body paint smears under FSR in the game's own outfits too.
 
 ## Known limits
 

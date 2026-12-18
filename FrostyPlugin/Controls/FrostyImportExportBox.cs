@@ -18,7 +18,7 @@ namespace Frosty.Core.Controls
         public IEnumerable<object> OptionsData { get; private set; }
         public bool IsImport { get; private set; }
 
-        // [DAI fix] the description area is only shown when a setting has a description
+        // [Fork] the description area is only shown when a setting has a description
         public bool ShowDescriptions { get; private set; }
 
         public FrostyImportExportBox()

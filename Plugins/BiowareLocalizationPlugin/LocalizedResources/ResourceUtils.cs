@@ -22,7 +22,7 @@ namespace BiowareLocalizationPlugin.LocalizedResources
             // prevent instantiation
         }
 
-        // [DAI fix] Veilguard texts keep their 1.1.1.1 handling (line breaks, editor sort order)
+        // [DAV fix] Veilguard texts keep their 1.1.1.1 handling (line breaks, editor sort order)
         internal static bool IsVeilguard => ProfilesLibrary.DataVersion == (int)ProfileVersion.DragonAgeTheVeilguard;
 
         /// <summary>

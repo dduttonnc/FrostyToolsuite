@@ -53,7 +53,7 @@ namespace Frosty.Core
             }
         }
 
-        // [DAI fix] Steam and Epic copies of EA games can have __Installer too, so they're checked first
+        // [Fork] Steam and Epic copies of EA games can have __Installer too, so they're checked first
         private static string FindPlatform(string gamePath)
         {
             try

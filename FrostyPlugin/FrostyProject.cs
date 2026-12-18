@@ -121,13 +121,13 @@ namespace Frosty.Core
             return true;
         }
 
-        // [DAI fix] set when a project could not be read
+        // [Fork] set when a project could not be read
         public string LoadError { get; private set; }
 
         // true when a failed load had already reverted the edits that were open
         public bool EditsReverted { get; private set; }
 
-        // [DAI fix] NativeReader hands back stale bytes past the end of the file, which made a bad project load forever
+        // [Fork] NativeReader hands back stale bytes past the end of the file, which made a bad project load forever
         internal class ProjectReader : NativeReader
         {
             public ProjectReader(Stream inStream)
@@ -983,7 +983,7 @@ namespace Frosty.Core
 
             if (LoadError != null)
             {
-                // [DAI fix] drop what was read so far
+                // [Fork] drop what was read so far
                 App.AssetManager.Reset();
                 return false;
             }

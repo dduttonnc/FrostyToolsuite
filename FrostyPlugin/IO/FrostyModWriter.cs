@@ -318,7 +318,6 @@ namespace Frosty.Core.IO
                 writer.Write(h32);
                 writer.Write(firstMip);
 
-                // mod format 6 and up
                 if (format.ModVersion > 5)
                 {
                     writer.Write(superBundlesToAdd.Count);
@@ -361,8 +360,7 @@ namespace Frosty.Core.IO
             WriteProject(project, false, cancelToken);
         }
 
-        // [Editor fix] as in Frosty 1.0.6.3: the export can be cancelled between assets, and a launch from the Editor
-        // leaves out assets that are in none of the bundles a plugin whitelisted (App.WhitelistedBundles)
+        // [Editor fix] as in Frosty 1.0.6.3: export can be cancelled between assets, and a launch from the Editor skips assets outside App.WhitelistedBundles
         public void WriteProject(FrostyProject project, bool editorLaunch, CancellationToken cancelToken)
         {
             Write(FrostyMod.Magic);

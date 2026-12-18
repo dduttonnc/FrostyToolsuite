@@ -28,6 +28,7 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 - Restore From Backup: new Mods Only button brings the mods back without touching your settings
 - Backup file names include the time
 - Safety copies made before a restore are kept for 30 days
+- Linux: safety copies go to your own Documents folder, and saving a backup inside the Proton prefix asks first (tested on a Steam Deck)
 
 ### General
 - .daimod files are only mentioned when Dragon Age: Inquisition is loaded
@@ -36,6 +37,9 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 - Hair mods that only show on Mesh Quality Ultra can show on every setting: new experimental option, off by default
 - Fixed the game hanging in the background with no window when ModData's link to the game's files had become a plain folder
 - A .daimod is only marked as made for your game version when every file it changes is proven to match, and its description says so
+
+### DAV
+- Linux (Steam): Steam no longer asks about 'custom arguments' when Veilguard's Launch Options already have -dataPath (untested on Linux)
 
 ### Bug fixes
 - DAV, Dead Space and NFS Unbound: applying mods no longer skips the game's encrypted startup files (found by shoushou1106)
@@ -48,6 +52,7 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 - No more crash when adding a mod again whose old .archive file was left behind
 - No more crash or lost mod when adding a file that's already in the Mods folder
 - The Not Installed drawer no longer sticks on 'Reading your input folders...' after you add a folder
+- Linux: the Installation Report no longer freezes Frosty
 
 ## 1.7.9.1
 

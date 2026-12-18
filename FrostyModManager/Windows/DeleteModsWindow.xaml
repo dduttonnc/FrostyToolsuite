@@ -4,7 +4,7 @@
         xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
         Title="Delete Everywhere" Width="680" SizeToContent="Height" MaxHeight="680" ResizeMode="NoResize" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Icon="/FrostyModManager;component/AppIcon.ico" ShowAppLogo="True">
-    <!-- [DAI fix] Delete Everywhere: the warning before it and the report after it -->
+    <!-- [Fork] Delete Everywhere: the warning before it and the report after it -->
     <Grid Background="{DynamicResource WindowBackground}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>

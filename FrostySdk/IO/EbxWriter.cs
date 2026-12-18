@@ -25,8 +25,7 @@ namespace FrostySdk.IO
                 return new EbxWriterRiff(inStream, inFlags, leaveOpen);
             }
             
-            // [Editor fix] ebx version 4 games (Battlefront II ...) keep their types inside each file, as mods are written.
-            // The shared-types writer was used here, has no types for them, and every project save crashed
+            // [Editor fix] ebx version 4 games (Battlefront II ...) keep types inside each file; the shared-types writer had none for them and every project save crashed
             return new EbxWriter(inStream, inFlags, leaveOpen);
         }
 

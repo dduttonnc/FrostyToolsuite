@@ -10,7 +10,7 @@ using System.Threading;
 
 namespace FrostyModManager
 {
-    // [DAI fix] Delete Everywhere: finds every copy of a mod and deletes only what is certain to be that mod alone
+    // [Fork] Delete Everywhere: finds every copy of a mod and deletes only what is certain to be that mod alone
     internal static class ModDelete
     {
         // a file that goes to the Recycle Bin; size and date are checked again right before

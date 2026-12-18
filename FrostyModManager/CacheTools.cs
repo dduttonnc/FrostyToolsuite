@@ -8,7 +8,7 @@ using System.Text;
 
 namespace FrostyModManager
 {
-    // [DAI fix] Delete Cache in the Advanced menu
+    // [Fork] Delete Cache in the Advanced menu
     public static class CacheTools
     {
         private const string MainEnding = ".cache";

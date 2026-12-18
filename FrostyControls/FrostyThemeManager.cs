@@ -9,7 +9,7 @@ namespace Frosty.Controls
         public static readonly string[] ThemeNames = { "Dark", "Light", "Frosty", "DarkFrosty", "Original", "DragonAge1", "DragonAge2", "DragonAge3", "DragonAge4" };
         public static readonly string[] ThemeDisplayNames = { "Dark", "Light", "Frosty", "Dark Frosty", "Original", "Dragon Age 1", "Dragon Age 2", "Dragon Age 3", "Dragon Age 4" };
 
-        // [DAI fix] themes offered for Dragon Age Day, December 4
+        // [Fork] themes offered for Dragon Age Day, December 4
         public static readonly string[] DragonAgeDayThemes = { "DragonAge1", "DragonAge2", "DragonAge3", "DragonAge4" };
         public const string DragonAgeDayDefaultTheme = "DragonAge4";
         public const string DragonAgeDayArgument = "-dragonageday";

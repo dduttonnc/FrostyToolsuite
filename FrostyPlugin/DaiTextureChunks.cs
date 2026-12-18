@@ -9,8 +9,7 @@ using System.Linq;
 
 namespace Frosty.Core
 {
-    // [DAI fix] DAI textures keep the game's own chunk id and stay whole, as DAI Mod Manager writes them.
-    // A new chunk id or a chunk split at the first streamed mip shows garbage on Low and Very Low texture quality.
+    // [DAI fix] textures keep the game's chunk id and stay whole, as DAI Mod Manager writes them; a new id or a split at the first streamed mip shows garbage on Low
     public static class DaiTextureChunks
     {
         public static bool IsDai => ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition);
