@@ -49,6 +49,8 @@ namespace Frosty.Core.Mod
         public string Filename { get; }
         public string Path { get; }
         public List<FrostyMod> Mods { get; }
+        // [Fork] every file the manifest lists, also those left out of Mods for a version mismatch
+        public List<string> ListedModPaths { get; } = new List<string>();
         public bool IsValid { get; } = false;
 
         private static readonly uint magic = 0x46434F4C;
@@ -101,6 +103,7 @@ namespace Frosty.Core.Mod
                 for (int i = 0; i < manifest.mods.Count; i++)
                 {
                     fi = new FileInfo(fi.DirectoryName + "/" + manifest.mods[i]);
+                    ListedModPaths.Add(fi.FullName);
                     if (fi.Exists)
                     {
                         FrostyMod fmod = new FrostyMod(fi.FullName);

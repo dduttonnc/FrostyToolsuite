@@ -33,7 +33,7 @@
 
                                 <Border Margin="1">
                                     <DockPanel>
-                                        <Border Background="{StaticResource ControlBackground}" Margin="0">
+                                        <Border Background="{DynamicResource ControlBackground}" Margin="0">
                                             <StackPanel VerticalAlignment="Center" Orientation="Horizontal" Margin="6,0,6,0">
                                                 <StackPanel.Resources>
                                                     <conv:BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>

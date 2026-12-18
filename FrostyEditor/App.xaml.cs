@@ -49,7 +49,7 @@ namespace FrostyEditor
         public App()
         {
             Assembly entryAssembly = Assembly.GetEntryAssembly();
-            // [DAI fix] same fork version as the Mod Manager
+            // [Fork] same fork version as the Mod Manager
             string version = entryAssembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
                 ?? entryAssembly.GetName().Version.ToString();
             Frosty.Core.App.Version = version + " - " + Frosty.Core.App.BuildVersion;
@@ -57,7 +57,7 @@ namespace FrostyEditor
             Environment.CurrentDirectory = AppDomain.CurrentDomain.BaseDirectory;
 
             Logger = new FrostyLogger();
-            Logger.Log("Frosty Editor v{0}", Frosty.Core.App.Version);
+            Logger.Log("Universal Frosty Editor v{0}", Frosty.Core.App.Version);
 
             FileUnblocker.UnblockDirectory(".\\");
             AppDomain.CurrentDomain.AssemblyResolve += CurrentDomain_AssemblyResolve;
@@ -86,21 +86,11 @@ namespace FrostyEditor
         private void App_DispatcherUnhandledException(object sender, System.Windows.Threading.DispatcherUnhandledExceptionEventArgs e)
         {
             if (MainWindow is MainWindow win)
-            {
-                FrostyProject project = win.Project;
-                if (project.IsDirty)
-                {
-                    string name = project.DisplayName.Replace(".fbproject", "");
-                    DateTime timeStamp = DateTime.Now;
-
-                    project.Filename = "Autosave/" + name + "_" + timeStamp.Day.ToString("D2") + timeStamp.Month.ToString("D2") + timeStamp.Year.ToString("D4") + "_" + timeStamp.Hour.ToString("D2") + timeStamp.Minute.ToString("D2") + timeStamp.Second.ToString("D2") + ".fbproject";
-                    project.Save();
-                }
-            }
+                win.SaveCrashCopy();
 
             Exception exp = e.Exception;
 
-            FrostyExceptionBox.Show(exp, "Frosty Editor");
+            FrostyExceptionBox.Show(exp, "Universal Frosty Editor");
             Environment.Exit(0);
         }
 
@@ -152,7 +142,7 @@ namespace FrostyEditor
                 state = state,
                 startTimestamp = startTime,
                 largeImageKey = "frostylogobig",
-                largeImageText = "Frosty Editor v" + Frosty.Core.App.Version.Replace(" (Developer)", "")
+                largeImageText = "Universal Frosty Editor v" + Frosty.Core.App.Version.Replace(" (Developer)", "")
             };
 
             if (Current.MainWindow is MainWindow && !enabled)
@@ -200,6 +190,14 @@ namespace FrostyEditor
 
             Config.Load();
 
+            // [Fork] the settings the Editor shares with the Mod Manager
+            EditorOptionsData.ApplyPerformanceSettings();
+            EditorOptionsData.ApplyLogCleanup();
+            EditorOptionsData.ApplyDiagnosticSetting();
+            EditorOptionsData.ApplyTheme();
+            EditorOptionsData.ApplyColumnDividers();
+            EditorOptionsData.ApplySmoothResize();
+
             //check args to see if it is loading a project
             if (e.Args.Length > 0) {
                 string arg = e.Args[0];
@@ -238,7 +236,7 @@ namespace FrostyEditor
                             win.Owner = Current.MainWindow;
                             if (win.ShowDialog() == true)
                             {
-                                System.Diagnostics.Process.Start(UpdateCheckerUtils.ReleasesUrl);
+                                System.Diagnostics.Process.Start(UpdateCheckerUtils.UpdateUrl);
                             }
                         });
                     });
@@ -246,7 +244,7 @@ namespace FrostyEditor
             }
             catch (Exception e)
             {
-                // [DAI fix] a failed update check is logged instead of shown at every startup
+                // [Fork] a failed update check is logged instead of shown at every startup
                 Frosty.Core.App.Logger?.Log("Update check skipped: {0}", e.Message);
             }
         }

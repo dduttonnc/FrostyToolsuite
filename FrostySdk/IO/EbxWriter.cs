@@ -25,11 +25,7 @@ namespace FrostySdk.IO
                 return new EbxWriterRiff(inStream, inFlags, leaveOpen);
             }
             
-            if (ProfilesLibrary.EbxVersion == 4)
-            {
-                return new EbxWriterV2(inStream, inFlags, leaveOpen);
-            }
-            
+            // [Editor fix] ebx version 4 games (Battlefront II ...) keep types inside each file; the shared-types writer had none for them and every project save crashed
             return new EbxWriter(inStream, inFlags, leaveOpen);
         }
 

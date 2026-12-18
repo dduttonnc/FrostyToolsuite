@@ -113,6 +113,9 @@
   <ItemGroup>
     <Compile Include="App.cs" />
     <Compile Include="AssetDefinition.cs" />
+    <Compile Include="BatchExport\BatchExporter.cs" />
+    <Compile Include="BatchExport\BatchExportTypes.cs" />
+    <Compile Include="BatchExport\DriveSpeed.cs" />
     <Compile Include="Attributes\PluginAuthorAttribute.cs" />
     <Compile Include="Attributes\PluginDisplayNameAttribute.cs" />
     <Compile Include="Attributes\PluginNotValidForProfileAttribute.cs" />
@@ -166,6 +169,10 @@
     <Compile Include="IO\FrostyModReader.cs" />
     <Compile Include="IO\FrostyModWriter.cs" />
     <Compile Include="IO\MemoryReader.cs" />
+    <Compile Include="IO\ProjectFile.cs" />
+    <Compile Include="IO\ProjectFileWriter.cs" />
+    <Compile Include="IO\ProjectFormat.cs" />
+    <Compile Include="IO\SaveFormat.cs" />
     <Compile Include="Mod\BaseModResource.cs" />
     <Compile Include="Mod\BundleModResource.cs" />
     <Compile Include="Mod\ChunkResource.cs" />
@@ -189,14 +196,21 @@
     <Compile Include="Mod\RuntimeResources.cs" />
     <Compile Include="Mod\RuntimeResResource.cs" />
     <Compile Include="Sdk\FBTypes\Bf2042.cs" />
+    <Compile Include="SharedConfig.cs" />
     <Compile Include="TypeExtensions.cs" />
     <Compile Include="Utils\HalfUtils.cs" />
     <Compile Include="Utils\UpdateCheckerUtils.cs" />
     <Compile Include="Windows\UpdateCheckerWindow.xaml.cs">
       <DependentUpon>UpdateCheckerWindow.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Windows\BatchExportWindow.xaml.cs">
+      <DependentUpon>BatchExportWindow.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Windows\AboutWindow.xaml.cs">
       <DependentUpon>AboutWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Windows\GuideWindow.xaml.cs">
+      <DependentUpon>GuideWindow.xaml</DependentUpon>
     </Compile>
     <Compile Include="Windows\FrostyProfileSelectWindow.xaml.cs">
       <DependentUpon>FrostyProfileSelectWindow.xaml</DependentUpon>
@@ -209,6 +223,9 @@
     </Compile>
     <Compile Include="Windows\ManageModDataWindow.xaml.cs">
       <DependentUpon>ManageModDataWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Windows\OptionsWindow.Sidebar.cs">
+      <DependentUpon>OptionsWindow.xaml</DependentUpon>
     </Compile>
     <Compile Include="Windows\OptionsWindow.xaml.cs">
       <DependentUpon>OptionsWindow.xaml</DependentUpon>
@@ -230,8 +247,10 @@
     <Compile Include="Config.cs" />
     <Compile Include="DaiPatchVersion.cs" />
     <Compile Include="DeadSpaceOtherFrosty.cs" />
+    <Compile Include="InstanceMarks.cs" />
     <Compile Include="DiagnosticReport.cs" />
     <Compile Include="MirrorsEdgeOfflineFix.cs" />
+    <Compile Include="SteamCompatMode.cs" />
     <Compile Include="Controls\Editors\FrostyArrayEditor.cs" />
     <Compile Include="Controls\Editors\FrostyBlobEditor.cs" />
     <Compile Include="Controls\Editors\FrostyBooleanEditor.cs" />
@@ -269,6 +288,9 @@
     <Compile Include="Converters\StringToPathDataConverter.cs" />
     <Compile Include="Converters\TreeViewListSortConverter.cs" />
     <Compile Include="FrostyProject.cs" />
+    <Compile Include="DaiTextureChunks.cs" />
+    <Compile Include="ModImport.cs" />
+    <Compile Include="ProjectImport.cs" />
     <Compile Include="Handlers\LegacyCustomActionHandler.cs" />
     <Compile Include="Interfaces\IEditorWindow.cs" />
     <Compile Include="Legacy\LegacyFileEntry.cs" />
@@ -300,8 +322,12 @@
     <Compile Include="Windows\ClassSelector.xaml.cs">
       <DependentUpon>ClassSelector.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Windows\TaskbarProgress.cs" />
     <Compile Include="Windows\FrostyTaskWindow.xaml.cs">
       <DependentUpon>FrostyTaskWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Windows\FolderListWindow.xaml.cs">
+      <DependentUpon>FolderListWindow.xaml</DependentUpon>
     </Compile>
     <Compile Include="Windows\PatchSummaryWindow.xaml.cs">
       <DependentUpon>PatchSummaryWindow.xaml</DependentUpon>
@@ -343,10 +369,18 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
+    <Page Include="Windows\GuideWindow.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
     <Page Include="Windows\FrostyProfileSelectWindow.xaml" />
     <Page Include="Windows\FrostyProfileTaskWindow.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Windows\BatchExportWindow.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
     </Page>
     <Page Include="Windows\KeyPromptWindow.xaml">
       <Generator>MSBuild:Compile</Generator>
@@ -377,6 +411,10 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Windows\FrostyTaskWindow.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Windows\FolderListWindow.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
@@ -507,6 +545,7 @@
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Credits.txt" />
+    <Resource Include="Guides\VeilguardCloth.txt" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="CreditsFMM.txt" />

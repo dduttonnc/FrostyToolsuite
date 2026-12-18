@@ -16,7 +16,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type local:BundleEditor}">
-                    <Grid Background="{StaticResource ControlBackground}">
+                    <Grid Background="{DynamicResource ControlBackground}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
@@ -33,7 +33,7 @@
                                     <RowDefinition Height="0.50*"/>
                                 </Grid.RowDefinitions>
 
-                                <Grid Grid.Row="0" Background="{StaticResource WindowBackground}">
+                                <Grid Grid.Row="0" Background="{DynamicResource WindowBackground}">
                                     <ComboBox x:Name="PART_BundleTypeComboBox" Height="22" Margin="1">
                                         <ComboBoxItem Content="SubLevel Bundles"/>
                                         <ComboBoxItem Content="Blueprint Bundles"/>
@@ -41,19 +41,19 @@
                                     </ComboBox>
                                 </Grid>
                                 
-                                <Grid Grid.Row="1" Background="{StaticResource WindowBackground}">
+                                <Grid Grid.Row="1" Background="{DynamicResource WindowBackground}">
                                     <ctrl:FrostyWatermarkTextBox x:Name="PART_BundleFilterTextBox" Margin="1,0,1,1" WatermarkText="Filter" BorderThickness="1"/>
                                 </Grid>
                                 
                                 <ListBox Grid.Row="2" x:Name="PART_BundlesListBox">
                                     <ListBox.ItemTemplate>
                                         <DataTemplate>
-                                            <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center" Foreground="{StaticResource FontColor}" FontFamily="MS Reference Sans Serif"/>
+                                            <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}" FontFamily="MS Reference Sans Serif"/>
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
                                 </ListBox>
                                 
-                                <Grid Grid.Row="3" Background="{StaticResource ControlBackground}">
+                                <Grid Grid.Row="3" Background="{DynamicResource ControlBackground}">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
@@ -98,7 +98,7 @@
                                     </StackPanel>
                                 </Grid>
                                 
-                                <Grid Grid.Row="4" Background="{StaticResource ControlBackground}">
+                                <Grid Grid.Row="4" Background="{DynamicResource ControlBackground}">
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,1,1,1">
                                         <!-- Add -->
                                         <Button ToolTip="Add Selected Asset to Marked Bundles" Command="{Binding Path=AddToMarkedBundleCommand, RelativeSource={RelativeSource AncestorType={x:Type local:BundleEditor}}}">
@@ -144,7 +144,7 @@
                                 <ListBox Grid.Row="5" x:Name="PART_MarkedListBox">
                                     <ListBox.ItemTemplate>
                                         <DataTemplate>
-                                            <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center" Foreground="{StaticResource FontColor}" FontFamily="MS Reference Sans Serif"/>
+                                            <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}" FontFamily="MS Reference Sans Serif"/>
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
                                 </ListBox>
@@ -161,7 +161,7 @@
                                     <RowDefinition Height="*"/>
                                 </Grid.RowDefinitions>
                                 
-                                <Border Background="{StaticResource ControlBackground}" Margin="1">
+                                <Border Background="{DynamicResource ControlBackground}" Margin="1">
                                     <StackPanel Orientation="Horizontal" Margin="6,0" DockPanel.Dock="Left">
                                         <Button Command="{Binding Path=AddToBundleCommand, RelativeSource={RelativeSource AncestorType={x:Type local:BundleEditor}}}">
                                             <StackPanel Orientation="Horizontal">
@@ -200,14 +200,14 @@
                         </Grid.RowDefinitions>
 
                         <!-- Backgrounds -->
-                        <Border Grid.RowSpan="2" Background="{StaticResource ListBackground}" RenderOptions.EdgeMode="Aliased"/>
-                        <Border Background="{StaticResource ControlBackground}" RenderOptions.EdgeMode="Aliased"/>
+                        <Border Grid.RowSpan="2" Background="{DynamicResource ListBackground}" RenderOptions.EdgeMode="Aliased"/>
+                        <Border Background="{DynamicResource ControlBackground}" RenderOptions.EdgeMode="Aliased"/>
 
                         <!-- Titles -->
-                        <TextBlock x:Name="PART_BundlesSelected" FontFamily="Global User Interface" Foreground="{StaticResource FontColor}" Text="" VerticalAlignment="Center" Margin="2 0 3 0" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock x:Name="PART_BundlesSelected" FontFamily="Global User Interface" Foreground="{DynamicResource FontColor}" Text="" VerticalAlignment="Center" Margin="2 0 3 0" TextTrimming="CharacterEllipsis"/>
 
                         <!-- Lists -->
-                        <TextBox x:Name="PART_BundlesList" Grid.Row="1" FontFamily="Consolas" Margin="2" Padding="4" IsReadOnly="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Background="{StaticResource ListBackground}"/>
+                        <TextBox x:Name="PART_BundlesList" Grid.Row="1" FontFamily="Consolas" Margin="2" Padding="4" IsReadOnly="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Background="{DynamicResource ListBackground}"/>
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>

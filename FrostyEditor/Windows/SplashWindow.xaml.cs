@@ -82,9 +82,9 @@ namespace FrostyEditor.Windows
                     Source = this
                 });
 
-                parent.TaskbarItemInfo.ProgressState = TaskbarItemProgressState.Normal;
+                TaskbarProgress.For(parent).ProgressState = TaskbarItemProgressState.Normal;
 
-                BindingOperations.SetBinding(parent.TaskbarItemInfo, TaskbarItemInfo.ProgressValueProperty, new Binding("Progress")
+                BindingOperations.SetBinding(TaskbarProgress.For(parent), TaskbarItemInfo.ProgressValueProperty, new Binding("Progress")
                 {
                     Converter = new DelegateBasedValueConverter(),
                     ConverterParameter = new Func<object, object>(delegate (object value) {
@@ -128,7 +128,7 @@ namespace FrostyEditor.Windows
             InitializeComponent();
 
             versionTextBlock.Text = Frosty.Core.App.Version;
-            TaskbarItemInfo = new System.Windows.Shell.TaskbarItemInfo();
+            TaskbarProgress.For(this);
         }
 
         private async void Window_Loaded(object sender, RoutedEventArgs e)
@@ -143,7 +143,7 @@ namespace FrostyEditor.Windows
                     KeyPromptWindow keyPromptWin = new KeyPromptWindow();
                     if (keyPromptWin.ShowDialog() == false)
                     {
-                        FrostyMessageBox.Show("Encryption key not entered. Unable to load profile.", "Frosty Editor");
+                        FrostyMessageBox.Show("Encryption key not entered. Unable to load profile.", "Universal Frosty Editor");
                         Close();
                         return;
                     }
@@ -169,7 +169,7 @@ namespace FrostyEditor.Windows
                 catch
                 {
                     File.Delete(ProfilesLibrary.CacheName + ".key");
-                    FrostyMessageBox.Show("Encryption key is invalid. Unable to load profile.", "Frosty Editor");
+                    FrostyMessageBox.Show("Encryption key is invalid. Unable to load profile.", "Universal Frosty Editor");
                     Close();
                     return;
                 }
@@ -190,7 +190,7 @@ namespace FrostyEditor.Windows
                     catch
                     {
                         File.Delete(ProfilesLibrary.CacheName + ".key");
-                        FrostyMessageBox.Show("Encryption key is invalid. Unable to load profile.", "Frosty Editor");
+                        FrostyMessageBox.Show("Encryption key is invalid. Unable to load profile.", "Universal Frosty Editor");
                         Close();
                         return;
                     }
@@ -258,6 +258,8 @@ namespace FrostyEditor.Windows
                     startupAction.Action(logger);
                 });
             }
+
+            DiagnosticReport.LogProfile();
 
             // show the main editor window
             MainWindow win = new MainWindow();

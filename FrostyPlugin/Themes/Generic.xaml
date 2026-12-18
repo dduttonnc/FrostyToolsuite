@@ -170,7 +170,7 @@
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition x:Name="toolbarRow" Height="0"/>
-                            <RowDefinition Height="25"/>
+                            <RowDefinition Height="Auto"/>
                             <RowDefinition Height="2*"/>
                             <RowDefinition Height="{Binding Path=InitialHeight, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType={x:Type local:FrostyDataExplorer}}}"/>
                         </Grid.RowDefinitions>
@@ -182,19 +182,119 @@
                                     <Button Height="20" Width="20" ToolTip="Find Opened Asset" HorizontalAlignment="Right" Margin="6,0,0,0" Command="{Binding Path=FindOpenedAssetCommand, RelativeSource={RelativeSource AncestorType={x:Type local:FrostyDataExplorer}}}">
                                         <Image Source="/FrostyEditor;component/Images/Open.png" Width="16"/>
                                     </Button>
+                                    <!-- [Fork] Expand all and Collapse all -->
+                                    <Button Height="20" Width="20" ToolTip="Expand all folders (stops at about 1000 rows)" Margin="4,0,0,0" Padding="0" Command="{Binding Path=ExpandAllCommand, RelativeSource={RelativeSource AncestorType={x:Type local:FrostyDataExplorer}}}">
+                                        <Path Data="M1,1 L5,5 L9,1 M1,6 L5,10 L9,6" Stroke="{DynamicResource IconBrush}" StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="11" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Button>
+                                    <Button Height="20" Width="20" ToolTip="Collapse all folders" Margin="4,0,0,0" Padding="0" Command="{Binding Path=CollapseAllCommand, RelativeSource={RelativeSource AncestorType={x:Type local:FrostyDataExplorer}}}">
+                                        <Path Data="M1,5 L5,1 L9,5 M1,10 L5,6 L9,10" Stroke="{DynamicResource IconBrush}" StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="11" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Button>
                                     <!-- Show Only Modified -->
                                     <CheckBox x:Name="PART_ShowOnlyModifiedCheckBox" VerticalAlignment="Center" Margin="6,0,0,0" IsChecked="{Binding Path=ShowOnlyModified, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType={x:Type local:FrostyDataExplorer}}}">
                                         <TextBlock Text="Show only modified" Margin="4,-1,0,0" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}"/>
+                                    </CheckBox>
+                                    <!-- [Fork] opens the folders of every match after a search -->
+                                    <CheckBox VerticalAlignment="Center" Margin="10,0,0,0" ToolTip="After a search, open the folders down to every match" IsChecked="{Binding Path=ExpandMatches, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType={x:Type local:FrostyDataExplorer}}}">
+                                        <TextBlock Text="Open folders to matches" Margin="4,-1,0,0" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}"/>
                                     </CheckBox>
                                 </StackPanel>
                             </Border>
                         </DockPanel>
 
-                        <DockPanel Grid.Row="1" LastChildFill="True">
-                            <Border Background="Transparent" CornerRadius="2" Margin="1,-1,1,1">
-                                <ctrl:FrostyWatermarkTextBox x:Name="PART_FilterTextBox" WatermarkText="Filter" BorderThickness="1" Height="24" HorizontalAlignment="Stretch" VerticalContentAlignment="Center" Padding="4,0,0,0"/>
-                            </Border>
-                        </DockPanel>
+                        <!-- [Fork] filter with a type picker, filter help and a plain keyword box -->
+                        <StackPanel Grid.Row="1" Orientation="Vertical">
+                            <DockPanel LastChildFill="True" Margin="1,-1,1,1">
+                                <Button x:Name="PART_FilterHelpButton" DockPanel.Dock="Right" Width="24" Height="24" VerticalAlignment="Top" Margin="2,0,0,0" Padding="0" Content="?" FontWeight="Bold" ToolTip="How to write a filter"/>
+                                <Button x:Name="PART_TypePickerButton" DockPanel.Dock="Right" Height="24" VerticalAlignment="Top" MinWidth="64" Margin="2,0,0,0" Padding="8,0" ToolTip="Pick asset types to show. Ticked types show as tags under the filter.">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Path=TypePickerLabel, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType={x:Type local:FrostyDataExplorer}}}" VerticalAlignment="Center"/>
+                                        <Path Width="10" Height="6" Margin="6,1,0,0" VerticalAlignment="Center" Stroke="{DynamicResource ButtonImage}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M1,1 L5,5 L9,1"/>
+                                    </StackPanel>
+                                </Button>
+                                <ctrl:FrostyWatermarkTextBox x:Name="PART_FilterTextBox" WatermarkText="Filter, e.g. type:TextureAsset AND contains:hawke" ToolTip="Press Enter to search. Click ? for the filter words." BorderThickness="1" MinHeight="24" MaxHeight="76" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" HorizontalAlignment="Stretch" VerticalContentAlignment="Center" Padding="4,3,0,3"/>
+                            </DockPanel>
+                            <!-- ticked types as tags; scrolls past two rows -->
+                            <ScrollViewer x:Name="typeChipsScroller" Visibility="Collapsed" MaxHeight="54" Margin="1,0,1,1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <ItemsControl x:Name="PART_TypeChips" Focusable="False">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel Orientation="Horizontal"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="{DynamicResource AccentSubtleBrush}" BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1" CornerRadius="10" Height="22" Margin="0,2,4,0" Padding="8,0,2,0" ToolTip="{Binding Path=Label}">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="{Binding Path=Name}" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}"/>
+                                                    <Button Width="18" Height="18" Margin="4,0,0,0" Padding="0" VerticalAlignment="Center" Focusable="False" ToolTip="Remove this type" Command="{Binding Path=RemovePickedTypeCommand, RelativeSource={RelativeSource AncestorType={x:Type local:FrostyDataExplorer}}}" CommandParameter="{Binding}">
+                                                        <Path Data="M1,1 L7,7 M7,1 L1,7" Stroke="{DynamicResource IconBrush}" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="8" Height="8" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    </Button>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                            <ctrl:FrostyWatermarkTextBox x:Name="PART_KeywordTextBox" Margin="1,0,1,1" WatermarkText="Name contains (every word must match)" ToolTip="Words the asset name must contain, e.g. hawke hf. Press Enter to search." BorderThickness="1" Height="24" HorizontalAlignment="Stretch" VerticalContentAlignment="Center" Padding="4,0,0,0"/>
+                            <TextBlock x:Name="expandLimitNote" Visibility="Collapsed" Margin="4,1,4,2" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryFontBrush}" Text="Too many folders to open them all. Narrow the search or open the rest by hand."/>
+
+                            <Popup x:Name="PART_TypePickerPopup" PlacementTarget="{Binding ElementName=PART_TypePickerButton}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True" Focusable="False">
+                                <Grid Margin="6,2,6,10">
+                                    <Border CornerRadius="6" Background="{DynamicResource PopupBackgroundBrush}">
+                                        <Border.Effect>
+                                            <DropShadowEffect Color="Black" BlurRadius="14" ShadowDepth="3" Direction="270" Opacity="0.35"/>
+                                        </Border.Effect>
+                                    </Border>
+                                    <Border Width="300" Background="{DynamicResource PopupBackgroundBrush}" BorderBrush="{DynamicResource PopupBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="6">
+                                        <DockPanel LastChildFill="True">
+                                            <ctrl:FrostyWatermarkTextBox x:Name="PART_TypeSearchTextBox" DockPanel.Dock="Top" WatermarkText="Type to find a type, e.g. mesh" KeepWatermarkOnFocus="True" BorderThickness="1" Height="24" VerticalContentAlignment="Center" Padding="4,0,0,0" Margin="0,0,0,6"/>
+                                            <DockPanel DockPanel.Dock="Bottom" LastChildFill="True" Margin="0,6,0,0">
+                                                <Button x:Name="PART_TypeClearButton" DockPanel.Dock="Right" Content="Clear" Height="22" Padding="10,0"/>
+                                                <TextBlock Text="Ticked types show as tags under the filter." Foreground="{DynamicResource SecondaryFontBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                            </DockPanel>
+                                            <ListBox x:Name="PART_TypeList" MaxHeight="320" MinHeight="60" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                                <ListBox.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <CheckBox IsChecked="{Binding Path=IsChecked, Mode=TwoWay}" VerticalAlignment="Center" Focusable="False">
+                                                            <TextBlock Text="{Binding Path=Label}" Margin="4,-1,0,0" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}"/>
+                                                        </CheckBox>
+                                                    </DataTemplate>
+                                                </ListBox.ItemTemplate>
+                                            </ListBox>
+                                        </DockPanel>
+                                    </Border>
+                                </Grid>
+                            </Popup>
+
+                            <Popup x:Name="PART_FilterHelpPopup" PlacementTarget="{Binding ElementName=PART_FilterHelpButton}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True" Focusable="False">
+                                <Grid Margin="6,2,6,10">
+                                    <Border CornerRadius="6" Background="{DynamicResource PopupBackgroundBrush}">
+                                        <Border.Effect>
+                                            <DropShadowEffect Color="Black" BlurRadius="14" ShadowDepth="3" Direction="270" Opacity="0.35"/>
+                                        </Border.Effect>
+                                    </Border>
+                                    <Border MaxWidth="420" Background="{DynamicResource PopupBackgroundBrush}" BorderBrush="{DynamicResource PopupBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="10,8">
+                                        <StackPanel>
+                                            <StackPanel.Resources>
+                                                <Style TargetType="{x:Type TextBlock}">
+                                                    <Setter Property="Foreground" Value="{DynamicResource FontColor}"/>
+                                                    <Setter Property="TextWrapping" Value="Wrap"/>
+                                                    <Setter Property="Margin" Value="0,0,0,4"/>
+                                                </Style>
+                                            </StackPanel.Resources>
+                                            <TextBlock Text="Filter words" FontWeight="Bold"/>
+                                            <TextBlock Text="hawke: the name contains hawke (same as contains:hawke)"/>
+                                            <TextBlock Text="type:SkinnedMeshAsset: assets of that exact type (or tick types with the Types button)"/>
+                                            <TextBlock Text="startswith:, endswith:, regex:, id: (guid or res id), hash: (hex name hash)"/>
+                                            <TextBlock Text="Joining" FontWeight="Bold" Margin="0,6,0,4"/>
+                                            <TextBlock Text="AND, OR and NOT work in any case. Two terms with nothing between them both have to match."/>
+                                            <TextBlock Text="Terms are read left to right: type:TextureAsset OR type:SkinnedMeshAsset AND contains:hawke gives textures and meshes with hawke in the name."/>
+                                            <TextBlock Text="Press Enter or click away to search. Ticked types and the Name contains box are added on top of the filter." Foreground="{DynamicResource SecondaryFontBrush}" Margin="0,6,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+                            </Popup>
+                        </StackPanel>
 
                         <TreeView x:Name="PART_AssetTreeView" Grid.Row="2" Margin="0,0,0,3" >
                             <TreeView.Resources>
@@ -204,6 +304,8 @@
                                 <Style TargetType="{x:Type TreeViewItem}" BasedOn="{StaticResource baseTreeViewItemStyle}">
                                     <Setter Property="IsExpanded" Value="{Binding Path=IsExpanded, Mode=TwoWay}"/>
                                     <Setter Property="IsSelected" Value="{Binding Path=IsSelected, Mode=TwoWay}"/>
+                                    <!-- [Fork] folder right-click menu (Export Folder) -->
+                                    <Setter Property="ContextMenu" Value="{Binding Path=FolderContextMenu, RelativeSource={RelativeSource Mode=FindAncestor, AncestorType={x:Type local:FrostyDataExplorer}}}"/>
                                 </Style>
                             </TreeView.ItemContainerStyle>
                             <TreeView.ItemTemplate>
@@ -253,6 +355,12 @@
                     <ControlTemplate.Triggers>
                         <Trigger Property="ToolbarVisible" Value="True">
                             <Setter TargetName="toolbarRow" Property="Height" Value="26"/>
+                        </Trigger>
+                        <Trigger Property="HasPickedTypes" Value="True">
+                            <Setter TargetName="typeChipsScroller" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                        <Trigger Property="ExpandLimitHit" Value="True">
+                            <Setter TargetName="expandLimitNote" Property="Visibility" Value="Visible"/>
                         </Trigger>
                         <Trigger Property="AssetListVisible" Value="False">
                             <Setter Property="Visibility" TargetName="gs" Value="Collapsed"/>
@@ -640,7 +748,7 @@
                             <ContentControl.Padding>
                                 <MultiBinding Converter="{StaticResource FrostyArrayPaddingIncreaser}">
                                     <Binding Path="Padding" RelativeSource="{RelativeSource AncestorType={x:Type ContentControl}}"/>
-                                    <Binding Path="IsCategory"/>
+                                    <Binding Path="KeepsChildPadding"/>
                                 </MultiBinding>
                             </ContentControl.Padding>
                             <ItemsPresenter x:Name="ItemsHost" UseLayoutRounding="True" Visibility="Collapsed" KeyboardNavigation.IsTabStop="False"/>
@@ -661,6 +769,9 @@
                             <Setter TargetName="g1" Property="Visibility" Value="Collapsed"/>
                             <Setter TargetName="PART_Value" Property="Visibility" Value="Collapsed"/>
                             <Setter TargetName="g2" Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Path=IsSubCategory}" Value="True">
+                            <Setter TargetName="g2" Property="Margin" Value="14,0,0,0"/>
                         </DataTrigger>
                         <MultiDataTrigger>
                             <MultiDataTrigger.Conditions>
@@ -695,7 +806,7 @@
                     <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0">
                         <Grid Background="{DynamicResource ListBackground}">
                             <Grid.RowDefinitions>
-                                <RowDefinition Height="32"/>
+                                <RowDefinition x:Name="filterRow" Height="32"/>
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition x:Name="propertiesRow"/>
                                 <RowDefinition x:Name="classViewRow" Height="80"/>
@@ -703,7 +814,12 @@
 
                             <DockPanel Grid.Row="0" LastChildFill="True">
                                 <Border Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1" Padding="4,3,4,4">
+                                    <DockPanel LastChildFill="True">
+                                    <!-- [Fork] Expand All and Collapse All, shown when FoldButtons is set -->
+                                    <Button x:Name="PART_CollapseAllButton" Width="26" Height="24" Margin="4,0,0,0" DockPanel.Dock="Right" ToolTip="Collapse all groups" Visibility="Collapsed"><Path Data="M1,5 L5,1 L9,5 M1,10 L5,6 L9,10" Stroke="{DynamicResource IconBrush}" StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="11" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"/></Button>
+                                    <Button x:Name="PART_ExpandAllButton" Width="26" Height="24" Margin="4,0,0,0" DockPanel.Dock="Right" ToolTip="Expand all groups" Visibility="Collapsed"><Path Data="M1,1 L5,5 L9,1 M1,6 L5,10 L9,6" Stroke="{DynamicResource IconBrush}" StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="11" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"/></Button>
                                     <ctrl:FrostyWatermarkTextBox x:Name="PART_FilterTextBox" WatermarkText="Filter" BorderThickness="1" Height="24" HorizontalAlignment="Stretch" VerticalContentAlignment="Center" Padding="4,0,0,0"/>
+                                    </DockPanel>
                                 </Border>
                             </DockPanel>
 
@@ -792,7 +908,10 @@
                                                 </MultiBinding>
                                             </TextBlock.Text>
                                         </TextBlock>
-                                        <Path Grid.Column="1" Fill="{DynamicResource SecondaryFontBrush}" Width="11" Height="11" Data="m 4 9 h 2 v 2 H 4 Z M 1 4 V 1 H 2 V 0 H 8 V 1 H 9 V 6 H 8 V 7 H 6 V 8 H 4 V 6 H 5 V 5 H 7 V 2 H 3 v 2 z"/>
+                                        <!-- [Fork] the ? only marks the description, so it says so on hover -->
+                                        <Border Grid.Column="1" Background="Transparent" ToolTip="Description of the selected setting">
+                                            <Path Fill="{DynamicResource SecondaryFontBrush}" Width="11" Height="11" Data="m 4 9 h 2 v 2 H 4 Z M 1 4 V 1 H 2 V 0 H 8 V 1 H 9 V 6 H 8 V 7 H 6 V 8 H 4 V 6 H 5 V 5 H 7 V 2 H 3 v 2 z"/>
+                                        </Border>
                                     </Grid>
                                 </Border>
 
@@ -802,13 +921,15 @@
                                             <MultiBinding Converter="{StaticResource FrostyObjectTypeConverter}" ConverterParameter="Description">
                                                 <Binding Path="Object" RelativeSource="{RelativeSource TemplatedParent}" Mode="OneWay"/>
                                                 <Binding Path="SelectedItem" ElementName="tv" Mode="OneWay"/>
+                                                <!-- [Fork] only so the text refreshes when a dropdown's choice has its own description -->
+                                                <Binding Path="SelectedItem.Value" ElementName="tv" Mode="OneWay"/>
                                             </MultiBinding>
                                         </TextBox.Text>
                                     </TextBox>
                                 </Grid>
                             </Grid>
 
-                            <!-- [DAI fix] the description's top edge can be dragged to resize it where DescriptionResizable is on (the Options window) -->
+                            <!-- [Fork] the description's top edge can be dragged to resize it where DescriptionResizable is on (the Options window) -->
                             <GridSplitter x:Name="PART_DescriptionSplitter" Grid.Row="3" Height="4" VerticalAlignment="Top" HorizontalAlignment="Stretch" ResizeDirection="Rows" Background="Transparent" Focusable="False" Visibility="Collapsed">
                                 <GridSplitter.Template>
                                     <ControlTemplate TargetType="{x:Type GridSplitter}">
@@ -1371,9 +1492,9 @@
 
     <Style TargetType="{x:Type editors:FrostyRotationControl}" BasedOn="{StaticResource {x:Type editors:FrostyVectorControl}}">
         <Setter Property="ControlType" Value="Vec3"/>
-        <Setter Property="XLabel" Value="Y"/>
-        <Setter Property="YLabel" Value="P"/>
-        <Setter Property="ZLabel" Value="R"/>
+        <Setter Property="XLabel" Value="X"/>
+        <Setter Property="YLabel" Value="Y"/>
+        <Setter Property="ZLabel" Value="Z"/>
     </Style>
 
     <!-- FrostyAssetListView -->
@@ -1486,7 +1607,7 @@
                             <RowDefinition Height="38"/>
                         </Grid.RowDefinitions>
 
-                        <local:FrostyPropertyGrid Grid.Row="0" x:Name="PART_PropertyGrid" ClassViewVisible="False" InitialWidth="*" Classes="{Binding Path=OptionsData, RelativeSource={RelativeSource AncestorType={x:Type local:FrostyImportExportBox}}}"/>
+                        <local:FrostyPropertyGrid Grid.Row="0" x:Name="PART_PropertyGrid" ClassViewVisible="{Binding Path=ShowDescriptions, RelativeSource={RelativeSource AncestorType={x:Type local:FrostyImportExportBox}}}" InitialWidth="*" Classes="{Binding Path=OptionsData, RelativeSource={RelativeSource AncestorType={x:Type local:FrostyImportExportBox}}}"/>
 
                         <Border Grid.Row="1" Background="{DynamicResource ListBackground}">
                             <Grid Margin="8">
@@ -1571,7 +1692,7 @@
 
                         <!-- Header -->
                         <StackPanel Grid.Row="0" Margin="5,5,5,0">
-                            <TextBlock Margin="2" Text="An unhandled exception has occurred" VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="{DynamicResource HeaderFontBrush}" FontFamily="Global User Interface" FontSize="16" FontWeight="SemiBold"/>
+                            <TextBlock Margin="2" Text="{Binding HeaderText, RelativeSource={RelativeSource AncestorType={x:Type local:FrostyExceptionBox}}}" VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="{DynamicResource HeaderFontBrush}" FontFamily="Global User Interface" FontSize="16" FontWeight="SemiBold"/>
                             <TextBlock Margin="2,0,2,2" Text="{Binding ExceptionMessageText, RelativeSource={RelativeSource AncestorType={x:Type local:FrostyExceptionBox}}}" TextWrapping="WrapWithOverflow" TextTrimming="None" TextAlignment="Center" VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}" FontFamily="Global User Interface"/>
                         </StackPanel>
                         

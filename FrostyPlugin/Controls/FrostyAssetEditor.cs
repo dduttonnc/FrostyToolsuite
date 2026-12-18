@@ -5,6 +5,7 @@ using FrostySdk.IO;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.ExceptionServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -168,7 +169,23 @@ namespace Frosty.Core.Controls
 
             if (entry is EbxAssetEntry)
             {
+                Exception error = null;
                 FrostyTaskWindow.Show("Opening Asset", "", (task) =>
+                {
+                    // [Editor fix] the caller handles a failed open, so the error is passed back to it
+                    try
+                    {
+                        Open(task);
+                    }
+                    catch (Exception e)
+                    {
+                        error = e;
+                    }
+                });
+                if (error != null)
+                    ExceptionDispatchInfo.Capture(error).Throw();
+
+                void Open(FrostyTaskWindow task)
                 {
                     asset = LoadAsset(entry as EbxAssetEntry);
 
@@ -195,7 +212,7 @@ namespace Frosty.Core.Controls
                         if (dependentEntry != null)
                             dependentObjects.Add(guid, App.AssetManager.GetEbx(dependentEntry));
                     }
-                });
+                }
             }
 
             // now set entry

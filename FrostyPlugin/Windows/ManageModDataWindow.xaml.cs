@@ -102,6 +102,7 @@ namespace Frosty.Core.Windows
                     {
                         App.Logger.Log($"Could not save files from {selectedPack.Name} before deleting it: {ex.Message}");
                     }
+                    WineSupport.PrepareDelete(selectedPack.Path);
                     Directory.Delete(selectedPack.Path, true);
                     ListPacks();
                 }

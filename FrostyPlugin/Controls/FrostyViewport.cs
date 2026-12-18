@@ -10,6 +10,7 @@ using System.Windows.Media;
 using System.Diagnostics;
 using System.Windows.Input;
 using System.Threading;
+using System.Collections.Generic;
 
 namespace Frosty.Core.Controls
 {
@@ -73,6 +74,7 @@ namespace Frosty.Core.Controls
         private bool bPaused = false;
 
         private Thread renderThread;
+        private readonly HashSet<Key> heldKeys = new HashSet<Key>();
 
         static FrostyViewport()
         {
@@ -99,6 +101,7 @@ namespace Frosty.Core.Controls
             KeyDown += FrostyViewport_KeyDown;
             KeyUp += FrostyViewport_KeyUp;
             TextInput += FrostyViewport_TextInput;            
+            LostKeyboardFocus += FrostyViewport_LostKeyboardFocus;
         }
 
         public void SetPaused(bool newPause)
@@ -206,12 +209,22 @@ namespace Frosty.Core.Controls
 
         private void FrostyViewport_KeyUp(object sender, KeyEventArgs e)
         {
+            heldKeys.Remove(e.Key);
             screen?.KeyUp((int)e.Key);
         }
 
         private void FrostyViewport_KeyDown(object sender, KeyEventArgs e)
         {
+            heldKeys.Add(e.Key);
             screen?.KeyDown((int)e.Key);
+        }
+
+        // [Editor fix] a key let go in another window (the S of Ctrl+S under the save window) stayed held, so the camera kept moving
+        private void FrostyViewport_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+        {
+            foreach (Key key in heldKeys)
+                screen?.KeyUp((int)key);
+            heldKeys.Clear();
         }
 
         private void FrostyViewport_MouseWheel(object sender, MouseWheelEventArgs e)

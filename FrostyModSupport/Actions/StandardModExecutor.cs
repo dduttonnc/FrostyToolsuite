@@ -43,13 +43,13 @@ namespace Frosty.ModSupport
             public bool TocModified = false;
             public bool SbModified = false;
 
-            // [DAI fix] per-step times for the log
+            // [Fork] per-step times for the log
             public double Seconds;
             public double ReadSeconds;
             public double CompressSeconds;
             public long CompressBytes;
 
-            // [DAI fix] read by the detailed progress window
+            // [Fork] read by the detailed progress window
             public volatile string Phase;
             public long StartTicks;
             public volatile int BundleIndex;
@@ -469,7 +469,9 @@ namespace Frosty.ModSupport
                         if (isBinary)
                         {
                             Dictionary<int, BaseBundleInfo> baseBundles = new Dictionary<int, BaseBundleInfo>();
-                            NativeReader baseSb = new NativeReader(new FileStream(parent.m_fs.ResolvePath("native_data/" + superBundle + ".sb"), FileMode.Open, FileAccess.Read));
+                            string baseSbPath = parent.m_fs.ResolvePath("native_data/" + superBundle + ".sb");
+                            NativeReader baseSb = new NativeReader(new FileStream(baseSbPath, FileMode.Open, FileAccess.Read));
+                            bool readPartly = ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition);
                             NativeReader patchSb = null;
 
                             DbObject baseToc = null;
@@ -552,13 +554,13 @@ namespace Frosty.ModSupport
                                         if (baseBundles.ContainsKey(bundleName))
                                         {
                                             bi = baseBundles[bundleName];
-                                            baseSbStream = baseSb.CreateViewStream(bi.Offset, bi.Size);
+                                            baseSbStream = OpenBaseBundle(baseSb, baseSbPath, bi, readPartly);
 
                                             // read in base bundle unpatched
                                             using (BinarySbReader reader = new LegacyBinarySbReader(baseSbStream, 0, parent.m_fs.CreateDeobfuscator()))
                                                 baseSbBundle = reader.ReadDbObject();
                                             baseBundleDataOffset = baseSbBundle.GetValue<long>("dataOffset");
-                                            baseSbStream = baseSb.CreateViewStream(bi.Offset, bi.Size);
+                                            baseSbStream = OpenBaseBundle(baseSb, baseSbPath, bi, readPartly);
                                         }
 
                                         Stream patchSbStream = patchSb.CreateViewStream(bundle.GetValue<long>("offset"), bundle.GetValue<long>("size"));
@@ -566,14 +568,36 @@ namespace Frosty.ModSupport
 
                                         // read in bundle and patch it
                                         Stopwatch readWatch = Stopwatch.StartNew();
-                                        using (BinarySbReader reader = new LegacyBinarySbReader(baseSbStream, patchSbStream, parent.m_fs.CreateDeobfuscator()))
-                                            sbBundle = reader.ReadDbObject();
+                                        if (readPartly)
+                                        {
+                                            // [DAI fix] only the data that gets written is unpacked, not the game's whole bundle
+                                            try
+                                            {
+                                                sbBundle = LegacyDeltaSbReader.Read(baseSbStream, patchSbStream, baseSbBundle, true);
+                                            }
+                                            catch (InvalidDataException)
+                                            {
+                                                // unpacked whole below
+                                            }
+
+                                            if (sbBundle == null)
+                                            {
+                                                baseSbStream?.Dispose();
+                                                baseSbStream = (bi != null) ? baseSb.CreateViewStream(bi.Offset, bi.Size) : null;
+                                                patchSbStream.Position = 0;
+                                            }
+                                        }
+                                        if (sbBundle == null)
+                                        {
+                                            using (BinarySbReader reader = new LegacyBinarySbReader(baseSbStream, patchSbStream, parent.m_fs.CreateDeobfuscator()))
+                                                sbBundle = reader.ReadDbObject();
+                                        }
                                         ReadSeconds += readWatch.Elapsed.TotalSeconds;
 
                                         baseSbStream?.Dispose();
                                         patchSbStream.Dispose();
 
-                                        // [DAI fix] lookup tables instead of a scan per asset; first match still wins
+                                        // [Fork] lookup tables instead of a scan per asset; first match still wins
                                         Dictionary<int, DbObject> patchEbxByHash = new Dictionary<int, DbObject>();
                                         foreach (DbObject patchEbx in sbBundle.GetValue<DbObject>("ebx"))
                                         {
@@ -768,7 +792,7 @@ namespace Frosty.ModSupport
                                         isModified = true;
                                         BaseBundleInfo bi = baseBundles[bundleName];
 
-                                        Stream baseSbStream = baseSb.CreateViewStream(bi.Offset, bi.Size);
+                                        Stream baseSbStream = OpenBaseBundle(baseSb, baseSbPath, bi, readPartly);
                                         DbObject baseSbBundle = null;
 
                                         // read in base bundle unpatched
@@ -825,7 +849,7 @@ namespace Frosty.ModSupport
                                 {
                                     ModBundleInfo modifiedBundle = parent.m_modifiedBundles[bundleName];
 
-                                    // [DAI fix] mod removals were ignored in binary bundles
+                                    // [Fork] mod removals were ignored in binary bundles
                                     foreach (AssetInfo info in ebxAssetInfo)
                                     {
                                         if (modifiedBundle.Remove.Ebx.Contains(info.Name.ToLower()))
@@ -838,8 +862,21 @@ namespace Frosty.ModSupport
                                     }
                                     foreach (AssetInfo info in chunkAssetInfo)
                                     {
-                                        if (modifiedBundle.Remove.Chunks.Contains(info.Id))
-                                            info.Removed = true;
+                                        if (!modifiedBundle.Remove.Chunks.Contains(info.Id) || info.Removed)
+                                            continue;
+
+                                        // [DAI fix] chunk meta isn't in chunk order here; drop the removed chunk's own meta, not the one at its position
+                                        if (parent.m_removedChunkHashes.TryGetValue(info.Id, out int h32) && (info.Meta == null || info.Meta.GetValue<int>("h32") != h32))
+                                        {
+                                            AssetInfo owner = chunkAssetInfo.Find(o => o != info && !o.Removed && o.Meta != null && o.Meta.GetValue<int>("h32") == h32);
+                                            if (owner != null)
+                                            {
+                                                DbObject meta = owner.Meta;
+                                                owner.Meta = info.Meta;
+                                                info.Meta = meta;
+                                            }
+                                        }
+                                        info.Removed = true;
                                     }
 
                                     // now add in custom modifications
@@ -1143,7 +1180,7 @@ namespace Frosty.ModSupport
                                     // delta data offset
                                     long dataOffset = writer.Position - startPos;
 
-                                    // [DAI fix] compress on all threads, then write in the original order
+                                    // [Fork] compress on all threads, then write in the original order
                                     List<int> toCompress = new List<int>();
                                     for (int y = 0; y < totalAssetInfo.Count; y++)
                                     {
@@ -1178,7 +1215,7 @@ namespace Frosty.ModSupport
 
                                         if (info.Removed)
                                         {
-                                            // [DAI fix] skip the base copy's blocks; an asset only in the delta has none
+                                            // [Fork] skip the base copy's blocks; an asset only in the delta has none
                                             long baseSize = info.Inserted ? 0 : (info.BaseAsset ?? info.Asset).GetValue<long>("originalSize");
                                             uint baseBlockSize = (uint)((baseSize / 0x10000) + ((baseSize % 0x10000) != 0 ? 1 : 0));
                                             if (baseBlockSize > 0)
@@ -1305,7 +1342,7 @@ namespace Frosty.ModSupport
                                     if (ProfilesLibrary.DataVersion != (int)ProfileVersion.DragonAgeInquisition && ProfilesLibrary.DataVersion != (int)ProfileVersion.Battlefield4 && ProfilesLibrary.DataVersion != (int)ProfileVersion.NeedForSpeed && ProfilesLibrary.DataVersion != (int)ProfileVersion.NeedForSpeedRivals)
                                         sbBundle.SetValue("dbxTotalSize", 0);
                                 }
-                                // [DAI fix] unmodified base bundles are never written back, so skip parsing them
+                                // [Fork] unmodified base bundles are never written back, so skip parsing them
                                 else if (!baseBundle || parent.m_modifiedBundles.ContainsKey(bundleName))
                                 {
                                     // In DAI/NFS a toc may reference either a base or delta bundle for each individual entry;
@@ -1316,7 +1353,7 @@ namespace Frosty.ModSupport
 
                                     reader.BaseStream.Position = bundle.GetValue<long>("offset");
 
-                                    // [DAI fix] bundles no mod touches are copied as they are instead of being decoded and written again
+                                    // [DAI fix] [MEA fix] bundles no mod touches are copied as they are instead of being decoded and written again
                                     if (copyUntouchedBundles && !parent.m_modifiedBundles.ContainsKey(bundleName))
                                         rawBundle = reader.ReadBytes((int)bundle.GetValue<long>("size"));
                                     else
@@ -1386,7 +1423,7 @@ namespace Frosty.ModSupport
                                     }
 
                                     // remove ebx
-                                    // [DAI fix] remove back to front so the indices don't shift
+                                    // [Fork] remove back to front so the indices don't shift
                                     for (int removeIdx = ebxToRemove.Count - 1; removeIdx >= 0; removeIdx--)
                                         sbBundle.GetValue<DbObject>("ebx").RemoveAt(ebxToRemove[removeIdx]);
 
@@ -1461,7 +1498,7 @@ namespace Frosty.ModSupport
                                     }
 
                                     // remove res
-                                    // [DAI fix] remove back to front so the indices don't shift
+                                    // [Fork] remove back to front so the indices don't shift
                                     for (int removeIdx = resToRemove.Count - 1; removeIdx >= 0; removeIdx--)
                                         sbBundle.GetValue<DbObject>("res").RemoveAt(resToRemove[removeIdx]);
 
@@ -1577,7 +1614,7 @@ namespace Frosty.ModSupport
                                     }
 
                                     // remove chunks
-                                    // [DAI fix] remove back to front, and keep chunkMeta (parallel to chunks) in step
+                                    // [Fork] remove back to front, and keep chunkMeta (parallel to chunks) in step
                                     DbObject chunksList = sbBundle.GetValue<DbObject>("chunks");
                                     DbObject chunkMetaList = sbBundle.GetValue<DbObject>("chunkMeta");
                                     bool metaIsParallel = chunksList != null && chunkMetaList != null && chunkMetaList.Count == chunksList.Count;
@@ -1763,7 +1800,15 @@ namespace Frosty.ModSupport
                 }
             }
 
-            // [DAI fix] one reader per .sb file instead of reopening it for every bundle
+            // [Fork] a game bundle read from the file only where asked, instead of all of it copied into memory
+            private static Stream OpenBaseBundle(NativeReader baseSb, string baseSbPath, BaseBundleInfo bi, bool readPartly)
+            {
+                if (readPartly)
+                    return new FileWindowStream(baseSbPath, bi.Offset, bi.Size);
+                return baseSb.CreateViewStream(bi.Offset, bi.Size);
+            }
+
+            // [Fork] one reader per .sb file instead of reopening it for every bundle
             private DbReader OpenSbReader(string root)
             {
                 string path = parent.m_fs.ResolvePath(root + superBundle + ".sb");

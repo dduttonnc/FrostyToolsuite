@@ -28,7 +28,7 @@
 
                                 <Border Margin="1">
                                     <DockPanel>
-                                        <Border Background="{StaticResource ControlBackground}" CornerRadius="2">
+                                        <Border Background="{DynamicResource ControlBackground}" CornerRadius="2">
                                             <StackPanel VerticalAlignment="Center" Orientation="Horizontal" Margin="0,0,6,0">
                                                 <Button x:Name="PART_ExportButton" ToolTip="Export Lua bytecode" Margin="6,0,0,0">
                                                     <Button.Content>
@@ -56,7 +56,7 @@
                                                 </Button>
                                             </StackPanel>
                                         </Border>
-                                        <Border Background="{StaticResource ControlBackground}" CornerRadius="2" Margin="1,0,0,0">
+                                        <Border Background="{DynamicResource ControlBackground}" CornerRadius="2" Margin="1,0,0,0">
                                             <StackPanel VerticalAlignment="Center" Orientation="Horizontal" Margin="6,0,6,0">
                                                 <Button x:Name="PART_CompileButton" ToolTip="Compile Lua source">
                                                     <Button.Content>
@@ -72,11 +72,11 @@
                                                 </Button>
                                             </StackPanel>
                                         </Border>
-                                        <Border Background="{StaticResource ControlBackground}" CornerRadius="2" Margin="1,0,0,0"/>
+                                        <Border Background="{DynamicResource ControlBackground}" CornerRadius="2" Margin="1,0,0,0"/>
                                     </DockPanel>
                                 </Border>
                                 <ScrollViewer VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Auto" Grid.Row="1" Focusable="False">
-                                    <codeeditor:CodeEditor x:Name="PART_TextEditor" Grid.Row="1" Background="{StaticResource ListBackground}"/>
+                                    <codeeditor:CodeEditor x:Name="PART_TextEditor" Grid.Row="1" Background="{DynamicResource ListBackground}"/>
                                 </ScrollViewer>
                             </Grid>
                         </ctrl:FrostyDockablePanel>
@@ -100,7 +100,7 @@
 
                         <Border Margin="1">
                             <DockPanel>
-                                <Border Background="{StaticResource ControlBackground}" CornerRadius="2">
+                                <Border Background="{DynamicResource ControlBackground}" CornerRadius="2">
                                     <StackPanel VerticalAlignment="Center" Orientation="Horizontal" Margin="0,0,6,0">
                                         <Button x:Name="PART_ExportButton" ToolTip="Export Lua bytecode" Margin="6,0,0,0">
                                             <Button.Content>

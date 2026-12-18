@@ -82,7 +82,7 @@ namespace Frosty.Core.Mod
         {
         }
 
-        // [DAI fix] applying mods doesn't need the icon and screenshots
+        // [Fork] applying mods doesn't need the icon and screenshots
         public FrostyMod(string inFilename, bool loadImages)
         {
             FileInfo fi = new FileInfo(inFilename);

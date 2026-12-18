@@ -16,7 +16,7 @@
         </ResourceDictionary>
     </Window.Resources>
 
-    <Grid Background="{StaticResource WindowBackground}">
+    <Grid Background="{DynamicResource WindowBackground}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -25,7 +25,7 @@
             <RowDefinition Height="26"/>
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0" Background="{StaticResource ListBackground}">
+        <Grid Grid.Row="0" Background="{DynamicResource ListBackground}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="100"/>
@@ -37,7 +37,7 @@
             <Button Grid.Column="2" x:Name="gotoButton" Content="Go To" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="2,2,2,2" Width="90" ClickMode="Press" Click="Update"/>
         </Grid>
 
-        <Grid Grid.Row="1" Background="{StaticResource ListBackground}">
+        <Grid Grid.Row="1" Background="{DynamicResource ListBackground}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
@@ -66,7 +66,7 @@
             </ListBox.CommandBindings>
         </ListBox>
 
-        <Grid Grid.Row="4" Background="{StaticResource WindowBackground}">
+        <Grid Grid.Row="4" Background="{DynamicResource WindowBackground}">
             <Button x:Name="cancelButton" Content="Cancel" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="2,2,2,2" Width="90"
                 ClickMode="Press" Click="Close" IsCancel="True"/>
             <Button x:Name="saveButton" Content="Save" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="2,2,2,2" Width="90"

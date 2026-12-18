@@ -19,6 +19,7 @@ using Frosty.Core.Commands;
 using Frosty.Core.Controls;
 using Frosty.Core.Converters;
 using Frosty.Core.Interfaces;
+using Frosty.Core.IO;
 using Frosty.Core.Legacy;
 using Frosty.Core.Mod;
 using Frosty.Core.Windows;
@@ -61,6 +62,9 @@ namespace FrostyEditor.Windows
         
         private FrostyProject m_project;
         private System.Timers.Timer m_autoSaveTimer;
+        private readonly object m_autoSaveGate = new object();
+        private bool m_autoSaveStopped;
+        private readonly object m_saveLock = new object();
         private FrostyDataExplorer m_currentExplorer;
 
         public ItemDoubleClickCommand BookmarkItemDoubleClickCommand { get; private set; }
@@ -125,7 +129,7 @@ namespace FrostyEditor.Windows
                 Bookmarks.BookmarkDb.CurrentContext.TargetUnavailable += CurrentBookmarkContext_TargetUnavailable;
             }
             BookmarkContextPicker.SelectedItem = Bookmarks.BookmarkDb.CurrentContext;
-            TaskbarItemInfo = new System.Windows.Shell.TaskbarItemInfo();
+            TaskbarProgress.For(this);
 
             m_clearRecentsMenuItem.Click += delegate (object sender, RoutedEventArgs e) {
                 m_recentProjects.Clear();
@@ -150,6 +154,13 @@ namespace FrostyEditor.Windows
             LoadMenuExtensions();
             LoadTabExtensions();
             LoadDataExplorerMenuItemExtensions();
+
+            // [DAI fix] batch export is DAI only for now
+            if (!BatchExporter.IsAvailable)
+            {
+                dataExplorer.FolderContextMenu = null;
+                batchExportMenuItem.Visibility = Visibility.Collapsed;
+            }
         }
         
         private void LoadToolbarExtensions()
@@ -304,6 +315,16 @@ namespace FrostyEditor.Windows
             {
                 InitFifaMenu();
             }
+
+            // Help > Guides lists the guides for the loaded game
+            foreach (Guide guide in Guide.ForLoadedGame())
+            {
+                Guide shown = guide;
+                MenuItem item = new MenuItem { Header = guide.Title, Height = 22 };
+                item.Click += (s, e) => GuideWindow.Show(shown);
+                guidesMenuItem.Items.Add(item);
+                guidesMenuItem.Visibility = Visibility.Visible;
+            }
         }
 
         private void InitFifaMenu()
@@ -320,7 +341,7 @@ namespace FrostyEditor.Windows
         {
             if (ProfilesLibrary.HasLoadedProfile)
             {
-                Title = "Frosty Editor - " + Frosty.Core.App.Version + " (" + ProfilesLibrary.DisplayName + ") ";
+                Title = "Universal Frosty Editor - " + Frosty.Core.App.Version + " (" + ProfilesLibrary.DisplayName + ") ";
 
                 if (ProfilesLibrary.EnableExecution)
                     Title += "[" + m_project.DisplayName + "]";
@@ -329,7 +350,7 @@ namespace FrostyEditor.Windows
             }
             else
             {
-                Title = "Frosty Editor - " + Frosty.Core.App.Version;
+                Title = "Universal Frosty Editor - " + Frosty.Core.App.Version;
             }
         }
 
@@ -392,23 +413,152 @@ namespace FrostyEditor.Windows
         private int lastSaveIndex;
         private void AutoSaveTimer_Elapsed(object sender, System.Timers.ElapsedEventArgs e)
         {
-            if (m_project.IsDirty)
+            // [Editor fix] an error no longer stops the autosave for the rest of the session
+            string target = null;
+            try
             {
-                ++lastSaveIndex;
-                if (lastSaveIndex > Config.Get<int>("AutosaveMaxCount", 10))
-                    lastSaveIndex = 1;
+                // skipped while a task (import, export, save) may be changing the project
+                if (FrostyTaskWindow.IsRunning || !Monitor.TryEnter(m_saveLock))
+                    return;
+                try
+                {
+                    if (m_project.IsDirty)
+                    {
+                        ++lastSaveIndex;
+                        if (lastSaveIndex > Config.Get<int>("AutosaveMaxCount", 10))
+                            lastSaveIndex = 1;
 
-                string projectName = m_project.DisplayName.Remove(m_project.DisplayName.Length - 10);
-                FileInfo fi = new FileInfo(m_autoSaveDir.FullName + "\\" + projectName + "_" + lastSaveIndex.ToString("D3") + ".fbproject");
+                        string projectName = m_project.DisplayName.Remove(m_project.DisplayName.Length - 10);
+                        FileInfo fi = new FileInfo(m_autoSaveDir.FullName + "\\" + projectName + "_" + lastSaveIndex.ToString("D3") + ".fbproject");
+                        target = fi.FullName;
 
-                App.Logger.Log("Initiated autosave of project to " + fi.FullName);
+                        App.Logger.Log("Initiated autosave of project to " + fi.FullName);
 
-                // save project but dont update dirty state
-                m_project.Save(overrideFilename: fi.FullName, updateDirtyState: false);
+                        // save project but dont update dirty state
+                        m_project.Save(overrideFilename: fi.FullName, updateDirtyState: false);
+                    }
+                }
+                finally
+                {
+                    Monitor.Exit(m_saveLock);
+                }
+            }
+            catch (Exception ex)
+            {
+                App.Logger.LogError("Autosave{0} failed: {1}. It will try again at the next autosave.", target != null ? " to " + target : "", ex.Message.TrimEnd('.'));
+            }
+            finally
+            {
+                lock (m_autoSaveGate)
+                {
+                    if (!m_autoSaveStopped)
+                        m_autoSaveTimer?.Start();
+                }
+            }
+        }
+
+        private void StopAutosave()
+        {
+            lock (m_autoSaveGate)
+            {
+                m_autoSaveStopped = true;
+                m_autoSaveTimer?.Stop();
             }
 
-            // begin timer again
-            m_autoSaveTimer?.Start();
+            // lets an autosave that already started finish before the project is changed
+            if (Monitor.TryEnter(m_saveLock, 30000))
+                Monitor.Exit(m_saveLock);
+        }
+
+        private void StartAutosave()
+        {
+            lock (m_autoSaveGate)
+            {
+                m_autoSaveStopped = false;
+                m_autoSaveTimer?.Start();
+            }
+        }
+
+        // [Editor fix] saves in a progress window and reports an error instead of closing the Editor
+        private bool SaveProjectFile()
+        {
+            string error = null;
+            FrostyTaskWindow.Show("Saving Project", m_project.Filename, (task) =>
+            {
+                try
+                {
+                    lock (m_saveLock)
+                        m_project.Save();
+                }
+                catch (Exception e)
+                {
+                    error = e.Message.TrimEnd('.');
+                }
+            });
+
+            if (error != null)
+            {
+                App.Logger.LogError("Project was not saved to {0}: {1}", m_project.Filename, error);
+                if (error.Length == 0)
+                    error = "unknown error";
+                FrostyMessageBox.Show(string.Format("{0} was not saved.\n\n{1}.\n\nYour edits are still open. Fix the problem and save again, or use Save As to save somewhere else.",
+                    m_project.DisplayName, char.ToUpper(error[0]) + error.Substring(1)), "Universal Frosty Editor");
+                return false;
+            }
+
+            if (m_project.saveFailed)
+            {
+                App.Logger.LogError("Project has failed to save to {0}", m_project.Filename);
+                App.Logger.Log("Project copied to {0}", m_project.backupFilename);
+            }
+            else
+            {
+                App.Logger.Log("Project saved to {0}", m_project.Filename);
+            }
+            return true;
+        }
+
+        // false when the user cancelled Save As or the save failed
+        private bool SaveProjectWithDialog(bool forceSaveAs)
+        {
+            string oldFilename = m_project.Filename;
+            if (!SaveProject(forceSaveAs))
+                return false;
+
+            if (SaveProjectFile())
+            {
+                if (!m_project.saveFailed)
+                    return true;
+
+                // the file was in use, so the copy it was saved to is opened and the action stops here
+                LoadProject(m_project.backupFilename, false);
+                return false;
+            }
+
+            m_project.Filename = oldFilename;
+            UpdateWindowTitle();
+            return false;
+        }
+
+        // [Editor fix] a crash copy goes to the autosave folder, and a failed one no longer hides the crash window
+        public void SaveCrashCopy()
+        {
+            try
+            {
+                if (m_project == null || !m_project.IsDirty)
+                    return;
+
+                string name = m_project.DisplayName.Replace(".fbproject", "");
+                DateTime timeStamp = DateTime.Now;
+                string path = Path.Combine(m_autoSaveDir.FullName, name + "_" + timeStamp.Day.ToString("D2") + timeStamp.Month.ToString("D2") + timeStamp.Year.ToString("D4") + "_" + timeStamp.Hour.ToString("D2") + timeStamp.Minute.ToString("D2") + timeStamp.Second.ToString("D2") + ".fbproject");
+
+                m_project.Save(path, false);
+                App.Logger.Log("Crash copy of the project saved to {0}", path);
+            }
+            catch (Exception e)
+            {
+                App.Logger.LogError("Could not save a crash copy of the project: {0}", e.Message.TrimEnd('.'));
+            }
         }
 
         private void exitMenuItem_Click(object sender, RoutedEventArgs e)
@@ -448,8 +598,10 @@ namespace FrostyEditor.Windows
             ModSettings editorSettings = new ModSettings { Title = editorModName, Author = "Frosty Editor", Version = Frosty.Core.App.Version, Category = "Editor" };
 
             // apply mod
-            const string additionalArgs = "";
+            // [Fork] the same Command Line Arguments option the Mod Manager launches with
+            string additionalArgs = Config.Get<string>("CommandLineArgs", "", ConfigScope.Game).Trim();
             FrostyModExecutor executor = new FrostyModExecutor();
+            int retCode = -1;
 
             // Set pack
             App.SelectedPack = "Editor";
@@ -464,14 +616,10 @@ namespace FrostyEditor.Windows
                         App.PluginManager.RunPreLaunchActions(task.TaskLogger, PluginManagerType.Editor, cancelToken.Token);
 
                         task.Update("Exporting Mod");
-                        ExportMod(editorSettings, $"Mods/{ProfilesLibrary.ProfileName}/{editorModName}", true);
+                        ExportMod(editorSettings, $"Mods/{ProfilesLibrary.ProfileName}/{editorModName}", true, cancelToken.Token);
                         modPaths.Add(editorModName);
                         App.Logger.Log("Temporary editor mod saved to {0}", $"Mods/{ProfilesLibrary.ProfileName}/{editorModName}");
                         
-                        // allow cancelling in case of a big mod (will cancel after processing the mod)
-                        // @todo: add cancellation to different stages of mod exportation, to allow cancelling
-                        //        at any stage of a large mod
-
                         cancelToken.Token.ThrowIfCancellationRequested();
 
                         // Remove mods.json
@@ -487,7 +635,7 @@ namespace FrostyEditor.Windows
                             App.Logger.Log("Removed mods.json");
                         }
                         task.Update("");
-                        executor.Run(App.FileSystem, cancelToken.Token, task.TaskLogger, $"Mods/{ProfilesLibrary.ProfileName}/", App.SelectedPack, additionalArgs, modPaths.ToArray());
+                        retCode = executor.Run(App.FileSystem, cancelToken.Token, task.TaskLogger, $"Mods/{ProfilesLibrary.ProfileName}/", App.SelectedPack, additionalArgs, modPaths.ToArray());
 
                         App.PluginManager.RunPostLaunchActions(task.TaskLogger, PluginManagerType.Editor, cancelToken.Token);
                     }
@@ -507,6 +655,10 @@ namespace FrostyEditor.Windows
                 App.NotificationManager.Show("Launch Cancelled");
             }
 
+            // [Fork] Diagnostic Logging: how the game runs and exits
+            if (retCode == 0)
+                DiagnosticReport.WatchGame();
+
             // remove editor mod
             FileInfo editorMod = new FileInfo($"Mods/{ProfilesLibrary.ProfileName}/{editorModName}");
             if (editorMod.Exists)
@@ -519,9 +671,31 @@ namespace FrostyEditor.Windows
 
         public void ExportMod(ModSettings modSettings, string filename, bool bSilent)
         {
-            m_project.WriteToMod(filename, modSettings);
+            ExportMod(modSettings, filename, bSilent, CancellationToken.None);
+        }
+
+        // [Editor fix] the mod is written to a .part file first, so a cancelled or failed export keeps the mod that was there
+        public void ExportMod(ModSettings modSettings, string filename, bool bSilent, CancellationToken cancelToken)
+        {
+            string partFile = filename + ".part";
+            try
+            {
+                m_project.WriteToMod(partFile, modSettings, bSilent, cancelToken);
+                if (File.Exists(filename))
+                    File.Delete(filename);
+                File.Move(partFile, filename);
+            }
+            finally
+            {
+                if (File.Exists(partFile))
+                    File.Delete(partFile);
+            }
+
             if (!bSilent)
+            {
                 App.Logger.Log("Mod saved to {0}", filename);
+                App.Logger.Log("{0} uses mod format {1}, the one {2} reads", Path.GetFileName(filename), SaveFormat.Current.ModVersion, SaveFormat.Current.Reader);
+            }
         }
 
         private void newModMenuItem_Click(object sender, RoutedEventArgs e)
@@ -557,7 +731,7 @@ namespace FrostyEditor.Windows
             if (Environment.CurrentDirectory.Contains("OneDrive"))
             {
                 SystemSounds.Exclamation.Play();
-                FrostyMessageBox.Show($"Your Frosty Editor installation is located within OneDrive.\n\n{Environment.CurrentDirectory.ToString()}\n\nThis is known to cause issues when creating symbolic links for ModData. Please move your installation to another location.", "Frosty Editor");
+                FrostyMessageBox.Show($"Your Frosty Editor installation is located within OneDrive.\n\n{Environment.CurrentDirectory.ToString()}\n\nThis is known to cause issues when creating symbolic links for ModData. Please move your installation to another location.", "Universal Frosty Editor");
             }
 
             CheckGameFlags();
@@ -576,7 +750,7 @@ namespace FrostyEditor.Windows
 
             if (keyName != null && keyName.Contains("DISABLEDXMAXIMIZEDWINDOWEDMODE"))
             {
-                FrostyMessageBox.Show($"\"Disable full-screen optimisations\" is enabled for '{processName}'\n\nThis is known to cause issues when launching the game with Frosty. Please disable it prior to launch.", "Frosty Editor");
+                FrostyMessageBox.Show($"\"Disable full-screen optimisations\" is enabled for '{processName}'\n\nThis is known to cause issues when launching the game with Frosty. Please disable it prior to launch.", "Universal Frosty Editor");
             }
         }
 
@@ -590,23 +764,24 @@ namespace FrostyEditor.Windows
             legacyExplorer.ItemsSource = App.AssetManager.EnumerateCustomAssets("legacy");
         }
 
-        private void NewProject()
+        // false when the user cancelled
+        private bool NewProject()
         {
-            m_autoSaveTimer?.Stop();
+            StopAutosave();
 
             if (m_project.IsDirty)
             {
-                MessageBoxResult result = FrostyMessageBox.Show("Do you wish to save changes to " + m_project.DisplayName + "?", "Frosty Editor", MessageBoxButton.YesNoCancel);
+                MessageBoxResult result = FrostyMessageBox.Show("Do you wish to save changes to " + m_project.DisplayName + "?", "Universal Frosty Editor", MessageBoxButton.YesNoCancel);
                 if (result == MessageBoxResult.Cancel)
-                    return;
-
-                if (result == MessageBoxResult.Yes)
                 {
-                    if (SaveProject(false))
-                    {
-                        FrostyTaskWindow.Show("Saving Project", m_project.Filename, (task) => m_project.Save());
-                        App.Logger.Log("Project saved to {0}", m_project.Filename);
-                    }
+                    StartAutosave();
+                    return false;
+                }
+
+                if (result == MessageBoxResult.Yes && !SaveProjectWithDialog(false))
+                {
+                    StartAutosave();
+                    return false;
                 }
             }
 
@@ -615,6 +790,7 @@ namespace FrostyEditor.Windows
 
             // clear all modifications
             App.AssetManager.Reset();
+            Frosty.Core.App.WhitelistedBundles.Clear();
             ResetItemsSources();
 
             // create a new blank project
@@ -630,26 +806,58 @@ namespace FrostyEditor.Windows
             dataExplorer.ShowOnlyModified = false;
             legacyExplorer.ShowOnlyModified = false;
 
-            m_autoSaveTimer?.Start();
+            StartAutosave();
+            return true;
+        }
+
+        // [Editor fix] a mod opens as a new project holding its edits and details
+        private void OpenMod(string path)
+        {
+            if (!NewProject())
+                return;
+
+            ImportProjects(new List<string> { path }, null, import =>
+            {
+                ModSettings settings = m_project.ModSettings;
+                if (!string.IsNullOrEmpty(import.ModTitle))
+                    settings.Title = import.ModTitle;
+                if (!string.IsNullOrEmpty(import.ModAuthor))
+                    settings.Author = import.ModAuthor;
+                if (!string.IsNullOrEmpty(import.ModCategory))
+                    settings.Category = import.ModCategory;
+                if (!string.IsNullOrEmpty(import.ModVersion))
+                    settings.Version = import.ModVersion;
+                if (!string.IsNullOrEmpty(import.ModDescription))
+                    settings.Description = import.ModDescription;
+                if (!string.IsNullOrEmpty(import.ModLink))
+                    settings.Link = import.ModLink;
+                UpdateWindowTitle();
+            });
         }
 
         private void openModMenuItem_Click(object sender, RoutedEventArgs e)
         {
-            bool savePrevProject = false;
-            FrostyOpenFileDialog ofd = new FrostyOpenFileDialog("Open Project", "*.fbproject (Frosty Project)|*.fbproject", "Project");
+            FrostyOpenFileDialog ofd = new FrostyOpenFileDialog("Open Project or Mod", ImportFilter, "Project");
 
             if (!ofd.ShowDialog())
-                return; 
-            
+                return;
+
+            if (ProjectImport.IsModFile(ofd.FileName))
+            {
+                OpenMod(ofd.FileName);
+                return;
+            }
+
             if (m_project.IsDirty)
             {
-                MessageBoxResult result = FrostyMessageBox.Show("Do you wish to save changes to " + m_project.DisplayName + "?", "Frosty Editor", MessageBoxButton.YesNoCancel);
+                MessageBoxResult result = FrostyMessageBox.Show("Do you wish to save changes to " + m_project.DisplayName + "?", "Universal Frosty Editor", MessageBoxButton.YesNoCancel);
                 switch (result)
                 {
                     case MessageBoxResult.Cancel:
                         return;
                     case MessageBoxResult.Yes:
-                        savePrevProject = SaveProject(false);
+                        if (!SaveProjectWithDialog(false))
+                            return;
                         break;
                     case MessageBoxResult.None:
                         break;
@@ -662,84 +870,78 @@ namespace FrostyEditor.Windows
                 }
             }
 
-            LoadProject(ofd.FileName, savePrevProject);
+            LoadProject(ofd.FileName, false);
         }
 
         private void saveModMenuItem_Click(object sender, RoutedEventArgs e)
         {
-            m_autoSaveTimer?.Stop();
-            if (SaveProject(false))
+            StopAutosave();
+            if (SaveProjectWithDialog(false))
             {
-                FrostyTaskWindow.Show("Saving Project", m_project.Filename, (task) => m_project.Save());
-
                 AddRecentProject(m_project.Filename);
 
-                if (m_project.saveFailed == false)
-                {
-                    dataExplorer.RefreshItems();
-                    legacyExplorer.RefreshItems();
-                    RefreshTabs();
+                dataExplorer.RefreshItems();
+                legacyExplorer.RefreshItems();
+                RefreshTabs();
 
-                    App.Logger.Log("Project saved to {0}", m_project.Filename);
-
-                    UpdateWindowTitle();
-                    UpdateDiscordState();
-                }
-                else
-                {
-                    App.Logger.LogError("Project has failed to save to {0}", m_project.Filename);
-                    App.Logger.Log("Project copied to {0}", m_project.backupFilename);
-                    LoadProject(m_project.backupFilename, false);
-                }
+                UpdateWindowTitle();
+                UpdateDiscordState();
             }
-            m_autoSaveTimer?.Start();
+            StartAutosave();
         }
 
         private void saveAsModMenuItem_Click(object sender, RoutedEventArgs e)
         {
-            m_autoSaveTimer?.Stop();
-            if (SaveProject(true))
+            StopAutosave();
+            if (SaveProjectWithDialog(true))
             {
-                FrostyTaskWindow.Show("Saving Project", m_project.Filename, (task) => m_project.Save());
-
                 AddRecentProject(m_project.Filename);
 
-                if (m_project.saveFailed == false)
-                {
-                    dataExplorer.RefreshItems();
-                    legacyExplorer.RefreshItems();
-                    RefreshTabs();
+                dataExplorer.RefreshItems();
+                legacyExplorer.RefreshItems();
+                RefreshTabs();
 
-                    App.Logger.Log("Project saved to {0}", m_project.Filename);
-
-                    UpdateWindowTitle();
-                    UpdateDiscordState();
-                }
-                else
-                {
-                    App.Logger.LogError("Project has failed to save to {0}", m_project.Filename);
-                    App.Logger.Log("Project copied to {0}", m_project.backupFilename);
-                    LoadProject(m_project.backupFilename, false);
-                }
+                UpdateWindowTitle();
+                UpdateDiscordState();
             }
-            m_autoSaveTimer?.Start();
+            StartAutosave();
         }
 
         private void LoadProject(string filename, bool saveProject)
         {
-            m_autoSaveTimer?.Stop();
+            StopAutosave();
 
-            if (saveProject)
+            if (saveProject && !SaveProjectFile())
             {
-                m_project.Save();
-                App.Logger.Log("Project saved to {0}", m_project.Filename);
+                StartAutosave();
+                return;
             }
 
             // load project
             FrostyProject newProject = new FrostyProject();
             if (!newProject.Load(filename))
             {
-                if (ProfilesLibrary.DataVersion != newProject.gameVersion) //user loaded project for different game
+                if (newProject.LoadError != null)
+                {
+                    App.Logger.LogError("Could not open project {0}: {1}. Nothing was loaded.", filename, newProject.LoadError.TrimEnd('.'));
+                    if (newProject.EditsReverted)
+                    {
+                        // [Fork] the load already reverted every open edit, so continue with a blank project
+                        RemoveAllTabs();
+                        ResetItemsSources();
+                        m_project = new FrostyProject();
+                        UpdateWindowTitle();
+                        UpdateDiscordState();
+                        dataExplorer.ShowOnlyModified = false;
+                        legacyExplorer.ShowOnlyModified = false;
+                    }
+
+                    string reason = newProject.LoadError.TrimEnd('.');
+                    reason = char.ToUpper(reason[0]) + reason.Substring(1);
+                    FrostyMessageBox.Show(string.Format("Could not open {0}.\n\n{1}.\n\n{2}", Path.GetFileName(filename), reason,
+                        newProject.EditsReverted ? "Nothing was loaded." : "What you had open has not been changed."), "Universal Frosty Editor");
+                }
+                else if (ProfilesLibrary.DataVersion != newProject.gameVersion) //user loaded project for different game
                 {
                     App.Logger.LogWarning("Project {0} is not for {1}.", filename, ProfilesLibrary.DisplayName);
                 }
@@ -776,7 +978,269 @@ namespace FrostyEditor.Windows
                 AddRecentProject(m_project.Filename);
             }
 
-            m_autoSaveTimer?.Start();
+            StartAutosave();
+        }
+
+        // [Editor fix] brings the edits of other projects into the open one
+        private void importProjectMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            FrostyOpenFileDialog ofd = new FrostyOpenFileDialog("Import Project or Mod", ImportFilter, "Project") { Multiselect = true };
+            if (!ofd.ShowDialog())
+                return;
+
+            ImportProjects(ofd.FileNames.OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList());
+        }
+
+        // [Editor fix] mods import like projects; .daimod is DAI only
+        private static bool ImportsDaimods => ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition);
+        private static string ImportFilter => ImportsDaimods
+            ? "Projects and mods|*.fbproject;*.fbmod;*.daimod|*.fbproject (Frosty Project)|*.fbproject|*.fbmod (Frosty Mod)|*.fbmod|*.daimod (DAI Mod)|*.daimod"
+            : "Projects and mods|*.fbproject;*.fbmod|*.fbproject (Frosty Project)|*.fbproject|*.fbmod (Frosty Mod)|*.fbmod";
+
+        private static bool IsImportable(string path)
+        {
+            string ext = Path.GetExtension(path).ToLowerInvariant();
+            return ext == ".fbproject" || ext == ".fbmod" || (ext == ".daimod" && ImportsDaimods);
+        }
+
+        // "projects", "mods" or "files" for a mix of both
+        private static string ImportKind(IEnumerable<string> paths)
+        {
+            int mods = paths.Count(ProjectImport.IsModFile);
+            return mods == 0 ? "projects" : mods == paths.Count() ? "mods" : "files";
+        }
+
+        // [Editor fix] every project in a folder (and its subfolders when the option is on), in one go
+        private void importFolderMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            bool subfolders = Config.Get("ImportFolderSubfolders", false);
+            FrostyOpenFolderDialog dialog = new FrostyOpenFolderDialog(subfolders ? "Import every project and mod in a folder and its subfolders" : "Import every project and mod in a folder", "Project");
+            if (!dialog.ShowDialog())
+                return;
+
+            List<string> files = new List<string>();
+            void Walk(string folder)
+            {
+                try
+                {
+                    files.AddRange(Directory.GetFiles(folder).Where(IsImportable).OrderBy(f => f, StringComparer.OrdinalIgnoreCase));
+                    if (!subfolders)
+                        return;
+                    foreach (string sub in Directory.GetDirectories(folder).OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
+                        Walk(sub);
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    App.Logger.LogWarning("Could not look in {0}: {1}", folder, ex.Message);
+                }
+            }
+            Walk(dialog.SelectedPath);
+
+            if (files.Count == 0)
+            {
+                FrostyMessageBox.Show(subfolders
+                    ? string.Format("There are no projects or mods in {0} or its subfolders.", dialog.SelectedPath)
+                    : string.Format("There are no projects or mods in {0}.\n\nThose in its subfolders are left out. To include them, turn on Import Folder Includes Subfolders in Options > Editor.", dialog.SelectedPath), "Universal Frosty Editor");
+                return;
+            }
+            ImportProjects(files, string.Format(subfolders
+                ? "Projects and mods from {0} and all its subfolders. To only take the folder itself, untick Import Folder Includes Subfolders in Options > Editor."
+                : "Projects and mods from {0} only, its subfolders are left out. To include them, tick Import Folder Includes Subfolders in Options > Editor.", dialog.SelectedPath));
+        }
+
+        // imported runs after a successful import of a single project or mod
+        private void ImportProjects(List<string> files, string folderNote = null, Action<ProjectImport> imported = null)
+        {
+            StopAutosave();
+            try
+            {
+                ImportProjectsNow(files, folderNote, imported);
+            }
+            finally
+            {
+                StartAutosave();
+            }
+        }
+
+        private void ImportProjectsNow(List<string> files, string folderNote, Action<ProjectImport> imported)
+        {
+            List<ProjectImport> imports = new List<ProjectImport>();
+            List<KeyValuePair<string, string>> leftOut = new List<KeyValuePair<string, string>>();
+
+            void OpenAll(Action<string, double> progress)
+            {
+                for (int i = 0; i < files.Count; i++)
+                {
+                    string name = Path.GetFileName(files[i]);
+                    progress?.Invoke(name, i * 100.0 / files.Count);
+                    try
+                    {
+                        ProjectImport import = ProjectImport.Open(files[i], m_project.Filename);
+                        if (import.Missing.Count > 0)
+                        {
+                            string names = string.Join(", ", import.Missing.Take(10));
+                            if (import.Missing.Count > 10)
+                                names += string.Format(" and {0} more", import.Missing.Count - 10);
+                            App.Logger.LogWarning("{0} has edits to assets that {1} does not have. They can't be imported: {2}", name, ProfilesLibrary.DisplayName, names);
+                        }
+                        foreach (string reason in import.LeftOut)
+                            App.Logger.LogWarning("{0}: left out {1}", name, reason);
+
+                        if (import.Items.Count == 0)
+                            leftOut.Add(new KeyValuePair<string, string>(files[i], "It has no edits that can be imported into this project"));
+                        else
+                            imports.Add(import);
+                    }
+                    catch (Exception ex)
+                    {
+                        string reason = ex.Message.TrimEnd('.');
+                        if (!(ex is InvalidDataException || ex is IOException || ex is UnauthorizedAccessException))
+                            reason = "it could not be read: " + reason;
+                        App.Logger.LogError("Could not import {0}: {1}", files[i], reason);
+                        leftOut.Add(new KeyValuePair<string, string>(files[i], char.ToUpper(reason[0]) + reason.Substring(1)));
+                    }
+                }
+            }
+
+            if (files.Count == 1)
+                OpenAll(null);
+            else
+                FrostyTaskWindow.Show(ImportKind(files) == "mods" ? "Reading Mods" : ImportKind(files) == "files" ? "Reading Files" : "Reading Projects", "", (task) => OpenAll((status, progress) => task.Update(status, progress)));
+
+            if (imports.Count == 0)
+            {
+                string reasons = string.Join("\n", leftOut.Take(12).Select(p => string.Format("{0}: {1}.", Path.GetFileName(p.Key), p.Value)));
+                if (leftOut.Count > 12)
+                    reasons += string.Format("\n... and {0} more, see the log.", leftOut.Count - 12);
+                FrostyMessageBox.Show(string.Format("{0}\n\n{1}\n\nYour project has not been changed.",
+                    files.Count == 1 ? "Could not import " + Path.GetFileName(files[0]) + "." : "None of these " + ImportKind(files) + " can be imported.", files.Count == 1 ? leftOut[0].Value + "." : reasons), "Universal Frosty Editor");
+                return;
+            }
+
+            // with several projects the warning shows on the project's row instead
+            if (files.Count == 1 && imports[0].Warning != null && FrostyMessageBox.Show(imports[0].Warning + "\n\nImport it anyway?", "Universal Frosty Editor", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+                return;
+
+            bool canBackup = m_project.Filename != "" || m_project.IsDirty;
+            string backupText = "Save a backup of my project first";
+            string backupTip = "Saves your project as it is now next to it, with '- before import' added to the name, before anything is imported";
+            if (m_project.Filename == "" && canBackup)
+            {
+                backupText += " (it was never saved, so the backup goes in the Autosave folder)";
+                backupTip = string.Format("Saves your project as it is now in {0}, before anything is imported", m_autoSaveDir.FullName);
+            }
+            else if (!canBackup)
+            {
+                backupText += " (not needed: this new project has no edits yet)";
+                backupTip = "A new project with no edits has nothing to back up";
+            }
+
+            ImportProjectWindow win = new ImportProjectWindow(imports, leftOut, canBackup, backupText, backupTip, folderNote);
+            if (win.ShowDialog() != true)
+                return;
+
+            List<(ProjectImport Import, List<ProjectImport.Item> Items)> parts = imports
+                .Select(i => (i, win.Chosen(i).ToList()))
+                .Where(p => p.Item2.Count > 0)
+                .ToList();
+            HashSet<ProjectImport.Item> chosen = new HashSet<ProjectImport.Item>(parts.SelectMany(p => p.Items));
+
+            // an open editor would keep working on the edits the import replaces
+            HashSet<string> changed = new HashSet<string>(parts.SelectMany(p => p.Import.ChangedEbx(p.Items)), StringComparer.OrdinalIgnoreCase);
+            foreach (FrostyTabItem tab in TabControl.Items.OfType<FrostyTabItem>().ToList())
+            {
+                if (tab.Content is FrostyAssetEditor editor && editor.AssetEntry != null && changed.Contains(editor.AssetEntry.Name))
+                    ShutdownEditorAndRemoveTab(editor, tab);
+            }
+
+            string title = parts.Count == 1 ? parts[0].Import.DisplayName : string.Format("{0} {1}", parts.Count, ImportKind(parts.Select(p => p.Import.FilePath)));
+            string backup = win.MakeBackup ? GetImportBackupName() : null;
+            ProjectImport.Result result = null;
+            string error = null;
+
+            FrostyTaskWindow.Show("Importing Project", title, (task) =>
+            {
+                try
+                {
+                    if (backup != null)
+                    {
+                        task.Update("Saving a backup of your project");
+                        if (m_project.IsDirty || m_project.Filename == "")
+                            m_project.Save(backup, false);
+                        else
+                            File.Copy(m_project.Filename, backup);
+                    }
+
+                    task.Update("Importing project...", 0);
+                    result = ProjectImport.Apply(parts, (status, progress) => task.Update(status, progress));
+                }
+                catch (Exception e)
+                {
+                    error = e.Message.TrimEnd('.');
+                }
+            });
+
+            if (error != null)
+            {
+                App.Logger.LogError("Could not import {0}: {1}. Your project has not been changed.", title, error);
+                FrostyMessageBox.Show(string.Format("Could not import {0}.\n\n{1}.\n\nYour project has not been changed.", title, char.ToUpper(error[0]) + error.Substring(1)), "Universal Frosty Editor");
+                return;
+            }
+
+            if (parts.Count == 1)
+                imported?.Invoke(parts[0].Import);
+
+            if (result.AddedAssets)
+                ResetItemsSources();
+            // [Editor fix] rebuild the folders as opening a project does, so 'Show only modified' lists the imported assets
+            foreach (FrostyDataExplorer explorer in new[] { dataExplorer, legacyExplorer })
+            {
+                if (explorer.ShowOnlyModified)
+                {
+                    explorer.ShowOnlyModified = false;
+                    explorer.ShowOnlyModified = true;
+                }
+                explorer.RefreshItems();
+            }
+            RefreshTabs();
+            UpdateWindowTitle();
+            UpdateDiscordState();
+
+            foreach (string warning in result.Warnings)
+                App.Logger.LogWarning("{0}", warning);
+
+            // your own edit is kept when neither its row nor a row of another project that edits it was taken
+            int kept = imports.SelectMany(i => i.Items).Count(i => i.Status == ProjectImport.ItemStatus.AlsoEdited && !chosen.Contains(i) && !i.SharedWith.Any(chosen.Contains));
+            string summary = string.Format("{0} {1} imported.", result.Imported, result.Imported == 1 ? "item was" : "items were");
+            if (kept > 0)
+                summary += string.Format(" {0} of your own edits {1} kept.", kept, kept == 1 ? "was" : "were");
+            if (leftOut.Count > 0)
+                summary += string.Format("\n\n{0} could not be imported, see the log for why.", leftOut.Count == 1 ? Path.GetFileName(leftOut[0].Key) : leftOut.Count + " " + ImportKind(leftOut.Select(p => p.Key)));
+            int modLeftOut = parts.Sum(p => p.Import.LeftOut.Count);
+            if (modLeftOut > 0)
+                summary += string.Format("\n\n{0} of the {1} edits can't be held in a project and {2} left out, see the log.", modLeftOut,
+                    parts.Count(p => p.Import.LeftOut.Count > 0) == 1 ? "mod's" : "mods'", modLeftOut == 1 ? "was" : "were");
+            if (backup != null)
+                summary += string.Format("\n\nA backup of your project from before the import was saved as {0}.", m_project.Filename == "" ? backup : Path.GetFileName(backup));
+
+            foreach ((ProjectImport Import, List<ProjectImport.Item> Items) part in parts)
+                App.Logger.Log("Imported {0} items from {1} into {2}", part.Items.Count, part.Import.FilePath, m_project.DisplayName);
+            App.Logger.Log("{0}", summary.Replace("\n\n", " "));
+            App.NotificationManager.Show(parts.Count == 1 ? string.Format("{0} has been merged", title) : string.Format("{0} have been merged", title));
+            FrostyMessageBox.Show(string.Format("{0} successfully.\n\n{1}\n\nSave your project to keep the result.",
+                parts.Count == 1 ? title + " has been merged" : title + " have been merged", summary), "Universal Frosty Editor");
+        }
+
+        // next to the project, or in the Autosave folder when it was never saved
+        private string GetImportBackupName()
+        {
+            string folder = m_project.Filename != "" ? Path.GetDirectoryName(m_project.Filename) : m_autoSaveDir.FullName;
+            Directory.CreateDirectory(folder);
+            string baseName = Path.GetFileNameWithoutExtension(m_project.DisplayName) + " - before import";
+            string path = Path.Combine(folder, baseName + ".fbproject");
+            for (int i = 2; File.Exists(path); i++)
+                path = Path.Combine(folder, string.Format("{0} ({1}).fbproject", baseName, i));
+            return path;
         }
 
         private bool SaveProject(bool forceSaveAs)
@@ -867,9 +1331,10 @@ namespace FrostyEditor.Windows
             {
                 editor.SetAsset(asset, openUnmodifiedData);
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                FrostyMessageBox.Show("Unable to open asset", "Frosty Editor");
+                App.Logger.LogError("Unable to open {0}: {1}", asset.Name, ex.Message.TrimEnd('.'));
+                FrostyMessageBox.Show("Unable to open asset", "Universal Frosty Editor");
                 return;
             }
 
@@ -1026,7 +1491,7 @@ namespace FrostyEditor.Windows
             }
             catch
             {
-                FrostyMessageBox.Show($"{Frosty.Core.App.GlobalSettingsPath}/manager_config.json could not be found.", "Frosty Editor", MessageBoxButton.OK);
+                FrostyMessageBox.Show($"{Frosty.Core.App.GlobalSettingsPath}/manager_config.json could not be found.", "Universal Frosty Editor", MessageBoxButton.OK);
             }
         }
 
@@ -1038,7 +1503,7 @@ namespace FrostyEditor.Windows
             }
             catch
             {
-                FrostyMessageBox.Show($"{Frosty.Core.App.GlobalSettingsPath}/editor_config.json could not be found.", "Frosty Editor", MessageBoxButton.OK);
+                FrostyMessageBox.Show($"{Frosty.Core.App.GlobalSettingsPath}/editor_config.json could not be found.", "Universal Frosty Editor", MessageBoxButton.OK);
             }
         }
 
@@ -1046,13 +1511,13 @@ namespace FrostyEditor.Windows
         {
             if (m_project.IsDirty)
             {
-                MessageBoxResult result = FrostyMessageBox.Show("Do you wish to save changes to " + m_project.DisplayName + "?", "Frosty Editor", MessageBoxButton.YesNo);
+                MessageBoxResult result = FrostyMessageBox.Show("Do you wish to save changes to " + m_project.DisplayName + "?", "Universal Frosty Editor", MessageBoxButton.YesNo);
                 if (result == MessageBoxResult.Yes)
                 {
-                    if (SaveProject(false))
+                    if (!SaveProjectWithDialog(false))
                     {
-                        FrostyTaskWindow.Show("Saving Project", "", (task) => m_project.Save());
-                        App.Logger.Log("Project saved to {0}", m_project.Filename);
+                        e.Cancel = true;
+                        return;
                     }
                 }
                 else if (result == MessageBoxResult.Cancel)
@@ -1139,6 +1604,7 @@ namespace FrostyEditor.Windows
 
             if (ofd.ShowDialog())
             {
+                bool imported = false;
                 FrostyTaskWindow.Show("Importing Legacy Asset", "", (task) =>
                 {
                     byte[] buffer;
@@ -1146,9 +1612,11 @@ namespace FrostyEditor.Windows
                         buffer = reader.ReadToEnd();
 
                     App.AssetManager.ModifyCustomAsset("legacy", selectedAsset.Name, buffer);
+                    imported = true;
                 });
 
-                App.Logger.Log("{0} imported to {1}", ofd.FileName, selectedAsset.Name);
+                if (imported)
+                    App.Logger.Log("{0} imported to {1}", ofd.FileName, selectedAsset.Name);
                 legacyExplorer.RefreshItems();
             }
         }
@@ -1243,6 +1711,46 @@ namespace FrostyEditor.Windows
                     }
                 }
             }
+        }
+
+        // [Fork] batch export
+        private void dataExplorerFolderMenu_Opened(object sender, RoutedEventArgs e)
+        {
+            // the root ("") is the whole game; the window asks before a big export
+            contextMenuExportFolder.Header = string.IsNullOrEmpty(dataExplorer.SelectedPath) ? "Export Whole Game..." : "Export Folder...";
+        }
+
+        private void dataExplorerAssetMenu_Opened(object sender, RoutedEventArgs e)
+        {
+            Visibility visibility = BatchExporter.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
+            contextMenuExportSelected.Visibility = visibility;
+            contextMenuExportWithTextures.Visibility = visibility;
+            if (visibility == Visibility.Collapsed)
+                return;
+
+            List<AssetEntry> selected = dataExplorer.GetSelectedListAssets();
+            contextMenuExportSelected.IsEnabled = selected.Any(a => BatchExporter.IsMesh(a) || BatchExporter.IsTexture(a));
+            contextMenuExportWithTextures.IsEnabled = selected.Any(BatchExporter.IsMesh);
+        }
+
+        private void contextMenuExportFolder_Click(object sender, RoutedEventArgs e)
+        {
+            BatchExportWindow.ShowForFolder(dataExplorer.SelectedPath ?? "", dataExplorer.IsShownBySearch, dataExplorer.HasActiveSearch);
+        }
+
+        private void batchExportMenuItem_Click(object sender, RoutedEventArgs e)
+        {
+            BatchExportWindow.ShowForFolder(null, dataExplorer.IsShownBySearch, dataExplorer.HasActiveSearch);
+        }
+
+        private void contextMenuExportSelected_Click(object sender, RoutedEventArgs e)
+        {
+            BatchExportWindow.ShowForSelection(dataExplorer.GetSelectedListAssets(), false);
+        }
+
+        private void contextMenuExportWithTextures_Click(object sender, RoutedEventArgs e)
+        {
+            BatchExportWindow.ShowForSelection(dataExplorer.GetSelectedListAssets(), true);
         }
 
         private void contextMenuBookmarkItemOpen_Click(object sender, RoutedEventArgs e)
@@ -1621,29 +2129,17 @@ namespace FrostyEditor.Windows
                 return MessageBoxResult.None;
             }
 
-            MessageBoxResult saveQuestionResult = FrostyMessageBox.Show("Do you wish to save changes to " + m_project.DisplayName + "?", "Frosty Editor", MessageBoxButton.YesNoCancel);
+            MessageBoxResult saveQuestionResult = FrostyMessageBox.Show("Do you wish to save changes to " + m_project.DisplayName + "?", "Universal Frosty Editor", MessageBoxButton.YesNoCancel);
 
             // check if the user wishes to save the project
             if (saveQuestionResult == MessageBoxResult.Yes)
             {
-                // check if the project should be saved
-                if (SaveProject(forceSaveAs: false))
-                {
-                    if (isSilent)
-                    {
-                        m_project.Save();
-                        AddRecentProject(m_project.Filename);
-                        return saveQuestionResult;
-                    }
+                // [Editor fix] a cancelled Save As or a failed save cancels the switch
+                if (!SaveProjectWithDialog(forceSaveAs: false))
+                    return MessageBoxResult.Cancel;
 
-                    // begin a FrostyTask to indicate the project is being saved
-                    FrostyTaskWindow.Show("Saving Project", m_project.Filename, delegate {
-                        m_project.Save();
-                        AddRecentProject(m_project.Filename);
-                    });
-
-                    App.Logger.Log("Project saved to {0}", m_project.Filename);
-                }
+                // the recent list is a menu, so it's updated here on the UI thread
+                AddRecentProject(m_project.Filename);
             }
 
             return saveQuestionResult;
@@ -1696,7 +2192,7 @@ namespace FrostyEditor.Windows
                     // check if the recent project no longer exists
                     if (!File.Exists(recentProject))
                     {
-                        FrostyMessageBox.Show("The selected project does not exist.", "Frosty Editor");
+                        FrostyMessageBox.Show("The selected project does not exist.", "Universal Frosty Editor");
 
                         // refresh the displayed recent projects to accommodate for the missing project
                         RefreshRecentProjects();

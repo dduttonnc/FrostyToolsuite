@@ -101,7 +101,23 @@ namespace SoundEditorPlugin
                         }
 
                         reader.Position = segment.SamplesOffset;
-                        byte[] soundBuf = reader.ReadToEnd();
+                        // [Editor fix] a segment ends at the next segment of the same chunk; segments no variation uses are skipped
+                        long segmentStart = (long)segment.SamplesOffset;
+                        long segmentEnd = reader.Length;
+                        foreach (dynamic other in soundWave.RuntimeVariations)
+                        {
+                            if ((int)other.ChunkIndex != (int)runtimeVariation.ChunkIndex)
+                                continue;
+
+                            int otherFirst = (int)other.FirstSegmentIndex;
+                            for (int seg = otherFirst; seg < otherFirst + (int)other.SegmentCount && seg < soundWave.Segments.Count; seg++)
+                            {
+                                long offset = (long)soundWave.Segments[seg].SamplesOffset;
+                                if (offset > segmentStart && offset < segmentEnd)
+                                    segmentEnd = offset;
+                            }
+                        }
+                        byte[] soundBuf = reader.ReadBytes((int)Math.Max(0, segmentEnd - segmentStart));
 
                         if (codec == 0x2)
                         {

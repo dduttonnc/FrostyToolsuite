@@ -39,7 +39,7 @@
                                 </Grid.RowDefinitions>
                                 <Border Margin="1">
                                     <DockPanel>
-                                        <Border Background="{StaticResource ControlBackground}" CornerRadius="2" Margin="0,0,0,0">
+                                        <Border Background="{DynamicResource ControlBackground}" CornerRadius="2" Margin="0,0,0,0">
                                             <StackPanel VerticalAlignment="Center" Orientation="Horizontal" Margin="6,0,6,0">
                                                 <ToggleButton Content="R" Width="22" Margin="0,0,0,0" IsChecked="{Binding Path=RedChannelEnabled}" DataContext="{Binding Path=Screen, ElementName=PART_Renderer}" ToolTip="Show Red"/>
                                                 <ToggleButton Content="G" Width="22" Margin="2,0,0,0" IsChecked="{Binding Path=GreenChannelEnabled}" DataContext="{Binding Path=Screen, ElementName=PART_Renderer}" ToolTip="Show Green"/>
@@ -54,21 +54,21 @@
                                                 <ToggleButton x:Name="PART_SrgbButton" Content="γ" Width="22" Margin="2,0,0,0" Padding="0,-5,0,0" IsChecked="{Binding Path=SrgbEnabled}" DataContext="{Binding Path=Screen, ElementName=PART_Renderer}" ToolTip="Override display of linear data in gamma space"/>
                                             </StackPanel>
                                         </Border>
-                                        <Border Background="{StaticResource ControlBackground}" CornerRadius="2" Margin="1,0,0,0">
+                                        <Border Background="{DynamicResource ControlBackground}" CornerRadius="2" Margin="1,0,0,0">
                                             <StackPanel VerticalAlignment="Center" Orientation="Horizontal" Margin="6,0,6,0">
-                                                <TextBlock Text="Mip:" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{StaticResource FontColor}"/>
+                                                <TextBlock Text="Mip:" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource FontColor}"/>
                                                 <ComboBox x:Name="PART_MipsComboBox" Height="22" Width="100" Padding="4,2,4,2"/>
                                             </StackPanel>
                                         </Border>
-                                        <Border x:Name="PART_SliceToolBarItem" Background="{StaticResource ControlBackground}" CornerRadius="2" Margin="1,0,0,0">
+                                        <Border x:Name="PART_SliceToolBarItem" Background="{DynamicResource ControlBackground}" CornerRadius="2" Margin="1,0,0,0">
                                             <StackPanel VerticalAlignment="Center" Orientation="Horizontal" Margin="6,0,6,0">
-                                                <TextBlock Text="Slice:" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{StaticResource FontColor}"/>
+                                                <TextBlock Text="Slice:" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource FontColor}"/>
                                                 <ComboBox x:Name="PART_SliceComboBox" Height="22" Width="100" Padding="4,2,4,2"/>
                                             </StackPanel>
                                         </Border>
-                                        <Border Background="{StaticResource ControlBackground}" CornerRadius="2" Margin="1,0,0,0">
+                                        <Border Background="{DynamicResource ControlBackground}" CornerRadius="2" Margin="1,0,0,0">
                                             <StackPanel VerticalAlignment="Center" Orientation="Horizontal" Margin="6,0,0,0" HorizontalAlignment="Right">
-                                                <TextBlock x:Name="PART_TextureFormat" Grid.Row="1" Text="" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{StaticResource FontColor}"/>
+                                                <TextBlock x:Name="PART_TextureFormat" Grid.Row="1" Text="" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource FontColor}"/>
                                             </StackPanel>
                                         </Border>
                                     </DockPanel>

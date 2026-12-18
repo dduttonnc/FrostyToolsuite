@@ -4,6 +4,8 @@ using Microsoft.Win32;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Diagnostics.Eventing.Reader;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Management;
@@ -14,7 +16,7 @@ using System.Threading;
 
 namespace Frosty.Core
 {
-    // [DAI fix] what Diagnostic Logging adds about the PC, the game install and the launched game
+    // [Fork] what Diagnostic Logging adds about the PC, the game install and the launched game
     public static class DiagnosticReport
     {
         public static void LogProfile()
@@ -56,6 +58,92 @@ namespace Frosty.Core
             DiagnosticLog.Log($"{label}: {DiagnosticLog.DescribeFile(Path.GetFullPath(path))}{builtFor}");
         }
 
+        // [Fork] a crash that closed Frosty with no log line (e.g. inside Windows' own code) is read back from the Windows event log on the next start
+        public static void LogPreviousCrash()
+        {
+            try
+            {
+                string current = DiagnosticLog.LogFilePath;
+                if (current == null)
+                    return;
+
+                string currentName = Path.GetFileNameWithoutExtension(current);
+                DateTime? lastRun = Directory.GetFiles(Path.GetDirectoryName(current), "Log_*.txt")
+                    .Select(Path.GetFileNameWithoutExtension)
+                    .Where(n => string.CompareOrdinal(n, currentName) < 0)
+                    .Select(n => DateTime.TryParseExact(n.Substring(4), "yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime t) ? t : (DateTime?)null)
+                    .Max();
+                if (lastRun == null)
+                    return;
+
+                string exePath;
+                using (Process self = Process.GetCurrentProcess())
+                    exePath = self.MainModule.FileName;
+                string exeName = Path.GetFileName(exePath);
+
+                // Application Error (1000) names the crashing module; .NET Runtime (1026) has the error and its stack
+                List<(DateTime time, string module, string code, string offset, string text)> crashes = new List<(DateTime, string, string, string, string)>();
+                List<(DateTime time, string error, string text)> errors = new List<(DateTime, string, string)>();
+
+                long ms = Math.Max(1000, (long)(DateTime.Now - lastRun.Value).TotalMilliseconds);
+                string xpath = $"*[System[Provider[@Name='Application Error' or @Name='.NET Runtime'] and (EventID=1000 or EventID=1026) and TimeCreated[timediff(@SystemTime) <= {ms}]]]";
+                using (EventLogReader reader = new EventLogReader(new EventLogQuery("Application", PathType.LogName, xpath)))
+                {
+                    for (EventRecord record = reader.ReadEvent(); record != null; record = reader.ReadEvent())
+                    {
+                        using (record)
+                        {
+                            string Property(int i) => (i < record.Properties.Count) ? record.Properties[i].Value?.ToString() ?? "" : "";
+                            DateTime time = record.TimeCreated ?? DateTime.Now;
+
+                            if (record.Id == 1000)
+                            {
+                                if (!string.Equals(Property(10), exePath, StringComparison.OrdinalIgnoreCase))
+                                    continue;
+                                crashes.Add((time, Property(3), Property(6).Replace("0x", ""), Property(7).Replace("0x", ""), record.FormatDescription()));
+                            }
+                            else if (Property(0).IndexOf("Application: " + exeName, StringComparison.OrdinalIgnoreCase) >= 0)
+                            {
+                                string text = record.FormatDescription() ?? Property(0);
+                                string error = text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault(l => l.StartsWith("Exception Info:"))?.Substring(15).Trim();
+                                errors.Add((time, error ?? "unhandled error", text));
+                            }
+                        }
+                    }
+                }
+
+                foreach (var crash in crashes)
+                {
+                    var error = errors.FirstOrDefault(e => Math.Abs((e.time - crash.time).TotalSeconds) < 30);
+                    if (error.text != null)
+                        errors.Remove(error);
+
+                    App.Logger.LogWarning("Frosty closed unexpectedly last time, at {0:yyyy-MM-dd HH:mm:ss}: {1}crash in {2} (exception code 0x{3}, offset 0x{4}). From the Windows event log; details below in the log file", crash.time, (error.text != null) ? error.error + ", " : "", crash.module, crash.code, crash.offset);
+                    WriteEventText(error.text);
+                    WriteEventText(crash.text);
+                }
+
+                // no Application Error entry (e.g. Windows Error Reporting turned off); can't tell which Frosty folder it was
+                foreach (var error in errors)
+                {
+                    App.Logger.LogWarning("A Frosty Mod Manager closed unexpectedly at {0:yyyy-MM-dd HH:mm:ss}: {1}. From the Windows event log; details below in the log file", error.time, error.error);
+                    WriteEventText(error.text);
+                }
+            }
+            catch (Exception e)
+            {
+                DiagnosticLog.Log("Could not read the Windows event log for an earlier crash: " + e.Message);
+            }
+        }
+
+        private static void WriteEventText(string text)
+        {
+            if (text == null)
+                return;
+            foreach (string line in text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+                DiagnosticLog.WriteLine("    " + line.TrimEnd());
+        }
+
         public static void WatchGame()
         {
             if (!DiagnosticLog.Enabled || !ProfilesLibrary.HasLoadedProfile)
@@ -81,12 +169,20 @@ namespace Frosty.Core
         private static void LogSystem()
         {
             DiagnosticLog.Log($"Frosty {App.Version}, running from {AppDomain.CurrentDomain.BaseDirectory} ({DescribeDrive(AppDomain.CurrentDomain.BaseDirectory)})");
+            if (WineSupport.IsWine)
+                DiagnosticLog.Log($"{WineSupport.Describe()} Frosty's folder on Linux: {WineSupport.ToUnixPath(AppDomain.CurrentDomain.BaseDirectory)}");
 
             string windows = Environment.OSVersion.VersionString;
             using (RegistryKey key = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion"))
             {
                 if (key != null)
-                    windows = $"{key.GetValue("ProductName")} {key.GetValue("DisplayVersion") ?? key.GetValue("ReleaseId")} (build {key.GetValue("CurrentBuild")}.{key.GetValue("UBR")})";
+                {
+                    // [DAI fix] Windows 11 still has "Windows 10" as its product name in the registry
+                    string product = key.GetValue("ProductName") as string ?? "Windows";
+                    if (int.TryParse(key.GetValue("CurrentBuild") as string, out int build) && build >= 22000)
+                        product = product.Replace("Windows 10", "Windows 11");
+                    windows = $"{product} {key.GetValue("DisplayVersion") ?? key.GetValue("ReleaseId")} (build {key.GetValue("CurrentBuild")}.{key.GetValue("UBR")})";
+                }
             }
 
             string memory = "unknown";
@@ -152,6 +248,8 @@ namespace Frosty.Core
 
             string exe = Path.GetFullPath(Path.Combine(App.FileSystemManager.BasePath, exeName));
             string frosty = System.Reflection.Assembly.GetEntryAssembly()?.Location ?? "";
+            // a launcher in compatibility mode passes it on to the game it starts
+            string[] launchers = { "steam.exe", "EADesktop.exe", "EALauncher.exe", "Origin.exe", "EpicGamesLauncher.exe" };
             List<string> layers = new List<string>();
             foreach (RegistryKey hive in new[] { Registry.CurrentUser, Registry.LocalMachine })
             {
@@ -159,12 +257,18 @@ namespace Frosty.Core
                 {
                     foreach (string name in key?.GetValueNames() ?? new string[0])
                     {
-                        if (name.Equals(exe, StringComparison.OrdinalIgnoreCase) || name.Equals(frosty, StringComparison.OrdinalIgnoreCase))
+                        if (name.Equals(exe, StringComparison.OrdinalIgnoreCase) || name.Equals(frosty, StringComparison.OrdinalIgnoreCase)
+                            || launchers.Contains(Path.GetFileName(name), StringComparer.OrdinalIgnoreCase))
                             layers.Add($"{Path.GetFileName(name)} ({(hive == Registry.CurrentUser ? "this user" : "all users")}): {key.GetValue(name)}");
                     }
                 }
             }
+            string inherited = Environment.GetEnvironmentVariable("__COMPAT_LAYER");
+            if (!string.IsNullOrEmpty(inherited))
+                layers.Add("Frosty was started with: " + inherited);
             DiagnosticLog.Log($"Compatibility settings (Properties > Compatibility): {(layers.Count > 0 ? string.Join("; ", layers) : "none")}");
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard))
+                DiagnosticLog.Log($"Steam's compatibility mode (passed on to a game it restarts): {SteamCompatMode.Find() ?? "none found"}");
         }
 
         private static object ReadRegistry(string path, string name)
@@ -242,13 +346,13 @@ namespace Frosty.Core
 
         private static void LogSettings()
         {
-            string[] global = { "WorkerThreads", "WorkerPriority", "MaxCasFileSize", "UseSteamProtocol", "DatapathFixEnabled", "DisableLaunchProcessCheck", "TerminateStuckGame",
-                "DisableShaderCacheSymLink", "UseAltSymLink", "PrintLog", "UseCustomModsDirectory", "CustomModsDirectory", "ApplyModOrder", "ProgressView" };
+            string[] global = { "WorkerThreads", "WorkerPriority", "MaxCasFileSize", "UseSteamProtocol", "DatapathFixEnabled", "DisableLaunchProcessCheck", "TerminateStuckGame", "SteamNoRestart",
+                "EarlyModLoader", "DisableShaderCacheSymLink", "UseAltSymLink", "PrintLog", "UseCustomModsDirectory", "CustomModsDirectory", "ApplyModOrder", "ProgressView" };
             string[] game = { "CommandLineArgs", "PlatformLaunchingEnabled", "Platform", "ShouldRelaunchPlatform" };
 
             IEnumerable<string> values = global.Select(k => $"{k}={Config.Get<object>(k, null) ?? "(default)"}")
                 .Concat(game.Select(k => $"{k}={Config.Get<object>(k, null, ConfigScope.Game) ?? "(default)"}"));
-            DiagnosticLog.Log($"Settings ({Path.GetFullPath(App.GlobalSettingsPath + "/manager_config.json")}): {string.Join(", ", values)}");
+            DiagnosticLog.Log($"Settings ({Path.GetFullPath(App.GlobalSettingsPath + (App.IsEditor ? "/editor_config.json" : "/manager_config.json"))}{(SharedConfig.Enabled ? ", shared_config.json" : "")}): {string.Join(", ", values)}");
         }
 
         private static void LogModDataFolders()
@@ -267,7 +371,7 @@ namespace Frosty.Core
                 string dataPath = candidates.FirstOrDefault(c => File.Exists(Path.Combine(c, "mods.json"))) ?? candidates[0];
                 string modsJson = Path.Combine(dataPath, "mods.json");
                 string version = Path.Combine(dataPath, "moddata_version.txt");
-                DiagnosticLog.Log($"ModData pack '{pack.Name}': {pack.FullName}, made {pack.LastWriteTime:yyyy-MM-dd HH:mm}, mods.json {(File.Exists(modsJson) ? "found" : "missing")}, moddata_version {(File.Exists(version) ? File.ReadAllText(version).Trim() : "missing")}");
+                DiagnosticLog.Log($"ModData pack '{pack.Name}': {pack.FullName}, made {pack.LastWriteTime:yyyy-MM-dd HH:mm}, mods.json {(File.Exists(modsJson) ? "found" : "missing")}, moddata_version {(File.Exists(version) ? string.Join(", ", File.ReadAllLines(version).Select(l => l.Trim()).Where(l => l.Length > 0)) : "missing")}");
             }
         }
 
@@ -300,9 +404,14 @@ namespace Frosty.Core
         [DllImport("kernel32.dll")]
         private static extern bool CloseHandle(IntPtr handle);
 
+        private static int s_watchGeneration;
+        private static readonly HashSet<int> s_watchedProcesses = new HashSet<int>();
+
         // follows the game, and any copy that relaunches it (Steam or the EA app can restart it)
         private static void Watch(string name, string gameFolder)
         {
+            // a newer launch takes over, so each game process is only logged once
+            int generation = Interlocked.Increment(ref s_watchGeneration);
             TimeSpan wait = TimeSpan.FromSeconds(90);
             HashSet<int> seen = new HashSet<int>();
             int running = 0;
@@ -310,12 +419,20 @@ namespace Frosty.Core
 
             while (seen.Count < 10)
             {
+                if (generation != Volatile.Read(ref s_watchGeneration))
+                    return;
+
                 foreach (Process process in Process.GetProcessesByName(name))
                 {
                     using (process)
                     {
                         if (!seen.Add(process.Id))
                             continue;
+                        lock (s_watchedProcesses)
+                        {
+                            if (!s_watchedProcesses.Add(process.Id))
+                                continue;
+                        }
 
                         int processId = process.Id;
                         IntPtr handle = OpenProcess(Synchronize | QueryLimitedInformation, false, processId);
@@ -447,6 +564,9 @@ namespace Frosty.Core
                 List<string> fromGame = new List<string>();
                 List<string> fromWindows = new List<string>();
                 bool hookLoaded = false;
+                // [DAV fix] early mod loader and compatibility mode, both decide if the bypass loads in time
+                bool earlyLoaderLoaded = false;
+                bool compatMode = false;
 
                 foreach (string path in m_modules.OrderBy(p => p))
                 {
@@ -466,6 +586,10 @@ namespace Frosty.Core
                     bool inWindows = path.StartsWith(windows, StringComparison.OrdinalIgnoreCase);
                     if (!inWindows && Path.GetFileName(path).Equals("CryptBase.dll", StringComparison.OrdinalIgnoreCase))
                         hookLoaded = true;
+                    if (!inWindows && Path.GetFileName(path).Equals("version.dll", StringComparison.OrdinalIgnoreCase))
+                        earlyLoaderLoaded = true;
+                    if (inWindows && (Path.GetFileName(path).Equals("AcLayers.dll", StringComparison.OrdinalIgnoreCase) || Path.GetFileName(path).Equals("AcGenral.dll", StringComparison.OrdinalIgnoreCase)))
+                        compatMode = true;
 
                     if (!string.IsNullOrEmpty(m_gameFolder) && path.StartsWith(m_gameFolder, StringComparison.OrdinalIgnoreCase))
                         fromGame.Add(text);
@@ -485,6 +609,10 @@ namespace Frosty.Core
 
                 if (!string.IsNullOrEmpty(m_gameFolder) && File.Exists(Path.Combine(m_gameFolder, "CryptBase.dll")))
                     DiagnosticLog.Log($"Frosty's CryptBase.dll {(hookLoaded ? "was loaded by the game" : "was NOT loaded by the game")}");
+                if (!string.IsNullOrEmpty(m_gameFolder) && File.Exists(Path.Combine(m_gameFolder, "version.dll.frosty")))
+                    DiagnosticLog.Log($"Frosty's early mod loader (version.dll) {(earlyLoaderLoaded ? "was loaded by the game" : "was NOT loaded by the game")}");
+                if (compatMode)
+                    DiagnosticLog.Log("Windows compatibility mode was active in the game (AcLayers.dll or AcGenral.dll loaded). It is set on the game exe or on the launcher that started it (Properties > Compatibility) and Frosty's loader files may not load with it on." + (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard) ? " On Steam, Skip Steam Restart (Options > Dragon Age The Veilguard) works around it." : ""));
             }
         }
 
