@@ -43,6 +43,7 @@ The Editor was not released in this version. These changes will be in the first 
 - DAV: a whole cloth material painted black in BlendWeights now leaves the cloth and follows the bones
 - DAV: a duplicated cloth mesh keeps working cloth after a mesh import (found by flowersforthemachines and ɱετλτίκί)
 - DAV: meshes changed in the Editor no longer blur or smear in motion with FSR upscaling or frame generation on. Jewelry can still fade with FSR (found by ɱετλτίκί, tested by ɱετλτίκί and flowersforthemachines)
+- Windows 11 24H2 and later: no more silent crash from a Windows taskbar bug
 
 ## 1.7.9
 

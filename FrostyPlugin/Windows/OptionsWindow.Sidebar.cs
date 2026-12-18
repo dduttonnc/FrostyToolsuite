@@ -11,7 +11,7 @@ using System.Windows.Threading;
 
 namespace Frosty.Core.Windows
 {
-    // [Fork] UI Version 2's Options page: groups in a sidebar, the picked one's settings on the right
+    // [Fork] the Mod Manager's Options page: groups in a sidebar, the picked one's settings on the right; the Editor keeps the tabs
     public partial class OptionsWindow
     {
         public class SidebarEntry
@@ -55,7 +55,7 @@ namespace Frosty.Core.Windows
 
         private void SetUpSidebar()
         {
-            sidebar = !App.PluginManager.IsManagerType(PluginManagerType.Editor) && ModManagerOptionsData.UsesOptionsSidebar();
+            sidebar = !App.PluginManager.IsManagerType(PluginManagerType.Editor);
             if (!sidebar)
                 return;
 

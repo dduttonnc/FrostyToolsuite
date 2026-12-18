@@ -557,7 +557,7 @@ namespace FrostyModManager
         public MainWindow()
         {
             InitializeComponent();
-            TaskbarItemInfo = new System.Windows.Shell.TaskbarItemInfo();
+            TaskbarProgress.For(this);
 
             tabContent.HeaderControl = tabControl;
             availableModsTabContent.HeaderControl = availableModsTabControl;

@@ -25,6 +25,8 @@ UI:
 - Mods made for a different version of the game no longer open the Installation Report when you add them. They keep the yellow warning triangle, and the Description tab and the description under Applied Mods now show a warning box that says the mod was made for an earlier (or newer) version of the game and there could be issues, with both game versions. To get the report back, turn on 'Report Mods Made for Another Game Version' (Options > Mods & ModData)
 - Remove Mod(s) is now called Uninstall Mod(s), in the right-click menu too. It still only deletes Frosty's own copy, so a mod that is also in an input folder goes back to Not Installed
 - Applied Mods right-click menu: new Disable (or Enable) and Uninstall, next to Unapply. Tooltips say where the mod ends up
+- Options uses the sidebar layout in UI Version 1 too: groups on the left under a search box, the picked group's settings on the right. The page with tabs and the 'Options Sidebar' setting are gone
+- The ? above the description box in Options shows a tooltip, so it no longer looks like a button that does nothing
 
 QoL:
 - Update Profile SDK window: a Skip button keeps the current SDK (only when there is one), and a Cancel button stops the update while Frosty reads the game. Before, the only way out was closing the window (idea from shoushou1106)
@@ -43,6 +45,7 @@ Performance:
 General:
 - .daimod files are only mentioned when Dragon Age: Inquisition is loaded: the Install Mod window only offers them there, and the Input Mod Folders description and Diagnostic Logging no longer name them
 - Frosty 1.7.7.1 to 1.7.8 and the early 1.7.9 test builds came with the Mirror's Edge Catalyst offline fix in ThirdParty\MecOfflineFix, and some antivirus programs flag it. When the new version is installed over an old one, Frosty now deletes that old copy at startup. xpawelsky's own release of the fix, if you put it there yourself, and the fix in the game folder are left alone. If Frosty can't delete it, the log asks you to delete the folder yourself
+- An error Frosty can't recover from, like a crash inside Windows' own code, is now written to the log before Frosty closes. Frosty also checks the Windows event log at startup, and when Frosty crashed since the last run, the log gets a warning with the details
 
 DAI:
 - Most hair mods only replace the most detailed version of the hair, so the game's own hair shows below Mesh Quality Ultra and on characters further away. The new experimental 'Fix Hair Mods That Need Ultra' option (Options > Dragon Age Inquisition, off by default) copies the mod's hair into every detail level while applying mods. It doesn't repair the mod files, it only changes ModData. When it's off and Frosty finds such a hair mod, it asks whether to turn it on. Only tested with a few hair mods so far, so feedback helps
@@ -65,6 +68,8 @@ Bug Fixes:
 - Adding a mod file that's already in Frosty's Mods folder, or one named like a mod inside an installed collection, now shows a message. Before, Frosty crashed, and in the first case the mod was deleted
 - The Not Installed drawer no longer stays on 'Reading your input folders...' after you add an input folder or click Read Again. Before, the drawer kept its old list until Frosty was restarted
 - Linux (Proton): the Installation Report shown after adding a mod with a warning could freeze Frosty, so nothing could be clicked and Frosty had to be closed. Proton's gamepad helper (Xalia) caused it. Frosty now closes that helper for its own session and its windows no longer answer the helper's requests. To keep the helper, add FROSTY_KEEP_XALIA=1 to Frosty's Launch Options in Steam.
+- DAI: some converted .daimod mods crashed the game with a DirectX error ('CreateTexture2D ... failed with E_INVALIDARG'), for example Blue Faction Uniforms in Haven. Since 1.7.9, a texture that a mod lists for an area the game doesn't keep it in got its header there without the picture data. Frosty now leaves the texture out of those areas, as the game does (found by NoelMoonStone)
+- Windows 11 24H2 and later: Frosty could close with no message and no crash log, most often while a game was opening. A bug in Windows' taskbar code (explorerframe.dll) crashed it when Frosty's taskbar button was set up. Frosty now shows its progress on the taskbar its own way, without the call that crashes
 
 v1.7.9.1 - 2026.12.10.2
 --------

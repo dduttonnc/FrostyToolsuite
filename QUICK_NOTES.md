@@ -19,6 +19,7 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 - Mods made for another game version no longer open the Installation Report. Their description shows a warning box with both game versions instead (the report can be turned back on in Options > Mods & ModData)
 - Remove Mod(s) is now called Uninstall Mod(s)
 - Right-click an applied mod to disable or uninstall it
+- Options has a sidebar with a search box in both layouts. The page with tabs is gone
 
 ### QoL
 - Update Profile SDK window: new Skip and Cancel buttons (idea from shoushou1106)
@@ -36,6 +37,7 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 
 ### General
 - .daimod files are only mentioned when Dragon Age: Inquisition is loaded
+- Crashes that left nothing in the log are now logged, and the next start adds any Frosty crash Windows recorded
 
 ### DAI
 - Hair mods that only show on Mesh Quality Ultra can show on every setting: new experimental option, off by default
@@ -58,6 +60,8 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 - No more crash or lost mod when adding a file that's already in the Mods folder
 - The Not Installed drawer no longer sticks on 'Reading your input folders...' after you add a folder
 - Linux: the Installation Report no longer freezes Frosty
+- DAI: no more DirectX 'CreateTexture2D' crash from converted .daimods like Blue Faction Uniforms in Haven (found by NoelMoonStone)
+- Windows 11 24H2 and later: no more silent crash while a game opens (a Windows taskbar bug)
 
 ## 1.7.9.1
 

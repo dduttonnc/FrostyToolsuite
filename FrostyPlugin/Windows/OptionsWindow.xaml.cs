@@ -721,7 +721,7 @@ namespace Frosty.Core.Windows
             new[] { "Mods & ModData", nameof(ConfirmStopApply), nameof(WarnModConflicts), nameof(ReportOtherGameVersions), nameof(ShowWarningsAgain), nameof(MaxCasFileSize), nameof(UseAltSymLink) },
             new[] { "Mods & ModData/Mod Folders", nameof(UseCustomModsDirectory), nameof(CustomModsDirectory), nameof(InputModFolders), nameof(InputDuplicates), nameof(KeepDrawerOpen) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
-            new[] { "Theme", nameof(Layout), nameof(OptionsSidebar), nameof(Theme), nameof(IconSet), nameof(FontSize), nameof(ColumnDividers), nameof(CenterPaneArt) },
+            new[] { "Theme", nameof(Layout), nameof(Theme), nameof(IconSet), nameof(FontSize), nameof(ColumnDividers), nameof(CenterPaneArt) },
             new[] { "Dragon Age Day", nameof(DragonAgeDayTheme), nameof(DragonAgeDaySplash) },
             new[] { "Main Window", nameof(FloatingPanes), nameof(MovePanesTogether), nameof(ToolbarTools), nameof(ShortcutButton), nameof(LogWrap), nameof(SmoothResize) },
             new[] { "Main Window/Mod Lists", nameof(ModTooltips), nameof(FollowSelection), nameof(HighlightNewMods), nameof(FilterAsYouType), nameof(RootDescriptionGroup), nameof(ManualCategories) },
@@ -1023,15 +1023,6 @@ namespace Frosty.Core.Windows
 
         private static readonly List<string> layoutValues = new List<string>() { "UIv1", "UIv2" };
 
-        // [Fork] off gives UI Version 2 the classic Options page with tabs
-        [Category("Interface")]
-        [DisplayName("Options Sidebar")]
-        [Description("In UI Version 2, this Options window lists its groups on the left, with a search box, and shows the picked group's settings on the right. Turn off for the classic page with tabs. UI Version 1 always uses the classic page. The change shows the next time Options opens.")]
-        [EbxFieldMeta(EbxFieldType.Boolean)]
-        public bool OptionsSidebar { get; set; } = true;
-
-        public static bool UsesOptionsSidebar() => Config.Get<string>("UILayout", "UIv1") == "UIv2" && Config.Get<bool>("OptionsSidebar", true);
-
         // [Fork] off is the single window; the Mod Manager switches when Options closes
         [Category("Interface")]
         [DisplayName("Floating Panes")]
@@ -1072,7 +1063,6 @@ namespace Frosty.Core.Windows
             LogWrap = Config.Get<bool>("LogWrap", true);
             FloatingPanes = Config.Get<bool>("FloatingPanes", false);
             MovePanesTogether = Config.Get<bool>("FloatingPanesMoveTogether", false);
-            OptionsSidebar = Config.Get<bool>("OptionsSidebar", true);
 
             Layout = new CustomComboData<string, string>(layoutValues, new List<string>() { "UI Version 1 (default)", "UI Version 2 (experimental)" });
             Layout.SelectedIndex = Math.Max(0, layoutValues.IndexOf(Config.Get<string>("UILayout", "UIv1")));
@@ -1134,7 +1124,6 @@ namespace Frosty.Core.Windows
             Config.Add("FloatingPanes", FloatingPanes);
             Config.Add("FloatingPanesMoveTogether", MovePanesTogether);
             Config.Add("UILayout", Layout.SelectedValue);
-            Config.Add("OptionsSidebar", OptionsSidebar);
             Config.Add("IconSet", IconSet.SelectedValue);
             Config.Add("FontSize", FontSize.SelectedValue);
             ApplyIconSet();
