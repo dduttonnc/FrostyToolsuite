@@ -33,6 +33,7 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 
 ### General
 - .daimod files are only mentioned when Dragon Age: Inquisition is loaded
+- Crashes that left nothing in the log are now logged, and the next start adds any Frosty crash Windows recorded
 
 ### DAI
 - Hair mods that only show on Mesh Quality Ultra can show on every setting: new experimental option, off by default
@@ -55,6 +56,7 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 - The Not Installed drawer no longer sticks on 'Reading your input folders...' after you add a folder
 - Linux: the Installation Report no longer freezes Frosty
 - DAI: no more DirectX 'CreateTexture2D' crash from converted .daimods like Blue Faction Uniforms in Haven (found by NoelMoonStone)
+- Windows 11 24H2 and later: no more silent crash while a game opens (a Windows taskbar bug)
 
 ## 1.7.9.1
 

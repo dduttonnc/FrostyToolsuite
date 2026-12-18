@@ -1,5 +1,6 @@
 using Frosty.Controls;
 using Frosty.Core;
+using Frosty.Core.Windows;
 using FrostyModManager.Windows;
 using FrostySdk;
 using System;
@@ -12,7 +13,6 @@ using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Media.Imaging;
-using System.Windows.Shell;
 
 namespace FrostyModManager
 {
@@ -81,9 +81,9 @@ namespace FrostyModManager
                 AllowsTransparency = true,
                 Background = System.Windows.Media.Brushes.Transparent,
                 ResizeMode = ResizeMode.NoResize,
-                WindowStartupLocation = WindowStartupLocation.CenterScreen,
-                TaskbarItemInfo = new TaskbarItemInfo()
+                WindowStartupLocation = WindowStartupLocation.CenterScreen
             };
+            TaskbarProgress.For(host);
             Application.Current.MainWindow = host;
             host.Show();
 
