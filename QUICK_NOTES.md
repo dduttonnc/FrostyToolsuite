@@ -30,6 +30,11 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 - Backup file names include the time
 - Safety copies made before a restore are kept for 30 days
 - Linux: safety copies go to your own Documents folder, and saving a backup inside the Proton prefix asks first (tested on a Steam Deck)
+- Mods missing their .archive file can be moved to the Recycle Bin after a failed install
+
+### Performance
+- Removing, uninstalling or adding lots of mods at once is much faster, and so is the Resources tab
+- The Mod Manager opens faster when your packs hold lots of mods
 
 ### General
 - .daimod files are only mentioned when Dragon Age: Inquisition is loaded
@@ -44,6 +49,7 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 - Linux (Steam): Steam no longer asks about 'custom arguments' when Veilguard's Launch Options already have -dataPath (untested on Linux)
 
 ### Bug fixes
+- The Resources tab no longer freezes Frosty when 'Show conflicts only' is turned off
 - DAV, Dead Space and NFS Unbound: applying mods no longer skips the game's encrypted startup files (found by shoushou1106)
 - Removing a mod that changed the game's startup files now takes its changes out on the next ModData build
 - Rebuilding the SDK works again for DAI and other older games
@@ -53,10 +59,13 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 - Installing or updating a mod no longer touches the .archive files of mods with similar names
 - No more crash when adding a mod again whose old .archive file was left behind
 - No more crash or lost mod when adding a file that's already in the Mods folder
+- Export Pack now includes the .archive files some mods need, and collections, so the whole pack imports
+- Export Pack is much faster
 - The Not Installed drawer no longer sticks on 'Reading your input folders...' after you add a folder
 - Linux: the Installation Report no longer freezes Frosty
 - DAI: no more DirectX 'CreateTexture2D' crash from converted .daimods like Blue Faction Uniforms in Haven (found by NoelMoonStone)
 - Windows 11 24H2 and later: no more silent crash while a game opens (a Windows taskbar bug)
+- A mod missing its .archive file no longer makes the next mods in the same .zip fail too
 
 ## 1.7.9.1
 
