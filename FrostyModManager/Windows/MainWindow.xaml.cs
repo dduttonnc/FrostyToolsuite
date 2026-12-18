@@ -1117,7 +1117,7 @@ namespace FrostyModManager
             }
             AskSteamNoRestart();
 
-            if (!CheckAntiCheat("Launch") || !CheckMecOfflineFix("Launch") || !CheckModConflicts("Launch", null, true))
+            if (!CheckAntiCheat("Launch") || !CheckMecOfflineFix("Launch") || !CheckCryptBase("Launch") || !CheckModConflicts("Launch", null, true))
             {
                 App.Logger.Log("Launch Cancelled");
                 return;

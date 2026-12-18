@@ -129,7 +129,7 @@ namespace FrostyModManager
                     bool cancelled = false;
                     Application.Current.Dispatcher.Invoke(() =>
                     {
-                        cancelled = !MainWindow.AskDaiSavePatchVersion();
+                        cancelled = !GameWarnings.ConfirmCryptBaseMissing(task, fs.BasePath, "Launch") || !MainWindow.AskDaiSavePatchVersion();
                         if (!cancelled)
                             MainWindow.AskSteamNoRestart();
                         Config.Save();
