@@ -29,6 +29,9 @@ namespace Frosty.Core.Windows
         // the games it is for, or none for every game
         public ProfileVersion[] Games { get; private set; } = new ProfileVersion[0];
 
+        // about the program itself rather than a game, listed in its own section
+        public bool AboutProgram { get; private set; }
+
         public GuidePrograms Programs { get; private set; } = GuidePrograms.Editor;
 
         // a guide someone else keeps online opens in the browser instead
@@ -38,14 +41,14 @@ namespace Frosty.Core.Windows
 
         private const string OnlineTip = "Opens in your browser. Written for J-Lyt's Frosty. The steps work the same in this Frosty, so you don't need to download another one.";
 
-        public static readonly Guide VeilguardSwapLibrary = new Guide { Title = "Veilguard: Making a Custom Swap Library", File = "VeilguardSwapLibrary.txt", Games = new[] { ProfileVersion.DragonAgeTheVeilguard }, Programs = GuidePrograms.Both };
+        public static readonly Guide VeilguardSwapLibrary = new Guide { Title = "Making a Custom Swap Library", File = "VeilguardSwapLibrary.txt", Games = new[] { ProfileVersion.DragonAgeTheVeilguard }, Programs = GuidePrograms.Both };
 
         public static readonly Guide[] All =
         {
-            new Guide { Title = "Veilguard: Editing Cloth Meshes", File = "VeilguardCloth.txt", Games = new[] { ProfileVersion.DragonAgeTheVeilguard } },
+            new Guide { Title = "Editing Cloth Meshes", File = "VeilguardCloth.txt", Games = new[] { ProfileVersion.DragonAgeTheVeilguard } },
             VeilguardSwapLibrary,
-            new Guide { Title = "Veilguard: Library Mods and Bundles, by Maze (online)", Url = "https://www.nexusmods.com/dragonagetheveilguard/mods/2473", Tip = OnlineTip, Games = new[] { ProfileVersion.DragonAgeTheVeilguard }, Programs = GuidePrograms.Both },
-            new Guide { Title = "Veilguard: Beginner's Guide to the Editor, by Gabett (online)", Url = "https://docs.google.com/document/d/1_S15sW7wtlIreNaxkDAQ6O-vTgj27dDHb4W-vMl17XE/edit?tab=t.0", Tip = OnlineTip, Games = new[] { ProfileVersion.DragonAgeTheVeilguard } }
+            new Guide { Title = "Library Mods and Bundles, by Maze (online)", Url = "https://www.nexusmods.com/dragonagetheveilguard/mods/2473", Tip = OnlineTip, Games = new[] { ProfileVersion.DragonAgeTheVeilguard }, Programs = GuidePrograms.Both },
+            new Guide { Title = "Beginner's Guide to the Editor, by Gabett (online)", Url = "https://docs.google.com/document/d/1_S15sW7wtlIreNaxkDAQ6O-vTgj27dDHb4W-vMl17XE/edit?tab=t.0", Tip = OnlineTip, Games = new[] { ProfileVersion.DragonAgeTheVeilguard } }
         };
 
         public static IEnumerable<Guide> ForLoadedGame()
@@ -78,6 +81,56 @@ namespace Frosty.Core.Windows
                 text = reader.ReadToEnd();
             }
             viewer.Document = Build(text);
+        }
+
+        // TEST ONLY: shows the sections with no guides too; turn off once the sections pass
+        private static readonly bool ShowEmptySections = true;
+
+        // Help > Guides: the loaded game's guides, then guides for any game, then the program's own, each under a grey label; false when there are none
+        public static bool FillMenu(MenuItem menu, double itemHeight = double.NaN)
+        {
+            List<Guide> guides = Guide.ForLoadedGame().ToList();
+            string game = (ProfilesLibrary.DisplayName ?? "").Replace("\u2122", "").Replace("\u00AE", "").Trim();
+            var sections = new[]
+            {
+                new { Label = game, Guides = guides.Where(g => !g.AboutProgram && g.Games.Length > 0).ToList() },
+                new { Label = "All Games", Guides = guides.Where(g => !g.AboutProgram && g.Games.Length == 0).ToList() },
+                new { Label = App.IsEditor ? "Editor" : "Mod Manager", Guides = guides.Where(g => g.AboutProgram).ToList() }
+            };
+
+            menu.Items.Clear();
+            foreach (var section in sections)
+            {
+                if (section.Guides.Count == 0 && !ShowEmptySections)
+                {
+                    continue;
+                }
+
+                if (menu.Items.Count > 0)
+                {
+                    menu.Items.Add(new Separator());
+                }
+                menu.Items.Add(SectionLabel(section.Label, itemHeight));
+                foreach (Guide guide in section.Guides)
+                {
+                    Guide shown = guide;
+                    MenuItem item = new MenuItem { Header = guide.Title, ToolTip = guide.Tip, Height = itemHeight };
+                    item.Click += (s, e) => Show(shown);
+                    menu.Items.Add(item);
+                }
+                if (section.Guides.Count == 0)
+                {
+                    menu.Items.Add(SectionLabel("No guides yet", itemHeight, false));
+                }
+            }
+            return guides.Count > 0 || ShowEmptySections;
+        }
+
+        private static MenuItem SectionLabel(string text, double height, bool bold = true)
+        {
+            TextBlock header = new TextBlock { Text = text, FontSize = 11, FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal, FontStyle = bold ? FontStyles.Normal : FontStyles.Italic };
+            header.SetResourceReference(TextBlock.ForegroundProperty, "SecondaryFontBrush");
+            return new MenuItem { Header = header, Height = height, IsHitTestVisible = false, Focusable = false };
         }
 
         // the window stays open next to the work, one per guide

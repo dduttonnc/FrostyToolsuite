@@ -316,13 +316,9 @@ namespace FrostyEditor.Windows
                 InitFifaMenu();
             }
 
-            // Help > Guides lists the guides for the loaded game
-            foreach (Guide guide in Guide.ForLoadedGame())
+            // Help > Guides lists the guides for the loaded game, any game and the Editor itself
+            if (GuideWindow.FillMenu(guidesMenuItem, 22))
             {
-                Guide shown = guide;
-                MenuItem item = new MenuItem { Header = guide.Title, Height = 22, ToolTip = guide.Tip };
-                item.Click += (s, e) => GuideWindow.Show(shown);
-                guidesMenuItem.Items.Add(item);
                 guidesMenuItem.Visibility = Visibility.Visible;
             }
         }
