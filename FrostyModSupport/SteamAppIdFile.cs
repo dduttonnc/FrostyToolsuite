@@ -22,10 +22,13 @@ namespace Frosty.ModSupport
                 {
                     if (!ours)
                         return null;
-                    if (File.Exists(file) && File.ReadAllText(file).Trim() == appId)
+                    bool unchanged = !File.Exists(file) || File.ReadAllText(file).Trim() == appId;
+                    if (unchanged)
                         File.Delete(file);
                     File.Delete(marker);
-                    return "Skip Steam Restart off: removed Frosty's steam_appid.txt from the game folder.";
+                    return unchanged
+                        ? "Skip Steam Restart off: removed Frosty's steam_appid.txt from the game folder."
+                        : "Skip Steam Restart off: steam_appid.txt in the game folder was changed since Frosty added it; leaving it.";
                 }
 
                 if (File.Exists(file))
@@ -35,8 +38,9 @@ namespace Frosty.ModSupport
                     return ours ? "Skip Steam Restart: steam_appid.txt is in place." : "Skip Steam Restart: the game folder already has a steam_appid.txt; leaving it.";
                 }
 
-                File.WriteAllText(file, appId);
+                // marker first, so a failed write never leaves a file that looks like the player's own
                 File.WriteAllText(marker, "");
+                File.WriteAllText(file, appId);
                 return "Skip Steam Restart: added steam_appid.txt to the game folder.";
             }
             catch (Exception ex)

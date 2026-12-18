@@ -1325,7 +1325,7 @@ namespace Frosty.Core.Windows
 
         [Category("Steam")]
         [DisplayName("Skip Steam Restart")]
-        [Description("Last resort, Steam copies only. Leave it off unless the game closes right after launch with mods and Early Mod Loader didn't help.\r\n\r\nSteam running in Windows compatibility mode passes that mode on to the game when it restarts it, and Frosty's mod support can't load then. This puts a steam_appid.txt file in the game folder so Steam doesn't restart the game. The Steam overlay may not show. The permanent fix is taking Steam out of compatibility mode. Turning this off removes Frosty's file.")]
+        [Description("Last resort, Steam copies only. Leave it off unless the game closes right after launch with mods and Early Mod Loader didn't help.\r\n\r\nSteam running in Windows compatibility mode passes that mode on to the game when it restarts it, and Frosty's mod support can't load then. This puts a steam_appid.txt file in the game folder so Steam doesn't restart the game. The Steam overlay may not show. The permanent fix is taking Steam out of compatibility mode. Turning this off removes Frosty's file on the next launch.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool SteamNoRestart { get; set; } = false;
 

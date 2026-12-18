@@ -1,7 +1,9 @@
+using FrostySdk;
 using Microsoft.Win32;
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -11,24 +13,47 @@ namespace Frosty.Core
     // and Frosty's loader files don't load in a game running in that mode
     public static class SteamCompatMode
     {
+        // a Steam head, or a newer Steam patch Frosty doesn't know yet
+        public static bool IsSteamCopy(string gamePath, uint head)
+        {
+            return GameVersions.DragonAgeTheVeilguardSteam.Contains((int)head)
+                || (gamePath ?? "").IndexOf("\\steamapps\\", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
         // the compatibility mode Steam runs in, or null if none was found
         public static string Find()
         {
+            bool readSteam = false;
+            Process[] processes = new Process[0];
             try
             {
-                foreach (Process steam in Process.GetProcessesByName("steam"))
-                {
-                    using (steam)
-                    {
-                        string layer = ReadEnvironmentVariable(steam.Id, "__COMPAT_LAYER");
-                        if (!string.IsNullOrWhiteSpace(layer))
-                            return layer.Trim();
-                    }
-                }
+                processes = Process.GetProcessesByName("steam");
             }
             catch (Exception)
             {
             }
+
+            foreach (Process steam in processes)
+            {
+                using (steam)
+                {
+                    try
+                    {
+                        if (!ReadEnvironmentVariable(steam.Id, "__COMPAT_LAYER", out string layer))
+                            continue;
+                        readSteam = true;
+                        if (!string.IsNullOrWhiteSpace(layer))
+                            return layer.Trim();
+                    }
+                    catch (Exception)
+                    {
+                    }
+                }
+            }
+
+            // a running Steam with no layer wins over a stale registry entry
+            if (readSteam)
+                return null;
 
             foreach (RegistryKey hive in new[] { Registry.CurrentUser, Registry.LocalMachine })
             {
@@ -81,35 +106,41 @@ namespace Frosty.Core
         private static extern bool CloseHandle(IntPtr handle);
 
         // reads the native (64-bit) environment block, which a 32-bit steam.exe also has
-        private static string ReadEnvironmentVariable(int processId, string variable)
+        private static bool ReadEnvironmentVariable(int processId, string variable, out string value)
         {
+            value = null;
             if (!Environment.Is64BitProcess)
-                return null;
+                return false;
 
             IntPtr process = OpenProcess(ProcessQueryLimitedInformation | ProcessVmRead, false, processId);
             if (process == IntPtr.Zero)
-                return null;
+                return false;
 
             try
             {
                 ProcessBasicInformation info = new ProcessBasicInformation();
                 if (NtQueryInformationProcess(process, 0, ref info, Marshal.SizeOf(info), out _) != 0 || info.PebBaseAddress == IntPtr.Zero)
-                    return null;
+                    return false;
 
                 // PEB.ProcessParameters, then RTL_USER_PROCESS_PARAMETERS.Environment
                 IntPtr parameters = ReadPointer(process, info.PebBaseAddress + 0x20);
                 IntPtr environment = parameters == IntPtr.Zero ? IntPtr.Zero : ReadPointer(process, parameters + 0x80);
                 if (environment == IntPtr.Zero)
-                    return null;
+                    return false;
 
                 string block = ReadBlock(process, environment);
+                if (block.Length == 0)
+                    return false;
                 string prefix = variable + "=";
                 foreach (string entry in block.Split('\0'))
                 {
                     if (entry.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                        return entry.Substring(prefix.Length);
+                    {
+                        value = entry.Substring(prefix.Length);
+                        break;
+                    }
                 }
-                return null;
+                return true;
             }
             finally
             {
