@@ -138,9 +138,9 @@ namespace Frosty.Core.Windows
                 }
             };
 
-            Application.Current.MainWindow.TaskbarItemInfo.ProgressState = TaskbarItemProgressState.Normal;
+            TaskbarProgress.For(Application.Current.MainWindow).ProgressState = TaskbarItemProgressState.Normal;
 
-            BindingOperations.SetBinding(Application.Current.MainWindow.TaskbarItemInfo, TaskbarItemInfo.ProgressValueProperty, new Binding("Progress")
+            BindingOperations.SetBinding(TaskbarProgress.For(Application.Current.MainWindow), TaskbarItemInfo.ProgressValueProperty, new Binding("Progress")
             {
                 Converter = new DelegateBasedValueConverter(),
                 ConverterParameter = new Func<object, object>(delegate (object value) {
@@ -209,7 +209,7 @@ namespace Frosty.Core.Windows
                 Interlocked.Decrement(ref running);
             }
 
-            Application.Current.MainWindow.TaskbarItemInfo.ProgressState = TaskbarItemProgressState.None;
+            TaskbarProgress.For(Application.Current.MainWindow).ProgressState = TaskbarItemProgressState.None;
 
             // [Fork] its animation would keep running after the window closes
             taskProgressBar.IsIndeterminate = false;
@@ -236,7 +236,7 @@ namespace Frosty.Core.Windows
             Application.Current.Dispatcher.Invoke(() =>
             {
                 taskProgressBar.IsIndeterminate = newIndeterminate;
-                Application.Current.MainWindow.TaskbarItemInfo.ProgressState = (newIndeterminate) ? TaskbarItemProgressState.Indeterminate : TaskbarItemProgressState.Normal;
+                TaskbarProgress.For(Application.Current.MainWindow).ProgressState = (newIndeterminate) ? TaskbarItemProgressState.Indeterminate : TaskbarItemProgressState.Normal;
             });
         }
 
