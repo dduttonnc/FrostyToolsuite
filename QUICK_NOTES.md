@@ -30,6 +30,9 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 - Safety copies made before a restore are kept for 30 days
 - Linux: safety copies go to your own Documents folder, and saving a backup inside the Proton prefix asks first (tested on a Steam Deck)
 
+### Performance
+- Removing, uninstalling or adding lots of mods at once is much faster, and so is the Resources tab
+
 ### General
 - .daimod files are only mentioned when Dragon Age: Inquisition is loaded
 

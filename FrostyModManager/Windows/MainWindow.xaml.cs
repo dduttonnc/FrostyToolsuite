@@ -482,6 +482,7 @@ namespace FrostyModManager
         public int FirstModToModifyIndex { get; private set; } = -1;
 
         private readonly int nameHash;
+        public int NameHash => nameHash;
         private List<ModAction> mods = new List<ModAction>();
         private List<int> addBundles = new List<int>();
 
@@ -1017,8 +1018,7 @@ namespace FrostyModManager
         {
             int selectedIndex = appliedModsList.SelectedIndex;
 
-            foreach (FrostyAppliedMod mod in appliedModsList.SelectedItems)
-                selectedPack.RemoveMod(mod);
+            selectedPack.RemoveMods(appliedModsList.SelectedItems.Cast<FrostyAppliedMod>().ToList());
 
             appliedModsList.Items.Refresh();
 
@@ -1695,10 +1695,10 @@ namespace FrostyModManager
                         DeleteModFiles(fi.FullName, inUse);
                     }
                 }
-
-                // Re-run filter since we might be filtering on applied mods.
-                RefreshFilter();
             }
+
+            // [Fork] once after the loop: a full list refresh per mod made big uninstalls slow
+            RefreshFilter();
 
             availableModsList.SelectedItem = null;
             ICollectionView view = CollectionViewSource.GetDefaultView(availableModsList.ItemsSource);
@@ -3800,6 +3800,7 @@ namespace FrostyModManager
             {
                 if (AddPack(UniquePackName(packManifest.name)))
                 {
+                    List<IFrostyMod> packMods = new List<IFrostyMod>();
                     foreach (string modName in packManifest.mods)
                     {
                         FrostyMod mod = availableMods.Find((IFrostyMod a) =>
@@ -3808,8 +3809,9 @@ namespace FrostyModManager
                         }) as FrostyMod;
 
                         if (mod != null)
-                            selectedPack.AddMod(mod);
+                            packMods.Add(mod);
                     }
+                    selectedPack.AddMods(packMods);
 
                     appliedModsList.Items.Refresh();
 
@@ -4041,8 +4043,7 @@ namespace FrostyModManager
             if (DaiRefuseOfficialPatch(selected) && selected.All(DaiOfficialPatch.Is))
                 return;
 
-            foreach (IFrostyMod mod in selected)
-                selectedPack.AddMod(mod);
+            selectedPack.AddMods(selected);
             ClearNewMods(selected);
 
             appliedModsList.Items.Refresh();
@@ -4061,7 +4062,10 @@ namespace FrostyModManager
             AppliedModsChangedForFilter();
             UpdateAppliedCategories();
             UpdateV2Counts();
-            if (tabControl.SelectedItem.Equals(conflictsTabItem))
+            // [Fork] Delete Everywhere changes the pack once per mod, so the Resources tab updates once when it ends
+            if (deletingMods)
+                conflictsSkipped = true;
+            else if (tabControl.SelectedItem.Equals(conflictsTabItem))
                 UpdateConflicts();
 
             conflictsTabItem.Visibility = Visibility.Visible;
@@ -4096,6 +4100,7 @@ namespace FrostyModManager
 
             StringBuilder sb = new StringBuilder();
             List<ModResourceInfo> totalResourceList = new List<ModResourceInfo>();
+            Dictionary<int, int> resourceIndex = new Dictionary<int, int>();
             List<string> replacementTitles = new List<string>();
 
             CancellationTokenSource cancelToken = new CancellationTokenSource();
@@ -4143,14 +4148,7 @@ namespace FrostyModManager
                                         resourceName = arr[1];
                                     }
 
-                                    int index = totalResourceList.FindIndex((ModResourceInfo a) => a.Equals(resType + "/" + resourceName));
-
-                                    if (index == -1)
-                                    {
-                                        ModResourceInfo resInfo = new ModResourceInfo(resourceName, resType);
-                                        totalResourceList.Add(resInfo);
-                                        index = totalResourceList.Count - 1;
-                                    }
+                                    int index = ResourceIndex(totalResourceList, resourceIndex, resourceName, resType);
 
                                     cancelToken.Token.ThrowIfCancellationRequested();
 
@@ -4174,7 +4172,7 @@ namespace FrostyModManager
                                                 foreach (string actionString in handler.GetResourceActions(resource.Name, mod.GetResourceData(resource)))
                                                 {
                                                     string[] arr = actionString.Split(';');
-                                                    AddResourceAction(totalResourceList, mod.Filename, mod.ModDetails.Title, arr[0], arr[1], (ModPrimaryActionType)Enum.Parse(typeof(ModPrimaryActionType), arr[2]));
+                                                    AddResourceAction(totalResourceList, resourceIndex, mod.Filename, mod.ModDetails.Title, arr[0], arr[1], (ModPrimaryActionType)Enum.Parse(typeof(ModPrimaryActionType), arr[2]));
                                                 }
                                                 primaryAction = ModPrimaryActionType.Merge;
                                             }
@@ -4321,17 +4319,22 @@ namespace FrostyModManager
             column.Width = double.NaN;
         }
 
-        private void AddResourceAction(List<ModResourceInfo> totalResourceList, string modName, string modTitle, string resourceName, string resourceType, ModPrimaryActionType type)
+        private void AddResourceAction(List<ModResourceInfo> totalResourceList, Dictionary<int, int> resourceIndex, string modName, string modTitle, string resourceName, string resourceType, ModPrimaryActionType type)
         {
-            int index = totalResourceList.FindIndex((ModResourceInfo a) => a.Equals(resourceType + "/" + resourceName));
-            if (index == -1)
-            {
-                ModResourceInfo resInfo = new ModResourceInfo(resourceName, resourceType);
-                totalResourceList.Add(resInfo);
-                index = totalResourceList.Count - 1;
-            }
-
+            int index = ResourceIndex(totalResourceList, resourceIndex, resourceName, resourceType);
             totalResourceList[index].AddMod(modName, modTitle, type, null);
+        }
+
+        // [Fork] looked up by name hash, the same match as before without searching the whole list each time
+        private static int ResourceIndex(List<ModResourceInfo> totalResourceList, Dictionary<int, int> resourceIndex, string resourceName, string resourceType)
+        {
+            ModResourceInfo resInfo = new ModResourceInfo(resourceName, resourceType);
+            if (resourceIndex.TryGetValue(resInfo.NameHash, out int index))
+                return index;
+
+            totalResourceList.Add(resInfo);
+            resourceIndex.Add(resInfo.NameHash, totalResourceList.Count - 1);
+            return totalResourceList.Count - 1;
         }
 
         private void tabControlPrimary_SelectionChanged(object sender, SelectionChangedEventArgs e)
