@@ -16,7 +16,7 @@ The Editor was not released in this version. These changes will be in the first 
 ### New
 - DAI batch export: Export Folder... on a folder in the Data Explorer (tick more folders in the window, or the whole game; also Tools > Batch Export...), Export Selected... and Export With Textures... in the list. Meshes and textures on several threads (Slow storage box for hard drives, Faster mesh export box for quicker but bigger FBX files), skeletons picked from the mesh name, a log of anything skipped
 - DAV: new Reshape Cloth Simulation tick box in the mesh import window. Tick it after you reshaped the cloth part of a cape, skirt or hair, and the cloth hangs and moves in its new shape and is no longer pulled back to the old one. Off by default and still being tested (first in-game tests by flowersforthemachines)
-- Help > Guides: how-to guides inside the Editor that stay open next to your work. For Veilguard: editing cloth meshes, Naerys's guide to making a custom swap library, and links to Maze's library mods guide and Gabett's beginner's guide to the Editor
+- Help > Guides: how-to guides inside the Editor that stay open next to your work. For Veilguard: editing cloth meshes, Naerys's guide to making a custom swap library, and links to Maze's library mods guide and Gabett's beginner's guide to the Editor. For games the sound import works on: replacing sounds and voice lines
 - Import Project and File > Open also take old-format mods (.fbmod with an _01.archive file next to it), from early Frosty Editors or converted from a .daimod
 
 ### UI
@@ -38,7 +38,7 @@ The Editor was not released in this version. These changes will be in the first 
 - Exporting a mod no longer crashes on weapon difficulty tables and other plugin-saved assets from early projects or imported mods
 - .daimod files are only mentioned when Dragon Age: Inquisition is loaded
 - Replacing a sound with a longer one no longer crashes
-- An imported sound matches the channels and sample rate of the track it replaces. This should stop a replaced voice line from silencing the rest of its conversation (still being tested in game)
+- An imported sound matches the channels and sample rate of the track it replaces. The changed sound data is stored uncompressed like the game's own, which stops a replaced voice line from silencing the rest of its conversation (tested in DAI so far; import a sound again if it was imported with an older build)
 - DAV: a mesh imports straight back from the FBX the Editor exported, without the "at least one UV channel" error
 - Mesh export keeps the tangents of meshes that store them with the binormal sign (some DAV outfits came back black in the Editor and sparkling in game)
 - DAV: cloth meshes (capes, skirts, hair with physics) no longer explode in game after a mesh import that adds or removes vertices (found by flowersforthemachines and ɱετλτίκί)

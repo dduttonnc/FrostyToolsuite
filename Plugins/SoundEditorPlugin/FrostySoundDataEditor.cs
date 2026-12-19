@@ -662,8 +662,10 @@ namespace SoundEditorPlugin
 
             resultBuf = SoundImport.Splice(chunkData, start, end, resultBuf);
 
+            // [Editor fix] the game jumps to each track inside the chunk, which fails on compressed data
+            App.AssetManager.ModifyChunkUncompressed(chunkEntry.Id, resultBuf);
+
             // [Editor fix] linked right away, so a revert after an error takes the chunk along
-            App.AssetManager.ModifyChunk(chunkEntry.Id, resultBuf);
             Dispatcher?.Invoke(() => { (AssetEntry as EbxAssetEntry).LinkAsset(chunkEntry); });
 
             foreach (int seg in laterSegments)
