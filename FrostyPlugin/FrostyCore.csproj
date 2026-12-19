@@ -546,6 +546,7 @@
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Credits.txt" />
+    <Resource Include="Guides\ReplacingSounds.txt" />
     <Resource Include="Guides\VeilguardCloth.txt" />
     <Resource Include="Guides\VeilguardSwapLibrary.txt" />
     <Resource Include="Guides\SwapLibrary\image01.png" />

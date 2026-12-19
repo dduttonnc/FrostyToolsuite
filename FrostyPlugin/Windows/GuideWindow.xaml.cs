@@ -39,6 +39,9 @@ namespace Frosty.Core.Windows
 
         public string Tip { get; private set; }
 
+        // an extra test of the loaded game, for what a list of games can't say
+        public Func<bool> When { get; private set; }
+
         private const string OnlineTip = "Opens in your browser. Written for J-Lyt's Frosty. The steps work the same in this Frosty, so you don't need to download another one.";
 
         public static readonly Guide VeilguardSwapLibrary = new Guide { Title = "Making a Custom Swap Library", File = "VeilguardSwapLibrary.txt", Games = new[] { ProfileVersion.DragonAgeTheVeilguard }, Programs = GuidePrograms.Both };
@@ -48,13 +51,26 @@ namespace Frosty.Core.Windows
             new Guide { Title = "Editing Cloth Meshes", File = "VeilguardCloth.txt", Games = new[] { ProfileVersion.DragonAgeTheVeilguard } },
             VeilguardSwapLibrary,
             new Guide { Title = "Library Mods and Bundles, by Maze (online)", Url = "https://www.nexusmods.com/dragonagetheveilguard/mods/2473", Tip = OnlineTip, Games = new[] { ProfileVersion.DragonAgeTheVeilguard }, Programs = GuidePrograms.Both },
-            new Guide { Title = "Beginner's Guide to the Editor, by Gabett (online)", Url = "https://docs.google.com/document/d/1_S15sW7wtlIreNaxkDAQ6O-vTgj27dDHb4W-vMl17XE/edit?tab=t.0", Tip = OnlineTip, Games = new[] { ProfileVersion.DragonAgeTheVeilguard } }
+            new Guide { Title = "Beginner's Guide to the Editor, by Gabett (online)", Url = "https://docs.google.com/document/d/1_S15sW7wtlIreNaxkDAQ6O-vTgj27dDHb4W-vMl17XE/edit?tab=t.0", Tip = OnlineTip, Games = new[] { ProfileVersion.DragonAgeTheVeilguard } },
+            new Guide { Title = "Replacing Sounds and Voice Lines", File = "ReplacingSounds.txt", When = HasImportableSounds }
         };
+
+        // the sound import takes SoundWaveAsset sounds; games newer than 1.0.6.3's list wait until their audio is looked at
+        private static bool HasImportableSounds()
+        {
+            if (ProfilesLibrary.DataVersion >= (int)ProfileVersion.Fifa21 || App.AssetManager == null)
+            {
+                return false;
+            }
+
+            Type type = TypeLibrary.GetType("SoundWaveAsset");
+            return type != null && type.GetProperty("RuntimeVariations") != null && App.AssetManager.EnumerateEbx("SoundWaveAsset").Any();
+        }
 
         public static IEnumerable<Guide> ForLoadedGame()
         {
             GuidePrograms program = App.IsEditor ? GuidePrograms.Editor : GuidePrograms.ModManager;
-            return All.Where(g => (g.Programs & program) != 0 && (g.Games.Length == 0 || ProfilesLibrary.IsLoaded(g.Games)));
+            return All.Where(g => (g.Programs & program) != 0 && (g.Games.Length == 0 || ProfilesLibrary.IsLoaded(g.Games)) && (g.When == null || g.When()));
         }
     }
 

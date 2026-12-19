@@ -1,0 +1,42 @@
+﻿# Replacing sounds and voice lines
+
+You can replace a sound effect, a piece of music or a single voice line with your own .wav or .mp3. The import works on sounds of the type SoundWaveAsset, which is what Dragon Age: Inquisition and Mass Effect: Andromeda use. It has been tested in game in Dragon Age: Inquisition so far. Newer games, Veilguard among them, can't take imported sounds yet, and this guide isn't listed for them.
+
+## The short version
+
+1. Find the sound in the Data Explorer and open it. A voice-over asset holds every line of one conversation as its tracks.
+2. Play the tracks to find the one you want to replace.
+3. Right-click that track and pick **Import**, then choose your .wav or .mp3.
+4. Play the track again to hear your version. Save, and use File > Export to Mod.
+
+Only the track you import into changes. The other lines of the conversation stay as the game has them.
+
+## Your audio file
+
+- Mono or stereo, and any sample rate. The Editor converts the file to the channels and sample rate of the track it replaces, so you don't have to match them yourself.
+- A sound with more than two channels needs a file with the same number of channels.
+- A replacement about as long as the original is the safe choice. Much longer or shorter lines haven't been tested in game yet.
+- The new track is stored as plain 16-bit audio, which takes more room than the game's own. A mod with replaced lines is bigger than you might expect, and that is normal.
+
+Keep the Log open while you import. Anything the Editor couldn't do is written there.
+
+## Sounds imported with an older Editor
+
+> A sound you imported with an older Editor has to be imported again. Exporting the mod again is not enough, because the project still holds the old sound data.
+
+With the old import, the replaced line could play while every other line of the conversation stayed silent, or the line cut off with a pop. To fix such a project, right-click the sound in the Data Explorer and pick Revert, then import your files into it again and export the mod.
+
+## Use the Import on the track
+
+Always replace a sound through the track's right-click menu. Don't import the sound's data through View > Chunk/Res Editor. Data imported there is stored compressed, and the game can't play a sound from it properly. That is what broke replaced voice lines before.
+
+## Known limits
+
+- Veilguard and other newer games keep their sounds in another type. There the Log says `Importing isn't supported for this kind of sound yet`.
+- A few sounds have seek tables, which the import doesn't rewrite. Seeking is turned off for that sound and the Log says so. Voice lines in Dragon Age: Inquisition don't have them.
+- When two tracks of a sound share the same audio data, the Log says so and nothing is imported.
+- A very long file is cut off, and the Log says after how many seconds.
+
+## When you ask for help
+
+Send the name of the sound, which track you replaced, your audio file, the lines from the Log, and say what you hear in game.
