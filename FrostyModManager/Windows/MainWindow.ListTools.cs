@@ -126,7 +126,7 @@ namespace FrostyModManager
 
         private const string RootGroupKey = "RootDescriptionGroup";
         private const string RootGroupNameKey = "RootDescriptionGroupName";
-        internal const string DefaultRootGroupName = "Needs Custom Swap Library";
+        internal static string DefaultRootGroupName => SwapModsCombined ? "Swap Mods" : "Needs Custom Swap Library";
         private static bool RootDescriptionGroupOn => Config.Get<bool>(RootGroupKey, true);
         private static bool IsRootDescriptionGroup(string name) => name == ModCategoryGrouping.RootDescriptionCategory;
 
@@ -140,7 +140,13 @@ namespace FrostyModManager
             }
         }
 
-        internal const string SwapLibraryGroupTip = "These mods change the root description file. Each works on its own.\nTwo or more together can make bodies invisible in game, unless you make a custom swap library for them.\n\nRight-click to rename this group. Turn it off in Options > Main Window > Mod Lists.";
+        // [DAV fix] Combine Swap Mods merges their bundles while applying mods, so no custom swap library is needed
+        internal static bool SwapModsCombined => ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard) && Config.Get<bool>(VeilguardOptionsData.CombineSwapModsKey, true);
+
+        internal static string SwapLibraryGroupTip => (SwapModsCombined
+            ? "These mods change the root description file. When you apply two or more of them, Frosty combines their bundles (Combine Swap Mods, experimental).\nIf one doesn't show in game, turn that off in Options > Dragon Age The Veilguard and make a custom swap library."
+            : "These mods change the root description file. Each works on its own.\nTwo or more together can make bodies invisible in game, unless you make a custom swap library for them.")
+            + "\n\nRight-click to rename this group. Turn it off in Options > Main Window > Mod Lists.";
 
         // [DAV fix] Naerys's guide to making a custom swap library, shown in Frosty with a link to her online copy; null hides the links
         internal static readonly Guide SwapLibraryTutorial = Guide.VeilguardSwapLibrary;
@@ -198,7 +204,7 @@ namespace FrostyModManager
             items.Add(reset);
             MenuItem delete = CategoryMenuItem("Delete Group", null);
             delete.IsEnabled = false;
-            delete.ToolTip = "This group is made by Frosty, so it can't be deleted.\nTo turn it off, untick " + DefaultRootGroupName + " Group in Options > Main Window > Mod Lists.";
+            delete.ToolTip = "This group is made by Frosty, so it can't be deleted.\nTo turn it off, untick Needs Custom Swap Library Group in Options > Main Window > Mod Lists.";
             ToolTipService.SetShowOnDisabled(delete, true);
             items.Add(delete);
             if (SwapLibraryTutorial != null)

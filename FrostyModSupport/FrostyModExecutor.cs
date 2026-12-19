@@ -1,5 +1,6 @@
 ﻿using Frosty.Controls;
 using Frosty.Core;
+using Frosty.Core.Handlers;
 using Frosty.Core.Mod;
 using Frosty.Hash;
 using FrostySdk;
@@ -573,6 +574,12 @@ namespace Frosty.ModSupport
         private static bool DaiShadowRepairOn => Config.Get<bool>(Frosty.Core.Windows.DaiPatchVersionOptionsData.ShadowRepairKey, true, ConfigScope.Game);
         private static bool DaiHairLodFixOn => Config.Get<bool>(Frosty.Core.Windows.DaiPatchVersionOptionsData.HairLodKey, false, ConfigScope.Game);
 
+        private static bool IsDav => ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard);
+        private static bool DavCombineSwapModsOn => Config.Get<bool>(Frosty.Core.Windows.VeilguardOptionsData.CombineSwapModsKey, true);
+
+        // [DAV fix] set when two or more mods change the root description file, so their bundle lists are combined
+        private SwapLibraryActionHandler m_swapLibrary;
+
         // an option that changes what is written is part of the marker, so switching it rebuilds ModData once
         // [Fork] the marker also notes when mods.json was written, so ModData another Frosty version rebuilt is noticed
         private string ModsJsonStamp(string modDataPath)
@@ -581,7 +588,7 @@ namespace Frosty.ModSupport
             return modsJson.Exists ? "mods.json " + modsJson.LastWriteTimeUtc.Ticks + " " + modsJson.Length : "";
         }
 
-        private static string ModDataMarker => DataVersions.ModDataVersion.ToString() + ((IsDai && !DaiShadowRepairOn) ? " shadow repair off" : "") + ((IsDai && DaiHairLodFixOn) ? " hair lods" : "");
+        private static string ModDataMarker => DataVersions.ModDataVersion.ToString() + ((IsDai && !DaiShadowRepairOn) ? " shadow repair off" : "") + ((IsDai && DaiHairLodFixOn) ? " hair lods" : "") + ((IsDav && !DavCombineSwapModsOn) ? " swap mods not combined" : "");
 
         private void AddChunkSuperBundles(ChunkAssetEntry chunkEntry, HashSet<int> bundles, List<int> superBundles)
         {
@@ -638,10 +645,19 @@ namespace Frosty.ModSupport
                 {
                     if (resource.IsModified || !m_modifiedEbx.ContainsKey(resource.Name))
                     {
-                        if (resource.HasHandler)
+                        bool combineSwap = m_swapLibrary != null && resource.IsModified && !resource.HasHandler && SwapLibraryActionHandler.IsDescription(resource.Name);
+                        if (resource.HasHandler || combineSwap)
                         {
                             HandlerExtraData extraData;
                             byte[] data = fmod.GetResourceData(resource);
+
+                            // [DAV fix] a plain copy an earlier mod put here is replaced, as a later plain copy would have done
+                            if (combineSwap && m_modifiedEbx.TryGetValue(resource.Name, out EbxAssetEntry plain) && !(plain.ExtraData is HandlerExtraData))
+                            {
+                                ReleaseArchiveRef(plain.Sha1);
+                                if (m_modifiedEbx.TryRemove(resource.Name, out _))
+                                    m_numArchiveEntries--;
+                            }
 
                             if (m_modifiedEbx.TryGetValue(resource.Name, out EbxAssetEntry entry))
                             {
@@ -655,7 +671,7 @@ namespace Frosty.ModSupport
                                 resource.FillAssetEntry(entry);
                                 // the rest of the chunk will be populated via the handler
 
-                                ICustomActionHandler handler = App.PluginManager.GetCustomHandler((uint)resource.Handler);
+                                IModCustomActionHandler handler = combineSwap ? (IModCustomActionHandler)m_swapLibrary : App.PluginManager.GetCustomHandler((uint)resource.Handler);
                                 if (handler != null)
                                     extraData.Handler = handler;
 
@@ -1835,6 +1851,11 @@ namespace Frosty.ModSupport
 
                 if (DiagnosticLog.Enabled)
                     LogDiagnostics(() => LogModDiagnostics(modList));
+
+                int swapMods = IsDav && DavCombineSwapModsOn ? modList.Count(mod => mod.NewFormat && mod.Resources.Any(r => r.Type == ModResourceType.Ebx && r.IsModified && !r.HasHandler && SwapLibraryActionHandler.IsDescription(r.Name))) : 0;
+                m_swapLibrary = swapMods >= 2 ? new SwapLibraryActionHandler(() => m_loadingMod) : null;
+                if (m_swapLibrary != null)
+                    App.Logger.Log("Swap mods: {0} applied mods change the root description file, combining their bundles (experimental, Options > Dragon Age The Veilguard)", swapMods);
 
                 // Load Mod Resources
                 int currentMod = 0;
