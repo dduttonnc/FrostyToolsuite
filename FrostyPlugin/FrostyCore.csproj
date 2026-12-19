@@ -292,6 +292,7 @@
     <Compile Include="ModImport.cs" />
     <Compile Include="ProjectImport.cs" />
     <Compile Include="Handlers\LegacyCustomActionHandler.cs" />
+    <Compile Include="Handlers\SwapLibraryActionHandler.cs" />
     <Compile Include="Interfaces\IEditorWindow.cs" />
     <Compile Include="Legacy\LegacyFileEntry.cs" />
     <Compile Include="Legacy\LegacyFileManager.cs" />

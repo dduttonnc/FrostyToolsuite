@@ -795,7 +795,7 @@ namespace FrostyModManager
             if (parameter as string == "tip")
                 return path == ModCategoryGrouping.RootDescriptionCategory ? MainWindow.SwapLibraryGroupTip : null;
             if (parameter as string == "swapLink")
-                return path == ModCategoryGrouping.RootDescriptionCategory && MainWindow.SwapLibraryTutorial != null ? Visibility.Visible : Visibility.Collapsed;
+                return path == ModCategoryGrouping.RootDescriptionCategory && MainWindow.SwapLibraryTutorial != null && !MainWindow.SwapModsCombined ? Visibility.Visible : Visibility.Collapsed;
             if (path == ModCategoryGrouping.RootDescriptionCategory)
                 return MainWindow.RootGroupName;
             return nested ? ModCategoryGrouping.LastPart(path) : value;
