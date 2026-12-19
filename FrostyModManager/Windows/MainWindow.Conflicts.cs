@@ -57,10 +57,16 @@ namespace FrostyModManager
             return mods.Count >= 2 ? mods : null;
         }
 
+        internal static string SwapLibraryTitle => SwapModsCombined ? "Swap Mods Combined" : "Custom Swap Library Needed";
+
         internal static string SwapLibraryWarning(int count)
         {
-            return (count == 2 ? "These 2 applied mods both change" : $"These {count} applied mods all change")
-                + " the root description file. Each works on its own, but together they can make bodies invisible in game unless you make a custom swap library for them.\r\n\r\n"
+            string start = count == 2 ? "These 2 applied mods both change" : $"These {count} applied mods all change";
+            if (SwapModsCombined)
+                return start + " the root description file. Frosty combines their bundles for you while applying mods (Combine Swap Mods, experimental).\r\n\r\n"
+                    + "If one of them doesn't show in game, turn off Combine Swap Mods in Options > Dragon Age The Veilguard and make a custom swap library.";
+
+            return start + " the root description file. Each works on its own, but together they can make bodies invisible in game unless you make a custom swap library for them.\r\n\r\n"
                 + (count == 2 ? "To use only one of them, turn the other one off in Applied Mods." : "To use only one of them, turn the others off in Applied Mods.");
         }
 
@@ -70,7 +76,7 @@ namespace FrostyModManager
             if (mods == null)
                 return true;
 
-            return GameWarnings.Confirm(this, GameWarnings.SwapLibrary, ProfilesLibrary.ProfileName, "Custom Swap Library Needed", SwapLibraryWarning(mods.Count),
+            return GameWarnings.Confirm(this, GameWarnings.SwapLibrary, ProfilesLibrary.ProfileName, SwapLibraryTitle, SwapLibraryWarning(mods.Count),
                 mods, action, "Cancel", SwapLibraryTutorial != null ? "How to make a custom swap library" : null, OpenSwapLibraryTutorial);
         }
 

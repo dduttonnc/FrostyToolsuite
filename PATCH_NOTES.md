@@ -16,7 +16,7 @@ One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilgu
 
 Not released yet
 --------
-DAI: ModData is rebuilt once on the next launch, nothing to delete.
+DAI and DAV: ModData is rebuilt once on the next launch, nothing to delete.
 
 New:
 - Delete Everywhere: right-click one or more mods (applied, installed or Not Installed) to delete them from the Mod Manager and from your input folders, archived copies included. A warning lists every file first, with Yes, No and Back Up First, which saves a full backup and then deletes. The mod is taken out of every pack first, and the files go to the Recycle Bin (the trash on Linux, untested there). Other versions of the mod, files with the same name but different content, and archives that also hold other mods are left alone. A report lists what was and wasn't deleted. The warning and the report can be turned off, and 'Show Turned Off Warnings Again' (Options > Mods & ModData) brings them back
@@ -62,10 +62,12 @@ DAV:
 - When Steam runs in Windows compatibility mode, Launch and Quick Launch ask whether to turn on Skip Steam Restart. No launches the game as before, and 'Don't ask again' stops the question. Untested on Steam
 - The Log tab says when the Early Mod Loader is off. Diagnostic Logging also shows the loader setting, whether the game loaded the loader, and any Windows compatibility mode set on Steam, the EA app or Epic or active in the game (Steam and Epic untested)
 - The Early Mod Loader tips say some Windows setups need it, instead of naming only Windows 10
+- New 'Combine Swap Mods' option, experimental and on by default (Options > Dragon Age The Veilguard). Swap mods change the game's root description file to add their bundles (most often outfit, hair and character swaps, but also some animation and lighting mods), and before only the bundles of the mod that wins the load order were used, so the others could turn bodies invisible unless you made a custom swap library. Frosty now adds the bundles of every applied swap mod to the game's list while applying mods. The winning mod's list comes first, so a custom swap library placed where it wins keeps its order. It may not work with all mods: if one doesn't show in game, turn the option off and make a custom swap library (Help > Guides). The mod group is called Swap Mods while it's on, its tooltip and the warning say the applied ones are combined, and the guide link moves off the group's header (it stays in the group's right-click menu, the warning and Help > Guides). Changing the option rebuilds ModData
 - Naerys's guide to making a custom swap library opens in its own window inside Frosty now, instead of in the browser. It has her screenshots (click one to see it full size) and a link to her online copy. The new Help > Guides menu lists it, and the 'How to make a custom swap library' links next to the group, in its right-click menu and in the warning open it. Thanks to Naerys (aka NaerysDellamorte) for letting us include it. Short Frosty notes next to her links say how the guides she links to fit this Frosty
 - Help > Guides also links to Maze's in-depth guide to library mods and bundles, which opens in your browser. Guides are grouped under the game they're for, All Games and Mod Manager
 
 Bug Fixes:
+- Build/Rebuild ModData: answering Yes to 'Rebuild it anyway?' no longer shows the swap mods and anti-cheat warnings a second time
 - Resources tab: turning off 'Show conflicts only' no longer freezes Frosty for minutes, and the box stays off when you switch tabs and come back, until Frosty is closed. Clicking a row no longer rebuilds the whole tab, and the tab only draws the rows on screen, so it stays quick with thousands of resources
 - DAV, Dead Space and NFS Unbound: applying mods no longer skips the game's encrypted startup files. Frosty opened them with the game's key when loading but not when applying, which could break mods that need them (found by shoushou1106)
 - Build/Rebuild ModData puts the game's own initfs_win32 back after a mod that changed it is removed. Before, the modded copy stayed until ModData was deleted
