@@ -44,7 +44,8 @@ namespace SoundEditorPlugin
             {
                 task.Update(status: "Loading track #" + (index + 1), progress: ((index + 1) / (double)totalCount) * 100.0d);
 
-                SoundDataTrack track = new SoundDataTrack { Name = "Track #" + ((index++) + 1) };
+                SoundDataTrack track = new SoundDataTrack { Name = "Track #" + (index + 1), VariationIndex = index };
+                index++;
 
                 dynamic soundDataChunk = soundWave.Chunks[runtimeVariation.ChunkIndex];
                 ChunkAssetEntry chunkEntry = App.AssetManager.GetChunkEntry(soundDataChunk.ChunkId);
@@ -72,8 +73,10 @@ namespace SoundEditorPlugin
 
                         ushort headersize = reader.ReadUShort(Endian.Big);
                         byte codec = (byte)(reader.ReadByte() & 0xF);
-                        int channels = (reader.ReadByte() >> 2) + 1;
-                        ushort sampleRate = reader.ReadUShort(Endian.Big);
+                        // [Editor fix] the sample rate is 18 bits, its top 2 bits share a byte with the channels
+                        byte channelByte = reader.ReadByte();
+                        int channels = (channelByte >> 2) + 1;
+                        int sampleRate = ((channelByte & 3) << 16) | reader.ReadUShort(Endian.Big);
                         uint sampleCount = reader.ReadUInt(Endian.Big) & 0xFFFFFFF;
                         //reader.Position += headersize - 0x0C;
                         switch (codec)
@@ -234,7 +237,11 @@ namespace SoundEditorPlugin
             {
                 for (int i = 0; i < localization.VariationCount; i++)
                 {
-                    SoundDataTrack track = retVal[i + localization.FirstVariationIndex];
+                    // [Editor fix] the list leaves out tracks whose data is missing
+                    int variationIndex = i + (int)localization.FirstVariationIndex;
+                    SoundDataTrack track = retVal.Find(t => t.VariationIndex == variationIndex);
+                    if (track == null)
+                        continue;
 
                     PointerRef pr = localization.Language;
                     EbxAsset asset = App.AssetManager.GetEbx(App.AssetManager.GetEbxEntry(pr.External.FileGuid));
@@ -272,7 +279,8 @@ namespace SoundEditorPlugin
             foreach (dynamic runtimeVariation in newWave.Variations)
             {
                 task.Update(status: "Loading track #" + (index + 1), progress: ((index + 1) / (double)totalCount) * 100.0d);
-                SoundDataTrack track = new SoundDataTrack { Name = "Track #" + ((index++) + 1) };
+                SoundDataTrack track = new SoundDataTrack { Name = "Track #" + (index + 1), VariationIndex = index };
+                index++;
 
                 int chunkIndex = newWave.Segments[(int)runtimeVariation.FirstSegmentIndex].SamplesOffsetFlag == 1 ? (int)runtimeVariation.MemoryChunkIndex : (int)runtimeVariation.StreamChunkIndex;
                 dynamic soundDataChunk = newWave.Chunks[chunkIndex];
@@ -300,8 +308,10 @@ namespace SoundEditorPlugin
 
                         ushort headersize = reader.ReadUShort(Endian.Big);
                         byte codec = (byte)(reader.ReadByte() & 0xF);
-                        int channels = (reader.ReadByte() >> 2) + 1;
-                        ushort sampleRate = reader.ReadUShort(Endian.Big);
+                        // [Editor fix] the sample rate is 18 bits, its top 2 bits share a byte with the channels
+                        byte channelByte = reader.ReadByte();
+                        int channels = (channelByte >> 2) + 1;
+                        int sampleRate = ((channelByte & 3) << 16) | reader.ReadUShort(Endian.Big);
                         uint sampleCount = reader.ReadUInt(Endian.Big) & 0xFFFFFFF;
                         //reader.Position += headersize - 0x0C;
                         switch (codec)
