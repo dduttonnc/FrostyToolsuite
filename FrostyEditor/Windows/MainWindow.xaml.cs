@@ -673,6 +673,9 @@ namespace FrostyEditor.Windows
         // [Editor fix] the mod is written to a .part file first, so a cancelled or failed export keeps the mod that was there
         public void ExportMod(ModSettings modSettings, string filename, bool bSilent, CancellationToken cancelToken)
         {
+            // [DAV fix] the plugins put right what the project holds before it is written out
+            App.PluginManager.RunPreExportActions(App.Logger, PluginManagerType.Editor, cancelToken);
+
             string partFile = filename + ".part";
             try
             {

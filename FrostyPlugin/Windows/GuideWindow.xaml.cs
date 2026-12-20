@@ -49,6 +49,7 @@ namespace Frosty.Core.Windows
         public static readonly Guide[] All =
         {
             new Guide { Title = "Editing Cloth Meshes", File = "VeilguardCloth.txt", Games = new[] { ProfileVersion.DragonAgeTheVeilguard } },
+            new Guide { Title = "Fixing Blurry Outfits", File = "VeilguardBlur.txt", Games = new[] { ProfileVersion.DragonAgeTheVeilguard }, Programs = GuidePrograms.Both },
             VeilguardSwapLibrary,
             new Guide { Title = "Library Mods and Bundles, by Maze (online)", Url = "https://www.nexusmods.com/dragonagetheveilguard/mods/2473", Tip = OnlineTip, Games = new[] { ProfileVersion.DragonAgeTheVeilguard }, Programs = GuidePrograms.Both },
             new Guide { Title = "Beginner's Guide to the Editor, by Gabett (online)", Url = "https://docs.google.com/document/d/1_S15sW7wtlIreNaxkDAQ6O-vTgj27dDHb4W-vMl17XE/edit?tab=t.0", Tip = OnlineTip, Games = new[] { ProfileVersion.DragonAgeTheVeilguard } },
