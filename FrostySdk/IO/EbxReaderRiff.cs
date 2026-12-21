@@ -28,7 +28,10 @@ namespace FrostySdk.IO
 
         public static void Add(object obj, EbxField field, object value)
         {
-            if (!CanPreserve(field.DebugType))
+            bool canPreserve = field.DebugCategory == EbxFieldCategory.ArrayType
+                ? CanPreserveListItem(field.DebugType)
+                : CanPreserve(field.DebugType);
+            if (!canPreserve)
             {
                 return;
             }
@@ -56,6 +59,7 @@ namespace FrostySdk.IO
             switch (type)
             {
                 case EbxFieldType.TypeRef:
+                case EbxFieldType.Delegate:
                 case EbxFieldType.FileRef:
                 case EbxFieldType.CString:
                 case EbxFieldType.Pointer:
@@ -80,6 +84,21 @@ namespace FrostySdk.IO
 
                 default:
                     return false;
+            }
+        }
+
+        // lists are only kept for plain values: links, structs, enums and boxed values need more than the value written back
+        public static bool CanPreserveListItem(EbxFieldType type)
+        {
+            switch (type)
+            {
+                case EbxFieldType.Pointer:
+                case EbxFieldType.Enum:
+                case EbxFieldType.BoxedValueRef:
+                    return false;
+
+                default:
+                    return CanPreserve(type);
             }
         }
     }
@@ -335,9 +354,9 @@ namespace FrostySdk.IO
                     {
                         ReadClass(classType, obj, Position);
                     }
-                    catch
+                    catch (Exception e)
                     {
-
+                        readErrors.Add(string.Format("object {0} ({1}): {2}", index - 1, classType.Name, e.Message));
                     }
 
                     Position = classPos + classType.Size;
@@ -446,6 +465,9 @@ namespace FrostySdk.IO
                         Position += arrayOffset - 8;
 
                         int count = ReadInt();
+                        List<object> unknownList = fieldProp == null && EbxUnknownFieldStore.CanPreserveListItem(fieldType.DebugType)
+                            ? new List<object>()
+                            : null;
 
                         for (int i = 0; i < count; i++)
                         {
@@ -457,12 +479,17 @@ namespace FrostySdk.IO
                                 try { fieldProp.GetValue(obj).GetType().GetMethod("Add").Invoke(fieldProp.GetValue(obj), new object[] { value }); }
                                 catch (Exception) { }
                             }
+                            unknownList?.Add(value);
                             if (fieldType.DebugType == EbxFieldType.Pointer || fieldType.DebugType == EbxFieldType.CString)
                             {
                                 Pad(8);
                             }
                         }
                         Position = arrayPos;
+                        if (unknownList != null)
+                        {
+                            EbxUnknownFieldStore.Add(obj, fieldType, unknownList);
+                        }
                         if (fieldProp != null) { debugInformation.PopDebugOffset(); }
                     }
                     else
@@ -470,7 +497,12 @@ namespace FrostySdk.IO
                         if (fieldProp != null) { debugInformation.PushDebugOffset($"_{fieldProp.Name}", Position); }
                         object value = ReadField(classType, fieldType.DebugType, fieldType.ClassRef, (attr != null));
                         if (fieldProp != null) { debugInformation.PopDebugOffset(); }
-                        if (fieldProp != null)
+                        if (fieldProp != null && fieldType.DebugType == EbxFieldType.Delegate && !(fieldProp.PropertyType == typeof(TypeRef)))
+                        {
+                            // SDK delegate properties can't hold the function reference, so it is kept on the side
+                            EbxUnknownFieldStore.Add(obj, fieldType, value);
+                        }
+                        else if (fieldProp != null)
                         {
                             try { fieldProp.SetValue(obj, value); }
                             catch (Exception) { }

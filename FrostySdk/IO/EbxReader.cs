@@ -229,6 +229,12 @@ namespace FrostySdk.IO
         public bool IsValid => objects.Count != 0;
         public bool TransientEdit { get; set; }
 
+        // objects the reader could not read to the end: a save would write their unread values as defaults
+        public IReadOnlyList<string> ReadErrors => readErrors;
+        public bool HasReadErrors => readErrors.Count != 0;
+        // the project bytes such an asset was loaded from, saved back unchanged
+        public byte[] KeptProjectData { get; set; }
+
         public DebugInformation DebugInformation => debugInformation;
 
         internal Guid fileGuid;
@@ -236,6 +242,7 @@ namespace FrostySdk.IO
         internal List<Guid> dependencies;
         internal List<int> refCounts;
         internal DebugInformation debugInformation;
+        internal List<string> readErrors = new List<string>();
 
         public EbxAsset()
         {
@@ -668,6 +675,7 @@ namespace FrostySdk.IO
         internal List<Guid> dependencies = new List<Guid>();
         internal List<object> objects = new List<object>();
         internal List<int> refCounts = new List<int>();
+        internal List<string> readErrors = new List<string>();
 
         protected List<BoxedValueRef> boxedValueRefs = new List<BoxedValueRef>();
 
@@ -856,6 +864,7 @@ namespace FrostySdk.IO
                 asset.dependencies = dependencies;
                 asset.refCounts = refCounts;
                 asset.debugInformation = debugInformation;
+                asset.readErrors = readErrors;
                 asset.OnLoadComplete();
 
                 return asset;
