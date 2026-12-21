@@ -91,7 +91,7 @@ The full list is in the About window of the Mod Manager and Editor.
 
 ## License
 
-The Content, Name, Code, and all assets (except the icon sets) are licensed under a Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International License. This version is published with permission from the Frosty team.
+The Content, Name, Code, and all assets (except the icon sets) are licensed under a Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International License. This version is published with permission from the Frosty team. Universal Frosty Modifications, Optimizations & Additions: Copyright © 2026 David Dutton / dduttonnc
 
 The icons from Lucide, and the `FrostyLucide.ttf` icon font built from them, keep their own license (ISC, and MIT for the ones that came from Feather). The full text is in `FrostyModManager/ThirdParty/Lucide-LICENSE.txt`, and in the `ThirdParty` folder of a release.
 

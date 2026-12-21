@@ -35,6 +35,7 @@ The Editor was not released in this version. These changes will be in the first 
 - Exporting a 3D or array texture as an image no longer risks a crash
 - Textures that can't be converted to an image now say so (batch export saves them as DDS)
 - Check for Updates no longer offers Mod Manager releases
+- A reopened project's mod category (Gameplay, for example) no longer shows as Custom in the export window (found by AdamRaichu)
 - Exporting a mod no longer crashes on weapon difficulty tables and other plugin-saved assets from early projects or imported mods
 - .daimod files are only mentioned when Dragon Age: Inquisition is loaded
 - Replacing a sound with a longer one no longer crashes
@@ -47,6 +48,7 @@ The Editor was not released in this version. These changes will be in the first 
 - DAV: meshes changed in the Editor no longer blur, smear or fade in motion with FSR upscaling or frame generation on. Each material's depth copies now follow the shader it is linked to, which is what Replace Shaders used to break. New 'Depth Copies Follow The Shader Links' box in the import window, ticked by default, and Export Mod and Launch repair every mesh in the project, so an older project is put right by exporting it again. Help > Guides has a Veilguard guide, Fixing Blurry Outfits (found by ɱετλτίκί, tested by ɱετλτίκί and flowersforthemachines)
 - Windows 11 24H2 and later: no more silent crash from a Windows taskbar bug
 - The Autodesk FBX SDK is updated to 2020.3.12, with Autodesk's security fixes for harmful FBX files
+- Mesh import takes LOD names like Body_Mat:LOD0 to LOD4 and ignores Blender's .001 endings, so a renamed duplicate no longer lands in the wrong LOD or stops the import, and the log names any object it left out (suggested by Padme4000). When parts or meshes in one .blend share a name, use the LOD0 names, since Blender turns a second lod.000 into lod.001
 
 ## 1.7.9
 
