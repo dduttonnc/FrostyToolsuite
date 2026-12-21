@@ -41,6 +41,7 @@ DAI and DAV: ModData is rebuilt once on the next launch, nothing to delete.
 - .daimod files are only mentioned when Dragon Age: Inquisition is loaded
 - Crashes that left nothing in the log are now logged, and the next start adds any Frosty crash Windows recorded
 - Launch warns you when CryptBase.dll is missing, before the game hangs or crashes. Antivirus can delete it (idea from shoushou1106)
+- Mods in a .zip, .7z or .rar that are over 2 GB once unpacked now install, for every game
 
 ### DAI
 - Hair mods that only show on Mesh Quality Ultra can show on every setting: new experimental option, off by default
@@ -54,6 +55,10 @@ DAI and DAV: ModData is rebuilt once on the next launch, nothing to delete.
 - Combine Swap Mods (experimental, on by default): Frosty adds the bundles of every applied swap mod to the game's list, so you don't need a custom swap library. If a mod doesn't show in game, turn it off in Options > Dragon Age The Veilguard and make one
 - Naerys's swap library guide opens inside Frosty now, with her screenshots (Help > Guides and the group's links). Help > Guides also links to Maze's in-depth guide
 - New 'Repair Blurry Mod Outfits' option, off by default (Blur Fix on the Load Profile window): outfit mods that look blurry, smeared or ghosted in game with FSR, XeSS or frame generation on are repaired while mods are applied, and shadows a mod lost come back. Mod files aren't changed, only ModData (found by ɱετλτίκί, tested by ɱετλτίκί and flowersforthemachines)
+
+### Dead Space
+- For now, Steam has to be running before you launch the game from Frosty (fixed in 1.8.1)
+- Mods that change the game's text now apply it, like DEAD SPACE - RE-ENGINEERED's difficulty and suit names
 
 ### Bug fixes
 - Rebuilding ModData that's already up to date no longer shows the swap mods warning twice
@@ -75,6 +80,7 @@ DAI and DAV: ModData is rebuilt once on the next launch, nothing to delete.
 - Windows 11 24H2 and later: no more silent crash while a game opens (a Windows taskbar bug)
 - A mod missing its .archive file no longer makes the next mods in the same .zip fail too
 - Diagnostic Logging names Windows 11 correctly
+- No more Build/Rebuild ModData crash on a mod part that needs a plugin the game doesn't load. It's skipped with a warning
 
 ## 1.7.9.1
 
