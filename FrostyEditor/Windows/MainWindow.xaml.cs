@@ -316,13 +316,9 @@ namespace FrostyEditor.Windows
                 InitFifaMenu();
             }
 
-            // Help > Guides lists the guides for the loaded game
-            foreach (Guide guide in Guide.ForLoadedGame())
+            // Help > Guides lists the guides for the loaded game, any game and the Editor itself
+            if (GuideWindow.FillMenu(guidesMenuItem, 22))
             {
-                Guide shown = guide;
-                MenuItem item = new MenuItem { Header = guide.Title, Height = 22 };
-                item.Click += (s, e) => GuideWindow.Show(shown);
-                guidesMenuItem.Items.Add(item);
                 guidesMenuItem.Visibility = Visibility.Visible;
             }
         }
@@ -677,6 +673,9 @@ namespace FrostyEditor.Windows
         // [Editor fix] the mod is written to a .part file first, so a cancelled or failed export keeps the mod that was there
         public void ExportMod(ModSettings modSettings, string filename, bool bSilent, CancellationToken cancelToken)
         {
+            // [DAV fix] the plugins put right what the project holds before it is written out
+            App.PluginManager.RunPreExportActions(App.Logger, PluginManagerType.Editor, cancelToken);
+
             string partFile = filename + ".part";
             try
             {

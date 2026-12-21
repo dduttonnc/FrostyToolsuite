@@ -771,6 +771,10 @@ namespace FrostyModManager
             optionsMenuItem.Click += optionsMenuItem_Click;
             toolsMenuItem.Items.Add(optionsMenuItem);
 
+            // [Fork] Help > Guides, the same menu as the Editor's
+            if (GuideWindow.FillMenu(guidesMenuItem))
+                guidesMenuItem.Visibility = Visibility.Visible;
+
             string selectedPackName = Config.Get<string>("SelectedPack", "", ConfigScope.Game);
             int selectedIndex = 0;
             if (selectedPackName != null)
@@ -1306,7 +1310,8 @@ namespace FrostyModManager
             if (!ConfirmIfGameStarting())
                 return;
 
-            if (!CheckAntiCheat("Build ModData") || !(force ? CheckSwapLibrary("Build ModData", SwapLibraryWarningMods()) : CheckModConflicts("Build ModData", null, true)))
+            // a forced rebuild comes from "Rebuild it anyway?", so these were answered moments ago
+            if (!force && (!CheckAntiCheat("Build ModData") || !CheckModConflicts("Build ModData", null, true)))
                 return;
 
             Stopwatch watch = Stopwatch.StartNew();
