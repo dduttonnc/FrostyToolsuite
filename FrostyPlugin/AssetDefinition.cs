@@ -1,4 +1,5 @@
-﻿using Frosty.Core.Attributes;
+﻿using Frosty.Controls;
+using Frosty.Core.Attributes;
 using Frosty.Core.Controls;
 using FrostySdk;
 using FrostySdk.Interfaces;
@@ -111,6 +112,8 @@ namespace Frosty.Core
         {
             importTypes.Add(new AssetImportType("bin", "Binary File (Data Only)"));
             importTypes.Add(new AssetImportType("bin", "Binary File"));
+            // [Fork] reads back what Export > XML File writes
+            importTypes.Add(new AssetImportType("xml", "XML File (from Export)"));
         }
 
         /// <summary>
@@ -200,6 +203,10 @@ namespace Frosty.Core
                 ImportFromBin(entry, path, filterType.Description.Contains("Data Only"));
                 return true;
             }
+            if (filterType.Extension == "xml")
+            {
+                return ImportFromXml(entry, path);
+            }
             return false;
         }
 
@@ -253,6 +260,68 @@ namespace Frosty.Core
                 using (NativeWriter writer = new NativeWriter(new FileStream(path, FileMode.Create, FileAccess.Write)))
                     writer.Write(NativeReader.ReadInStream(asset));
             }
+        }
+
+        // [Fork] imports an XML export, changing only the values that differ
+        private bool ImportFromXml(EbxAssetEntry entry, string path)
+        {
+            if (App.PluginManager.GetCustomHandler(entry.Type) != null)
+            {
+                App.Logger.LogError("Cannot Import .xml into asset with handler");
+                return false;
+            }
+
+            byte[] xml;
+            try
+            {
+                xml = File.ReadAllBytes(path);
+            }
+            catch (System.Exception ex) when (ex is IOException || ex is System.UnauthorizedAccessException)
+            {
+                App.Logger.LogError("Couldn't read {0}: {1}", path, ex.Message);
+                return false;
+            }
+
+            // [Fork] an asset already changed in this project is changed in place; otherwise a fresh copy is changed and kept only if it all worked
+            bool wasModified = entry.ModifiedEntry?.DataObject is EbxAsset;
+            EbxAsset asset = App.AssetManager.GetEbx(entry);
+            if (asset == null)
+            {
+                App.Logger.LogError("XML import: couldn't load {0} from the game, nothing was changed.", entry.Name);
+                return false;
+            }
+            EbxXmlReader reader = new EbxXmlReader(App.AssetManager);
+            try
+            {
+                using (MemoryStream ms = new MemoryStream(xml))
+                    reader.Apply(asset, ms);
+
+                if (reader.ChangedValues == 0 && reader.AddedObjects == 0)
+                {
+                    App.Logger.Log("XML import: {0} already matches the file, nothing to change", entry.Name);
+                    return false;
+                }
+
+                // same clean-up an edit in the Editor does: drops objects nothing points at, recounts dependencies
+                asset.Update();
+                App.AssetManager.ModifyEbx(entry.Name, asset);
+            }
+            catch (InvalidDataException ex)
+            {
+                App.Logger.LogError("XML import into {0} stopped, nothing was changed. {1}", entry.Name, ex.Message);
+                FrostyMessageBox.Show("Nothing was imported.\n\n" + ex.Message, "Import XML");
+                return false;
+            }
+            catch (System.Exception ex)
+            {
+                string state = wasModified ? "The asset may be partly changed: check it, or right-click it and Revert." : "Nothing was changed.";
+                App.Logger.LogError("XML import into {0} failed: {1} {2}", entry.Name, ex.Message, state);
+                FrostyMessageBox.Show("The import failed: " + ex.Message + "\n\n" + state, "Import XML");
+                return false;
+            }
+
+            App.Logger.Log("XML import: {0} values changed, {1} objects added", reader.ChangedValues, reader.AddedObjects);
+            return true;
         }
 
         // imports the asset from a raw ebx bin

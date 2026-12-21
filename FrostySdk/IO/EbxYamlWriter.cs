@@ -241,9 +241,8 @@ namespace FrostySdk.IO
                         }
                     }
                     else if (FieldType == typeof(ulong)) SB.Append(((ulong)Value).ToString("X16"));
-                    else if (FieldType == typeof(float)) SB.Append(((float)Value).ToString());
-                    else if (FieldType == typeof(double)) SB.Append(((double)Value).ToString());
-                    else SB.Append(Value.ToString());
+                    // [Fork] same number format on every PC, every digit kept
+                    else SB.Append(EbxTextFormat.FormatValue(Value));
                 }
             }
 
