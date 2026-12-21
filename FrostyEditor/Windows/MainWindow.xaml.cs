@@ -1661,6 +1661,17 @@ namespace FrostyEditor.Windows
             }
         }
 
+        private void CloseAssetTab(AssetEntry entry)
+        {
+            // the asset can be open twice, once read-only
+            for (int i = TabControl.Items.Count - 1; i >= 1; i--)
+            {
+                FrostyTabItem tabItem = TabControl.Items[i] as FrostyTabItem;
+                if (tabItem != null && tabItem.TabId == entry.Name)
+                    RemoveTab(tabItem);
+            }
+        }
+
         private void contextMenuImportEbx_Click(object sender, RoutedEventArgs e)
         {
             EbxAssetEntry entry = dataExplorer.SelectedAsset as EbxAssetEntry;
@@ -1678,8 +1689,12 @@ namespace FrostyEditor.Windows
             FrostyOpenFileDialog ofd = new FrostyOpenFileDialog("Import Asset", filterString, assetDefinition.GetType().Name);
             if (ofd.ShowDialog())
             {
-                if (assetDefinition.Import(entry, ofd.FileName, filters[ofd.FilterIndex - 1]))
+                AssetImportType importType = filters[ofd.FilterIndex - 1];
+                if (assetDefinition.Import(entry, ofd.FileName, importType))
                 {
+                    // [Fork] an open tab still shows the old data after an XML import, and editing there would undo it
+                    if (importType.Extension == "xml")
+                        CloseAssetTab(entry);
                     dataExplorer.RefreshItems();
                     App.Logger.Log("Imported {0} into {1}", ofd.FileName, entry.Name);
                 }
