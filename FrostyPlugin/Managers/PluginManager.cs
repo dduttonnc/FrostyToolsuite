@@ -168,6 +168,25 @@ namespace Frosty.Core
         public void RunPreLaunchActions(ILogger logger, PluginManagerType type, CancellationToken cancelToken) => RunExecutionActions(true, logger, type, cancelToken);
         public void RunPostLaunchActions(ILogger logger, PluginManagerType type, CancellationToken cancelToken) => RunExecutionActions(false, logger, type, cancelToken);
 
+        // [DAV fix] the actions that run before a mod is written, the Editor's own export and its launch alike
+        public void RunPreExportActions(ILogger logger, PluginManagerType type, CancellationToken cancelToken)
+        {
+            foreach (ExecutionAction executionAction in m_executionActions)
+            {
+                try
+                {
+                    Action<ILogger, PluginManagerType, CancellationToken> action = executionAction.PreExportAction;
+                    if (action != null)
+                        DiagnosticLog.Log($"Running pre-export action {executionAction.GetType().FullName}");
+                    action?.Invoke(logger, type, cancelToken);
+                }
+                catch (Exception ex) when (!(ex is OperationCanceledException))
+                {
+                    App.Logger.LogError("{0} failed: {1}", executionAction.GetType().Assembly.GetName().Name, ex.Message);
+                }
+            }
+        }
+
         // [Fork] a launch action from an outdated plugin is logged and skipped instead of crashing the launch
         private void RunExecutionActions(bool preLaunch, ILogger logger, PluginManagerType type, CancellationToken cancelToken)
         {

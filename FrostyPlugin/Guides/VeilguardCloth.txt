@@ -77,7 +77,9 @@ To keep your mesh and only get the game's simulation back, open View > Chunk/Res
 
 ## Ghosting in motion
 
-A mesh imported with an older Editor can ghost, blur or smear when it moves with frame generation or upscaling on. To fix it, import the FBX of every mesh of the outfit again and leave **Don't Fix Stretched Shadows** unticked, then save. When the mesh has skin, the Log shows `the skin's shadow now uses the shadow section without UVs` for each LOD. Jewelry and other thin parts can still fade with FSR upscaling, and body paint smears under FSR in the game's own outfits too.
+A mesh imported with an older Editor can ghost, blur or smear when it moves with frame generation or upscaling on, and so can the rest of the outfit it belongs to. Export the mod again with this Editor and it is put right: see Help > Guides > Fixing Blurry Outfits, which covers what the blur is and what to check in game.
+
+Cloth garments themselves are the one case that guide cannot repair yet, because their parts are drawn and used for depth in the same section. Importing the FBX again with **Don't Fix Stretched Shadows** unticked is still worth doing for them.
 
 ## Known limits
 
