@@ -405,7 +405,7 @@ namespace FrostyModManager.Windows
             FillDepthRepairPanel(panel, panel.DataContext as FrostyConfiguration);
         }
 
-        // [DAV fix] the three choices of Repair Blurry Mod Outfits in Options > Dragon Age The Veilguard
+        // [DAV fix] Repair Blurry Mod Outfits in Options > Dragon Age The Veilguard
         private void FillDepthRepairPanel(StackPanel panel, FrostyConfiguration configuration)
         {
             if (configuration?.ProfileName != DavProfile)
@@ -418,7 +418,7 @@ namespace FrostyModManager.Windows
             try
             {
                 int mode = Config.Get<int>(VeilguardOptionsData.DepthRepairKey, 0, ConfigScope.Game, DavProfile);
-                panel.Children.OfType<ComboBox>().First().SelectedIndex = (mode == 1) ? 0 : (mode == 2) ? 1 : 2;
+                panel.Children.OfType<ComboBox>().First().SelectedIndex = (mode > 0) ? 0 : 1;
                 panel.Visibility = Visibility.Visible;
             }
             finally
@@ -435,7 +435,7 @@ namespace FrostyModManager.Windows
             if (fillingDepthRepair || combo.SelectedIndex < 0)
                 return;
 
-            Config.Add(VeilguardOptionsData.DepthRepairKey, (combo.SelectedIndex == 0) ? 1 : (combo.SelectedIndex == 1) ? 2 : 0, ConfigScope.Game, DavProfile);
+            Config.Add(VeilguardOptionsData.DepthRepairKey, (combo.SelectedIndex == 0) ? 1 : 0, ConfigScope.Game, DavProfile);
             Config.Save();
         }
 

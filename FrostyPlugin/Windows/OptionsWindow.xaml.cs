@@ -1339,7 +1339,7 @@ namespace Frosty.Core.Windows
 
         [Category("Mods")]
         [DisplayName("Repair Blurry Mod Outfits (Experimental)")]
-        [Description("Outfit mods made with Frosty Editor can look blurry or smeary in game, mostly with FSR, XeSS or Frame Generation on: the game draws their parts into its depth pass only when the shaders the mod links match the depth copies in its mesh, and the Editor did not keep the two in step. When on, Frosty rebuilds those copies while applying mods. The mod files are not changed.\r\n\r\nYes repairs the depth copies a mod already has. Yes (also restores removed shadows) additionally fills copies that hold nothing, which some creators emptied on purpose to drop a mesh's shadow, so that mesh gets its shadow back. A mesh whose parts already write depth the way the game does is left alone.\r\n\r\nChanging this rebuilds ModData on the next launch.")]
+        [Description("Outfit mods made with Frosty Editor can look blurry or smeary in game, mostly with FSR, XeSS or Frame Generation on: the game draws their parts into its depth pass only when the shaders the mod links match the depth copies in its mesh, and the Editor did not keep the two in step. When on, Frosty rebuilds those copies while applying mods. The mod files are not changed.\r\n\r\nIt also fills depth copies that hold nothing, which some creators emptied on purpose to drop a mesh's shadow, so that mesh gets its shadow back. A mesh whose parts already write depth the way the game does is left alone.\r\n\r\nChanging this rebuilds ModData on the next launch.")]
         [EbxFieldMeta(EbxFieldType.Struct)]
         [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
         public CustomComboData<string, string> DepthRepair { get; set; }
@@ -1359,10 +1359,9 @@ namespace Frosty.Core.Windows
             CombineSwapMods = Config.Get<bool>(CombineSwapModsKey, true);
 
             // the same list as the dropdown on the Load Profile window
-            DepthRepair = new CustomComboData<string, string>(new List<string> { "1", "2", "0" },
-                new List<string> { "Yes", "Yes (+ shadows)", "No" });
-            int depthMode = DepthRepair.Values.IndexOf(Config.Get<int>(DepthRepairKey, 0, ConfigScope.Game).ToString());
-            DepthRepair.SelectedIndex = (depthMode < 0) ? DepthRepair.Values.IndexOf("0") : depthMode;
+            DepthRepair = new CustomComboData<string, string>(new List<string> { "1", "0" },
+                new List<string> { "Yes", "No" });
+            DepthRepair.SelectedIndex = DepthRepair.Values.IndexOf(Config.Get<int>(DepthRepairKey, 0, ConfigScope.Game) > 0 ? "1" : "0");
         }
 
         public override void Save()

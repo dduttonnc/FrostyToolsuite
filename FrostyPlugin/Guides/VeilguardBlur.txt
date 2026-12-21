@@ -17,7 +17,7 @@ Body paint and tattoos are strict about it: they smear unless **every** part of 
 The Mod Manager can repair the meshes while it applies mods. Nothing in the mod file is changed.
 
 1. On the Load Profile window, set **Blur Fix** on the Veilguard entry (it is called **Fix Blurry Outfits** in the other views), or open Options > Dragon Age The Veilguard and set **Repair Blurry Mod Outfits**.
-2. Pick **Yes**. Pick **Yes (+ shadows)** only if a mesh also lost its shadow: that fills depth copies which hold nothing, and some creators emptied those on purpose to drop a shadow.
+2. Pick **Yes**. That also fills depth copies which hold nothing, so a mesh whose shadow was dropped gets it back.
 3. Launch. ModData is rebuilt once after the setting changes, so that launch takes longer than usual.
 4. Turn on ModData Build Log in Options if you want the list of what was repaired.
 
@@ -44,7 +44,7 @@ If you are importing an FBX anyway, the import does the same work, and the Log s
 ## When a mesh is left as it is
 
 - **"the mod does not hold the mesh itself"**: your project changed the shader links but not the mesh, so the game's own mesh is used and its copies cannot be changed. Import the mesh into the project, or leave it to the Mod Manager's repair.
-- **"its depth copies hold nothing, which may be on purpose"**: the mesh has empty copies, from Kill Depth Sections or another tool. The Editor fills them; the Mod Manager only does with **Yes (+ shadows)**.
+- **"its depth copies hold nothing, which may be on purpose"**: the mesh has empty copies, from Kill Depth Sections or another tool. Both the Editor and the Mod Manager fill them, so the mesh gets its shadow back.
 - **"section N is drawn and used as a depth copy at once"**: cloth garments and the nude bodies are built that way, and the repair leaves them alone for now.
 - **"material N is linked to a shader the game never draws with a depth copy"**: an unusual shader link. Send it in, it is worth looking at.
 

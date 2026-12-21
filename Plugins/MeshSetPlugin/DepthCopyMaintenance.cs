@@ -170,8 +170,8 @@ namespace MeshSetPlugin
                 return null;
             }
 
-            // a creator who emptied the depth sections on purpose keeps them empty
-            DepthCopyRepair.MeshPlan plan = DepthCopyRepair.Plan(meshSet, MaterialShaders.Gather(asset, entry, links), false);
+            // depth copies a creator emptied are filled again, which brings the mesh's shadow back
+            DepthCopyRepair.MeshPlan plan = DepthCopyRepair.Plan(meshSet, MaterialShaders.Gather(asset, entry, links), true);
             if (plan.LeftAlone != null)
             {
                 DiagnosticLog.Log($"Depth copies: {entry.Name} keeps the ones it has, {plan.LeftAlone}");
