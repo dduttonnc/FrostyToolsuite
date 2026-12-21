@@ -57,6 +57,7 @@ The Editor was not released in this version. These changes will be in the first 
 - DAV and NFS Unbound: terrain raster files no longer save a junk file name
 - DAV: class info files can be saved again ("Could not find the type Pointer")
 - XML and YAML export no longer write decimal commas on some language settings, and numbers keep all their digits (reported by sialivi)
+- DAV, Dead Space and NFS Unbound: lists and links inside boxed values (fields that can hold any type) are kept when an asset is saved. They used to be lost or saved empty, or the asset couldn't be saved at all
 
 ## 1.7.9
 

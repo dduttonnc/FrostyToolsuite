@@ -76,6 +76,7 @@ Bug Fixes:
 - Editor (Veilguard, NFS Unbound): terrain raster files (heightfields, color maps, density and flow maps) no longer get a junk file name. The name is empty in the game, but the Editor read it from 4 bytes too far and saved whatever it found there, usually "IX" or "X" and a letter. They now save exactly like the game's own files
 - Editor (Veilguard): class info files (ClassInfoAsset, 3,769 of them) can be saved and exported again. They stopped with "Could not find the type Pointer" because the Editor couldn't write the type that means "any object". They now save exactly like the game's own files
 - Editor: XML and YAML export wrote numbers with a decimal comma on PCs set to languages like Swedish or German, and rounded them to 7 digits. Numbers are now always written with a point and in full, and text with special characters keeps the XML file valid (decimal comma reported by sialivi)
+- Editor (Veilguard, Dead Space, NFS Unbound): a boxed value (a field that can hold any type) that holds a list or a link is now read and saved the way the game stores it. Lists were read with the wrong item type, so their items were lost or saved empty, and many of these assets couldn't be saved at all ("Could not find the type Pointer"). A link inside a boxed value keeps the asset it points to, and the first edit of an asset with such a link no longer fails. UI function assets, class info assets and some schematics and sound mixers have them
 
 v1.7.9.1 - 2026.12.10.2
 --------
