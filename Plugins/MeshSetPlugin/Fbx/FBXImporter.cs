@@ -119,6 +119,9 @@ namespace MeshSetPlugin
         // [DAV fix] materials on the body skin shader, by their index in the mesh's material list
         private readonly HashSet<int> m_skinMaterials = new HashSet<int>();
 
+        // [DAV fix] what depth copy each material needs, worked out before the mesh is touched
+        private DepthCopyRepair.MeshPlan m_depthPlan;
+
         // [DAI fix] what the import tried to split and couldn't, for the box after the import
         public List<string> DaiUnfixed { get; } = new List<string>();
 
@@ -130,6 +133,8 @@ namespace MeshSetPlugin
 
         // [DAV fix] set when the creator ticked Reshape Cloth Simulation
         public bool DavReshapeCloth { get; set; }
+
+        public bool DavLinkedDepthCopies { get; set; } = true;
 
         public FBXImporter(ILogger inLogger)
         {
@@ -258,6 +263,26 @@ namespace MeshSetPlugin
                     }
                 }
                 
+                // [DAV fix] the depth copies follow the shader links; worked out here, built once each LOD is in
+                m_depthPlan = null;
+                if (hasDepth && ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard) && DavLinkedDepthCopies && !m_settings.SingleDepthSection)
+                {
+                    m_depthPlan = DepthCopyRepair.Plan(m_meshSet, MaterialShaders.Gather(asset, entry), true);
+                    foreach (string line in m_depthPlan.Log)
+                    {
+                        m_logger?.Log("Depth copies: {0}", line);
+                    }
+
+                    if (m_depthPlan.LeftAlone != null)
+                    {
+                        m_logger?.Log("Depth copies: the mesh keeps the ones it has, {0}.", m_depthPlan.LeftAlone);
+                    }
+                    else
+                    {
+                        m_logger?.Log("Depth copies: one for each drawn section, {0} per LOD, {1} of them in a new section.", m_depthPlan.CopiesPerLod, m_depthPlan.SectionsAdded);
+                    }
+                }
+
                 FbxGeometryConverter converter = new FbxGeometryConverter(manager);
                 
                 int progress = 0;
@@ -266,8 +291,13 @@ namespace MeshSetPlugin
                 {
                     List<FbxNode[]> depthNodes = new List<FbxNode[]>();
                     
+                    // [DAV fix] the depth copies are built from the imported sections afterwards, not from the FBX
+                    if (m_depthPlan != null && m_depthPlan.LeftAlone == null)
+                    {
+                        depthNodes = new List<FbxNode[]>();
+                    }
                     // [DAI fix] ProcessLod builds the depth sections from the nodes themselves, as 1.0.6.x did
-                    if (hasDepth && ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition))
+                    else if (hasDepth && ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition))
                     {
                         depthNodes = null;
                     }
@@ -331,6 +361,12 @@ namespace MeshSetPlugin
                     task.Update($"Processing LOD {i}", progress += hasDepth ? 5 : 15);
                     ProcessLod(lodNodes[i], i, depthNodes);
                 }
+            }
+
+            // [DAV fix] a copy in a new section shifts the numbers the section names are keyed by
+            if (m_depthPlan != null && m_depthPlan.LeftAlone == null)
+            {
+                DepthCopyRepair.RenumberSections(m_meshSet);
             }
 
             // [DAV fix] the mesh's box is the one around every section's box, as in the game's own meshes
@@ -1318,8 +1354,12 @@ namespace MeshSetPlugin
                 }
             }
 
-            // [DAV fix] the cloth wrapping follows the new vertices, and the cloth values the FBX can't carry come back
-            m_cloth?.ProcessLod(lodIndex, processedSections, sectionsVertices);
+            // [DAV fix] the cloth wrapping follows the new vertices, and the cloth values the FBX can't carry come back.
+            // With the repair it waits until the depth copies are built, because the wrapping has an entry for those too
+            if (m_depthPlan == null || m_depthPlan.LeftAlone != null)
+            {
+                m_cloth?.ProcessLod(lodIndex, processedSections, sectionsVertices);
+            }
 
             bool largeIndexBuffer = false;
             foreach (var section in meshLod.Sections)
@@ -1331,6 +1371,40 @@ namespace MeshSetPlugin
                 }
             }
             
+            // [DAV fix] rebuild the depth copies from the sections themselves, by the shader links
+            if (m_depthPlan != null && m_depthPlan.LeftAlone == null)
+            {
+                DepthCopyRepair.LodGeometry geometry = new DepthCopyRepair.LodGeometry();
+                foreach (MeshSetSection section in meshLod.Sections)
+                {
+                    int index = processedSections.IndexOf(section);
+                    geometry.Vertices.Add(index >= 0 ? sectionsVertices[index] : new byte[0]);
+                    geometry.Indices.Add(index >= 0 ? sectionsIndices[index] : new List<uint>());
+                }
+
+                DepthCopyRepair.RebuildLod(m_depthPlan, m_meshSet, lodIndex, geometry);
+
+                if (m_cloth != null)
+                {
+                    List<MeshSetSection> filled = new List<MeshSetSection>();
+                    List<byte[]> filledVertices = new List<byte[]>();
+                    for (int i = 0; i < meshLod.Sections.Count; i++)
+                    {
+                        if (meshLod.Sections[i].VertexCount > 0)
+                        {
+                            filled.Add(meshLod.Sections[i]);
+                            filledVertices.Add(geometry.Vertices[i]);
+                        }
+                    }
+
+                    m_cloth.ProcessLod(lodIndex, filled, filledVertices);
+                }
+
+                meshLod.SetIndexBufferFormatSize(largeIndexBuffer ? 4 : 2);
+                CommitLodData(meshLod, DepthCopyRepair.WriteLod(meshLod, geometry, largeIndexBuffer));
+                return;
+            }
+
             if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard))
             {
                 // Veilguard stores the aligned start in both fields and expects the padding to exist in the chunk
@@ -1377,24 +1451,26 @@ namespace MeshSetPlugin
                 meshLod.IndexBufferSize = (uint)(writer.Position - meshLod.VertexBufferSize);
                 meshLod.SetIndexBufferFormatSize((largeIndexBuffer) ? 4 : 2);
 
-                if (meshLod.ChunkId != Guid.Empty)
-                {
-                    // modify the chunk
-                    Guid chunkId = meshLod.ChunkId;
-                    byte[] chunkData = writer.ToByteArray();
-                    m_pendingEdits.Add(() =>
-                    {
-                        App.AssetManager.ModifyChunk(chunkId, chunkData);
+                CommitLodData(meshLod, writer.ToByteArray());
+            }
+        }
 
-                        ChunkAssetEntry chunkEntry = App.AssetManager.GetChunkEntry(chunkId);
-                        m_resEntry.LinkAsset(chunkEntry);
-                    });
-                }
-                else
+        private void CommitLodData(MeshSetLod meshLod, byte[] data)
+        {
+            if (meshLod.ChunkId != Guid.Empty)
+            {
+                Guid chunkId = meshLod.ChunkId;
+                m_pendingEdits.Add(() =>
                 {
-                    // modify inline data
-                    meshLod.SetInlineData(writer.ToByteArray());
-                }
+                    App.AssetManager.ModifyChunk(chunkId, data);
+
+                    ChunkAssetEntry chunkEntry = App.AssetManager.GetChunkEntry(chunkId);
+                    m_resEntry.LinkAsset(chunkEntry);
+                });
+            }
+            else
+            {
+                meshLod.SetInlineData(data);
             }
         }
 

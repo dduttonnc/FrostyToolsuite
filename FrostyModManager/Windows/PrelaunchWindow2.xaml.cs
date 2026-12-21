@@ -97,6 +97,7 @@ namespace FrostyModManager.Windows
             FillPatchComboBox(SimplePatchComboBox, configuration);
             FillShadowPanel(SimpleShadowPanel, configuration);
             FillEarlyLoaderPanel(SimpleEarlyLoaderPanel, configuration);
+            FillDepthRepairPanel(SimpleDepthRepairPanel, configuration);
             FillSteamRestartPanel(SimpleSteamRestartPanel, configuration);
             UpdateLayoutGameInfo(selected);
             ScheduleMinSize();
@@ -393,6 +394,48 @@ namespace FrostyModManager.Windows
                 return;
 
             Config.Add(DaiPatchVersionOptionsData.ShadowRepairKey, combo.SelectedIndex == 0, ConfigScope.Game, DaiProfile);
+            Config.Save();
+        }
+
+        private bool fillingDepthRepair;
+
+        private void DepthRepairPanel_Loaded(object sender, RoutedEventArgs e)
+        {
+            StackPanel panel = (StackPanel)sender;
+            FillDepthRepairPanel(panel, panel.DataContext as FrostyConfiguration);
+        }
+
+        // [DAV fix] Repair Blurry Mod Outfits in Options > Dragon Age The Veilguard
+        private void FillDepthRepairPanel(StackPanel panel, FrostyConfiguration configuration)
+        {
+            if (configuration?.ProfileName != DavProfile)
+            {
+                panel.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            fillingDepthRepair = true;
+            try
+            {
+                int mode = Config.Get<int>(VeilguardOptionsData.DepthRepairKey, 0, ConfigScope.Game, DavProfile);
+                panel.Children.OfType<ComboBox>().First().SelectedIndex = (mode > 0) ? 0 : 1;
+                panel.Visibility = Visibility.Visible;
+            }
+            finally
+            {
+                fillingDepthRepair = false;
+            }
+        }
+
+        private void DepthRepairComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            e.Handled = true;
+
+            ComboBox combo = (ComboBox)sender;
+            if (fillingDepthRepair || combo.SelectedIndex < 0)
+                return;
+
+            Config.Add(VeilguardOptionsData.DepthRepairKey, (combo.SelectedIndex == 0) ? 1 : 0, ConfigScope.Game, DavProfile);
             Config.Save();
         }
 

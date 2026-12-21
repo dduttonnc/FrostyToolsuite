@@ -60,6 +60,8 @@ A bundle named `chunks` is a special case. For DAI it stands for the chunk super
 
 The executor reads these in `ProcessLegacyModResources`. It parses the version from the magic with `int.Parse(magic.Replace("FBMODV", ""))`, so a mod with the plain `FBMOD` magic would fail there. Converted .daimods are written in this format (FBMODV3), see [dai.md](dai.md).
 
+The Editor imports them through `ProjectImport.ReadOldFbmod` (`FrostyPlugin/OldModImport.cs`).
+
 ## .fbcollection
 
 A collection of mods that sit next to it: magic `0x46434F4C`, version 1, then offsets of a JSON manifest (title, author, version, `mods`, `modVersions`...), an icon and screenshots (`FrostyModCollection`). A mod is only included when its version matches the one in the manifest, and a missing mod file is an error.
