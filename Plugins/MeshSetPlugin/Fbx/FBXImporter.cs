@@ -11,6 +11,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Frosty.Core.Windows;
 using FrostySdk.Ebx;
 
@@ -21,6 +22,10 @@ namespace MeshSetPlugin
     {
         public FBXImportInvalidLodCountException()
             : base("There was a mismatch in the amount of LODs defined in the imported file and existing mesh")
+        {
+        }
+        public FBXImportInvalidLodCountException(int missingLod, int lodCount)
+            : base(string.Format("The imported file has no meshes for LOD {0}, and this mesh has {1} LODs. Each object name, or the name of the group it is in, must end in its LOD, like Body_Mat:LOD{0} or Body_Mat:lod.00{0} (a Blender .001 ending after it is fine)", missingLod, lodCount))
         {
         }
     }
@@ -181,8 +186,9 @@ namespace MeshSetPlugin
                 FbxScene scene = new FbxScene(manager, "");
                 LoadScene(manager, scene, filename);
 
-                List<FbxNode>[] lodNodes = new List<FbxNode>[7];
-                int lodCount = 0;
+                List<FbxNode>[] lodNodes = new List<FbxNode>[m_meshSet.Lods.Count];
+                List<string> endingIgnored = new List<string>();
+                List<string> noSuchLod = new List<string>();
 
                 // look nodes
                 foreach (FbxNode child in scene.RootNode.Children)
@@ -190,44 +196,54 @@ namespace MeshSetPlugin
                     string nodeName = child.Name.ToLower();
                     if (nodeName.Contains("lod"))
                     {
+                        int lodIndex = LodIndexOf(nodeName, out bool endingSkipped);
+                        if (lodIndex < 0)
+                        {
+                            continue;
+                        }
+                        if (lodIndex >= lodNodes.Length)
+                        {
+                            noSuchLod.Add(child.Name);
+                            continue;
+                        }
+                        if (endingSkipped)
+                        {
+                            endingIgnored.Add(child.Name);
+                        }
+
+                        if (lodNodes[lodIndex] == null)
+                        {
+                            lodNodes[lodIndex] = new List<FbxNode>();
+                        }
+
                         if (nodeName.Contains(":"))
                         {
                             // flat hierarchy, contains section:lod names
-                            nodeName = nodeName.Substring(nodeName.Length - 1);
-                            int lodIndex = -1;
-
-                            if (int.TryParse(nodeName, out lodIndex))
-                            {
-                                if (lodNodes[lodIndex] == null)
-                                {
-                                    lodNodes[lodIndex] = new List<FbxNode>();
-                                    lodCount++;
-                                }
-                                lodNodes[lodIndex].Add(child);
-                            }
+                            lodNodes[lodIndex].Add(child);
                         }
                         else
                         {
                             // standard hierarchy
-                            nodeName = nodeName.Substring(nodeName.Length - 1);
-                            int lodIndex = -1;
-
-                            if (int.TryParse(nodeName, out lodIndex))
-                            {
-                                if (lodNodes[lodIndex] == null)
-                                {
-                                    lodNodes[lodIndex] = new List<FbxNode>();
-                                    lodCount++;
-                                }
-                                lodNodes[lodIndex].AddRange(child.Children);
-                            }
+                            lodNodes[lodIndex].AddRange(child.Children);
                         }
                     }
                 }
 
-                if (lodCount < m_meshSet.Lods.Count)
+                if (endingIgnored.Count > 0)
                 {
-                    throw new FBXImportInvalidLodCountException();
+                    m_logger?.Log("LOD names: the Blender .001 ending was ignored on {0} name(s), each goes in the LOD named before it: {1}", endingIgnored.Count, NameList(endingIgnored));
+                }
+                if (noSuchLod.Count > 0)
+                {
+                    m_logger?.LogWarning("LOD names: this mesh has {0} LODs, so {1} object(s) named for a later LOD were not imported: {2}", m_meshSet.Lods.Count, noSuchLod.Count, NameList(noSuchLod));
+                }
+
+                for (int i = 0; i < m_meshSet.Lods.Count; i++)
+                {
+                    if (lodNodes[i] == null)
+                    {
+                        throw new FBXImportInvalidLodCountException(i, m_meshSet.Lods.Count);
+                    }
                 }
 
                 // process each lod
@@ -324,7 +340,7 @@ namespace MeshSetPlugin
                                     nodeName = nodeName.Remove(nodeName.IndexOf(':'));
                                 }
 
-                                if (materialShaderMap.TryGetValue(nodeName, out Guid shaderGuid))
+                                if (materialShaderMap.TryGetValue(nodeName, out Guid shaderGuid) || materialShaderMap.TryGetValue(WithoutBlenderSuffix(nodeName), out shaderGuid))
                                 {
                                     if (!shaderGroups.ContainsKey(shaderGuid))
                                     {
@@ -1071,6 +1087,46 @@ namespace MeshSetPlugin
             return attr != null && new FbxMesh(attr).GetElementUV(0, FbxLayerElement.EType.eUnknown) != null;
         }
 
+        // [Fork] LOD at the end of a name: _lod0, LOD0 or lod.000 (our export), with any Blender .001 ending after it
+        private static readonly Regex LodName = new Regex(@"lod[._\- ]?([0-9]+)((\.[0-9]{3,})*)$", RegexOptions.CultureInvariant);
+        private static readonly Regex BlenderSuffix = new Regex(@"(\.[0-9]{3,})+$", RegexOptions.CultureInvariant);
+
+        private static int LodIndexOf(string lowerName, out bool endingSkipped)
+        {
+            Match match = LodName.Match(lowerName);
+            endingSkipped = match.Success && match.Groups[2].Length > 0;
+            if (match.Success)
+            {
+                return int.TryParse(match.Groups[1].Value, out int lod) ? lod : -1;
+            }
+
+            // older rule: the last character
+            char last = lowerName[lowerName.Length - 1];
+            return last >= '0' && last <= '9' ? last - '0' : -1;
+        }
+
+        private static string WithoutBlenderSuffix(string name)
+        {
+            return BlenderSuffix.Replace(name, "");
+        }
+
+        private static string NameList(List<string> names)
+        {
+            return string.Join(", ", names.Take(10)) + (names.Count > 10 ? ", ..." : "");
+        }
+
+        private static int FreeSection(List<MeshSetSection> sections, List<FbxNode> mapping, string name)
+        {
+            for (int i = 0; i < sections.Count; i++)
+            {
+                if (sections[i].Name == name && mapping[i] == null)
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
         private void ProcessLod(List<FbxNode> nodes, int lodIndex, List<FbxNode[]> depthNodes)
         {
             MeshSetLod meshLod = m_meshSet.Lods[lodIndex];
@@ -1119,6 +1175,8 @@ namespace MeshSetPlugin
             List<KeyValuePair<MeshSetSection, FbxNode>> usedNodes = new List<KeyValuePair<MeshSetSection, FbxNode>>();
             sectionNodeMapping.AddRange(new FbxNode[meshSections.Count]);
 
+            // [Fork] exact names claim their section first, then names with a Blender .001 ending; a name shared by several sections takes the first free one
+            List<FbxNode> inexact = new List<FbxNode>();
             foreach (var node in sectionNodes)
             {
                 string sectionName = node.Name;
@@ -1128,8 +1186,24 @@ namespace MeshSetPlugin
                     sectionName = sectionName.Remove(sectionName.IndexOf(':'));
                 }
 
-                int idx = meshSections.FindIndex((a) => a.Name == sectionName);
-                if (idx != -1 && sectionNodeMapping[idx] == null)
+                int idx = FreeSection(meshSections, sectionNodeMapping, sectionName);
+                if (idx != -1)
+                {
+                    sectionNodeMapping[idx] = node;
+                }
+                else
+                {
+                    inexact.Add(node);
+                }
+            }
+
+            foreach (var node in inexact)
+            {
+                string sectionName = node.Name.Contains(':') ? node.Name.Remove(node.Name.IndexOf(':')) : node.Name;
+                string bare = WithoutBlenderSuffix(sectionName);
+
+                int idx = bare != sectionName ? FreeSection(meshSections, sectionNodeMapping, bare) : -1;
+                if (idx != -1)
                 {
                     sectionNodeMapping[idx] = node;
                 }
@@ -1187,6 +1261,11 @@ namespace MeshSetPlugin
 
                 allNodes.Add(node);
                 usedNodes.Add(new KeyValuePair<MeshSetSection, FbxNode>(meshSections[i], node));
+            }
+
+            if (unclaimedNodes.Count > 0)
+            {
+                m_logger?.LogWarning("LOD {0}: no section was left for {1} object(s), so they were not imported: {2}", lodIndex, unclaimedNodes.Count, NameList(unclaimedNodes.Select(n => n.Name).ToList()));
             }
 
             // [DAV fix] the game's own meshes have one depth section per visible section, with the same material. Filling them in order mixed them up
