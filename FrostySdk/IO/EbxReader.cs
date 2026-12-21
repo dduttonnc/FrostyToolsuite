@@ -1202,9 +1202,11 @@ namespace FrostySdk.IO
         internal FileRef ReadFileRef()
         {
             uint index = ReadUInt();
+            // RIFF string offsets count from the field, so look the text up before skipping the padding
+            FileRef value = new FileRef(ReadString(index));
             Position += 4;
 
-            return new FileRef(ReadString(index));
+            return value;
         }
 
         internal virtual PointerRef ReadPointerRef(bool dontRefCount)

@@ -1183,7 +1183,7 @@ namespace FrostySdk.IO
                 case EbxFieldType.TypeRef:
                     {
                         TypeRef typeRefObj = (TypeRef)obj;
-                        WriteTypeRef(typeRefObj, false, writer);
+                        WriteTypeRefValue(typeRefObj, writer);
                     }
                     break;
 
@@ -1278,6 +1278,20 @@ namespace FrostySdk.IO
 
                 default: throw new InvalidDataException($"Unhandled field type: {ebxType}");
             }
+        }
+
+        private void WriteTypeRefValue(TypeRef typeRef, NativeWriter writer)
+        {
+            // The game's "any object" type is a flag with no class; boxed links still stop in WriteTypeRef
+            if (typeRef.Guid == Guid.Empty && typeRef.Name == "Pointer")
+            {
+                uint flags = ((uint)EbxFieldType.Pointer << 5) | ((uint)EbxFieldCategory.Pointer << 1) | 1;
+                writer.Write(flags | 0x80000000);
+                writer.Write(-1);
+                return;
+            }
+
+            WriteTypeRef(typeRef, false, writer);
         }
 
         private (ushort, ushort) WriteTypeRef(TypeRef typeRef, bool addSignature, NativeWriter writer)
@@ -1507,7 +1521,7 @@ namespace FrostySdk.IO
                     case EbxFieldType.TypeRef:
                         {
                             TypeRef typeRefObj = (TypeRef)obj;
-                            WriteTypeRef(typeRefObj, false, writer);
+                            WriteTypeRefValue(typeRefObj, writer);
                         }
                         break;
 

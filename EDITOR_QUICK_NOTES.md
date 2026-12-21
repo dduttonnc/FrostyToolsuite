@@ -48,6 +48,8 @@ The Editor was not released in this version. These changes will be in the first 
 - DAV: meshes changed in the Editor no longer blur, smear or fade in motion with FSR upscaling or frame generation on. Each material's depth copies now follow the shader it is linked to, which is what Replace Shaders used to break. New 'Depth Copies Follow The Shader Links' box in the import window, ticked by default, and Export Mod and Launch repair every mesh in the project, so an older project is put right by exporting it again. Help > Guides has a Veilguard guide, Fixing Blurry Outfits (found by ɱετλτίκί, tested by ɱετλτίκί and flowersforthemachines)
 - Windows 11 24H2 and later: no more silent crash from a Windows taskbar bug
 - The Autodesk FBX SDK is updated to 2020.3.12, with Autodesk's security fixes for harmful FBX files
+- DAV and NFS Unbound: terrain raster files no longer save a junk file name
+- DAV: class info files can be saved again ("Could not find the type Pointer")
 
 ## 1.7.9
 
