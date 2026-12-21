@@ -626,6 +626,13 @@ namespace Frosty.ModSupport
                 chunksBundle.Modify.AddChunk(id);
         }
 
+        // [Fork] a file saved by a plugin this game doesn't load (e.g. Dead Space text from another Frosty) stays vanilla instead of crashing
+        private void WarnNoHandler(IResourceContainer fmod, BaseModResource resource)
+        {
+            string mod = (fmod as IFrostyMod)?.ModDetails?.Title ?? "A mod";
+            App.Logger.LogWarning("{0}: {1} was saved by a plugin that isn't loaded for this game, so it is left unchanged", mod, resource.Name);
+        }
+
         private void ProcessModResources(IResourceContainer fmod)
         {
             // Bundle whitelist may not contain the chunk bundle. This adds it to prevent issues
@@ -690,8 +697,12 @@ namespace Frosty.ModSupport
                                 // the rest of the chunk will be populated via the handler
 
                                 IModCustomActionHandler handler = combineSwap ? (IModCustomActionHandler)m_swapLibrary : App.PluginManager.GetCustomHandler((uint)resource.Handler);
-                                if (handler != null)
-                                    extraData.Handler = handler;
+                                if (handler == null)
+                                {
+                                    WarnNoHandler(fmod, resource);
+                                    return;
+                                }
+                                extraData.Handler = handler;
 
                                 // add in existing bundles
                                 var ebxEntry = m_am.GetEbxEntry(resource.Name);
@@ -787,8 +798,12 @@ namespace Frosty.ModSupport
                                 // the rest of the chunk will be populated via the handler
 
                                 ICustomActionHandler handler = App.PluginManager.GetCustomHandler((ResourceType)entry.ResType);
-                                if (handler != null)
-                                    extraData.Handler = handler;
+                                if (handler == null)
+                                {
+                                    WarnNoHandler(fmod, resource);
+                                    return;
+                                }
+                                extraData.Handler = handler;
 
                                 // add in existing bundles
                                 var resEntry = m_am.GetResEntry(resource.Name);
@@ -895,8 +910,12 @@ namespace Frosty.ModSupport
                                 else
                                 {
                                     ICustomActionHandler handler = App.PluginManager.GetCustomHandler((uint)resource.Handler);
-                                    if (handler != null)
-                                        extraData.Handler = handler;
+                                    if (handler == null)
+                                    {
+                                        WarnNoHandler(fmod, resource);
+                                        return;
+                                    }
+                                    extraData.Handler = handler;
                                 }
 
                                 // add in existing bundles

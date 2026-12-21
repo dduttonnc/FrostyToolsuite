@@ -3539,7 +3539,8 @@ namespace FrostyModManager
                                     else if (compressedFi.Extension == ".fbmod")
                                     {
                                         string modFilename = compressedFi.Filename;
-                                        byte[] buffer = decompressor.DecompressToMemory(compressedFi);
+                                        // [Fork] a big mod is checked from its start only, as over 2 GB it doesn't fit in memory
+                                        byte[] buffer = compressedFi.UncompressedSize > 512UL * 1024 * 1024 ? decompressor.DecompressStart(compressedFi, 1024 * 1024) : decompressor.DecompressToMemory(compressedFi);
 
                                         using (MemoryStream ms = new MemoryStream(buffer))
                                         {
@@ -4249,7 +4250,10 @@ namespace FrostyModManager
                                             else if (resource.Type == ModResourceType.FsFile)
                                                 handler = (ICustomActionHandler)App.PluginManager.GetCustomAssetHandler("fs");
 
-                                            if (handler.Usage == HandlerUsage.Merge)
+                                            // [Fork] no plugin for it here, so applying skips it
+                                            if (handler == null)
+                                                primaryAction = ModPrimaryActionType.None;
+                                            else if (handler.Usage == HandlerUsage.Merge)
                                             {
                                                 foreach (string actionString in handler.GetResourceActions(resource.Name, mod.GetResourceData(resource)))
                                                 {
