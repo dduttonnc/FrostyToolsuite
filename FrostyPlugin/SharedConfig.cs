@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -40,6 +40,7 @@ namespace Frosty.Core
             "DatapathFixEnabled", "DatapathFixFirstLaunch",
             "PlatformLaunchingEnabled", "Platform", "ShouldRelaunchPlatform",
             DaiPatchVersion.VersionKey, DaiPatchVersion.AskKey, Windows.DaiPatchVersionOptionsData.ShadowRepairKey, Windows.DaiPatchVersionOptionsData.HairLodKey,
+            Windows.VeilguardOptionsData.DepthRepairKey,
             Windows.DeadSpaceOptionsData.AddOnsKey, Windows.DeadSpaceOptionsData.SaveFilesKey,
             DeadSpaceOtherFrosty.CheckKey, DeadSpaceOtherFrosty.FilesNoAskKey, DeadSpaceOtherFrosty.DataNoAskKey,
             MirrorsEdgeOfflineFix.EnabledKey,

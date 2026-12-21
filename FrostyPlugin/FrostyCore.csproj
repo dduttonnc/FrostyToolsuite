@@ -153,6 +153,7 @@
     <Compile Include="FrostyConfiguration.cs" />
     <Compile Include="DetailsSizer.cs" />
     <Compile Include="FrostyLogger.cs" />
+    <Compile Include="MeshRepairService.cs" />
     <Compile Include="FrostyProfileTaskWindowLogger.cs" />
     <Compile Include="FrostyTaskLogger.cs" />
     <Compile Include="Legacy\LegacyFileManagerV2.cs" />
@@ -549,6 +550,7 @@
     <Resource Include="Credits.txt" />
     <Resource Include="Guides\ReplacingSounds.txt" />
     <Resource Include="Guides\VeilguardCloth.txt" />
+    <Resource Include="Guides\VeilguardBlur.txt" />
     <Resource Include="Guides\VeilguardSwapLibrary.txt" />
     <Resource Include="Guides\SwapLibrary\image01.png" />
     <Resource Include="Guides\SwapLibrary\image02.png" />

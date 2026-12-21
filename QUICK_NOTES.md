@@ -53,6 +53,7 @@ DAI and DAV: ModData is rebuilt once on the next launch, nothing to delete.
 - Steam: new 'Skip Steam Restart' option, off by default. A last resort for the game closing right after launch when Steam runs in Windows compatibility mode. Launch asks about it when it finds that mode (untested on Steam)
 - Combine Swap Mods (experimental, on by default): Frosty adds the bundles of every applied swap mod to the game's list, so you don't need a custom swap library. If a mod doesn't show in game, turn it off in Options > Dragon Age The Veilguard and make one
 - Naerys's swap library guide opens inside Frosty now, with her screenshots (Help > Guides and the group's links). Help > Guides also links to Maze's in-depth guide
+- New 'Repair Blurry Mod Outfits' option, off by default (Blur Fix on the Load Profile window): outfit mods that look blurry, smeared or ghosted in game with FSR, XeSS or frame generation on are repaired while mods are applied, and shadows a mod lost come back. Mod files aren't changed, only ModData (found by ɱετλτίκί, tested by ɱετλτίκί and flowersforthemachines)
 
 ### Bug fixes
 - Rebuilding ModData that's already up to date no longer shows the swap mods warning twice
