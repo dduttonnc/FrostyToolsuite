@@ -16,7 +16,7 @@ One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilgu
 
 Not released yet
 --------
-DAI and DAV: ModData is rebuilt once on the next launch, nothing to delete.
+DAI, DAV and MEA: ModData is rebuilt once on the next launch, nothing to delete.
 
 New:
 - Delete Everywhere: right-click one or more mods (applied, installed or Not Installed) to delete them from the Mod Manager and from your input folders, archived copies included. A warning lists every file first, with Yes, No and Back Up First, which saves a full backup and then deletes. The mod is taken out of every pack first, and the files go to the Recycle Bin (the trash on Linux, untested there). Other versions of the mod, files with the same name but different content, and archives that also hold other mods are left alone. A report lists what was and wasn't deleted. The warning and the report can be turned off, and 'Show Turned Off Warnings Again' (Options > Mods & ModData) brings them back
@@ -92,6 +92,7 @@ Bug Fixes:
 - Windows 11 24H2 and later: Frosty could close with no message and no crash log, most often while a game was opening. A bug in Windows' taskbar code (explorerframe.dll) crashed it when Frosty's taskbar button was set up. Frosty now shows its progress on the taskbar its own way, without the call that crashes
 - Installing a .zip, .7z or .rar where one mod is missing its .archive file no longer says the same about the mods after it. .archive files are found in any letter case, and a mod in a folder with '.fbmod' in its name is no longer turned away
 - Diagnostic Logging names Windows 11 correctly. It showed Windows 10 on Windows 11 PCs
+- MEA: older .fbmods that make a texture bigger than the game's own, like Suvi Tweak's 4K textures, no longer load forever before the main menu. Frosty 1.7.1 to 1.7.9.1 had this problem
 - Build/Rebuild ModData no longer crashes on a mod with a part only a plugin can apply when that plugin isn't loaded for the game. The part is skipped and the log names it. A text change for a text table the game doesn't have is skipped the same way
 
 v1.7.9.1 - 2026.12.10.2

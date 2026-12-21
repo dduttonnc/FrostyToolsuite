@@ -10,7 +10,7 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 ## Not released yet
 
-DAI and DAV: ModData is rebuilt once on the next launch, nothing to delete.
+DAI, DAV and MEA: ModData is rebuilt once on the next launch, nothing to delete.
 
 ### New
 - Delete Everywhere (right-click a mod): deletes it from Frosty, every pack and your input folders. Files go to the Recycle Bin. It warns first, can make a full backup before deleting, and shows a report after
@@ -81,6 +81,7 @@ DAI and DAV: ModData is rebuilt once on the next launch, nothing to delete.
 - A mod missing its .archive file no longer makes the next mods in the same .zip fail too
 - Diagnostic Logging names Windows 11 correctly
 - No more Build/Rebuild ModData crash on a mod part that needs a plugin the game doesn't load. It's skipped with a warning
+- MEA: older texture mods with 4K upscales, like Suvi Tweak, no longer load forever before the main menu
 
 ## 1.7.9.1
 

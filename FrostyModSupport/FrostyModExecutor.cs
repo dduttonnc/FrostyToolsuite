@@ -1509,8 +1509,17 @@ namespace Frosty.ModSupport
                         }
                     }
 
-                    if (entry.LogicalOffset == 0 && entry.RangeStart == 0 && textureLayouts.TryGetValue(entry.Id, out LegacyTextureLayout layout))
+                    bool hasLayout = textureLayouts.TryGetValue(entry.Id, out LegacyTextureLayout layout);
+                    if (hasLayout && entry.LogicalOffset == 0 && entry.RangeStart == 0)
                         SplitLegacyTextureChunk(layout, buffer, entry);
+
+                    // [MEA fix] an upscaled texture can load forever if the bundle's chunkMeta keeps the game's first mip
+                    bool streamed = hasLayout && entry.LogicalOffset != 0 && entry.RangeEnd > entry.RangeStart;
+                    if (streamed)
+                    {
+                        entry.H32 = layout.NameHash;
+                        entry.FirstMip = layout.FirstMip;
+                    }
 
                     // [DAI fix] split .daimod textures break up close or on Low; keep them whole, as DAI Mod Manager does
                     if (isConvertedDaimod && entry.LogicalOffset != 0 && entry.RangeStart != 0)
@@ -1568,7 +1577,7 @@ namespace Frosty.ModSupport
                         }
                     }
 
-                    if (ver < 2)
+                    if (ver < 2 && !streamed)
                     {
                         // new code requires first mip to be set to modify range values, however
                         // old mods didnt modify this. So lets force it, hopefully not too many
@@ -5678,6 +5687,7 @@ namespace Frosty.ModSupport
 
         private class LegacyTextureLayout
         {
+            public int NameHash;
             public int MipCount;
             public int FirstMip;
             public uint[] MipSizes = new uint[15];
@@ -5716,6 +5726,7 @@ namespace Frosty.ModSupport
 
                 LegacyTextureLayout layout = new LegacyTextureLayout
                 {
+                    NameHash = Fnv1.HashString(resource.GetValue<string>("name").ToLower()),
                     MipCount = header[30],
                     FirstMip = header[31]
                 };
