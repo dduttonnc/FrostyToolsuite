@@ -39,6 +39,10 @@ namespace MeshSetPlugin
                 return;
             }
 
+            // 'Kill Depth Sections' is the creator's choice to have no depth and no shadow, so copies they
+            // emptied stay empty and only copies that hold the wrong thing are rebuilt
+            bool restoreEmptied = !Config.Get("MeshSetImportKillDepthSections", false, ConfigScope.Game);
+
             // the project's own databases are read once, not again for every mesh
             Dictionary<Guid, Dictionary<int, List<Guid>>> links = MaterialShaders.ReadDatabases();
 
@@ -49,7 +53,7 @@ namespace MeshSetPlugin
                 seen.Add(entry.Guid);
                 try
                 {
-                    Check(entry, links, logger);
+                    Check(entry, links, logger, restoreEmptied);
                 }
                 catch (Exception e)
                 {
@@ -78,7 +82,7 @@ namespace MeshSetPlugin
                     EbxAsset asset = App.AssetManager.GetEbx(entry);
                     if (MaterialShaders.SwitchesShaders(asset, entry, links))
                     {
-                        Check(entry, links, logger, asset);
+                        Check(entry, links, logger, restoreEmptied, asset);
                     }
                 }
                 catch (Exception e)
@@ -88,9 +92,9 @@ namespace MeshSetPlugin
             }
         }
 
-        private static void Check(EbxAssetEntry entry, Dictionary<Guid, Dictionary<int, List<Guid>>> links, ILogger logger, EbxAsset asset = null)
+        private static void Check(EbxAssetEntry entry, Dictionary<Guid, Dictionary<int, List<Guid>>> links, ILogger logger, bool restoreEmptied, EbxAsset asset = null)
         {
-            Rebuild rebuild = Build(entry, links, asset);
+            Rebuild rebuild = Build(entry, links, asset, restoreEmptied);
             if (rebuild == null || !rebuild.Changed)
             {
                 return;
@@ -134,7 +138,7 @@ namespace MeshSetPlugin
         }
 
         // Works out what the mesh should hold. Nothing in the project is changed, not even the resource meta
-        private static Rebuild Build(EbxAssetEntry entry, Dictionary<Guid, Dictionary<int, List<Guid>>> links, EbxAsset asset)
+        private static Rebuild Build(EbxAssetEntry entry, Dictionary<Guid, Dictionary<int, List<Guid>>> links, EbxAsset asset, bool restoreEmptied)
         {
             if (asset == null)
             {
@@ -171,7 +175,7 @@ namespace MeshSetPlugin
             }
 
             // depth copies a creator emptied are filled again, which brings the mesh's shadow back
-            DepthCopyRepair.MeshPlan plan = DepthCopyRepair.Plan(meshSet, MaterialShaders.Gather(asset, entry, links), true);
+            DepthCopyRepair.MeshPlan plan = DepthCopyRepair.Plan(meshSet, MaterialShaders.Gather(asset, entry, links), restoreEmptied);
             if (plan.LeftAlone != null)
             {
                 DiagnosticLog.Log($"Depth copies: {entry.Name} keeps the ones it has, {plan.LeftAlone}");

@@ -30,6 +30,8 @@ The Editor keeps the depth copies in step with the shader links by itself now. T
 1. **On import.** The Veilguard import window has **Depth Copies Follow The Shader Links**, ticked by default. With it ticked, the copies are rebuilt from the sections you imported, with or without UVs depending on what the game ships for each material's shader.
 2. **On Export Mod and on Launch.** Every mesh your project holds is checked, and any that needs it is repaired before the mod is written. So a project you made months ago is repaired by exporting it again, with nothing else to do.
 
+**Kill Depth Sections** still does exactly what it says. The copies are emptied and the repair leaves them empty, at the import and when the mod is written, so an outfit you meant to cast no shadow keeps none. The Editor warns you when you tick it. One thing to know: the Mod Manager cannot tell a copy you emptied on purpose from one an old Editor left behind, so a player with the blur fix on gets it filled again and the shadow comes back.
+
 Step by step for an older project:
 
 1. Open the project in the Editor.
@@ -44,7 +46,7 @@ If you are importing an FBX anyway, the import does the same work, and the Log s
 ## When a mesh is left as it is
 
 - **"the mod does not hold the mesh itself"**: your project changed the shader links but not the mesh, so the game's own mesh is used and its copies cannot be changed. Import the mesh into the project, or leave it to the Mod Manager's repair.
-- **"its depth copies hold nothing, which may be on purpose"**: the mesh has empty copies, from Kill Depth Sections or another tool. Both the Editor and the Mod Manager fill them, so the mesh gets its shadow back.
+- **"its depth copies hold nothing, which may be on purpose"**: the mesh has empty copies, from Kill Depth Sections or another tool. They are filled again and the mesh gets its shadow back, unless **Kill Depth Sections** is ticked, which leaves them as they are.
 - **"section N is drawn and used as a depth copy at once"**: cloth garments and the nude bodies are built that way, and the repair leaves them alone for now.
 - **"material N is linked to a shader the game never draws with a depth copy"**: an unusual shader link. Send it in, it is worth looking at.
 

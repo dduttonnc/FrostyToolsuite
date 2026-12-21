@@ -446,7 +446,7 @@ namespace MeshSetPlugin
         public bool SingleDepthSection { get; set; }
 
         [DisplayName("Kill Depth Sections")]
-        [Description("Empties the mesh's depth sections instead of filling them.")]
+        [Description("Leave unticked. Ticked, the mesh's depth sections are emptied instead of filled, so the outfit casts no shadow in game and none of it is drawn into the depth buffer. The blur repair then leaves those empty copies alone, at the import and when the mod is written, so it won't be put back for you. Tick it only if you want the outfit to have no shadow.")]
         public bool KillDepthSections { get; set; }
 
         // [DAV fix] each material gets the depth copy the game ships for the shader it is linked to
@@ -1743,8 +1743,29 @@ namespace MeshSetPlugin
 
         private static string FixesOffWarningVeilguard(int off)
         {
-            string text = off == 3 ? "'Don't Fix Stretched Shadows' is ticked and 'Depth Copies Follow The Shader Links' is unticked."
-                : off == 1 ? "'Don't Fix Stretched Shadows' is ticked." : "'Depth Copies Follow The Shader Links' is unticked.";
+            List<string> boxes = new List<string>();
+            if ((off & 1) != 0)
+            {
+                boxes.Add("'Don't Fix Stretched Shadows' is ticked");
+            }
+            if ((off & 2) != 0)
+            {
+                boxes.Add("'Depth Copies Follow The Shader Links' is unticked");
+            }
+            if ((off & 4) != 0)
+            {
+                boxes.Add("'Kill Depth Sections' is ticked");
+            }
+
+            // the warning is built before it is known whether it will be shown
+            if (boxes.Count == 0)
+            {
+                return "";
+            }
+
+            string text = boxes.Count == 1
+                ? boxes[0] + "."
+                : string.Join(", ", boxes.GetRange(0, boxes.Count - 1)) + " and " + boxes[boxes.Count - 1] + ".";
             if ((off & 1) != 0)
             {
                 text += "\r\n\r\nThe shadow is imported in one piece, the old way, so the depth copies don't follow the shader links either. On some meshes the shadow can stretch out in game, and parts of the outfit can blur under FSR.";
@@ -1752,6 +1773,10 @@ namespace MeshSetPlugin
             else if ((off & 2) != 0)
             {
                 text += "\r\n\r\nThe depth copies are imported the old way. Parts linked to an alpha or a skin shader can then blur or fade out under FSR and the other upscalers.";
+            }
+            if ((off & 4) != 0)
+            {
+                text += "\r\n\r\nThe mesh's depth sections are emptied, so the outfit casts no shadow and none of it is drawn into the depth buffer. The blur repair leaves them empty while this box is ticked, both now and when the mod is written, so it won't be put back for you.";
             }
             return text + "\r\n\r\nIf you're not sure, click No and put it back.\r\n\r\nImport anyway?";
         }
@@ -1816,7 +1841,7 @@ namespace MeshSetPlugin
                 linkedDepthCopies = dav.LinkedDepthCopies;
                 reshapeCloth = dav.ReshapeClothSimulation;
 
-                int davOff = (settings.SingleDepthSection ? 1 : 0) | (linkedDepthCopies ? 0 : 2);
+                int davOff = (settings.SingleDepthSection ? 1 : 0) | (linkedDepthCopies ? 0 : 2) | (settings.KillDepthSections ? 4 : 0);
                 if (davResult != MessageBoxResult.OK || ConfirmFixesOff(davOff, FixesOffWarningVeilguard(davOff)))
                 {
                     return davResult;
