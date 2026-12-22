@@ -15,7 +15,7 @@ The Editor was not released in this version. These changes will be in the first 
 
 ### New
 - DAI batch export: Export Folder... on a folder in the Data Explorer (tick more folders in the window, or the whole game; also Tools > Batch Export...), Export Selected... and Export With Textures... in the list. Meshes and textures on several threads (Slow storage box for hard drives, Faster mesh export box for quicker but bigger FBX files), skeletons picked from the mesh name, a log of anything skipped
-- DAV: new Reshape Cloth Simulation tick box in the mesh import window. Tick it after you reshaped the cloth part of a cape, skirt or hair, and the cloth hangs and moves in its new shape and is no longer pulled back to the old one. Off by default and still being tested (first in-game tests by flowersforthemachines)
+- DAV: new Reshape Cloth Simulation tick box in the mesh import window. Tick it after you reshaped the cloth part of a cape, skirt or hair, and the cloth hangs and moves in its new shape and is no longer pulled back to the old one. Small folds are evened out, and a mesh joined with another one usually works too. Off by default and still being tested (first in-game tests by flowersforthemachines)
 - Help > Guides: how-to guides inside the Editor that stay open next to your work. For Veilguard: editing cloth meshes, Naerys's guide to making a custom swap library, and links to Maze's library mods guide and Gabett's beginner's guide to the Editor. For games the sound import works on: replacing sounds and voice lines
 - Import Project and File > Open also take old-format mods (.fbmod with an _01.archive file next to it), from early Frosty Editors or converted from a .daimod
 - XML import: right-click an asset > Import, file type XML File (from Export), brings back an XML export you edited. A value it can't read stops it with the line number and nothing changes
@@ -27,6 +27,7 @@ The Editor was not released in this version. These changes will be in the first 
 - Data Explorer: a Types picker (type "mesh" to narrow it, tick several; they show as tags), a plain "Name contains" box, AND/OR/NOT in any case and a ? help button
 - After a search the tree opens down to every match ("Open folders to matches" turns it off), plus Expand all and Collapse all buttons
 - Mesh export starts on Meters (a scale you picked before is kept)
+- DAV: mesh export and import warn when you picked the wrong skeleton and name the right one (thanks to flowersforthemachines)
 
 ### DAI
 - Hair and other models from an imported .daimod keep the game's own chunks, so they no longer freeze the Black Emporium

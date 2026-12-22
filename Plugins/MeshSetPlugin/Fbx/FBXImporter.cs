@@ -52,8 +52,8 @@ namespace MeshSetPlugin
     }
     public class FBXImportMissingBoneException : Exception
     {
-        public FBXImportMissingBoneException(string bone, string skeleton)
-            : base(string.Format("Bone '{0}' of the FBX is not in the skeleton '{1}'. Pick the skeleton the mesh was exported with.", bone, Path.GetFileName(skeleton)))
+        public FBXImportMissingBoneException(string bone, string skeleton, string more = "")
+            : base(string.Format("Bone '{0}' of the FBX is not in the skeleton '{1}'. Pick the skeleton the mesh was exported with.{2}", bone, Path.GetFileName(skeleton), more))
         {
         }
     }
@@ -141,6 +141,10 @@ namespace MeshSetPlugin
 
         public bool DavLinkedDepthCopies { get; set; } = true;
 
+        // [DAV fix] true when points are weighted to bones the game's skeleton for this mesh doesn't have
+        private bool m_strayBones;
+        private int m_gameBones;
+
         public FBXImporter(ILogger inLogger)
         {
             m_logger = inLogger;
@@ -174,6 +178,10 @@ namespace MeshSetPlugin
             }
 
             m_pendingEdits.Clear();
+
+            // [DAV fix] read before the import changes the bone lists
+            m_strayBones = false;
+            m_gameBones = m_meshSet.Type == MeshType.MeshType_Skinned ? DavSkeletonCheck.GameBones(m_resEntry, m_meshSet) : 0;
 
             // [DAV fix] a cloth mesh's wrapping res is rebuilt along with the mesh
             m_cloth = ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard) ? ClothWrappingImport.Create(entry, m_resEntry, m_logger, DavReshapeCloth) : null;
@@ -377,6 +385,11 @@ namespace MeshSetPlugin
                     task.Update($"Processing LOD {i}", progress += hasDepth ? 5 : 15);
                     ProcessLod(lodNodes[i], i, depthNodes);
                 }
+            }
+
+            if (m_gameBones > 0)
+            {
+                DavSkeletonCheck.WarnImport(m_logger, m_settings.SkeletonAsset, m_gameBones, m_strayBones);
             }
 
             // [DAV fix] a copy in a new section shifts the numbers the section names are keyed by
@@ -1744,8 +1757,13 @@ namespace MeshSetPlugin
                         }
                         else
                         {
-                            boneIdx = (ushort)skeleton.BoneNames.IndexOf(bone.Name);
-                            boneIdx = (ushort)boneList.IndexOf(boneIdx);
+                            int found = skeleton.BoneNames.IndexOf(bone.Name);
+                            // [DAV fix] a bone the skeleton doesn't have used to get an index past every bone, which stretches in game
+                            if (found == -1 && ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard) && tmpWeights.Any(w => (byte)Math.Round(w * 255.0) > 0))
+                            {
+                                throw new FBXImportMissingBoneException(bone.Name, m_settings.SkeletonAsset, " If a part came from another mesh, move that part onto this mesh's bones in Blender first.");
+                            }
+                            boneIdx = (ushort)boneList.IndexOf((ushort)found);
                         }
 
                         for (int i = 0; i < tmpIndices.Length; i++)
@@ -1761,6 +1779,10 @@ namespace MeshSetPlugin
                             {
                                 boneIndices[idx].Add(boneIdx);
                                 boneWeights[idx].Add((byte)Math.Round(tmpWeights[i] * 255.0));
+                                if (m_gameBones > 0 && boneIdx < 0x8000 && boneList[boneIdx] >= m_gameBones)
+                                {
+                                    m_strayBones = true;
+                                }
                             }
                         }
                     }

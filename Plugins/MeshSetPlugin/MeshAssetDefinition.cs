@@ -276,6 +276,11 @@ namespace MeshSetPlugin
                 FBXExporter exporter = new FBXExporter(task);
                 exporter.ExportFBX(meshAsset, path, settings.Version.ToString().Replace("FBX_", ""), settings.Scale.ToString(), settings.FlattenHierarchy, settings.ExportSingleLod, settings.ExportNonRenderable, skeleton, (filterType == "fbx") ? "binary" : "obj", meshSet);
             });
+
+            if (skeleton != "" && !FrostyTaskWindow.LastTaskFailed)
+            {
+                DavSkeletonCheck.WarnExport(App.Logger, skeleton, DavSkeletonCheck.GameBones(rEntry, meshSet), rEntry.HasModifiedData);
+            }
         }
 
         private void PostExport(MeshExportSettings settings)

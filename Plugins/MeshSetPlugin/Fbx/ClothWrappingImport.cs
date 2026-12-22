@@ -216,7 +216,7 @@ namespace MeshSetPlugin
 
                     int kept;
                     bool[] same;
-                    int[] map = ClothWrappingTransfer.Match(source, target, out kept, out same);
+                    int[] map = ClothWrappingTransfer.Match(source, target, m_reshape, out kept, out same);
                     wrapping.Lods[lodIndex] = ClothWrappingTransfer.Rebuild(wrapping.Source.Lods[lodIndex], source, target, map);
 
                     // [DAV fix] the simulation is reshaped from the game's own mesh, whatever the wrapping was copied from
@@ -237,7 +237,7 @@ namespace MeshSetPlugin
                                 if (game != source)
                                 {
                                     int gameKept;
-                                    simMap = ClothWrappingTransfer.Match(game, target, out gameKept, out simSame);
+                                    simMap = ClothWrappingTransfer.Match(game, target, true, out gameKept, out simSame);
                                 }
                                 else
                                 {
@@ -536,7 +536,10 @@ namespace MeshSetPlugin
                 m_logger.LogWarning("Cloth: only {0} vertices of this mesh ride on the cloth itself, too few to tell how the cloth was reshaped, so the simulation {1} was left as it is.", cloth, clothEntry.Name);
                 return;
             }
-            if (vertices < 8 || vertices < cloth * MinSame)
+
+            // geometry joined to the mesh can outnumber the game's own cloth
+            int own = wrapping.Source.Lods.Count > 0 && wrapping.Vertices[0] == wrapping.SimSource ? sim.Riding(wrapping.Source.Lods[0], wrapping.SimSource) : cloth;
+            if (vertices < 8 || vertices < Math.Min(cloth, own) * MinSame)
             {
                 m_logger.LogWarning("Cloth: only {0} of the {1} cloth vertices could be followed from the game's mesh to this one, too few to tell how the cloth was reshaped, so the simulation {2} was left as it is. It works best when the FBX keeps the vertices of the game's mesh and only moves them.", vertices, cloth, clothEntry.Name);
                 return;
@@ -549,6 +552,13 @@ namespace MeshSetPlugin
             {
                 m_logger.LogWarning("Cloth: rigid pieces of this mesh (clasps, jewelry) ride on a part of the cloth that was reshaped, which the Editor can't follow yet, so the simulation {0} was left as it is. It works when the cloth under those pieces keeps the game's shape.", clothEntry.Name);
                 return;
+            }
+            int eased;
+            double off;
+            pos = sim.Ease(pos, rigid, out eased, out off);
+            if (eased > 0)
+            {
+                moved = sim.MovedPoints(pos, out farthest);
             }
             byte[] bytes = sim.Reshape(pos, out flipped, out collapsed);
             if (flipped > 0)
@@ -593,6 +603,10 @@ namespace MeshSetPlugin
             if (moved > 0)
             {
                 m_logger.Log("Cloth: simulation {0} reshaped with the mesh ({1} of its {2} points moved, up to {3:0.##} cm, going by {4} of the {5} cloth vertices).", clothEntry.Name, moved, sim.Count, farthest * 100, vertices, cloth);
+                if (eased > 0)
+                {
+                    m_logger.LogWarning("Cloth: following the mesh exactly would have folded or overstretched the simulation in places, so {0} of its points were evened out with the ones around them. They sit up to {1:0.#} cm from where the mesh went, so check that part in game.", eased, off * 100);
+                }
                 if (pinned > PinnedMove)
                 {
                     m_logger.LogWarning("Cloth: the mesh was also reshaped where the cloth is pinned to the body, by up to {0:0.#} cm. The simulation's pinned points stay where the game has them, so check that part in game.", pinned * 100);

@@ -316,6 +316,117 @@ namespace MeshSetPlugin
         }
     }
 
+    // [DAV fix] every section of a Veilguard mesh lists its whole skeleton, so the length of that list tells which skeleton the mesh is on
+    public static class DavSkeletonCheck
+    {
+        private static readonly Dictionary<string, int> s_boneCounts = new Dictionary<string, int>();
+
+        // bones in the skeleton the game has this mesh on, 0 when that isn't known
+        public static int GameBones(ResAssetEntry meshRes, MeshSet current)
+        {
+            // a mesh the project added has no game original to ask
+            if (!ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard) || meshRes == null || meshRes.IsAdded)
+            {
+                return 0;
+            }
+
+            MeshSet mesh = current;
+            try
+            {
+                // an import with another skeleton leaves that one's bones in the project's mesh
+                if (meshRes.HasModifiedData)
+                {
+                    using (NativeReader reader = new NativeReader(App.AssetManager.GetOriginalAsset(meshRes)))
+                    {
+                        mesh = new MeshSet();
+                        mesh.Read(reader, App.AssetManager, meshRes, null);
+                    }
+                }
+                return mesh.Lods.SelectMany(l => l.Sections).Select(s => s.BoneList.Count).DefaultIfEmpty(0).Max();
+            }
+            catch (Exception)
+            {
+                return 0;
+            }
+        }
+
+        private static int BoneCount(string skeletonName)
+        {
+            int count;
+            if (!s_boneCounts.TryGetValue(skeletonName, out count))
+            {
+                count = 0;
+                try
+                {
+                    EbxAssetEntry entry = App.AssetManager.GetEbxEntry(skeletonName);
+                    count = entry == null ? 0 : ((dynamic)App.AssetManager.GetEbx(entry).RootObject).BoneNames.Count;
+                }
+                catch (Exception)
+                {
+                    // a skeleton that can't be read fits nothing
+                }
+                s_boneCounts[skeletonName] = count;
+            }
+            return count;
+        }
+
+        // names of the skeletons with that many bones when the picked one isn't among them, else null
+        private static string Fitting(string picked, int bones)
+        {
+            if (string.IsNullOrEmpty(picked) || bones == 0 || BoneCount(picked) == 0 || BoneCount(picked) == bones)
+            {
+                return null;
+            }
+
+            List<string> names = App.AssetManager.EnumerateEbx("SkeletonAsset").Where(e => !e.IsAdded && BoneCount(e.Name) == bones).Select(e => e.Filename).ToList();
+            return names.Count == 0 || names.Count > 5 ? null : string.Join(" or ", names);
+        }
+
+        public static void WarnExport(ILogger logger, string picked, int bones, bool changed)
+        {
+            try
+            {
+                string fitting = Fitting(picked, bones);
+                if (fitting != null)
+                {
+                    logger.LogWarning("Skeleton: the game has this mesh on {0} ({1} bones), but it was exported with {2} ({3} bones), so the bones in the FBX can have the wrong names. {4} with {0}, above all before joining it with another mesh.", fitting, bones, Path.GetFileName(picked), BoneCount(picked), changed ? "Revert the mesh (keep your FBX), then export it" : "Export it again");
+                }
+            }
+            catch (Exception)
+            {
+                // only the hint is lost
+            }
+        }
+
+        public static void WarnImport(ILogger logger, string picked, int bones, bool stray)
+        {
+            try
+            {
+                string fitting = Fitting(picked, bones);
+                if (fitting == null)
+                {
+                    if (stray)
+                    {
+                        logger.LogWarning("Skeleton: parts of the FBX follow bones the game doesn't have for this mesh and can stretch into long spikes in game. The game's skeleton for it has {0} bones, and {1} has {2}.", bones, Path.GetFileName(picked), BoneCount(picked));
+                    }
+                    return;
+                }
+                if (stray)
+                {
+                    logger.LogWarning("Skeleton: parts of the FBX follow bones the game doesn't have for this mesh and can stretch into long spikes in game. The game has it on {0} ({1} bones) and it was imported with {2} ({3} bones). Revert the mesh (keep your FBX), export it with {0}, move the parts from other meshes onto its bones in Blender and import with {0}.", fitting, bones, Path.GetFileName(picked), BoneCount(picked));
+                }
+                else
+                {
+                    logger.LogWarning("Skeleton: the game has this mesh on {0} ({1} bones), but it was imported with {2} ({3} bones). That only works when every part of the FBX was exported from a mesh on {0} with {2} picked. A part from any other mesh follows the wrong bones in game.", fitting, bones, Path.GetFileName(picked), BoneCount(picked));
+                }
+            }
+            catch (Exception)
+            {
+                // only the hint is lost
+            }
+        }
+    }
+
     // [DAI fix] DAI mesh names carry their race code (hm_, bdy_em_, uni_hf_, mh_qf_), which names the skeleton
     public static class DaiSkeletonPicker
     {
@@ -1675,7 +1786,14 @@ namespace MeshSetPlugin
                     });
 
                     if (!FrostyTaskWindow.LastTaskFailed)
+                    {
                         logger.Log("Exported {0} to {1}", entry.Name, sfd.FileName);
+                        if (m_meshSet.Type == MeshType.MeshType_Skinned)
+                        {
+                            ResAssetEntry meshRes = App.AssetManager.GetResEntry(((dynamic)RootObject).MeshSetResource);
+                            DavSkeletonCheck.WarnExport(logger, skeleton, DavSkeletonCheck.GameBones(meshRes, m_meshSet), meshRes.HasModifiedData);
+                        }
+                    }
 
                     // save settings
                     Config.Add("MeshSetExportVersion", settings.Version.ToString(), ConfigScope.Game);
