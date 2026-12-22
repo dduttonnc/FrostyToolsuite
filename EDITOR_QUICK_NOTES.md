@@ -18,6 +18,7 @@ The Editor was not released in this version. These changes will be in the first 
 - DAV: new Reshape Cloth Simulation tick box in the mesh import window. Tick it after you reshaped the cloth part of a cape, skirt or hair, and the cloth hangs and moves in its new shape and is no longer pulled back to the old one. Off by default and still being tested (first in-game tests by flowersforthemachines)
 - Help > Guides: how-to guides inside the Editor that stay open next to your work. For Veilguard: editing cloth meshes, Naerys's guide to making a custom swap library, and links to Maze's library mods guide and Gabett's beginner's guide to the Editor. For games the sound import works on: replacing sounds and voice lines
 - Import Project and File > Open also take old-format mods (.fbmod with an _01.archive file next to it), from early Frosty Editors or converted from a .daimod
+- XML import: right-click an asset > Import, file type XML File (from Export), brings back an XML export you edited. A value it can't read stops it with the line number and nothing changes
 
 ### UI
 - Own icon, the moon with a pencil badge, so it's easy to tell apart from the Mod Manager on the taskbar
@@ -55,6 +56,7 @@ The Editor was not released in this version. These changes will be in the first 
 - Text with accents, curly quotes or long dashes is saved exactly as the game has it, on any PC
 - DAV and NFS Unbound: terrain raster files no longer save a junk file name
 - DAV: class info files can be saved again ("Could not find the type Pointer")
+- XML and YAML export no longer write decimal commas on some language settings, and numbers keep all their digits (reported by sialivi)
 
 ## 1.7.9
 
