@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using Frosty.Controls;
 using Frosty.Core;
 
 namespace FrostyEditor
@@ -33,25 +32,17 @@ namespace FrostyEditor
             return true;
         }
 
-        // the box shows once for each plugin, the log says it at every start
-        public static void ShowMessage()
+        // the text for a box, once for each plugin; the log says it at every start
+        public static string GetMessage()
         {
             string[] shown = Config.Get("ReplacedPluginsShown", "").Split('|');
             if (s_skipped.Keys.All(name => shown.Contains(name, StringComparer.OrdinalIgnoreCase)))
-                return;
+                return null;
 
-            Config.Add("ReplacedPluginsShown", string.Join("|", shown.Union(s_skipped.Keys, StringComparer.OrdinalIgnoreCase).Where(name => name != "")));
-            try
-            {
-                Config.Save();
-            }
-            catch (Exception e)
-            {
-                App.Logger.LogWarning("Could not save the settings: {0}", e.Message);
-            }
+            Notices.Remember("ReplacedPluginsShown", string.Join("|", shown.Union(s_skipped.Keys, StringComparer.OrdinalIgnoreCase).Where(name => name != "")));
 
             string list = string.Join("\n\n", s_skipped.Select(plugin => $"{plugin.Key} wasn't loaded.\n{plugin.Value}"));
-            FrostyMessageBox.Show($"{list}\n\nNothing was deleted. You can take the file out of the Plugins folder.", "Universal Frosty Editor");
+            return $"{list}\n\nNothing was deleted. You can take the file out of the Plugins folder.";
         }
 
         private static string GetAssemblyName(string path)

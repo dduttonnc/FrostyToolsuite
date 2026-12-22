@@ -756,11 +756,6 @@ namespace FrostyEditor.Windows
                 originalFrostyPanel.Visibility = Visibility.Visible;
             }
 
-            if (Config.Get<bool>("UpdateCheck", true) || Config.Get<bool>("UpdateCheckPrerelease", false))
-            {
-                App.CheckVersion();
-            }
-
             if (Environment.CurrentDirectory.Contains("OneDrive"))
             {
                 SystemSounds.Exclamation.Play();
@@ -768,7 +763,13 @@ namespace FrostyEditor.Windows
             }
 
             CheckGameFlags();
-            ReplacedPlugins.ShowMessage();
+            Notices.ShowAtStart();
+
+            // after the boxes, or the update window opens on top of one
+            if (Config.Get<bool>("UpdateCheck", true) || Config.Get<bool>("UpdateCheckPrerelease", false))
+            {
+                App.CheckVersion();
+            }
 
             if (!File.Exists($"{Frosty.Core.App.GlobalSettingsPath}/manager_config.json"))
             {
@@ -879,6 +880,7 @@ namespace FrostyEditor.Windows
 
             if (ProjectImport.IsModFile(ofd.FileName))
             {
+                Notices.ShowBeforeImport(this);
                 OpenMod(ofd.FileName);
                 return;
             }
@@ -1021,6 +1023,8 @@ namespace FrostyEditor.Windows
         // [Editor fix] brings the edits of other projects into the open one
         private void importProjectMenuItem_Click(object sender, RoutedEventArgs e)
         {
+            Notices.ShowBeforeImport(this);
+
             FrostyOpenFileDialog ofd = new FrostyOpenFileDialog("Import Project or Mod", ImportFilter, "Project") { Multiselect = true };
             if (!ofd.ShowDialog())
                 return;
@@ -1050,6 +1054,8 @@ namespace FrostyEditor.Windows
         // [Editor fix] every project in a folder (and its subfolders when the option is on), in one go
         private void importFolderMenuItem_Click(object sender, RoutedEventArgs e)
         {
+            Notices.ShowBeforeImport(this);
+
             bool subfolders = Config.Get("ImportFolderSubfolders", false);
             FrostyOpenFolderDialog dialog = new FrostyOpenFolderDialog(subfolders ? "Import every project and mod in a folder and its subfolders" : "Import every project and mod in a folder", "Project");
             if (!dialog.ShowDialog())

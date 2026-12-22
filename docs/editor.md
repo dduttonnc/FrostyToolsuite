@@ -67,6 +67,8 @@ When a plugin has put bundles on the whitelist (`App.WhitelistedBundles`), a lau
 
 When the Editor gets a built-in version of what an outside plugin does, add that plugin to the list in `FrostyEditor/ReplacedPlugins.cs`, by its assembly or file name, with a line on what to use instead. The Editor then doesn't load it, leaves the file alone and tells the user. The Mod Manager has no such list.
 
+Messages every user gets, at start or before the first import, are in `FrostyEditor/Notices.cs`. Add a new start message to the same box instead of opening another one.
+
 `BlankPlugin` is an empty plugin project to start a new one from.
 
 ## Settings shared with the Mod Manager

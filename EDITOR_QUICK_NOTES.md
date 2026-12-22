@@ -19,6 +19,8 @@ The Editor was not released in this version. These changes will be in the first 
 - Help > Guides: how-to guides inside the Editor that stay open next to your work. For Veilguard: editing cloth meshes, Naerys's guide to making a custom swap library, and links to Maze's library mods guide and Gabett's beginner's guide to the Editor. For games the sound import works on: replacing sounds and voice lines
 - Import Project and File > Open also take old-format mods (.fbmod with an _01.archive file next to it), from early Frosty Editors or converted from a .daimod
 - XML import: right-click an asset > Import, file type XML File (from Export), brings back an XML export you edited. A value it can't read stops it with the line number and nothing changes
+- Red warnings against asset and mod theft: on the Home Page, in the Import window, and once in a message before your first import
+- A message at every start says the Editor is only for testing and to work on a copy of your project. Tick "Don't show this again" to turn it off
 
 ### UI
 - Own icon, the moon with a pencil badge, so it's easy to tell apart from the Mod Manager on the taskbar
