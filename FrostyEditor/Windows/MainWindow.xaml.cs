@@ -2,14 +2,17 @@
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Media;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Navigation;
@@ -85,6 +88,13 @@ namespace FrostyEditor.Windows
             miscTabContent.HeaderControl = miscTabControl;
 
             UpdateWindowTitle();
+            SourceInitialized += (s, e) =>
+            {
+                RestoreWindowBounds();
+                // again once it shows, since a monitor with another scale can resize it or undo the maximizing then
+                Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(RestoreWindowBounds));
+            };
+            StateChanged += (s, e) => m_wasMaximized = WindowState == WindowState.Minimized ? m_wasMaximized : WindowState == WindowState.Maximized;
 
             RoutedCommand newCmd = new RoutedCommand();
             RoutedCommand openCmd = new RoutedCommand();
@@ -377,6 +387,7 @@ namespace FrostyEditor.Windows
         {
             Config.Add("UseDefaultProfile2", false);
             Config.Remove("DefaultProfile2");
+            StoreWindowBounds();
             Config.Save();
 
             Process.Start(Assembly.GetExecutingAssembly().Location);
@@ -1556,11 +1567,126 @@ namespace FrostyEditor.Windows
                 }
             }
 
+            StoreWindowBounds();
             if (ProfilesLibrary.HasLoadedProfile)
             {
                 Bookmarks.BookmarkDb.SaveDb();
             }
         }
+
+        private const string BoundsKey = "MainWindowBounds";
+        private const string MaximizedKey = "MainWindowMaximized";
+        private bool m_wasMaximized;
+
+        // [Editor fix] the window opens where and how big it was last time, kept in screen pixels because monitors can differ in scale
+        private void StoreWindowBounds()
+        {
+            if (!IsLoaded)
+                return;
+
+            Int32Rect bounds;
+            IntPtr handle = new WindowInteropHelper(this).Handle;
+            if (WindowState == WindowState.Normal)
+            {
+                // Left and Top can still have the scale of the monitor the window came from
+                GetWindowRect(handle, out Int32Rect edges);
+                bounds = new Int32Rect(edges.X, edges.Y, edges.Width - edges.X, edges.Height - edges.Y);
+            }
+            else
+            {
+                Rect restore = RestoreBounds;
+                if (restore.IsEmpty)
+                    return;
+                restore.Transform(PresentationSource.FromVisual(this)?.CompositionTarget?.TransformToDevice ?? Matrix.Identity);
+                bounds = new Int32Rect((int)Math.Round(restore.X), (int)Math.Round(restore.Y), (int)Math.Round(restore.Width), (int)Math.Round(restore.Height));
+            }
+
+            if (m_wasMaximized)
+            {
+                // a maximized window sent to another monitor can keep its normal place on the old one
+                System.Drawing.Rectangle from = System.Windows.Forms.Screen.FromRectangle(new System.Drawing.Rectangle(bounds.X, bounds.Y, bounds.Width, bounds.Height)).WorkingArea;
+                System.Drawing.Rectangle to = System.Windows.Forms.Screen.FromHandle(handle).WorkingArea;
+                if (from != to)
+                {
+                    bounds.X += to.X - from.X;
+                    bounds.Y += to.Y - from.Y;
+                    bounds = FitInside(bounds, to);
+                }
+            }
+
+            Config.Add(BoundsKey, string.Format(CultureInfo.InvariantCulture, "{0},{1},{2},{3}", bounds.X, bounds.Y, bounds.Width, bounds.Height));
+            Config.Add(MaximizedKey, m_wasMaximized);
+        }
+
+        private void RestoreWindowBounds()
+        {
+            bool found = LoadWindowBounds(out Int32Rect bounds);
+            if (found && WindowState == WindowState.Normal)
+            {
+                // moving to a monitor with another scale resizes the window, so the second call sets the size again
+                IntPtr handle = new WindowInteropHelper(this).Handle;
+                for (int i = 0; i < 2; i++)
+                    SetWindowPos(handle, IntPtr.Zero, bounds.X, bounds.Y, bounds.Width, bounds.Height, SWP_NOZORDER | SWP_NOACTIVATE);
+            }
+
+            if (!found || Config.Get<bool>(MaximizedKey, true))
+                WindowState = WindowState.Maximized;
+        }
+
+        // false when nothing is saved or the title bar would not be on a screen
+        private bool LoadWindowBounds(out Int32Rect bounds)
+        {
+            bounds = Int32Rect.Empty;
+            string[] parts = Config.Get<string>(BoundsKey, "").Split(',');
+            int[] values = new int[4];
+            if (parts.Length != 4)
+                return false;
+            for (int i = 0; i < 4; i++)
+            {
+                if (!int.TryParse(parts[i], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out values[i]))
+                    return false;
+            }
+            if (values[2] < 100 || values[3] < 60)
+                return false;
+
+            bounds = new Int32Rect(values[0], values[1], values[2], values[3]);
+            System.Drawing.Rectangle titleBar = new System.Drawing.Rectangle(bounds.X, bounds.Y, bounds.Width, 32);
+            foreach (System.Windows.Forms.Screen screen in System.Windows.Forms.Screen.AllScreens)
+            {
+                System.Drawing.Rectangle area = screen.WorkingArea;
+                System.Drawing.Rectangle visible = System.Drawing.Rectangle.Intersect(area, titleBar);
+                if (visible.Width < 100 || visible.Height < 16)
+                    continue;
+
+                // a smaller screen than last time would leave the close button, the part to drag or the lower part off it
+                if (!IsOnScreen(titleBar.Right - 40, titleBar.Y + 16) || !IsOnScreen(titleBar.Right - 300, titleBar.Y + 16) || (bounds.Height > area.Height && !IsOnScreen(titleBar.Right - 40, bounds.Y + bounds.Height - 16)))
+                    bounds = FitInside(bounds, area);
+                return true;
+            }
+            return false;
+        }
+
+        private static bool IsOnScreen(int x, int y)
+        {
+            return System.Windows.Forms.Screen.AllScreens.Any(screen => screen.WorkingArea.Contains(x, y));
+        }
+
+        private static Int32Rect FitInside(Int32Rect bounds, System.Drawing.Rectangle area)
+        {
+            int width = Math.Min(bounds.Width, area.Width);
+            int height = Math.Min(bounds.Height, area.Height);
+            return new Int32Rect(Math.Max(area.Left, Math.Min(bounds.X, area.Right - width)), Math.Max(area.Top, Math.Min(bounds.Y, area.Bottom - height)), width, height);
+        }
+
+        private const uint SWP_NOZORDER = 0x0004;
+        private const uint SWP_NOACTIVATE = 0x0010;
+
+        // the last two are the right and bottom edge
+        [DllImport("user32.dll")]
+        private static extern bool GetWindowRect(IntPtr hWnd, out Int32Rect edges);
+
+        [DllImport("user32.dll")]
+        private static extern bool SetWindowPos(IntPtr hWnd, IntPtr insertAfter, int x, int y, int cx, int cy, uint flags);
 
         private void dataExplorer_SelectedAssetDoubleClick(object sender, RoutedEventArgs e)
         {
