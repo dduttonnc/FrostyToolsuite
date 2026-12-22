@@ -49,6 +49,7 @@ The Editor was not released in this version. These changes will be in the first 
 - Windows 11 24H2 and later: no more silent crash from a Windows taskbar bug
 - The Autodesk FBX SDK is updated to 2020.3.12, with Autodesk's security fixes for harmful FBX files
 - DAV, Dead Space and NFS Unbound: lists and links inside boxed values (fields that can hold any type) are kept when an asset is saved. They used to be lost or saved empty, or the asset couldn't be saved at all
+- Opening a link inside a boxed value no longer closes the Editor. In DAV, Dead Space and NFS Unbound the link can be edited like any other. Editing a pasted boxed value no longer changes the one it was copied from
 
 ## 1.7.9
 

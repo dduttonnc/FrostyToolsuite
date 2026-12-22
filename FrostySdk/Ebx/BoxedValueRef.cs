@@ -92,6 +92,17 @@ namespace FrostySdk.Ebx
             typeGuid = intypeGuid;
         }
 
+        public bool IsLink => type == EbxFieldType.Pointer || subType == EbxFieldType.Pointer;
+
+        // null when the class isn't known
+        public Type GetLinkClass()
+        {
+            string name = TypeLibrary.Reflection.LookupType(typeGuid);
+            if (name.StartsWith("List<"))
+                name = name.Substring(5, name.Length - 6);
+            return name == "" ? null : TypeLibrary.GetType(name);
+        }
+
         public void SetValue(object invalue)
         {
             value = invalue;

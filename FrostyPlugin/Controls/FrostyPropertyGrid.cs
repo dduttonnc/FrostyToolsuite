@@ -999,6 +999,14 @@ namespace Frosty.Core.Controls
 
                     foreach (FrostyPropertyGridItemData childItem in ProcessClass(tmpValue, tmpDefValue, this))
                     {
+                        // [Editor fix] a boxed link has no field to take its class from
+                        if (_value is BoxedValueRef boxed && boxed.IsLink)
+                        {
+                            Type linkClass = boxed.GetLinkClass();
+                            childItem.Attributes.Add(new EbxFieldMetaAttribute(boxed.Type, "", boxed.ArrayType) { BaseType = linkClass });
+                            childItem.IsEnabled = linkClass != null;
+                        }
+
                         Application.Current.Dispatcher.Invoke(() =>
                         {
                             _children.Add(childItem);

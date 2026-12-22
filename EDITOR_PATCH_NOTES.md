@@ -68,6 +68,7 @@ Bug Fixes:
 - Editor: on Windows 11 24H2 and later, a bug in Windows' taskbar code (explorerframe.dll) could close the Editor with no message when its taskbar button was set up. The Editor now shows its progress on the taskbar without that call, like the Mod Manager
 - Editor: the Autodesk FBX SDK is updated from 2020.3.9 to 2020.3.12, which includes Autodesk's security fixes for opening a specially made, harmful FBX file. Exporting and importing meshes works the same as before
 - Editor (Veilguard, Dead Space, NFS Unbound): a boxed value (a field that can hold any type) that holds a list or a link is now read and saved the way the game stores it. Lists were read with the wrong item type, so their items were lost or saved empty, and many of these assets couldn't be saved at all ("Could not find the type Pointer"). A link inside a boxed value keeps the asset it points to, and the first edit of an asset with such a link no longer fails. UI function assets, class info assets and some schematics and sound mixers have them
+- Editor: opening a boxed value (a field that can hold any type) that holds a link no longer closes the Editor. The link shows its asset and can be assigned, opened and cleared like any other link, and so can the links in a boxed list. When the file doesn't say which class a link takes (the older games), it is shown but can't be changed. A copied and pasted boxed value is now its own copy: editing one used to change the other too
 
 v1.7.9.1 - 2026.12.10.2
 --------
