@@ -67,6 +67,8 @@ The Editor was not released in this version. These changes will be in the first 
 - Clicking away from a localized string box no longer changes its id when the text reads as a number
 - DAV: another string id can be typed into a localized string box
 - Opening a link inside a boxed value no longer closes the Editor. In DAV, Dead Space and NFS Unbound the link can be edited like any other. Editing a pasted boxed value no longer changes the one it was copied from
+- Autosave settings changed in Options apply right away instead of after a restart
+- Autosave no longer fails for projects with { or } in their name or folder
 
 ## 1.7.9
 

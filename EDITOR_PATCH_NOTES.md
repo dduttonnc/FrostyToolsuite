@@ -86,6 +86,8 @@ Bug Fixes:
 - Editor: clicking away from a localized string box no longer changes its string id when the text itself reads as a number, such as "12" or "Add"
 - Editor (Veilguard): typing another string id into a localized string box works. It ended in an error, because the type has a different name in Veilguard
 - Editor: opening a boxed value (a field that can hold any type) that holds a link no longer closes the Editor. The link shows its asset and can be assigned, opened and cleared like any other link, and so can the links in a boxed list. When the file doesn't say which class a link takes (the older games), it is shown but can't be changed. A copied and pasted boxed value is now its own copy: editing one used to change the other too
+- Editor: autosave settings changed in Options (on or off, minutes, folder) only counted after a restart, so autosave could be off while the box was ticked. They apply right away now and the Log window says what autosave does
+- Editor: autosave failed every time for a project with { or } in its name or autosave folder
 
 v1.7.9.1 - 2026.12.10.2
 --------

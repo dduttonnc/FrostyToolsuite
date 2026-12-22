@@ -51,7 +51,8 @@ namespace FrostyEditor.Windows
         };
 
         private List<string> m_recentProjects = Config.Get("RecentProjects", new List<string>(), ConfigScope.Game);
-        private DirectoryInfo m_autoSaveDir = new DirectoryInfo("Autosave");
+        private static readonly DirectoryInfo m_defaultAutoSaveDir = new DirectoryInfo("Autosave");
+        private DirectoryInfo m_autoSaveDir = m_defaultAutoSaveDir;
 
         public FrostyDataExplorer DataExplorer => dataExplorer;
         public FrostyDataExplorer LegacyExplorer => legacyExplorer;
@@ -64,6 +65,7 @@ namespace FrostyEditor.Windows
         private System.Timers.Timer m_autoSaveTimer;
         private readonly object m_autoSaveGate = new object();
         private bool m_autoSaveStopped;
+        private int m_autoSaveMinutes;
         private readonly object m_saveLock = new object();
         private FrostyDataExplorer m_currentExplorer;
 
@@ -354,25 +356,7 @@ namespace FrostyEditor.Windows
         {
             (App.Logger as FrostyLogger)?.AddBinding(tb, TextBox.TextProperty);
 
-            // kick off autosave timer
-            bool enabled = Config.Get<bool>("AutosaveEnabled", true);
-            if (enabled)
-            {
-                int timerInterval = Config.Get<int>("AutosavePeriod", 5) * 60 * 1000;
-                if (timerInterval > 0)
-                {
-                    m_autoSaveTimer = new System.Timers.Timer {Interval = timerInterval};
-                    m_autoSaveTimer.Elapsed += AutoSaveTimer_Elapsed;
-                    m_autoSaveTimer.AutoReset = false;
-                    m_autoSaveTimer.Start();
-                }
-            }
-
-            if (enabled && Directory.Exists(Config.Get<string>("CustomAutosaveDirectory", "")))
-            {
-                m_autoSaveDir = new DirectoryInfo(Config.Get<string>("CustomAutosaveDirectory", ""));
-                App.Logger.Log($"Custom Autosave Directory: {m_autoSaveDir}");
-            }
+            ApplyAutosaveOptions();
 
             // load profile through the project if it's apart of the launch args, if not choose on startup
             if (App.OpenProject)
@@ -406,6 +390,42 @@ namespace FrostyEditor.Windows
             tb.ScrollToEnd();
         }
 
+        // [Editor fix] also runs when the Options window closes, so a change no longer waits for a restart
+        private void ApplyAutosaveOptions()
+        {
+            bool enabled = Config.Get<bool>("AutosaveEnabled", true);
+            // a timer can't wait longer than int.MaxValue milliseconds
+            int minutes = enabled ? Math.Max(0, Math.Min(Config.Get<int>("AutosavePeriod", 5), int.MaxValue / 60000)) : 0;
+            string customDir = Config.Get<string>("CustomAutosaveDirectory", "");
+            DirectoryInfo dir = enabled && Directory.Exists(customDir) ? new DirectoryInfo(customDir) : m_defaultAutoSaveDir;
+
+            if (minutes == m_autoSaveMinutes && dir.FullName == m_autoSaveDir.FullName)
+                return;
+
+            m_autoSaveDir = dir;
+            if (minutes != m_autoSaveMinutes)
+            {
+                m_autoSaveMinutes = minutes;
+                lock (m_autoSaveGate)
+                {
+                    m_autoSaveTimer?.Dispose();
+                    m_autoSaveTimer = null;
+                    if (minutes > 0)
+                    {
+                        m_autoSaveTimer = new System.Timers.Timer { Interval = minutes * 60000.0, AutoReset = false };
+                        m_autoSaveTimer.Elapsed += AutoSaveTimer_Elapsed;
+                        if (!m_autoSaveStopped)
+                            m_autoSaveTimer.Start();
+                    }
+                }
+            }
+
+            if (minutes > 0)
+                App.Logger.Log("Autosave is on: every {0} min in {1}", minutes, dir.FullName);
+            else
+                App.Logger.Log("Autosave is off");
+        }
+
         private int lastSaveIndex;
         private void AutoSaveTimer_Elapsed(object sender, System.Timers.ElapsedEventArgs e)
         {
@@ -428,7 +448,7 @@ namespace FrostyEditor.Windows
                         FileInfo fi = new FileInfo(m_autoSaveDir.FullName + "\\" + projectName + "_" + lastSaveIndex.ToString("D3") + ".fbproject");
                         target = fi.FullName;
 
-                        App.Logger.Log("Initiated autosave of project to " + fi.FullName);
+                        App.Logger.Log("Initiated autosave of project to {0}", fi.FullName);
 
                         // save project but dont update dirty state
                         m_project.Save(overrideFilename: fi.FullName, updateDirtyState: false);
@@ -2078,6 +2098,7 @@ namespace FrostyEditor.Windows
         {
             OptionsWindow win = new OptionsWindow();
             win.ShowDialog();
+            ApplyAutosaveOptions();
         }
 
         private void MiscTabControl_SelectionChanged(object sender, SelectionChangedEventArgs e)
