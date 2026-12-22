@@ -29,6 +29,8 @@ using System.Windows;
 [assembly: PluginValidForProfile((int)ProfileVersion.DragonAgeInquisition)]
 [assembly: PluginValidForProfile((int)ProfileVersion.MassEffectAndromeda)]
 [assembly: PluginValidForProfile((int)ProfileVersion.Anthem)]
+// [DS fix] Mod Manager only for now: the plugin's Editor side is untested on Dead Space
+[assembly: PluginValidForProfile((int)ProfileVersion.DeadSpace, ManagerType = Frosty.Core.PluginManagerType.ModManager)]
 
 
 [assembly: RegisterLocalizedStringDatabase(typeof(BiowareLocalizedStringDatabase))]
