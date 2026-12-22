@@ -82,6 +82,7 @@ DAI, DAV and MEA: ModData is rebuilt once on the next launch, nothing to delete.
 - Diagnostic Logging names Windows 11 correctly
 - No more Build/Rebuild ModData crash on a mod part that needs a plugin the game doesn't load. It's skipped with a warning
 - MEA: older texture mods with 4K upscales, like Suvi Tweak, no longer load forever before the main menu
+- A maximized window no longer leaves an empty strip above the taskbar on a second monitor
 
 ## 1.7.9.1
 

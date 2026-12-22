@@ -82,6 +82,7 @@ Bug Fixes:
 - Installing a .zip, .7z or .rar where one mod is missing its .archive file no longer says the same about the mods after it. .archive files are found in any letter case, and a mod in a folder with '.fbmod' in its name is no longer turned away
 - Diagnostic Logging names Windows 11 correctly. It showed Windows 10 on Windows 11 PCs
 - Build/Rebuild ModData no longer crashes on a mod with a part only a plugin can apply when that plugin isn't loaded for the game. The part is skipped and the log names it. A text change for a text table the game doesn't have is skipped the same way
+- Mod Manager and Editor: a maximized window left an empty strip as high as the taskbar on a second monitor with its own taskbar. It fills the screen now, like on the main monitor
 
 v1.7.9.1 - 2026.12.10.2
 --------

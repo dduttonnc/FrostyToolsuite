@@ -77,6 +77,7 @@ The Editor was not released in this version. These changes will be in the first 
 - Opening a link inside a boxed value no longer closes the Editor. In DAV, Dead Space and NFS Unbound the link can be edited like any other. Editing a pasted boxed value no longer changes the one it was copied from
 - Autosave settings changed in Options apply right away instead of after a restart
 - Autosave no longer fails for projects with { or } in their name or folder
+- A maximized window no longer leaves an empty strip above the taskbar on a second monitor
 
 ## 1.7.9
 

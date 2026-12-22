@@ -94,6 +94,7 @@ Bug Fixes:
 - Diagnostic Logging names Windows 11 correctly. It showed Windows 10 on Windows 11 PCs
 - MEA: older .fbmods that make a texture bigger than the game's own, like Suvi Tweak's 4K textures, no longer load forever before the main menu. Frosty 1.7.1 to 1.7.9.1 had this problem
 - Build/Rebuild ModData no longer crashes on a mod with a part only a plugin can apply when that plugin isn't loaded for the game. The part is skipped and the log names it. A text change for a text table the game doesn't have is skipped the same way
+- Mod Manager and Editor: a maximized window left an empty strip as high as the taskbar on a second monitor with its own taskbar. It fills the screen now, like on the main monitor
 
 v1.7.9.1 - 2026.12.10.2
 --------

@@ -98,6 +98,7 @@ Bug Fixes:
 - Editor: opening a boxed value (a field that can hold any type) that holds a link no longer closes the Editor. The link shows its asset and can be assigned, opened and cleared like any other link, and so can the links in a boxed list. When the file doesn't say which class a link takes (the older games), it is shown but can't be changed. A copied and pasted boxed value is now its own copy: editing one used to change the other too
 - Editor: autosave settings changed in Options (on or off, minutes, folder) only counted after a restart, so autosave could be off while the box was ticked. They apply right away now and the Log window says what autosave does
 - Editor: autosave failed every time for a project with { or } in its name or autosave folder
+- Mod Manager and Editor: a maximized window left an empty strip as high as the taskbar on a second monitor with its own taskbar. It fills the screen now, like on the main monitor
 
 v1.7.9.1 - 2026.12.10.2
 --------

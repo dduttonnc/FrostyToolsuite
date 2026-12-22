@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Globalization;
 using System.Runtime.InteropServices;
-using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -54,17 +53,6 @@ namespace Frosty.Controls
             public IntPtr lppos;
         }
 
-        [StructLayout(LayoutKind.Sequential)]
-        public struct APPBARDATA
-        {
-            public int cbSize;
-            public IntPtr hWnd;
-            public int uCallbackMessage;
-            public int uEdge;
-            public RECT rc;
-            public bool lParam;
-        }
-
         [Flags]
         public enum SetWindowPosFlags : uint
         {
@@ -85,21 +73,6 @@ namespace Frosty.Controls
             SWP_SHOWWINDOW = 0x0040,
         }
 
-        public enum ABMsg
-        {
-            ABM_NEW = 0,
-            ABM_REMOVE = 1,
-            ABM_QUERYPOS = 2,
-            ABM_SETPOS = 3,
-            ABM_GETSTATE = 4,
-            ABM_GETTASKBARPOS = 5,
-            ABM_ACTIVATE = 6,
-            ABM_GETAUTOHIDEBAR = 7,
-            ABM_SETAUTOHIDEBAR = 8,
-            ABM_WINDOWPOSCHANGED = 9,
-            ABM_SETSTATE = 10
-        }
-
         [DllImport("user32", EntryPoint = "GetWindowRect")]
         public static extern bool GetWindowRect(IntPtr hWnd, ref RECT lpRect);
 
@@ -118,78 +91,11 @@ namespace Frosty.Controls
         [DllImport("user32.dll", EntryPoint = "GetMonitorInfo")]
         public static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
 
-        [DllImport("shell32", CallingConvention = CallingConvention.StdCall, EntryPoint = "SHAppBarMessage")]
-        public static extern int SHAppBarMessage(int dwMessage, ref APPBARDATA pData);
-
         [DllImport("user32", SetLastError = true, EntryPoint = "FindWindow")]
         static extern IntPtr FindWindow(string lpClassName, string lpWindowName);
 
         [DllImport("user32.dll", EntryPoint = "ShowWindow")]
         private static extern int ShowWindow(IntPtr hwnd, int command);
-
-        [DllImport("user32.dll", EntryPoint = "EnumWindows")]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
-        private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
-
-        [DllImport("user32.dll", EntryPoint = "GetClassName", SetLastError = true, CharSet = CharSet.Auto)]
-        static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
-
-        public static void GetAppBarData(out RECT rc, out int edge, out bool autoHide, IntPtr monitor)
-        {
-            MONITORINFO mi = MONITORINFO.Default;
-            APPBARDATA abd = new APPBARDATA();
-
-            GetMonitorInfo(monitor, ref mi);
-            Rect monitorRect = new Rect(mi.Monitor.left, mi.Monitor.top, mi.Monitor.right - mi.Monitor.left, mi.Monitor.bottom - mi.Monitor.top);
-
-            IntPtr hwnd = IntPtr.Zero;
-            EnumWindows((IntPtr hWnd, IntPtr lParam) =>
-            {
-                if (hWnd == IntPtr.Zero)
-                    return false;
-                StringBuilder sb = new StringBuilder(1024);
-                GetClassName(hWnd, sb, 1024);
-
-                // find all taskbar windows
-                if (sb.ToString().Equals("Shell_TrayWnd", StringComparison.OrdinalIgnoreCase))
-                {
-                    abd.cbSize = Marshal.SizeOf(abd);
-                    abd.hWnd = hwnd;
-
-                    // see if its overlapping the same monitor as the source window
-                    SHAppBarMessage((int)ABMsg.ABM_GETTASKBARPOS, ref abd);
-                    Rect tbRect = new Rect(abd.rc.left, abd.rc.top, abd.rc.right - abd.rc.left, abd.rc.bottom - abd.rc.top);
-
-                    if (tbRect.IntersectsWith(monitorRect))
-                    {
-                        hwnd = hWnd;
-                        return false;
-                    }
-                }
-                return true;
-
-            }, IntPtr.Zero);
-
-            rc.left = rc.right = rc.top = rc.bottom = 0;
-            edge = -1;
-            autoHide = false;
-
-            if (hwnd != IntPtr.Zero)
-            {
-                rc = abd.rc;
-                autoHide = Convert.ToBoolean(SHAppBarMessage((int)ABMsg.ABM_GETSTATE, ref abd));
-
-                if (rc.top == rc.left && rc.bottom > rc.right)
-                    edge = 0;
-                else if (rc.top == rc.left && rc.bottom < rc.right)
-                    edge = 1;
-                else if (rc.top > rc.left)
-                    edge = 3;
-                else
-                    edge = 2;
-            }
-        }
     }
     #endregion
 
@@ -279,34 +185,13 @@ namespace Frosty.Controls
                     IntPtr monitor = Native.MonitorFromWindow(handle, Native.MONITOR_DEFAULTTONEAREST);
                     Native.GetMonitorInfo(monitor, ref monitorInfo);
 
-                    // try to find a taskbar on the same monitor as the window
-                    Native.GetAppBarData(out Native.RECT rc, out int edge, out bool autoHide, monitor);
+                    // a maximized window hangs a few pixels over the work area on each side, and that part must stay empty
+                    double insetLX = Math.Max(0, monitorInfo.WorkArea.left - rect.left);
+                    double insetTY = Math.Max(0, monitorInfo.WorkArea.top - rect.top);
+                    double insetRX = Math.Max(0, rect.right - monitorInfo.WorkArea.right);
+                    double insetBY = Math.Max(0, rect.bottom - monitorInfo.WorkArea.bottom);
 
-                    // adjust for monitor
-                    double insetLX = (rect.left - monitorInfo.Monitor.left);
-                    double insetTY = (rect.top - monitorInfo.Monitor.top);
-                    double insetRX = (monitorInfo.Monitor.right - rect.right);
-                    double insetBY = (monitorInfo.Monitor.bottom - rect.bottom);
-
-                    // adjust for taskbar
-                    double width = rc.right - rc.left;
-                    double height = rc.bottom - rc.top;
-
-                    if (autoHide)
-                    {
-                        width = 0;
-                        height = 0;
-                    }
-
-                    switch (edge)
-                    {
-                        case 0: insetLX -= width; break;
-                        case 1: insetTY -= height; break;
-                        case 2: insetRX -= width; break;
-                        case 3: insetBY -= height; break;
-                    }
-
-                    return new Thickness(Math.Abs(insetLX) * dpiX, Math.Abs(insetTY) * dpiY, Math.Abs(insetRX) * dpiX, Math.Abs(insetBY) * dpiY);
+                    return new Thickness(insetLX * dpiX, insetTY * dpiY, insetRX * dpiX, insetBY * dpiY);
                 }
 
                 return new Thickness(0);
@@ -391,6 +276,7 @@ namespace Frosty.Controls
             ContentRendered += (sender, e) => FrostyLoaded?.Invoke(sender, e);
             SizeChanged += (sender, e) => RefreshMaximizedMargin();
             LocationChanged += (sender, e) => RefreshMaximizedMargin();
+            ContentRendered += (sender, e) => RefreshMaximizedMargin();
         }
 
         // [Fork] a window maximized before it shows got its margin from the normal size, so the content sat small in one corner

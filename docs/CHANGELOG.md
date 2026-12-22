@@ -89,6 +89,7 @@ Data numbers: DAI ModData 10 -> 12, DAV ModData 2 -> 3, MEA ModData 2 -> 3.
 - `DiagnosticReport.LogSystem` shows Windows 11 when `CurrentBuild` is 22000 or higher, since the registry `ProductName` still says Windows 10 (`FrostyPlugin/DiagnosticReport.cs`)
 - Old-format MEA textures: once a chunk is split for streaming, `ProcessLegacyModResources` sets its `H32` (hash of the texture's name) and `FirstMip` from the texture header, and version 1 mods no longer get `FirstMip` 0 there. Without them the bundle kept the game's `firstMip` in `chunkMeta`, and a texture whose first mip had changed (2048 to 4096) made the game load forever. Since the split added in 1.7.1; official 1.0.6.3 keeps the whole texture in the bundle. Marked `[MEA fix]` (`FrostyModSupport/FrostyModExecutor.cs`, `FrostySdk/DataVersions.cs`)
 - `ProcessModResources`: an ebx, res or chunk whose handler no loaded plugin registers is skipped with `WarnNoHandler` instead of calling `Load` on a null handler, and the Resources tab shows no action for it. A handler res whose name isn't in the game is skipped with a warning instead of a null `GetResEntry`. Marked `[Fork]` (`FrostyModSupport/FrostyModExecutor.cs`, `FrostyModManager/Windows/MainWindow.xaml.cs`)
+- Maximized windows: the margin comes from the monitor's work area now. The old code only looked for the main taskbar, so other monitors got its height as an extra margin (`FrostyControls/FrostyWindow.cs`)
 
 ## 1.7.9.1
 
