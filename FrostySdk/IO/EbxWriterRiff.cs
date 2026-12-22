@@ -50,6 +50,7 @@ namespace FrostySdk.IO
         private uint m_arraysOffset = 0;
         private uint m_boxedValuesOffset = 0;
         private uint m_stringsOffset = 0;
+        private Dictionary<string, uint> m_riffStringOffsets = new Dictionary<string, uint>();
         private RiffEbxSection m_ebxSection = RiffEbxSection.EBX;
 
         private sealed class ReflectionContext
@@ -106,6 +107,13 @@ namespace FrostySdk.IO
 
         public override void WriteAsset(EbxAsset asset, Stream stream = null)
         {
+            if (asset.HasReadErrors)
+            {
+                throw new InvalidDataException(string.Format(
+                    "it was not read completely ({0}), so writing it would lose data",
+                    asset.ReadErrors[0].TrimEnd('.')));
+            }
+
             if (stream != null)
             {
                 if (stream.CanSeek && stream.Length >= 12)
@@ -926,7 +934,8 @@ namespace FrostySdk.IO
                         writer.WritePadding(alignment);
                         // shift where the count is so that the array data is properly aligned
                         long dataPos = writer.Position + 4;
-                        if (alignment != 4)
+                        // 1 and 2 byte items get no padding, so stepping back would land the count on the previous data
+                        if (alignment > 4)
                         {
                             while (dataPos % alignment != 0)
                             {
@@ -1015,7 +1024,7 @@ namespace FrostySdk.IO
                 m_stringsOffset = (uint)writer.Position;
                 foreach (string str in m_strings)
                 {
-                    writer.WriteNullTerminatedString(str);
+                    writer.WriteNullTerminatedEbxString(str);
                 }
 
                 FixupPointers(writer);
@@ -1145,18 +1154,16 @@ namespace FrostySdk.IO
                 {
                     EbxField field = unknownField.Field;
                     writer.Position = startOffset + field.DataOffset;
-                    EbxFieldMetaAttribute fieldMeta = new EbxFieldMetaAttribute(
-                        field.Type,
-                        field.DataOffset,
-                        typeof(object),
-                        false,
-                        0);
+                    bool isList = field.DebugCategory == EbxFieldCategory.ArrayType;
+                    EbxFieldMetaAttribute fieldMeta = isList
+                        ? new EbxFieldMetaAttribute((ushort)((int)EbxFieldType.Array << 4), field.DataOffset, typeof(object), true, field.Type)
+                        : new EbxFieldMetaAttribute(field.Type, field.DataOffset, typeof(object), false, 0);
                     ReflectionContext fieldReflectionContext = reflectionContext.Append(
                         reflectionClass.Value,
                         field.NameHash);
                     WriteField(
                         unknownField.Value,
-                        field.DebugType,
+                        isList ? EbxFieldType.Array : field.DebugType,
                         fieldMeta,
                         writer,
                         false,
@@ -1184,6 +1191,12 @@ namespace FrostySdk.IO
                     {
                         TypeRef typeRefObj = (TypeRef)obj;
                         WriteTypeRef(typeRefObj, false, writer);
+                    }
+                    break;
+
+                case EbxFieldType.Delegate:
+                    {
+                        WriteDelegate(obj as TypeRef, writer);
                     }
                     break;
 
@@ -1244,7 +1257,7 @@ namespace FrostySdk.IO
                 case EbxFieldType.UInt64:      writer.Write((ulong)obj); break;
                 case EbxFieldType.Guid:        writer.Write((Guid)obj); break;
                 case EbxFieldType.Sha1:        writer.Write((Sha1)obj); break;
-                case EbxFieldType.String:      writer.WriteFixedSizedString((string)obj, 32); break;
+                case EbxFieldType.String:      writer.WriteFixedSizedEbxString((string)obj, 32); break;
                 case EbxFieldType.ResourceRef: writer.Write((ResourceRef)obj); break;
 
                 case EbxFieldType.BoxedValueRef:
@@ -1380,6 +1393,20 @@ namespace FrostySdk.IO
             writer.Write(typeFlags);
             writer.Write(typeIdx);
             return tiPair;
+        }
+
+        // a hook names its function by the class list entry it was read with, which the SDK often doesn't know
+        private void WriteDelegate(TypeRef typeRef, NativeWriter writer)
+        {
+            if (typeRef == null || typeRef.Guid == Guid.Empty)
+            {
+                WriteTypeRef(typeRef ?? new TypeRef(), false, writer);
+                return;
+            }
+
+            int typeIdx = GetOrAddTypeRefClass(typeRef.Guid);
+            writer.Write((uint)(typeIdx << 2) | 2);
+            writer.Write(0);
         }
 
         private static bool IsPrimitiveTypeRef(EbxFieldType type)
@@ -1562,7 +1589,7 @@ namespace FrostySdk.IO
                     case EbxFieldType.UInt64:      writer.Write((ulong)obj); break;
                     case EbxFieldType.Guid:        writer.Write((Guid)obj); break;
                     case EbxFieldType.Sha1:        writer.Write((Sha1)obj); break;
-                    case EbxFieldType.String:      writer.WriteFixedSizedString((string)obj, 32); break;
+                    case EbxFieldType.String:      writer.WriteFixedSizedEbxString((string)obj, 32); break;
                     case EbxFieldType.ResourceRef: writer.Write((ResourceRef)obj); break;
 
                     default: throw new InvalidDataException($"Unhandled field type: {value.Type}");
@@ -1574,21 +1601,12 @@ namespace FrostySdk.IO
 
         protected override uint AddString(string stringToAdd)
         {
-            uint offset = 0;
-            if (m_strings.Contains(stringToAdd))
-            {
-                for (int i = 0; i < m_strings.Count; i++)
-                {
-                    if (m_strings[i] == stringToAdd)
-                        break;
-                    offset += (uint)(m_strings[i].Length + 1);
-                }
-            }
-            else
+            if (!m_riffStringOffsets.TryGetValue(stringToAdd, out uint offset))
             {
                 offset = m_stringsLength;
+                m_riffStringOffsets.Add(stringToAdd, offset);
                 m_strings.Add(stringToAdd);
-                m_stringsLength += (uint)(stringToAdd.Length + 1);
+                m_stringsLength += (uint)(GetEbxStringByteCount(stringToAdd) + 1);
             }
 
             return offset;
@@ -1702,8 +1720,12 @@ namespace FrostySdk.IO
             {
                 foreach (EbxUnknownFieldValue unknownField in unknownFields)
                 {
-                    writer.Position = startOffset + unknownField.Field.DataOffset;
-                    FixupField(unknownField.Value, unknownField.Field.DebugType, writer);
+                    EbxField field = unknownField.Field;
+                    writer.Position = startOffset + field.DataOffset;
+                    FixupField(
+                        unknownField.Value,
+                        field.DebugCategory == EbxFieldCategory.ArrayType ? EbxFieldType.Array : field.DebugType,
+                        writer);
                 }
             }
 
@@ -1719,6 +1741,7 @@ namespace FrostySdk.IO
             switch (ebxType)
             {
                 case EbxFieldType.TypeRef:
+                case EbxFieldType.Delegate:
                     {
                         FixupTypeRef(writer.Position, writer);
                     }
