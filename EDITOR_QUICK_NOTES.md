@@ -58,6 +58,10 @@ The Editor was not released in this version. These changes will be in the first 
 - DAV: class info files can be saved again ("Could not find the type Pointer")
 - XML and YAML export no longer write decimal commas on some language settings, and numbers keep all their digits (reported by sialivi)
 - DAV, Dead Space and NFS Unbound: lists and links inside boxed values (fields that can hold any type) are kept when an asset is saved. They used to be lost or saved empty, or the asset couldn't be saved at all
+- Saving right after typing a value (Ctrl+S or the File menu) no longer misses it
+- Double-clicking the asset that was selected before New Project or Open works again without a restart
+- Clicking away from a localized string box no longer changes its id when the text reads as a number
+- DAV: another string id can be typed into a localized string box
 
 ## 1.7.9
 

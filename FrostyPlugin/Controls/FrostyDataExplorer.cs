@@ -313,6 +313,9 @@ namespace Frosty.Core.Controls
             ctrl.m_autoExpandedPaths.Clear();
             ctrl.m_lastExpandSignature = null;
             ctrl.SelectedAsset = null;
+            // [Editor fix] a row left highlighted would ignore the next click, so its asset could not be opened
+            if (ctrl.m_assetListView != null)
+                ctrl.m_assetListView.SelectedItem = null;
             ctrl.CreateAssetPathMapping();
             ctrl.UpdateTreeView();
         }

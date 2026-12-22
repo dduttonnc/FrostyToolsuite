@@ -77,6 +77,10 @@ Bug Fixes:
 - Editor (Veilguard): class info files (ClassInfoAsset, 3,769 of them) can be saved and exported again. They stopped with "Could not find the type Pointer" because the Editor couldn't write the type that means "any object". They now save exactly like the game's own files
 - Editor: XML and YAML export wrote numbers with a decimal comma on PCs set to languages like Swedish or German, and rounded them to 7 digits. Numbers are now always written with a point and in full, and text with special characters keeps the XML file valid (decimal comma reported by sialivi)
 - Editor (Veilguard, Dead Space, NFS Unbound): a boxed value (a field that can hold any type) that holds a list or a link is now read and saved the way the game stores it. Lists were read with the wrong item type, so their items were lost or saved empty, and many of these assets couldn't be saved at all ("Could not find the type Pointer"). A link inside a boxed value keeps the asset it points to, and the first edit of an asset with such a link no longer fails. UI function assets, class info assets and some schematics and sound mixers have them
+- Editor: a value you have typed but not left yet is taken over before the project is saved, exported, launched or replaced by another one, and before the Editor closes. With Ctrl+S or the File menu the save used to miss it, and it could end up in the next project you opened
+- Editor: an asset that was selected when you started a new project or opened one opens again with a double-click. Its row stayed highlighted but nothing happened until you picked something else or restarted the Editor
+- Editor: clicking away from a localized string box no longer changes its string id when the text itself reads as a number, such as "12" or "Add"
+- Editor (Veilguard): typing another string id into a localized string box works. It ended in an error, because the type has a different name in Veilguard
 
 v1.7.9.1 - 2026.12.10.2
 --------
