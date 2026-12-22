@@ -332,7 +332,8 @@ namespace Frosty.Core
         /// </summary>
         /// <param name="logger">The logging interface the plugin manager should use.</param>
         /// <param name="context">The context which this plugin should load for.</param>
-        public PluginManager(ILogger logger, PluginManagerType context)
+        /// <param name="skipPlugin">Returns true for the path of a plugin that should not be loaded.</param>
+        public PluginManager(ILogger logger, PluginManagerType context, Func<string, bool> skipPlugin = null)
         {
             m_managerType = context;
 
@@ -350,6 +351,9 @@ namespace Frosty.Core
                 foreach (string pluginPath in Directory.EnumerateFiles("Plugins", "*.dll", SearchOption.AllDirectories))
                 {
                     FileInfo fi = new FileInfo(pluginPath);
+                    if (skipPlugin != null && skipPlugin(fi.FullName))
+                        continue;
+
                     string statusText = "Located plugin ";
 
                     try

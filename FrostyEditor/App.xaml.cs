@@ -63,7 +63,7 @@ namespace FrostyEditor
             AppDomain.CurrentDomain.AssemblyResolve += CurrentDomain_AssemblyResolve;
 
             TypeLibrary.Initialize();
-            PluginManager = new PluginManager(Logger, PluginManagerType.Editor);
+            PluginManager = new PluginManager(Logger, PluginManagerType.Editor, ReplacedPlugins.Skip);
             ProfilesLibrary.Initialize(PluginManager.Profiles);
 
             NotificationManager = new NotificationManager();

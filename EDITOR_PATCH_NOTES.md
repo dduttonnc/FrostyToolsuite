@@ -35,6 +35,7 @@ QoL:
 - Editor: Data Explorer search is easier. A Types button next to the filter lists the game's asset types; type "mesh" to narrow it and tick as many as you like. Ticked types show as tags under the filter, each with an × to remove it. A new "Name contains" box takes plain words (hawke hf) with no filter syntax. AND, OR and NOT now work in any case, two terms with nothing between them both have to match, and the ? button lists every filter word
 - Editor: after a search the tree opens its folders down to every match, instead of only showing the top folder. Big results open only part of the way, with a note, so the Editor stays responsive. Turn it off with "Open folders to matches" next to "Show only modified". New Expand all and Collapse all buttons next to Find Opened Asset
 - Editor: mesh export starts on Meters instead of Centimeters, the scale most Blender tutorials use. A scale you picked before is kept
+- Editor: old plugins the Editor has replaced with its own feature are no longer loaded, since they can slow it down or crash it. For now that's Project Merger (use File > Import Project...) and EBX XML Import (use right-click > Import, XML File). A message names each one the first time it's found and the Log window says it at every start. The files are left alone, so you can take them out of the Plugins folder yourself
 
 DAI:
 - Editor: a model from an imported .daimod (hair, for example) goes back onto the game's own chunks, the way the Editor's own mesh import writes it. It no longer freezes the game at the Black Emporium
