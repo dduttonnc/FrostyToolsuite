@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
@@ -517,6 +518,8 @@ namespace Frosty.Core.Controls
                 return _children;
             }
         }
+        // reading Children makes them, and objects that link to each other would never end
+        public IEnumerable<FrostyPropertyGridItemData> MadeChildren => (IEnumerable<FrostyPropertyGridItemData>)_children ?? EmptyList;
         public FrostyPropertyGridItemData Parent { get; set; }
         public string DependsOn { get; set; }
         public Type TypeEditor { get; set; }
@@ -1327,6 +1330,21 @@ namespace Frosty.Core.Controls
                 cm.Items.Add(mi);
             }
 
+            if ((item.HasItems || item.IsPointerRef || item.Value is IList) && GetPropertyGrid().Asset != null)
+            {
+                cm.Items.Add(new Separator());
+
+                mi = new MenuItem { Header = "Expand All" };
+                BindingOperations.SetBinding(mi, IsEnabledProperty, new Binding("HasItems") { Source = item });
+                mi.Click += (s, e) => FrostyPropertyGrid.ExpandRows(new[] { item });
+                cm.Items.Add(mi);
+
+                mi = new MenuItem { Header = "Collapse All" };
+                BindingOperations.SetBinding(mi, IsEnabledProperty, new Binding("HasItems") { Source = item });
+                mi.Click += (s, e) => FrostyPropertyGrid.CollapseRow(item);
+                cm.Items.Add(mi);
+            }
+
             ContextMenu = cm;
         }
 
@@ -1546,6 +1564,7 @@ namespace Frosty.Core.Controls
             FrostyPropertyGrid pg = sender as FrostyPropertyGrid;
             EbxAsset asset = args.NewValue as EbxAsset;
             pg.asset = asset;
+            pg.UpdateFoldButtons();
         }
         #endregion
 
@@ -1720,9 +1739,9 @@ namespace Frosty.Core.Controls
             expandAllButton = GetTemplateChild("PART_ExpandAllButton") as Button;
             collapseAllButton = GetTemplateChild("PART_CollapseAllButton") as Button;
             if (expandAllButton != null)
-                expandAllButton.Click += (s, e) => SetAllCategoriesExpanded(true);
+                expandAllButton.Click += async (s, e) => { await filterRun; if (asset != null) ExpandRows(items); else SetAllCategoriesExpanded(true); };
             if (collapseAllButton != null)
-                collapseAllButton.Click += (s, e) => SetAllCategoriesExpanded(false);
+                collapseAllButton.Click += async (s, e) => { await filterRun; if (asset != null) CollapseRows(); else SetAllCategoriesExpanded(false); };
             UpdateFoldButtons();
             filterBox.KeyUp += FilterBox_KeyUp;
             filterBox.LostFocus += FilterBox_LostFocus;
@@ -1754,9 +1773,13 @@ namespace Frosty.Core.Controls
                 SetCurrentValue(DescriptionHeightProperty, Math.Round(descriptionRow.ActualHeight));
         }
 
+        // clicking a button beside the filter starts the filter, so the button waits for it
+        private Task filterRun = Task.CompletedTask;
+
         private async void FilterBox_LostFocus(object sender, RoutedEventArgs e)
         {
-            await RunFilter(filterBox.Text);
+            filterRun = RunFilter(filterBox.Text);
+            await filterRun;
         }
 
         // [Fork] lets the Options window's sidebar search filter every page
@@ -1767,7 +1790,8 @@ namespace Frosty.Core.Controls
             if (filterBox == null)
                 return Task.CompletedTask;
             filterBox.Text = filterText;
-            return RunFilter(filterText);
+            filterRun = RunFilter(filterText);
+            return filterRun;
         }
 
         private async Task RunFilter(string filterText)
@@ -1846,7 +1870,7 @@ namespace Frosty.Core.Controls
         // [Fork] set by the Options window: the filter also searches shown names and descriptions
         public bool FilterDisplayText { get; set; }
 
-        // [Fork] set by the Options window: Expand All and Collapse All buttons beside the filter
+        // [Fork] Expand All and Collapse All buttons beside the filter, always there for an asset
         public bool FoldButtons
         {
             get => foldButtons;
@@ -1859,11 +1883,116 @@ namespace Frosty.Core.Controls
 
         private void UpdateFoldButtons()
         {
-            Visibility visibility = foldButtons ? Visibility.Visible : Visibility.Collapsed;
+            Visibility visibility = foldButtons || asset != null ? Visibility.Visible : Visibility.Collapsed;
             if (expandAllButton != null)
+            {
                 expandAllButton.Visibility = visibility;
+                if (asset != null)
+                    expandAllButton.ToolTip = "Expand all rows (up to " + ExpandAllRowBudget + " more with each click)";
+            }
             if (collapseAllButton != null)
+            {
                 collapseAllButton.Visibility = visibility;
+                if (asset != null)
+                    collapseAllButton.ToolTip = "Collapse all rows";
+            }
+        }
+
+        private const int ExpandAllRowBudget = 3000;
+        private const int ExpandAllMilliseconds = 2000;
+
+        // [Fork] opens rows level by level until the budget or the time is used up
+        public static void ExpandRows(IEnumerable<FrostyPropertyGridItemData> top)
+        {
+            if (top == null)
+                return;
+
+            Mouse.OverrideCursor = Cursors.Wait;
+            try
+            {
+                Stopwatch clock = Stopwatch.StartNew();
+                int opened = 0;
+                int longLists = 0;
+                bool stopped = false;
+                List<string> failed = new List<string>();
+                HashSet<object> shownObjects = new HashSet<object>();
+                Queue<FrostyPropertyGridItemData> queue = new Queue<FrostyPropertyGridItemData>(top);
+                int clickedRows = queue.Count;
+                while (queue.Count > 0)
+                {
+                    FrostyPropertyGridItemData item = queue.Dequeue();
+                    bool clicked = clickedRows-- > 0;
+                    if (item.IsHidden || !item.HasItems)
+                        continue;
+
+                    // objects can link back to each other, so each one opens once
+                    if (item.Value is PointerRef pr && pr.Type == PointerRefType.Internal && !shownObjects.Add(pr.Internal))
+                        continue;
+
+                    try
+                    {
+                        if (!item.IsExpanded)
+                        {
+                            bool late = opened > 0 && clock.ElapsedMilliseconds > ExpandAllMilliseconds;
+                            int count = late ? 0 : CountRowsInside(item);
+                            if (!clicked && count > ExpandAllRowBudget)
+                            {
+                                longLists++;
+                                continue;
+                            }
+                            if (!clicked && (late || opened + count > ExpandAllRowBudget))
+                            {
+                                stopped = true;
+                                continue;
+                            }
+                            opened += count;
+                        }
+
+                        foreach (FrostyPropertyGridItemData child in item.Children)
+                            queue.Enqueue(child);
+                        item.IsExpanded = true;
+                    }
+                    catch (Exception e)
+                    {
+                        // a type override can fail while it makes the rows, which stays quiet when the row is opened by hand
+                        failed.Add(item.Path + " (" + e.GetBaseException().Message + ")");
+                    }
+                }
+
+                if (stopped)
+                    App.Logger.Log("Expand All opened {0} rows and stopped there to stay fast. Click it again for more.", opened);
+                else if (longLists > 0)
+                    App.Logger.Log("Expand All left lists with more than {0} entries closed. Open them with their own arrow.", ExpandAllRowBudget);
+                if (failed.Count > 0)
+                    App.Logger.LogWarning("Expand All could not read what is in {0} row(s). The first one: {1}", failed.Count, failed[0]);
+            }
+            finally
+            {
+                Application.Current.Dispatcher.BeginInvoke(new Action(() => Mouse.OverrideCursor = null), System.Windows.Threading.DispatcherPriority.ContextIdle);
+            }
+        }
+
+        // a list is counted before its rows are made, since that is the slow part
+        private static int CountRowsInside(FrostyPropertyGridItemData item)
+        {
+            if (item.Value is IList list && !item.MadeChildren.Any())
+                return list.Count;
+            return item.Children.Count(child => !child.IsHidden);
+        }
+
+        // the groups themselves stay open
+        private void CollapseRows()
+        {
+            foreach (FrostyPropertyGridItemData item in items.SelectMany(group => group.MadeChildren))
+                CollapseRow(item);
+        }
+
+        public static void CollapseRow(FrostyPropertyGridItemData item)
+        {
+            foreach (FrostyPropertyGridItemData child in item.MadeChildren)
+                CollapseRow(child);
+            if (item.IsExpanded)
+                item.IsExpanded = false;
         }
 
         public void SetAllCategoriesExpanded(bool expanded)

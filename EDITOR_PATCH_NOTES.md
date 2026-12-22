@@ -40,6 +40,7 @@ QoL:
 - Editor: old plugins the Editor has replaced with its own feature are no longer loaded, since they can slow it down or crash it. For now that's Project Merger (use File > Import Project...) and EBX XML Import (use right-click > Import, XML File). A message names each one the first time it's found and the Log window says it at every start. The files are left alone, so you can take them out of the Plugins folder yourself
 - Editor: the option 'Set as Default Installation' is now called 'Open .fbproject Files With This Editor' (Options > Editor). The box shows which program Windows really uses, so it is clear when another program or another copy of Frosty opens the files, and turning it off undoes it. Windows may ask once after you turn it on. Pick this Editor and Always
 - Editor: the window opens where it was last time, on the same monitor, at the same size and maximized or not. If that place is no longer on a screen it opens maximized on the main one, as before
+- Editor: Expand All and Collapse All buttons beside the filter of an asset's properties. Right-click a row to do the same for that row and everything in it. One click opens up to 3000 rows so big assets don't freeze the Editor, and the next click opens more. Lists with more than 3000 entries stay closed until you open them yourself
 
 DAI:
 - Editor: a model from an imported .daimod (hair, for example) goes back onto the game's own chunks, the way the Editor's own mesh import writes it. It no longer freezes the game at the Black Emporium

@@ -35,6 +35,7 @@ The Editor was not released in this version.
 - Replaced plugins: `ReplacedPlugins` lists the plugins (assembly or file name) a built-in feature took over. `PluginManager` skips them through its new `skipPlugin` argument, which the Mod Manager doesn't pass (`FrostyEditor/ReplacedPlugins.cs`, `FrostyEditor/App.xaml.cs`, `FrostyEditor/Windows/MainWindow.xaml.cs`, `FrostyPlugin/Managers/PluginManager.cs`)
 - File association: `DefaultInstallation` asks Windows through `AssocQueryString`, clears Explorer's own choice when set and removes only this exe's keys when cleared (`FrostyPlugin/Windows/OptionsWindow.xaml.cs`)
 - Window position: `MainWindowBounds` (screen pixels, since monitors can differ in scale) and `MainWindowMaximized` in `editor_config.json`, restored in `SourceInitialized` (`FrostyEditor/Windows/MainWindow.xaml`, `FrostyEditor/Windows/MainWindow.xaml.cs`)
+- Property grid: `ExpandRows` opens rows level by level, up to 3000 rows or 2 seconds per click. The row's `IsExpanded` binding is two-way now (`FrostyPlugin/Controls/FrostyPropertyGrid.cs`, `FrostyPlugin/Themes/Generic.xaml`)
 
 ### DAI
 - .daimod import, DAI meshes: `ReuseGameMeshChunks` puts each LOD of a replaced MeshSet back on the game's chunk id (res patched at LOD offset + 88, chunk record renamed, its bundle list cut to bundles the mod adds the mesh to), only when every LOD on a new chunk can move. The mod's new chunk ids never reached the DLC bundles holding the mesh (`FrostyPlugin/ModImport.cs`)

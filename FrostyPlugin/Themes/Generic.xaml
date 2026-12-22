@@ -647,7 +647,7 @@
                 </Style.Triggers>
             </Style>
         </Style.Resources>
-        <Setter Property="IsExpanded" Value="{Binding Path=IsExpanded}"/>
+        <Setter Property="IsExpanded" Value="{Binding Path=IsExpanded, Mode=TwoWay}"/>
         <Setter Property="ItemsSource" Value="{Binding Path=Children}"/>
         <Setter Property="IsTabStop" Value="True"/>
         <Setter Property="Focusable" Value="True"/>

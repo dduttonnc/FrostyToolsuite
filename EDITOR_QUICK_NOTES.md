@@ -32,6 +32,7 @@ The Editor was not released in this version. These changes will be in the first 
 - Old plugins the Editor has replaced (Project Merger and EBX XML Import) are no longer loaded, and a message says what to use instead
 - Options > Editor: "Open .fbproject Files With This Editor" replaces "Set as Default Installation", and turning it off works now
 - The window opens where it was last time, on the same monitor, at the same size
+- Expand All and Collapse All buttons beside an asset's property filter, also in the right-click menu of a row
 
 ### DAI
 - Hair and other models from an imported .daimod keep the game's own chunks, so they no longer freeze the Black Emporium
