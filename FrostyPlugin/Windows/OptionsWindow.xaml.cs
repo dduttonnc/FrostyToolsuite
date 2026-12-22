@@ -12,6 +12,7 @@ using System.Linq;
 using System.Globalization;
 using System.IO;
 using System.Reflection;
+using System.Text;
 using System.Windows;
 using System.Windows.Data;
 using FrostySdk;
@@ -521,8 +522,8 @@ namespace Frosty.Core.Windows
         public bool RememberChoice { get; set; } = false;
 
         [Category("Editor")]
-        [DisplayName("Set as Default Installation")]
-        [Description("Use this installation for .fbproject files.")]
+        [DisplayName("Open .fbproject Files With This Editor")]
+        [Description("On: double-clicking a .fbproject file in Windows opens it in this Editor. Windows may ask once the first time: pick this Editor and Always. When you open Options, the box shows what Windows does right now, so it is clear if another program or another copy of Frosty took the files over. Turn off to let Windows ask which program to use.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool DefaultInstallation { get; set; } = false;
 
@@ -564,8 +565,9 @@ namespace Frosty.Core.Windows
             ImportFolderSubfolders = Config.Get<bool>("ImportFolderSubfolders", false);
             RotationsAsYawPitchRoll = Config.Get<bool>(RotationStyle.YawPitchRollKey, false);
 
-            //Checks the registry for the current association instead of loading from config
+            // asks Windows instead of loading from config
             DefaultInstallation = CheckFileAssociation();
+            wasDefaultInstallation = DefaultInstallation;
         }
 
         public override void Save()
@@ -606,25 +608,34 @@ namespace Frosty.Core.Windows
 
             LocalizedStringDatabase.Current.Initialize();
 
-            // [Editor fix] the association is only written when it is not there yet, as in Frosty 1.0.6.3
-            if (DefaultInstallation && !CheckFileAssociation())
-                CreateFileAssociation();
+            // [Editor fix] the association is only touched when the box was changed
+            if (DefaultInstallation != wasDefaultInstallation)
+            {
+                wasDefaultInstallation = DefaultInstallation;
+                if (DefaultInstallation)
+                    CreateFileAssociation();
+                else
+                    RemoveFileAssociation();
+            }
         }
+
+        private const string ProjectExtension = ".fbproject";
+        private const string ProjectProgId = "frostyproject";
+        private const string ClassesKey = "Software\\Classes\\";
+        private bool wasDefaultInstallation;
 
         private static void CreateFileAssociation()
         {
-            string Extension = ".fbproject";
-            string KeyName = "frostyproject";
             string OpenWith = Assembly.GetEntryAssembly().Location;
             string FileDescription = "Frosty Project";
             string FileIcon = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Resources", "Icons", "fbproject.ico");
 
             try
             {
-                using (RegistryKey BaseKey = Registry.CurrentUser.CreateSubKey("Software\\Classes\\" + Extension))
-                    BaseKey.SetValue("", KeyName);
+                using (RegistryKey BaseKey = Registry.CurrentUser.CreateSubKey(ClassesKey + ProjectExtension))
+                    BaseKey.SetValue("", ProjectProgId);
 
-                using (RegistryKey OpenMethod = Registry.CurrentUser.CreateSubKey("Software\\Classes\\" + KeyName))
+                using (RegistryKey OpenMethod = Registry.CurrentUser.CreateSubKey(ClassesKey + ProjectProgId))
                 {
                     OpenMethod.SetValue("", FileDescription);
                     OpenMethod.CreateSubKey("DefaultIcon").SetValue("", File.Exists(FileIcon) ? "\"" + FileIcon + "\"" : "\"" + OpenWith + "\",0");
@@ -635,32 +646,99 @@ namespace Frosty.Core.Windows
                     }
                 }
 
-                using (RegistryKey CurrentUser = Registry.CurrentUser.OpenSubKey("Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\" + Extension, true))
-                    CurrentUser?.DeleteSubKey("UserChoice", false);
-
-                // Tell explorer the file association has been changed
-                SHChangeNotify(0x08000000, 0x0000, IntPtr.Zero, IntPtr.Zero);
+                ClearExplorerChoice();
             }
             catch (Exception ex)
             {
                 App.Logger.LogError("Could not make this Editor the one that opens .fbproject files: {0}", ex.Message);
             }
+
+            if (CheckFileAssociation())
+                return;
+
+            if (WineSupport.IsWine)
+                App.Logger.LogWarning("Wine can't open .fbproject files with this Editor by itself. Set it as their program in your Linux desktop instead.");
+            else // shown after saving, since the pages can reload while a box is open
+                Application.Current.Dispatcher.BeginInvoke(new Action(() => FrostyMessageBox.Show("Windows didn't let this Editor take over .fbproject files, so that part is up to you.\n\nRight-click a .fbproject file, pick Open with > Choose another app, pick this Editor and then Always:\n\n" + OpenWith, "Universal Frosty Editor")));
         }
 
+        private static void RemoveFileAssociation()
+        {
+            try
+            {
+                bool opensHere = CheckFileAssociation();
+                using (RegistryKey BaseKey = Registry.CurrentUser.OpenSubKey(ClassesKey + ProjectExtension, true))
+                {
+                    // the second name is the one Windows makes when the Editor was picked with Open with
+                    foreach (string progId in new[] { ProjectProgId, "fbproject_auto_file" })
+                    {
+                        // another copy of Frosty may have set the same names to itself since
+                        if (!CommandIsThisEditor(ReadOpenCommand(progId)))
+                            continue;
+
+                        Registry.CurrentUser.DeleteSubKeyTree(ClassesKey + progId, false);
+                        if (BaseKey?.GetValue("") as string == progId)
+                            BaseKey.DeleteValue("", false);
+                    }
+                }
+
+                if (opensHere)
+                    ClearExplorerChoice();
+                if (CheckFileAssociation())
+                    App.Logger.LogWarning("Windows still opens .fbproject files with this Editor. To change it, right-click one and use Open with > Choose another app > Always.");
+            }
+            catch (Exception ex)
+            {
+                App.Logger.LogError("Could not stop this Editor from opening .fbproject files: {0}", ex.Message);
+            }
+        }
+
+        // the program picked in Windows itself (Open with > Always) and the last one used both win over the association
+        private static void ClearExplorerChoice()
+        {
+            using (RegistryKey Choices = Registry.CurrentUser.OpenSubKey("Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\" + ProjectExtension, true))
+            {
+                foreach (string name in new[] { "UserChoice", "UserChoiceLatest\\ProgId", "UserChoiceLatest", "OpenWithList" })
+                {
+                    try
+                    {
+                        Choices?.DeleteSubKey(name, false);
+                    }
+                    catch (Exception ex)
+                    {
+                        App.Logger.LogWarning("Windows kept its {0} setting for .fbproject files: {1}", name, ex.Message);
+                    }
+                }
+            }
+
+            // tell Explorer the association changed
+            SHChangeNotify(0x08000000, 0x1000, IntPtr.Zero, IntPtr.Zero);
+        }
+
+        // [Editor fix] asks Windows which program opens the files, so a program picked in Windows counts too
         private static bool CheckFileAssociation()
         {
             try
             {
-                using (RegistryKey command = Registry.CurrentUser.OpenSubKey("Software\\Classes\\frostyproject\\shell\\open\\command"))
-                {
-                    string openCommand = command?.GetValue("") as string;
-                    return openCommand != null && openCommand.Contains(Assembly.GetEntryAssembly().Location);
-                }
+                StringBuilder command = new StringBuilder(4096);
+                uint length = (uint)command.Capacity;
+                return AssocQueryString(0, 1, ProjectExtension, "open", command, ref length) == 0 && CommandIsThisEditor(command.ToString());
             }
             catch
             {
                 return false;
             }
+        }
+
+        private static string ReadOpenCommand(string progId)
+        {
+            using (RegistryKey command = Registry.CurrentUser.OpenSubKey(ClassesKey + progId + "\\shell\\open\\command"))
+                return command?.GetValue("") as string;
+        }
+
+        private static bool CommandIsThisEditor(string command)
+        {
+            return command != null && command.IndexOf(Assembly.GetEntryAssembly().Location, StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         public override bool Validate()
@@ -670,6 +748,9 @@ namespace Frosty.Core.Windows
         
         [DllImport("shell32.dll", CharSet = CharSet.Auto, SetLastError = true)]
         private static extern void SHChangeNotify(uint wEventId, uint uFlags, IntPtr dwItem1, IntPtr dwItem2);
+
+        [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)]
+        private static extern int AssocQueryString(uint flags, int str, string assoc, string extra, StringBuilder result, ref uint length);
 
         private List<string> GetLocalizedLanguages()
         {

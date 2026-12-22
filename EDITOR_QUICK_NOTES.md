@@ -30,6 +30,7 @@ The Editor was not released in this version. These changes will be in the first 
 - DAV: mesh export and import warn in a message when you picked the wrong skeleton and name the right one (thanks to flowersforthemachines)
 - Mesh import: a message lists the warnings when it's done, so they no longer sit unseen in the Log. For DAV hair it also says when Strand Hair has to be off to see your edit in game (thanks to flowersforthemachines)
 - Old plugins the Editor has replaced (Project Merger and EBX XML Import) are no longer loaded, and a message says what to use instead
+- Options > Editor: "Open .fbproject Files With This Editor" replaces "Set as Default Installation", and turning it off works now
 
 ### DAI
 - Hair and other models from an imported .daimod keep the game's own chunks, so they no longer freeze the Black Emporium
