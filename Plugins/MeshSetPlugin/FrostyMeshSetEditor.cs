@@ -2000,6 +2000,7 @@ namespace MeshSetPlugin
             settings.SkeletonAsset = skeleton;
 
             FrostyOpenFileDialog ofd = new FrostyOpenFileDialog("Import MeshSet", "*.fbx (FBX Files)|*.fbx", "Mesh");
+            MeshImportReport report = new MeshImportReport(logger);
             if (ofd.ShowDialog())
             {
                 bool bOk = false;
@@ -2040,6 +2041,7 @@ namespace MeshSetPlugin
                     {
                         unfixed.Clear();
                         folded.Clear();
+                        report.Clear();
                         bool imported = false;
 
                         Application.Current.Dispatcher.Invoke(() =>
@@ -2049,7 +2051,7 @@ namespace MeshSetPlugin
                                 try
                                 {
                                     // import
-                                    FBXImporter importer = new FBXImporter(logger) { DaiKeepBoneWeights = keepBoneWeights, DavReshapeCloth = reshapeCloth && m_meshSet.Type == MeshType.MeshType_Skinned, DavLinkedDepthCopies = linkedDepthCopies };
+                                    FBXImporter importer = new FBXImporter(report) { DaiKeepBoneWeights = keepBoneWeights, DavReshapeCloth = reshapeCloth && m_meshSet.Type == MeshType.MeshType_Skinned, DavLinkedDepthCopies = linkedDepthCopies };
                                     importer.ImportFBX(ofd.FileName, m_meshSet, localAsset, localEntry, settings, task);
                                     unfixed.AddRange(importer.DaiUnfixed);
                                     folded.AddRange(importer.DaiFolded);
@@ -2058,7 +2060,7 @@ namespace MeshSetPlugin
                                 catch (Exception exp)
                                 {
                                     // [Editor fix] the importer changed nothing, so only the copy in this tab is reloaded
-                                    logger.LogError("{0}. {1}", exp.Message.TrimEnd('.'), keepBoneWeights
+                                    report.LogError("{0}. {1}", exp.Message.TrimEnd('.'), keepBoneWeights
                                         ? "Importing again without moving bone weights failed, so the import with moved bone weights is kept."
                                         : "Nothing was imported, the mesh is as it was.");
                                     try
@@ -2067,7 +2069,7 @@ namespace MeshSetPlugin
                                     }
                                     catch (Exception reloadExp)
                                     {
-                                        logger.LogError("Could not reload the mesh, close and reopen its tab: {0}", reloadExp.Message);
+                                        report.LogError("Could not reload the mesh, close and reopen its tab: {0}", reloadExp.Message);
                                     }
                                 }
                             });
@@ -2117,6 +2119,7 @@ namespace MeshSetPlugin
             }
 
             m_viewport.SetPaused(false);
+            report.Show();
         }
 
         private void LodComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)

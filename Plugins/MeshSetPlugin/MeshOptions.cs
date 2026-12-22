@@ -63,6 +63,10 @@ namespace MeshSetPlugin
         [DisplayName("Pick Skeleton From Mesh Name")]
         [Description("Dragon Age: Inquisition only. Fills in the skeleton from the race code in the mesh's name (hm, hf, em, ef, dm, df, qm, qf, cm) when you export or import. You can still change it in the window. Meshes without a code get the last skeleton you exported or imported with. Untick to always start from that last skeleton, the old way.")]
         public bool PickDaiSkeleton { get; set; } = true;
+        [Category("Export/Import")]
+        [DisplayName("Show Import Warnings")]
+        [Description("Shows the warnings of a mesh import in a message when it's done, a wrong skeleton for example. Untick to only have them in the Log.")]
+        public bool ShowImportWarnings { get; set; } = true;
 
         public override void Load()
         {
@@ -71,6 +75,7 @@ namespace MeshSetPlugin
             ExportSkeletonAsset = Config.Get<string>("MeshSetExportSkeleton", "", ConfigScope.Game);
             ImportSkeletonAsset = Config.Get<string>("MeshSetImportSkeleton", "", ConfigScope.Game);
             PickDaiSkeleton = Config.Get<bool>("MeshSetPickDaiSkeleton", true, ConfigScope.Game);
+            ShowImportWarnings = Config.Get<bool>("MeshSetImportShowWarnings", true);
 
             List<string> adapters = GetDisplayAdapters();
             DisplayAdapter = new CustomComboData<string, string>(adapters, adapters) {SelectedIndex = Config.Get<int>("RenderAdapterIndex", 0)};
@@ -87,6 +92,7 @@ namespace MeshSetPlugin
             Config.Add("MeshSetExportSkeleton", ExportSkeletonAsset, ConfigScope.Game);
             Config.Add("MeshSetImportSkeleton", ImportSkeletonAsset, ConfigScope.Game);
             Config.Add("MeshSetPickDaiSkeleton", PickDaiSkeleton, ConfigScope.Game);
+            Config.Add("MeshSetImportShowWarnings", ShowImportWarnings);
 
             Config.Add("RenderAdapterIndex", DisplayAdapter.SelectedIndex);
             Config.Add("RenderShadowsEnabled", RenderShadowsEnabled);
