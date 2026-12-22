@@ -1675,6 +1675,28 @@ namespace Frosty.Core.Controls
             DefaultStyleKeyProperty.OverrideMetadata(typeof(FrostyPropertyGrid), new FrameworkPropertyMetadata(typeof(FrostyPropertyGrid)));
         }
 
+        // [Editor fix] a typed value reaches its asset when the box loses the focus, which a menu or a shortcut doesn't cause; watermark boxes only filter
+        public static void CommitPendingEdit(Visual area)
+        {
+            if (area == null)
+                return;
+
+            DependencyObject scope = FocusManager.GetFocusScope(area);
+            if (!(FocusManager.GetFocusedElement(scope) is TextBox box) || box is FrostyWatermarkTextBox || !area.IsAncestorOf(box))
+                return;
+
+            int start = box.SelectionStart;
+            int length = box.SelectionLength;
+            FocusManager.SetFocusedElement(scope, null);
+
+            // the edit may have rebuilt the row the box was in
+            if (box.IsVisible)
+            {
+                FocusManager.SetFocusedElement(scope, box);
+                box.Select(start, length);
+            }
+        }
+
         public override void OnApplyTemplate()
         {
             base.OnApplyTemplate();

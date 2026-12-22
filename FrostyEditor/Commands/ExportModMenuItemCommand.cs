@@ -25,6 +25,8 @@ namespace FrostyEditor.Commands
 
         public void Execute(object parameter)
         {
+            FrostyPropertyGrid.CommitPendingEdit((parameter as MainWindow)?.tabContent);
+
             if (App.AssetManager.GetModifiedCount() == 0)
             {
                 MessageBoxResult result = FrostyMessageBox.Show("This project file has no modified assets. Do you wish to export anyway?", "Universal Frosty Editor", MessageBoxButton.YesNo);
