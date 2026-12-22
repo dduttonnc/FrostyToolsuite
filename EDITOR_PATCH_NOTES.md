@@ -81,6 +81,7 @@ Bug Fixes:
 - Editor: an asset that was selected when you started a new project or opened one opens again with a double-click. Its row stayed highlighted but nothing happened until you picked something else or restarted the Editor
 - Editor: clicking away from a localized string box no longer changes its string id when the text itself reads as a number, such as "12" or "Add"
 - Editor (Veilguard): typing another string id into a localized string box works. It ended in an error, because the type has a different name in Veilguard
+- Editor: opening a boxed value (a field that can hold any type) that holds a link no longer closes the Editor. The link shows its asset and can be assigned, opened and cleared like any other link, and so can the links in a boxed list. When the file doesn't say which class a link takes (the older games), it is shown but can't be changed. A copied and pasted boxed value is now its own copy: editing one used to change the other too
 
 v1.7.9.1 - 2026.12.10.2
 --------
