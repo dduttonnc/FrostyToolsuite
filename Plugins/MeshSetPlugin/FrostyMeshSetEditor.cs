@@ -389,7 +389,9 @@ namespace MeshSetPlugin
                 string fitting = Fitting(picked, bones);
                 if (fitting != null)
                 {
-                    logger.LogWarning("Skeleton: the game has this mesh on {0} ({1} bones), but it was exported with {2} ({3} bones), so the bones in the FBX can have the wrong names. {4} with {0}, above all before joining it with another mesh.", fitting, bones, Path.GetFileName(picked), BoneCount(picked), changed ? "Revert the mesh (keep your FBX), then export it" : "Export it again");
+                    MeshImportReport report = new MeshImportReport(logger);
+                    report.LogWarning("Skeleton: the game has this mesh on {0} ({1} bones), but it was exported with {2} ({3} bones), so the bones in the FBX can have the wrong names. {4} with {0}, above all before joining it with another mesh.", fitting, bones, Path.GetFileName(picked), BoneCount(picked), changed ? "Revert the mesh (keep your FBX), then export it" : "Export it again");
+                    report.ShowExport();
                 }
             }
             catch (Exception)
@@ -2077,7 +2079,7 @@ namespace MeshSetPlugin
                         return imported;
                     }
 
-                    RunImport(false);
+                    bool meshImported = RunImport(false);
 
                     // [DAI fix] moving bone weights is the modder's call; No imports again without it
                     bool declined = folded.Count > 0 && FrostyMessageBox.Show(MovedWeightsText(folded), "Frosty Editor", MessageBoxButton.YesNo) != MessageBoxResult.Yes;
@@ -2103,6 +2105,10 @@ namespace MeshSetPlugin
                     if (unfixed.Count > 0)
                     {
                         FrostyMessageBox.Show(CouldNotFixText(unfixed, declined), "Frosty Editor");
+                    }
+                    if (meshImported)
+                    {
+                        StrandHairCheck.Warn(report, localEntry);
                     }
 
                     // @todo: Reload the main mesh shader block depot

@@ -8,7 +8,7 @@ using System.Windows;
 
 namespace MeshSetPlugin
 {
-    // [Editor fix] everything still goes to the Log, and the warnings also go in one box after the import
+    // [Editor fix] everything still goes to the Log, and the warnings also go in one box after the import or export
     internal class MeshImportReport : ILogger
     {
         private const int MaxLines = 6;
@@ -73,15 +73,35 @@ namespace MeshSetPlugin
             if (dontShow)
             {
                 Config.Add("MeshSetImportShowWarnings", false);
+                Config.Save();
             }
         }
 
-        // a wrong skeleton does the most damage, so it comes first and in full
+        // an export only warns about the skeleton
+        public void ShowExport()
+        {
+            if (m_warnings.Count == 0 || !Config.Get<bool>("MeshSetExportShowWarnings", true))
+            {
+                return;
+            }
+
+            bool dontShow = false;
+            FrostyMessageBox.Show("The mesh was exported, with 1 thing to check. The Log has it too.\r\n\r\n- " + m_warnings[0], "Frosty Editor", MessageBoxButton.OK, ref dontShow);
+            if (dontShow)
+            {
+                Config.Add("MeshSetExportShowWarnings", false);
+                Config.Save();
+            }
+        }
+
+        // a wrong skeleton does the most damage, so it comes first and in full, then the strand hair
         internal static string WarningText(List<string> warnings)
         {
             // asset names without their folders are enough here
             List<string> all = warnings.Select(w => Regex.Replace(w, @"(?:[\w.-]+/){2,}", "")).ToList();
-            List<string> lines = all.Where(w => w.StartsWith("Skeleton:")).Concat(all.Where(w => !w.StartsWith("Skeleton:")).Select(Shorten)).ToList();
+            List<string> lines = all.Where(w => w.StartsWith("Skeleton:"))
+                .Concat(all.Where(w => w.StartsWith("Strand Hair:")))
+                .Concat(all.Where(w => !w.StartsWith("Skeleton:") && !w.StartsWith("Strand Hair:")).Select(Shorten)).ToList();
 
             string text = "The mesh was imported, with " + (lines.Count == 1 ? "1 thing" : lines.Count + " things") + " to check. The Log has the details.\r\n\r\n- "
                 + string.Join("\r\n\r\n- ", lines.Take(MaxLines));

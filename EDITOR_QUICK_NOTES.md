@@ -27,8 +27,8 @@ The Editor was not released in this version. These changes will be in the first 
 - Data Explorer: a Types picker (type "mesh" to narrow it, tick several; they show as tags), a plain "Name contains" box, AND/OR/NOT in any case and a ? help button
 - After a search the tree opens down to every match ("Open folders to matches" turns it off), plus Expand all and Collapse all buttons
 - Mesh export starts on Meters (a scale you picked before is kept)
-- DAV: mesh export and import warn when you picked the wrong skeleton and name the right one (thanks to flowersforthemachines)
-- Mesh import: a message lists the warnings when it's done, so they no longer sit unseen in the Log (thanks to flowersforthemachines)
+- DAV: mesh export and import warn in a message when you picked the wrong skeleton and name the right one (thanks to flowersforthemachines)
+- Mesh import: a message lists the warnings when it's done, so they no longer sit unseen in the Log. For DAV hair it also says when Strand Hair has to be off to see your edit in game (thanks to flowersforthemachines)
 - Old plugins the Editor has replaced (Project Merger and EBX XML Import) are no longer loaded, and a message says what to use instead
 
 ### DAI

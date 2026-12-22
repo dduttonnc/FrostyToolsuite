@@ -67,6 +67,10 @@ namespace MeshSetPlugin
         [DisplayName("Show Import Warnings")]
         [Description("Shows the warnings of a mesh import in a message when it's done, a wrong skeleton for example. Untick to only have them in the Log.")]
         public bool ShowImportWarnings { get; set; } = true;
+        [Category("Export/Import")]
+        [DisplayName("Show Export Warnings")]
+        [Description("Veilguard only. Shows a message when you export a mesh with another skeleton than the game uses for it. Untick to only have it in the Log.")]
+        public bool ShowExportWarnings { get; set; } = true;
 
         public override void Load()
         {
@@ -76,6 +80,7 @@ namespace MeshSetPlugin
             ImportSkeletonAsset = Config.Get<string>("MeshSetImportSkeleton", "", ConfigScope.Game);
             PickDaiSkeleton = Config.Get<bool>("MeshSetPickDaiSkeleton", true, ConfigScope.Game);
             ShowImportWarnings = Config.Get<bool>("MeshSetImportShowWarnings", true);
+            ShowExportWarnings = Config.Get<bool>("MeshSetExportShowWarnings", true);
 
             List<string> adapters = GetDisplayAdapters();
             DisplayAdapter = new CustomComboData<string, string>(adapters, adapters) {SelectedIndex = Config.Get<int>("RenderAdapterIndex", 0)};
@@ -93,6 +98,7 @@ namespace MeshSetPlugin
             Config.Add("MeshSetImportSkeleton", ImportSkeletonAsset, ConfigScope.Game);
             Config.Add("MeshSetPickDaiSkeleton", PickDaiSkeleton, ConfigScope.Game);
             Config.Add("MeshSetImportShowWarnings", ShowImportWarnings);
+            Config.Add("MeshSetExportShowWarnings", ShowExportWarnings);
 
             Config.Add("RenderAdapterIndex", DisplayAdapter.SelectedIndex);
             Config.Add("RenderShadowsEnabled", RenderShadowsEnabled);
