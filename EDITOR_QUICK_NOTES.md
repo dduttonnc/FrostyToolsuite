@@ -18,6 +18,7 @@ The Editor was not released in this version. These changes will be in the first 
 - DAV: new Reshape Cloth Simulation tick box in the mesh import window. Tick it after you reshaped the cloth part of a cape, skirt or hair, and the cloth hangs and moves in its new shape and is no longer pulled back to the old one. Off by default and still being tested (first in-game tests by flowersforthemachines)
 - Help > Guides: how-to guides inside the Editor that stay open next to your work. For Veilguard: editing cloth meshes, Naerys's guide to making a custom swap library, and links to Maze's library mods guide and Gabett's beginner's guide to the Editor. For games the sound import works on: replacing sounds and voice lines
 - Import Project and File > Open also take old-format mods (.fbmod with an _01.archive file next to it), from early Frosty Editors or converted from a .daimod
+- XML import: right-click an asset > Import, file type XML File (from Export), brings back an XML export you edited. A value it can't read stops it with the line number and nothing changes
 
 ### UI
 - Own icon, the moon with a pencil badge, so it's easy to tell apart from the Mod Manager on the taskbar
@@ -49,6 +50,19 @@ The Editor was not released in this version. These changes will be in the first 
 - Windows 11 24H2 and later: no more silent crash from a Windows taskbar bug
 - The Autodesk FBX SDK is updated to 2020.3.12, with Autodesk's security fixes for harmful FBX files
 - Mesh import takes LOD names like Body_Mat:LOD0 to LOD4 and ignores Blender's .001 endings, so a renamed duplicate no longer lands in the wrong LOD or stops the import, and the log names any object it left out (suggested by Padme4000). When parts or meshes in one .blend share a name, use the LOD0 names, since Blender turns a second lod.000 into lod.001
+- DAV, Dead Space, NFS Unbound: saving no longer damages lists of small values (quest graphs, sound patches, animation curves)
+- DAV, Dead Space, NFS Unbound: function hooks (ability damage effects, on-hit handlers, damage formulas) are no longer wiped on save
+- DAV, Dead Space, NFS Unbound: an asset that can't be read completely shows a warning and is never saved with missing values
+- Text with accents, curly quotes or long dashes is saved exactly as the game has it, on any PC
+- DAV and NFS Unbound: terrain raster files no longer save a junk file name
+- DAV: class info files can be saved again ("Could not find the type Pointer")
+- XML and YAML export no longer write decimal commas on some language settings, and numbers keep all their digits (reported by sialivi)
+- DAV, Dead Space and NFS Unbound: lists and links inside boxed values (fields that can hold any type) are kept when an asset is saved. They used to be lost or saved empty, or the asset couldn't be saved at all
+- Saving right after typing a value (Ctrl+S or the File menu) no longer misses it
+- Double-clicking the asset that was selected before New Project or Open works again without a restart
+- Clicking away from a localized string box no longer changes its id when the text reads as a number
+- DAV: another string id can be typed into a localized string box
+- Opening a link inside a boxed value no longer closes the Editor. In DAV, Dead Space and NFS Unbound the link can be edited like any other. Editing a pasted boxed value no longer changes the one it was copied from
 
 ## 1.7.9
 

@@ -659,7 +659,7 @@ namespace Frosty.Core
             {
                 foreach (var attr in validAttrs)
                 {
-                    if (ProfilesLibrary.DataVersion == attr.ProfileVersion)
+                    if (ProfilesLibrary.DataVersion == attr.ProfileVersion && (attr.ManagerType == PluginManagerType.Both || attr.ManagerType == m_managerType))
                     {
                         retVal = true;
                         break;
