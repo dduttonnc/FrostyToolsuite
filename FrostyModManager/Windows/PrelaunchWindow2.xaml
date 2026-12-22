@@ -46,7 +46,7 @@
                         </ComboBox>
                     </StackPanel>
                     <!-- [DAV fix] Repair Blurry Mod Outfits from Options > Dragon Age The Veilguard -->
-                    <StackPanel Orientation="Horizontal" Margin="10,0,0,0" Visibility="Collapsed" ToolTip="Rebuilds the depth copies in outfit mod meshes,&#x0a;so their parts are drawn sharp with FSR, XeSS&#x0a;or Frame Generation on, and brings back shadows&#x0a;a creator dropped by emptying those copies.&#x0a;The mod files are not changed.&#x0a;&#x0a;Same setting as Repair Blurry Mod Outfits in&#x0a;Options &gt; Dragon Age The Veilguard.&#x0a;Changing it rebuilds ModData on the next launch." Loaded="DepthRepairPanel_Loaded">
+                    <StackPanel Orientation="Horizontal" Margin="10,0,0,0" Visibility="Collapsed" ToolTip="Fixes outfit mods that look blurry or smeared with&#x0a;FSR, XeSS or Frame Generation on, and restores&#x0a;shadows some mods lost. The mod files aren't changed.&#x0a;Meshes that use their visible parts for depth, like&#x0a;nude bodies and some cloth garments, are left as&#x0a;they are.&#x0a;&#x0a;Same setting as Repair Blurry Mod Outfits in&#x0a;Options &gt; Dragon Age The Veilguard.&#x0a;Changing it rebuilds ModData on the next launch." Loaded="DepthRepairPanel_Loaded">
                         <TextBlock Text="Blur Fix:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
                         <ComboBox Width="58" Height="24" Margin="6,0,0,0" Padding="4,2,4,2" VerticalAlignment="Center" SelectionChanged="DepthRepairComboBox_SelectionChanged" DropDownOpened="PatchComboBox_DropDownOpened" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
                             <ComboBoxItem Content="Yes"/>
@@ -543,7 +543,7 @@
                         <ComboBoxItem Content="No"/>
                     </ComboBox>
                 </StackPanel>
-                <StackPanel x:Name="SimpleDepthRepairPanel" Orientation="Horizontal" Margin="0,0,12,0" Visibility="Collapsed" ToolTip="Rebuilds the depth copies in outfit mod meshes,&#x0a;so their parts are drawn sharp with FSR, XeSS&#x0a;or Frame Generation on, and brings back shadows&#x0a;a creator dropped by emptying those copies.&#x0a;The mod files are not changed.&#x0a;&#x0a;Same setting as Repair Blurry Mod Outfits in&#x0a;Options &gt; Dragon Age The Veilguard.&#x0a;Changing it rebuilds ModData on the next launch.">
+                <StackPanel x:Name="SimpleDepthRepairPanel" Orientation="Horizontal" Margin="0,0,12,0" Visibility="Collapsed" ToolTip="Fixes outfit mods that look blurry or smeared with&#x0a;FSR, XeSS or Frame Generation on, and restores&#x0a;shadows some mods lost. The mod files aren't changed.&#x0a;Meshes that use their visible parts for depth, like&#x0a;nude bodies and some cloth garments, are left as&#x0a;they are.&#x0a;&#x0a;Same setting as Repair Blurry Mod Outfits in&#x0a;Options &gt; Dragon Age The Veilguard.&#x0a;Changing it rebuilds ModData on the next launch.">
                     <TextBlock Text="Fix Blurry Outfits:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
                     <ComboBox Width="58" Height="22" Margin="6,0,0,0" Padding="4,1,4,1" VerticalAlignment="Center" SelectionChanged="DepthRepairComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
                         <ComboBoxItem Content="Yes"/>
@@ -745,7 +745,7 @@
                                 <StackPanel x:Name="V3DepthRepairPanel" Orientation="Horizontal" Margin="12,10,12,10" Visibility="Collapsed">
                                     <StackPanel Width="250">
                                         <TextBlock Text="Repair Blurry Mod Outfits" Foreground="{DynamicResource FontColor}"/>
-                                        <TextBlock Text="Rebuilds the depth copies in outfit mod meshes, so their parts are drawn sharp with FSR, XeSS or Frame Generation on, and brings back shadows a creator dropped by emptying those copies. Changing it rebuilds ModData on the next launch." FontSize="10.5" Foreground="{DynamicResource SecondaryFontBrush}" TextWrapping="Wrap"/>
+                                        <TextBlock Text="Fixes outfit mods that look blurry or smeared with FSR, XeSS or Frame Generation on, and restores shadows some mods lost. The mod files aren't changed. Meshes that use their visible parts for depth, like nude bodies and some cloth garments, are left as they are. Changing it rebuilds ModData on the next launch." FontSize="10.5" Foreground="{DynamicResource SecondaryFontBrush}" TextWrapping="Wrap"/>
                                     </StackPanel>
                                     <ComboBox Width="70" Height="24" Margin="12,0,0,0" Padding="4,2,4,2" VerticalAlignment="Center" SelectionChanged="DepthRepairComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
                                         <ComboBoxItem Content="Yes"/>
@@ -886,7 +886,7 @@
                                     <ComboBoxItem Content="No"/>
                                 </ComboBox>
                             </StackPanel>
-                            <StackPanel x:Name="V4DepthRepairPanel" Orientation="Horizontal" Margin="0,0,14,0" Visibility="Collapsed" ToolTip="Rebuilds the depth copies in outfit mod meshes,&#x0a;so their parts are drawn sharp with FSR, XeSS&#x0a;or Frame Generation on, and brings back shadows&#x0a;a creator dropped by emptying those copies.&#x0a;The mod files are not changed.&#x0a;&#x0a;Same setting as Repair Blurry Mod Outfits in&#x0a;Options &gt; Dragon Age The Veilguard.&#x0a;Changing it rebuilds ModData on the next launch.">
+                            <StackPanel x:Name="V4DepthRepairPanel" Orientation="Horizontal" Margin="0,0,14,0" Visibility="Collapsed" ToolTip="Fixes outfit mods that look blurry or smeared with&#x0a;FSR, XeSS or Frame Generation on, and restores&#x0a;shadows some mods lost. The mod files aren't changed.&#x0a;Meshes that use their visible parts for depth, like&#x0a;nude bodies and some cloth garments, are left as&#x0a;they are.&#x0a;&#x0a;Same setting as Repair Blurry Mod Outfits in&#x0a;Options &gt; Dragon Age The Veilguard.&#x0a;Changing it rebuilds ModData on the next launch.">
                                 <TextBlock Text="Fix Blurry Outfits" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
                                 <ComboBox Width="56" Margin="6,0,0,0" Style="{StaticResource LpSmallCombo}" SelectionChanged="DepthRepairComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
                                     <ComboBoxItem Content="Yes"/>
