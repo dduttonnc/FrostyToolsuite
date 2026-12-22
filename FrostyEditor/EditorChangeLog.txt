@@ -34,6 +34,9 @@ QoL:
 - Editor: the window opens where it was last time, on the same monitor, at the same size and maximized or not. If that place is no longer on a screen it opens maximized on the main one, as before
 - Editor: Expand All and Collapse All buttons beside the filter of an asset's properties. Right-click a row to do the same for that row and everything in it. One click opens up to 3000 rows so big assets don't freeze the Editor, and the next click opens more. Lists with more than 3000 entries stay closed until you open them yourself
 
+Performance:
+- Editor: folders with thousands of assets no longer freeze the Editor when you click them, leave them or edit an asset in them. The Data Explorer only draws the rows you can see now, and so do the lists on the References tab
+
 DAI:
 - Editor: a model from an imported .daimod (hair, for example) goes back onto the game's own chunks, the way the Editor's own mesh import writes it. It no longer freezes the game at the Black Emporium
 - Editor: Import Project shows a "Show on All Mesh Quality" box next to hair from a mod that only replaces LOD0, the most detailed version. Ticked, every detail level gets LOD0, so the hair no longer vanishes below Mesh Quality Ultra. Experimental, only tested with a few hair mods so far, so feedback helps

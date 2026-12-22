@@ -2190,6 +2190,15 @@
                                    Value="{TemplateBinding VerticalOffset}"
                                    Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}" />
                     </Grid>
+                    <ControlTemplate.Triggers>
+                        <!-- [Fork] a list with ScrollUnit Pixel only builds the rows on screen; the others still build them all -->
+                        <DataTrigger Binding="{Binding Path=TemplatedParent.(VirtualizingPanel.ScrollUnit), RelativeSource={RelativeSource Self}}"
+                                     Value="Pixel">
+                            <Setter TargetName="PART_ScrollContentPresenter"
+                                    Property="CanContentScroll"
+                                    Value="True" />
+                        </DataTrigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

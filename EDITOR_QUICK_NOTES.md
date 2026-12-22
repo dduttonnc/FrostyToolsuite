@@ -37,6 +37,9 @@ The Editor was not released in this version. These changes will be in the first 
 - The window opens where it was last time, on the same monitor, at the same size
 - Expand All and Collapse All buttons beside an asset's property filter, also in the right-click menu of a row
 
+### Performance
+- Data Explorer: folders with thousands of assets no longer freeze the Editor
+
 ### DAI
 - Hair and other models from an imported .daimod keep the game's own chunks, so they no longer freeze the Black Emporium
 - Import Project shows a "Show on All Mesh Quality" box next to hair from a mod that only replaces LOD0, the most detailed version. Ticked, every detail level gets LOD0, so the hair no longer vanishes below Mesh Quality Ultra. Experimental, only tested with a few hair mods so far, so feedback helps
