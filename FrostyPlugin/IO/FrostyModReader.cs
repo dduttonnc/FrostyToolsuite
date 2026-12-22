@@ -1,6 +1,7 @@
 ﻿using Frosty.Core.Mod;
 using FrostySdk;
 using FrostySdk.IO;
+using System;
 using System.IO;
 
 namespace Frosty.Core.IO
@@ -12,6 +13,8 @@ namespace Frosty.Core.IO
         public uint Version { get; }
         // [Fork] kept so a mod for another game can be named
         public string ProfileName { get; }
+        // [Editor fix] the file ends inside its lists, and reading them would never stop
+        public bool IsCutShort => dataOffset < 0 || dataOffset + dataCount * 16L > Length;
 
         private readonly long dataOffset;
         private readonly int dataCount;
@@ -73,6 +76,16 @@ namespace Frosty.Core.IO
             }
 
             return resources;
+        }
+
+        // [Editor fix] missing data reads as zeros, with no error
+        public bool HasAllData()
+        {
+            long end = 0;
+            Position = dataOffset;
+            for (int i = 0; i < dataCount; i++)
+                end = Math.Max(end, ReadLong() + ReadLong());
+            return dataOffset + dataCount * 16L + end <= Length;
         }
 
         public byte[] GetResourceData(BaseModResource resource)

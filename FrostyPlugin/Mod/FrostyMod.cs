@@ -27,6 +27,9 @@ namespace Frosty.Core.Mod
         public static ulong Magic = 0x01005954534F5246;
         public static uint Version = 7;
 
+        // [Editor fix] an Embedded resource with this name and no data: the creator doesn't want the mod imported into the Editor
+        public const string NoImportMarker = "NoEditorImport";
+
         public FrostyModDetails ModDetails { get; }
         public string Path { get; }
         public string Filename { get; }

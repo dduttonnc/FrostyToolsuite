@@ -147,6 +147,9 @@
                                     <DataTrigger Binding="{Binding Path=IsProject}" Value="True">
                                         <Setter TargetName="label" Property="FontWeight" Value="Bold"/>
                                     </DataTrigger>
+                                    <DataTrigger Binding="{Binding Path=IsBlocked}" Value="True">
+                                        <Setter TargetName="label" Property="Foreground" Value="{DynamicResource SecondaryFontBrush}"/>
+                                    </DataTrigger>
                                 </DataTemplate.Triggers>
                             </DataTemplate>
                         </GridViewColumn.CellTemplate>
@@ -174,6 +177,11 @@
                                 <DataTemplate.Triggers>
                                     <DataTrigger Binding="{Binding Path=IsWarning}" Value="True">
                                         <Setter TargetName="statusText" Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+                                    </DataTrigger>
+                                    <!-- [Editor fix] the same fixed red as the theft warnings -->
+                                    <DataTrigger Binding="{Binding Path=IsBlocked}" Value="True">
+                                        <Setter TargetName="statusText" Property="Foreground" Value="#F03C3C"/>
+                                        <Setter TargetName="statusText" Property="FontWeight" Value="SemiBold"/>
                                     </DataTrigger>
                                     <DataTrigger Binding="{Binding Path=CanFixHair}" Value="True">
                                         <Setter TargetName="fixHairCheckBox" Property="Visibility" Value="Visible"/>

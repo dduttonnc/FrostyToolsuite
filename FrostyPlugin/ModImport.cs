@@ -41,6 +41,29 @@ namespace Frosty.Core
             return string.Equals(ext, ".fbmod", StringComparison.OrdinalIgnoreCase) || string.Equals(ext, ".daimod", StringComparison.OrdinalIgnoreCase);
         }
 
+        private static bool HasNoImportMarker(BaseModResource[] resources)
+        {
+            return resources.Any(r => r.Type == ModResourceType.Embedded && r.Name == FrostyMod.NoImportMarker);
+        }
+
+        public sealed class ImportOffException : IOException
+        {
+            public ImportOffException() : base("its creator turned off importing for this mod") { }
+        }
+
+        // lets File > Open refuse the mod before the open project is closed
+        public static bool IsRefused(string path)
+        {
+            try
+            {
+                return OpenMod(path).Items.Count == 0;
+            }
+            catch (Exception)
+            {
+                return true;
+            }
+        }
+
         private sealed class ModContents
         {
             public ProjectFile File;
@@ -125,6 +148,10 @@ namespace Frosty.Core
                 throw new InvalidDataException(string.Format("it is a {0} mod, and {1} is loaded", ProfilesLibrary.FindDisplayName(reader.ProfileName), ProfilesLibrary.DisplayName));
             }
 
+            const string damaged = "the file is damaged or was not downloaded completely";
+            if (reader.IsCutShort)
+                throw new InvalidDataException(damaged);
+
             mod.Version = reader.Version;
             FrostyModDetails details = reader.ReadModDetails();
             mod.Title = details.Title;
@@ -134,6 +161,10 @@ namespace Frosty.Core
             mod.Description = details.Description ?? "";
             mod.Link = details.Link ?? "";
             BaseModResource[] resources = reader.ReadResources();
+            if (HasNoImportMarker(resources))
+                throw new ImportOffException();
+            if (!reader.HasAllData())
+                throw new InvalidDataException(damaged);
 
             Dictionary<int, string> bundleNames = new Dictionary<int, string>();
             foreach (BundleEntry bundle in App.AssetManager.EnumerateBundles())
@@ -299,6 +330,21 @@ namespace Frosty.Core
                 throw new InvalidDataException(string.Format("it is a Dragon Age Inquisition mod, and {0} is loaded", ProfilesLibrary.DisplayName));
 
             NativeReader reader = new NativeReader(stream);
+
+            // ReadNullTerminatedString never stops in a file that ends inside the text
+            string ReadText()
+            {
+                StringBuilder text = new StringBuilder();
+                while (reader.Position < stream.Length)
+                {
+                    char c = (char)reader.ReadByte();
+                    if (c == 0)
+                        return text.ToString();
+                    text.Append(c);
+                }
+                throw new InvalidDataException("it is not a .daimod file, or it is damaged");
+            }
+
             string xml, code;
             List<(long Offset, int Length)> blocks = new List<(long, int)>();
             try
@@ -306,9 +352,9 @@ namespace Frosty.Core
                 if (stream.Length < 12 || reader.ReadSizedString(8) != "DAIMODV2")
                     throw new InvalidDataException("it is not a .daimod file, or it is damaged");
                 reader.ReadInt();
-                reader.ReadNullTerminatedString();
-                xml = reader.ReadNullTerminatedString();
-                code = reader.ReadNullTerminatedString();
+                ReadText();
+                xml = ReadText();
+                code = ReadText();
 
                 int count = reader.ReadInt();
                 for (int i = 0; i < count; i++)

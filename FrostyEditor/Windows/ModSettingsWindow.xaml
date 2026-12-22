@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
         mc:Ignorable="d"
-        Title="Export Mod" Height="530" Width="600"
+        Title="Export Mod" Height="555" Width="600"
         ResizeMode="NoResize" WindowStartupLocation="CenterScreen" SnapsToDevicePixels="True">
 
     <Window.Resources>
@@ -89,6 +89,11 @@
                     </StackPanel>
                 </Grid>
                 
+                <!-- [Editor fix] the same fixed red as the theft warnings -->
+                <TextBlock x:Name="noImportText" DockPanel.Dock="Bottom" Margin="6,0,6,6" TextWrapping="Wrap" Foreground="#F03C3C" FontWeight="SemiBold" Visibility="Collapsed" Text="This mod can NEVER be imported or opened in this Editor again, not even by you. Keep your project file."/>
+                <CheckBox x:Name="noImportCheckBox" DockPanel.Dock="Bottom" Margin="6,1,6,6" HorizontalAlignment="Left" VerticalContentAlignment="Center" Content="Don't let this Editor import this mod" Foreground="{DynamicResource FontColor}" Checked="noImportCheckBox_Changed" Unchecked="noImportCheckBox_Changed"
+                          ToolTip="Only counts for this export. Options > Mod Settings sets how this box starts. The mod works as normal in the Mod Manager and in the game."/>
+
                 <TextBox x:Name="modDescriptionTextBox" Margin="5" BorderThickness="1" AcceptsReturn="True" AcceptsTab="True" VerticalScrollBarVisibility="Auto" TextWrapping="Wrap"/>
             </DockPanel>
         </Grid>

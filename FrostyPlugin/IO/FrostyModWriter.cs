@@ -332,6 +332,8 @@ namespace Frosty.Core.IO
             }
         }
 
+        public const string NoImportKey = "ExportModsNoImport";
+
         public Manifest ResourceManifest => manifest;
 
         // the mod version and rules this writer follows
@@ -539,6 +541,10 @@ namespace Frosty.Core.IO
                 ICustomAssetCustomActionHandler customHandler = App.PluginManager.GetCustomAssetHandler(type);
                 customHandler.SaveToMod(this);
             }
+
+            // [Editor fix] always last, since every Frosty reads the icon and screenshots by their position
+            if (!editorLaunch && settings.BlocksImport)
+                AddResource(new EmbeddedResource(FrostyMod.NoImportMarker, null, manifest));
 
             // write resources
             Write(resources.Count);

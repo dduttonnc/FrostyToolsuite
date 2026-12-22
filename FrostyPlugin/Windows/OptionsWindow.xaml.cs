@@ -384,7 +384,7 @@ namespace Frosty.Core.Windows
         {
             new[] { "Editor", nameof(Language), nameof(AssetDisplayModuleInId), nameof(RememberChoice), nameof(DefaultInstallation), nameof(ShareSettings), nameof(AlwaysSaveNewestFormat), nameof(ImportFolderSubfolders), nameof(RotationsAsYawPitchRoll) },
             new[] { "Autosave", nameof(AutosaveEnabled), nameof(AutosavePeriod), nameof(AutosaveMaxSaves), nameof(CustomAutosaveDirectory) },
-            new[] { "Mod Settings", nameof(ModSettingsAuthor) },
+            new[] { "Mod Settings", nameof(ModSettingsAuthor), nameof(ExportModsNoImport) },
             new[] { "Text Editor", nameof(TextEditorTabSize), nameof(TextEditorIndentOnEnter) },
             new[] { "Export to XML", nameof(ExportTabSize), nameof(ExportWithOffsets) },
             new[] { "Discord RPC", nameof(DiscordEnabled), nameof(DiscordHideProject), nameof(DiscordHideAsset) },
@@ -509,6 +509,13 @@ namespace Frosty.Core.Windows
         [EbxFieldMeta(EbxFieldType.String)]
         public string ModSettingsAuthor { get; set; } = "";
 
+        // [Editor fix] off gives the old behaviour: exported mods can be imported again
+        [Category("Mod Settings")]
+        [DisplayName("Don't Let This Editor Import My Mods")]
+        [Description("Sets how the \"Don't let this Editor import this mod\" box starts each time you export a mod. Off (default): not ticked. On: ticked, and you can still untick it for a single mod.\r\n\r\nA mod exported with the box ticked can NEVER be imported or opened in this Editor again, by anyone, you included. That can't be undone, so keep your project files. The mod works as normal in the Mod Manager and in the game. It is a request that this Editor follows, not a lock: other programs can still open the mod.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool ExportModsNoImport { get; set; } = false;
+
         [Category("Editor")]
         [DisplayName("Display Module in Class Id")]
         [Description("Determines whether a class's default Id, when viewed in the property grid, is prepended with the module name of that class.\r\n\r\nTrue: Entity.MathEntityData\r\nFalse: MathEntityData")]
@@ -554,6 +561,7 @@ namespace Frosty.Core.Windows
             DiscordHideProject = Config.Get<bool>("DiscordRPCHideProject", false);
             DiscordHideAsset = Config.Get<bool>("DiscordRPCHideAsset", false);
             ModSettingsAuthor = Config.Get<string>("ModAuthor", "");
+            ExportModsNoImport = Config.Get<bool>(FrostyModWriter.NoImportKey, false);
 
             ExportTabSize = Config.Get<int>("ExportTabSize", 2);
             ExportWithOffsets = Config.Get<bool>("ExportWithOffsets", false);
@@ -586,6 +594,7 @@ namespace Frosty.Core.Windows
             Config.Add("DiscordRPCHideProject", DiscordHideProject);
             Config.Add("DiscordRPCHideAsset", DiscordHideAsset);
             Config.Add("ModAuthor", ModSettingsAuthor);
+            Config.Add(FrostyModWriter.NoImportKey, ExportModsNoImport);
 
             Config.Add("ExportTabSize", ExportTabSize);
             Config.Add("ExportWithOffsets", ExportWithOffsets);
@@ -743,7 +752,10 @@ namespace Frosty.Core.Windows
 
         public override bool Validate()
         {
-            return true;
+            if (!ExportModsNoImport || Config.Get<bool>(FrostyModWriter.NoImportKey, false))
+                return true;
+
+            return FrostyMessageBox.Show("You are turning on \"Don't Let This Editor Import My Mods\".\r\n\r\nMods you export from now on can NEVER be imported or opened in the Universal Frosty Editor again, not even by you. If you lose your project file, you can't get it back from the mod.\r\n\r\nYou can still untick the box for a single mod in the Export Mod window. Turning this option off later doesn't change the mods you already exported.\r\n\r\nTurn it on? No takes you back to the options without saving.", "Universal Frosty Editor", MessageBoxButton.YesNo) == MessageBoxResult.Yes;
         }
         
         [DllImport("shell32.dll", CharSet = CharSet.Auto, SetLastError = true)]
@@ -1695,10 +1707,12 @@ namespace Frosty.Core.Windows
 
         private bool SaveOptions()
         {
-            if (!Validate())
+            // [Fork] the pages can reload while a page's question is open, and then the old ones aren't saved
+            List<OptionsExtension> options = optionDataList.ToList();
+            if (!options.All(o => o.Validate()) || !options.SequenceEqual(optionDataList))
                 return false;
 
-            foreach (var optionData in optionDataList)
+            foreach (var optionData in options)
             {
                 if (!IsUnchangedDatapathFixPage(optionData))
                     optionData.Save();
@@ -1721,16 +1735,6 @@ namespace Frosty.Core.Windows
             {
                 if (!(optionData.GetType().GetProperty(name)?.GetValue(optionData) is bool value)
                     || value != Config.Get(name, name == "DatapathFixFirstLaunch"))
-                    return false;
-            }
-            return true;
-        }
-
-        private bool Validate()
-        {
-            foreach (var optionData in optionDataList)
-            {
-                if (!optionData.Validate())
                     return false;
             }
             return true;

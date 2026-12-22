@@ -50,7 +50,12 @@ After the custom data there can be an **extra block** (magic `0x02005954534F5246
 3. Changed ebx. Edits that only touch transient fields (like ids) are skipped. A changed (not added) asset whose type has a custom handler, for example a localized string table, saves through the handler, so the Mod Manager can merge it with other mods.
 4. Changed res, then chunks (chunks are only written when changed directly, not through their ebx or res).
 5. Plugin custom data.
-6. The data table.
+6. The no-import mark, if the creator asked for it.
+7. The data table.
+
+The mark is on when the creator ticked "Don't let this Editor import this mod" in the Export Mod window (`ModSettings.NoEditorImport`). The box starts from `ExportModsNoImport` (Options > Mod Settings, default off) at every export and isn't saved in the project. A choice that differs from the setting is remembered when the export is cancelled, until the mod is exported. Import Project, Import Folder and File > Open refuse a marked mod for everyone, its creator included, and the import window lists it greyed out with a red status. Never add a way around that.
+
+Every way to bring a mod into the Editor goes through `MainWindow.ImportProjects`. If dropping a mod on the window is ever added, send the file there too.
 
 When a plugin has put bundles on the whitelist (`App.WhitelistedBundles`), a launch from the Editor leaves out ebx that isn't in any of them, and the executor drops bundle changes outside them.
 

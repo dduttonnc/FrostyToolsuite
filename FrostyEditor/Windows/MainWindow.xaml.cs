@@ -728,6 +728,10 @@ namespace FrostyEditor.Windows
             {
                 App.Logger.Log("Mod saved to {0}", filename);
                 App.Logger.Log("{0} uses mod format {1}, the one {2} reads", Path.GetFileName(filename), SaveFormat.Current.ModVersion, SaveFormat.Current.Reader);
+                if (modSettings.BlocksImport)
+                    App.Logger.Log("{0} can never be imported into this Editor, so keep the project file", Path.GetFileName(filename));
+                // the box only counts for this export
+                modSettings.NoEditorImport = null;
             }
         }
 
@@ -849,6 +853,13 @@ namespace FrostyEditor.Windows
         // [Editor fix] a mod opens as a new project holding its edits and details
         private void OpenMod(string path)
         {
+            if (ProjectImport.IsRefused(path))
+            {
+                // only shows why, and the open project stays open
+                ImportProjects(new List<string> { path });
+                return;
+            }
+
             if (!NewProject())
                 return;
 
@@ -1110,6 +1121,7 @@ namespace FrostyEditor.Windows
         {
             List<ProjectImport> imports = new List<ProjectImport>();
             List<KeyValuePair<string, string>> leftOut = new List<KeyValuePair<string, string>>();
+            HashSet<string> blocked = new HashSet<string>();
 
             void OpenAll(Action<string, double> progress)
             {
@@ -1142,6 +1154,8 @@ namespace FrostyEditor.Windows
                             reason = "it could not be read: " + reason;
                         App.Logger.LogError("Could not import {0}: {1}", files[i], reason);
                         leftOut.Add(new KeyValuePair<string, string>(files[i], char.ToUpper(reason[0]) + reason.Substring(1)));
+                        if (ex is ProjectImport.ImportOffException)
+                            blocked.Add(files[i]);
                     }
                 }
             }
@@ -1151,7 +1165,8 @@ namespace FrostyEditor.Windows
             else
                 FrostyTaskWindow.Show(ImportKind(files) == "mods" ? "Reading Mods" : ImportKind(files) == "files" ? "Reading Files" : "Reading Projects", "", (task) => OpenAll((status, progress) => task.Update(status, progress)));
 
-            if (imports.Count == 0)
+            // a mod its creator blocked is shown in the import window instead
+            if (imports.Count == 0 && blocked.Count == 0)
             {
                 string reasons = string.Join("\n", leftOut.Take(12).Select(p => string.Format("{0}: {1}.", Path.GetFileName(p.Key), p.Value)));
                 if (leftOut.Count > 12)
@@ -1162,7 +1177,7 @@ namespace FrostyEditor.Windows
             }
 
             // with several projects the warning shows on the project's row instead
-            if (files.Count == 1 && imports[0].Warning != null && FrostyMessageBox.Show(imports[0].Warning + "\n\nImport it anyway?", "Universal Frosty Editor", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+            if (files.Count == 1 && imports.Count == 1 && imports[0].Warning != null && FrostyMessageBox.Show(imports[0].Warning + "\n\nImport it anyway?", "Universal Frosty Editor", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
                 return;
 
             bool canBackup = m_project.Filename != "" || m_project.IsDirty;
@@ -1179,7 +1194,7 @@ namespace FrostyEditor.Windows
                 backupTip = "A new project with no edits has nothing to back up";
             }
 
-            ImportProjectWindow win = new ImportProjectWindow(imports, leftOut, canBackup, backupText, backupTip, folderNote);
+            ImportProjectWindow win = new ImportProjectWindow(imports, leftOut, canBackup, backupText, backupTip, folderNote, blocked);
             if (win.ShowDialog() != true)
                 return;
 

@@ -20,6 +20,8 @@ The reader refuses a mod whose profile key isn't the loaded game's, or whose ver
 
 The first resources are always Embedded ones: the icon, four screenshots, and (v7+) `DexResource`. Then come added bundles, ebx, res, chunks and what plugins add.
 
+A last Embedded resource named `NoEditorImport`, with data index -1, means the creator doesn't want the mod imported into an editor. This Editor refuses to import or open it. Nothing else about the mod changes, and Mod Managers can ignore it. Other tools are welcome to respect it too: look for the name, not the position.
+
 Each resource starts with a type byte (`ModResourceType`: Embedded, Ebx, Res, Chunk, Bundle, FsFile) and then `BaseModResource`:
 
 - i32 data index, -1 when the resource carries no data
