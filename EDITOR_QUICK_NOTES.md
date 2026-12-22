@@ -28,6 +28,7 @@ The Editor was not released in this version. These changes will be in the first 
 - After a search the tree opens down to every match ("Open folders to matches" turns it off), plus Expand all and Collapse all buttons
 - Mesh export starts on Meters (a scale you picked before is kept)
 - DAV: mesh export and import warn when you picked the wrong skeleton and name the right one (thanks to flowersforthemachines)
+- Old plugins the Editor has replaced (Project Merger and EBX XML Import) are no longer loaded, and a message says what to use instead
 
 ### DAI
 - Hair and other models from an imported .daimod keep the game's own chunks, so they no longer freeze the Black Emporium

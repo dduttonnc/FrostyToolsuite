@@ -122,6 +122,7 @@
     <Compile Include="Extensions\TextExtension.cs" />
     <Compile Include="DiscordRPC.cs" />
     <Compile Include="FileUnblocker.cs" />
+    <Compile Include="ReplacedPlugins.cs" />
     <Compile Include="Windows\MainWindow.xaml.cs">
       <DependentUpon>MainWindow.xaml</DependentUpon>
     </Compile>

@@ -737,6 +737,7 @@ namespace FrostyEditor.Windows
             }
 
             CheckGameFlags();
+            ReplacedPlugins.ShowMessage();
 
             if (!File.Exists($"{Frosty.Core.App.GlobalSettingsPath}/manager_config.json"))
             {
