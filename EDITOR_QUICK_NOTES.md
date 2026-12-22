@@ -53,6 +53,8 @@ The Editor was not released in this version. These changes will be in the first 
 - DAV, Dead Space, NFS Unbound: function hooks (ability damage effects, on-hit handlers, damage formulas) are no longer wiped on save
 - DAV, Dead Space, NFS Unbound: an asset that can't be read completely shows a warning and is never saved with missing values
 - Text with accents, curly quotes or long dashes is saved exactly as the game has it, on any PC
+- DAV and NFS Unbound: terrain raster files no longer save a junk file name
+- DAV: class info files can be saved again ("Could not find the type Pointer")
 
 ## 1.7.9
 
