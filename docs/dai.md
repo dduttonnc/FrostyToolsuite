@@ -10,7 +10,7 @@ What's different about DAI, and the DAI specific code. For the general flow see 
 - Superbundles come in both kinds. Many are cas based, but some are binary (bundles and data inside the .sb), the Trespasser levels for example. See [Binary superbundles](#binary-superbundles).
 - Patched binary superbundle data is merged once at cache build and kept in `Caches\dragonage_sbdata.cas`. A cache without it breaks mod building.
 
-Data numbers in `DataVersions.cs` today: cache revision 0, ModData version 9.
+Data numbers in `DataVersions.cs` today: cache revision 0, ModData version 12.
 
 ## Chunks and the chunk superbundles
 

@@ -898,15 +898,27 @@ namespace FrostySdk.Managers
         /// </summary>
         public bool ModifyChunk(Guid chunkId, byte[] buffer, Texture texture = null)
         {
+            CompressionType compressType = ProfilesLibrary.IsLoaded(ProfileVersion.Fifa18, ProfileVersion.Fifa20,
+                ProfileVersion.Fifa21, ProfileVersion.Madden22,
+                ProfileVersion.Fifa22, ProfileVersion.Madden23) ? CompressionType.Oodle : CompressionType.Default;
+
+            return ModifyChunk(chunkId, buffer, texture, compressType);
+        }
+
+        // [Editor fix] for data the game reads from any offset, like streamed sound
+        public bool ModifyChunkUncompressed(Guid chunkId, byte[] buffer)
+        {
+            return ModifyChunk(chunkId, buffer, null, CompressionType.None);
+        }
+
+        private bool ModifyChunk(Guid chunkId, byte[] buffer, Texture texture, CompressionType compressType)
+        {
             if (!m_chunkList.ContainsKey(chunkId))
             {
                 return false;
             }
 
             ChunkAssetEntry entry = m_chunkList[chunkId];
-            CompressionType compressType = ProfilesLibrary.IsLoaded(ProfileVersion.Fifa18, ProfileVersion.Fifa20,
-                ProfileVersion.Fifa21, ProfileVersion.Madden22,
-                ProfileVersion.Fifa22, ProfileVersion.Madden23) ? CompressionType.Oodle : CompressionType.Default;
 
             if (entry.ModifiedEntry == null)
             {

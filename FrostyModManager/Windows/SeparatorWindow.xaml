@@ -16,7 +16,7 @@
                 <RowDefinition Height="30"/>
             </Grid.RowDefinitions>
             <StackPanel Grid.Row="0" Orientation="Vertical" Margin="4,7,4,4" VerticalAlignment="Top">
-                <ctrl:FrostyWatermarkTextBox x:Name="nameSeparatorTextBox" WatermarkText="Name" BorderThickness="1" VerticalContentAlignment="Center" Height="22" TextChanged="nameSeparatorTextBox_TextChanged"/>
+                <ctrl:FrostyWatermarkTextBox x:Name="nameSeparatorTextBox" KeepWatermarkOnFocus="True" WatermarkText="Name" BorderThickness="1" VerticalContentAlignment="Center" Height="22" TextChanged="nameSeparatorTextBox_TextChanged"/>
                 <TextBlock x:Name="charsTextBox" Foreground="{DynamicResource SecondaryFontBrush}" VerticalAlignment="Center" Height="16" Margin="0,4,0,0" Text=""/>
             </StackPanel>
 
@@ -27,8 +27,8 @@
                         <ColumnDefinition/>
                     </Grid.ColumnDefinitions>
 
-                    <Button Grid.Column="0" x:Name="cancelButton" Content="Cancel" Width="50" Height="22" HorizontalAlignment="Left" Click="cancelButton_Click"/>
-                    <Button Grid.Column="1" x:Name="doneButton" Content="OK" Width="50" Height="22" HorizontalAlignment="Right" Click="doneButton_Click" Style="{StaticResource AccentButtonStyle}"/>
+                    <Button Grid.Column="0" x:Name="cancelButton" Content="Cancel" Width="50" Height="22" HorizontalAlignment="Left" Click="cancelButton_Click" IsCancel="True"/>
+                    <Button Grid.Column="1" x:Name="doneButton" Content="OK" Width="50" Height="22" HorizontalAlignment="Right" Click="doneButton_Click" IsDefault="True" Style="{StaticResource AccentButtonStyle}"/>
                 </Grid>
             </Border>
         </Grid>

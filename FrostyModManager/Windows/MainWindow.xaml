@@ -511,6 +511,7 @@
                     <MenuItem Header="Theme"/>
                 </MenuItem>
                 <MenuItem x:Name="helpMenuItem" Header="Help" Height="26">
+                    <MenuItem x:Name="guidesMenuItem" Header="Guides" Visibility="Collapsed"/>
                     <MenuItem x:Name="aboutMenuItem" Header="About Universal Frosty Mod Manager" Click="aboutMenuItem_Click"/>
                 </MenuItem>
             </Menu>

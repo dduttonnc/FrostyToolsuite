@@ -25,6 +25,9 @@ namespace BiowareLocalizationPlugin.LocalizedResources
         // [DAV fix] Veilguard texts keep their 1.1.1.1 handling (line breaks, editor sort order)
         internal static bool IsVeilguard => ProfilesLibrary.DataVersion == (int)ProfileVersion.DragonAgeTheVeilguard;
 
+        // [DS fix] Dead Space stores its text tables in the Veilguard layout
+        internal static bool UsesTableV2 => IsVeilguard || ProfilesLibrary.DataVersion == (int)ProfileVersion.DeadSpace;
+
         /// <summary>
         /// Reads the header information from the given reader and asset entry. (DAV+)
         /// </summary>

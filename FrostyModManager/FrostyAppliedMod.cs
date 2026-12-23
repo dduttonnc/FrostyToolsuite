@@ -172,6 +172,9 @@ namespace FrostyModManager
         public bool IsFound { get; set; }
         public IFrostyMod Mod { get; }
 
+        // [Fork] false for an uninstalled mod too: other packs still list it
+        public bool WillApply => IsFound && IsEnabled && File.Exists(Mod.Path) && (!(Mod is FrostyModCollection collection) || collection.ListedModPaths.All(File.Exists));
+
         public string BackupFileName { get; }
 
         public FrostyAppliedMod(IFrostyMod inMod, bool inIsEnabled = true)

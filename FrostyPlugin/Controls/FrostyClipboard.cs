@@ -124,6 +124,9 @@ namespace Frosty.Core.Controls
 
         private object DeepCopyValue(object obj, EbxAsset asset, EbxAssetEntry entry, ref Dictionary<object, object> oldNewMapping)
         {
+            if (obj == null)
+                return null;
+
             Type objType = obj.GetType();
             if (objType == typeof(PointerRef))
             {
@@ -179,6 +182,13 @@ namespace Frosty.Core.Controls
                     newList.Add(DeepCopyValue(oldList[i], asset, entry, ref oldNewMapping));
 
                 return newList;
+            }
+
+            // [Editor fix] the pasted value shared its box with the copied one, so an edit changed both
+            if (obj is BoxedValueRef boxed)
+            {
+                object value = DeepCopyValue(boxed.Value, asset, entry, ref oldNewMapping);
+                return new BoxedValueRef(value, boxed.Type, boxed.ArrayType, boxed.Category, boxed.TypeGuid);
             }
 
             return DeepCopy(obj, asset, entry, ref oldNewMapping);

@@ -11,6 +11,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Frosty.Core.Windows;
 using FrostySdk.Ebx;
 
@@ -21,6 +22,10 @@ namespace MeshSetPlugin
     {
         public FBXImportInvalidLodCountException()
             : base("There was a mismatch in the amount of LODs defined in the imported file and existing mesh")
+        {
+        }
+        public FBXImportInvalidLodCountException(int missingLod, int lodCount)
+            : base(string.Format("The imported file has no meshes for LOD {0}, and this mesh has {1} LODs. Each object name, or the name of the group it is in, must end in its LOD, like Body_Mat:LOD{0} or Body_Mat:lod.00{0} (a Blender .001 ending after it is fine)", missingLod, lodCount))
         {
         }
     }
@@ -119,6 +124,9 @@ namespace MeshSetPlugin
         // [DAV fix] materials on the body skin shader, by their index in the mesh's material list
         private readonly HashSet<int> m_skinMaterials = new HashSet<int>();
 
+        // [DAV fix] what depth copy each material needs, worked out before the mesh is touched
+        private DepthCopyRepair.MeshPlan m_depthPlan;
+
         // [DAI fix] what the import tried to split and couldn't, for the box after the import
         public List<string> DaiUnfixed { get; } = new List<string>();
 
@@ -130,6 +138,8 @@ namespace MeshSetPlugin
 
         // [DAV fix] set when the creator ticked Reshape Cloth Simulation
         public bool DavReshapeCloth { get; set; }
+
+        public bool DavLinkedDepthCopies { get; set; } = true;
 
         public FBXImporter(ILogger inLogger)
         {
@@ -176,8 +186,9 @@ namespace MeshSetPlugin
                 FbxScene scene = new FbxScene(manager, "");
                 LoadScene(manager, scene, filename);
 
-                List<FbxNode>[] lodNodes = new List<FbxNode>[7];
-                int lodCount = 0;
+                List<FbxNode>[] lodNodes = new List<FbxNode>[m_meshSet.Lods.Count];
+                List<string> endingIgnored = new List<string>();
+                List<string> noSuchLod = new List<string>();
 
                 // look nodes
                 foreach (FbxNode child in scene.RootNode.Children)
@@ -185,44 +196,54 @@ namespace MeshSetPlugin
                     string nodeName = child.Name.ToLower();
                     if (nodeName.Contains("lod"))
                     {
+                        int lodIndex = LodIndexOf(nodeName, out bool endingSkipped);
+                        if (lodIndex < 0)
+                        {
+                            continue;
+                        }
+                        if (lodIndex >= lodNodes.Length)
+                        {
+                            noSuchLod.Add(child.Name);
+                            continue;
+                        }
+                        if (endingSkipped)
+                        {
+                            endingIgnored.Add(child.Name);
+                        }
+
+                        if (lodNodes[lodIndex] == null)
+                        {
+                            lodNodes[lodIndex] = new List<FbxNode>();
+                        }
+
                         if (nodeName.Contains(":"))
                         {
                             // flat hierarchy, contains section:lod names
-                            nodeName = nodeName.Substring(nodeName.Length - 1);
-                            int lodIndex = -1;
-
-                            if (int.TryParse(nodeName, out lodIndex))
-                            {
-                                if (lodNodes[lodIndex] == null)
-                                {
-                                    lodNodes[lodIndex] = new List<FbxNode>();
-                                    lodCount++;
-                                }
-                                lodNodes[lodIndex].Add(child);
-                            }
+                            lodNodes[lodIndex].Add(child);
                         }
                         else
                         {
                             // standard hierarchy
-                            nodeName = nodeName.Substring(nodeName.Length - 1);
-                            int lodIndex = -1;
-
-                            if (int.TryParse(nodeName, out lodIndex))
-                            {
-                                if (lodNodes[lodIndex] == null)
-                                {
-                                    lodNodes[lodIndex] = new List<FbxNode>();
-                                    lodCount++;
-                                }
-                                lodNodes[lodIndex].AddRange(child.Children);
-                            }
+                            lodNodes[lodIndex].AddRange(child.Children);
                         }
                     }
                 }
 
-                if (lodCount < m_meshSet.Lods.Count)
+                if (endingIgnored.Count > 0)
                 {
-                    throw new FBXImportInvalidLodCountException();
+                    m_logger?.Log("LOD names: the Blender .001 ending was ignored on {0} name(s), each goes in the LOD named before it: {1}", endingIgnored.Count, NameList(endingIgnored));
+                }
+                if (noSuchLod.Count > 0)
+                {
+                    m_logger?.LogWarning("LOD names: this mesh has {0} LODs, so {1} object(s) named for a later LOD were not imported: {2}", m_meshSet.Lods.Count, noSuchLod.Count, NameList(noSuchLod));
+                }
+
+                for (int i = 0; i < m_meshSet.Lods.Count; i++)
+                {
+                    if (lodNodes[i] == null)
+                    {
+                        throw new FBXImportInvalidLodCountException(i, m_meshSet.Lods.Count);
+                    }
                 }
 
                 // process each lod
@@ -258,6 +279,26 @@ namespace MeshSetPlugin
                     }
                 }
                 
+                // [DAV fix] the depth copies follow the shader links; worked out here, built once each LOD is in
+                m_depthPlan = null;
+                if (hasDepth && ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard) && DavLinkedDepthCopies && !m_settings.SingleDepthSection)
+                {
+                    m_depthPlan = DepthCopyRepair.Plan(m_meshSet, MaterialShaders.Gather(asset, entry), true);
+                    foreach (string line in m_depthPlan.Log)
+                    {
+                        m_logger?.Log("Depth copies: {0}", line);
+                    }
+
+                    if (m_depthPlan.LeftAlone != null)
+                    {
+                        m_logger?.Log("Depth copies: the mesh keeps the ones it has, {0}.", m_depthPlan.LeftAlone);
+                    }
+                    else
+                    {
+                        m_logger?.Log("Depth copies: one for each drawn section, {0} per LOD, {1} of them in a new section.", m_depthPlan.CopiesPerLod, m_depthPlan.SectionsAdded);
+                    }
+                }
+
                 FbxGeometryConverter converter = new FbxGeometryConverter(manager);
                 
                 int progress = 0;
@@ -266,8 +307,13 @@ namespace MeshSetPlugin
                 {
                     List<FbxNode[]> depthNodes = new List<FbxNode[]>();
                     
+                    // [DAV fix] the depth copies are built from the imported sections afterwards, not from the FBX
+                    if (m_depthPlan != null && m_depthPlan.LeftAlone == null)
+                    {
+                        depthNodes = new List<FbxNode[]>();
+                    }
                     // [DAI fix] ProcessLod builds the depth sections from the nodes themselves, as 1.0.6.x did
-                    if (hasDepth && ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition))
+                    else if (hasDepth && ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition))
                     {
                         depthNodes = null;
                     }
@@ -294,7 +340,7 @@ namespace MeshSetPlugin
                                     nodeName = nodeName.Remove(nodeName.IndexOf(':'));
                                 }
 
-                                if (materialShaderMap.TryGetValue(nodeName, out Guid shaderGuid))
+                                if (materialShaderMap.TryGetValue(nodeName, out Guid shaderGuid) || materialShaderMap.TryGetValue(WithoutBlenderSuffix(nodeName), out shaderGuid))
                                 {
                                     if (!shaderGroups.ContainsKey(shaderGuid))
                                     {
@@ -331,6 +377,12 @@ namespace MeshSetPlugin
                     task.Update($"Processing LOD {i}", progress += hasDepth ? 5 : 15);
                     ProcessLod(lodNodes[i], i, depthNodes);
                 }
+            }
+
+            // [DAV fix] a copy in a new section shifts the numbers the section names are keyed by
+            if (m_depthPlan != null && m_depthPlan.LeftAlone == null)
+            {
+                DepthCopyRepair.RenumberSections(m_meshSet);
             }
 
             // [DAV fix] the mesh's box is the one around every section's box, as in the game's own meshes
@@ -1035,6 +1087,46 @@ namespace MeshSetPlugin
             return attr != null && new FbxMesh(attr).GetElementUV(0, FbxLayerElement.EType.eUnknown) != null;
         }
 
+        // [Fork] LOD at the end of a name: _lod0, LOD0 or lod.000 (our export), with any Blender .001 ending after it
+        private static readonly Regex LodName = new Regex(@"lod[._\- ]?([0-9]+)((\.[0-9]{3,})*)$", RegexOptions.CultureInvariant);
+        private static readonly Regex BlenderSuffix = new Regex(@"(\.[0-9]{3,})+$", RegexOptions.CultureInvariant);
+
+        private static int LodIndexOf(string lowerName, out bool endingSkipped)
+        {
+            Match match = LodName.Match(lowerName);
+            endingSkipped = match.Success && match.Groups[2].Length > 0;
+            if (match.Success)
+            {
+                return int.TryParse(match.Groups[1].Value, out int lod) ? lod : -1;
+            }
+
+            // older rule: the last character
+            char last = lowerName[lowerName.Length - 1];
+            return last >= '0' && last <= '9' ? last - '0' : -1;
+        }
+
+        private static string WithoutBlenderSuffix(string name)
+        {
+            return BlenderSuffix.Replace(name, "");
+        }
+
+        private static string NameList(List<string> names)
+        {
+            return string.Join(", ", names.Take(10)) + (names.Count > 10 ? ", ..." : "");
+        }
+
+        private static int FreeSection(List<MeshSetSection> sections, List<FbxNode> mapping, string name)
+        {
+            for (int i = 0; i < sections.Count; i++)
+            {
+                if (sections[i].Name == name && mapping[i] == null)
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
         private void ProcessLod(List<FbxNode> nodes, int lodIndex, List<FbxNode[]> depthNodes)
         {
             MeshSetLod meshLod = m_meshSet.Lods[lodIndex];
@@ -1083,6 +1175,8 @@ namespace MeshSetPlugin
             List<KeyValuePair<MeshSetSection, FbxNode>> usedNodes = new List<KeyValuePair<MeshSetSection, FbxNode>>();
             sectionNodeMapping.AddRange(new FbxNode[meshSections.Count]);
 
+            // [Fork] exact names claim their section first, then names with a Blender .001 ending; a name shared by several sections takes the first free one
+            List<FbxNode> inexact = new List<FbxNode>();
             foreach (var node in sectionNodes)
             {
                 string sectionName = node.Name;
@@ -1092,8 +1186,24 @@ namespace MeshSetPlugin
                     sectionName = sectionName.Remove(sectionName.IndexOf(':'));
                 }
 
-                int idx = meshSections.FindIndex((a) => a.Name == sectionName);
-                if (idx != -1 && sectionNodeMapping[idx] == null)
+                int idx = FreeSection(meshSections, sectionNodeMapping, sectionName);
+                if (idx != -1)
+                {
+                    sectionNodeMapping[idx] = node;
+                }
+                else
+                {
+                    inexact.Add(node);
+                }
+            }
+
+            foreach (var node in inexact)
+            {
+                string sectionName = node.Name.Contains(':') ? node.Name.Remove(node.Name.IndexOf(':')) : node.Name;
+                string bare = WithoutBlenderSuffix(sectionName);
+
+                int idx = bare != sectionName ? FreeSection(meshSections, sectionNodeMapping, bare) : -1;
+                if (idx != -1)
                 {
                     sectionNodeMapping[idx] = node;
                 }
@@ -1151,6 +1261,11 @@ namespace MeshSetPlugin
 
                 allNodes.Add(node);
                 usedNodes.Add(new KeyValuePair<MeshSetSection, FbxNode>(meshSections[i], node));
+            }
+
+            if (unclaimedNodes.Count > 0)
+            {
+                m_logger?.LogWarning("LOD {0}: no section was left for {1} object(s), so they were not imported: {2}", lodIndex, unclaimedNodes.Count, NameList(unclaimedNodes.Select(n => n.Name).ToList()));
             }
 
             // [DAV fix] the game's own meshes have one depth section per visible section, with the same material. Filling them in order mixed them up
@@ -1318,8 +1433,12 @@ namespace MeshSetPlugin
                 }
             }
 
-            // [DAV fix] the cloth wrapping follows the new vertices, and the cloth values the FBX can't carry come back
-            m_cloth?.ProcessLod(lodIndex, processedSections, sectionsVertices);
+            // [DAV fix] the cloth wrapping follows the new vertices, and the cloth values the FBX can't carry come back.
+            // With the repair it waits until the depth copies are built, because the wrapping has an entry for those too
+            if (m_depthPlan == null || m_depthPlan.LeftAlone != null)
+            {
+                m_cloth?.ProcessLod(lodIndex, processedSections, sectionsVertices);
+            }
 
             bool largeIndexBuffer = false;
             foreach (var section in meshLod.Sections)
@@ -1331,6 +1450,40 @@ namespace MeshSetPlugin
                 }
             }
             
+            // [DAV fix] rebuild the depth copies from the sections themselves, by the shader links
+            if (m_depthPlan != null && m_depthPlan.LeftAlone == null)
+            {
+                DepthCopyRepair.LodGeometry geometry = new DepthCopyRepair.LodGeometry();
+                foreach (MeshSetSection section in meshLod.Sections)
+                {
+                    int index = processedSections.IndexOf(section);
+                    geometry.Vertices.Add(index >= 0 ? sectionsVertices[index] : new byte[0]);
+                    geometry.Indices.Add(index >= 0 ? sectionsIndices[index] : new List<uint>());
+                }
+
+                DepthCopyRepair.RebuildLod(m_depthPlan, m_meshSet, lodIndex, geometry);
+
+                if (m_cloth != null)
+                {
+                    List<MeshSetSection> filled = new List<MeshSetSection>();
+                    List<byte[]> filledVertices = new List<byte[]>();
+                    for (int i = 0; i < meshLod.Sections.Count; i++)
+                    {
+                        if (meshLod.Sections[i].VertexCount > 0)
+                        {
+                            filled.Add(meshLod.Sections[i]);
+                            filledVertices.Add(geometry.Vertices[i]);
+                        }
+                    }
+
+                    m_cloth.ProcessLod(lodIndex, filled, filledVertices);
+                }
+
+                meshLod.SetIndexBufferFormatSize(largeIndexBuffer ? 4 : 2);
+                CommitLodData(meshLod, DepthCopyRepair.WriteLod(meshLod, geometry, largeIndexBuffer));
+                return;
+            }
+
             if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard))
             {
                 // Veilguard stores the aligned start in both fields and expects the padding to exist in the chunk
@@ -1377,24 +1530,26 @@ namespace MeshSetPlugin
                 meshLod.IndexBufferSize = (uint)(writer.Position - meshLod.VertexBufferSize);
                 meshLod.SetIndexBufferFormatSize((largeIndexBuffer) ? 4 : 2);
 
-                if (meshLod.ChunkId != Guid.Empty)
-                {
-                    // modify the chunk
-                    Guid chunkId = meshLod.ChunkId;
-                    byte[] chunkData = writer.ToByteArray();
-                    m_pendingEdits.Add(() =>
-                    {
-                        App.AssetManager.ModifyChunk(chunkId, chunkData);
+                CommitLodData(meshLod, writer.ToByteArray());
+            }
+        }
 
-                        ChunkAssetEntry chunkEntry = App.AssetManager.GetChunkEntry(chunkId);
-                        m_resEntry.LinkAsset(chunkEntry);
-                    });
-                }
-                else
+        private void CommitLodData(MeshSetLod meshLod, byte[] data)
+        {
+            if (meshLod.ChunkId != Guid.Empty)
+            {
+                Guid chunkId = meshLod.ChunkId;
+                m_pendingEdits.Add(() =>
                 {
-                    // modify inline data
-                    meshLod.SetInlineData(writer.ToByteArray());
-                }
+                    App.AssetManager.ModifyChunk(chunkId, data);
+
+                    ChunkAssetEntry chunkEntry = App.AssetManager.GetChunkEntry(chunkId);
+                    m_resEntry.LinkAsset(chunkEntry);
+                });
+            }
+            else
+            {
+                meshLod.SetInlineData(data);
             }
         }
 

@@ -171,7 +171,7 @@ namespace FrostyModManager.Controls
                                     affectedFiles.Add(new AffectedFileInfo(resourceName, resType, resource.IsAdded, resource.IsModified));
                                 }
                             }
-                            else
+                            else if (File.Exists(localMod.Path))
                             {
                                 // affected files
                                 DbObject modObj = null;

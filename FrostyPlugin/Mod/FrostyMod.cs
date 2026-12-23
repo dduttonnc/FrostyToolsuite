@@ -26,6 +26,7 @@ namespace Frosty.Core.Mod
 
         public static ulong Magic = 0x01005954534F5246;
         public static uint Version = 7;
+        public const string CutOffWarning = "The end of this mod's file is missing, so some of its changes will be broken in game. Please download it again.";
 
         public FrostyModDetails ModDetails { get; }
         public string Path { get; }
@@ -99,6 +100,8 @@ namespace Frosty.Core.Mod
                     ModDetails = reader.ReadModDetails();
 
                     resources = reader.ReadResources();
+                    if (reader.IsCutOff())
+                        AddWarning(CutOffWarning);
                     if (!loadImages)
                         return;
 
