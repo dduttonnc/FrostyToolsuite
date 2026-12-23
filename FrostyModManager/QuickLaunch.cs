@@ -162,6 +162,10 @@ namespace FrostyModManager
                         return;
                     }
 
+                    // nothing was launched, so Launch Platform must not wait for the game
+                    if (retCode != 0 && !FrostyModExecutor.IsGameRunning())
+                        cancelToken.Cancel();
+
                     App.PluginManager.RunPostLaunchActions(task.TaskLogger, PluginManagerType.ModManager, cancelToken.Token);
                     if (retCode == 0)
                         result = Result.Launched;

@@ -111,6 +111,8 @@ Bug Fixes:
 - Build/Rebuild ModData no longer crashes on a mod with a part only a plugin can apply when that plugin isn't loaded for the game. The part is skipped and the log names it. A text change for a text table the game doesn't have is skipped the same way
 - SWBF2 and other games: a mod that changes the game's text no longer closes Frosty while mods are applied when your copy of the game doesn't have that text. That part is skipped and the log names it
 - SWBF2, Battlefield V and Star Wars Squadrons: a mod that adds its own bundle no longer closes Frosty with 'Index was out of range' when mods are applied (untested in game). Neither does a mod that needs another mod's bundle when that mod isn't applied: that part is skipped, and the log says so
+- A ModData file that is still in use no longer crashes the Mod Manager while mods are applied. In SWBF2 this could happen when you had Frosty end the game while it was still signing in: the EA app then starts it again by itself a moment later. Frosty now ends it once more, waits up to 10 seconds for the file, and asks what to do if it stays in use
+- Launch Platform: when a launch is stopped, for example because a ModData file is in use, Frosty no longer keeps waiting for a game that wasn't started
 
 v1.7.9.1 - 2026.12.10.2
 --------
