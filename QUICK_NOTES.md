@@ -87,6 +87,7 @@ DAI, DAV, MEA, Dead Space and NFS Unbound: ModData is rebuilt once on the next l
 - Import Pack works again: it makes the pack instead of only installing its mods
 - The Not Installed drawer no longer sticks on 'Reading your input folders...' after you add a folder
 - Linux: the Installation Report no longer freezes Frosty
+- Linux: Launch starts Steam copies with mods again, DatapathFix no longer gets in the way (found by MrFreckle)
 - Linux: rebuilding ModData works when the game's files are read-only
 - DAI: no more DirectX 'CreateTexture2D' crash from converted .daimods like Blue Faction Uniforms in Haven (found by NoelMoonStone)
 - DAI: a reconfigured .daimod now shows its new settings in game on the next launch
