@@ -84,6 +84,15 @@ namespace FrostySdk
             return false;
         }
 
+        // false too when Frosty itself runs in the game's Proton prefix
+        public static bool IsSteamCopyOutsideItsPrefix(string gamePath)
+        {
+            if (!FindSteamApp(gamePath, out string appId, out string steamApps))
+                return false;
+            string prefix = FindPrefix(steamApps, appId);
+            return prefix == null || !IsFrostysOwnPrefix(prefix);
+        }
+
         // the game's own Proton prefix, where Steam starts it; Wine reads user.reg at prefix start and merges a repeated key, so a new section at the end is enough
         public static PrefixResult PreferGameFolderDllsInSteamPrefix(string steamApps, string appId, string exeName, IList<string> dlls, out string detail)
         {
