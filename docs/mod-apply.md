@@ -21,9 +21,9 @@ Launch plugins (Launch Platform, DatapathFix) run before it, only when launching
 
 `RunMods` decides before it loads anything. ModData is (re)built when:
 
-- `<patch folder>\mods.json` is missing, or its list differs from the applied mods. Each entry has the mod's name, version, category, file name and a hash made of the file's size and last write time. Legacy mods (converted .daimods too) get no hash, so a changed legacy mod file with the same name, version, category and file name doesn't trigger a rebuild.
+- `<patch folder>\mods.json` is missing, or its list differs from the applied mods. Each entry has the mod's name, version, category, file name and a hash made of the file's size and last write time. For legacy mods (converted .daimods too) that's the `.fbmod`, not its `.archive` files, and for a collection the `.fbcollection`, not the mods it lists.
 - The game was patched: the `head` in ModData's layout.toc isn't the game's (`IsSamePatch`). The old ModData folder is deleted.
-- `<patch folder>\moddata_version.txt` doesn't match. Its first line is the game's `DataVersions.ModDataVersion`, plus `shadow repair off` for DAI when that option is off. Its second line stamps mods.json's time and size, so ModData that another Frosty version rebuilt is caught too.
+- `<patch folder>\moddata_version.txt` doesn't match. Its first line is the game's `DataVersions.ModDataVersion`, plus a few words for some options that change what is written (DAI, DAV and NFS Unbound, see `ModDataMarker`). Its second line stamps mods.json's time and size, so ModData that another Frosty version rebuilt is caught too.
 - One of ModData's links to the game's data is missing or broken.
 - Rebuild was asked for.
 
@@ -40,7 +40,7 @@ The step names are the ones in the log and the progress window.
    - `m_addedBundles`, `m_modifiedSuperBundles`, `m_addedSuperBundles`
    - `m_archiveData`: sha1 to compressed data, with a reference count so data no mod uses any more is dropped
 3. **Applying handlers.** Custom handlers (from plugins) turn their merged data into the final asset. Then, for DAI only, `ReconcileTextureChunks` and the outfit repair (`RepairDaiShadowSections`), see [dai.md](dai.md).
-4. **Cleaning up ModData.** From here on `ModDataChanging` is set, so a cancel asks first (unless 'Ask Before Stopping an Apply' is off). Old tocs, sbs, cats and mods.json are deleted (layout.toc and the links stay). Missing links to the game are made: elevated `mklink` commands in a `run.bat`, or .NET symlinks when 'Alternate SymLink Method' (`UseAltSymLink`) is on. Under Wine or Proton (`WineSupport`) file links are hard links and folder links are Linux symbolic links made with `ln -s` in a `/bin/sh` script. Wine can't delete a Linux folder link, and deleting a Linux file link from Windows code deletes the file it points to, so every Linux link in a folder is removed from Linux before Frosty deletes or cleans that folder. The game's cas files are linked and its cas.cat files copied.
+4. **Cleaning up ModData.** From here on `ModDataChanging` is set, so a cancel asks first (unless 'Ask Before Stopping an Apply' is off). Old tocs, sbs, cats and mods.json are deleted (layout.toc and the links stay). Missing links to the game are made: elevated `mklink` commands in a `run.bat`, or .NET symlinks when 'Alternate SymLink Method' (`UseAltSymLink`) is on. Under Wine or Proton (`WineSupport`) file links are hard links and folder links are Linux symbolic links made with `ln -s` in a `/bin/sh` script. Wine can't delete a Linux folder link, and deleting a Linux file link from Windows code deletes the file it points to, so every Linux link in a folder is removed from Linux before Frosty deletes or cleans that folder. Hard links to read-only game files go the same way, and read-only copies are made writable, as Windows code can't delete a read-only file. The game's cas files are linked and its cas.cat files copied.
 5. **Applying mods.** Tasks on `WorkerPool`, using the action class for the game (one per superbundle, except FIFA 19/20 and Madden 20, one per catalog):
 
    | Action (file in `Actions/`) | Games |
@@ -71,7 +71,7 @@ A cancel waits (up to 5 minutes) for the superbundle tasks to finish before ModD
     <catalog>\cas_NN.cas     links to the game's, plus new ones with mod data
 ```
 
-MEA is the same idea with `Patch` in place of `Update\Patch\Data` and the whole `Update` folder linked. Games with no patch folder (DAV, Dead Space) rebuild the `Data` folder layout instead and link each cas file. Dead Space ignores `-dataPath`, so its exe is placed inside ModData and started from there (`PrepareExeInModData`).
+MEA is the same idea with `Patch` in place of `Update\Patch\Data` and the whole `Update` folder linked. Games with no patch folder (DAV, Dead Space, NFS Unbound, Battlefield V) rebuild the `Data` folder layout instead and link each cas file. Dead Space ignores `-dataPath`, so its exe is placed inside ModData and started from there (`PrepareExeInModData`).
 
 ## Launch
 

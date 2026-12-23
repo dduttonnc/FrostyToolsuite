@@ -49,7 +49,13 @@ namespace FrostyModManager
         private void AppliedModsChangedForFilter()
         {
             bool applied = appliedModsFilterButton.IsChecked == true || notAppliedModsFilterButton.IsChecked == true || columnSort.Column == "Applied";
-            if (!applied || filterRefreshQueued || availableModsList.ItemsSource == null)
+            if (applied)
+                QueueFilterRefresh();
+        }
+
+        private void QueueFilterRefresh()
+        {
+            if (filterRefreshQueued || availableModsList.ItemsSource == null)
                 return;
 
             filterRefreshQueued = true;

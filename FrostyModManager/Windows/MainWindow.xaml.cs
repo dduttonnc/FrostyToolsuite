@@ -628,6 +628,10 @@ namespace FrostyModManager
                             {
                                 otherGameMods[fi.FullName] = modProfile;
                             }
+                            else if (retCode == -1)
+                            {
+                                App.Logger.LogError("Could not load {0}: not a Frosty mod, damaged, or made by a newer version of Frosty", fi.Name);
+                            }
                             else if (retCode == -3)
                             {
                                 // bad mod. delete it
@@ -925,6 +929,10 @@ namespace FrostyModManager
             selectedPack = packsComboBox.SelectedItem as FrostyPack;
             appliedModsList.ItemsSource = selectedPack?.AppliedMods;
 
+            // [Fork] the Applied ticks only change when the list refreshes
+            if (e.RemovedItems.Count > 0)
+                QueueFilterRefresh();
+
             if (selectedPack == null)
                 return;
 
@@ -1146,6 +1154,16 @@ namespace FrostyModManager
             GC.Collect();
         }
 
+        // the drive is gone, not the mods: keep the ModData or export that's there
+        private bool ModsFolderMissing()
+        {
+            if (Directory.Exists(modsDir.FullName))
+                return false;
+
+            FrostyMessageBox.Show($"Frosty can't find its Mods folder:\r\n\r\n{modsDir.FullName}", "Universal Frosty Mod Manager");
+            return true;
+        }
+
         // [Fork] shared by Launch and Build ModData; buildOnly stops once ModData is written
         private int ApplyMods(bool buildOnly, bool forceRebuild, out bool built)
         {
@@ -1173,8 +1191,14 @@ namespace FrostyModManager
             List<string> modPaths = new List<string>();
             foreach (FrostyAppliedMod mod in selectedPack.AppliedMods)
             {
-                if (mod.IsFound && mod.IsEnabled)
+                if (mod.WillApply)
                     modPaths.Add(mod.Mod.Filename);
+                else if (mod.IsEnabled && !mod.IsSeparator)
+                {
+                    if (ModsFolderMissing())
+                        return -1;
+                    App.Logger.LogWarning("{0} was left out: its files are no longer in the Mods folder", mod.Mod?.Filename ?? mod.BackupFileName);
+                }
             }
 
             // combine stored args with launch args
@@ -1712,7 +1736,20 @@ namespace FrostyModManager
         private void uninstallModButton_Click(object sender, RoutedEventArgs e)
         {
             // Copy the selected items into a separate list to avoid modifying the collection while iterating.
-            UninstallMods(availableModsList.SelectedItems.OfType<IFrostyMod>().Distinct().ToList());
+            List<IFrostyMod> mods = availableModsList.SelectedItems.OfType<IFrostyMod>().Distinct().ToList();
+            if (CollectionModsToDelete(mods) > 0)
+                AskUninstallMods(mods);
+            else
+                UninstallMods(mods);
+        }
+
+        // [Fork] how many mods inside the collections go with them
+        private int CollectionModsToDelete(List<IFrostyMod> removing)
+        {
+            if (!Config.Get<bool>("DeleteCollectionMods", true))
+                return 0;
+            HashSet<string> inUse = ModFilesInUse(availableMods.Except(removing));
+            return removing.OfType<FrostyModCollection>().SelectMany(c => c.Mods).Select(m => Path.GetFullPath(m.Path)).Distinct(StringComparer.OrdinalIgnoreCase).Count(path => !inUse.Contains(path));
         }
 
         private void UninstallMods(List<IFrostyMod> removing)
@@ -1810,10 +1847,27 @@ namespace FrostyModManager
         }
 
         // [Fork] -2 (another game) now also covers new-format mods, and modProfile names that game
-        private int VerifyMod(Stream stream, out string modProfile)
+        // 0x4000: the end of the file is missing, only looked for when installing
+        private int VerifyMod(Stream stream, out string modProfile, bool installing = false)
         {
             modProfile = null;
-            using (DbReader reader = new DbReader(stream, null))
+            try
+            {
+                return ReadModHeader(stream, out modProfile, installing);
+            }
+            catch (Exception ex)
+            {
+                // a web page or a download that was cut off, saved as .fbmod
+                if (ex is IOException)
+                    App.Logger.LogError("Could not read a mod file: {0}", ex.Message);
+                return -1;
+            }
+        }
+
+        private int ReadModHeader(Stream stream, out string modProfile, bool installing)
+        {
+            modProfile = null;
+            using (OldFrostyModReader reader = new OldFrostyModReader(stream))
             {
                 ulong magic = reader.ReadULong();
                 if (magic != FrostyMod.Magic)
@@ -1842,7 +1896,15 @@ namespace FrostyModManager
                         if (!modReader.IsValid)
                             return (!string.IsNullOrEmpty(modProfile) && !string.Equals(modProfile, ProfilesLibrary.ProfileName, StringComparison.OrdinalIgnoreCase)) ? -2 : -1;
 
-                        return modReader.GameVersion != fs.Head ? 0x8001 : 0x8000;
+                        int cutOff = 0;
+                        if (installing)
+                        {
+                            modReader.ReadModDetails();
+                            modReader.ReadResources();
+                            cutOff = modReader.IsCutOff() ? 0x4000 : 0;
+                        }
+
+                        return (modReader.GameVersion != fs.Head ? 0x8001 : 0x8000) | cutOff;
                     }
                 }
             }
@@ -1869,8 +1931,11 @@ namespace FrostyModManager
             if (modVersion == 0)
                 return $"This mod may have been made for a different version of the game, so there could be issues. Your game version: {yours}.";
 
-            string which = modVersion < fs.Head ? "an earlier" : "a newer";
-            return $"This mod was made for {which} version of the game, so there could be issues. Made for game version {DiagnosticLog.DescribeGameVersion(modVersion)}, your game version: {yours}.";
+            // [DAV fix] each store has its own version numbers, so they're compared by patch
+            int modPatch = GameVersions.VeilguardPatch(mod.GameVersion), yourPatch = GameVersions.VeilguardPatch((int)fs.Head);
+            bool byPatch = modPatch >= 0 && yourPatch >= 0;
+            string madeFor = byPatch && modPatch == yourPatch ? "another store's copy" : (byPatch ? modPatch < yourPatch : modVersion < fs.Head) ? "an earlier version" : "a newer version";
+            return $"This mod was made for {madeFor} of the game, so there could be issues. Made for game version {DiagnosticLog.DescribeGameVersion(modVersion)}, your game version: {yours}.";
         }
 
         // [DAI fix] shared with Reconfigure
@@ -2975,6 +3040,11 @@ namespace FrostyModManager
             question += mods.Count == 1
                 ? "\r\n\r\nIts file is deleted from Frosty's Mods folder and it's taken out of the current pack. Copies in your input folders stay."
                 : "\r\n\r\nTheir files are deleted from Frosty's Mods folder and they're taken out of the current pack. Copies in your input folders stay.";
+            int inside = CollectionModsToDelete(mods);
+            if (inside > 0)
+                question += inside == 1
+                    ? "\r\n\r\nThe mod inside the collection is deleted too, also if you had installed it on its own."
+                    : $"\r\n\r\nThe {inside} mods inside the collection{(mods.Count(m => m is FrostyModCollection) == 1 ? "" : "s")} are deleted too, also any you had installed on their own.";
             if (FrostyMessageBox.Show(question, "Uninstall Mod(s)", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
                 UninstallMods(mods);
         }
@@ -3473,7 +3543,7 @@ namespace FrostyModManager
             List<string> missingArchive = new List<string>();
             HashSet<IFrostyMod> installedBefore = new HashSet<IFrostyMod>(availableMods);
 
-            PackManifest packManifest = null;
+            List<PackManifest> packManifests = new List<PackManifest>();
 
             FrostyTaskWindow.Show("Installing Mods", "", (task) =>
             {
@@ -3540,13 +3610,16 @@ namespace FrostyModManager
                                     {
                                         string modFilename = compressedFi.Filename;
                                         // [Fork] a big mod is checked from its start only, as over 2 GB it doesn't fit in memory
-                                        byte[] buffer = compressedFi.UncompressedSize > 512UL * 1024 * 1024 ? decompressor.DecompressStart(compressedFi, 1024 * 1024) : decompressor.DecompressToMemory(compressedFi);
+                                        bool startOnly = compressedFi.UncompressedSize > 512UL * 1024 * 1024;
+                                        byte[] buffer = startOnly ? decompressor.DecompressStart(compressedFi, 1024 * 1024) : decompressor.DecompressToMemory(compressedFi);
 
                                         using (MemoryStream ms = new MemoryStream(buffer))
                                         {
-                                            int retCode = VerifyMod(ms, out string modProfile);
+                                            int retCode = VerifyMod(ms, out string modProfile, !startOnly);
                                             if (retCode >= 0)
                                             {
+                                                if ((retCode & 0x4000) != 0)
+                                                    errors.Add(new ImportErrorInfo() { filename = modFilename, error = FrostyMod.CutOffWarning, isWarning = true });
                                                 if ((retCode & 1) != 0 && ReportOtherGameVersions)
                                                 {
                                                     // continue with import (warning)
@@ -3582,10 +3655,8 @@ namespace FrostyModManager
                                     }
                                     else if (compressedFi.Filename == "manifest.json")
                                     {
-                                        using (StreamReader reader = new StreamReader(compressedFi.Stream))
-                                        {
-                                            packManifest = JsonConvert.DeserializeObject<PackManifest>(reader.ReadToEnd());
-                                        }
+                                        if (ReadPackManifest(decompressor, compressedFi) is PackManifest packManifest)
+                                            packManifests.Add(packManifest);
                                     }
                                 }
                             }
@@ -3735,7 +3806,9 @@ namespace FrostyModManager
                             bool newFormat = false;
                             using (FileStream stream = new FileStream(fi.FullName, FileMode.Open, FileAccess.Read))
                             {
-                                int retCode = VerifyMod(stream, out string modProfile);
+                                int retCode = VerifyMod(stream, out string modProfile, true);
+                                if (retCode >= 0 && (retCode & 0x4000) != 0)
+                                    errors.Add(new ImportErrorInfo { filename = fi.Name, error = FrostyMod.CutOffWarning, isWarning = true });
                                 // [Fork] -1 and -3 used to pass the version check below
                                 if (retCode >= 0 && (retCode & 1) != 0)
                                 {
@@ -3875,34 +3948,62 @@ namespace FrostyModManager
             if (missingArchive.Count > 0)
                 OfferDeleteMissingArchive(missingArchive);
 
-            if (packManifest != null)
+            int packsMade = 0, modsLeftOut = 0;
+            foreach (PackManifest packManifest in packManifests)
             {
-                if (AddPack(UniquePackName(packManifest.name)))
+                List<IFrostyMod> packMods = new List<IFrostyMod>();
+                foreach (string modName in packManifest.mods)
                 {
-                    List<IFrostyMod> packMods = new List<IFrostyMod>();
-                    foreach (string modName in packManifest.mods)
+                    // [Fork] collections too
+                    IFrostyMod mod = availableMods.Find((IFrostyMod a) =>
                     {
-                        // [Fork] collections too
-                        IFrostyMod mod = availableMods.Find((IFrostyMod a) =>
-                        {
-                            return a.Filename.CompareTo(modName) == 0;
-                        });
-                        // [Fork] a mod that an installed collection now holds, as when packs load at startup
-                        if (mod == null)
-                            mod = availableMods.OfType<FrostyModCollection>().SelectMany(c => c.Mods).FirstOrDefault(a => a.Filename == modName);
+                        return a.Filename.CompareTo(modName) == 0;
+                    });
+                    // [Fork] a mod that an installed collection now holds, as when packs load at startup
+                    if (mod == null)
+                        mod = availableMods.OfType<FrostyModCollection>().SelectMany(c => c.Mods).FirstOrDefault(a => a.Filename == modName);
 
-                        if (mod != null)
-                            packMods.Add(mod);
+                    if (mod != null)
+                    {
+                        packMods.Add(mod);
                     }
+                    else
+                    {
+                        modsLeftOut++;
+                        App.Logger.LogWarning("{0} isn't installed, so it was left out of pack {1}", modName, packManifest.name);
+                    }
+                }
+
+                // [Fork] no empty pack when none of its mods could be installed
+                if (packMods.Count > 0 && AddPack(UniquePackName(packManifest.name)))
+                {
                     selectedPack.AddMods(packMods);
+                    packsMade++;
 
                     appliedModsList.Items.Refresh();
 
                     // focus on tab item
                     appliedModsTabItem.IsSelected = true;
-
-                    FrostyMessageBox.Show("Pack has been successfully imported", "Universal Frosty Mod Manager");
                 }
+                else if (packManifest.mods.Count == 0)
+                {
+                    App.Logger.LogWarning("Pack {0} wasn't made: it has no mods turned on", packManifest.name);
+                }
+            }
+
+            if (packManifests.Count > 0)
+            {
+                string message;
+                if (packsMade == 0)
+                    message = modsLeftOut > 0 ? "No pack was made: none of the mods it lists could be installed" : "No pack was made: the imported pack has no mods turned on";
+                else if (packsMade < packManifests.Count)
+                    message = $"{packsMade} of {packManifests.Count} packs imported. The log says what was left out";
+                else
+                {
+                    message = packsMade > 1 ? $"{packsMade} packs have been" : "Pack has been";
+                    message += modsLeftOut > 0 ? $" imported without {modsLeftOut} of the mods. The log names them" : " successfully imported";
+                }
+                FrostyMessageBox.Show(message, "Universal Frosty Mod Manager");
             }
 
             // Re-run filter since we might be filtering on applied mods.
@@ -3969,9 +4070,9 @@ namespace FrostyModManager
             {
                 Process.Start($"{Frosty.Core.App.GlobalSettingsPath}/manager_config.json");
             }
-            catch
+            catch (Exception ex)
             {
-                FrostyMessageBox.Show($"{Frosty.Core.App.GlobalSettingsPath}/manager_config.json could not be found.", "Universal Frosty Mod Manager", MessageBoxButton.OK);
+                FrostyMessageBox.Show($"{Frosty.Core.App.GlobalSettingsPath}/manager_config.json could not be opened.\r\n\r\n{ex.Message}", "Universal Frosty Mod Manager", MessageBoxButton.OK);
             }
         }
 
@@ -4005,9 +4106,9 @@ namespace FrostyModManager
             {
                 Process.Start($"{Frosty.Core.App.GlobalSettingsPath}/editor_config.json");
             }
-            catch
+            catch (Exception ex)
             {
-                FrostyMessageBox.Show($"{Frosty.Core.App.GlobalSettingsPath}/editor_config.json could not be found.", "Universal Frosty Mod Manager", MessageBoxButton.OK);
+                FrostyMessageBox.Show($"{Frosty.Core.App.GlobalSettingsPath}/editor_config.json could not be opened.\r\n\r\n{ex.Message}", "Universal Frosty Mod Manager", MessageBoxButton.OK);
             }
         }
 
@@ -4197,7 +4298,7 @@ namespace FrostyModManager
                     for (int i = 0; i < selectedPack.AppliedMods.Count; i++)
                     {
                         FrostyAppliedMod appliedMod = selectedPack.AppliedMods[i];
-                        if (!appliedMod.IsFound || !appliedMod.IsEnabled)
+                        if (!appliedMod.WillApply)
                             continue;
 
 
@@ -4315,7 +4416,7 @@ namespace FrostyModManager
             for (int i = 0; i < selectedPack.AppliedMods.Count; i++)
             {
                 FrostyAppliedMod appliedMod = selectedPack.AppliedMods[i];
-                if (!appliedMod.IsFound || !appliedMod.IsEnabled)
+                if (!appliedMod.WillApply)
                     continue;
 
                 Binding primaryActionBinding = new Binding("") { Converter = new ModPrimaryActionConverter(), ConverterParameter = appliedMod.Mod.Filename };
@@ -4609,9 +4710,30 @@ namespace FrostyModManager
             ApplyHighlightNewMods();
         }
 
+        // null for another program's manifest.json
+        private static PackManifest ReadPackManifest(IDecompressor decompressor, CompressedFileInfo fileInfo)
+        {
+            try
+            {
+                using (StreamReader reader = new StreamReader(new MemoryStream(decompressor.DecompressToMemory(fileInfo))))
+                {
+                    PackManifest manifest = JsonConvert.DeserializeObject<PackManifest>(reader.ReadToEnd());
+                    return manifest?.mods != null ? manifest : null;
+                }
+            }
+            catch (JsonException)
+            {
+                return null;
+            }
+        }
+
         private void ZipPack(string filename)
         {
+            if (ModsFolderMissing())
+                return;
+
             bool zipped = false;
+            int leftOut = 0;
             string file = Path.GetFileName(filename);
             string filepath = Path.GetDirectoryName(filename);
             
@@ -4629,8 +4751,13 @@ namespace FrostyModManager
                     List<string> mods = new List<string>();
                     foreach (FrostyAppliedMod mod in selectedPack.AppliedMods)
                     {
-                        if (mod.IsFound && mod.IsEnabled)
+                        if (mod.WillApply)
                             mods.Add(mod.Mod.Filename);
+                        else if (mod.IsEnabled && !mod.IsSeparator)
+                        {
+                            leftOut++;
+                            App.Logger.LogWarning("{0} was left out: its files are no longer in the Mods folder", mod.Mod?.Filename ?? mod.BackupFileName);
+                        }
                     }
 
                     PackManifest manifest = new PackManifest()
@@ -4647,7 +4774,7 @@ namespace FrostyModManager
                         HashSet<string> written = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                         foreach (FrostyAppliedMod mod in selectedPack.AppliedMods)
                         {
-                            if (mod.Mod == null)
+                            if (mod.Mod == null || !File.Exists(mod.Mod.Path))
                                 continue;
                             
                             task.Update(mod.Mod.Filename, (progress / (double)selectedPack.AppliedMods.Count) * 100);
@@ -4665,7 +4792,7 @@ namespace FrostyModManager
                         ZipArchiveEntry manifestEntry = archive.CreateEntry("manifest.json");
                         using (Stream stream = manifestEntry.Open())
                         {
-                            byte[] buffer = Encoding.ASCII.GetBytes(JsonConvert.SerializeObject(manifest, Formatting.Indented));
+                            byte[] buffer = Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(manifest, Formatting.Indented));
 
                             stream.Write(buffer, 0, buffer.Length);
                         }
@@ -4684,7 +4811,8 @@ namespace FrostyModManager
 #endif
             });
 
-            if (zipped && FrostyMessageBox.Show($"{file} has been exported successfully.\n\nDo you wish to open the export folder?", "Universal Frosty Mod Manager", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
+            string exported = leftOut > 0 ? $"exported without {leftOut} of the mods. The log names them" : "exported successfully";
+            if (zipped && FrostyMessageBox.Show($"{file} has been {exported}.\n\nDo you wish to open the export folder?", "Universal Frosty Mod Manager", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
             {
                 Process.Start(filepath);
             }

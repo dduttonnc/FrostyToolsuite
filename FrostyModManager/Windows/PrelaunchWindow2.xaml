@@ -705,7 +705,7 @@
                                     <Button Height="26" Padding="10,0" Margin="6,0,0,0" Click="ModifyConfigurationButton_OnClick" IsEnabled="{Binding IsEnabled, ElementName=ModifyConfigurationButton}" ToolTip="Change the game's folder.">
                                         <StackPanel Orientation="Horizontal"><Viewbox Width="11" Height="11"><Path Style="{StaticResource LpGlyph}" Data="{StaticResource LpPencil}"/></Viewbox><TextBlock Text="Modify" Margin="6,0,0,0" VerticalAlignment="Center"/></StackPanel>
                                     </Button>
-                                    <Button Height="26" Padding="10,0" Margin="6,0,0,0" Click="RemoveConfigurationButton_OnClick" IsEnabled="{Binding IsEnabled, ElementName=RemoveConfigurationButton}" ToolTip="Remove the game from this list.">
+                                    <Button Height="26" Padding="10,0" Margin="6,0,0,0" Click="RemoveConfigurationButton_OnClick" IsEnabled="{Binding IsEnabled, ElementName=RemoveConfigurationButton}" ToolTip="Remove the game from Frosty, with its packs and load orders.">
                                         <StackPanel Orientation="Horizontal"><Viewbox Width="11" Height="11"><Path Style="{StaticResource LpGlyph}" Data="{StaticResource LucideTrash}"/></Viewbox><TextBlock Text="Remove" Margin="6,0,0,0" VerticalAlignment="Center"/></StackPanel>
                                     </Button>
                                 </StackPanel>
