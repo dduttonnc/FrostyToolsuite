@@ -56,6 +56,8 @@ The step names are the ones in the log and the progress window.
 
 A cancel waits (up to 5 minutes) for the superbundle tasks to finish before ModData is touched (`WaitForBundleTasks`), since they keep the .sb files open.
 
+The game keeps ModData's files open, and the EA app can start it again seconds after `EndRunningGame` ended it. So the check runs again before step 4 and, after a build, before the launch. A game that comes back within a minute is ended once more without asking. `CleanModData` retries the deletes of step 4 (and of ModData from an older game patch) while a file is in use, and `Run` turns a file in use in a later step into a message.
+
 ## The ModData folder (DAI)
 
 ```

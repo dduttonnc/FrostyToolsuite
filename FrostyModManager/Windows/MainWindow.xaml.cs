@@ -1231,12 +1231,17 @@ namespace FrostyModManager
 
                     retCode = modExecutor.Run(fs, cancelToken.Token, task.TaskLogger, modsDir.FullName, App.SelectedPack, additionalArgs.Trim(), modPaths.ToArray());
 
+                    // [Fork] nothing was launched, so Launch Platform must not wait for the game
+                    if (retCode != 0 && !FrostyModExecutor.IsGameRunning())
+                        cancelToken.Cancel();
+
                     if (!buildOnly)
                         App.PluginManager.RunPostLaunchActions(task.TaskLogger, PluginManagerType.ModManager, cancelToken.Token);
                 }
                 catch (Exception ex) when (ex is OperationCanceledException || ex is SymbolicLinkException)
                 {
                     retCode = -1;
+                    cancelToken.Cancel();
 
                     if (!buildOnly)
                         App.PluginManager.RunPostLaunchActions(task.TaskLogger, PluginManagerType.ModManager, cancelToken.Token);

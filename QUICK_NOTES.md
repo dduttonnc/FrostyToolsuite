@@ -97,6 +97,7 @@ DAI, DAV, MEA, Dead Space and NFS Unbound: ModData is rebuilt once on the next l
 - No more Build/Rebuild ModData crash on a mod part that needs a plugin the game doesn't load. It's skipped with a warning
 - SWBF2 and others: no more crash from a text mod when your copy of the game doesn't have that text
 - SWBF2: no more 'Index was out of range' crash from mods that add their own bundle (untested in game)
+- SWBF2: no more crash when the EA app starts the game again by itself while mods are applied and a ModData file is in use
 - MEA: older texture mods with 4K upscales, like Suvi Tweak, no longer load forever before the main menu
 
 ## 1.7.9.1
