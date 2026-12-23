@@ -277,6 +277,7 @@ namespace FrostySdk
         }
 
         // removes Linux links in and under a folder so a delete from Windows code never reaches the game; throws IOException if any are left
+        // Windows code can't delete read-only files: hard links to the game's go here too (the game keeps its own), other files are made writable
         public static void PrepareDelete(string path)
         {
             if (!IsWine || string.IsNullOrEmpty(path))
@@ -289,7 +290,7 @@ namespace FrostySdk
             string p = Quote(unixPath);
             string[] commands =
             {
-                $"if [ -L {p} ]; then rm -f -- {p}; elif [ -d {p} ]; then find {p} -type l -exec rm -f -- {{}} +; fi",
+                $"if [ -L {p} ]; then rm -f -- {p}; elif [ -d {p} ]; then find {p} \\( -type l -o -type f -links +1 ! -perm -u+w \\) -exec rm -f -- {{}} +; find {p} -type f -links 1 ! -perm -u+w -exec chmod u+w -- {{}} +; fi",
                 $"[ ! -L {p} ] && {{ [ ! -d {p} ] || [ -z \"$(find {p} -type l | head -n 1)\" ]; }}"
             };
             if (!RunShell(commands, out _, out int status, out string errors) || status != 0)

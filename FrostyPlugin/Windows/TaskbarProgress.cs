@@ -35,7 +35,9 @@ namespace Frosty.Core.Windows
 
             private void Hook()
             {
-                HwndSource source = HwndSource.FromHwnd(new WindowInteropHelper(window).Handle);
+                // no handle: the window closed while it was still opening (key prompt cancelled)
+                IntPtr handle = new WindowInteropHelper(window).Handle;
+                HwndSource source = handle != IntPtr.Zero ? HwndSource.FromHwnd(handle) : null;
                 if (source == null)
                     return;
 

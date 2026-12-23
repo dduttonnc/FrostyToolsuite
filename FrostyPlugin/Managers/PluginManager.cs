@@ -168,11 +168,31 @@ namespace Frosty.Core
         public void RunPreLaunchActions(ILogger logger, PluginManagerType type, CancellationToken cancelToken) => RunExecutionActions(true, logger, type, cancelToken);
         public void RunPostLaunchActions(ILogger logger, PluginManagerType type, CancellationToken cancelToken) => RunExecutionActions(false, logger, type, cancelToken);
 
+        // [DAV fix] the actions that run before a mod is written, the Editor's own export and its launch alike
+        public void RunPreExportActions(ILogger logger, PluginManagerType type, CancellationToken cancelToken)
+        {
+            foreach (ExecutionAction executionAction in m_executionActions)
+            {
+                try
+                {
+                    Action<ILogger, PluginManagerType, CancellationToken> action = executionAction.PreExportAction;
+                    if (action != null)
+                        DiagnosticLog.Log($"Running pre-export action {executionAction.GetType().FullName}");
+                    action?.Invoke(logger, type, cancelToken);
+                }
+                catch (Exception ex) when (!(ex is OperationCanceledException))
+                {
+                    App.Logger.LogError("{0} failed: {1}", executionAction.GetType().Assembly.GetName().Name, ex.Message);
+                }
+            }
+        }
+
         // [Fork] a launch action from an outdated plugin is logged and skipped instead of crashing the launch
         private void RunExecutionActions(bool preLaunch, ILogger logger, PluginManagerType type, CancellationToken cancelToken)
         {
             if (preLaunch)
             {
+                TurnOffDatapathFixForLinuxSteamCopy();
                 LoadDatapathFixIfTurnedOn();
                 SkipDatapathFixQuestionForSteamCopy();
             }
@@ -217,6 +237,35 @@ namespace Frosty.Core
 
             m_executionActions.Insert(Math.Min(m_unusedDatapathFixIndex, m_executionActions.Count), CreateExecutionAction(m_unusedDatapathFix));
             m_unusedDatapathFix = null;
+        }
+
+        // [Linux fix] DatapathFix's question says Steam copies need it, but on Linux it stops LaunchGame from starting them through Steam. Done once per game, so a player can still turn it on
+        private void TurnOffDatapathFixForLinuxSteamCopy()
+        {
+            try
+            {
+                if (!WineSupport.IsWine || ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace)
+                    || Config.Get("DatapathFixLinuxChecked", false, ConfigScope.Game)
+                    || Config.Get("PlatformLaunchingEnabled", false, ConfigScope.Game))
+                    return;
+
+                // these setups start the exe DatapathFix swaps in where the game's EA app is, so it can work there
+                bool wasOn = Config.Get("DatapathFixEnabled", false);
+                if ((wasOn && Config.Get("UseSteamProtocol", false)) || !WineLaunch.IsSteamCopyOutsideItsPrefix(App.FileSystemManager.BasePath))
+                    return;
+
+                Config.Add("DatapathFixEnabled", false);
+                Config.Add("DatapathFixFirstLaunch", false);
+                Config.Add("DatapathFixLinuxChecked", true, ConfigScope.Game);
+                Config.Save();
+
+                if (wasOn || m_unusedDatapathFix != null || m_executionActions.Exists(a => a.GetType().FullName == DatapathFixActionName))
+                    App.Logger.Log("Linux: DatapathFix {0}, because this Steam copy launches through Steam with mods. If mods don't load, it can be turned on in Options > DatapathFix Options", wasOn ? "turned off" : "left off");
+            }
+            catch (Exception ex)
+            {
+                App.Logger.LogError("Linux: DatapathFix couldn't be checked: {0}", ex.Message);
+            }
         }
 
         // [DAI fix] DatapathFix's question says Steam copies need it, but DAI/MEA Steam copies with steam_appid.txt launch through Steam with mods, and DatapathFix loses the Steam overlay
@@ -640,7 +689,7 @@ namespace Frosty.Core
             {
                 foreach (var attr in validAttrs)
                 {
-                    if (ProfilesLibrary.DataVersion == attr.ProfileVersion)
+                    if (ProfilesLibrary.DataVersion == attr.ProfileVersion && (attr.ManagerType == PluginManagerType.Both || attr.ManagerType == m_managerType))
                     {
                         retVal = true;
                         break;

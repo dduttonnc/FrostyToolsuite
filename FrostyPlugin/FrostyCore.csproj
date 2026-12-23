@@ -153,6 +153,7 @@
     <Compile Include="FrostyConfiguration.cs" />
     <Compile Include="DetailsSizer.cs" />
     <Compile Include="FrostyLogger.cs" />
+    <Compile Include="MeshRepairService.cs" />
     <Compile Include="FrostyProfileTaskWindowLogger.cs" />
     <Compile Include="FrostyTaskLogger.cs" />
     <Compile Include="Legacy\LegacyFileManagerV2.cs" />
@@ -290,8 +291,10 @@
     <Compile Include="FrostyProject.cs" />
     <Compile Include="DaiTextureChunks.cs" />
     <Compile Include="ModImport.cs" />
+    <Compile Include="OldModImport.cs" />
     <Compile Include="ProjectImport.cs" />
     <Compile Include="Handlers\LegacyCustomActionHandler.cs" />
+    <Compile Include="Handlers\SwapLibraryActionHandler.cs" />
     <Compile Include="Interfaces\IEditorWindow.cs" />
     <Compile Include="Legacy\LegacyFileEntry.cs" />
     <Compile Include="Legacy\LegacyFileManager.cs" />
@@ -545,7 +548,9 @@
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Credits.txt" />
+    <Resource Include="Guides\ReplacingSounds.txt" />
     <Resource Include="Guides\VeilguardCloth.txt" />
+    <Resource Include="Guides\VeilguardBlur.txt" />
     <Resource Include="Guides\VeilguardSwapLibrary.txt" />
     <Resource Include="Guides\SwapLibrary\image01.png" />
     <Resource Include="Guides\SwapLibrary\image02.png" />
