@@ -10,7 +10,7 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 ## Not released yet
 
-DAI: ModData is rebuilt once on the next launch, nothing to delete.
+DAI, DAV and MEA: ModData is rebuilt once on the next launch, nothing to delete.
 
 ### New
 - Delete Everywhere (right-click a mod): deletes it from Frosty, every pack and your input folders. Files go to the Recycle Bin. It warns first, can make a full backup before deleting, and shows a report after
@@ -41,6 +41,7 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 - .daimod files are only mentioned when Dragon Age: Inquisition is loaded
 - Crashes that left nothing in the log are now logged, and the next start adds any Frosty crash Windows recorded
 - Launch warns you when CryptBase.dll is missing, before the game hangs or crashes. Antivirus can delete it (idea from shoushou1106)
+- Mods in a .zip, .7z or .rar that are over 2 GB once unpacked now install, for every game
 
 ### DAI
 - Hair mods that only show on Mesh Quality Ultra can show on every setting: new experimental option, off by default
@@ -51,8 +52,16 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 - Linux (Steam): Steam no longer asks about 'custom arguments' when Veilguard's Launch Options already have -dataPath (untested on Linux)
 - Veilguard settings have their own page: Options > Dragon Age The Veilguard
 - Steam: new 'Skip Steam Restart' option, off by default. A last resort for the game closing right after launch when Steam runs in Windows compatibility mode. Launch asks about it when it finds that mode (untested on Steam)
+- Combine Swap Mods (experimental, on by default): Frosty adds the bundles of every applied swap mod to the game's list, so you don't need a custom swap library. If a mod doesn't show in game, turn it off in Options > Dragon Age The Veilguard and make one
+- Naerys's swap library guide opens inside Frosty now, with her screenshots (Help > Guides and the group's links). Help > Guides also links to Maze's in-depth guide
+- New 'Repair Blurry Mod Outfits' option, off by default (Blur Fix on the Load Profile window): outfit mods that look blurry, smeared or ghosted in game with FSR, XeSS or frame generation on are repaired while mods are applied, and shadows a mod lost come back. Mod files aren't changed, only ModData (found by ɱετλτίκί, tested by ɱετλτίκί and flowersforthemachines)
+
+### Dead Space
+- For now, Steam has to be running before you launch the game from Frosty (fixed in 1.8.1)
+- Mods that change the game's text now apply it, like DEAD SPACE - RE-ENGINEERED's difficulty and suit names
 
 ### Bug fixes
+- Rebuilding ModData that's already up to date no longer shows the swap mods warning twice
 - The Resources tab no longer freezes Frosty when 'Show conflicts only' is turned off
 - DAV, Dead Space and NFS Unbound: applying mods no longer skips the game's encrypted startup files (found by shoushou1106)
 - Removing a mod that changed the game's startup files now takes its changes out on the next ModData build
@@ -71,6 +80,8 @@ DAI: ModData is rebuilt once on the next launch, nothing to delete.
 - Windows 11 24H2 and later: no more silent crash while a game opens (a Windows taskbar bug)
 - A mod missing its .archive file no longer makes the next mods in the same .zip fail too
 - Diagnostic Logging names Windows 11 correctly
+- No more Build/Rebuild ModData crash on a mod part that needs a plugin the game doesn't load. It's skipped with a warning
+- MEA: older texture mods with 4K upscales, like Suvi Tweak, no longer load forever before the main menu
 
 ## 1.7.9.1
 

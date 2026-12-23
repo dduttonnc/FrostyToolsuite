@@ -1,0 +1,92 @@
+﻿# A (shorter) guide to Swap Libraries for DAV
+
+By Naerys (aka NaerysDellamorte), included in Frosty with her permission. [Read it online](https://docs.google.com/document/d/1inMfihu0ggXNoQXVdvcVrsWen15ybKA4u3g_7F1Zm-A/edit?tab=t.0), where it may be newer.
+
+This guide aims to be a bit shorter than the in-depth guide on nexus. This guide does not make the other one invalid, its purpose is simply to condense the information.
+
+You can find the other guide [here](https://www.nexusmods.com/dragonagetheveilguard/mods/2473).
+
+> **Frosty note:** Maze's in-depth guide is also under Help > Guides. It was written for J-Lyt's Frosty, and the steps work the same in this one.
+
+## How to find stuff in Frosty Editor
+The editor is required for making a library mod (and mods in general, duh). The setup is the same as setting up the mod manager.
+
+[This guide may be helpful to remember how to set up Frosty.](https://docs.google.com/document/d/1F6X8fjh6RS_IHX7cqx36lyhCEpLPZSYknki-M28w_K0/edit?tab=t.0#heading=h.kvak42tu0v94)
+
+> **Frosty note:** that setup guide was written for J-Lyt's Frosty Mod Manager. This Frosty does the same job, so you don't need to download that one. The DataPath Fix plugin it mentions comes with this Frosty too.
+
+Back to the editor itself.
+
+Navigating Frosty Editor might be a bit overwhelming in the beginning, but it’s quite easy, trust me. We’ll need the search bar to look for the specific file we want to edit. The left part of the Editor window shows a list of stuff we can ignore for now. I marked the search bar red. That’s what we need.
+
+![The search bar, marked red](SwapLibrary/image01.png)
+
+Gabett made an in depth tutorial for Frosty Editor. You can find it [here](https://docs.google.com/document/d/1_S15sW7wtlIreNaxkDAQ6O-vTgj27dDHb4W-vMl17XE/edit?tab=t.0)!
+
+> **Frosty note:** Gabett's tutorial is also under Help > Guides in the Editor. It was written for J-Lyt's Frosty Editor. Most menus are the same, and this Editor works for every game, so you don't need a separate copy for Veilguard.
+
+## The Description File
+The description file is essentially what causes us headaches when we try to use two mods together that both edit this file. The why’s and how’s are explained in the in-depth guide to library mods I linked in the beginning. If you’re interested in that, I’d highly recommend to read the longer guide.
+
+For everyone else: We can’t use two mods that edit the description file without a custom swap library.
+
+When making mesh swaps with description file edits, modders add the “bundles” they used to the description file of the mod. You can identify description edits by reading the **mod’s description**. The modder usually lists the used bundles. If you find things like these:
+
+![Bundles listed on a mod's page](SwapLibrary/image02.png)
+
+congrats, you found a description edit mod!
+
+If you aren’t 100% whether a mod needs a library, you can check the flags in the Mod Manager:
+
+![The Flags column in the Mod Manager](SwapLibrary/image03.png)
+
+The first two mods need a swap library, the other ones don’t.
+
+If you only have one of these in your load order, you don’t need to make a custom swap library because the mod is the **only one** editing the description file.
+
+## But I want to use 2 (or more) mods with these bundles in the description!
+That’s why we’re here. Hopefully.
+
+Open Frosty Editor and type “description” in the search bar, then press “enter” (green). Below, you’ll see a list of things pop up. We only care for the folder called “Levels” (blue). Click the little arrow. Another list pops up, which we’ll ignore again. Except for the folder called “Root” (pink). Again, click the little arrow. You’ll see “RootLevel” (yellow) with an arrow. Click on this arrow and then click on “RootLevel” (yellow).
+
+In the field below the field with the folders, the description file is going to appear (red). Double click and Frosty opens it.
+
+![Finding the description file under Levels > Root > RootLevel](SwapLibrary/image04.png)
+
+## Editing the Description File
+![The description file with its Bundles list](SwapLibrary/image05.png)
+
+Apologies for the tiny screenshot, but that’s what should pop up on your screen. This is the description file. You click on the little arrow of the “Bundles” section and a list of entries [0] - [3] pops up (blue).
+
+Ignore them. Editing these will make your game crash. Been there, done that.
+
+We want to add another entry after [0]-[3] to add the bundles from the mods we want to use. You can either click the little “+” at the end of the “Bundles” line or by right clicking on [3] we can select “Insert After”:
+
+![Insert After on entry [3]](SwapLibrary/image06.png)
+
+We added [4] to the list. Keep the box unchecked.
+
+![The new entry [4]](SwapLibrary/image07.png)
+
+The (usually) empty field that says “Name” is where we paste the bundles. You’ll need one new entry for each bundle you want to paste. Simply copy the bundle from the mod’s page, click the “Name” field (where I wrote my silly message) in the editor, right click, “paste”.
+
+My description file looks like this now:
+
+![Bundles for two mods added to the list](SwapLibrary/image08.png)
+
+The orange box contains the bundles for the first mod I want to use and the green one contains the bundles for the second one. Keep in mind that one mod may need a huge number of bundles. You’ll need **every single one of them**.
+
+## Export to Mod
+Once you’re done, congrats! You’re almost done. Click on “File” (blue)  in the top left corner of the editor, choose “Export to Mod” (yellow).
+
+On the screenshot below you see that the name “description” is now bold and an asterisk appeared. This means you made edits to the file.
+
+![File > Export to Mod](SwapLibrary/image09.png)
+
+A window pops up and you can add the Mod name, author’s name etc to your Library. Give the file a name, save it somewhere on your PC and import it into Frosty Mod Manager!
+
+You’re done with the mod file now. It is wise to save the Frosty project somewhere in case you want to add more Library mods to your library.
+
+![The Save button next to the folder icon](SwapLibrary/image10.png)
+
+Click the button next to the folder icon, hit “Save Project”, give it a name and save it somewhere on your PC. Frosty is going to save it as a fbproject file, which means that whenever you need to add bundles, you can press the folder icon next to the save icon and open the project. Your edits are saved now.

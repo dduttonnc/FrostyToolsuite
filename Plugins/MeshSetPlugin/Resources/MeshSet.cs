@@ -465,7 +465,7 @@ namespace MeshSetPlugin.Resources
     {
         public TangentSpaceCompressionType TangentSpaceCompressionType;
         public string Name => m_materialName;
-        public int MaterialId => m_materialId;
+        public int MaterialId { get => m_materialId; internal set => m_materialId = value; }
         public uint LightMapUvMappingIndex => m_lightMapUvMappingIndex;
         public uint PrimitiveCount { get => m_primitiveCount; set => m_primitiveCount = value; }
         public uint StartIndex { get => m_startIndex; set => m_startIndex = value; }
@@ -476,6 +476,13 @@ namespace MeshSetPlugin.Resources
         public List<ushort> BoneList => m_boneList;
         public uint VertexStride => m_vertexStride;
         public PrimitiveType PrimitiveType => m_primitiveType;
+
+        // [DAV fix] what the depth copy repair needs to build a copy of a section
+        internal int SectionIndex { get => m_sectionIndex; set => m_sectionIndex = value; }
+        internal long DepthLayoutHash { get => m_unknownHash2; set => m_unknownHash2 = value; }
+        internal byte RawBonesPerVertex { get => m_bonesPerVertex; set => m_bonesPerVertex = value; }
+        internal List<float> TexCoordRatios => m_texCoordRatios;
+        internal byte[] UnknownBytesSection => m_unknownBytesSection;
 
         private byte[] m_unknownBytesSection = new byte[0x10];
         public byte BonesPerVertex
@@ -855,6 +862,40 @@ namespace MeshSetPlugin.Resources
             reader.Position = stringOffset;
             m_materialName = reader.ReadNullTerminatedString();
             reader.Position = curPos;
+        }
+
+        // [DAV fix] a copy of this section, sharing nothing with it
+        internal MeshSetSection Clone()
+        {
+            MeshSetSection clone = (MeshSetSection)MemberwiseClone();
+            clone.m_geometryDeclarationDesc = new GeometryDeclarationDesc[m_geometryDeclarationDesc.Length];
+            for (int i = 0; i < m_geometryDeclarationDesc.Length; i++)
+            {
+                clone.m_geometryDeclarationDesc[i] = m_geometryDeclarationDesc[i];
+                clone.m_geometryDeclarationDesc[i].Elements = (GeometryDeclarationDesc.Element[])m_geometryDeclarationDesc[i].Elements?.Clone();
+                clone.m_geometryDeclarationDesc[i].Streams = (GeometryDeclarationDesc.Stream[])m_geometryDeclarationDesc[i].Streams?.Clone();
+            }
+
+            clone.m_boneList = new List<ushort>(m_boneList);
+            clone.m_texCoordRatios = new List<float>(m_texCoordRatios);
+            clone.m_unknownBytesSection = (byte[])m_unknownBytesSection.Clone();
+            clone.m_unknownData = (byte[])m_unknownData?.Clone();
+            return clone;
+        }
+
+        // [DAV fix] gives the section a new vertex layout; the caller supplies the vertices to match
+        internal void SetGeometryDecl(GeometryDeclarationDesc decl)
+        {
+            m_geometryDeclarationDesc[0] = decl;
+            m_geometryDeclarationDesc[0].Elements = (GeometryDeclarationDesc.Element[])decl.Elements.Clone();
+            m_geometryDeclarationDesc[0].Streams = (GeometryDeclarationDesc.Stream[])decl.Streams.Clone();
+
+            int stride = 0;
+            for (int i = 0; i < decl.StreamCount; i++)
+            {
+                stride += decl.Streams[i].VertexStride;
+            }
+            m_vertexStride = (byte)stride;
         }
 
         public void SetBones(IEnumerable<ushort> bones)

@@ -1316,6 +1316,8 @@ namespace Frosty.Core.Windows
     {
         public const string SteamNoRestartKey = "SteamNoRestart";
         public const string SteamNoRestartAskKey = "SteamNoRestartAsk";
+        public const string CombineSwapModsKey = "DavCombineSwapMods";
+        public const string DepthRepairKey = "DavDepthRepair";
 
         [Category("Launch")]
         [DisplayName("Early Mod Loader")]
@@ -1335,12 +1337,31 @@ namespace Frosty.Core.Windows
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool SteamNoRestartAsk { get; set; } = true;
 
+        [Category("Mods")]
+        [DisplayName("Repair Blurry Mod Outfits (Experimental)")]
+        [Description("Outfit mods made with Frosty Editor can look blurry or smeary in game, mostly with FSR, XeSS or Frame Generation on: the game draws their parts into its depth pass only when the shaders the mod links match the depth copies in its mesh, and the Editor did not keep the two in step. When on, Frosty rebuilds those copies while applying mods. The mod files are not changed.\r\n\r\nIt also fills depth copies that hold nothing, which some creators emptied on purpose to drop a mesh's shadow, so that mesh gets its shadow back. A mesh whose parts already write depth the way the game does is left alone.\r\n\r\nChanging this rebuilds ModData on the next launch.")]
+        [EbxFieldMeta(EbxFieldType.Struct)]
+        [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
+        public CustomComboData<string, string> DepthRepair { get; set; }
+
+        [Category("Mods")]
+        [DisplayName("Combine Swap Mods (Experimental)")]
+        [Description("Swap mods change the root description file to add the bundles they need (most often outfit, hair and character swaps, but also some animation and lighting mods), and normally only the bundles of the mod that wins the load order are used. When on, Frosty adds the bundles of every applied swap mod to the game's own list while applying mods, so you don't need to make a custom swap library. The mod files aren't changed.\r\n\r\nExperimental: may not work with all mods. Some setups need the bundles in a set order, and the winning mod's order is kept. If a mod still doesn't show, turn this off and make a custom swap library (Help > Guides). Changing this rebuilds ModData on the next launch.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool CombineSwapMods { get; set; } = true;
+
         public override void Load()
         {
             base.Load();
             EarlyModLoader = Config.Get<bool>("EarlyModLoader", true);
             SteamNoRestart = Config.Get<bool>(SteamNoRestartKey, false);
             SteamNoRestartAsk = Config.Get<bool>(SteamNoRestartAskKey, true);
+            CombineSwapMods = Config.Get<bool>(CombineSwapModsKey, true);
+
+            // the same list as the dropdown on the Load Profile window
+            DepthRepair = new CustomComboData<string, string>(new List<string> { "1", "0" },
+                new List<string> { "Yes", "No" });
+            DepthRepair.SelectedIndex = DepthRepair.Values.IndexOf(Config.Get<int>(DepthRepairKey, 0, ConfigScope.Game) > 0 ? "1" : "0");
         }
 
         public override void Save()
@@ -1349,6 +1370,8 @@ namespace Frosty.Core.Windows
             Config.Add("EarlyModLoader", EarlyModLoader);
             Config.Add(SteamNoRestartKey, SteamNoRestart);
             Config.Add(SteamNoRestartAskKey, SteamNoRestartAsk);
+            Config.Add(CombineSwapModsKey, CombineSwapMods);
+            Config.Add(DepthRepairKey, int.Parse(DepthRepair.SelectedValue), ConfigScope.Game);
         }
     }
 
