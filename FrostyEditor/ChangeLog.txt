@@ -18,6 +18,7 @@ UI:
 - Options uses the sidebar layout in UI Version 1 too: groups on the left under a search box, the picked group's settings on the right. The page with tabs and the 'Options Sidebar' setting are gone
 - The ? above the description box in Options shows a tooltip, so it no longer looks like a button that does nothing
 - The Untested Profile warning lists the tested games by short name (DA:I, DA:V, MEA, DS, SWBF, SWBF2, MEC and NFS:U) instead of their full names
+- The About window and the loading screens show the Universal Frosty name and moon logo, in the colors of your theme
 
 QoL:
 - Update Profile SDK window: a Skip button keeps the current SDK (only when there is one), and a Cancel button stops the update while Frosty reads the game. Before, the only way out was closing the window (idea from shoushou1106)
@@ -107,6 +108,7 @@ Bug Fixes:
 - SWBF2, Battlefield V and Star Wars Squadrons: a mod that adds its own bundle no longer closes Frosty with 'Index was out of range' when mods are applied (untested in game). Neither does a mod that needs another mod's bundle when that mod isn't applied: that part is skipped, and the log says so
 - A ModData file that is still in use no longer crashes the Mod Manager while mods are applied. In SWBF2 this could happen when you had Frosty end the game while it was still signing in: the EA app then starts it again by itself a moment later. Frosty now ends it once more, waits up to 10 seconds for the file, and asks what to do if it stays in use
 - Launch Platform: when a launch is stopped, for example because a ModData file is in use, Frosty no longer keeps waiting for a game that wasn't started
+- Original theme: the version and the Discord links in the About window are readable again
 
 v1.7.9.1 - 2026.12.10.2
 --------

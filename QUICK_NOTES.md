@@ -22,6 +22,7 @@ DAI, DAV, MEA, Dead Space and NFS Unbound: ModData is rebuilt once on the next l
 - Right-click an applied mod to disable or uninstall it
 - Options has a sidebar with a search box in both layouts. The page with tabs is gone
 - The Untested Profile warning uses short game names
+- The About window and the loading screens show the Universal Frosty name and moon logo, in the colors of your theme
 
 ### QoL
 - Update Profile SDK window: new Skip and Cancel buttons (idea from shoushou1106)
@@ -106,6 +107,7 @@ DAI, DAV, MEA, Dead Space and NFS Unbound: ModData is rebuilt once on the next l
 - Diagnostic Logging names Windows 11 correctly
 - No more Build/Rebuild ModData crash on a mod part that needs a plugin the game doesn't load. It's skipped with a warning
 - SWBF2 and others: no more crash from a text mod when your copy of the game doesn't have that text
+- Original theme: the version and the Discord links in the About window are readable again
 
 ## 1.7.9.1
 
