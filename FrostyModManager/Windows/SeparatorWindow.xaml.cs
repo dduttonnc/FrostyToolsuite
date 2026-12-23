@@ -21,6 +21,7 @@ namespace FrostyModManager.Windows
             charsTextBox.Text = $"Invalid Characters: {invalidCharsJoin}";
 
             doneButton.IsEnabled = false;
+            Loaded += (s, e) => nameSeparatorTextBox.Focus();
         }
 
         private void nameSeparatorTextBox_TextChanged(object sender, TextChangedEventArgs e)

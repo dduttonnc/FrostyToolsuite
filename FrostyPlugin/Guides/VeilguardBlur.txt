@@ -25,6 +25,8 @@ A mesh that already draws its parts the way the game does is left exactly as it 
 
 ## Creators: repairing your project
 
+> **Frosty note:** this part needs an Editor whose Veilguard import window has **Depth Copies Follow The Shader Links**. Older Editors don't have it, and don't write the `Depth copies:` lines to the Log.
+
 The Editor keeps the depth copies in step with the shader links by itself now. Two things make that happen:
 
 1. **On import.** The Veilguard import window has **Depth Copies Follow The Shader Links**, ticked by default. With it ticked, the copies are rebuilt from the sections you imported, with or without UVs depending on what the game ships for each material's shader.
@@ -45,7 +47,7 @@ If you are importing an FBX anyway, the import does the same work, and the Log s
 
 ## When a mesh is left as it is
 
-- **"the mod does not hold the mesh itself"**: your project changed the shader links but not the mesh, so the game's own mesh is used and its copies cannot be changed. Import the mesh into the project, or leave it to the Mod Manager's repair.
+- **"the mod does not hold the mesh itself"**: your project changed the shader links but not the mesh, so the game's own mesh is used and its copies cannot be changed. Import the mesh into the project.
 - **"its depth copies hold nothing, which may be on purpose"**: the mesh has empty copies, from Kill Depth Sections or another tool. They are filled again and the mesh gets its shadow back, unless **Kill Depth Sections** is ticked, which leaves them as they are.
 - **"section N is drawn and used as a depth copy at once"**: cloth garments and the nude bodies are built that way, and the repair leaves them alone for now.
 - **"material N is linked to a shader the game never draws with a depth copy"**: an unusual shader link. Send it in, it is worth looking at.

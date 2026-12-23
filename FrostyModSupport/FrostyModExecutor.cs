@@ -606,7 +606,8 @@ namespace Frosty.ModSupport
             return modsJson.Exists ? "mods.json " + modsJson.LastWriteTimeUtc.Ticks + " " + modsJson.Length : "";
         }
 
-        private static string ModDataMarker => DataVersions.ModDataVersion.ToString() + ((IsDai && !DaiShadowRepairOn) ? " shadow repair off" : "") + ((IsDai && DaiHairLodFixOn) ? " hair lods" : "") + ((IsDav && !DavCombineSwapModsOn) ? " swap mods not combined" : "") + ((IsDav && DavDepthRepairMode > 0) ? " depth repair on" : "");
+        private static string ModDataMarker => DataVersions.ModDataVersion.ToString() + ((IsDai && !DaiShadowRepairOn) ? " shadow repair off" : "") + ((IsDai && DaiHairLodFixOn) ? " hair lods" : "") + ((IsDav && !DavCombineSwapModsOn) ? " swap mods not combined" : "") + ((IsDav && DavDepthRepairMode > 0) ? " depth repair on" : "")
+            + ((ProfilesLibrary.IsLoaded(ProfileVersion.NeedForSpeedUnbound) && Config.Get<bool>("DisableShaderCacheSymLink", false)) ? " no shader cache" : ""); // [NFSU fix]
 
         private void AddChunkSuperBundles(ChunkAssetEntry chunkEntry, HashSet<int> bundles, List<int> superBundles)
         {
@@ -1915,6 +1916,8 @@ namespace Frosty.ModSupport
                     Logger.Log($"Loading Mods ({mod.ModDetails?.Title ?? mod.Filename.Replace(".fbmod", "")})");
                     m_loadingMod = mod.ModDetails?.Title ?? mod.Filename.Replace(".fbmod", "");
                     progress.Show($"{currentMod + 1} of {modList.Count}", new[] { mod.ModDetails?.Title ?? mod.Filename.Replace(".fbmod", "") });
+                    foreach (string warning in mod.Warnings)
+                        App.Logger.LogWarning("{0}: {1}", mod.Filename, warning);
                     if (mod.NewFormat)
                     {
                         try
@@ -2161,7 +2164,7 @@ namespace Frosty.ModSupport
                             }
                         }
                         else if (fi.Extension == ".cat")
-                            fi.CopyTo(tempPath, false);
+                            fi.CopyTo(tempPath, false).IsReadOnly = false; // mods write to it later
                     }
                 }
 
@@ -2436,15 +2439,26 @@ namespace Frosty.ModSupport
                     if (m_addedBundles.Count != 0)
                     {
                         int hash = Fnv1a.HashString("<none>");
+                        // only new bundles that get files: the manifest can't list an empty one
                         foreach (string bundleName in m_addedBundles[hash])
-                            m_fs.AddManifestBundle(new ManifestBundleInfo() { hash = Fnv1.HashString(bundleName) });
+                        {
+                            int bundleHash = Fnv1.HashString(bundleName);
+                            if (m_modifiedBundles.ContainsKey(bundleHash) && m_fs.GetManifestBundle(bundleHash) == null)
+                                m_fs.AddManifestBundle(new ManifestBundleInfo() { hash = bundleHash });
+                        }
                     }
 
                     Dictionary<string, List<ModBundleInfo>> tasks = new Dictionary<string, List<ModBundleInfo>>();
                     foreach (ModBundleInfo bundle in m_modifiedBundles.Values)
                     {
                         ManifestBundleInfo manifestBundle = m_fs.GetManifestBundle(bundle.Name);
-                        string catalog = m_fs.GetCatalog(manifestBundle.files[0].file);
+                        if (manifestBundle == null)
+                        {
+                            App.Logger.LogWarning("Bundle {0:x8} was skipped: it wasn't found in the game or in an applied mod", bundle.Name);
+                            continue;
+                        }
+                        // [SWBF2 fix] a bundle added by a mod has no files yet: the catalog ManifestBundleAction puts it in
+                        string catalog = m_fs.GetCatalog(manifestBundle.files.Count == 0 ? new ManifestFileRef(1, false, 0) : manifestBundle.files[0].file);
 
                         if (!tasks.ContainsKey(catalog))
                             tasks.Add(catalog, new List<ModBundleInfo>());
@@ -4012,7 +4026,9 @@ namespace Frosty.ModSupport
                             Name = mod.GetValue<string>("title"),
                             Version = mod.GetValue<string>("version"),
                             Category = mod.GetValue<string>("category"),
-                            FileName = path
+                            FileName = path,
+                            // [Fork] without it a reconfigured .daimod looked unchanged
+                            Hash = GenerateModInfoHash(fi.FullName)
                         };
                     }
 
@@ -4310,15 +4326,15 @@ namespace Frosty.ModSupport
         private bool IsSamePatch(string modPath, bool deleteOld, out string oldModData)
         {
             oldModData = null;
-            // [DS fix] Dead Space has no Patch folder either, so its layout was never found and ModData was rebuilt on every launch
+            // [DS fix] [NFSU fix] no Patch folder either, so the layout was never found and ModData was rebuilt on every launch
             string baseLayoutPath = m_fs.ResolvePath("native_patch/layout.toc");
-            if (ProfilesLibrary.IsLoaded(ProfileVersion.StarWarsBattlefrontII, ProfileVersion.Battlefield5, ProfileVersion.StarWarsSquadrons, ProfileVersion.DragonAgeTheVeilguard, ProfileVersion.DeadSpace))
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.StarWarsBattlefrontII, ProfileVersion.Battlefield5, ProfileVersion.StarWarsSquadrons, ProfileVersion.DragonAgeTheVeilguard, ProfileVersion.DeadSpace, ProfileVersion.NeedForSpeedUnbound))
             {
                 baseLayoutPath = m_fs.ResolvePath("native_data/layout.toc");
             }
 
             string modLayoutPath = modPath + "/layout.toc";
-            if (ProfilesLibrary.IsLoaded(ProfileVersion.StarWarsBattlefrontII, ProfileVersion.Battlefield5, ProfileVersion.StarWarsSquadrons, ProfileVersion.DragonAgeTheVeilguard, ProfileVersion.DeadSpace))
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.StarWarsBattlefrontII, ProfileVersion.Battlefield5, ProfileVersion.StarWarsSquadrons, ProfileVersion.DragonAgeTheVeilguard, ProfileVersion.DeadSpace, ProfileVersion.NeedForSpeedUnbound))
             {
                 modLayoutPath = Directory.GetParent(modPath).FullName + "/Data/layout.toc";
             }

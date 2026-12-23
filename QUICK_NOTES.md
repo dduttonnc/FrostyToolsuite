@@ -10,7 +10,7 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 ## Not released yet
 
-DAI, DAV and MEA: ModData is rebuilt once on the next launch, nothing to delete.
+DAI, DAV, MEA, Dead Space and NFS Unbound: ModData is rebuilt once on the next launch, nothing to delete.
 
 ### New
 - Delete Everywhere (right-click a mod): deletes it from Frosty, every pack and your input folders. Files go to the Recycle Bin. It warns first, can make a full backup before deleting, and shows a report after
@@ -29,6 +29,7 @@ DAI, DAV and MEA: ModData is rebuilt once on the next launch, nothing to delete.
 - Restore From Backup shows the backup's age and what you'd lose (games, packs, categories) before you confirm
 - Restore From Backup: new Mods Only button brings the mods back without touching your settings
 - Backup file names include the time
+- Add Pack and Add Separator: just type the name and press Enter
 - Safety copies made before a restore are kept for 30 days
 - Linux: safety copies go to your own Documents folder, and saving a backup inside the Proton prefix asks first (tested on a Steam Deck)
 - Mods missing their .archive file can be moved to the Recycle Bin after a failed install
@@ -62,25 +63,35 @@ DAI, DAV and MEA: ModData is rebuilt once on the next launch, nothing to delete.
 
 ### Bug fixes
 - Rebuilding ModData that's already up to date no longer shows the swap mods warning twice
+- A game you moved comes back with its packs when you pick its new folder, and Frosty says what gets deleted when you remove a game
 - The Resources tab no longer freezes Frosty when 'Show conflicts only' is turned off
 - DAV, Dead Space and NFS Unbound: applying mods no longer skips the game's encrypted startup files (found by shoushou1106)
+- NFS Unbound: ModData is no longer rebuilt on every launch
 - Removing a mod that changed the game's startup files now takes its changes out on the next ModData build
 - Rebuilding the SDK works again for DAI and other older games
 - No more empty strip under the description of mods without screenshots (found by AdamRaichu)
 - Closing the Update Profile SDK window mid-update now stops the update first
 - Uninstall Mod(s) (was Remove Mod(s)) now also deletes the mod's .archive files
+- No more crash when launching a pack that still lists an uninstalled mod (found by flowersforthemachines)
 - Installing or updating a mod no longer touches the .archive files of mods with similar names
+- A broken or cut off .fbmod no longer keeps Frosty loading forever
 - No more crash when adding a mod again whose old .archive file was left behind
 - No more crash or lost mod when adding a file that's already in the Mods folder
+- Create Collection no longer closes Frosty when you save over an existing .zip
 - Export Pack now includes the .archive files some mods need, and collections, so the whole pack imports
 - Export Pack is much faster
+- Import Pack works again: it makes the pack instead of only installing its mods
 - The Not Installed drawer no longer sticks on 'Reading your input folders...' after you add a folder
 - Linux: the Installation Report no longer freezes Frosty
+- Linux: rebuilding ModData works when the game's files are read-only
 - DAI: no more DirectX 'CreateTexture2D' crash from converted .daimods like Blue Faction Uniforms in Haven (found by NoelMoonStone)
+- DAI: a reconfigured .daimod now shows its new settings in game on the next launch
+- Replacing an old-format .fbmod now rebuilds ModData. Packs that have one get theirs rebuilt once, for every game
 - Windows 11 24H2 and later: no more silent crash while a game opens (a Windows taskbar bug)
 - A mod missing its .archive file no longer makes the next mods in the same .zip fail too
 - Diagnostic Logging names Windows 11 correctly
 - No more Build/Rebuild ModData crash on a mod part that needs a plugin the game doesn't load. It's skipped with a warning
+- SWBF2: no more 'Index was out of range' crash from mods that add their own bundle (untested in game)
 - MEA: older texture mods with 4K upscales, like Suvi Tweak, no longer load forever before the main menu
 
 ## 1.7.9.1

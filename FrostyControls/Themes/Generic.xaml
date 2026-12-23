@@ -225,8 +225,8 @@
                             <Setter TargetName="strokeBorder"
                                     Property="BorderBrush"
                                     Value="{DynamicResource ControlBorderBrush}" />
-                            <Setter TargetName="content"
-                                    Property="TextElement.Foreground"
+                            <!-- [Fork] on the button itself, a text block in its content doesn't see the presenter's color -->
+                            <Setter Property="Foreground"
                                     Value="{DynamicResource FontColor}" />
                             <Setter TargetName="content"
                                     Property="Opacity"

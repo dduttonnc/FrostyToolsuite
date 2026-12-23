@@ -565,7 +565,9 @@ namespace FrostyModManager.Windows
                 try
                 {
                     await ScanGames();
-                    RefreshConfigurationList();
+                    // nothing found: a refresh would only ask about the missing game again
+                    if (configurations.Count > 0)
+                        RefreshConfigurationList();
                 }
                 catch
                 {
@@ -704,9 +706,7 @@ namespace FrostyModManager.Windows
             }
 
             // create
-            Config.AddGame(fi.Name.Remove(fi.Name.Length - 4), fi.DirectoryName);
-            configurations.Add(new FrostyConfiguration(fi.Name.Remove(fi.Name.Length - 4)) { NotSupported = IsNotSupported(fi.Name.Remove(fi.Name.Length - 4)), AntiCheat = HasAntiCheat(fi.Name.Remove(fi.Name.Length - 4)) });
-            Config.Save();
+            AddGame(fi.Name.Remove(fi.Name.Length - 4), fi.DirectoryName);
 
             ConfigurationListView.Items.Refresh();
             ApplyCategories();
@@ -753,6 +753,15 @@ namespace FrostyModManager.Windows
             }
         }
 
+        // [Fork] a saved game that isn't in the list was moved: it gets the new folder and keeps its packs
+        private void AddGame(string profile, string folder)
+        {
+            Config.AddGame(profile, folder);
+            Config.Add("GamePath", folder, ConfigScope.Game, profile);
+            Config.Save();
+            configurations.Add(new FrostyConfiguration(profile) { NotSupported = IsNotSupported(profile), AntiCheat = HasAntiCheat(profile) });
+        }
+
         private int AddGamesInFolder(string folder)
         {
             int count = 0;
@@ -773,8 +782,7 @@ namespace FrostyModManager.Windows
                         if (configurations.Any(c => c.ProfileName == profileName))
                             return false;
 
-                        Config.AddGame(profileName, fi.DirectoryName);
-                        configurations.Add(new FrostyConfiguration(profileName) { NotSupported = IsNotSupported(profileName), AntiCheat = HasAntiCheat(profileName) });
+                        AddGame(profileName, fi.DirectoryName);
                         return true;
                     });
                     if (added)
@@ -878,13 +886,15 @@ namespace FrostyModManager.Windows
 
         private void RemoveConfigurationButton_OnClick(object sender, RoutedEventArgs e)
         {
-            if (FrostyMessageBox.Show("Are you sure you want to remove this profile?", "Universal Frosty Mod Manager", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
-            {
-                FrostyConfiguration selectedItem = ConfigurationListView.SelectedItem as FrostyConfiguration;
+            if (!(ConfigurationListView.SelectedItem is FrostyConfiguration selectedItem))
+                return;
 
+            if (FrostyMessageBox.Show($"Are you sure you want to remove {selectedItem.GameName}?\r\n\r\nThis deletes its packs, load orders and mod categories. The mod files stay.\r\n\r\nIf the game was only moved, click No and use Modify, which keeps everything.", "Universal Frosty Mod Manager", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
+            {
                 Config.RemoveGame(selectedItem.ProfileName);
 
-                configurations.Remove(selectedItem);
+                // by name: a scan that ends meanwhile fills the list anew
+                configurations.Remove(configurations.FirstOrDefault(c => c.ProfileName == selectedItem.ProfileName));
                 ConfigurationListView.Items.Refresh();
                 ApplyCategories();
 
@@ -895,11 +905,13 @@ namespace FrostyModManager.Windows
         
         private void ModifyConfigurationButton_OnClick(object sender, RoutedEventArgs e)
         {
+            if (!(ConfigurationListView.SelectedItem is FrostyConfiguration selectedItem))
+                return;
+
             if (FrostyMessageBox.Show("Are you sure you want to change the game path for this profile?", "Universal Frosty Mod Manager", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
             {
-                FrostyConfiguration selectedItem = ConfigurationListView.SelectedItem as FrostyConfiguration;
-
-                ChangeGamePath(selectedItem.ProfileName, selectedItem.GameName);
+                if (ChangeGamePath(selectedItem.ProfileName, selectedItem.GameName))
+                    RefreshConfigurationList();
             }
         }
 
@@ -911,26 +923,30 @@ namespace FrostyModManager.Windows
                 rowPatchComboBox = null;
                 daiSaves = null;
 
-                foreach (string profile in Config.GameProfiles)
+                List<string> profiles = Config.GameProfiles;
+                for (int i = 0; i < profiles.Count; i++)
                 {
+                    string profile = profiles[i];
                     try
                     {
                         configurations.Add(new FrostyConfiguration(profile) { NotSupported = IsNotSupported(profile), AntiCheat = HasAntiCheat(profile) });
                     }
                     catch (FileNotFoundException)
                     {
-                        string displayName = ProfilesLibrary.GetProfileDisplayName(profile);
+                        string displayName = ProfilesLibrary.FindDisplayName(profile);
+                        string folder = Config.Get<string>("GamePath", "", ConfigScope.Game, profile);
                         
-                        MessageBoxResult result = FrostyMessageBox.Show($"{displayName} could not be found\n\nDo you want to remove this profile?\n\nSelecting 'No' will allow you to choose another location.", "Missing Profile", MessageBoxButton.YesNoCancel);
+                        MessageBoxResult result = FrostyMessageBox.Show($"{displayName} could not be found in:\r\n{folder}\r\n\r\nIf the game was moved, click No and pick its .exe in the new folder. Its packs stay as they are.\r\n\r\nClick Yes to remove the game from Frosty. This deletes its packs, load orders and mod categories. The mod files stay.\r\n\r\nClick Cancel to leave it out of the list for now. Nothing is deleted.", "Missing Profile", MessageBoxButton.YesNoCancel);
 
                         if (result == MessageBoxResult.Yes)
                         {
                             Config.RemoveGame(profile);
                             Config.Save();
                         }
-                        else if (result == MessageBoxResult.No)
+                        else if (result == MessageBoxResult.No && ChangeGamePath(profile, displayName))
                         {
-                            ChangeGamePath(profile, displayName);
+                            // the same game again, from its new folder
+                            i--;
                         }
                     }
                 }
@@ -940,7 +956,7 @@ namespace FrostyModManager.Windows
             });
         }
         
-        private void ChangeGamePath(string profile, string displayName)
+        private bool ChangeGamePath(string profile, string displayName)
         {
             OpenFileDialog ofd = new OpenFileDialog
             {
@@ -951,7 +967,7 @@ namespace FrostyModManager.Windows
             if (ofd.ShowDialog() == false)
             {
                 FrostyMessageBox.Show("No game executable chosen.", "Universal Frosty Mod Manager");
-                return;
+                return false;
             }
 
             FileInfo fi = new FileInfo(ofd.FileName);
@@ -960,13 +976,12 @@ namespace FrostyModManager.Windows
             if (!ProfilesLibrary.HasProfile(profile))
             {
                 FrostyMessageBox.Show("There was an error when trying to load game using specified profile.", "Universal Frosty Mod Manager");
-                return;
+                return false;
             }
             
             Config.Add("GamePath", fi.DirectoryName, ConfigScope.Game, profile);
             Config.Save();
-            
-            RefreshConfigurationList();
+            return true;
         }
 
         private void SelectConfiguration()
