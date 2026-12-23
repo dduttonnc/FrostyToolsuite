@@ -707,6 +707,11 @@ namespace Frosty.ModSupport
 
                                 // add in existing bundles
                                 var ebxEntry = m_am.GetEbxEntry(resource.Name);
+                                if (ebxEntry == null)
+                                {
+                                    App.Logger.LogWarning("{0}: {1} isn't in this game, so the mod's edits to it are left out", (fmod as IFrostyMod)?.ModDetails?.Title ?? "A mod", resource.Name);
+                                    return;
+                                }
                                 foreach (int bid in ebxEntry.Bundles)
                                 {
                                     bundles.Add(HashBundle(m_am.GetBundleEntry(bid)));

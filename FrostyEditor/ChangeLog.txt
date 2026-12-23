@@ -13,6 +13,7 @@ New:
 UI:
 - Mods made for a different version of the game no longer open the Installation Report when you add them. They keep the yellow warning triangle, and the Description tab and the description under Applied Mods now show a warning box that says the mod was made for an earlier or newer version of the game, or for DAV another store's copy, and there could be issues, with both game versions. To get the report back, turn on 'Report Mods Made for Another Game Version' (Options > Mods & ModData)
 - Remove Mod(s) is now called Uninstall Mod(s), in the right-click menu too. It still only deletes Frosty's own copy, so a mod that is also in an input folder goes back to Not Installed
+- Uninstalling a mod collection also deletes the mods inside it. Frosty now asks first and says how many
 - Applied Mods right-click menu: new Disable (or Enable) and Uninstall, next to Unapply. Tooltips say where the mod ends up
 - Options uses the sidebar layout in UI Version 1 too: groups on the left under a search box, the picked group's settings on the right. The page with tabs and the 'Options Sidebar' setting are gone
 - The ? above the description box in Options shows a tooltip, so it no longer looks like a button that does nothing
@@ -37,6 +38,7 @@ Performance:
 General:
 - .daimod files are only mentioned when Dragon Age: Inquisition is loaded: the Install Mod window only offers them there, and the Input Mod Folders description and Diagnostic Logging no longer name them
 - When the Mod Manager launches a game that needs Frosty's CryptBase.dll (every game except DAI) and it's missing from both Frosty's ThirdParty folder and the game folder, a box now says so before mods are applied, with Cancel and Launch Anyway. The log warns too. Without it the game won't load mods and can hang in the background or crash. Antivirus programs sometimes delete it (idea from shoushou1106)
+- Battlefield 1 and Battlefield V now have the Anti-cheat label and the warning before mods are applied, because they use EA's anti-cheat
 - Frosty 1.7.7.1 to 1.7.8 and the early 1.7.9 test builds came with the Mirror's Edge Catalyst offline fix in ThirdParty\MecOfflineFix, and some antivirus programs flag it. When the new version is installed over an old one, Frosty now deletes that old copy at startup. xpawelsky's own release of the fix, if you put it there yourself, and the fix in the game folder are left alone. If Frosty can't delete it, the log asks you to delete the folder yourself
 - An error Frosty can't recover from, like a crash inside Windows' own code, is now written to the log before Frosty closes. Frosty also checks the Windows event log at startup, and when Frosty crashed since the last run, the log gets a warning with the details
 - Mods inside a .zip, .7z or .rar that are bigger than 2 GB once unpacked now install, for every game. Before, Frosty unpacked the whole mod into memory, which can't hold more than 2 GB, so the install failed. Big mods are now written straight to disk, and a mod over 512 MB is checked from its first 1 MB only
@@ -65,7 +67,9 @@ Dead Space:
 Bug Fixes:
 - Build/Rebuild ModData: answering Yes to 'Rebuild it anyway?' no longer shows the swap mods and anti-cheat warnings a second time
 - A game you moved keeps its packs. When Frosty can't find it at the start, picking its new folder no longer lists your other games twice or closes Frosty, and Add and Scan bring the game back with its packs. The question, and Remove on the Load Profile window, now say that removing a game deletes its packs, load orders and mod categories
+- Scan no longer adds the original Dead Space (2008) in place of Dead Space (2023). It only adds a folder that has the game's data in it
 - Resources tab: turning off 'Show conflicts only' no longer freezes Frosty for minutes, and the box stays off when you switch tabs and come back, until Frosty is closed. Clicking a row no longer rebuilds the whole tab, and the tab only draws the rows on screen, so it stays quick with thousands of resources
+- Picking another pack updates the Applied ticks and In pack badges in the mod list right away. Before, mods could still show the last pack's
 - DAV, Dead Space and NFS Unbound: applying mods no longer skips the game's encrypted startup files. Frosty opened them with the game's key when loading but not when applying, which could break mods that need them (found by shoushou1106)
 - NFS Unbound: ModData is kept between launches. Before, it was rebuilt on every launch, even when nothing had changed
 - Build/Rebuild ModData puts the game's own initfs_win32 back after a mod that changed it is removed. Before, the modded copy stayed until ModData was deleted
@@ -94,6 +98,7 @@ Bug Fixes:
 - Diagnostic Logging names Windows 11 correctly. It showed Windows 10 on Windows 11 PCs
 - MEA: older .fbmods that make a texture bigger than the game's own, like Suvi Tweak's 4K textures, no longer load forever before the main menu. Frosty 1.7.1 to 1.7.9.1 had this problem
 - Build/Rebuild ModData no longer crashes on a mod with a part only a plugin can apply when that plugin isn't loaded for the game. The part is skipped and the log names it. A text change for a text table the game doesn't have is skipped the same way
+- SWBF2 and other games: a mod that changes the game's text no longer closes Frosty while mods are applied when your copy of the game doesn't have that text. That part is skipped and the log names it
 - SWBF2, Battlefield V and Star Wars Squadrons: a mod that adds its own bundle no longer closes Frosty with 'Index was out of range' when mods are applied (untested in game). Neither does a mod that needs another mod's bundle when that mod isn't applied: that part is skipped, and the log says so
 
 v1.7.9.1 - 2026.12.10.2

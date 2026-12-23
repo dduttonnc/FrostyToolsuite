@@ -929,6 +929,10 @@ namespace FrostyModManager
             selectedPack = packsComboBox.SelectedItem as FrostyPack;
             appliedModsList.ItemsSource = selectedPack?.AppliedMods;
 
+            // [Fork] the Applied ticks only change when the list refreshes
+            if (e.RemovedItems.Count > 0)
+                QueueFilterRefresh();
+
             if (selectedPack == null)
                 return;
 
@@ -1732,7 +1736,20 @@ namespace FrostyModManager
         private void uninstallModButton_Click(object sender, RoutedEventArgs e)
         {
             // Copy the selected items into a separate list to avoid modifying the collection while iterating.
-            UninstallMods(availableModsList.SelectedItems.OfType<IFrostyMod>().Distinct().ToList());
+            List<IFrostyMod> mods = availableModsList.SelectedItems.OfType<IFrostyMod>().Distinct().ToList();
+            if (CollectionModsToDelete(mods) > 0)
+                AskUninstallMods(mods);
+            else
+                UninstallMods(mods);
+        }
+
+        // [Fork] how many mods inside the collections go with them
+        private int CollectionModsToDelete(List<IFrostyMod> removing)
+        {
+            if (!Config.Get<bool>("DeleteCollectionMods", true))
+                return 0;
+            HashSet<string> inUse = ModFilesInUse(availableMods.Except(removing));
+            return removing.OfType<FrostyModCollection>().SelectMany(c => c.Mods).Select(m => Path.GetFullPath(m.Path)).Distinct(StringComparer.OrdinalIgnoreCase).Count(path => !inUse.Contains(path));
         }
 
         private void UninstallMods(List<IFrostyMod> removing)
@@ -3023,6 +3040,11 @@ namespace FrostyModManager
             question += mods.Count == 1
                 ? "\r\n\r\nIts file is deleted from Frosty's Mods folder and it's taken out of the current pack. Copies in your input folders stay."
                 : "\r\n\r\nTheir files are deleted from Frosty's Mods folder and they're taken out of the current pack. Copies in your input folders stay.";
+            int inside = CollectionModsToDelete(mods);
+            if (inside > 0)
+                question += inside == 1
+                    ? "\r\n\r\nThe mod inside the collection is deleted too, also if you had installed it on its own."
+                    : $"\r\n\r\nThe {inside} mods inside the collection{(mods.Count(m => m is FrostyModCollection) == 1 ? "" : "s")} are deleted too, also any you had installed on their own.";
             if (FrostyMessageBox.Show(question, "Uninstall Mod(s)", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
                 UninstallMods(mods);
         }

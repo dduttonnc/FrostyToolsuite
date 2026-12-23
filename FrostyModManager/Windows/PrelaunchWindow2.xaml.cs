@@ -777,6 +777,13 @@ namespace FrostyModManager.Windows
                     if (!ProfilesLibrary.HasProfile(profileName))
                         continue;
 
+                    // [Fork] the 2008 Dead Space has the same exe name as the remake
+                    if (!File.Exists(Path.Combine(fi.DirectoryName, "Data", "layout.toc")))
+                    {
+                        App.Logger?.Log("Scan: skipped {0}, there's no Data\\layout.toc next to it", fi.FullName);
+                        continue;
+                    }
+
                     bool added = Application.Current.Dispatcher.Invoke(() =>
                     {
                         if (configurations.Any(c => c.ProfileName == profileName))
@@ -998,7 +1005,7 @@ namespace FrostyModManager.Windows
         private static readonly string[] notSupportedProfiles = { "PVZ.Main_Win64_Retail", "Anthem", "NFSOL", "BF2042" };
 
         // [GW2 fix] games with single player that use EA's anti-cheat: they load, with a warning. Frosty never gets around anti-cheat
-        private static readonly string[] antiCheatProfiles = { "GW2.Main_Win64_Retail" };
+        private static readonly string[] antiCheatProfiles = { "GW2.Main_Win64_Retail", "bf1", "bfv" };
 
         public static bool IsNotSupported(string profile) => profile != null && notSupportedProfiles.Contains(profile, StringComparer.OrdinalIgnoreCase);
 

@@ -18,6 +18,7 @@ DAI, DAV, MEA, Dead Space and NFS Unbound: ModData is rebuilt once on the next l
 ### UI
 - Mods made for another game version no longer open the Installation Report. Their description shows a warning box with both game versions instead (the report can be turned back on in Options > Mods & ModData)
 - Remove Mod(s) is now called Uninstall Mod(s)
+- Uninstalling a mod collection asks first, because the mods inside it are deleted too
 - Right-click an applied mod to disable or uninstall it
 - Options has a sidebar with a search box in both layouts. The page with tabs is gone
 - The Untested Profile warning uses short game names
@@ -42,6 +43,7 @@ DAI, DAV, MEA, Dead Space and NFS Unbound: ModData is rebuilt once on the next l
 - .daimod files are only mentioned when Dragon Age: Inquisition is loaded
 - Crashes that left nothing in the log are now logged, and the next start adds any Frosty crash Windows recorded
 - Launch warns you when CryptBase.dll is missing, before the game hangs or crashes. Antivirus can delete it (idea from shoushou1106)
+- Battlefield 1 and Battlefield V have the Anti-cheat label and warning
 - Mods in a .zip, .7z or .rar that are over 2 GB once unpacked now install, for every game
 
 ### DAI
@@ -64,7 +66,9 @@ DAI, DAV, MEA, Dead Space and NFS Unbound: ModData is rebuilt once on the next l
 ### Bug fixes
 - Rebuilding ModData that's already up to date no longer shows the swap mods warning twice
 - A game you moved comes back with its packs when you pick its new folder, and Frosty says what gets deleted when you remove a game
+- Scan no longer adds the original Dead Space (2008) in place of the 2023 one
 - The Resources tab no longer freezes Frosty when 'Show conflicts only' is turned off
+- The Applied ticks in the mod list follow the pack you pick right away
 - DAV, Dead Space and NFS Unbound: applying mods no longer skips the game's encrypted startup files (found by shoushou1106)
 - NFS Unbound: ModData is no longer rebuilt on every launch
 - Removing a mod that changed the game's startup files now takes its changes out on the next ModData build
@@ -91,6 +95,7 @@ DAI, DAV, MEA, Dead Space and NFS Unbound: ModData is rebuilt once on the next l
 - A mod missing its .archive file no longer makes the next mods in the same .zip fail too
 - Diagnostic Logging names Windows 11 correctly
 - No more Build/Rebuild ModData crash on a mod part that needs a plugin the game doesn't load. It's skipped with a warning
+- SWBF2 and others: no more crash from a text mod when your copy of the game doesn't have that text
 - SWBF2: no more 'Index was out of range' crash from mods that add their own bundle (untested in game)
 - MEA: older texture mods with 4K upscales, like Suvi Tweak, no longer load forever before the main menu
 
