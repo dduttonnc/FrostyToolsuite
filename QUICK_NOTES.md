@@ -18,7 +18,7 @@ DAI, DAV, MEA, Dead Space and NFS Unbound: ModData is rebuilt once on the next l
 ### UI
 - Mods made for another game version no longer open the Installation Report. Their description shows a warning box with both game versions instead (the report can be turned back on in Options > Mods & ModData)
 - Remove Mod(s) is now called Uninstall Mod(s)
-- Uninstalling a mod collection asks first, because the mods inside it are deleted too
+- Uninstalling a mod collection asks first and keeps the mods you had before it or that your packs use. Uninstalled mods go to the Recycle Bin
 - Right-click an applied mod to disable or uninstall it
 - Options has a sidebar with a search box in both layouts. The page with tabs is gone
 - The Untested Profile warning uses short game names
@@ -97,6 +97,7 @@ DAI, DAV, MEA, Dead Space and NFS Unbound: ModData is rebuilt once on the next l
 - Export Pack now includes the .archive files some mods need, and collections, so the whole pack imports
 - Export Pack is much faster
 - Import Pack works again: it makes the pack instead of only installing its mods
+- Packs with % or letters like é in the name can be launched, in DAI and MEA too
 - The Not Installed drawer no longer sticks on 'Reading your input folders...' after you add a folder
 - Linux: the Installation Report no longer freezes Frosty
 - Linux: Launch starts Steam copies with mods again, DatapathFix no longer gets in the way (found by MrFreckle)

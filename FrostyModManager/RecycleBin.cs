@@ -30,18 +30,23 @@ namespace FrostyModManager
         private const int E_ABORT = unchecked((int)0x80004004);
 
         // null when the file went to the Recycle Bin, otherwise the reason it didn't
-        public static string Send(string path, IntPtr owner)
+        public static string Send(string path, IntPtr owner) => Send(path, owner, out _);
+
+        // binCantTakeIt: this file never goes to the bin, so only a delete for good is left
+        public static string Send(string path, IntPtr owner, out bool binCantTakeIt)
         {
+            binCantTakeIt = false;
             path = Path.GetFullPath(path);
             if (!File.Exists(path))
                 return "the file is no longer there";
 
             string problem = null;
+            bool noBin = false;
             Thread thread = new Thread(() =>
             {
                 try
                 {
-                    problem = WineSupport.IsWine ? SendWine(path) : SendWindows(path, owner);
+                    problem = WineSupport.IsWine ? SendWine(path) : SendWindows(path, owner, out noBin);
                 }
                 catch (Exception e)
                 {
@@ -53,13 +58,15 @@ namespace FrostyModManager
             thread.Start();
             thread.Join();
 
+            binCantTakeIt = noBin || (WineSupport.IsWine && problem != null);
             if (problem == null && File.Exists(path))
                 problem = $"the {Name} didn't take it";
             return problem;
         }
 
-        private static string SendWindows(string path, IntPtr owner)
+        private static string SendWindows(string path, IntPtr owner, out bool noBin)
         {
+            noBin = false;
             DeleteSink sink = new DeleteSink();
             IFileOperation operation = (IFileOperation)new FileOperation();
             object item = null;
@@ -77,6 +84,7 @@ namespace FrostyModManager
                 operation.DeleteItem((IShellItem)item, sink);
                 result = operation.PerformOperations();
 
+                noBin = sink.NoBin || IsBinProblem(sink.Result) || IsBinProblem(result);
                 if (sink.NoBin)
                     return "this drive has no Recycle Bin, or it's turned off";
                 if (sink.DeletedForGood && !File.Exists(path))
@@ -154,6 +162,9 @@ namespace FrostyModManager
                 return "it couldn't be moved to the trash: " + e.Message;
             }
         }
+
+        // not "too big": Windows asks about that one, and a No keeps the file
+        private static bool IsBinProblem(int result) => new[] { 0x80270036, 0x80270038, 0x8027003A }.Contains(unchecked((uint)result));
 
         private static string Describe(int result)
         {
