@@ -14,7 +14,7 @@ Mod Manager changes, and changes the two programs share, are in [PATCH_NOTES.md]
 
 Frosty Editor changes. Changes it shares with the Mod Manager (game support, cache, applying mods, launching) are in PATCH_NOTES.md. https://github.com/dduttonnc/FrostyToolsuite
 
-v1.8 - 2026.12.26.2
+v1.8 - 2026.12.23.2
 --------
 The Editor was not released in this version. The changes below will be in the first Editor release.
 
