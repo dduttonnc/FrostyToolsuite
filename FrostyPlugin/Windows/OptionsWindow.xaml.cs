@@ -1358,7 +1358,7 @@ namespace Frosty.Core.Windows
 
         [Category("Mods")]
         [DisplayName("Repair Blurry Mod Outfits (Experimental)")]
-        [Description("Outfit mods made with Frosty Editor can look blurry or smeary in game, mostly with FSR, XeSS or Frame Generation on: the game draws their parts into its depth pass only when the shaders the mod links match the depth copies in its mesh, and the Editor did not keep the two in step. When on, Frosty rebuilds those copies while applying mods. The mod files are not changed.\r\n\r\nIt also fills depth copies that hold nothing, which some creators emptied on purpose to drop a mesh's shadow, so that mesh gets its shadow back. A mesh whose parts already write depth the way the game does is left alone.\r\n\r\nChanging this rebuilds ModData on the next launch.")]
+        [Description("Fixes outfit mods that look blurry or smeared with FSR, XeSS or Frame Generation on, and restores shadows some mods lost. The mod files aren't changed.\r\n\r\nMeshes that use their visible parts for depth, like nude bodies and some cloth garments, are left as they are, and so is a mesh whose parts already write depth the way the game does.\r\n\r\nChanging this rebuilds ModData on the next launch.")]
         [EbxFieldMeta(EbxFieldType.Struct)]
         [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
         public CustomComboData<string, string> DepthRepair { get; set; }
