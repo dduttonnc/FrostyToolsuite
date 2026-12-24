@@ -5,6 +5,7 @@ using FrostySdk.Managers;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using FrostySdk.Managers.Entries;
 using System.Diagnostics;
@@ -945,7 +946,8 @@ namespace Frosty.ModSupport
                                             isModified = true;
                                         }
                                     }
-                                    foreach (string name in modifiedBundle.Add.Res)
+                                    // [Fork] name order, since the set is in the order the threads finished
+                                    foreach (string name in modifiedBundle.Add.Res.OrderBy(n => n, StringComparer.Ordinal))
                                     {
                                         ResAssetEntry entry = parent.m_modifiedRes[name];
                                         DbObject newObj = DbObject.CreateObject();
@@ -1046,6 +1048,8 @@ namespace Frosty.ModSupport
                                         chunkAssetInfo.Add(info);
                                     }
                                 }
+
+                                resAssetInfo = PlaceInsertedRes(resAssetInfo);
 
                                 totalAssetInfo.AddRange(ebxAssetInfo);
                                 totalAssetInfo.AddRange(resAssetInfo);
@@ -1798,6 +1802,29 @@ namespace Frosty.ModSupport
                     Seconds = runWatch.Elapsed.TotalSeconds;
                     Phase = null;
                 }
+            }
+
+            private static uint ResTypeOf(AssetInfo info) => (uint)info.Asset.GetValue<int>("resType");
+
+            // [Fork] the game expects res by type (found by BreakfastBrainz2); base res never move, their data is read in base order
+            private static List<AssetInfo> PlaceInsertedRes(List<AssetInfo> resAssetInfo)
+            {
+                List<AssetInfo> inserted = resAssetInfo.Where(info => info.Inserted).OrderBy(ResTypeOf).ToList();
+                List<AssetInfo> placed = new List<AssetInfo>(resAssetInfo.Count);
+                int next = 0;
+
+                foreach (AssetInfo info in resAssetInfo)
+                {
+                    if (info.Inserted)
+                        continue;
+
+                    while (!info.Removed && next < inserted.Count && ResTypeOf(inserted[next]) < ResTypeOf(info))
+                        placed.Add(inserted[next++]);
+                    placed.Add(info);
+                }
+
+                placed.AddRange(inserted.Skip(next));
+                return placed;
             }
 
             // [Fork] a game bundle read from the file only where asked, instead of all of it copied into memory

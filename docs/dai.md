@@ -10,7 +10,7 @@ What's different about DAI, and the DAI specific code. For the general flow see 
 - Superbundles come in both kinds. Many are cas based, but some are binary (bundles and data inside the .sb), the Trespasser levels for example. See [Binary superbundles](#binary-superbundles).
 - Patched binary superbundle data is merged once at cache build and kept in `Caches\dragonage_sbdata.cas`. A cache without it breaks mod building.
 
-Data numbers in `DataVersions.cs` today: cache revision 0, ModData version 12.
+Data numbers in `DataVersions.cs` today: cache revision 0, ModData version 13.
 
 ## Chunks and the chunk superbundles
 
@@ -92,6 +92,7 @@ A .daimod also gives a changed mesh brand-new chunk ids: it removes the game's m
 - The chunk meta list isn't always in the same order as the chunk list (seen in the Trespasser bundles). Code that drops a chunk has to find its meta by `h32`, not by position (`m_removedChunkHashes` in the executor).
 - The game's patched binary bundles are deltas of the base .sb, so they can't be read without it. The header is rebuilt first (`LegacyBinarySbReader.PatchStream`), from big-endian u32 ops where the top byte is `0x00` copy N bytes from the base, `0x40` skip N base bytes, `0x80` copy N bytes from the patch. Then the data (`CasReader.ReadPatched`), where the top 4 bits are `0` copy N base blocks, `1` and `2` merge a base block with patch bytes, `3` read N blocks from the patch, `4` skip N base blocks.
 - Bundles the Mod Manager writes into ModData have a full header, and their data only uses ops `0`, `3` and `4`.
+- Res are stored by `resType`, unsigned, in every binary bundle checked so far (DAI and Garden Warfare 2). Res a mod adds are placed between them by type (`PlaceInsertedRes`), and the game's own never change places, because the delta reads the base data in that order. Cas bundles have no such order.
 - When a mod modifies a chunk in a binary bundle, the bundle keeps the chunk's old meta (`firstMip`) and sha1. Not seen causing trouble so far.
 
 ## The 63 bone limit
