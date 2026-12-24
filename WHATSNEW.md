@@ -5,6 +5,7 @@ The full list is in [QUICK_NOTES.md](https://github.com/dduttonnc/FrostyToolsuit
 After updating, ModData is automatically rebuilt once for Dragon Age: Inquisition, The Veilguard, Mass Effect: Andromeda, Dead Space and NFS Unbound.
 
 **Support Discord:** https://discord.gg/Fwxf3sxRu5
+
 **Non-Discord Support:** https://www.nexusmods.com/dragonageinquisition/mods/4697?tab=bugs 
 
 ## New in 1.8
@@ -12,7 +13,7 @@ After updating, ModData is automatically rebuilt once for Dragon Age: Inquisitio
 - **DAV Blurry Outfits**: turn on Repair Blurry Mod Outfits and outfit mods that blur or smear with FSR, XeSS or frame generation look sharp again. Off by default.
 - **DAV: Swap Library Mods:** Frosty now combines the bundles of all your swap mods, so you usually don't need a custom swap library. Experimental, on by default.
 - **DAI:** hair that only showed on Ultra can show on all settings. Experimental, off by default.
-- **Delete Everywhere**:Right-click, Delete Everywhere. This deletes the mod from frosty and all folders listed in options under input. Files go to the Recycle Bin.
+- **Delete Everywhere**: Right-click, Delete Everywhere. This deletes the mod from Frosty and all folders listed in options under input. Files go to the Recycle Bin.
 - **Safer restores**: before you restore a backup, UFMM shows what you would lose if anything
 - **DSR (2023):** Mods that change text in game now work properly
 
@@ -35,7 +36,7 @@ After updating, ModData is automatically rebuilt once for Dragon Age: Inquisitio
 | Veilguard, Dead Space (2023) and NFS Unbound | No                                        | Made for Veilguard or DSR in 2 different versions | All three, next to Inquisition, Andromeda and the Battlefront games |
 | Several Veilguard swap mods at once          | No Veilguard support                      | Needs a custom swap library                       | Combined for you (experimental)                                     |
 | Two mods change the same outfit              | Only in the conflict list                 | Only in the conflict list                         | Warns you before launch and lets you choose                         |
-| Back up settings, packs and mods             | By hand                                   | By hand                                           | Full backup with built in and restore                               |
+| Back up settings, packs and mods             | By hand                                   | By hand                                           | Full backup and restore built in                                    |
 | Find installed games                         | Scan reads the Windows registry           | Scan reads the Windows registry                   | Scan also reads your Steam and Epic libraries (Epic untested)       |
 | Mods over 2 GB in a .zip                     | Fails                                     | Fails                                             | Installs                                                            |
 | Sharing a pack                               | Leaves out .archive files and collections | Leaves out .archive files and collections         | Complete                                                            |
