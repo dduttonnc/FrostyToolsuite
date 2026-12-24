@@ -2,7 +2,7 @@
 
 The full list is in [QUICK_NOTES.md](https://github.com/dduttonnc/FrostyToolsuite/blob/main/QUICK_NOTES.md).
 
-After updating, ModData is automatically rebuilt once for Dragon Age: Inquisition, The Veilguard, Mass Effect: Andromeda, Dead Space and NFS Unbound. Editor to be released soon for testing!
+After updating, ModData is automatically rebuilt once for Dragon Age: Inquisition, The Veilguard, Mass Effect: Andromeda, Dead Space and NFS Unbound. Editor is in testing.
 
 **Support Discord:** https://discord.gg/Fwxf3sxRu5
 
@@ -10,20 +10,19 @@ After updating, ModData is automatically rebuilt once for Dragon Age: Inquisitio
 
 ## New in 1.8 vs 1.0.6.3 and 1.0.7
 - **General:**
-  - Support for multiple games
+  - DAI, DAV, MEA, Dead Space and NFS Unbound all in one Mod Manager
   - Add categories manually (right-click a category to turn on manual mode) or let the MM handle it (set by mod creators).
   - Much faster SDK, cache, and Mod apply using optimized code in parallel (use CPU core settings in app) - especially for DAI/DAV.
+  - **Delete Everywhere**: Right-click, Delete Everywhere. This deletes the mod from Frosty and all folders listed in options under input. Files go to the Recycle Bin.
+  - **Safer restores**: before you restore a backup, UFMM shows what you would lose if anything
 - **DAI:**
   - Full support for .daimods (no need to use DAI MM anymore and **MUST** set the game to a vanilla state if coming from DAI MM). 
   - Adds support for scripted .daimods and reconfiguring without reinstalling them
   - Hair that only showed on Ultra can show on all settings. Experimental, off by default.
-  - Fixes mods that cause spikey shadows, spikey outlines, or "exploding" gear
+  - Fixes mods that cause spiky shadows, spiky outlines, or "exploding" gear
 - **DAV**
   - FSR Blurry Outfits: Turn on Repair Blurry Mod Outfits and outfit mods that blur or smear with FSR, XeSS, or frame generation look sharp again. Off by default.
   - Swap Library Mods: Frosty now combines the bundles of all your swap mods, so you usually don't need a custom swap library. Experimental, on by default.
-
-- **Delete Everywhere**: Right-click, Delete Everywhere. This deletes the mod from Frosty and all folders listed in options under input. Files go to the Recycle Bin.
-- **Safer restores**: before you restore a backup, UFMM shows what you would lose if anything
 
 ## Fixed in 1.8
 
