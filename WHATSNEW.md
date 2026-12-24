@@ -1,4 +1,4 @@
-# What's new in Universal Frosty Mod Manager (UFMM) 1.8
+# What's new in Universal Frosty Mod Manager (UFMM) 
 
 The full list is in [QUICK_NOTES.md](https://github.com/dduttonnc/FrostyToolsuite/blob/main/QUICK_NOTES.md).
 
@@ -8,21 +8,29 @@ After updating, ModData is automatically rebuilt once for Dragon Age: Inquisitio
 
 **Non-Discord Support:** https://www.nexusmods.com/dragonageinquisition/mods/4697?tab=bugs 
 
-## New in 1.8
-- **General:** Add categories manually (right click a category to turn on manual mode) or let the MM handle it (set by mod creators)
-- **DAV Blurry Outfits**: turn on Repair Blurry Mod Outfits and outfit mods that blur or smear with FSR, XeSS, or frame generation look sharp again. Off by default.
-- **DAV: Swap Library Mods:** Frosty now combines the bundles of all your swap mods, so you usually don't need a custom swap library. Experimental, on by default.
-- **DAI:** Full support for .daimods (no need to use DAI MM anymore). 
-- **DAI:** Hair that only showed on Ultra can show on all settings. Experimental, off by default.
+## New in 1.8 vs 1.0.6.3 and 1.0.7
+- **General:**
+  - Support for multiple games
+  - Add categories manually (right-click a category to turn on manual mode) or let the MM handle it (set by mod creators).
+  - Much faster SDK, cache, and Mod apply using optimized code in parallel (use CPU core settings in app) - especially for DAI/DAV.
+- **DAI:**
+  - Full support for .daimods (no need to use DAI MM anymore and **MUST** set the game to a vanilla state if coming from DAI MM). 
+  - Adds support for scripted .daimods and reconfiguring without reinstalling them
+  - Hair that only showed on Ultra can show on all settings. Experimental, off by default.
+  - Fixes mods that cause spikey shadows, spikey outlines, or "exploding" gear
+- **DAV**
+  - FSR Blurry Outfits: Turn on Repair Blurry Mod Outfits and outfit mods that blur or smear with FSR, XeSS, or frame generation look sharp again. Off by default.
+  - Swap Library Mods: Frosty now combines the bundles of all your swap mods, so you usually don't need a custom swap library. Experimental, on by default.
+
 - **Delete Everywhere**: Right-click, Delete Everywhere. This deletes the mod from Frosty and all folders listed in options under input. Files go to the Recycle Bin.
 - **Safer restores**: before you restore a backup, UFMM shows what you would lose if anything
-- **DSR (2023):** Mods that change text in game now work properly
 
 ## Fixed in 1.8
 
 - **DAI:** converted .daimods like Blue Faction Uniforms no longer crash the game in Haven
 - **MEA:** older 4K texture mods like Suvi Tweak no longer cause infinite loading
 - **DSR on Steam:** Frosty starts Steam first when it's closed, so the game no longer stops with 'Unable to initialize SteamAPI'
+- **DSR (2023):** Mods that change text in game now work properly
 - **General**
   - No more silent crash on Windows 11 24H2 and later while a game opens
   - Import Pack makes the pack again, and Export Pack includes every file the mods need
