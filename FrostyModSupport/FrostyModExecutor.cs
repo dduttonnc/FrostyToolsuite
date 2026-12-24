@@ -3042,6 +3042,9 @@ namespace Frosty.ModSupport
                 return -1;
             }
 
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace))
+                SteamFirst.Wait(m_fs.BasePath, Logger, cancelToken);
+
             // launch the game (redirecting to the modPath directory)
             Logger.Log("Launching Game");
 

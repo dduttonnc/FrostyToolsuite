@@ -60,6 +60,14 @@
                             <ComboBoxItem Content="No"/>
                         </ComboBox>
                     </StackPanel>
+                    <!-- [DS fix] Launch Steam First from Options > Dead Space, as Yes / No -->
+                    <StackPanel Orientation="Horizontal" Margin="10,0,0,0" Visibility="Collapsed" ToolTip="Starts Steam if it's closed and waits until it's&#x0a;signed in before Dead Space is launched.&#x0a;Without Steam the game can't start.&#x0a;&#x0a;Same setting as Launch Steam First in&#x0a;Options > Dead Space, where you can also&#x0a;change the longest wait." Loaded="SteamFirstPanel_Loaded">
+                        <TextBlock Text="Launch Steam First:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                        <ComboBox Width="58" Height="24" Margin="6,0,0,0" Padding="4,2,4,2" VerticalAlignment="Center" SelectionChanged="SteamFirstComboBox_SelectionChanged" DropDownOpened="PatchComboBox_DropDownOpened" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
+                            <ComboBoxItem Content="Yes"/>
+                            <ComboBoxItem Content="No"/>
+                        </ComboBox>
+                    </StackPanel>
                 </StackPanel>
             </Grid>
         </DataTemplate>
@@ -557,6 +565,13 @@
                         <ComboBoxItem Content="No"/>
                     </ComboBox>
                 </StackPanel>
+                <StackPanel x:Name="SimpleSteamFirstPanel" Orientation="Horizontal" Margin="0,0,12,0" Visibility="Collapsed" ToolTip="Starts Steam if it's closed and waits until it's&#x0a;signed in before Dead Space is launched.&#x0a;Without Steam the game can't start.&#x0a;&#x0a;Same setting as Launch Steam First in&#x0a;Options > Dead Space, where you can also&#x0a;change the longest wait.">
+                    <TextBlock Text="Launch Steam First:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                    <ComboBox Width="58" Height="22" Margin="6,0,0,0" Padding="4,1,4,1" VerticalAlignment="Center" SelectionChanged="SteamFirstComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
+                        <ComboBoxItem Content="Yes"/>
+                        <ComboBoxItem Content="No"/>
+                    </ComboBox>
+                </StackPanel>
                 <StackPanel x:Name="SimpleShadowPanel" Orientation="Horizontal" Margin="0,0,12,0" Visibility="Collapsed" ToolTip="Fixes outfit mods whose shadows stretch out,&#x0a;or whose coat tails and other parts&#x0a;shoot out into long spikes.&#x0a;The mod files are not changed.&#x0a;&#x0a;Same setting as Fix Stretched Mod Outfits in&#x0a;Options > Dragon Age Inquisition.&#x0a;Changing it rebuilds ModData on the next launch.">
                     <TextBlock Text="Fix Mod Outfits:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
                     <ComboBox Width="58" Height="22" Margin="6,0,0,0" Padding="4,1,4,1" VerticalAlignment="Center" SelectionChanged="ShadowComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
@@ -762,6 +777,16 @@
                                         <ComboBoxItem Content="No"/>
                                     </ComboBox>
                                 </StackPanel>
+                                <StackPanel x:Name="V3SteamFirstPanel" Orientation="Horizontal" Margin="12,10,12,10" Visibility="Collapsed">
+                                    <StackPanel Width="250">
+                                        <TextBlock Text="Launch Steam First" Foreground="{DynamicResource FontColor}"/>
+                                        <TextBlock Text="Starts Steam if it's closed and waits until it's signed in before the game is launched. Without Steam, Dead Space can't start." FontSize="10.5" Foreground="{DynamicResource SecondaryFontBrush}" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                    <ComboBox Width="70" Height="24" Margin="12,0,0,0" Padding="4,2,4,2" VerticalAlignment="Center" SelectionChanged="SteamFirstComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
+                                        <ComboBoxItem Content="Yes"/>
+                                        <ComboBoxItem Content="No"/>
+                                    </ComboBox>
+                                </StackPanel>
                                 <TextBlock x:Name="V3NoOptionsText" Text="This game has no extra options." Margin="12,10,12,10" Foreground="{DynamicResource SecondaryFontBrush}"/>
                             </StackPanel>
                         </Border>
@@ -896,6 +921,13 @@
                             <StackPanel x:Name="V4SteamRestartPanel" Orientation="Horizontal" Margin="0,0,14,0" Visibility="Collapsed" ToolTip="Last resort, Steam copies only. Leave it off unless&#x0a;the game closes right after launch with mods and&#x0a;Early Mod Loader and removing Compatibility settings&#x0a;from Steam and the game didn't help.&#x0a;Keeps Steam from restarting Veilguard.&#x0a;The Steam overlay may not show.&#x0a;&#x0a;Same setting as Skip Steam Restart in&#x0a;Options > Dragon Age The Veilguard.">
                                 <TextBlock Text="Skip Steam Restart" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
                                 <ComboBox Width="56" Margin="6,0,0,0" Style="{StaticResource LpSmallCombo}" SelectionChanged="SteamRestartComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
+                                    <ComboBoxItem Content="Yes"/>
+                                    <ComboBoxItem Content="No"/>
+                                </ComboBox>
+                            </StackPanel>
+                            <StackPanel x:Name="V4SteamFirstPanel" Orientation="Horizontal" Margin="0,0,14,0" Visibility="Collapsed" ToolTip="Starts Steam if it's closed and waits until it's&#x0a;signed in before Dead Space is launched.&#x0a;Without Steam the game can't start.&#x0a;&#x0a;Same setting as Launch Steam First in&#x0a;Options > Dead Space, where you can also&#x0a;change the longest wait.">
+                                <TextBlock Text="Launch Steam First" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                                <ComboBox Width="56" Margin="6,0,0,0" Style="{StaticResource LpSmallCombo}" SelectionChanged="SteamFirstComboBox_SelectionChanged" PreviewMouseWheel="PatchComboBox_PreviewMouseWheel">
                                     <ComboBoxItem Content="Yes"/>
                                     <ComboBoxItem Content="No"/>
                                 </ComboBox>
