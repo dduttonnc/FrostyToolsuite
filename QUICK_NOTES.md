@@ -66,7 +66,7 @@ DAI, DAV, MEA, Dead Space and NFS Unbound: ModData is rebuilt once on the next l
 - Older texture mods with 4K upscales, like Suvi Tweak, no longer load forever before the main menu
 
 ### Dead Space
-- For now, Steam copies need Steam running before you launch the game from Frosty (will be fixed in 1.8.1)
+- Steam copies: Frosty starts Steam first if it's closed, so no more 'Unable to initialize SteamAPI'. The new 'Launch Steam First' option turns it off
 - Mods that change the game's text now apply it, like DEAD SPACE - RE-ENGINEERED's difficulty and suit names
 
 ### SWBF2

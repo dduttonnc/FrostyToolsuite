@@ -78,7 +78,7 @@ MEA:
 - Older .fbmods that make a texture bigger than the game's own, like Suvi Tweak's 4K textures, no longer load forever before the main menu. Frosty 1.7.1 to 1.7.9.1 had this problem
 
 Dead Space:
-- Known issue: for now, Steam copies need Steam running before you launch the game from Frosty. This will be fixed in 1.8.1
+- New 'Launch Steam First' option for Steam copies, on by default (Options > Dead Space, or the Load Profile window). If Steam is closed, Frosty starts it and waits until it's signed in before it launches the game, so the game no longer stops with 'Unable to initialize SteamAPI'. If Steam is already running, there is no wait. 'Longest Wait for Steam' sets how many seconds Frosty waits at most (60 by default). If Steam often updates itself on start, set a longer wait
 - Mods that change the game's text now apply it, like the new difficulty and suit names in DEAD SPACE - RE-ENGINEERED. Before, building ModData crashed on them. The Bioware Localization plugin now loads for Dead Space in the Mod Manager (not in the Editor yet)
 
 NFS Unbound:
