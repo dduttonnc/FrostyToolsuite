@@ -26,6 +26,8 @@ After updating, ModData is automatically rebuilt once for Dragon Age: Inquisitio
   - No more silent crash on Windows 11 24H2 and later while a game opens
   - Import Pack makes the pack again, and Export Pack includes every file the mods need
   - A pack that still lists an uninstalled mod no longer crashes Frosty
+  - Uninstalling a collection keeps the mods you had before it or that your packs use, and uninstalled mods go to the Recycle Bin
+  - Packs with % or letters like é in the name can be launched
   - Mods bigger than 2 GB install from a .zip, .7z or .rar
   - Adding, removing and uninstalling lots of mods at once is much faster
 
