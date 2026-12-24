@@ -12,9 +12,9 @@ Frosty Editor changes are in [EDITOR_CHANGELOG.md](EDITOR_CHANGELOG.md).
 
 Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[DS fix]`, `[SWBF2 fix]`, `[MEC fix]`, `[NFSU fix]` and `[SWBF fix]` for those games' own changes, `[Linux fix]` for Wine and Proton).
 
-## Not released yet
+## 1.8
 
-Data numbers: DAI ModData 10 -> 12, DAV ModData 2 -> 3, MEA ModData 2 -> 3, Dead Space and NFS Unbound ModData 2 -> 3 (for the encrypted initfs fix).
+Tag `2026.12.26.2`. Data numbers: DAI ModData 10 -> 12, DAV ModData 2 -> 3, MEA ModData 2 -> 3, Dead Space and NFS Unbound ModData 2 -> 3 (for the encrypted initfs fix).
 
 ### New
 - Delete Everywhere, on applied, installed and Not Installed mods (list and drawer), several at once. `ModDelete.Planner` works from a fresh `InputMods.Scan`: an installed mod's `.fbmod`, `.archive` files and `DAI originals` copy, plus the input copies whose `DuplicateKey` (with `InstalledName`, so a `.daimod` matches its `.fbmod`) and SHA-256 content both match. An archive only counts when the mod is its only `.fbmod`/`.daimod` and it has no archive, `.fbpack` or `.fbcollection` in it. Split archives are left alone. Nothing in a game's Mods folder is treated as an input copy. A mod an installed collection lists is refused. `ModDelete.Run` takes the mod out of all packs, deletes its own file first, and puts the packs back when that file can't be deleted. An `.archive` stays when its `.fbmod` does. Pack entries are matched by file (`SameModFile`), since a pack keeps the old object after a mod is installed again (`FrostyModManager/ModDelete.cs` (new), `FrostyModManager/Windows/MainWindow.Delete.cs` (new), `FrostyModManager/Windows/DeleteModsWindow.xaml` (new), `FrostyModManager/Windows/DeleteModsWindow.xaml.cs` (new))
