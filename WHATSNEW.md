@@ -35,7 +35,7 @@ After updating, ModData is automatically rebuilt once for Dragon Age: Inquisitio
 
 |                                              | Original Frosty 1.0.6.3                   | 1.0.7                                             | This version                                                        |
 | -------------------------------------------- | ----------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------- |
-| Veilguard, Dead Space (2023) and NFS Unbound | No                                        | Made for Veilguard or DSR in 2 different versions | All three, next to Inquisition, Andromeda and the Battlefront games |
+| Veilguard, Dead Space (2023) and NFS Unbound | No                                        | Made for Veilguard, NFSU, or DSR in 2 different versions | All three, next to Inquisition, Andromeda and the Battlefront games |
 | Several Veilguard swap mods at once          | No Veilguard support                      | Needs a custom swap library                       | Combined for you (experimental)                                     |
 | Two mods change the same outfit              | Only in the conflict list                 | Only in the conflict list                         | Warns you before launch and lets you choose                         |
 | Back up settings, packs and mods             | By hand                                   | By hand                                           | Full backup and restore built in                                    |
