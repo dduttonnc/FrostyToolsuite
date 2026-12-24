@@ -12,7 +12,7 @@ This version runs Dragon Age: Inquisition, Dragon Age: The Veilguard and Mass Ef
 * Dragon Age: Inquisition (EA app, Steam)
 * Dragon Age: The Veilguard (EA app, Steam)
 * Mass Effect: Andromeda (EA app, Steam)
-* Dead Space (2023) (EA app, Steam). For now, Steam has to be running before you launch it from Frosty. This will be fixed in 1.8.1
+* Dead Space (2023) (EA app, Steam). For now, Steam copies need Steam running before you launch it from Frosty. This will be fixed in 1.8.1
 * Star Wars Battlefront (2015) (EA app)
 * Star Wars Battlefront II (EA app)
 * Mirror's Edge Catalyst (EA app, needs xpawelsky's offline fix)
