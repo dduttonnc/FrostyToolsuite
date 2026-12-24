@@ -1,0 +1,43 @@
+# What's new in Universal Frosty Mod Manager (UFMM) 1.8
+
+The full list is in [QUICK_NOTES.md](https://github.com/dduttonnc/FrostyToolsuite/blob/main/QUICK_NOTES.md).
+
+After updating, ModData is automatically rebuilt once for Dragon Age: Inquisition, The Veilguard, Mass Effect: Andromeda, Dead Space and NFS Unbound.
+
+**Support Discord:** https://discord.gg/Fwxf3sxRu5
+**Non-Discord Support:** https://www.nexusmods.com/dragonageinquisition/mods/4697?tab=bugs 
+
+## New in 1.8
+
+- **DAV Blurry Outfits**: turn on Repair Blurry Mod Outfits and outfit mods that blur or smear with FSR, XeSS or frame generation look sharp again. Off by default.
+- **DAV: Swap Library Mods:** Frosty now combines the bundles of all your swap mods, so you usually don't need a custom swap library. Experimental, on by default.
+- **DAI:** hair that only showed on Ultra can show on all settings. Experimental, off by default.
+- **Delete Everywhere**:Right-click, Delete Everywhere. This deletes the mod from frosty and all folders listed in options under input. Files go to the Recycle Bin.
+- **Safer restores**: before you restore a backup, UFMM shows what you would lose if anything
+- **DSR (2023):** Mods that change text in game now work properly
+
+## Fixed in 1.8
+
+- **DAI:** converted .daimods like Blue Faction Uniforms no longer crash the game in Haven
+- **MEA:** older 4K texture mods like Suvi Tweak no longer cause infinite loading
+- **DSR on Steam:** Frosty starts Steam first when it's closed, so the game no longer stops with 'Unable to initialize SteamAPI'
+- **General**
+  - No more silent crash on Windows 11 24H2 and later while a game opens
+  - Import Pack makes the pack again, and Export Pack includes every file the mods need
+  - A pack that still lists an uninstalled mod no longer crashes Frosty
+  - Mods bigger than 2 GB install from a .zip, .7z or .rar
+  - Adding, removing and uninstalling lots of mods at once is much faster
+
+## Coming from an older Frosty?
+
+|                                              | Original Frosty 1.0.6.3                   | 1.0.7                                             | This version                                                        |
+| -------------------------------------------- | ----------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------- |
+| Veilguard, Dead Space (2023) and NFS Unbound | No                                        | Made for Veilguard or DSR in 2 different versions | All three, next to Inquisition, Andromeda and the Battlefront games |
+| Several Veilguard swap mods at once          | No Veilguard support                      | Needs a custom swap library                       | Combined for you (experimental)                                     |
+| Two mods change the same outfit              | Only in the conflict list                 | Only in the conflict list                         | Warns you before launch and lets you choose                         |
+| Back up settings, packs and mods             | By hand                                   | By hand                                           | Full backup with built in and restore                               |
+| Find installed games                         | Scan reads the Windows registry           | Scan reads the Windows registry                   | Scan also reads your Steam and Epic libraries (Epic untested)       |
+| Mods over 2 GB in a .zip                     | Fails                                     | Fails                                             | Installs                                                            |
+| Sharing a pack                               | Leaves out .archive files and collections | Leaves out .archive files and collections         | Complete                                                            |
+| Linux and Steam Deck                         | No built-in support                       | No built-in support                               | Experimental                                                        |
+| Look                                         | One theme                                 | One theme                                         | Several themes, icon sets, layouts and text sizes                   |
