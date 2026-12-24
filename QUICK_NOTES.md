@@ -97,6 +97,7 @@ DAI, DAV, MEA, Dead Space and NFS Unbound: ModData is rebuilt once on the next l
 - Export Pack now includes the .archive files some mods need, and collections, so the whole pack imports
 - Export Pack is much faster
 - Import Pack works again: it makes the pack instead of only installing its mods
+- Packs with % or letters like é in the name can be launched, in DAI and MEA too
 - The Not Installed drawer no longer sticks on 'Reading your input folders...' after you add a folder
 - Linux: the Installation Report no longer freezes Frosty
 - Linux: Launch starts Steam copies with mods again, DatapathFix no longer gets in the way (found by MrFreckle)
