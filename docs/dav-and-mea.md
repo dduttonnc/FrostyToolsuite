@@ -12,9 +12,9 @@ MEA is close to DAI, and most of the shared code paths cover both.
 - cas.cat has extra header fields and a list of encrypted entries. `WriteArchiveData` keeps them.
 - Chunk entries carry `bundledSize`, which the apply sets from the range (or the chunk's size when it has none).
 - Texture headers are version 13 (`Texture.Read`). The custom pool id (from version 12) moves the fields after it by 4, so mip count is at 30, first mip at 31, chunk id at 32, mip sizes at 48. Version 13 also adds 16 bytes before the name hash.
-- Old .fbmods for MEA stored whole texture chunks. `SplitLegacyTextureChunk` splits them at the header's first mip, the way the Editor's texture import does (`Utils.CompressTexture`). DAI doesn't do this, see [dai.md](dai.md).
+- Old .fbmods for MEA stored whole texture chunks. `SplitLegacyTextureChunk` splits them at the header's first mip, the way the Editor's texture import does (`Utils.CompressTexture`). The bundle's `chunkMeta` holds the first mip too (found by `h32`, the hash of the texture's name) and has to match the header, or a split texture can load forever. Old mods don't store it, so it's taken from the header. DAI doesn't do this, see [dai.md](dai.md).
 - Steam copies launch through `steam://run` like DAI's.
-- Data numbers: cache revision 1, ModData version 2.
+- Data numbers: cache revision 1, ModData version 3.
 - The Editor saves MEA projects and mods in the Frosty 1.0.6 formats, like DAI (see [editor.md](editor.md)).
 
 ## Dragon Age: The Veilguard
@@ -27,7 +27,7 @@ DAV is a much newer Frostbite and shares little with DAI.
 - Applied by `CasBundleAction` (`Actions/CasModExecutor.cs`). New data goes into new cas files after the game's.
 - The EA app and Steam builds have different `head` numbers and slightly different types, so each has its own SDK (`DragonAgeTheVeilguardSDK` and `DragonAgeTheVeilguardSDK_EA`). The known heads are in `GameVersions` in `ProfilesLibrary.cs`, and need adding to when the game updates. A mod made on one platform that fails on the other gets a message naming the platform.
 - The cache is several times bigger than any other game's. `CasAssetLoader.Veilguard.cs` reads each bundle's asset lists straight from its bytes on the worker threads, and `CacheReadStream` reads the cache file in blocks.
-- Data numbers: cache revision 0, ModData version 2.
+- Data numbers: cache revision 0, ModData version 3.
 
 ### Meshes
 
@@ -36,7 +36,9 @@ What the Editor's mesh import relies on, checked against the whole game in Decem
 - Each LOD has named visible sections and unnamed depth sections (ZOnly and Shadow). A section's `MaterialId` is its index in the mesh asset's `Materials` list.
 - Most materials have a depth section of their own. A material without one shares another's, and in 99.4% of the game's part LODs that's the first Shadow depth section without UVs. 7,661 depth sections hold two parts or more, none of them with UVs.
 - Whether a depth section has `TexCoord0` follows the material's shader. `Character_Wardrobe_Master` has none, `Human_BodySkin_Master` and `Character_Wardrobe_Master_2Sided_Alpha` have it.
-- Imported skin smears under FSR upscaling when it's drawn in its own depth section (the one with UVs), while the game's own skin there is fine. Why is still unknown. The import moves the skin to the plain shadow section.
+- A part is only drawn into the depth pass when the game ships the shader the part's material is linked to together with that depth section's exact vertex layout. The whole-game count gives 431 of those pairs over 131 shaders and 23 layouts, and Replace Shaders used to break the pairing, which is what made imported outfits smear under FSR, XeSS and frame generation. The import, Export Mod, Launch and the Mod Manager's repair now rebuild a mesh's depth copies from its drawn sections to match its links (`DepthCopyRepair`, `ShippedDepthLayouts`). Kill Depth Sections is the one exception: while it is ticked, emptied copies are left empty at the import and at export.
+- Body paint and tattoos smear unless every part of the body writes depth, not only the skin. Proven in game: a mesh whose skin copy is right but whose armour copy isn't still has smeared paint.
+- `m_unknownHash2` on a depth section is one value per mesh and layout and is never recomputed. A copy that gets a layout the mesh never had keeps the hash of the section it replaces; proven in game on Met's rings.
 - `BonesPerVertex` keeps the bone count in its low 4 bits. The high 4 bits are kept as they are (meaning unknown). A vertex's bones fill 8 slots from the end: `BoneIndices` and `BoneWeights` are slots 4 to 7, `BoneIndices2` and `BoneWeights2` slots 0 to 3. Depth sections on LOD 2 to 5 often have only the first pair and a limit of 4, 2 or 1 bones.
 - The per-bone bounding boxes and the surface area can stay as the game has them. Rebuilding them on import was tried and changed nothing in game.
 

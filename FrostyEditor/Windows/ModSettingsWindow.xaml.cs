@@ -55,7 +55,11 @@ namespace FrostyEditor.Windows
             
             modTitleTextBox.Text = ModSettings.Title;
             modAuthorTextBox.Text = ModSettings.Author;
-            modCategoryComboBox.SelectedIndex = ModSettings.SelectedCategory;
+            // [Editor fix] projects only keep the category name, so find it in the list (not found = Custom)
+            int categoryIndex = categories.IndexOf(ModSettings.Category);
+            if (categoryIndex < 0)
+                categoryIndex = 0;
+            modCategoryComboBox.SelectedIndex = categoryIndex;
             modVersionTextBox.Text = ModSettings.Version;
             modDescriptionTextBox.Text = ModSettings.Description;
             modPageLinkTextBox.Text = ModSettings.Link;
@@ -75,7 +79,7 @@ namespace FrostyEditor.Windows
             }
             else
             {
-                modCategoryTextBox.Text = categories[ModSettings.SelectedCategory];
+                modCategoryTextBox.Text = categories[categoryIndex];
                 modCategoryTextBox.IsEnabled = false;
             }
 

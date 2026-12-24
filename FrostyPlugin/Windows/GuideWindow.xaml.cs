@@ -4,11 +4,22 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Documents;
+using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace Frosty.Core.Windows
 {
+    [Flags]
+    public enum GuidePrograms
+    {
+        Editor = 1,
+        ModManager = 2,
+        Both = Editor | ModManager
+    }
+
     // a help text that ships inside the program, under FrostyPlugin/Guides
     public class Guide
     {
@@ -18,14 +29,49 @@ namespace Frosty.Core.Windows
         // the games it is for, or none for every game
         public ProfileVersion[] Games { get; private set; } = new ProfileVersion[0];
 
+        // about the program itself rather than a game, listed in its own section
+        public bool AboutProgram { get; private set; }
+
+        public GuidePrograms Programs { get; private set; } = GuidePrograms.Editor;
+
+        // a guide someone else keeps online opens in the browser instead
+        public string Url { get; private set; }
+
+        public string Tip { get; private set; }
+
+        // an extra test of the loaded game, for what a list of games can't say
+        public Func<bool> When { get; private set; }
+
+        private const string OnlineTip = "Opens in your browser. Written for J-Lyt's Frosty. The steps work the same in this Frosty, so you don't need to download another one.";
+
+        public static readonly Guide VeilguardSwapLibrary = new Guide { Title = "Making a Custom Swap Library", File = "VeilguardSwapLibrary.txt", Games = new[] { ProfileVersion.DragonAgeTheVeilguard }, Programs = GuidePrograms.Both };
+
         public static readonly Guide[] All =
         {
-            new Guide { Title = "Veilguard: Editing Cloth Meshes", File = "VeilguardCloth.txt", Games = new[] { ProfileVersion.DragonAgeTheVeilguard } }
+            new Guide { Title = "Editing Cloth Meshes", File = "VeilguardCloth.txt", Games = new[] { ProfileVersion.DragonAgeTheVeilguard } },
+            new Guide { Title = "Fixing Blurry Outfits", File = "VeilguardBlur.txt", Games = new[] { ProfileVersion.DragonAgeTheVeilguard }, Programs = GuidePrograms.Both },
+            VeilguardSwapLibrary,
+            new Guide { Title = "Library Mods and Bundles, by Maze (online)", Url = "https://www.nexusmods.com/dragonagetheveilguard/mods/2473", Tip = OnlineTip, Games = new[] { ProfileVersion.DragonAgeTheVeilguard }, Programs = GuidePrograms.Both },
+            new Guide { Title = "Beginner's Guide to the Editor, by Gabett (online)", Url = "https://docs.google.com/document/d/1_S15sW7wtlIreNaxkDAQ6O-vTgj27dDHb4W-vMl17XE/edit?tab=t.0", Tip = OnlineTip, Games = new[] { ProfileVersion.DragonAgeTheVeilguard } },
+            new Guide { Title = "Replacing Sounds and Voice Lines", File = "ReplacingSounds.txt", When = HasImportableSounds }
         };
+
+        // the sound import takes SoundWaveAsset sounds; games newer than 1.0.6.3's list wait until their audio is looked at
+        private static bool HasImportableSounds()
+        {
+            if (ProfilesLibrary.DataVersion >= (int)ProfileVersion.Fifa21 || App.AssetManager == null)
+            {
+                return false;
+            }
+
+            Type type = TypeLibrary.GetType("SoundWaveAsset");
+            return type != null && type.GetProperty("RuntimeVariations") != null && App.AssetManager.EnumerateEbx("SoundWaveAsset").Any();
+        }
 
         public static IEnumerable<Guide> ForLoadedGame()
         {
-            return All.Where(g => g.Games.Length == 0 || ProfilesLibrary.IsLoaded(g.Games));
+            GuidePrograms program = App.IsEditor ? GuidePrograms.Editor : GuidePrograms.ModManager;
+            return All.Where(g => (g.Programs & program) != 0 && (g.Games.Length == 0 || ProfilesLibrary.IsLoaded(g.Games)) && (g.When == null || g.When()));
         }
     }
 
@@ -54,9 +100,58 @@ namespace Frosty.Core.Windows
             viewer.Document = Build(text);
         }
 
+        // Help > Guides: the loaded game's guides, then guides for any game, then the program's own, each under a grey label; false when there are none
+        public static bool FillMenu(MenuItem menu, double itemHeight = double.NaN)
+        {
+            List<Guide> guides = Guide.ForLoadedGame().ToList();
+            string game = (ProfilesLibrary.DisplayName ?? "").Replace("\u2122", "").Replace("\u00AE", "").Trim();
+            var sections = new[]
+            {
+                new { Label = game, Guides = guides.Where(g => !g.AboutProgram && g.Games.Length > 0).ToList() },
+                new { Label = "All Games", Guides = guides.Where(g => !g.AboutProgram && g.Games.Length == 0).ToList() },
+                new { Label = App.IsEditor ? "Editor" : "Mod Manager", Guides = guides.Where(g => g.AboutProgram).ToList() }
+            };
+
+            menu.Items.Clear();
+            foreach (var section in sections)
+            {
+                if (section.Guides.Count == 0)
+                {
+                    continue;
+                }
+
+                if (menu.Items.Count > 0)
+                {
+                    menu.Items.Add(new Separator());
+                }
+                menu.Items.Add(SectionLabel(section.Label, itemHeight));
+                foreach (Guide guide in section.Guides)
+                {
+                    Guide shown = guide;
+                    MenuItem item = new MenuItem { Header = guide.Title, ToolTip = guide.Tip, Height = itemHeight };
+                    item.Click += (s, e) => Show(shown);
+                    menu.Items.Add(item);
+                }
+            }
+            return guides.Count > 0;
+        }
+
+        private static MenuItem SectionLabel(string text, double height)
+        {
+            TextBlock header = new TextBlock { Text = text, FontSize = 11, FontWeight = FontWeights.SemiBold };
+            header.SetResourceReference(TextBlock.ForegroundProperty, "SecondaryFontBrush");
+            return new MenuItem { Header = header, Height = height, IsHitTestVisible = false, Focusable = false };
+        }
+
         // the window stays open next to the work, one per guide
         public static void Show(Guide guide)
         {
+            if (guide.Url != null)
+            {
+                OpenUrl(guide.Url);
+                return;
+            }
+
             GuideWindow window;
             if (s_open.TryGetValue(guide, out window))
             {
@@ -74,7 +169,7 @@ namespace Frosty.Core.Windows
             s_open[guide] = window;
         }
 
-        // "# " title, "## " heading, "- " bullet, "1. " step, "> " note, a blank line between blocks. `code` and **bold** inside a line
+        // "# " title, "## " heading, "- " bullet, "1. " step, "> " note, "![tip](file.png)" picture, a blank line between blocks. `code`, **bold** and [text](https://...) inside a line
         private static FlowDocument Build(string text)
         {
             FlowDocument document = new FlowDocument
@@ -115,6 +210,13 @@ namespace Frosty.Core.Windows
                     continue;
                 }
 
+                if (line.StartsWith("![", StringComparison.Ordinal) && line.EndsWith(")", StringComparison.Ordinal) && line.Contains("]("))
+                {
+                    int split = line.IndexOf("](", StringComparison.Ordinal);
+                    document.Blocks.Add(BuildPicture(line.Substring(2, split - 2), line.Substring(split + 2, line.Length - split - 3)));
+                    continue;
+                }
+
                 Paragraph paragraph = new Paragraph { Margin = new Thickness(0, 0, 0, 8), LineHeight = 20 };
                 if (line.StartsWith("## ", StringComparison.Ordinal))
                 {
@@ -151,6 +253,53 @@ namespace Frosty.Core.Windows
             return document;
         }
 
+        // shown at its own size, or smaller to fit the window; a click opens it full size
+        private static Block BuildPicture(string tip, string file)
+        {
+            BitmapImage bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.UriSource = new Uri("pack://application:,,,/FrostyCore;component/Guides/" + file);
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            bitmap.EndInit();
+            bitmap.Freeze();
+
+            Image image = new Image
+            {
+                Source = bitmap,
+                Stretch = Stretch.Uniform,
+                MaxWidth = bitmap.PixelWidth,
+                MaxHeight = bitmap.PixelHeight,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Cursor = Cursors.Hand,
+                ToolTip = tip.Length > 0 ? tip + "\nClick to see it full size." : "Click to see it full size."
+            };
+            RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+            image.MouseLeftButtonUp += (s, e) => ShowFullSize(bitmap, tip);
+            return new BlockUIContainer(image) { Margin = new Thickness(0, 4, 0, 12) };
+        }
+
+        private static void ShowFullSize(BitmapSource bitmap, string tip)
+        {
+            Window owner = Application.Current.Windows.OfType<GuideWindow>().FirstOrDefault(w => w.IsActive) ?? Application.Current.MainWindow;
+            Window window = new global::Frosty.Controls.FrostyDockableWindow
+            {
+                Title = tip.Length > 0 ? tip : "Picture",
+                ResizeMode = ResizeMode.CanResizeWithGrip,
+                Owner = owner,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Width = Math.Min(bitmap.PixelWidth + 40, SystemParameters.WorkArea.Width * 0.9),
+                Height = Math.Min(bitmap.PixelHeight + 60, SystemParameters.WorkArea.Height * 0.9),
+                Content = new ScrollViewer
+                {
+                    HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+                    VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                    Content = new Image { Source = bitmap, Stretch = Stretch.None, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top }
+                }
+            };
+            window.SetResourceReference(Control.BackgroundProperty, "WindowBackground");
+            window.Show();
+        }
+
         private static void AddInlines(Paragraph paragraph, string text)
         {
             int at = 0;
@@ -158,7 +307,21 @@ namespace Frosty.Core.Windows
             {
                 int code = text.IndexOf('`', at);
                 int bold = text.IndexOf("**", at, StringComparison.Ordinal);
-                int next = code >= 0 && (bold < 0 || code < bold) ? code : bold;
+                int linkMid, linkEnd;
+                int link = FindLink(text, at, out linkMid, out linkEnd);
+
+                int next = new[] { code, bold, link }.Where(i => i >= 0).DefaultIfEmpty(-1).Min();
+                if (next >= 0 && next == link)
+                {
+                    if (next > at)
+                    {
+                        paragraph.Inlines.Add(new Run(text.Substring(at, next - at)));
+                    }
+                    AddLink(paragraph, text.Substring(link + 1, linkMid - link - 1), text.Substring(linkMid + 2, linkEnd - linkMid - 2));
+                    at = linkEnd + 1;
+                    continue;
+                }
+
                 string mark = next == code ? "`" : "**";
                 int end = next < 0 ? -1 : text.IndexOf(mark, next + mark.Length, StringComparison.Ordinal);
                 if (end < 0)
@@ -183,6 +346,54 @@ namespace Frosty.Core.Windows
                 }
                 paragraph.Inlines.Add(run);
                 at = end + mark.Length;
+            }
+        }
+
+        // [text](url), skipping brackets that aren't a link like [0]
+        private static int FindLink(string text, int from, out int mid, out int end)
+        {
+            for (int open = text.IndexOf('[', from); open >= 0; open = text.IndexOf('[', open + 1))
+            {
+                int close = text.IndexOf(']', open);
+                if (close < 0)
+                {
+                    break;
+                }
+                end = close + 1 < text.Length && text[close + 1] == '(' ? text.IndexOf(')', close) : -1;
+                if (end > 0)
+                {
+                    mid = close;
+                    return open;
+                }
+            }
+            mid = end = -1;
+            return -1;
+        }
+
+        // only https links open, in the browser
+        private static void AddLink(Paragraph paragraph, string text, string url)
+        {
+            if (!url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            {
+                paragraph.Inlines.Add(new Run(text));
+                return;
+            }
+
+            Hyperlink hyperlink = new Hyperlink(new Run(text)) { ToolTip = url, TextDecorations = null, FocusVisualStyle = null };
+            hyperlink.SetResourceReference(TextElement.ForegroundProperty, "AccentBrush");
+            hyperlink.Click += (s, e) => OpenUrl(url);
+            paragraph.Inlines.Add(hyperlink);
+        }
+
+        private static void OpenUrl(string url)
+        {
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                App.Logger.Log("Couldn't open {0} ({1})", url, ex.Message);
             }
         }
     }

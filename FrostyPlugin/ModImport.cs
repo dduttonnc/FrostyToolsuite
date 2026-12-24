@@ -94,7 +94,7 @@ namespace Frosty.Core
             if (string.Equals(Path.GetExtension(path), ".daimod", StringComparison.OrdinalIgnoreCase))
                 ReadDaimod(stream, mod);
             else
-                ReadFbmod(stream, mod);
+                ReadFbmod(path, stream, mod);
 
             FinishMod(mod);
             return mod;
@@ -106,7 +106,7 @@ namespace Frosty.Core
                 return reader.Read();
         }
 
-        private static void ReadFbmod(Stream stream, ModContents mod)
+        private static void ReadFbmod(string path, Stream stream, ModContents mod)
         {
             mod.Kind = ".fbmod";
             FrostyModReader reader = new FrostyModReader(stream);
@@ -116,10 +116,9 @@ namespace Frosty.Core
                 byte[] magic = new byte[8];
                 if (stream.Read(magic, 0, 8) != 8 || BitConverter.ToUInt64(magic, 0) != FrostyMod.Magic)
                 {
-                    // [Editor fix] .daimod is only named for DAI
-                    if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition))
-                        throw new InvalidDataException("it is not a mod this Editor can read. It may be in the old mod format (for example a .daimod the Mod Manager converted). Import the original .daimod instead");
-                    throw new InvalidDataException("it is not a mod this Editor can read. It may be in the old Frosty mod format, which can't be imported. If you have the project it was made from, import that instead");
+                    if (ReadOldFbmod(path, stream, mod))
+                        return;
+                    throw new InvalidDataException("it is not a Frosty mod, or it is damaged");
                 }
                 if (reader.Version > FrostyMod.Version)
                     throw new InvalidDataException("it was made by a newer Frosty Editor");
@@ -283,6 +282,7 @@ namespace Frosty.Core
                         break;
                 }
             }
+            ReuseGameTextureChunks(mod, null);
         }
 
         private static Guid ReadEbxGuid(byte[] data)
@@ -485,12 +485,17 @@ namespace Frosty.Core
             ReuseGameTextureChunks(mod, removedChunks);
             ReuseGameMeshChunks(mod, removedChunks);
 
+            NoteRemovals(mod, numRemoved, removedChunks);
+            if (numDelta > 0)
+                mod.LeftOut.Add(string.Format("{0} file{1} stored as changes to the game's own copy (a patch delta), which can't be read", numDelta, numDelta == 1 ? "" : "s"));
+        }
+
+        private static void NoteRemovals(ModContents mod, int numRemoved, HashSet<Guid> removedChunks)
+        {
             if (numRemoved > 0)
                 mod.LeftOut.Add(string.Format("{0} asset{1} the mod removes from bundles: a project can't remove assets", numRemoved, numRemoved == 1 ? "" : "s"));
             if (removedChunks.Count > 0)
-                mod.LeftOut.Add(string.Format("{0} game chunk{1} the mod removes (usually old mesh data): they stay in the game. If a model looks wrong in game, install the .daimod with the Mod Manager instead", removedChunks.Count, removedChunks.Count == 1 ? "" : "s"));
-            if (numDelta > 0)
-                mod.LeftOut.Add(string.Format("{0} file{1} stored as changes to the game's own copy (a patch delta), which can't be read", numDelta, numDelta == 1 ? "" : "s"));
+                mod.LeftOut.Add(string.Format("{0} game chunk{1} the mod removes (usually old mesh data): they stay in the game. If a model looks wrong in game, install the mod with the Mod Manager instead", removedChunks.Count, removedChunks.Count == 1 ? "" : "s"));
         }
 
         private static byte[] HexToBytes(string hex)
@@ -837,8 +842,6 @@ namespace Frosty.Core
         // links rows together (res to its ebx, chunks to their owner by name hash), and keeps only bundles the game doesn't have the asset in
         private static void FinishMod(ModContents mod)
         {
-            if (mod.Kind == ".fbmod")
-                ReuseGameTextureChunks(mod, null);
             FindLod0OnlyHair(mod);
 
             Dictionary<string, ProjectFile.EbxRecord> ebxByName = mod.File.Ebx.ToDictionary(e => e.Name, StringComparer.OrdinalIgnoreCase);

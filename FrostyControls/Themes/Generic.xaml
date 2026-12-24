@@ -37,6 +37,27 @@
     <RectangleGeometry x:Key="AppLogoClip" Rect="-100,-100,640,640" />
     <PathGeometry x:Key="AppLogoBadge" />
     <PathGeometry x:Key="AppLogoBadgeAccent" />
+    <!-- [Fork] the logo at any size, for the loading screens and the About window -->
+    <Style x:Key="AppLogoStyle" TargetType="{x:Type Control}">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type Control}">
+                    <Viewbox>
+                        <Canvas Width="440" Height="440">
+                            <Canvas Clip="{DynamicResource AppLogoClip}">
+                                <Path Data="{StaticResource AppLogoMoon}" Fill="{DynamicResource AccentGradientBrush}" />
+                                <Path Data="{StaticResource AppLogoFlake}" Stroke="{DynamicResource IconBrush}" StrokeThickness="34" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                            </Canvas>
+                            <Path Data="{DynamicResource AppLogoBadge}" Fill="{DynamicResource IconBrush}" />
+                            <Path Data="{DynamicResource AppLogoBadgeAccent}" Fill="{DynamicResource AccentGradientBrush}" />
+                        </Canvas>
+                    </Viewbox>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
 
     <!-- Docking Deco -->
     <Path x:Key="DockingDeco"
@@ -225,8 +246,8 @@
                             <Setter TargetName="strokeBorder"
                                     Property="BorderBrush"
                                     Value="{DynamicResource ControlBorderBrush}" />
-                            <Setter TargetName="content"
-                                    Property="TextElement.Foreground"
+                            <!-- [Fork] on the button itself, a text block in its content doesn't see the presenter's color -->
+                            <Setter Property="Foreground"
                                     Value="{DynamicResource FontColor}" />
                             <Setter TargetName="content"
                                     Property="Opacity"

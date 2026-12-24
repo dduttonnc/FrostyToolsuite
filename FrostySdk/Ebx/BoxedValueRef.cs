@@ -38,6 +38,7 @@ namespace FrostySdk.Ebx
         public EbxFieldType Type => type;
         public EbxFieldType ArrayType => subType;
         public EbxFieldCategory Category => category;
+        public Guid TypeGuid => typeGuid;
         public string TypeString
         {
             get
@@ -58,6 +59,7 @@ namespace FrostySdk.Ebx
         private EbxFieldType type;
         private EbxFieldType subType;
         private EbxFieldCategory category;
+        private Guid typeGuid;
 
         public BoxedValueRef()
         {
@@ -82,6 +84,23 @@ namespace FrostySdk.Ebx
             type = intype;
             subType = insubtype;
             category = incategory;
+        }
+
+        public BoxedValueRef(object inval, EbxFieldType intype, EbxFieldType insubtype, EbxFieldCategory incategory, Guid intypeGuid)
+            : this(inval, intype, insubtype, incategory)
+        {
+            typeGuid = intypeGuid;
+        }
+
+        public bool IsLink => type == EbxFieldType.Pointer || subType == EbxFieldType.Pointer;
+
+        // null when the class isn't known
+        public Type GetLinkClass()
+        {
+            string name = TypeLibrary.Reflection.LookupType(typeGuid);
+            if (name.StartsWith("List<"))
+                name = name.Substring(5, name.Length - 6);
+            return name == "" ? null : TypeLibrary.GetType(name);
         }
 
         public void SetValue(object invalue)

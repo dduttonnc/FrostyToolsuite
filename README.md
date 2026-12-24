@@ -2,6 +2,8 @@
 
 This version runs Dragon Age: Inquisition, Dragon Age: The Veilguard and Mass Effect: Andromeda (in addition to the games listed below) from one Universal Frosty Mod Manager, with fixes for DAI `.daimod` mods and a much faster cache build and mod apply. 
 
+> **New in 1.8?** See [What's New](https://github.com/dduttonnc/FrostyToolsuite/blob/main/WHATSNEW.md) for how this version compares with the original Frosty and J-Lyt's.
+
 <a title="Downloads" href="https://github.com/dduttonnc/FrostyToolsuite/releases">
   <img alt="Downloads" src="https://img.shields.io/github/downloads/dduttonnc/FrostyToolsuite/total?color=white&label=Downloads&logo=github&style=flat-square"></a>
 <a title="Discord" href="https://discord.gg/Fwxf3sxRu5">
@@ -23,7 +25,7 @@ Other games the original Frosty supports can still be picked, with an 'untested'
 This version will never support 100% online games. However, some online games with single player modes may be supported in the future. 
 Online only games (Plants vs Zombies Garden Warfare, Anthem, Need for Speed Edge and Battlefield 2042) are marked Not Supported and can't be loaded.
 Frosty can mod games with online parts using single player mods, but it will never bypass anti-cheat itself.
-Games with anti-cheat that aren't 100% online, like Plants vs Zombies Garden Warfare 2, can be loaded with a warning first. Their anti-cheat may stop mods from loading.
+Games with anti-cheat that aren't 100% online, like Plants vs Zombies Garden Warfare 2, Battlefield 1 and Battlefield V, can be loaded with a warning first. Their anti-cheat may stop mods from loading.
 
 ## Delisted games
 
@@ -76,6 +78,7 @@ This is a merge of multiple forks with multiple bug fixes, performance enhanceme
 * **Dead Space (2023) mod support**: based on HarGabt's Frosty 1.0.7 fork, https://github.com/HarGabt/FrostyToolsuite
 * **Mirror's Edge Catalyst offline fix** (not included, get it from the link): xpawelsky, https://github.com/xpawelsky/me-catalyst-offline-menu-fix
 * **Bioware Localization plugin**: KrrKs
+* **Veilguard swap library guide** (Help > Guides in the Mod Manager and Editor): Naerys, aka NaerysDellamorte, used with her permission
 * **Mesh Variation Database plugin**: J-Lyt, https://github.com/J-Lyt/MeshVariationDbPlugin. We use a fork with two Find & Replace fixes for older games, https://github.com/dduttonnc/MeshVariationDbPlugin
 * **Contributors along the way**: Mophead, Wannkunstbeikor, Brawltendo, Dyvinia, Zhpete, NoOneOfSignificance, AllyJaxx, MrJTGaming, Wavebend, CosmicDreamsofCode
 * **Frosty Toolsuite v2**, the next generation, is at https://github.com/FrostyToolsuite/FrostyToolsuite
@@ -90,7 +93,7 @@ The full list is in the About window of the Mod Manager and Editor.
 
 ## License
 
-The Content, Name, Code, and all assets (except the icon sets) are licensed under a Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International License. This version is published with permission from the Frosty team.
+The Content, Name, Code, and all assets (except the icon sets) are licensed under a Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International License. This version is published with permission from the Frosty team. Universal Frosty Modifications, Optimizations & Additions: Copyright © 2026 David Dutton / dduttonnc
 
 The icons from Lucide, and the `FrostyLucide.ttf` icon font built from them, keep their own license (ISC, and MIT for the ones that came from Feather). The full text is in `FrostyModManager/ThirdParty/Lucide-LICENSE.txt`, and in the `ThirdParty` folder of a release.
 

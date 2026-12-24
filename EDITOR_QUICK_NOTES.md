@@ -6,7 +6,7 @@ DAI = Dragon Age: Inquisition, DAV = Dragon Age: The Veilguard, MEA = Mass Effec
 
 Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
-## Not released yet
+## 1.8
 
 The Editor was not released in this version. These changes will be in the first Editor release.
 
@@ -16,7 +16,9 @@ The Editor was not released in this version. These changes will be in the first 
 ### New
 - DAI batch export: Export Folder... on a folder in the Data Explorer (tick more folders in the window, or the whole game; also Tools > Batch Export...), Export Selected... and Export With Textures... in the list. Meshes and textures on several threads (Slow storage box for hard drives, Faster mesh export box for quicker but bigger FBX files), skeletons picked from the mesh name, a log of anything skipped
 - DAV: new Reshape Cloth Simulation tick box in the mesh import window. Tick it after you reshaped the cloth part of a cape, skirt or hair, and the cloth hangs and moves in its new shape and is no longer pulled back to the old one. Off by default and still being tested (first in-game tests by flowersforthemachines)
-- Help > Guides: how-to guides inside the Editor that stay open next to your work. The first one covers editing Veilguard cloth meshes
+- Help > Guides: how-to guides inside the Editor that stay open next to your work. For Veilguard: editing cloth meshes, Naerys's guide to making a custom swap library, and links to Maze's library mods guide and Gabett's beginner's guide to the Editor. For games the sound import works on: replacing sounds and voice lines
+- Import Project and File > Open also take old-format mods (.fbmod with an _01.archive file next to it), from early Frosty Editors or converted from a .daimod
+- XML import: right-click an asset > Import, file type XML File (from Export), brings back an XML export you edited. A value it can't read stops it with the line number and nothing changes
 
 ### UI
 - Own icon, the moon with a pencil badge, so it's easy to tell apart from the Mod Manager on the taskbar
@@ -34,17 +36,33 @@ The Editor was not released in this version. These changes will be in the first 
 - Exporting a 3D or array texture as an image no longer risks a crash
 - Textures that can't be converted to an image now say so (batch export saves them as DDS)
 - Check for Updates no longer offers Mod Manager releases
+- A reopened project's mod category (Gameplay, for example) no longer shows as Custom in the export window (found by AdamRaichu)
 - Exporting a mod no longer crashes on weapon difficulty tables and other plugin-saved assets from early projects or imported mods
 - .daimod files are only mentioned when Dragon Age: Inquisition is loaded
 - Replacing a sound with a longer one no longer crashes
+- An imported sound matches the channels and sample rate of the track it replaces. The changed sound data is stored uncompressed like the game's own, which stops a replaced voice line from silencing the rest of its conversation (tested in DAI so far; import a sound again if it was imported with an older build)
 - DAV: a mesh imports straight back from the FBX the Editor exported, without the "at least one UV channel" error
 - Mesh export keeps the tangents of meshes that store them with the binormal sign (some DAV outfits came back black in the Editor and sparkling in game)
 - DAV: cloth meshes (capes, skirts, hair with physics) no longer explode in game after a mesh import that adds or removes vertices (found by flowersforthemachines and ɱετλτίκί)
 - DAV: a whole cloth material painted black in BlendWeights now leaves the cloth and follows the bones
 - DAV: a duplicated cloth mesh keeps working cloth after a mesh import (found by flowersforthemachines and ɱετλτίκί)
-- DAV: meshes changed in the Editor no longer blur or smear in motion with FSR upscaling or frame generation on. Jewelry can still fade with FSR (found by ɱετλτίκί, tested by ɱετλτίκί and flowersforthemachines)
+- DAV: meshes changed in the Editor no longer blur, smear or fade in motion with FSR upscaling or frame generation on. Each material's depth copies now follow the shader it is linked to, which is what Replace Shaders used to break. New 'Depth Copies Follow The Shader Links' box in the import window, ticked by default, and Export Mod and Launch repair every mesh in the project, so an older project is put right by exporting it again. Help > Guides has a Veilguard guide, Fixing Blurry Outfits (found by ɱετλτίκί, tested by ɱετλτίκί and flowersforthemachines)
 - Windows 11 24H2 and later: no more silent crash from a Windows taskbar bug
 - The Autodesk FBX SDK is updated to 2020.3.12, with Autodesk's security fixes for harmful FBX files
+- Mesh import takes LOD names like Body_Mat:LOD0 to LOD4 and ignores Blender's .001 endings, so a renamed duplicate no longer lands in the wrong LOD or stops the import, and the log names any object it left out (suggested by Padme4000). When parts or meshes in one .blend share a name, use the LOD0 names, since Blender turns a second lod.000 into lod.001
+- DAV, Dead Space, NFS Unbound: saving no longer damages lists of small values (quest graphs, sound patches, animation curves)
+- DAV, Dead Space, NFS Unbound: function hooks (ability damage effects, on-hit handlers, damage formulas) are no longer wiped on save
+- DAV, Dead Space, NFS Unbound: an asset that can't be read completely shows a warning and is never saved with missing values
+- Text with accents, curly quotes or long dashes is saved exactly as the game has it, on any PC
+- DAV and NFS Unbound: terrain raster files no longer save a junk file name
+- DAV: class info files can be saved again ("Could not find the type Pointer")
+- XML and YAML export no longer write decimal commas on some language settings, and numbers keep all their digits (reported by sialivi)
+- DAV, Dead Space and NFS Unbound: lists and links inside boxed values (fields that can hold any type) are kept when an asset is saved. They used to be lost or saved empty, or the asset couldn't be saved at all
+- Saving right after typing a value (Ctrl+S or the File menu) no longer misses it
+- Double-clicking the asset that was selected before New Project or Open works again without a restart
+- Clicking away from a localized string box no longer changes its id when the text reads as a number
+- DAV: another string id can be typed into a localized string box
+- Opening a link inside a boxed value no longer closes the Editor. In DAV, Dead Space and NFS Unbound the link can be edited like any other. Editing a pasted boxed value no longer changes the one it was copied from
 
 ## 1.7.9
 
