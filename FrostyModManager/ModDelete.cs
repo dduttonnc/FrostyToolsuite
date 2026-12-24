@@ -95,6 +95,7 @@ namespace FrostyModManager
             private readonly List<string> modsFolders;
             private readonly string originalsDir;
             private readonly bool withCollectionMods;
+            private readonly HashSet<string> ownMods;
             private readonly CancellationToken cancel;
             private List<FrostyModCollection> collectionsLeft;
             private readonly List<FrostyMod> sharedMods = new List<FrostyMod>();
@@ -103,12 +104,13 @@ namespace FrostyModManager
             private readonly Dictionary<string, Content> contents = new Dictionary<string, Content>(StringComparer.OrdinalIgnoreCase);
 
             // modsFolders: every game's own Mods folder, where input copies are never deleted; originalsDir: the .daimod copies kept for Reconfigure
-            public Planner(List<IFrostyMod> inAvailable, List<InputMods.ModSource> inSources, List<string> inModsFolders, string inOriginalsDir, bool inWithCollectionMods, CancellationToken inCancel)
+            public Planner(List<IFrostyMod> inAvailable, List<InputMods.ModSource> inSources, List<string> inModsFolders, string inOriginalsDir, bool inWithCollectionMods, HashSet<string> inOwnMods, CancellationToken inCancel)
             {
                 available = inAvailable;
                 modsFolders = inModsFolders;
                 originalsDir = inOriginalsDir;
                 withCollectionMods = inWithCollectionMods;
+                ownMods = inOwnMods;
                 cancel = inCancel;
                 sources = inSources.Where(source => !InModsFolder(source.Path)).ToList();
             }
@@ -188,6 +190,16 @@ namespace FrostyModManager
                     if (inUse.Contains(path))
                     {
                         target.Keep(path, "another installed collection needs it");
+                        continue;
+                    }
+                    if (!SamePath(Path.GetDirectoryName(path), Path.GetDirectoryName(target.MainFile)))
+                    {
+                        target.Keep(path, "it's in another folder than the collection");
+                        continue;
+                    }
+                    if (ownMods.Contains(mod.Filename))
+                    {
+                        target.Keep(path, "it was installed before the collection, or a pack lists it");
                         continue;
                     }
                     sharedMods.Add(mod);

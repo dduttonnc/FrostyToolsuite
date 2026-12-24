@@ -18,7 +18,7 @@ DAI, DAV, MEA, Dead Space and NFS Unbound: ModData is rebuilt once on the next l
 ### UI
 - Mods made for another game version no longer open the Installation Report. Their description shows a warning box with both game versions instead (the report can be turned back on in Options > Mods & ModData)
 - Remove Mod(s) is now called Uninstall Mod(s)
-- Uninstalling a mod collection asks first, because the mods inside it are deleted too
+- Uninstalling a mod collection asks first and keeps the mods you had before it or that your packs use. Uninstalled mods go to the Recycle Bin
 - Right-click an applied mod to disable or uninstall it
 - Options has a sidebar with a search box in both layouts. The page with tabs is gone
 - The Untested Profile warning uses short game names

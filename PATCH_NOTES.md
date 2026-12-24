@@ -24,7 +24,8 @@ New:
 UI:
 - Mods made for a different version of the game no longer open the Installation Report when you add them. They keep the yellow warning triangle, and the Description tab and the description under Applied Mods now show a warning box that says the mod was made for an earlier or newer version of the game, or for DAV another store's copy, and there could be issues, with both game versions. To get the report back, turn on 'Report Mods Made for Another Game Version' (Options > Mods & ModData)
 - Remove Mod(s) is now called Uninstall Mod(s), in the right-click menu too. It still only deletes Frosty's own copy, so a mod that is also in an input folder goes back to Not Installed
-- Uninstalling a mod collection also deletes the mods inside it. Frosty now asks first and says how many
+- Uninstalling a mod collection no longer deletes mods you had installed before it or that one of your packs lists. Before, every mod inside it was deleted for good, your own copies too. Frosty now asks first and says how many mods go and how many stay. Delete Everywhere keeps those mods too. For a collection you added with an older version, Frosty can only tell which mods your packs use
+- Uninstalled mods now go to the Recycle Bin (the trash on Linux, untested there), and the log lists every file. If the Recycle Bin can't take a file, it's deleted like before
 - Applied Mods right-click menu: new Disable (or Enable) and Uninstall, next to Unapply. Tooltips say where the mod ends up
 - Options uses the sidebar layout in UI Version 1 too: groups on the left under a search box, the picked group's settings on the right. The page with tabs and the 'Options Sidebar' setting are gone
 - The ? above the description box in Options shows a tooltip, so it no longer looks like a button that does nothing
