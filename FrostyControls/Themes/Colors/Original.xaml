@@ -34,6 +34,8 @@
     <SolidColorBrush x:Key="ListBackground" Color="#292929" />
 
     <SolidColorBrush x:Key="AccentBrush" Color="#454545" />
+    <!-- accent colored text and links, lighter than AccentBrush where that is too dark to read -->
+    <SolidColorBrush x:Key="AccentTextBrush" Color="#DADADA" />
     <SolidColorBrush x:Key="AccentHoverBrush" Color="#707070" />
     <SolidColorBrush x:Key="AccentPressedBrush" Color="#585858" />
     <SolidColorBrush x:Key="AccentForegroundBrush" Color="#F8F8F8" />

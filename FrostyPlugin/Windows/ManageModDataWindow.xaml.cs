@@ -106,7 +106,8 @@ namespace Frosty.Core.Windows
                     Directory.Delete(selectedPack.Path, true);
                     ListPacks();
                 }
-                catch (IOException)
+                // [Editor fix] files that may not be deleted closed the program
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
                 {
                     System.Threading.Tasks.Task.Run(() => {
                         FrostyMessageBox.Show("Folder could not be deleted.\n\nTry running Frosty as Administrator.", App.Title, MessageBoxButton.OK);

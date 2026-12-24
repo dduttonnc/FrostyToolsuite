@@ -26,8 +26,8 @@
                     case ProfileVersion.DragonAgeInquisition: return 12;
                     case ProfileVersion.MassEffectAndromeda: return 3;
                     case ProfileVersion.DragonAgeTheVeilguard: return 3;
-                    case ProfileVersion.DeadSpace: return 2;
-                    case ProfileVersion.NeedForSpeedUnbound: return 2;
+                    case ProfileVersion.DeadSpace: return 3;
+                    case ProfileVersion.NeedForSpeedUnbound: return 3;
                     default: return 1;
                 }
             }

@@ -96,26 +96,34 @@ namespace FsLocalizationPlugin
             ChunkAssetEntry chunkEntry = am.GetChunkEntry(localizedText.BinaryChunk);
             ChunkAssetEntry HistogramEntry = am.GetChunkEntry(localizedText.HistogramChunk);
 
-            byte[] buf2 = NativeReader.ReadInStream(am.GetChunk(HistogramEntry));
-            List<char> values = ModifyHistogram(buf2, modFs);
+            // [Fork] some copies of a game have the table but not its text, that table stays as it is
+            if (chunkEntry == null || HistogramEntry == null)
+            {
+                App.Logger.LogWarning("This copy of the game has no text for {0}, so the text changes for it are left out", origEntry.Name);
+            }
+            else
+            {
+                byte[] buf2 = NativeReader.ReadInStream(am.GetChunk(HistogramEntry));
+                List<char> values = ModifyHistogram(buf2, modFs);
 
-            byte[] buf = NativeReader.ReadInStream(am.GetChunk(chunkEntry));
-            buf = ModifyChunk(buf, modFs, values);
+                byte[] buf = NativeReader.ReadInStream(am.GetChunk(chunkEntry));
+                buf = ModifyChunk(buf, modFs, values);
 
-            // create new chunk entry so we can create a new runtime resource, this chunk is not actually added
-            ChunkAssetEntry newChunkEntry = new ChunkAssetEntry();
+                // create new chunk entry so we can create a new runtime resource, this chunk is not actually added
+                ChunkAssetEntry newChunkEntry = new ChunkAssetEntry();
 
-            localizedText.BinaryChunkSize = (uint)buf.Length;
-            newChunkEntry.LogicalSize = (uint)buf.Length;
-            buf = Utils.CompressFile(buf);
+                localizedText.BinaryChunkSize = (uint)buf.Length;
+                newChunkEntry.LogicalSize = (uint)buf.Length;
+                buf = Utils.CompressFile(buf);
 
-            newChunkEntry.Id = chunkEntry.Id;
-            newChunkEntry.Sha1 = Utils.GenerateSha1(buf);
-            newChunkEntry.Size = buf.Length;
-            newChunkEntry.H32 = Fnv1.HashString(origEntry.Name.ToLower());
-            newChunkEntry.FirstMip = -1;
+                newChunkEntry.Id = chunkEntry.Id;
+                newChunkEntry.Sha1 = Utils.GenerateSha1(buf);
+                newChunkEntry.Size = buf.Length;
+                newChunkEntry.H32 = Fnv1.HashString(origEntry.Name.ToLower());
+                newChunkEntry.FirstMip = -1;
 
-            runtimeResources.AddResource(new RuntimeChunkResource(newChunkEntry), buf);
+                runtimeResources.AddResource(new RuntimeChunkResource(newChunkEntry), buf);
+            }
 
             using (EbxBaseWriter writer = EbxBaseWriter.CreateWriter(new MemoryStream()))
             {

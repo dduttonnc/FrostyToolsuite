@@ -140,6 +140,7 @@ namespace FrostyModManager
             string skip = Path.GetFullPath(modsDir.FullName).TrimEnd('\\', '/');
             string originals = DaiOriginalsDir;
             bool withCollectionMods = Config.Get<bool>("DeleteCollectionMods", true);
+            HashSet<string> ownMods = OwnMods();
 
             // the running scan holds files open
             inputScanCancel?.Cancel();
@@ -159,7 +160,7 @@ namespace FrostyModManager
                         missing.AddRange(folders.Where(folder => !Directory.Exists(folder)));
                         sources = folders.Count == 0 ? new List<InputMods.ModSource>() : InputMods.Scan(folders, skip, cancel.Token);
                         cancel.Token.ThrowIfCancellationRequested();
-                        targets = new ModDelete.Planner(available, sources, modsFolders, originals, withCollectionMods, cancel.Token).Plan(installed, notInstalled);
+                        targets = new ModDelete.Planner(available, sources, modsFolders, originals, withCollectionMods, ownMods, cancel.Token).Plan(installed, notInstalled);
                     }
                     catch (OperationCanceledException)
                     {
@@ -310,6 +311,9 @@ namespace FrostyModManager
         {
             HashSet<string> gone = new HashSet<string>(targets.SelectMany(target => target.Deleted).Select(file => file.Path), StringComparer.OrdinalIgnoreCase);
             inputSources?.RemoveAll(source => gone.Contains(source.Path));
+
+            ListCollectionMods(targets.Where(target => target.Removed && target.Mod != null).Select(target => target.Mod));
+            ForgetOwnMods(targets.SelectMany(target => target.Deleted).Where(file => file.InModsFolder).Select(file => file.Path));
 
             availableModsList.SelectedItem = null;
             CollectionViewSource.GetDefaultView(availableModsList.ItemsSource).Refresh();

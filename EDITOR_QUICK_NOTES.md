@@ -8,29 +8,14 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 ## Not released yet
 
-The Editor was not released in this version. These changes will be in the first Editor release.
-
-### Thanks
-- A huge thank you to flowersforthemachines and ɱετλτίκί. The Veilguard cloth fixes and the ghosting fix exist because they found the problems, sent projects and videos and tested build after build in game
+The Editor has not been released yet. These changes will be in the first Editor release.
 
 ### New
-- DAI batch export: Export Folder... on a folder in the Data Explorer (tick more folders in the window, or the whole game; also Tools > Batch Export...), Export Selected... and Export With Textures... in the list. Meshes and textures on several threads (Slow storage box for hard drives, Faster mesh export box for quicker but bigger FBX files), skeletons picked from the mesh name, a log of anything skipped
-- DAV: new Reshape Cloth Simulation tick box in the mesh import window. Tick it after you reshaped the cloth part of a cape, skirt or hair, and the cloth hangs and moves in its new shape and is no longer pulled back to the old one. Small folds are evened out, and a mesh joined with another one usually works too. Off by default and still being tested (first in-game tests by flowersforthemachines)
-- Help > Guides: how-to guides inside the Editor that stay open next to your work. For Veilguard: editing cloth meshes, Naerys's guide to making a custom swap library, and links to Maze's library mods guide and Gabett's beginner's guide to the Editor. For games the sound import works on: replacing sounds and voice lines
-- Import Project and File > Open also take old-format mods (.fbmod with an _01.archive file next to it), from early Frosty Editors or converted from a .daimod
-- XML import: right-click an asset > Import, file type XML File (from Export), brings back an XML export you edited. A value it can't read stops it with the line number and nothing changes
 - Red warnings against asset and mod theft: on the Home Page, in the Import window, and once in a message before your first import
 - A message at every start says the Editor is only for testing and to work on a copy of your project. Tick "Don't show this again" to turn it off
 - Mod creators: tick "Don't let this Editor import this mod" when you export, and this Editor never imports or opens that mod, not even for you. It shows greyed out with a red note. Off by default, and Options > Mod Settings can start it ticked. The mod works as before in the Mod Manager
 
-### UI
-- Own icon, the moon with a pencil badge, so it's easy to tell apart from the Mod Manager on the taskbar
-
 ### QoL
-- Data Explorer: a Types picker (type "mesh" to narrow it, tick several; they show as tags), a plain "Name contains" box, AND/OR/NOT in any case and a ? help button
-- After a search the tree opens down to every match ("Open folders to matches" turns it off), plus Expand all and Collapse all buttons
-- Mesh export starts on Meters (a scale you picked before is kept)
-- DAV: mesh export and import warn in a message when you picked the wrong skeleton and name the right one (thanks to flowersforthemachines)
 - Mesh import: a message lists the warnings when it's done, so they no longer sit unseen in the Log. For DAV hair it also says when Strand Hair has to be off to see your edit in game (thanks to flowersforthemachines)
 - Old plugins the Editor has replaced (Project Merger and EBX XML Import) are no longer loaded, and a message says what to use instead
 - Options > Editor: "Open .fbproject Files With This Editor" replaces "Set as Default Installation", and turning it off works now
@@ -39,6 +24,37 @@ The Editor was not released in this version. These changes will be in the first 
 
 ### Performance
 - Data Explorer: folders with thousands of assets no longer freeze the Editor
+
+### DAV
+- Reshape Cloth Simulation in the mesh import window: small folds are evened out, and a mesh joined with another one usually works too
+- Mesh export and import warn in a message when you picked the wrong skeleton and name the right one (thanks to flowersforthemachines)
+
+### Bug fixes
+- Autosave settings changed in Options apply right away instead of after a restart
+- Autosave no longer fails for projects with { or } in their name or folder
+- A maximized window no longer leaves an empty strip above the taskbar on a second monitor
+
+## 1.8
+
+The Editor was not released in this version. These changes will be in the first Editor release.
+
+### Thanks
+- A huge thank you to flowersforthemachines and ɱετλτίκί. The Veilguard cloth fixes and the ghosting fix exist because they found the problems, sent projects and videos and tested build after build in game
+
+### New
+- DAI batch export: Export Folder... on a folder in the Data Explorer (tick more folders in the window, or the whole game; also Tools > Batch Export...), Export Selected... and Export With Textures... in the list. Meshes and textures on several threads (Slow storage box for hard drives, Faster mesh export box for quicker but bigger FBX files), skeletons picked from the mesh name, a log of anything skipped
+- DAV: new Reshape Cloth Simulation tick box in the mesh import window. Tick it after you reshaped the cloth part of a cape, skirt or hair, and the cloth hangs and moves in its new shape and is no longer pulled back to the old one. Off by default and still being tested (first in-game tests by flowersforthemachines)
+- Help > Guides: how-to guides inside the Editor that stay open next to your work. For Veilguard: editing cloth meshes, Naerys's guide to making a custom swap library, and links to Maze's library mods guide and Gabett's beginner's guide to the Editor. For games the sound import works on: replacing sounds and voice lines
+- Import Project and File > Open also take old-format mods (.fbmod with an _01.archive file next to it), from early Frosty Editors or converted from a .daimod
+- XML import: right-click an asset > Import, file type XML File (from Export), brings back an XML export you edited. A value it can't read stops it with the line number and nothing changes
+
+### UI
+- Own icon, the moon with a pencil badge, so it's easy to tell apart from the Mod Manager on the taskbar
+
+### QoL
+- Data Explorer: a Types picker (type "mesh" to narrow it, tick several; they show as tags), a plain "Name contains" box, AND/OR/NOT in any case and a ? help button
+- After a search the tree opens down to every match ("Open folders to matches" turns it off), plus Expand all and Collapse all buttons
+- Mesh export starts on Meters (a scale you picked before is kept)
 
 ### DAI
 - Hair and other models from an imported .daimod keep the game's own chunks, so they no longer freeze the Black Emporium
@@ -75,9 +91,6 @@ The Editor was not released in this version. These changes will be in the first 
 - Clicking away from a localized string box no longer changes its id when the text reads as a number
 - DAV: another string id can be typed into a localized string box
 - Opening a link inside a boxed value no longer closes the Editor. In DAV, Dead Space and NFS Unbound the link can be edited like any other. Editing a pasted boxed value no longer changes the one it was copied from
-- Autosave settings changed in Options apply right away instead of after a restart
-- Autosave no longer fails for projects with { or } in their name or folder
-- A maximized window no longer leaves an empty strip above the taskbar on a second monitor
 
 ## 1.7.9
 

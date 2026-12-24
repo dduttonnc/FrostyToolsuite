@@ -58,7 +58,7 @@ namespace FrostyModManager
             List<Entry> entries = new List<Entry>();
             foreach (FrostyAppliedMod applied in appliedMods)
             {
-                if (applied.Mod == null || !applied.IsFound || !applied.IsEnabled)
+                if (applied.Mod == null || !applied.WillApply)
                     continue;
 
                 Entry entry = new Entry { Applied = applied, Title = applied.Mod.ModDetails.Title, FileName = applied.Mod.Filename };
