@@ -2,17 +2,18 @@
 
 The full list is in [QUICK_NOTES.md](https://github.com/dduttonnc/FrostyToolsuite/blob/main/QUICK_NOTES.md).
 
-After updating, ModData is automatically rebuilt once for Dragon Age: Inquisition, The Veilguard, Mass Effect: Andromeda, Dead Space and NFS Unbound.
+After updating, ModData is automatically rebuilt once for Dragon Age: Inquisition, The Veilguard, Mass Effect: Andromeda, Dead Space and NFS Unbound. Editor to be released soon for testing!
 
 **Support Discord:** https://discord.gg/Fwxf3sxRu5
 
 **Non-Discord Support:** https://www.nexusmods.com/dragonageinquisition/mods/4697?tab=bugs 
 
 ## New in 1.8
-
-- **DAV Blurry Outfits**: turn on Repair Blurry Mod Outfits and outfit mods that blur or smear with FSR, XeSS or frame generation look sharp again. Off by default.
+- **General:** Add categories manually (right click a category to turn on manual mode) or let the MM handle it (set by mod creators)
+- **DAV Blurry Outfits**: turn on Repair Blurry Mod Outfits and outfit mods that blur or smear with FSR, XeSS, or frame generation look sharp again. Off by default.
 - **DAV: Swap Library Mods:** Frosty now combines the bundles of all your swap mods, so you usually don't need a custom swap library. Experimental, on by default.
-- **DAI:** hair that only showed on Ultra can show on all settings. Experimental, off by default.
+- **DAI:** Full support for .daimods (no need to use DAI MM anymore). 
+- **DAI:** Hair that only showed on Ultra can show on all settings. Experimental, off by default.
 - **Delete Everywhere**: Right-click, Delete Everywhere. This deletes the mod from Frosty and all folders listed in options under input. Files go to the Recycle Bin.
 - **Safer restores**: before you restore a backup, UFMM shows what you would lose if anything
 - **DSR (2023):** Mods that change text in game now work properly
