@@ -36,6 +36,8 @@ namespace FrostyModManager
                 selectedPack.Refresh();
                 appliedModsList.Items.Refresh();
             }, action, swapMods != null ? SwapLibraryWarningMods : (System.Func<List<string>>)null) { Owner = this };
+            // the same arrow as in the mod list, Windows' own one is white
+            win.Resources[typeof(System.Windows.Controls.Expander)] = Resources[typeof(System.Windows.Controls.Expander)];
             win.ShowDialog();
             return action == null || win.Continue;
         }
@@ -47,7 +49,7 @@ namespace FrostyModManager
                 return null;
 
             List<string> mods = new List<string>();
-            foreach (FrostyAppliedMod applied in selectedPack.AppliedMods.Where(applied => applied.IsFound && applied.IsEnabled && applied.Mod != null))
+            foreach (FrostyAppliedMod applied in selectedPack.AppliedMods.Where(applied => applied.Mod != null && applied.WillApply))
             {
                 if (applied.Mod is FrostyModCollection collection)
                     mods.AddRange(collection.Mods.Where(mod => mod.ModDetails.HasRootResource).Select(mod => mod.ModDetails.Title));

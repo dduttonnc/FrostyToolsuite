@@ -362,7 +362,13 @@ namespace Frosty.Core
                 Guid chunkId = new Guid(id);
                 ProjectFile.ChunkRecord chunk = mod.File.Chunks.FirstOrDefault(c => c.Id == chunkId);
                 int mipCount = header[30], firstMip = header[31];
-                if (chunk == null || chunk.LogicalOffset != 0 || chunk.RangeStart != 0 || mipCount > 15 || firstMip == 0 || firstMip >= mipCount)
+                if (chunk == null || mipCount > 15 || firstMip == 0 || firstMip >= mipCount)
+                    continue;
+
+                // the bundle's first mip has to match the header's, or the game can load forever
+                if (chunk.RangeEnd > chunk.RangeStart)
+                    chunk.FirstMip = firstMip;
+                if (chunk.LogicalOffset != 0 || chunk.RangeStart != 0)
                     continue;
 
                 long[] mipSizes = Enumerable.Range(0, mipCount).Select(i => (long)BitConverter.ToUInt32(header, 48 + i * 4)).ToArray();
@@ -384,7 +390,7 @@ namespace Frosty.Core
                 chunk.LogicalSize = (uint)(total - first);
                 chunk.RangeStart = (uint)split;
                 chunk.RangeEnd = (uint)data.Length;
-                chunk.FirstMip = 0;
+                chunk.FirstMip = firstMip;
             }
         }
 

@@ -21,9 +21,9 @@ Launch plugins (Launch Platform, DatapathFix) run before it, only when launching
 
 `RunMods` decides before it loads anything. ModData is (re)built when:
 
-- `<patch folder>\mods.json` is missing, or its list differs from the applied mods. Each entry has the mod's name, version, category, file name and a hash made of the file's size and last write time. Legacy mods (converted .daimods too) get no hash, so a changed legacy mod file with the same name, version, category and file name doesn't trigger a rebuild.
+- `<patch folder>\mods.json` is missing, or its list differs from the applied mods. Each entry has the mod's name, version, category, file name and a hash made of the file's size and last write time. For legacy mods (converted .daimods too) that's the `.fbmod`, not its `.archive` files, and for a collection the `.fbcollection`, not the mods it lists.
 - The game was patched: the `head` in ModData's layout.toc isn't the game's (`IsSamePatch`). The old ModData folder is deleted.
-- `<patch folder>\moddata_version.txt` doesn't match. Its first line is the game's `DataVersions.ModDataVersion`, plus `shadow repair off` for DAI when that option is off. Its second line stamps mods.json's time and size, so ModData that another Frosty version rebuilt is caught too.
+- `<patch folder>\moddata_version.txt` doesn't match. Its first line is the game's `DataVersions.ModDataVersion`, plus a few words for some options that change what is written (DAI, DAV and NFS Unbound, see `ModDataMarker`). Its second line stamps mods.json's time and size, so ModData that another Frosty version rebuilt is caught too.
 - One of ModData's links to the game's data is missing or broken.
 - Rebuild was asked for.
 
@@ -40,7 +40,7 @@ The step names are the ones in the log and the progress window.
    - `m_addedBundles`, `m_modifiedSuperBundles`, `m_addedSuperBundles`
    - `m_archiveData`: sha1 to compressed data, with a reference count so data no mod uses any more is dropped
 3. **Applying handlers.** Custom handlers (from plugins) turn their merged data into the final asset. Then, for DAI only, `ReconcileTextureChunks` and the outfit repair (`RepairDaiShadowSections`), see [dai.md](dai.md).
-4. **Cleaning up ModData.** From here on `ModDataChanging` is set, so a cancel asks first (unless 'Ask Before Stopping an Apply' is off). Old tocs, sbs, cats and mods.json are deleted (layout.toc and the links stay). Missing links to the game are made: elevated `mklink` commands in a `run.bat`, or .NET symlinks when 'Alternate SymLink Method' (`UseAltSymLink`) is on. Under Wine or Proton (`WineSupport`) file links are hard links and folder links are Linux symbolic links made with `ln -s` in a `/bin/sh` script. Wine can't delete a Linux folder link, and deleting a Linux file link from Windows code deletes the file it points to, so every Linux link in a folder is removed from Linux before Frosty deletes or cleans that folder. The game's cas files are linked and its cas.cat files copied.
+4. **Cleaning up ModData.** From here on `ModDataChanging` is set, so a cancel asks first (unless 'Ask Before Stopping an Apply' is off). Old tocs, sbs, cats and mods.json are deleted (layout.toc and the links stay). Missing links to the game are made: elevated `mklink` commands in a `run.bat`, or .NET symlinks when 'Alternate SymLink Method' (`UseAltSymLink`) is on. Under Wine or Proton (`WineSupport`) file links are hard links and folder links are Linux symbolic links made with `ln -s` in a `/bin/sh` script. Wine can't delete a Linux folder link, and deleting a Linux file link from Windows code deletes the file it points to, so every Linux link in a folder is removed from Linux before Frosty deletes or cleans that folder. Hard links to read-only game files go the same way, and read-only copies are made writable, as Windows code can't delete a read-only file. The game's cas files are linked and its cas.cat files copied.
 5. **Applying mods.** Tasks on `WorkerPool`, using the action class for the game (one per superbundle, except FIFA 19/20 and Madden 20, one per catalog):
 
    | Action (file in `Actions/`) | Games |
@@ -55,6 +55,8 @@ The step names are the ones in the log and the progress window.
 7. **Writing manifest.** initfs, layout.toc (for DAI every superbundle with an .sb in ModData's patch folder is marked `delta`), Dex mods (DAV) and last of all mods.json and moddata_version.txt. Writing those two last means a build that stops part way is rebuilt next time.
 
 A cancel waits (up to 5 minutes) for the superbundle tasks to finish before ModData is touched (`WaitForBundleTasks`), since they keep the .sb files open.
+
+The game keeps ModData's files open, and the EA app can start it again seconds after `EndRunningGame` ended it. So the check runs again before step 4 and, after a build, before the launch. A game that comes back within a minute is ended once more without asking. `CleanModData` retries the deletes of step 4 (and of ModData from an older game patch) while a file is in use, and `Run` turns a file in use in a later step into a message.
 
 ## The ModData folder (DAI)
 
@@ -71,7 +73,7 @@ A cancel waits (up to 5 minutes) for the superbundle tasks to finish before ModD
     <catalog>\cas_NN.cas     links to the game's, plus new ones with mod data
 ```
 
-MEA is the same idea with `Patch` in place of `Update\Patch\Data` and the whole `Update` folder linked. Games with no patch folder (DAV, Dead Space) rebuild the `Data` folder layout instead and link each cas file. Dead Space ignores `-dataPath`, so its exe is placed inside ModData and started from there (`PrepareExeInModData`).
+MEA is the same idea with `Patch` in place of `Update\Patch\Data` and the whole `Update` folder linked. Games with no patch folder (DAV, Dead Space, NFS Unbound, Battlefield V) rebuild the `Data` folder layout instead and link each cas file. Dead Space ignores `-dataPath`, so its exe is placed inside ModData and started from there (`PrepareExeInModData`).
 
 ## Launch
 
@@ -82,7 +84,7 @@ After ModData is ready (or was already up to date):
 - DAV: the `version.dll` early loader (`StartupShim`), see [dav-and-mea.md](dav-and-mea.md).
 - Mirror's Edge Catalyst: the offline fix, when it's on. Frosty doesn't ship it any more (antivirus false positives), so it's only copied from `ThirdParty\MecOfflineFix` if the player put xpawelsky's dll there. Otherwise Launch warns when it isn't in the game folder (`MainWindow.CheckMecOfflineFix`).
 - Linux (Proton): Wine swaps a DLL it also ships (cryptbase, version) for its own copy unless told otherwise, so `WineLaunch` sets `HKCU\Software\Wine\AppDefaults\<exe>\DllOverrides` to `native,builtin` for them. Frosty's own prefix gets it through the registry. For a Steam copy the game runs in `steamapps\compatdata\<app id>\pfx`, so the same key is added to the end of that prefix's `user.reg` (Wine merges a key that appears twice; the file is backed up once as `user.reg.frosty-backup`). If that prefix doesn't exist yet, Frosty asks the player to start the game once from Steam.
-- `LaunchGame` starts `<profile key>.exe -dataPath "<ModData\pack>"` plus the game's command line arguments. Steam copies of DAI and MEA (a `steam_appid.txt` in the game folder, DatapathFix off) and the 'Launch Game Using Steam Protocol' option go through `steam://run/<app id>//<args>/` instead. Under Proton, so do Steam copies of any game (an `appmanifest` in a Linux Steam library, DatapathFix and Launch Platform off): Proton's steam.exe passes the link to Linux Steam, which starts the game in its own prefix with its own saves. For DAV with no extra arguments, when the game's Launch Options in Steam (`localconfig.vdf`) already pass the pack's `-dataPath`, Frosty opens `steam://rungameid/<app id>` with no arguments, since Steam asks before passing outside arguments but not its own Launch Options.
+- `LaunchGame` starts `<profile key>.exe -dataPath "<ModData\pack>"` plus the game's command line arguments. Steam copies of DAI and MEA (a `steam_appid.txt` in the game folder, DatapathFix off) and the 'Launch Game Using Steam Protocol' option go through `steam://run/<app id>//<args>/` instead. Under Proton, so do Steam copies of any game (an `appmanifest` in a Linux Steam library, DatapathFix and Launch Platform off): Proton's steam.exe passes the link to Linux Steam, which starts the game in its own prefix with its own saves. DatapathFix is turned off once per game for those copies (`TurnOffDatapathFixForLinuxSteamCopy`), because with it on `LaunchGame` starts the exe in Frosty's own prefix instead. For DAV with no extra arguments, when the game's Launch Options in Steam (`localconfig.vdf`) already pass the pack's `-dataPath`, Frosty opens `steam://rungameid/<app id>` with no arguments, since Steam asks before passing outside arguments but not its own Launch Options.
 
 ## Logs
 

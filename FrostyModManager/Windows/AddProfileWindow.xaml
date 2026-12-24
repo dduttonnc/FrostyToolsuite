@@ -13,7 +13,7 @@
             <RowDefinition Height="30"/>
         </Grid.RowDefinitions>
         <StackPanel Grid.Row="0" Orientation="Vertical" Margin="4,7,4,4">
-            <ctrl:FrostyWatermarkTextBox x:Name="profileNameTextBox" WatermarkText="Pack Name" BorderThickness="1" VerticalContentAlignment="Center" Height="22"/>
+            <ctrl:FrostyWatermarkTextBox x:Name="profileNameTextBox" KeepWatermarkOnFocus="True" WatermarkText="Pack Name" BorderThickness="1" VerticalContentAlignment="Center" Height="22"/>
         </StackPanel>
 
         <Border Grid.Row="1" Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0">
@@ -23,8 +23,8 @@
                     <ColumnDefinition/>
                 </Grid.ColumnDefinitions>
 
-                <Button Grid.Column="0" x:Name="cancelButton" Content="Cancel" Width="60" Height="22" HorizontalAlignment="Left" Click="cancelButton_Click"/>
-                <Button Grid.Column="1" x:Name="addButton" Content="Add" Width="60" Height="22" HorizontalAlignment="Right" Click="addButton_Click" Style="{StaticResource AccentButtonStyle}"/>
+                <Button Grid.Column="0" x:Name="cancelButton" Content="Cancel" Width="60" Height="22" HorizontalAlignment="Left" Click="cancelButton_Click" IsCancel="True"/>
+                <Button Grid.Column="1" x:Name="addButton" Content="Add" Width="60" Height="22" HorizontalAlignment="Right" Click="addButton_Click" IsDefault="True" Style="{StaticResource AccentButtonStyle}"/>
             </Grid>
         </Border>
     </Grid>

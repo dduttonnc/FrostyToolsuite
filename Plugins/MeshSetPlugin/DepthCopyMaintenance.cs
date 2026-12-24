@@ -103,7 +103,7 @@ namespace MeshSetPlugin
             // only a mesh the mod already holds is written: the game's own stays as it is
             if (!rebuild.Res.IsModified)
             {
-                logger.LogWarning("Depth copies: {0} is linked to other shaders now, but the mod does not hold the mesh itself, so the game keeps its own depth copies and that part can blur. Import the mesh into the project, or let the Mod Manager repair it.", entry.Filename);
+                logger.LogWarning("Depth copies: {0} is linked to other shaders now, but the mod does not hold the mesh itself, so the game keeps its own depth copies and that part can blur. Import the mesh into the project.", entry.Filename);
                 return;
             }
 
