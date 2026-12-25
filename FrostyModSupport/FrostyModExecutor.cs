@@ -3043,7 +3043,10 @@ namespace Frosty.ModSupport
             }
 
             if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace))
+            {
                 SteamFirst.Wait(m_fs.BasePath, Logger, cancelToken);
+                ShowFirstStartMessage(modDataPath);
+            }
 
             // launch the game (redirecting to the modPath directory)
             Logger.Log("Launching Game");
@@ -3213,6 +3216,22 @@ namespace Frosty.ModSupport
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern bool CreateHardLink(string fileName, string existingFileName, IntPtr securityAttributes);
+
+        // [DS fix] Windows keeps shaders per exe path, so a new pack starts without any and looks frozen
+        private static void ShowFirstStartMessage(string modDataPath)
+        {
+            if (File.Exists(Path.Combine(modDataPath, LastStartFileName)) || !Config.Get<bool>(Frosty.Core.Windows.DeadSpaceOptionsData.FirstStartMessageKey, true, ConfigScope.Game))
+                return;
+
+            bool dontAsk = false;
+            FrostyMessageBox.Show("This is the first start of this pack. Dead Space has to prepare its shaders, so the screen can stay black for a minute or longer.\r\n\r\nPlease don't close the game. The next start will be faster.",
+                "Dead Space: First Start", System.Windows.MessageBoxButton.OK, ref dontAsk);
+            if (dontAsk)
+            {
+                Config.Add(Frosty.Core.Windows.DeadSpaceOptionsData.FirstStartMessageKey, false, ConfigScope.Game);
+                Config.Save();
+            }
+        }
 
         // [DS fix] hard links to the exe, its DLLs and add-ons in the game folder (same drive, no extra space), checked each launch so a game update or a new add-on is picked up
         private static string PrepareExeInModData(string basePath, string modDataPath)

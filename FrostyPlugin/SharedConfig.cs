@@ -41,7 +41,7 @@ namespace Frosty.Core
             "PlatformLaunchingEnabled", "Platform", "ShouldRelaunchPlatform",
             DaiPatchVersion.VersionKey, DaiPatchVersion.AskKey, Windows.DaiPatchVersionOptionsData.ShadowRepairKey, Windows.DaiPatchVersionOptionsData.HairLodKey,
             Windows.VeilguardOptionsData.DepthRepairKey,
-            Windows.DeadSpaceOptionsData.AddOnsKey, Windows.DeadSpaceOptionsData.SaveFilesKey, Windows.DeadSpaceOptionsData.SteamFirstKey, Windows.DeadSpaceOptionsData.SteamWaitKey,
+            Windows.DeadSpaceOptionsData.AddOnsKey, Windows.DeadSpaceOptionsData.SaveFilesKey, Windows.DeadSpaceOptionsData.FirstStartMessageKey, Windows.DeadSpaceOptionsData.SteamFirstKey, Windows.DeadSpaceOptionsData.SteamWaitKey,
             DeadSpaceOtherFrosty.CheckKey, DeadSpaceOtherFrosty.FilesNoAskKey, DeadSpaceOtherFrosty.DataNoAskKey,
             MirrorsEdgeOfflineFix.EnabledKey,
         };
