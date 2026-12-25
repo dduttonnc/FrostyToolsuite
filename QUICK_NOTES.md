@@ -8,9 +8,9 @@ Tested games: DAI, DAV, MEA, Dead Space (2023), Star Wars Battlefront (2015), SW
 
 Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
-## Not released yet
+## 1.8
 
-DAI, DAV, MEA, Dead Space and NFS Unbound: ModData is rebuilt once on the next launch, nothing to delete.
+DAI, DAV, MEA, Dead Space and NFS Unbound: ModData is rebuilt once on the next launch, nothing to delete. In other games, only packs with old-format .fbmods (most come with .archive files) are rebuilt once.
 
 ### New
 - Delete Everywhere (right-click a mod): deletes it from Frosty, every pack and your input folders. Files go to the Recycle Bin. It warns first, can make a full backup before deleting, and shows a report after
@@ -18,10 +18,11 @@ DAI, DAV, MEA, Dead Space and NFS Unbound: ModData is rebuilt once on the next l
 ### UI
 - Mods made for another game version no longer open the Installation Report. Their description shows a warning box with both game versions instead (the report can be turned back on in Options > Mods & ModData)
 - Remove Mod(s) is now called Uninstall Mod(s)
-- Uninstalling a mod collection asks first, because the mods inside it are deleted too
+- Uninstalling a mod collection asks first and keeps the mods you had before it or that your packs use. Uninstalled mods go to the Recycle Bin
 - Right-click an applied mod to disable or uninstall it
 - Options has a sidebar with a search box in both layouts. The page with tabs is gone
 - The Untested Profile warning uses short game names
+- The About window and the loading screens show the Universal Frosty name and moon logo, in the colors of your theme
 
 ### QoL
 - Update Profile SDK window: new Skip and Cancel buttons (idea from shoushou1106)
@@ -50,6 +51,8 @@ DAI, DAV, MEA, Dead Space and NFS Unbound: ModData is rebuilt once on the next l
 - Hair mods that only show on Mesh Quality Ultra can show on every setting: new experimental option, off by default
 - Fixed the game hanging in the background with no window when ModData's link to the game's files had become a plain folder
 - A .daimod is only marked as made for your game version when every file it changes is proven to match, and its description says so
+- No more DirectX 'CreateTexture2D' crash from converted .daimods like Blue Faction Uniforms in Haven (found by NoelMoonStone)
+- A reconfigured .daimod now shows its new settings in game on the next launch
 
 ### DAV
 - Linux (Steam): Steam no longer asks about 'custom arguments' when Veilguard's Launch Options already have -dataPath (untested on Linux)
@@ -59,9 +62,19 @@ DAI, DAV, MEA, Dead Space and NFS Unbound: ModData is rebuilt once on the next l
 - Naerys's swap library guide opens inside Frosty now, with her screenshots (Help > Guides and the group's links). Help > Guides also links to Maze's in-depth guide
 - New 'Repair Blurry Mod Outfits' option, off by default (Blur Fix on the Load Profile window): outfit mods that look blurry, smeared or ghosted in game with FSR, XeSS or frame generation on are repaired while mods are applied, and shadows a mod lost come back. Mod files aren't changed, only ModData (found by ɱετλτίκί, tested by ɱετλτίκί and flowersforthemachines)
 
+### MEA
+- Older texture mods with 4K upscales, like Suvi Tweak, no longer load forever before the main menu
+
 ### Dead Space
-- For now, Steam has to be running before you launch the game from Frosty (fixed in 1.8.1)
+- Steam copies: Frosty starts Steam first if it's closed, so no more 'Unable to initialize SteamAPI'. The new 'Launch Steam First' option turns it off
 - Mods that change the game's text now apply it, like DEAD SPACE - RE-ENGINEERED's difficulty and suit names
+
+### SWBF2
+- No more 'Index was out of range' crash from mods that add their own bundle (untested in game)
+- No more crash when the EA app starts the game again by itself while mods are applied and a ModData file is in use
+
+### NFS Unbound
+- ModData is no longer rebuilt on every launch
 
 ### Bug fixes
 - Rebuilding ModData that's already up to date no longer shows the swap mods warning twice
@@ -70,7 +83,6 @@ DAI, DAV, MEA, Dead Space and NFS Unbound: ModData is rebuilt once on the next l
 - The Resources tab no longer freezes Frosty when 'Show conflicts only' is turned off
 - The Applied ticks in the mod list follow the pack you pick right away
 - DAV, Dead Space and NFS Unbound: applying mods no longer skips the game's encrypted startup files (found by shoushou1106)
-- NFS Unbound: ModData is no longer rebuilt on every launch
 - Removing a mod that changed the game's startup files now takes its changes out on the next ModData build
 - Rebuilding the SDK works again for DAI and other older games
 - No more empty strip under the description of mods without screenshots (found by AdamRaichu)
@@ -85,21 +97,18 @@ DAI, DAV, MEA, Dead Space and NFS Unbound: ModData is rebuilt once on the next l
 - Export Pack now includes the .archive files some mods need, and collections, so the whole pack imports
 - Export Pack is much faster
 - Import Pack works again: it makes the pack instead of only installing its mods
+- Packs with % or letters like é in the name can be launched, in DAI and MEA too
 - The Not Installed drawer no longer sticks on 'Reading your input folders...' after you add a folder
 - Linux: the Installation Report no longer freezes Frosty
 - Linux: Launch starts Steam copies with mods again, DatapathFix no longer gets in the way (found by MrFreckle)
 - Linux: rebuilding ModData works when the game's files are read-only
-- DAI: no more DirectX 'CreateTexture2D' crash from converted .daimods like Blue Faction Uniforms in Haven (found by NoelMoonStone)
-- DAI: a reconfigured .daimod now shows its new settings in game on the next launch
 - Replacing an old-format .fbmod now rebuilds ModData. Packs that have one get theirs rebuilt once, for every game
 - Windows 11 24H2 and later: no more silent crash while a game opens (a Windows taskbar bug)
 - A mod missing its .archive file no longer makes the next mods in the same .zip fail too
 - Diagnostic Logging names Windows 11 correctly
 - No more Build/Rebuild ModData crash on a mod part that needs a plugin the game doesn't load. It's skipped with a warning
 - SWBF2 and others: no more crash from a text mod when your copy of the game doesn't have that text
-- SWBF2: no more 'Index was out of range' crash from mods that add their own bundle (untested in game)
-- SWBF2: no more crash when the EA app starts the game again by itself while mods are applied and a ModData file is in use
-- MEA: older texture mods with 4K upscales, like Suvi Tweak, no longer load forever before the main menu
+- Original theme: the version and the Discord links in the About window are readable again
 
 ## 1.7.9.1
 

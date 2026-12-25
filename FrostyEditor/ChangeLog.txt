@@ -3,9 +3,9 @@
 ============================================================
 One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilguard (DAV) and Mass Effect: Andromeda (MEA), also tested with Dead Space (2023), Star Wars Battlefront (2015), Star Wars Battlefront II (SWBF2), Mirror's Edge Catalyst and Need for Speed Unbound (NFS Unbound). https://github.com/dduttonnc/FrostyToolsuite
 
-Not released yet
+v1.8 - 2026.12.23.2
 --------
-DAI, DAV, MEA, Dead Space and NFS Unbound: ModData is rebuilt once on the next launch, nothing to delete.
+DAI, DAV, MEA, Dead Space and NFS Unbound: ModData is rebuilt once on the next launch, nothing to delete. In other games, only packs with old-format .fbmods (most come with .archive files) are rebuilt once.
 
 New:
 - Delete Everywhere: right-click one or more mods (applied, installed or Not Installed) to delete them from the Mod Manager and from your input folders, archived copies included. A warning lists every file first, with Yes, No and Back Up First, which saves a full backup and then deletes. The mod is taken out of every pack first, and the files go to the Recycle Bin (the trash on Linux, untested there). Other versions of the mod, files with the same name but different content, and archives that also hold other mods are left alone. A report lists what was and wasn't deleted. The warning and the report can be turned off, and 'Show Turned Off Warnings Again' (Options > Mods & ModData) brings them back
@@ -13,11 +13,13 @@ New:
 UI:
 - Mods made for a different version of the game no longer open the Installation Report when you add them. They keep the yellow warning triangle, and the Description tab and the description under Applied Mods now show a warning box that says the mod was made for an earlier or newer version of the game, or for DAV another store's copy, and there could be issues, with both game versions. To get the report back, turn on 'Report Mods Made for Another Game Version' (Options > Mods & ModData)
 - Remove Mod(s) is now called Uninstall Mod(s), in the right-click menu too. It still only deletes Frosty's own copy, so a mod that is also in an input folder goes back to Not Installed
-- Uninstalling a mod collection also deletes the mods inside it. Frosty now asks first and says how many
+- Uninstalling a mod collection no longer deletes mods you had installed before it or that one of your packs lists. Before, every mod inside it was deleted for good, your own copies too. Frosty now asks first and says how many mods go and how many stay. Delete Everywhere keeps those mods too. For a collection you added with an older version, Frosty can only tell which mods your packs use
+- Uninstalled mods now go to the Recycle Bin (the trash on Linux, untested there), and the log lists every file. If the Recycle Bin can't take a file, it's deleted like before
 - Applied Mods right-click menu: new Disable (or Enable) and Uninstall, next to Unapply. Tooltips say where the mod ends up
 - Options uses the sidebar layout in UI Version 1 too: groups on the left under a search box, the picked group's settings on the right. The page with tabs and the 'Options Sidebar' setting are gone
 - The ? above the description box in Options shows a tooltip, so it no longer looks like a button that does nothing
 - The Untested Profile warning lists the tested games by short name (DA:I, DA:V, MEA, DS, SWBF, SWBF2, MEC and NFS:U) instead of their full names
+- The About window and the loading screens show the Universal Frosty name and moon logo, in the colors of your theme
 
 QoL:
 - Update Profile SDK window: a Skip button keeps the current SDK (only when there is one), and a Cancel button stops the update while Frosty reads the game. Before, the only way out was closing the window (idea from shoushou1106)
@@ -47,6 +49,8 @@ DAI:
 - Most hair mods only replace the most detailed version of the hair, so the game's own hair shows below Mesh Quality Ultra and on characters further away. The new experimental 'Fix Hair Mods That Need Ultra' option (Options > Dragon Age Inquisition, off by default) copies the mod's hair into every detail level while applying mods. It doesn't repair the mod files, it only changes ModData. When it's off and Frosty finds such a hair mod, it asks whether to turn it on. Only tested with a few hair mods so far, so feedback helps
 - If the game's Data or DLC folder inside ModData is a plain folder instead of a link to the game's files, Frosty now replaces it with the link. Before, the game sat in the background with no window
 - Installing a .daimod only marks it as made for your game version when every game file it changes can be checked and is exactly the copy the mod was made from. Before, files that couldn't be checked were skipped, so a mod could be marked as matching without proof. Other mods keep the yellow warning triangle. A mod that matches says so under '(Converted from .daimod)' in its description: 'The game files it changes match your game, but later patches could still affect it.'
+- Some converted .daimod mods crashed the game with a DirectX error ('CreateTexture2D ... failed with E_INVALIDARG'), for example Blue Faction Uniforms in Haven. Since 1.7.9, a texture that a mod lists for an area the game doesn't keep it in got its header there without the picture data. Frosty now leaves the texture out of those areas, as the game does (found by NoelMoonStone)
+- ModData is rebuilt on the next launch after you reconfigure a .daimod or install it again. Before, the game kept the old settings until ModData was rebuilt by hand
 
 DAV:
 - Linux (Steam): when Veilguard's Launch Options in Steam already have -dataPath for the pack you launch, Frosty starts the game without arguments, so Steam no longer asks about 'custom arguments'. Without them, the log shows the line you can add to skip that question. Untested on Linux
@@ -60,9 +64,15 @@ DAV:
 - Help > Guides also links to Maze's in-depth guide to library mods and bundles, which opens in your browser. Guides are grouped under the game they're for, All Games and Mod Manager
 - New 'Repair Blurry Mod Outfits' option (Options > Dragon Age The Veilguard, or Blur Fix on the Load Profile window), off by default. Outfit mods made with older Editors can look blurry, smeared or ghosted in game, most of all with FSR, XeSS or frame generation on: jewelry fades, thin parts trail behind the body and body paint smears. Every mesh carries depth copies of its parts that the game draws before it draws anything else, and it only draws one when it ships the shader the mod links that material to together with that exact kind of copy. Changing the shaders in the Editor used to leave the copies as they were, so those parts dropped out and the upscaler had nothing to place them by. Set it to Yes and Frosty rebuilds the depth copies of the meshes a mod changes while applying mods, so they match the links again, and fills copies that hold nothing, which brings back a shadow a mod lost. Mod files are never changed, only ModData, and a mesh that already draws the way the game does is left exactly as it is. The ModData Build Log (Options > Logging) lists what was repaired and what couldn't be. Diagnostic Logging also names the meshes that were left alone. Changing the option rebuilds ModData. More than 30 mods have been repaired with it so far (found by ɱετλτίκί, tested by ɱετλτίκί and flowersforthemachines)
 
+MEA:
+- Older .fbmods that make a texture bigger than the game's own, like Suvi Tweak's 4K textures, no longer load forever before the main menu. Frosty 1.7.1 to 1.7.9.1 had this problem
+
 Dead Space:
-- Known issue: for now, Steam has to be running before you launch the game from Frosty. This will be fixed in 1.8.1
+- New 'Launch Steam First' option for Steam copies, on by default (Options > Dead Space, or the Load Profile window). If Steam is closed, Frosty starts it and waits until it's signed in before it launches the game, so the game no longer stops with 'Unable to initialize SteamAPI'. If Steam is already running, there is no wait. 'Longest Wait for Steam' sets how many seconds Frosty waits at most (60 by default). If Steam often updates itself on start, set a longer wait
 - Mods that change the game's text now apply it, like the new difficulty and suit names in DEAD SPACE - RE-ENGINEERED. Before, building ModData crashed on them. The Bioware Localization plugin now loads for Dead Space in the Mod Manager (not in the Editor yet)
+
+NFS Unbound:
+- ModData is kept between launches. Before, it was rebuilt on every launch, even when nothing had changed
 
 Bug Fixes:
 - Build/Rebuild ModData: answering Yes to 'Rebuild it anyway?' no longer shows the swap mods and anti-cheat warnings a second time
@@ -71,7 +81,6 @@ Bug Fixes:
 - Resources tab: turning off 'Show conflicts only' no longer freezes Frosty for minutes, and the box stays off when you switch tabs and come back, until Frosty is closed. Clicking a row no longer rebuilds the whole tab, and the tab only draws the rows on screen, so it stays quick with thousands of resources
 - Picking another pack updates the Applied ticks and In pack badges in the mod list right away. Before, mods could still show the last pack's
 - DAV, Dead Space and NFS Unbound: applying mods no longer skips the game's encrypted startup files. Frosty opened them with the game's key when loading but not when applying, which could break mods that need them (found by shoushou1106)
-- NFS Unbound: ModData is kept between launches. Before, it was rebuilt on every launch, even when nothing had changed
 - Build/Rebuild ModData puts the game's own initfs_win32 back after a mod that changed it is removed. Before, the modded copy stayed until ModData was deleted
 - Rebuilding the SDK works again for DAI and other games that used the original Frosty's search patterns. It stopped with 'Unable to find the first type info offset'
 - A mod with no screenshots no longer shows an empty strip under its description (found by AdamRaichu)
@@ -87,22 +96,21 @@ Bug Fixes:
 - Export Pack now includes the .archive files that older .fbmods and converted .daimods need, and the mods inside any collection in the pack. Before, they were left out, so importing the pack stopped with 'Mod is missing the archive component' or skipped the collection. Packs exported with an older version are still missing them, so export them again
 - Export Pack is much faster: mods are stored in the pack as they are instead of being compressed again, which saved almost no space
 - Import Pack works again: it makes the pack, with its enabled mods in the same order, and tells you when some of them couldn't be installed. Before, it installed the mods, said 'Failed to read Archive' and made no pack. A pack with mod files that have letters like é in the name has to be exported again
+- Packs with a % in the name (like Test50%) or with letters like é or Cyrillic now build and launch. Before, a % stopped the build with 'One or more symbolic links could not be created', such letters did the same on PCs without Windows' UTF-8 option, and DAI and MEA closed right after starting with them. A game folder with a % or such letters in its path and a Frosty folder with & in its path now build too. A pack with such letters builds its ModData once more, in a folder with plain letters: delete the old one in Tools > Manage ModData, and if you put -dataPath with the old name in Steam's Launch Options, change it there. Not tested in game on a PC without the UTF-8 option
 - The Not Installed drawer no longer stays on 'Reading your input folders...' after you add an input folder or click Read Again. Before, the drawer kept its old list until Frosty was restarted
 - Linux (Proton): the Installation Report shown after adding a mod with a warning could freeze Frosty, so nothing could be clicked and Frosty had to be closed. Proton's gamepad helper (Xalia) caused it. Frosty now closes that helper for its own session and its windows no longer answer the helper's requests. To keep the helper, add FROSTY_KEEP_XALIA=1 to Frosty's Launch Options in Steam.
 - Linux (Proton): the Launch button starts Steam copies with mods again when DatapathFix had been turned on. Its first-launch question says Steam copies need it, but on Linux it stops Frosty from launching through Steam. Frosty now skips the question for Steam copies on Linux and turns DatapathFix off once if it was on. You can turn it on again in Options > DatapathFix Options. To start the game with mods from Steam itself, add -dataPath "ModData/Default" to its Launch Options in Steam, with your pack's name instead of Default. SWBF2 works with DatapathFix off, other games are untested (found by MrFreckle)
 - Linux (Proton): rebuilding or deleting ModData no longer fails when the game's files are read-only
-- DAI: some converted .daimod mods crashed the game with a DirectX error ('CreateTexture2D ... failed with E_INVALIDARG'), for example Blue Faction Uniforms in Haven. Since 1.7.9, a texture that a mod lists for an area the game doesn't keep it in got its header there without the picture data. Frosty now leaves the texture out of those areas, as the game does (found by NoelMoonStone)
-- DAI: ModData is rebuilt on the next launch after you reconfigure a .daimod or install it again. Before, the game kept the old settings until ModData was rebuilt by hand
 - Replacing an old-format .fbmod (most come with .archive files) with a changed one of the same version now rebuilds ModData. Packs with old-format .fbmods have their ModData rebuilt once because of this, for every game
 - Windows 11 24H2 and later: Frosty could close with no message and no crash log, most often while a game was opening. A bug in Windows' taskbar code (explorerframe.dll) crashed it when Frosty's taskbar button was set up. Frosty now shows its progress on the taskbar its own way, without the call that crashes
 - Installing a .zip, .7z or .rar where one mod is missing its .archive file no longer says the same about the mods after it. .archive files are found in any letter case, and a mod in a folder with '.fbmod' in its name is no longer turned away
 - Diagnostic Logging names Windows 11 correctly. It showed Windows 10 on Windows 11 PCs
-- MEA: older .fbmods that make a texture bigger than the game's own, like Suvi Tweak's 4K textures, no longer load forever before the main menu. Frosty 1.7.1 to 1.7.9.1 had this problem
 - Build/Rebuild ModData no longer crashes on a mod with a part only a plugin can apply when that plugin isn't loaded for the game. The part is skipped and the log names it. A text change for a text table the game doesn't have is skipped the same way
 - SWBF2 and other games: a mod that changes the game's text no longer closes Frosty while mods are applied when your copy of the game doesn't have that text. That part is skipped and the log names it
 - SWBF2, Battlefield V and Star Wars Squadrons: a mod that adds its own bundle no longer closes Frosty with 'Index was out of range' when mods are applied (untested in game). Neither does a mod that needs another mod's bundle when that mod isn't applied: that part is skipped, and the log says so
 - A ModData file that is still in use no longer crashes the Mod Manager while mods are applied. In SWBF2 this could happen when you had Frosty end the game while it was still signing in: the EA app then starts it again by itself a moment later. Frosty now ends it once more, waits up to 10 seconds for the file, and asks what to do if it stays in use
 - Launch Platform: when a launch is stopped, for example because a ModData file is in use, Frosty no longer keeps waiting for a game that wasn't started
+- Original theme: the version and the Discord links in the About window are readable again
 
 v1.7.9.1 - 2026.12.10.2
 --------
