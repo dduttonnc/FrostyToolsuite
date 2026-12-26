@@ -50,6 +50,7 @@ namespace AtlasTexturePlugin
         private D3D11.PixelShader pixelShader;
         private D3D11.Buffer vertexBuffer;
         private D3D11.Buffer constantBuffer;
+        private bool recreateTexture;
 
         public AtlasTexture TextureAsset
         {
@@ -83,6 +84,15 @@ namespace AtlasTexturePlugin
 
         public override void Render()
         {
+            if (recreateTexture)
+            {
+                textureSRV?.Dispose();
+                texture?.Dispose();
+
+                CreateTextureResources();
+                recreateTexture = false;
+            }
+
             SharpDX.ViewportF[] viewports = Viewport.Context.Rasterizer.GetViewports<SharpDX.ViewportF>();
 
             Constants constants = new Constants
@@ -277,12 +287,10 @@ namespace AtlasTexturePlugin
                 D3D11.BindFlags.ConstantBuffer, D3D11.CpuAccessFlags.None, D3D11.ResourceOptionFlags.None, 0);
         }
 
+        // [Editor fix] made on the render thread, where an error only stops the preview
         private void ResetTexture()
         {
-            textureSRV.Dispose();
-            texture.Dispose();
-
-            CreateTextureResources();
+            recreateTexture = true;
         }
     }
     #endregion
@@ -395,6 +403,7 @@ namespace AtlasTexturePlugin
                 if (!bFailed && !FrostyTaskWindow.LastTaskFailed)
                 {
                     screen.TextureAsset = texture;
+                    renderer.SetPaused(false);
 
                     UpdateView();
                     InvokeOnAssetModified();
@@ -443,7 +452,16 @@ namespace AtlasTexturePlugin
             {
                 ulong resRid = ((dynamic)RootObject).Resource;
 
-                texture = App.AssetManager.GetResAs<AtlasTexture>(App.AssetManager.GetResEntry(resRid));
+                // [Editor fix] a texture that can't be read closed the Editor
+                try
+                {
+                    texture = App.AssetManager.GetResAs<AtlasTexture>(App.AssetManager.GetResEntry(resRid)) ?? throw new InvalidDataException("Its data was not found");
+                }
+                catch (Exception ex)
+                {
+                    logger.LogError("Unable to show {0}: {1}", AssetEntry.Name, ex.Message.TrimEnd('.'));
+                    return;
+                }
                 screen = new AtlasTextureScreen(texture);
 
                 firstTimeLoad = false;

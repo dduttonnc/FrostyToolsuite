@@ -104,7 +104,7 @@
                 </MenuItem>
                 <MenuItem x:Name="ToolsMenuItem" Header="Tools" Height="22">
                     <MenuItem x:Name="manageModData" Header="Manage ModData" Click="modDataMenuItem_Click"/>
-                    <MenuItem x:Name="batchExportMenuItem" Header="Batch Export..." Click="batchExportMenuItem_Click" ToolTip="Export meshes and textures from the folders you tick"/>
+                    <MenuItem x:Name="batchExportMenuItem" Header="Batch Export..." Click="batchExportMenuItem_Click" ToolTip="Export meshes, textures, sounds and EBX from the folders you tick"/>
                     <MenuItem Header="Open Config">
                         <MenuItem x:Name="openSettingsModManager" Header="Mod Manager" Click="openSettingsModManager_Click"/>
                         <MenuItem x:Name="openSettingsEditor" Header="Editor" Click="openSettingsEditor_Click"/>
@@ -692,7 +692,7 @@
                                     <core:FrostyDataExplorer.FolderContextMenu>
                                         <ContextMenu Opened="dataExplorerFolderMenu_Opened">
                                             <MenuItem x:Name="contextMenuExportFolder" Header="Export Folder..." Click="contextMenuExportFolder_Click"
-                                                      ToolTip="Export the meshes and textures in this folder; pick more folders in the window">
+                                                      ToolTip="Export the meshes, textures, sounds and EBX in this folder; pick more folders in the window">
                                                 <MenuItem.Icon>
                                                     <Image Source="/FrostyEditor;component/Images/Export.png" RenderOptions.BitmapScalingMode="Fant"/>
                                                 </MenuItem.Icon>
@@ -723,7 +723,7 @@
                                                 </MenuItem.Icon>
                                             </MenuItem>
                                             <MenuItem x:Name="contextMenuExportSelected" Header="Export Selected..." Click="contextMenuExportSelected_Click"
-                                                      ToolTip="Export every selected mesh and texture in one go (Ctrl or Shift click to select several)">
+                                                      ToolTip="Export every selected asset in one go (Ctrl or Shift click to select several)">
                                                 <MenuItem.Icon>
                                                     <Image Source="/FrostyEditor;component/Images/Export.png" RenderOptions.BitmapScalingMode="Fant"/>
                                                 </MenuItem.Icon>
@@ -1069,7 +1069,7 @@
                                                                         <ToggleButton.Template>
                                                                             <ControlTemplate TargetType="{x:Type ToggleButton}">
                                                                                 <Border Background="Transparent" Height="16" Padding="5" Width="16">
-                                                                                    <Path x:Name="ExpandPath" Fill="{DynamicResource ControlPressed}" Stroke="{DynamicResource ControlPressed}">
+                                                                                    <Path x:Name="ExpandPath" Fill="Transparent" Stroke="{DynamicResource ButtonImage}">
                                                                                         <Path.Data>
                                                                                             <PathGeometry Figures="M0,0 L0,6 L6,0 z"/>
                                                                                         </Path.Data>
@@ -1085,6 +1085,7 @@
                                                                                                 <RotateTransform Angle="180" CenterY="3" CenterX="3"/>
                                                                                             </Setter.Value>
                                                                                         </Setter>
+                                                                                        <Setter Property="Fill" TargetName="ExpandPath" Value="{DynamicResource ButtonImage}"/>
                                                                                     </Trigger>
                                                                                 </ControlTemplate.Triggers>
                                                                             </ControlTemplate>

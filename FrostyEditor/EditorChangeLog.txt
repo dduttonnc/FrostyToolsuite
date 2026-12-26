@@ -8,6 +8,7 @@ Not released yet
 The Editor has not been released yet. The changes below will be in the first Editor release.
 
 New:
+- Editor: batch export (Dragon Age: Inquisition) also exports sounds and EBX, both unticked to start. Sounds: one WAV per track, numbered like the tracks in the sound editor. Voice lines come in the language picked in the Editor's options, or English when its voices aren't installed. A box exports every installed language, and Export Selected takes every sound you picked. EBX: the data of every asset in the ticked folders as BIN, XML or YAML. BIN and XML can be imported back, YAML can't
 - Editor: warnings against asset and mod theft, in the same red on every theme. The box on the Home Page and the Import window say we don't condone it, and a message before your first import (Import Project, Import Folder or opening a mod) asks you to only use your own work or work you have permission to use. The message is shown once
 - Editor: a message at every start says this Editor is only for testing and to never work with an original project, only a copy. "Don't show this again" turns it off for every game. A note about a plugin that wasn't loaded goes in the same message, so you don't get two
 - Editor: mod creators can keep a mod they export from being imported again. Tick "Don't let this Editor import this mod" in the Export Mod window, and this Editor never imports or opens that mod, not even for you, so keep your project file. Import Project shows such a mod greyed out, with a red note that its creator turned off importing. The box is off by default. "Don't Let This Editor Import My Mods" (Options > Mod Settings) starts it ticked for every export. The mod works as before in the Mod Manager, older versions included. It is a request this Editor follows, not a lock, and other programs can still open the mod. It only counts for mods exported with the box ticked, so a mod you already published has to be exported and uploaded again
@@ -18,6 +19,9 @@ QoL:
 - Editor: the option 'Set as Default Installation' is now called 'Open .fbproject Files With This Editor' (Options > Editor). The box shows which program Windows really uses, so it is clear when another program or another copy of Frosty opens the files, and turning it off undoes it. Windows may ask once after you turn it on. Pick this Editor and Always
 - Editor: the window opens where it was last time, on the same monitor, at the same size and maximized or not. If that place is no longer on a screen it opens maximized on the main one, as before
 - Editor: Expand All and Collapse All buttons beside the filter of an asset's properties. Right-click a row to do the same for that row and everything in it. One click opens up to 3000 rows so big assets don't freeze the Editor, and the next click opens more. Lists with more than 3000 entries stay closed until you open them yourself
+- Editor: a small × at the right edge of the Data Explorer's filter box and its "Name contains" box clears the box
+- Editor (DAI): the skeleton is also picked by itself for longbows, Bianca, Isabela's bow and the wide Orlesian dresses, in the export and import windows and in batch export
+- Editor (DAI): batch export no longer skips skinned meshes with no known skeleton (creatures, trees, the combat heads of the followers and a few others). They come out as shape only, with no skeleton or weights, and the log lists them
 
 Performance:
 - Editor: folders with thousands of assets no longer freeze the Editor when you click them, leave them or edit an asset in them. The Data Explorer only draws the rows you can see now, and so do the lists on the References tab
@@ -25,6 +29,7 @@ Performance:
 DAV:
 - Editor: Reshape Cloth Simulation in the mesh import window: a mesh that would fold or overstretch the cloth in a few spots no longer stops the whole reshape. Those spots are evened out with the cloth around them, and the log says how many and by how much. A mesh joined with another one, like a hair with a second hair added, is followed too, as long as at least half of the game's mesh is still in it, with its vertices in the game's order. If you added a copy of one of the mesh's own parts, the import can't always tell which one is the game's and may leave the simulation alone
 - Editor: mesh export and import warn when the skeleton you picked isn't the one the game uses for that mesh, and name the right one. Most player hair is on WRAP_skeleton and companion hair and human bodies are on RGZ_skeleton. With the wrong one the bones in the FBX have the wrong names, and joining that mesh with one from another skeleton can pull parts of it into long spikes in game. The import also says when parts of the FBX follow bones the game doesn't have for that mesh, and stops when the FBX uses a bone the picked skeleton doesn't have. After a single export the warning also comes up in a message, which Show Export Warnings (Options > Mesh Options) turns off (thanks to flowersforthemachines for the project that showed it)
+- Editor: voice files that closed the Editor when opened now open and play
 
 Bug Fixes:
 - Editor: importing or opening a mod that wasn't downloaded completely could freeze the Editor or bring in empty data. A message now says the file is damaged, and nothing is imported
@@ -32,6 +37,43 @@ Bug Fixes:
 - Editor: autosave settings changed in Options (on or off, minutes, folder) only counted after a restart, so autosave could be off while the box was ticked. They apply right away now and the Log window says what autosave does
 - Editor: autosave failed every time for a project with { or } in its name or autosave folder
 - Mod Manager and Editor: a maximized window left an empty strip as high as the taskbar on a second monitor with its own taskbar. It fills the screen now, like on the main monitor
+- Editor: exporting an asset as BIN no longer crashes when only another asset linked to it was edited
+- Editor: an asset duplicated as another type can be exported as XML and YAML now
+- Editor: changes to localized strings (BioWare games) made after saving or opening a project count as unsaved again. The Editor used to close without asking, and they were lost
+- Editor: a project that needs a plugin you don't have still can't be opened, but the message names the asset and the plugin instead of "Value cannot be null"
+- Editor: removing an entry from a list in an asset removes the one you clicked. It used to remove the first entry with the same value
+- Editor: deleting an instance that is still linked no longer closes the Editor. A message names what uses it. Instances that only link to each other can go together
+- Editor: in a read-only tab (Open Unmodified), View Instances no longer lets you delete, rename or duplicate instances. That replaced your own edits of the asset
+- Editor: Duplicate no longer accepts the name of an asset that already exists. A duplicate that fails leaves nothing half-made in the project, and the Log says why
+- Editor: Duplicate with Change Type can turn a texture, mesh, SVG image or sound into another kind of asset. Sounds with a language that isn't installed can be duplicated too
+- Editor: reverting a duplicated level no longer throws away your edits to the original. Levels you duplicated with an earlier Editor still do that
+- Editor: a DDS in a pixel format the game doesn't have is refused instead of leaving a broken texture. The Log lists the formats you can use
+- Editor (Inquisition): a DXT1 texture imported onto a normal map is saved with the right format
+- Editor: textures in the BC2 and D16 formats export as a DDS that other programs can open
+- Editor: opening an asset that is already open always goes to its tab. Sometimes a second tab opened, and the two overwrote each other's edits
+- Editor: Revert closes every tab of the asset, and importing a .bin or a legacy file closes its open tab, so the old values in the tab can't undo it
+- Editor: an error in a mesh, texture or atlas preview no longer closes the Editor without a message. Only that preview stops, and the Log says why
+- Editor: a mesh still shows up when you switch to another tab while it loads. The preview used to stay empty until you opened the asset again
+- Editor: Additional Meshes stay in the mesh preview, and in its export, after you import the main mesh. They used to vanish while the list still showed them
+- Editor: the first model you open after a start is lit like every later one. It used to be much too dark, with black shadows
+- Editor: an error in background work shows the crash window and saves a copy of your project. The Editor used to just close
+- Editor: a sound import that fails no longer throws away your earlier changes to that sound, or a sound you duplicated
+- Editor: the 3D view of a model is no longer white on the light themes
+- Editor: switching quickly between tabs with a model no longer crashes the Editor
+- Editor: the first model opened after a start no longer shows an empty 3D view now and then
+- Editor: reverting a change in a saved project counts as unsaved, so closing the Editor asks to save. The same for localized texts
+- Editor: importing a Binary File checks the file first. A damaged file or one that isn't an asset is refused, and a file of another type asks before it goes in
+- Editor: an asset, resource, chunk or sound that can't be read shows a message instead of closing the Editor
+- Editor: Manage ModData no longer closes the program when a file can't be deleted
+- Editor: typing "guid" or "type" in the View Instances filter no longer closes the Editor
+- Editor: Refresh MeshVariations and Refresh Root Instance Entries really rebuild their cache, so they take longer now
+- Editor: the Bundles tab shows the selected asset the first time it is opened
+- Editor: Type Explorer selects with the first click and keeps its filter
+- Editor: a bookmark's right-click menu works, and Ctrl+D closes all documents
+- Editor: plugin windows and icons follow the light themes
+- Editor: Extract Materials writes a file other programs can read
+- Editor: Export EBX to XML works on a PC with 1 or 2 processor threads
+- Editor: if a project was closed right after a revert, the old change may still be in it. Revert it again and save
 
 v1.8 - 2026.12.23.2
 --------

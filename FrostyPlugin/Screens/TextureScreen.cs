@@ -77,6 +77,7 @@ namespace Frosty.Core.Screens
                 {
                     textureAsset = value;
                     ResetTexture();
+                    (Viewport as Controls.FrostyViewport)?.RetryAfterError();
                 }
             }
         }

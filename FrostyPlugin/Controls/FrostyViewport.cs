@@ -37,7 +37,7 @@ namespace Frosty.Core.Controls
             get => screen;
             set
             {
-                screen?.DisposeBuffers();
+                DisposeScreen(s => s.DisposeBuffers());
                 screen?.Closed();
                 screen?.SetViewport(null);
                 screen = value;
@@ -45,7 +45,17 @@ namespace Frosty.Core.Controls
                 if (device != null)
                 {
                     screen?.Opened();
-                    screen?.CreateBuffers();
+                    try
+                    {
+                        screen?.CreateBuffers();
+                        bFirstLoad = false;
+                    }
+                    catch (Exception e)
+                    {
+                        // [Editor fix] so the render thread tries it again the next time the preview is shown
+                        bFirstLoad = true;
+                        ReportError(e);
+                    }
                 }
             }
         }
@@ -72,6 +82,10 @@ namespace Frosty.Core.Controls
         private bool bDisposed = false;
         private bool bFirstLoad = true;
         private bool bPaused = false;
+        private volatile bool bFailed = false;
+
+        private string previewName = "The 3D preview";
+        private string lastError;
 
         private Thread renderThread;
         private readonly HashSet<Key> heldKeys = new HashSet<Key>();
@@ -107,6 +121,25 @@ namespace Frosty.Core.Controls
         public void SetPaused(bool newPause)
         {
             bPaused = newPause;
+            if (!newPause)
+                RetryAfterError();
+        }
+
+        // [Editor fix] a preview that stopped on an error tries again when it gets new data
+        internal void RetryAfterError()
+        {
+            if (!bFailed)
+                return;
+
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (!bFailed || bDisposed || !IsLoaded)
+                    return;
+
+                StopRenderThread();
+                lastError = null;
+                StartRenderThread();
+            }));
         }
 
         public void Shutdown()
@@ -120,7 +153,7 @@ namespace Frosty.Core.Controls
             bDisposed = true;
 
             // dipose of UI
-            imageSource.Dispose();
+            imageSource?.Dispose();
             Source = null;
 
             // remove current viewport from manager
@@ -133,8 +166,9 @@ namespace Frosty.Core.Controls
             try
             {
                 // create any viewport dependent buffers
-                CreateSizeDependentBuffers();
+                // [Editor fix] cleared first, because the size can change again while the buffers are made
                 bResize = false;
+                CreateSizeDependentBuffers();
 
                 if (bFirstLoad)
                 {
@@ -154,13 +188,14 @@ namespace Frosty.Core.Controls
                     {
                         if (bResize)
                         {
+                            bResize = false;
                             DisposeSizeDependentBuffers();
                             CreateSizeDependentBuffers();
-                            bResize = false;
                         }
 
                         Update(frameTime);
                         Render();
+                        lastError = null;
                     }
 
                     double elapsedTime = stopwatch.Elapsed.TotalSeconds;
@@ -170,9 +205,50 @@ namespace Frosty.Core.Controls
             }
             catch (ThreadAbortException)
             {
+            }
+            catch (Exception e)
+            {
+                // [Editor fix] an error here stops only this preview, it used to close the Editor without a message
+                if (!(e.GetBaseException() is ThreadAbortException))
+                    ReportError(e);
+            }
+            finally
+            {
                 // dispose of any buffers that are dependent on viewport
                 DisposeSizeDependentBuffers();
             }
+        }
+
+        // [Editor fix] may not wait for the main thread, which can be waiting for this one to end
+        private void ReportError(Exception e)
+        {
+            bFailed = true;
+
+            // [Editor fix] closing the Editor cancels what a preview is waiting for, which is not an error
+            if (Dispatcher.HasShutdownStarted)
+                return;
+
+            FrostySdk.DiagnosticLog.Detail("Preview error: " + e);
+
+            // [Editor fix] logged once, not again each time the tab is opened
+            string message = e.GetBaseException().Message.Trim();
+            if (message != lastError)
+            {
+                lastError = message;
+                if (e is SharpDX.SharpDXException dx && (dx.ResultCode == ResultCode.DeviceRemoved || dx.ResultCode == ResultCode.DeviceReset || dx.ResultCode == ResultCode.DeviceHung))
+                    App.Logger.LogError("{0} stopped because the graphics driver was reset. Restart the Editor to see previews again.", previewName);
+                else
+                    App.Logger.LogError("{0} stopped working: {1}. Close its tab and open it again to try again.", previewName, message.TrimEnd('.'));
+            }
+
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (!bFailed)
+                    return;
+
+                imageSource?.Dispose();
+                Source = null;
+            }));
         }
 
         private void Update(double frameTime)
@@ -286,6 +362,10 @@ namespace Frosty.Core.Controls
             if (IsInDesignMode)
                 return;
 
+            // [Editor fix] read here for the error text, since the render thread can't read it
+            if (TemplatedParent is FrostyAssetEditor editor && editor.AssetEntry != null)
+                previewName = "The preview of " + editor.AssetEntry.Name;
+
             // notify screen we are returning
             screen?.Opened();
 
@@ -308,7 +388,7 @@ namespace Frosty.Core.Controls
             StopRenderThread();
             
             // dipose of UI
-            imageSource.Dispose();
+            imageSource?.Dispose();
             Source = null;
         }
 
@@ -319,14 +399,25 @@ namespace Frosty.Core.Controls
 
         private void StopRenderThread()
         {
+            if (renderThread == null)
+                return;
+
             renderThread.Abort();
             while (renderThread.IsAlive)
                 Thread.Sleep(1);
+
+            // [Editor fix] only for a thread that was stopped in the middle of an error
+            DisposeSizeDependentBuffers();
         }
 
         private void StartRenderThread()
         {
+            // [Editor fix] Loaded can come twice in a row, and two threads drawing at once crashed the Editor
+            if (bDisposed || (renderThread != null && renderThread.IsAlive))
+                return;
+
             bShutdownRenderThread = false;
+            bFailed = false;
             renderThread = new Thread(new ThreadStart(ThreadCallback));
             renderThread.Start();
         }
@@ -426,19 +517,35 @@ namespace Frosty.Core.Controls
             if (backBuffer == null)
                 return;
 
-            screen?.DisposeSizeDependentBuffers();
+            DisposeScreen(s => s.DisposeSizeDependentBuffers());
 
-            depthBufferDSV.Dispose();
-            depthBuffer.Dispose();
-            backBufferRTV.Dispose();
+            depthBufferDSV?.Dispose();
+            depthBuffer?.Dispose();
+            backBufferRTV?.Dispose();
             backBuffer.Dispose();
-            backBufferCopy.Dispose();
+            backBufferCopy?.Dispose();
             backBuffer = null;
         }
         private void DisposeBuffers()
         {
-            screen?.DisposeBuffers();
+            DisposeScreen(s => s.DisposeBuffers());
             DisposeSizeDependentBuffers();
+        }
+
+        // [Editor fix] disposing a half-made screen fails at its first missing buffer
+        private void DisposeScreen(Action<Screen> dispose)
+        {
+            if (screen == null)
+                return;
+
+            try
+            {
+                dispose(screen);
+            }
+            catch (Exception e)
+            {
+                FrostySdk.DiagnosticLog.Detail("Preview buffers not disposed: " + e);
+            }
         }
     }
 }

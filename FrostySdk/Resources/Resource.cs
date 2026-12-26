@@ -2,6 +2,7 @@
 using FrostySdk.Managers;
 using System;
 using System.IO;
+using System.Reflection;
 using FrostySdk.Managers.Entries;
 
 namespace FrostySdk.Resources
@@ -68,12 +69,31 @@ namespace FrostySdk.Resources
                 string type = FixupTypes(reader.ReadNullTerminatedString());
                 using (NativeReader subReader = new NativeReader(new MemoryStream(reader.ReadToEnd())))
                 {
-                    ModifiedResource md = (ModifiedResource)Activator.CreateInstance(Type.GetType(type));
+                    ModifiedResource md = (ModifiedResource)Activator.CreateInstance(Type.GetType(type) ?? throw MissingType(type));
                     md.ReadInternal(subReader);
 
                     return md;
                 }
             }
+        }
+
+        // [Editor fix] says which plugin is missing instead of "Value cannot be null. Parameter name: type"
+        private static Exception MissingType(string type)
+        {
+            string[] parts = type.Substring(type.LastIndexOf(']') + 1).Split(',');
+            string plugin = parts.Length > 1 ? parts[1].Trim() : "";
+            if (plugin == "")
+                return new InvalidDataException("the name of the plugin is missing");
+
+            try
+            {
+                Assembly.Load(plugin);
+            }
+            catch (Exception)
+            {
+                return new InvalidDataException(string.Format("this needs the plugin {0}, which isn't loaded", plugin));
+            }
+            return new InvalidDataException(string.Format("this needs a different version of the plugin {0} than the one that is loaded", plugin));
         }
 
         public virtual void ReadInternal(NativeReader reader)

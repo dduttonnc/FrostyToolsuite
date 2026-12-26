@@ -333,14 +333,12 @@ namespace ChunkResEditorPlugin
             ResAssetEntry selectedAsset = resExplorer.SelectedAsset as ResAssetEntry;
             FrostySaveFileDialog sfd = new FrostySaveFileDialog("Save Resource", "*.res (Resource Files)|*.res", "Res", selectedAsset.Filename);
 
-            Stream resStream = App.AssetManager.GetRes(selectedAsset);
-            if (resStream == null)
-                return;
-
             if (sfd.ShowDialog())
             {
                 FrostyTaskWindow.Show("Exporting Asset", "", (task) =>
                 {
+                    // [Editor fix] read in here, where an error doesn't close the Editor
+                    Stream resStream = App.AssetManager.GetRes(selectedAsset) ?? throw new InvalidDataException("Its data was not found");
                     using (NativeWriter writer = new NativeWriter(new FileStream(sfd.FileName, FileMode.Create)))
                     {
                         // write res meta first
@@ -380,14 +378,12 @@ namespace ChunkResEditorPlugin
             ChunkAssetEntry selectedAsset = chunksListBox.SelectedItem as ChunkAssetEntry;
             FrostySaveFileDialog sfd = new FrostySaveFileDialog("Save Chunk", "*.chunk (Chunk Files)|*.chunk", "Chunk", selectedAsset.Filename);
 
-            Stream chunkStream = App.AssetManager.GetChunk(selectedAsset);
-            if (chunkStream == null)
-                return;
-
             if (sfd.ShowDialog())
             {
                 FrostyTaskWindow.Show("Exporting Chunk", "", (task) =>
                 {
+                    // [Editor fix] read in here, where an error doesn't close the Editor
+                    Stream chunkStream = App.AssetManager.GetChunk(selectedAsset) ?? throw new InvalidDataException("Its data was not found");
                     using (NativeWriter writer = new NativeWriter(new FileStream(sfd.FileName, FileMode.Create)))
                     {
                         using (NativeReader reader = new NativeReader(chunkStream))

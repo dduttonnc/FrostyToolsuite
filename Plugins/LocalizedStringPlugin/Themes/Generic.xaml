@@ -148,7 +148,7 @@
                                                                     <ColumnDefinition Width="22"/>
                                                                     <ColumnDefinition Width="*"/>
                                                                 </Grid.ColumnDefinitions>
-                                                                <Image Grid.Column="0" Width="14" Source="/FrostyEditor;component/Images/Copy.png"/>
+                                                                <Image Grid.Column="0" Width="14" Source="/FrostyCore;component/Images/Copy.png"/>
                                                                 <TextBlock Grid.Column="1" Text="Copy" Margin="0,0,4,0"/>
                                                             </Grid>
                                                         </Button.Content>
@@ -160,7 +160,7 @@
                                                                     <ColumnDefinition Width="22"/>
                                                                     <ColumnDefinition Width="*"/>
                                                                 </Grid.ColumnDefinitions>
-                                                                <Image Grid.Column="0" Width="14" Source="/FrostyEditor;component/Images/Paste.png"/>
+                                                                <Image Grid.Column="0" Width="14" Source="/FrostyCore;component/Images/Paste.png"/>
                                                                 <TextBlock Grid.Column="1" Text="Paste" Margin="0,0,4,0"/>
                                                             </Grid>
                                                         </Button.Content>

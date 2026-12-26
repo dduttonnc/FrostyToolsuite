@@ -80,6 +80,7 @@ namespace FrostyEditor.Windows
             BookmarkItemDoubleClickCommand = new ItemDoubleClickCommand(BookmarkTreeView_MouseDoubleClick);
             Bookmarks.BookmarkDb.LoadDb();
             m_project = new FrostyProject();
+            App.EditorWindow = this;
 
             InitializeComponent();
 
@@ -104,6 +105,7 @@ namespace FrostyEditor.Windows
             RoutedCommand removeBookmarkCmd = new RoutedCommand();
             RoutedCommand launchGameCmd = new RoutedCommand();
             RoutedCommand focusAssetFilterCmd = new RoutedCommand();
+            RoutedCommand closeAllCmd = new RoutedCommand();
 
             newCmd.InputGestures.Add(new KeyGesture(Key.N, ModifierKeys.Control));
             openCmd.InputGestures.Add(new KeyGesture(Key.O, ModifierKeys.Control));
@@ -113,6 +115,7 @@ namespace FrostyEditor.Windows
             removeBookmarkCmd.InputGestures.Add(new KeyGesture(Key.B, ModifierKeys.Control | ModifierKeys.Shift));
             launchGameCmd.InputGestures.Add(new KeyGesture(Key.F5));
             focusAssetFilterCmd.InputGestures.Add(new KeyGesture(Key.F, ModifierKeys.Control));
+            closeAllCmd.InputGestures.Add(new KeyGesture(Key.D, ModifierKeys.Control));
 
             CommandBindings.Add(new CommandBinding(newCmd, newModMenuItem_Click));
             CommandBindings.Add(new CommandBinding(openCmd, openModMenuItem_Click));
@@ -121,6 +124,7 @@ namespace FrostyEditor.Windows
             CommandBindings.Add(new CommandBinding(addBookmarkCmd, BookmarkAddButton_Click));
             CommandBindings.Add(new CommandBinding(removeBookmarkCmd, BookmarkRemoveButton_Click));
             CommandBindings.Add(new CommandBinding(focusAssetFilterCmd, (s, e) => dataExplorer.FocusFilter()));
+            CommandBindings.Add(new CommandBinding(closeAllCmd, closeAllDocumentsMenuItem_Click));
 
             CommandBindings.Add(new CommandBinding(launchGameCmd, launchButton_Click));
 
@@ -283,6 +287,8 @@ namespace FrostyEditor.Windows
             if (!(ti?.Content is FrostyAssetEditor editor))
                 return;
 
+            // [Editor fix] the asset may have been changed from another tab, such as the Bundle Editor
+            RefreshTabTitle(ti);
             AssetEditorToolbarItems.ItemsSource = editor.RegisterToolbarItems();
         }
 
@@ -1353,15 +1359,26 @@ namespace FrostyEditor.Windows
 
         public void OpenAsset(AssetEntry asset, bool shouldCreateDefaultEditor = true, bool openUnmodifiedData = false)
         {
+            // [Editor fix] a bookmark can still hold the entry from before the project was opened again
+            if (asset is EbxAssetEntry)
+                asset = App.AssetManager.GetEbxEntry(asset.Name) ?? asset;
+
             if (asset == null || asset.Type == "EncryptedAsset" || (openUnmodifiedData && asset.IsAdded))
             {
                 return;
             }
 
-            foreach (FrostyTabItem currentTi in TabControl.Items)
+            foreach (FrostyTabItem currentTi in GetAssetTabs(asset))
             {
-                if (!openUnmodifiedData && (string)currentTi.Header == asset.DisplayName && currentTi.TabId == asset.Name || openUnmodifiedData && (string)currentTi.Header == $"{asset.DisplayName} (Read-only)" && currentTi.TabId == asset.Name)
+                FrostyAssetEditor currentEditor = (FrostyAssetEditor)currentTi.Content;
+                if (currentEditor.AssetEntry != asset)
                 {
+                    // [Editor fix] still shows a removed asset that had the same name
+                    ShutdownEditorAndRemoveTab(currentEditor, currentTi);
+                }
+                else if (currentEditor.IsReadOnly == openUnmodifiedData)
+                {
+                    RefreshTabTitle(currentTi);
                     currentTi.IsSelected = true;
                     return;
                 }
@@ -1400,7 +1417,7 @@ namespace FrostyEditor.Windows
             editor.OnAssetModified += (s, o) =>
             {
                 // update UI
-                ti.Header = asset.DisplayName;
+                RefreshTabTitle(ti);
                 ti.Icon = new AssetEntryToBitmapSourceConverter().Convert(asset, typeof(ImageSource), null, null) as ImageSource;
                 dataExplorer.RefreshItems();
                 legacyExplorer.RefreshItems();
@@ -1413,7 +1430,6 @@ namespace FrostyEditor.Windows
 
             ti.Icon = (new AssetEntryToBitmapSourceConverter().Convert(asset, typeof(ImageSource), null, null) as ImageSource);
             ti.Content = editor;
-            ti.Header = openUnmodifiedData ? $"{asset.DisplayName} (Read-only)" : asset.DisplayName;
             ti.TabId = asset.Name;
             ti.IsSelected = true;
             ti.CloseButtonVisible = true;
@@ -1428,6 +1444,7 @@ namespace FrostyEditor.Windows
             editor.CommandBindings.Add(new CommandBinding(closeCmd, (o, e) => { ShutdownEditorAndRemoveTab(editor, ti); }));
 
             editor.IsReadOnly = openUnmodifiedData;
+            RefreshTabTitle(ti);
             
             AddTab(ti);
         }
@@ -1443,7 +1460,8 @@ namespace FrostyEditor.Windows
         {
             editor.Closed();
             
-            if (ti.IsSelected)
+            // [Editor fix] with a tab like the Bundle Editor in front, the buttons can still be the ones of this asset
+            if (ti.IsSelected || !((TabControl.SelectedItem as FrostyTabItem)?.Content is FrostyAssetEditor))
             {
                 AssetEditorToolbarItems.ItemsSource = null;
             }
@@ -1495,13 +1513,13 @@ namespace FrostyEditor.Windows
         private void RefreshTabs()
         {
             foreach (FrostyTabItem item in TabControl.Items)
-            {
-                if (item.Content is FrostyAssetEditor editor)
-                {
-                    if (editor.AssetEntry != null)
-                        item.Header = editor.AssetEntry.DisplayName;
-                }
-            }
+                RefreshTabTitle(item);
+        }
+
+        private static void RefreshTabTitle(FrostyTabItem ti)
+        {
+            if (ti.Content is FrostyAssetEditor editor && editor.AssetEntry != null)
+                ti.Header = editor.AssetEntry.DisplayName + (editor.IsReadOnly ? " (Read-only)" : "");
         }
 
         private void TabItem_MouseMove(object sender, MouseEventArgs e) {
@@ -1544,25 +1562,26 @@ namespace FrostyEditor.Windows
 
         private void openSettingsModManager_Click(object sender, RoutedEventArgs e)
         {
-            try
-            {
-                Process.Start($"{Frosty.Core.App.GlobalSettingsPath}/manager_config.json");
-            }
-            catch
-            {
-                FrostyMessageBox.Show($"{Frosty.Core.App.GlobalSettingsPath}/manager_config.json could not be found.", "Universal Frosty Editor", MessageBoxButton.OK);
-            }
+            OpenConfigFile("manager_config.json");
         }
 
         private void openSettingsEditor_Click(object sender, RoutedEventArgs e)
         {
+            OpenConfigFile("editor_config.json");
+        }
+
+        // [Editor fix] a file that is there but has no program to open it was also called "not found"
+        private void OpenConfigFile(string name)
+        {
+            string path = $"{Frosty.Core.App.GlobalSettingsPath}/{name}";
             try
             {
-                Process.Start($"{Frosty.Core.App.GlobalSettingsPath}/editor_config.json");
+                Process.Start(path);
             }
-            catch
+            catch (Exception ex)
             {
-                FrostyMessageBox.Show($"{Frosty.Core.App.GlobalSettingsPath}/editor_config.json could not be found.", "Universal Frosty Editor", MessageBoxButton.OK);
+                string reason = File.Exists(path) ? "could not be opened.\n\n" + ex.Message : "could not be found.";
+                FrostyMessageBox.Show($"{path} {reason}", "Universal Frosty Editor", MessageBoxButton.OK);
             }
         }
 
@@ -1745,15 +1764,7 @@ namespace FrostyEditor.Windows
             if (entry == null || !entry.IsModified)
                 return;
 
-            for (int i = 1; i < TabControl.Items.Count; i++)
-            {
-                FrostyTabItem tabItem = TabControl.Items[i] as FrostyTabItem;
-                if (tabItem != null && tabItem.TabId == entry.Name)
-                {
-                    RemoveTab(tabItem);
-                    break;
-                }
-            }
+            CloseAssetTab(entry);
 
             FrostyTaskWindow.Show("Reverting Asset", "", (task) => { App.AssetManager.RevertAsset(entry, suppressOnModify: false); });
             
@@ -1770,6 +1781,7 @@ namespace FrostyEditor.Windows
             {
                 dataExplorer.RefreshItems();
             }
+            RefreshTabs();
         }
 
         private void contextMenuImportAsset_Click(object sender, RoutedEventArgs e)
@@ -1791,7 +1803,10 @@ namespace FrostyEditor.Windows
                 });
 
                 if (imported)
+                {
+                    CloseAssetTab(selectedAsset);
                     App.Logger.Log("{0} imported to {1}", ofd.FileName, selectedAsset.Name);
+                }
                 legacyExplorer.RefreshItems();
             }
         }
@@ -1837,15 +1852,19 @@ namespace FrostyEditor.Windows
             }
         }
 
+        // [Editor fix] the asset can be open twice, once read-only, and a legacy file can have the name of an ebx
+        private List<FrostyTabItem> GetAssetTabs(AssetEntry entry)
+        {
+            return TabControl.Items.OfType<FrostyTabItem>()
+                .Where(ti => ti.Content is FrostyAssetEditor editor && editor.AssetEntry?.AssetType == entry.AssetType
+                    && editor.AssetEntry.Name.Equals(entry.Name, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
+
         private void CloseAssetTab(AssetEntry entry)
         {
-            // the asset can be open twice, once read-only
-            for (int i = TabControl.Items.Count - 1; i >= 1; i--)
-            {
-                FrostyTabItem tabItem = TabControl.Items[i] as FrostyTabItem;
-                if (tabItem != null && tabItem.TabId == entry.Name)
-                    RemoveTab(tabItem);
-            }
+            foreach (FrostyTabItem tabItem in GetAssetTabs(entry))
+                ShutdownEditorAndRemoveTab((FrostyAssetEditor)tabItem.Content, tabItem);
         }
 
         private void contextMenuImportEbx_Click(object sender, RoutedEventArgs e)
@@ -1868,9 +1887,8 @@ namespace FrostyEditor.Windows
                 AssetImportType importType = filters[ofd.FilterIndex - 1];
                 if (assetDefinition.Import(entry, ofd.FileName, importType))
                 {
-                    // [Fork] an open tab still shows the old data after an XML import, and editing there would undo it
-                    if (importType.Extension == "xml")
-                        CloseAssetTab(entry);
+                    // [Editor fix] an open tab still shows the old data, and editing there would undo the import
+                    CloseAssetTab(entry);
                     dataExplorer.RefreshItems();
                     App.Logger.Log("Imported {0} into {1}", ofd.FileName, entry.Name);
                 }
@@ -1895,9 +1913,18 @@ namespace FrostyEditor.Windows
                 FrostySaveFileDialog sfd = new FrostySaveFileDialog("Export Asset", filterString, assetDefinition.GetType().Name, entry.Filename);
                 if (sfd.ShowDialog())
                 {
-                    if (assetDefinition.Export(entry, sfd.FileName, filters[sfd.FilterIndex - 1].Extension))
+                    // [Editor fix] an asset that can't be read closed the Editor
+                    try
                     {
-                        App.Logger.Log("Exported {0} to {1}", entry.Name, sfd.FileName);
+                        if (assetDefinition.Export(entry, sfd.FileName, filters[sfd.FilterIndex - 1].Extension))
+                        {
+                            App.Logger.Log("Exported {0} to {1}", entry.Name, sfd.FileName);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        App.Logger.LogError("Unable to export {0}: {1}", entry.Name, ex.Message.TrimEnd('.'));
+                        FrostyMessageBox.Show("Unable to export asset", "Universal Frosty Editor");
                     }
                 }
             }
@@ -1919,7 +1946,7 @@ namespace FrostyEditor.Windows
                 return;
 
             List<AssetEntry> selected = dataExplorer.GetSelectedListAssets();
-            contextMenuExportSelected.IsEnabled = selected.Any(a => BatchExporter.IsMesh(a) || BatchExporter.IsTexture(a));
+            contextMenuExportSelected.IsEnabled = selected.Any();
             contextMenuExportWithTextures.IsEnabled = selected.Any(BatchExporter.IsMesh);
         }
 
@@ -2278,6 +2305,9 @@ namespace FrostyEditor.Windows
         }
 
         private void BookmarkTreeView_MouseDown(object sender, MouseButtonEventArgs e) {
+            // [Editor fix] the right-click menu works on the selected bookmark
+            if (e.ChangedButton == MouseButton.Right)
+                return;
             TreeViewItem treeItem = (TreeViewItem)BookmarkTreeView.ItemContainerGenerator.ContainerFromItem(BookmarkTreeView.SelectedItem);
             if (treeItem != null) treeItem.IsSelected = false;
         }

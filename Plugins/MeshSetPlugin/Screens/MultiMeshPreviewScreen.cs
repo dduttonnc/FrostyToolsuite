@@ -6,6 +6,7 @@ using MeshSetPlugin.Resources;
 using SharpDX;
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using FrostySdk.Managers.Entries;
 using DXUT = Frosty.Core.Viewport.DXUT;
 
@@ -53,12 +54,7 @@ namespace MeshSetPlugin.Screens
 
         public MeshSet GetMesh(int meshId)
         {
-            if (meshId >= renderMeshes.Count)
-            {
-                return null;
-            }
-
-            return renderMeshes[meshId].Mesh;
+            return renderMeshes.Find((MeshAndPreviewContainer a) => a.MeshId == meshId)?.Mesh;
         }
 
         public int AddMesh(MeshSet mesh, MeshMaterialCollection materials, Matrix transform, MeshRenderSkeleton skeleton = null)
@@ -74,6 +70,9 @@ namespace MeshSetPlugin.Screens
 
                 IsLoading = true;
                 MeshRenderMesh renderMesh = new MeshRenderMesh(state, mesh, materials, skeleton);
+
+                // [Editor fix] this task runs again when it was stopped right after the add
+                renderMeshes.RemoveAll((MeshAndPreviewContainer a) => a == null || a.MeshId == meshId);
                 renderMeshes.Add(new MeshAndPreviewContainer(meshId, mesh, renderMesh, transform, materials));
                 IsLoading = false;
             });
@@ -140,11 +139,18 @@ namespace MeshSetPlugin.Screens
         {
             renderTasks.Enqueue((RenderCreateState state) =>
             {
-                MeshAndPreviewContainer rootMesh = renderMeshes[0];
-                renderMeshes.Clear();
-                if (!clearAll)
+                // [Editor fix] empty when the first mesh could not be shown
+                if (renderMeshes.Count == 0)
                 {
-                    renderMeshes.Add(rootMesh);
+                    return;
+                }
+
+                // [Editor fix] a new list, because this can be stopped halfway and run again
+                List<MeshAndPreviewContainer> oldMeshes = renderMeshes;
+                renderMeshes = oldMeshes.GetRange(0, clearAll ? 0 : 1);
+                foreach (MeshAndPreviewContainer mesh in oldMeshes.GetRange(renderMeshes.Count, oldMeshes.Count - renderMeshes.Count))
+                {
+                    mesh.Preview.Dispose();
                 }
             });
 
@@ -164,7 +170,7 @@ namespace MeshSetPlugin.Screens
             renderTasks.Enqueue((RenderCreateState state) =>
             {
                 MeshAndPreviewContainer meshContainer = renderMeshes.Find((MeshAndPreviewContainer a) => a.MeshId == meshId);
-                meshContainer.Preview.SetMaterials(RenderCreateState, inMaterials);
+                meshContainer?.Preview.SetMaterials(RenderCreateState, inMaterials);
             });
         }
 
@@ -173,20 +179,35 @@ namespace MeshSetPlugin.Screens
             renderTasks.Enqueue((RenderCreateState state) =>
             {
                 MeshAndPreviewContainer meshContainer = renderMeshes.Find((MeshAndPreviewContainer a) => a.MeshId == meshId);
-                meshContainer.Transform = transform;
+                if (meshContainer != null)
+                {
+                    meshContainer.Transform = transform;
+                }
             });
         }
 
         public void SetMeshSectionSelected(int meshId, int lodId, int sectionId, bool newSelected)
         {
-            MeshAndPreviewContainer meshContainer = renderMeshes.Find((MeshAndPreviewContainer a) => a.MeshId == meshId);
-            meshContainer.Preview.GetLod(lodId).GetSection(sectionId).IsSelected = newSelected;
+            MeshRenderSection section = GetSection(meshId, lodId, sectionId);
+            if (section != null)
+            {
+                section.IsSelected = newSelected;
+            }
         }
 
         public void SetMeshSectionVisible(int meshId, int lodId, int sectionId, bool newVisible)
         {
-            MeshAndPreviewContainer meshContainer = renderMeshes.Find((MeshAndPreviewContainer a) => a.MeshId == meshId);
-            meshContainer.Preview.GetLod(lodId).GetSection(sectionId).IsVisible = newVisible;
+            MeshRenderSection section = GetSection(meshId, lodId, sectionId);
+            if (section != null)
+            {
+                section.IsVisible = newVisible;
+            }
+        }
+
+        // [Editor fix] null when the preview has no such mesh, or fewer sections than the mesh
+        private MeshRenderSection GetSection(int meshId, int lodId, int sectionId)
+        {
+            return renderMeshes.Find((MeshAndPreviewContainer a) => a.MeshId == meshId)?.Preview.GetLod(lodId).GetSection(sectionId);
         }
 
         public void SetDistantLightProbeTexture(EbxAssetEntry entry)
@@ -316,8 +337,17 @@ namespace MeshSetPlugin.Screens
         {
             while (renderTasks.Count > 0)
             {
-                RenderAction action = renderTasks.Dequeue();
-                action.Invoke(RenderCreateState);
+                try
+                {
+                    renderTasks.Peek().Invoke(RenderCreateState);
+                }
+                // [Editor fix] a task stopped by leaving the tab stays in the queue, so the mesh still loads on return
+                catch (Exception e) when (!(e.GetBaseException() is ThreadAbortException))
+                {
+                    renderTasks.Dequeue();
+                    throw;
+                }
+                renderTasks.Dequeue();
             }
 
             // @hack

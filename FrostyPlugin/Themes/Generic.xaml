@@ -211,7 +211,7 @@
                                         <Path Width="10" Height="6" Margin="6,1,0,0" VerticalAlignment="Center" Stroke="{DynamicResource ButtonImage}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M1,1 L5,5 L9,1"/>
                                     </StackPanel>
                                 </Button>
-                                <ctrl:FrostyWatermarkTextBox x:Name="PART_FilterTextBox" WatermarkText="Filter, e.g. type:TextureAsset AND contains:hawke" ToolTip="Press Enter to search. Click ? for the filter words." BorderThickness="1" MinHeight="24" MaxHeight="76" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" HorizontalAlignment="Stretch" VerticalContentAlignment="Center" Padding="4,3,0,3"/>
+                                <ctrl:FrostyWatermarkTextBox x:Name="PART_FilterTextBox" ShowClearButton="True" WatermarkText="Filter, e.g. type:TextureAsset AND contains:hawke" ToolTip="Press Enter to search. Click ? for the filter words." BorderThickness="1" MinHeight="24" MaxHeight="76" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" HorizontalAlignment="Stretch" VerticalContentAlignment="Center" Padding="4,3,0,3"/>
                             </DockPanel>
                             <!-- ticked types as tags; scrolls past two rows -->
                             <ScrollViewer x:Name="typeChipsScroller" Visibility="Collapsed" MaxHeight="54" Margin="1,0,1,1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -235,7 +235,7 @@
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
                             </ScrollViewer>
-                            <ctrl:FrostyWatermarkTextBox x:Name="PART_KeywordTextBox" Margin="1,0,1,1" WatermarkText="Name contains (every word must match)" ToolTip="Words the asset name must contain, e.g. hawke hf. Press Enter to search." BorderThickness="1" Height="24" HorizontalAlignment="Stretch" VerticalContentAlignment="Center" Padding="4,0,0,0"/>
+                            <ctrl:FrostyWatermarkTextBox x:Name="PART_KeywordTextBox" ShowClearButton="True" Margin="1,0,1,1" WatermarkText="Name contains (every word must match)" ToolTip="Words the asset name must contain, e.g. hawke hf. Press Enter to search." BorderThickness="1" Height="24" HorizontalAlignment="Stretch" VerticalContentAlignment="Center" Padding="4,0,0,0"/>
                             <TextBlock x:Name="expandLimitNote" Visibility="Collapsed" Margin="4,1,4,2" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryFontBrush}" Text="Too many folders to open them all. Narrow the search or open the rest by hand."/>
 
                             <Popup x:Name="PART_TypePickerPopup" PlacementTarget="{Binding ElementName=PART_TypePickerButton}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True" Focusable="False">

@@ -1063,6 +1063,10 @@ namespace Frosty.Core
 
             for (int i = newBundles.Count - 1; i >= 0; i--)
                 App.AssetManager.RevertBundle(newBundles[i]);
+
+            // [Editor fix] so an open text database shows the old texts again
+            foreach (Snapshot snapshot in undo.Where(s => !s.WasAdded))
+                snapshot.Entry.OnModified();
         }
 
         private static void AddLinksAndBundles(AssetEntry entry, List<ProjectFile.LinkedAsset> links, List<string> bundles)

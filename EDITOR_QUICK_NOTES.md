@@ -11,6 +11,7 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 The Editor has not been released yet. These changes will be in the first Editor release.
 
 ### New
+- DAI batch export also does sounds (WAV, one file per track, voice lines in your language or all of them) and EBX (BIN, XML or YAML)
 - Red warnings against asset and mod theft: on the Home Page, in the Import window, and once in a message before your first import
 - A message at every start says the Editor is only for testing and to work on a copy of your project. Tick "Don't show this again" to turn it off
 - Mod creators: tick "Don't let this Editor import this mod" when you export, and this Editor never imports or opens that mod, not even for you. It shows greyed out with a red note. Off by default, and Options > Mod Settings can start it ticked. The mod works as before in the Mod Manager
@@ -21,6 +22,8 @@ The Editor has not been released yet. These changes will be in the first Editor 
 - Options > Editor: "Open .fbproject Files With This Editor" replaces "Set as Default Installation", and turning it off works now
 - The window opens where it was last time, on the same monitor, at the same size
 - Expand All and Collapse All buttons beside an asset's property filter, also in the right-click menu of a row
+- An × in the Data Explorer's two search boxes clears them
+- DAI: longbows, Bianca, Isabela's bow and the wide Orlesian dresses get the right skeleton by themselves, and batch export takes creatures and trees as shape only
 
 ### Performance
 - Data Explorer: folders with thousands of assets no longer freeze the Editor
@@ -28,11 +31,32 @@ The Editor has not been released yet. These changes will be in the first Editor 
 ### DAV
 - Reshape Cloth Simulation in the mesh import window: small folds are evened out, and a mesh joined with another one usually works too
 - Mesh export and import warn in a message when you picked the wrong skeleton and name the right one (thanks to flowersforthemachines)
+- Voice files that closed the Editor when opened now open and play
 
 ### Bug fixes
 - Autosave settings changed in Options apply right away instead of after a restart
 - Autosave no longer fails for projects with { or } in their name or folder
 - A maximized window no longer leaves an empty strip above the taskbar on a second monitor
+- BioWare games: text you change after saving counts as unsaved again, so closing the Editor asks first
+- A project that needs a missing plugin says which one, instead of "Value cannot be null"
+- Removing an entry from a list no longer removes another entry with the same value
+- Deleting an instance that is still in use shows a message instead of closing the Editor
+- Duplicate no longer takes a name that is already in use, and a failed one leaves nothing behind
+- Duplicate with Change Type can turn a texture, mesh, SVG image or sound into another kind of asset
+- A DDS in a format the game doesn't have is refused, and the Log lists what works
+- Opening an asset that is already open goes to its tab, and Revert closes all its tabs
+- An error in a mesh or texture preview no longer closes the Editor, only that preview stops
+- A failed sound import no longer undoes your earlier changes to that sound
+- The 3D view of a model is no longer white on the light themes
+- Switching quickly between tabs with a model no longer crashes the Editor
+- The first model opened after a start no longer shows an empty 3D view now and then
+- Reverting a change in a saved project counts as unsaved, so closing the Editor asks to save. The same for localized texts
+- Importing a Binary File checks the file first. A damaged file or one that isn't an asset is refused, and a file of another type asks before it goes in
+- An asset, resource, chunk or sound that can't be read shows a message instead of closing the Editor
+- Manage ModData no longer closes the program when a file can't be deleted
+- Typing "guid" or "type" in the View Instances filter no longer closes the Editor
+- A bookmark's right-click menu works, and Ctrl+D closes all documents
+- Plugin windows and icons follow the light themes
 
 ## 1.8
 

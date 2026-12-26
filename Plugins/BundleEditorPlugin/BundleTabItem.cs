@@ -44,6 +44,9 @@ namespace BundleEditPlugin
             App.EditorWindow.MiscTabControl.SelectionChanged += miscTabControl_SelectionChanged;
 
             miscTabControl = App.EditorWindow.MiscTabControl;
+
+            // [Editor fix] the asset was already selected, so the tab stayed empty until the next one
+            RefreshBundles(App.SelectedAsset);
         }
 
         private void dataExplorer_SelectionChanged(object sender, RoutedEventArgs e)

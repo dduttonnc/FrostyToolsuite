@@ -828,22 +828,31 @@ namespace Frosty.Core.Controls
             if (args.Ignore)
                 return;
 
-            list.Remove(item.Value);
-
-            int index = -1;
-            if (_children != null)
+            // [Editor fix] the same list can be open in two places, and a change in one leaves old rows in the other
+            int index = _children.IndexOf(item);
+            if (index == -1 || _children.Count != list.Count || !Equals(list[index], oldItem))
             {
-                index = _children.IndexOf(item);
-                _children.RemoveAt(index);
+                _children.Clear();
+                ProcessChildren();
 
-                // recalculate all value bindings for remaining children
-                for (int i = index; i < _children.Count; i++)
-                {
-                    FrostyPropertyGridItemData child = _children[i];
+                NotifyPropertyChanged("Children");
+                NotifyPropertyChanged("Value");
+                NotifyPropertyChanged("HasItems");
 
-                    child.Name = child.DisplayName = "[" + i + "]";
-                    child.Binding = new ArrayItemValueBinding(list, i);
-                }
+                FrostyMessageBox.Show("Nothing was removed, because this list was changed in another place. Its rows are up to date now, so please try again.", "Universal Frosty Editor");
+                return;
+            }
+
+            list.RemoveAt(index);
+            _children.RemoveAt(index);
+
+            // recalculate all value bindings for remaining children
+            for (int i = index; i < _children.Count; i++)
+            {
+                FrostyPropertyGridItemData child = _children[i];
+
+                child.Name = child.DisplayName = "[" + i + "]";
+                child.Binding = new ArrayItemValueBinding(list, i);
             }
 
             NotifyPropertyChanged("Children");

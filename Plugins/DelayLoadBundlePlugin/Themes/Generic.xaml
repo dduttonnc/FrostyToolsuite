@@ -53,7 +53,7 @@
                                         <ContextMenu>
                                             <MenuItem x:Name="PART_CopyMenuItem" Header="Copy">
                                                 <MenuItem.Icon>
-                                                    <Image Source="/FrostyEditor;component/Images/Copy.png" Opacity="0.5"/>
+                                                    <Image Source="/FrostyCore;component/Images/Copy.png" Opacity="0.5"/>
                                                 </MenuItem.Icon>
                                             </MenuItem>
                                         </ContextMenu>

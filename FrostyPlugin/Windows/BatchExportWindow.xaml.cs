@@ -1,6 +1,7 @@
 using Frosty.Controls;
 using Frosty.Core.Controls;
 using FrostySdk;
+using FrostySdk.IO;
 using FrostySdk.Managers.Entries;
 using System;
 using System.Collections.Generic;
@@ -20,13 +21,14 @@ namespace Frosty.Core.Windows
         WithTextures
     }
 
-    // [Fork] the choices for a batch export of meshes and textures
+    // [Fork] the choices for a batch export
     public partial class BatchExportWindow : FrostyDockableWindow
     {
         private class Candidate
         {
             public EbxAssetEntry Entry;
-            public bool IsMesh;
+            public BatchExportKind Kind;
+            public string Language;
             public FolderNode Node;
             public bool Shown;
         }
@@ -45,6 +47,13 @@ namespace Frosty.Core.Windows
             public List<FolderNode> Children { get; set; } = new List<FolderNode>();
 
             public string Label => $"{Name} ({TotalCount})";
+            public Visibility Visibility => TotalCount > 0 || Parent == null ? Visibility.Visible : Visibility.Collapsed;
+
+            public void CountsChanged()
+            {
+                Notify(nameof(Label));
+                Notify(nameof(Visibility));
+            }
 
             private bool? m_checked = false;
             public bool? IsChecked => m_checked;
@@ -79,10 +88,13 @@ namespace Frosty.Core.Windows
 
         private static readonly string[] s_meshFormats = { "fbx", "obj" };
         private static readonly string[] s_textureFormats = { "png", "tga", "hdr", "dds" };
+        private static readonly string[] s_ebxFormats = { "bin", "xml", "yaml" };
         private static readonly string[] s_fbxVersions = { "FBX_2012", "FBX_2013", "FBX_2014", "FBX_2015", "FBX_2016", "FBX_2017" };
         private static readonly string[] s_scales = { "Millimeters", "Centimeters", "Meters", "Kilometers" };
 
         private const int MeasureCap = 1500;
+        private const int TextSampleCap = 200;
+        private const long TextSampleMaxBytes = 1L << 20;
         private const int BigExport = 5000;
         private const long FileOverhead = 4096;
         private const long MinHeadroom = 2L << 30;
@@ -103,29 +115,36 @@ namespace Frosty.Core.Windows
         private bool m_measuring = true;
         private bool m_ready;
         private bool m_slowStorageSetByHand;
+        // a kind ticked for this once because nothing else was there to export; not remembered
+        private System.Windows.Controls.CheckBox m_tickedForNow;
+        private readonly string m_voiceLanguage;
+        private double m_xmlRatio = -1;
+        private double m_yamlRatio = -1;
         private readonly bool? m_gameDriveFast = DriveSpeed.IsFast(App.FileSystemManager?.BasePath);
         private string m_exportDrive;
         private bool? m_exportDriveFast;
 
         private List<EbxAssetEntry> m_meshes = new List<EbxAssetEntry>();
         private List<EbxAssetEntry> m_textures = new List<EbxAssetEntry>();
+        private List<EbxAssetEntry> m_sounds = new List<EbxAssetEntry>();
+        private List<EbxAssetEntry> m_ebx = new List<EbxAssetEntry>();
 
         // folder "" is the root (the whole game), null opens with nothing ticked
         public static void ShowForFolder(string folder, Func<AssetEntry, bool> shownBySearch, bool searchActive)
         {
-            List<EbxAssetEntry> assets = App.AssetManager.EnumerateEbx().Where(e => BatchExporter.IsMesh(e) || BatchExporter.IsTexture(e)).ToList();
+            List<EbxAssetEntry> assets = App.AssetManager.EnumerateEbx().ToList();
             if (folder != "" && folder != null)
             {
                 string prefix = folder + "/";
                 if (!assets.Any(e => e.Path.Equals(folder, StringComparison.OrdinalIgnoreCase) || e.Path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
                 {
-                    FrostyMessageBox.Show("This folder and its subfolders have no meshes or textures to export.", "Export Folder");
+                    FrostyMessageBox.Show("This folder and its subfolders have nothing to export.", "Export Folder");
                     return;
                 }
             }
             if (assets.Count == 0)
             {
-                FrostyMessageBox.Show("This game has no meshes or textures to export.", "Export Folder");
+                FrostyMessageBox.Show("This game has nothing to export.", "Export Folder");
                 return;
             }
 
@@ -134,13 +153,13 @@ namespace Frosty.Core.Windows
 
         public static void ShowForSelection(IEnumerable<AssetEntry> selection, bool withTextures)
         {
-            List<EbxAssetEntry> assets = selection.OfType<EbxAssetEntry>().Where(e => BatchExporter.IsMesh(e) || BatchExporter.IsTexture(e)).Distinct().ToList();
+            List<EbxAssetEntry> assets = selection.OfType<EbxAssetEntry>().Distinct().ToList();
             if (withTextures)
                 assets = assets.Where(BatchExporter.IsMesh).ToList();
 
             if (assets.Count == 0)
             {
-                FrostyMessageBox.Show(withTextures ? "Select one or more meshes first." : "Select one or more meshes or textures first.", withTextures ? "Export With Textures" : "Export Selected");
+                FrostyMessageBox.Show(withTextures ? "Select one or more meshes first." : "Select one or more assets first.", withTextures ? "Export With Textures" : "Export Selected");
                 return;
             }
 
@@ -178,11 +197,13 @@ namespace Frosty.Core.Windows
             m_mode = mode;
             m_folder = folder;
             m_searchActive = searchActive;
+            m_voiceLanguage = BatchExporter.CurrentVoiceLanguage();
             m_candidates = assets.Select(e => new Candidate
             {
                 Entry = e,
-                IsMesh = BatchExporter.IsMesh(e),
-                Shown = shownBySearch == null || shownBySearch(e)
+                Kind = BatchExporter.KindOf(e),
+                Language = BatchExporter.IsSound(e) ? BatchExporter.LanguageOf(e) : null,
+                Shown = !searchActive || shownBySearch == null || shownBySearch(e)
             }).ToList();
 
             LoadChoices();
@@ -190,6 +211,8 @@ namespace Frosty.Core.Windows
                 BuildTree();
             else
                 treePanel.Visibility = Visibility.Collapsed;
+            if (TickWhatIsThere())
+                RecountTree();
             m_ready = true;
             UpdateSlowStorage();
             UpdateCounts();
@@ -213,6 +236,8 @@ namespace Frosty.Core.Windows
                     sourceText.Text = m_candidates.Count == 1 ? "1 selected mesh and the textures it uses" : m_candidates.Count + " selected meshes and the textures they use";
                     whichPanel.Visibility = Visibility.Collapsed;
                     texturesCheckBox.Visibility = Visibility.Collapsed;
+                    soundsPanel.Visibility = Visibility.Collapsed;
+                    ebxPanel.Visibility = Visibility.Collapsed;
                     meshesCheckBox.IsEnabled = false;
                     break;
             }
@@ -220,11 +245,19 @@ namespace Frosty.Core.Windows
             const ConfigScope game = ConfigScope.Game;
             meshFormatComboBox.ItemsSource = s_meshFormats.Select(f => f.ToUpper()).ToList();
             textureFormatComboBox.ItemsSource = s_textureFormats.Select(f => f.ToUpper()).ToList();
+            ebxFormatComboBox.ItemsSource = s_ebxFormats.Select(f => f.ToUpper()).ToList();
             fbxVersionComboBox.ItemsSource = s_fbxVersions;
             scaleComboBox.ItemsSource = s_scales;
 
             meshFormatComboBox.SelectedIndex = IndexOr(s_meshFormats, Config.Get("BatchExportMeshFormat", "fbx", game));
             textureFormatComboBox.SelectedIndex = IndexOr(s_textureFormats, Config.Get("BatchExportTextureFormat", "png", game));
+            ebxFormatComboBox.SelectedIndex = IndexOr(s_ebxFormats, Config.Get("BatchExportEbxFormat", "bin", game));
+            soundsCheckBox.IsChecked = m_mode != BatchExportMode.WithTextures && Config.Get("BatchExportSounds", false, game);
+            ebxCheckBox.IsChecked = m_mode != BatchExportMode.WithTextures && Config.Get("BatchExportEbx", false, game);
+            allVoicesCheckBox.Content = $"Voice lines in every language, not only {m_voiceLanguage}";
+            allVoicesCheckBox.IsChecked = Config.Get("BatchExportAllVoices", false, game);
+            // hand-picked sounds go out whatever their language
+            allVoicesCheckBox.Visibility = m_mode == BatchExportMode.Folder ? Visibility.Visible : Visibility.Collapsed;
             meshesCheckBox.IsChecked = m_mode == BatchExportMode.WithTextures || Config.Get("BatchExportMeshes", true, game);
             texturesCheckBox.IsChecked = m_mode == BatchExportMode.WithTextures || Config.Get("BatchExportTextures", true, game);
             meshTexturesCheckBox.IsChecked = m_mode == BatchExportMode.WithTextures || Config.Get("BatchExportMeshTextures", false, game);
@@ -267,6 +300,51 @@ namespace Frosty.Core.Windows
                 UpdateCounts();
         }
 
+        private void Kind_Changed(object sender, RoutedEventArgs e)
+        {
+            if (!m_ready)
+                return;
+            if (ReferenceEquals(sender, m_tickedForNow))
+                m_tickedForNow = null;
+            RecountTree();
+            UpdateCounts();
+        }
+
+        private bool IsRightLanguage(Candidate c)
+        {
+            return m_mode != BatchExportMode.Folder || Ticked(allVoicesCheckBox) || c.Language == null || c.Language.Equals(m_voiceLanguage, StringComparison.OrdinalIgnoreCase);
+        }
+
+        // exported as its own kind, not as EBX
+        private bool IsKindTicked(Candidate c)
+        {
+            switch (c.Kind)
+            {
+                case BatchExportKind.Mesh: return Ticked(meshesCheckBox);
+                case BatchExportKind.Texture: return Ticked(texturesCheckBox);
+                case BatchExportKind.Sound: return Ticked(soundsCheckBox) && IsRightLanguage(c);
+                default: return false;
+            }
+        }
+
+        // when none of the ticked kinds is in what was picked, the kind that is there gets ticked
+        private bool TickWhatIsThere()
+        {
+            if (m_mode == BatchExportMode.WithTextures || m_mode == BatchExportMode.Folder && m_startNode == null || Ticked(ebxCheckBox))
+                return false;
+
+            List<Candidate> picked = m_candidates.Where(c => (m_mode != BatchExportMode.Folder || c.Node.Own) && (!Ticked(searchCheckBox) || c.Shown)).ToList();
+            if (picked.Count == 0 || picked.Any(IsKindTicked))
+                return false;
+
+            m_tickedForNow = picked.Any(c => c.Kind == BatchExportKind.Mesh) ? meshesCheckBox
+                : picked.Any(c => c.Kind == BatchExportKind.Texture) ? texturesCheckBox
+                : picked.Any(c => c.Kind == BatchExportKind.Sound && IsRightLanguage(c)) ? soundsCheckBox
+                : ebxCheckBox;
+            m_tickedForNow.IsChecked = true;
+            return true;
+        }
+
         private void UpdateCounts()
         {
             bool folderMode = m_mode == BatchExportMode.Folder;
@@ -278,8 +356,13 @@ namespace Frosty.Core.Windows
             bool meshes = Ticked(meshesCheckBox);
             bool meshTextures = meshes && Ticked(meshTexturesCheckBox);
             bool patterns = Ticked(patternsCheckBox);
-            m_meshes = meshes ? picked.Where(c => c.IsMesh).Select(c => c.Entry).ToList() : new List<EbxAssetEntry>();
-            m_textures = Ticked(texturesCheckBox) ? picked.Where(c => !c.IsMesh).Select(c => c.Entry).ToList() : new List<EbxAssetEntry>();
+            List<EbxAssetEntry> meshesThere = picked.Where(c => c.Kind == BatchExportKind.Mesh).Select(c => c.Entry).ToList();
+            List<EbxAssetEntry> texturesThere = picked.Where(c => c.Kind == BatchExportKind.Texture).Select(c => c.Entry).ToList();
+            List<EbxAssetEntry> soundsThere = picked.Where(c => c.Kind == BatchExportKind.Sound && IsRightLanguage(c)).Select(c => c.Entry).ToList();
+            m_meshes = meshes ? meshesThere : new List<EbxAssetEntry>();
+            m_textures = Ticked(texturesCheckBox) ? texturesThere : new List<EbxAssetEntry>();
+            m_sounds = Ticked(soundsCheckBox) ? soundsThere : new List<EbxAssetEntry>();
+            m_ebx = Ticked(ebxCheckBox) ? picked.Select(c => c.Entry).ToList() : new List<EbxAssetEntry>();
 
             int ownTextures = m_textures.Count;
             if (meshTextures)
@@ -308,10 +391,10 @@ namespace Frosty.Core.Windows
                 }
             }
 
-            int meshTotal = picked.Count(c => c.IsMesh);
-            int textureTotal = picked.Count(c => !c.IsMesh);
-            meshesCheckBox.Content = $"Meshes ({meshTotal})";
-            texturesCheckBox.Content = $"Textures ({textureTotal})";
+            meshesCheckBox.Content = $"Meshes ({meshesThere.Count})";
+            texturesCheckBox.Content = $"Textures ({texturesThere.Count})";
+            soundsCheckBox.Content = $"Sounds ({soundsThere.Count})";
+            ebxCheckBox.Content = $"EBX, the data of every asset ({picked.Count})";
             meshTexturesCheckBox.Content = meshTextures
                 ? $"Also export the textures these meshes use ({m_textures.Count - ownTextures} more)"
                 : "Also export the textures these meshes use";
@@ -321,10 +404,14 @@ namespace Frosty.Core.Windows
             meshFormatComboBox.IsEnabled = meshes;
             textureFormatComboBox.IsEnabled = Ticked(texturesCheckBox) || meshTextures;
             alphaCheckBox.IsEnabled = textureFormatComboBox.IsEnabled;
-            exportButton.IsEnabled = m_meshes.Count + m_textures.Count > 0;
+            ebxFormatComboBox.IsEnabled = Ticked(ebxCheckBox);
+            allVoicesCheckBox.IsEnabled = Ticked(soundsCheckBox);
+            exportButton.IsEnabled = FileCount > 0;
 
             UpdateSize();
         }
+
+        private int FileCount => m_meshes.Count + m_textures.Count + m_sounds.Count + m_ebx.Count;
 
         // the mesh to texture links come from the variation data, read only once they're asked for
         private List<EbxAssetEntry> UsedTextures(EbxAssetEntry mesh)
@@ -368,7 +455,9 @@ namespace Frosty.Core.Windows
                 Scale = s_scales[Math.Max(0, scaleComboBox.SelectedIndex)],
                 FlattenHierarchy = Ticked(flattenCheckBox),
                 ExportSingleLod = Ticked(singleLodCheckBox),
-                FasterMeshes = Ticked(fasterMeshesCheckBox)
+                FasterMeshes = Ticked(fasterMeshesCheckBox),
+                EbxFormat = s_ebxFormats[Math.Max(0, ebxFormatComboBox.SelectedIndex)],
+                VoiceLanguage = m_mode == BatchExportMode.Folder && !Ticked(allVoicesCheckBox) ? m_voiceLanguage : null
             };
         }
 
@@ -378,17 +467,23 @@ namespace Frosty.Core.Windows
             Random random = new Random(1);
             List<EbxAssetEntry> work = new List<EbxAssetEntry>();
             work.AddRange(m_textures.OrderBy(e => random.Next()).Take(MeasureCap));
+            work.AddRange(m_sounds.OrderBy(e => random.Next()).Take(MeasureCap));
             work.AddRange(m_meshes.OrderBy(e => random.Next()).Take(MeasureCap));
             if (m_mode == BatchExportMode.Folder)
             {
                 HashSet<EbxAssetEntry> queued = new HashSet<EbxAssetEntry>(work);
-                foreach (bool mesh in new[] { false, true })
-                    work.AddRange(m_candidates.Where(c => c.IsMesh == mesh && !queued.Contains(c.Entry)).Select(c => c.Entry).OrderBy(e => random.Next()).Take(MeasureCap));
+                foreach (BatchExportKind kind in new[] { BatchExportKind.Texture, BatchExportKind.Sound, BatchExportKind.Mesh })
+                    work.AddRange(m_candidates.Where(c => c.Kind == kind && !queued.Contains(c.Entry)).Select(c => c.Entry).OrderBy(e => random.Next()).Take(MeasureCap));
             }
+
+            // EBX sizes are known, only the text formats need a sample
+            List<EbxAssetEntry> textSample = m_mode == BatchExportMode.WithTextures ? new List<EbxAssetEntry>()
+                : App.AssetManager.EnumerateEbx().Where(e => e.OriginalSize > 0 && e.OriginalSize <= TextSampleMaxBytes && !e.HasModifiedData).OrderBy(e => random.Next()).Take(TextSampleCap).ToList();
 
             CancellationToken token = m_measureCancel.Token;
             m_measureTask = Task.Run(() =>
             {
+                MeasureText(textSample, token);
                 for (int i = 0; i < work.Count && !token.IsCancellationRequested; i++)
                 {
                     BatchExportMeasure measure = null;
@@ -414,6 +509,48 @@ namespace Frosty.Core.Windows
             }, token);
         }
 
+        // how much bigger the sample gets as XML and YAML
+        private void MeasureText(List<EbxAssetEntry> sample, CancellationToken token)
+        {
+            long bin = 0;
+            long xml = 0;
+            long yaml = 0;
+            foreach (EbxAssetEntry entry in sample)
+            {
+                if (token.IsCancellationRequested)
+                    return;
+                try
+                {
+                    EbxAsset asset = App.AssetManager.GetEbx(entry);
+                    long xmlBytes = AssetDefinition.EbxToText(asset, "xml").Length;
+                    long yamlBytes = AssetDefinition.EbxToText(asset, "yaml").Length;
+                    bin += entry.OriginalSize;
+                    xml += xmlBytes;
+                    yaml += yamlBytes;
+                }
+                catch (Exception)
+                {
+                }
+            }
+            if (bin == 0)
+                return;
+
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                m_xmlRatio = xml / (double)bin;
+                m_yamlRatio = yaml / (double)bin;
+                UpdateSize();
+            }));
+        }
+
+        private long EstimateEbx(BatchExportSettings settings)
+        {
+            double ratio = settings.EbxFormat == "xml" ? m_xmlRatio : settings.EbxFormat == "yaml" ? m_yamlRatio : 1.0;
+            if (m_ebx.Count == 0)
+                return 0;
+            return ratio < 0 ? -1 : (long)(m_ebx.Sum(e => Math.Max(e.OriginalSize, e.Size)) * ratio) + m_ebx.Count * FileOverhead;
+        }
+
         private long Estimate(EbxAssetEntry entry, BatchExportMeasure measure, BatchExportSettings settings)
         {
             if (BatchExporter.IsMesh(entry))
@@ -422,6 +559,9 @@ namespace Frosty.Core.Windows
                 // a whole DAI dump came out near 1x the mesh data as FBX, and 2.9 times that without FBX's compression; obj not measured yet
                 return settings.MeshFormat == "obj" ? bytes * 5 : settings.FasterMeshes ? bytes * 337 / 100 : bytes * 115 / 100;
             }
+
+            if (BatchExporter.IsSound(entry))
+                return measure.WavBytes;
 
             switch (settings.TextureFormat)
             {
@@ -433,7 +573,7 @@ namespace Frosty.Core.Windows
         }
 
         // -1 while nothing of this kind has been measured
-        private long EstimateAll(List<EbxAssetEntry> entries, bool meshes, BatchExportSettings settings)
+        private long EstimateAll(List<EbxAssetEntry> entries, BatchExportKind kind, BatchExportSettings settings)
         {
             if (entries.Count == 0)
                 return 0;
@@ -458,7 +598,7 @@ namespace Frosty.Core.Windows
                 {
                     foreach (KeyValuePair<EbxAssetEntry, BatchExportMeasure> pair in m_measures)
                     {
-                        if (pair.Value != null && BatchExporter.IsMesh(pair.Key) == meshes)
+                        if (pair.Value != null && BatchExporter.KindOf(pair.Key) == kind)
                         {
                             sampled += Estimate(pair.Key, pair.Value, settings);
                             sampledCount++;
@@ -479,18 +619,25 @@ namespace Frosty.Core.Windows
                 return;
 
             BatchExportSettings settings = ReadSettings();
-            long meshBytes = EstimateAll(m_meshes, true, settings);
-            long textureBytes = EstimateAll(m_textures, false, settings);
-            string what = $"{m_meshes.Count} meshes and {m_textures.Count} textures";
+            long meshBytes = EstimateAll(m_meshes, BatchExportKind.Mesh, settings);
+            long textureBytes = EstimateAll(m_textures, BatchExportKind.Texture, settings);
+            long soundBytes = EstimateAll(m_sounds, BatchExportKind.Sound, settings);
+            long ebxBytes = EstimateEbx(settings);
+            string what = CountsText();
             warningText.Visibility = Visibility.Collapsed;
 
-            if (meshBytes < 0 || textureBytes < 0)
+            if (FileCount == 0)
+            {
+                sizeText.Text = "Nothing to export yet.";
+                return;
+            }
+            if (meshBytes < 0 || textureBytes < 0 || soundBytes < 0 || ebxBytes < 0)
             {
                 sizeText.Text = what + (m_measuring ? ". Working out the size..." : ". The size couldn't be worked out.");
                 return;
             }
 
-            long estimate = meshBytes + textureBytes;
+            long estimate = meshBytes + textureBytes + soundBytes + ebxBytes;
             string text = $"{what}, roughly {BatchExporter.FormatSize(estimate)}" + (m_measuring ? " so far (still counting)." : ".");
 
             long free = FreeSpace(folderTextBox.Text, out string driveName);
@@ -506,6 +653,8 @@ namespace Frosty.Core.Windows
             }
             sizeText.Text = text;
         }
+
+        private string CountsText() => BatchExporter.CountsText(m_meshes.Count, m_textures.Count, m_sounds.Count, m_ebx.Count);
 
         private static long FreeSpace(string folder, out string driveName)
         {
@@ -600,13 +749,13 @@ namespace Frosty.Core.Windows
                 return;
             }
 
-            bool wholeGame = m_rootNode != null && m_rootNode.IsChecked == true && !Ticked(searchCheckBox) && Ticked(meshesCheckBox) && Ticked(texturesCheckBox);
-            if (wholeGame || m_meshes.Count + m_textures.Count > BigExport)
+            bool wholeGame = m_rootNode != null && m_rootNode.IsChecked == true && !Ticked(searchCheckBox);
+            if (wholeGame || FileCount > BigExport)
             {
-                string question = (wholeGame ? "This exports every mesh and texture in the game: " : "This is a big export: ")
-                    + $"{m_meshes.Count} meshes and {m_textures.Count} textures.\r\n\r\n"
+                string question = (wholeGame ? "This exports from the whole game: " : "This is a big export: ")
+                    + CountsText() + ".\r\n\r\n"
                     + sizeText.Text + "\r\n\r\n"
-                    + "It can take a long time, likely half an hour or more, and the size is only a rough guess, so keep plenty more space free than that. "
+                    + "It can take a long time, and the size is only a rough guess, so keep plenty more space free than that. "
                     + "You can cancel at any time, and with Skip picked a later export carries on where it stopped.\r\n\r\nGo ahead?";
                 if (FrostyMessageBox.Show(question, Title, MessageBoxButton.YesNo) != MessageBoxResult.Yes)
                     return;
@@ -624,13 +773,22 @@ namespace Frosty.Core.Windows
             Config.Add("BatchExportSingleLod", settings.ExportSingleLod, game);
             if (m_mode != BatchExportMode.WithTextures)
             {
-                Config.Add("BatchExportMeshes", Ticked(meshesCheckBox), game);
-                Config.Add("BatchExportTextures", Ticked(texturesCheckBox), game);
+                if (Remembered(meshesCheckBox) || Remembered(texturesCheckBox) || Remembered(soundsCheckBox) || Remembered(ebxCheckBox))
+                {
+                    Config.Add("BatchExportMeshes", Remembered(meshesCheckBox), game);
+                    Config.Add("BatchExportTextures", Remembered(texturesCheckBox), game);
+                    Config.Add("BatchExportSounds", Remembered(soundsCheckBox), game);
+                    Config.Add("BatchExportEbx", Remembered(ebxCheckBox), game);
+                }
+                Config.Add("BatchExportEbxFormat", settings.EbxFormat, game);
                 Config.Add("BatchExportMeshTextures", Ticked(meshTexturesCheckBox), game);
             }
             Config.Add("BatchExportPatternTextures", Ticked(patternsCheckBox), game);
             if (m_mode == BatchExportMode.Folder)
+            {
                 Config.Add("BatchExportSubfolders", Ticked(subfoldersCheckBox), game);
+                Config.Add("BatchExportAllVoices", Ticked(allVoicesCheckBox), game);
+            }
             Config.Add("BatchExportKeepStructure", Ticked(structureCheckBox), game);
             Config.Add("BatchExportSkipExisting", Ticked(skipRadioButton), game);
             Config.Add("BatchExportFolder", folder, game);
@@ -641,6 +799,8 @@ namespace Frosty.Core.Windows
                 Title = m_mode == BatchExportMode.Folder ? TickedSummary(20) : sourceText.Text,
                 Meshes = m_meshes,
                 Textures = m_textures,
+                Sounds = m_sounds,
+                Ebx = m_ebx,
                 Root = folder,
                 KeepStructure = Ticked(structureCheckBox),
                 SkipExisting = Ticked(skipRadioButton),
@@ -651,6 +811,8 @@ namespace Frosty.Core.Windows
             DialogResult = true;
         }
 
+        private bool Remembered(System.Windows.Controls.CheckBox box) => Ticked(box) && !ReferenceEquals(box, m_tickedForNow);
+
         private void BuildTree()
         {
             Dictionary<string, FolderNode> nodes = new Dictionary<string, FolderNode>(StringComparer.OrdinalIgnoreCase);
@@ -660,9 +822,6 @@ namespace Frosty.Core.Windows
             foreach (Candidate c in m_candidates)
             {
                 c.Node = GetNode(nodes, c.Entry.Path);
-                c.Node.OwnCount++;
-                for (FolderNode n = c.Node; n != null; n = n.Parent)
-                    n.TotalCount++;
             }
             SortChildren(m_rootNode);
             m_rootNode.IsExpanded = true;
@@ -670,7 +829,7 @@ namespace Frosty.Core.Windows
 
             if (m_folder != null)
                 nodes.TryGetValue(m_folder, out m_startNode);
-            ApplyStartTicks();
+            RecountTree();
 
             if (m_startNode != null)
             {
@@ -678,6 +837,49 @@ namespace Frosty.Core.Windows
                     n.IsExpanded = true;
                 m_startNode.IsSelected = true;
             }
+        }
+
+        // the tree shows and counts the folders that have something of the ticked kinds
+        private void RecountTree()
+        {
+            if (m_rootNode == null)
+                return;
+
+            // with no kind ticked the tree stays as it was, or starts with every folder
+            bool none = !Ticked(ebxCheckBox) && !Ticked(meshesCheckBox) && !Ticked(texturesCheckBox) && !Ticked(soundsCheckBox);
+            if (none && m_rootNode.TotalCount > 0)
+                return;
+
+            bool ebx = Ticked(ebxCheckBox) || none;
+            ClearCounts(m_rootNode);
+            foreach (Candidate c in m_candidates)
+            {
+                if (!ebx && !IsKindTicked(c))
+                    continue;
+                c.Node.OwnCount++;
+                for (FolderNode n = c.Node; n != null; n = n.Parent)
+                    n.TotalCount++;
+            }
+            AnnounceCounts(m_rootNode);
+            if (m_treeTouched)
+                RefreshTicks(m_rootNode);
+            else
+                ApplyStartTicks();
+        }
+
+        private static void ClearCounts(FolderNode node)
+        {
+            node.OwnCount = 0;
+            node.TotalCount = 0;
+            foreach (FolderNode child in node.Children)
+                ClearCounts(child);
+        }
+
+        private static void AnnounceCounts(FolderNode node)
+        {
+            node.CountsChanged();
+            foreach (FolderNode child in node.Children)
+                AnnounceCounts(child);
         }
 
         private FolderNode GetNode(Dictionary<string, FolderNode> nodes, string path)
@@ -730,11 +932,19 @@ namespace Frosty.Core.Windows
         // ticked when every file under it is picked, a dash when some are
         private bool? RefreshTicks(FolderNode node)
         {
+            if (node.TotalCount == 0)
+            {
+                node.SetShown(false);
+                return false;
+            }
+
             bool any = node.OwnCount > 0 && node.Own;
             bool all = node.OwnCount == 0 || node.Own;
             foreach (FolderNode child in node.Children)
             {
                 bool? state = RefreshTicks(child);
+                if (child.TotalCount == 0)
+                    continue;
                 any |= state != false;
                 all &= state == true;
             }
@@ -742,6 +952,18 @@ namespace Frosty.Core.Windows
             bool? shown = all ? true : any ? (bool?)null : false;
             node.SetShown(shown);
             return shown;
+        }
+
+        // hidden folders under an unticked one would come back ticked when another kind shows them
+        private void DropHiddenTicks(FolderNode node)
+        {
+            if (node.IsChecked == false && node.TotalCount > 0)
+            {
+                SetTree(node, false);
+                return;
+            }
+            foreach (FolderNode child in node.Children)
+                DropHiddenTicks(child);
         }
 
         private void FolderCheckBox_Click(object sender, RoutedEventArgs e)
@@ -756,6 +978,7 @@ namespace Frosty.Core.Windows
                     m_treeTouched = true;
                     Tick(node, TakesSubfolders(node) ? node.IsChecked != true : !node.Own);
                     RefreshTicks(m_rootNode);
+                    DropHiddenTicks(m_rootNode);
                     UpdateCounts();
                 }
             }

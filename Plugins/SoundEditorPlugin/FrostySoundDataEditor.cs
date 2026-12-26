@@ -39,7 +39,33 @@ namespace SoundEditorPlugin
         }
 
         [DllImport("../thirdparty/ealayer3.dll", EntryPoint = "Decode")]
-        public static extern void Decode([MarshalAs(UnmanagedType.LPArray, SizeParamIndex = 1)] byte[] buffer, int length, AudioCallback callback);
+        private static extern void DecodeNative([MarshalAs(UnmanagedType.LPArray, SizeParamIndex = 1)] byte[] buffer, int length, AudioCallback callback);
+
+        private static readonly object s_lock = new object();
+
+        // [Fork] the library crashes when two threads decode at once
+        public static void Decode(byte[] buffer, int length, AudioCallback callback)
+        {
+            lock (s_lock)
+                DecodeNative(buffer, Math.Min(length, SoundLength(buffer)), callback);
+        }
+
+        // [Editor fix] ends at the sound's own end block; for some sounds the library crashes on what follows in the chunk
+        private static int SoundLength(byte[] buffer)
+        {
+            int position = 0;
+            while (position + 4 <= buffer.Length)
+            {
+                int size = buffer[position + 1] << 16 | buffer[position + 2] << 8 | buffer[position + 3];
+                if (size < 4 || size > buffer.Length - position)
+                    break;
+
+                position += size;
+                if (buffer[position - size] == 0x45)
+                    return position;
+            }
+            return buffer.Length;
+        }
     }
 
     public static class Pcm16b
@@ -476,7 +502,7 @@ namespace SoundEditorPlugin
 
         public override void Closed()
         {
-            audioPlayer.Dispose();
+            audioPlayer?.Dispose();
         }
 
         private void FrostySoundDataEditor_Loaded(object sender, RoutedEventArgs e)
@@ -491,8 +517,12 @@ namespace SoundEditorPlugin
                     tracks = InitialLoad(owner);
                 });
 
-                foreach (var track in tracks)
-                    TracksList.Add(track);
+                // [Editor fix] null when loading failed
+                if (tracks != null)
+                {
+                    foreach (var track in tracks)
+                        TracksList.Add(track);
+                }
 
                 bFirstTime = false;
             }
@@ -561,13 +591,14 @@ namespace SoundEditorPlugin
             FrostyOpenFileDialog ofd = new FrostyOpenFileDialog("Import Sound", "Audio Files (*.mp3; *.wav)|*.mp3; *.wav", "Sound");
             if (ofd.ShowDialog())
             {
-                // [Editor fix] the progress window no longer passes errors on, so the revert happens here
+                // [Editor fix] the progress window no longer passes errors on, so a failed import is taken back here
                 Exception error = null;
+                List<Action> undo = new List<Action>();
                 FrostyTaskWindow.Show("Importing track", "", (task) =>
                 {
                     try
                     {
-                        ImportSound(ofd, task);
+                        ImportSound(ofd, task, undo);
                     }
                     catch (Exception exp)
                     {
@@ -576,13 +607,14 @@ namespace SoundEditorPlugin
                 });
                 if (error != null)
                 {
-                    App.AssetManager.RevertAsset(AssetEntry);
-                    logger.LogError(error.Message);
+                    foreach (Action step in undo)
+                        step();
+                    logger.LogError("Could not import {0}: {1}. The sound has not been changed.", Path.GetFileName(ofd.FileName), error.Message.Trim().TrimEnd('.'));
                 }
             }
         }
 
-        private void ImportSound(FrostyOpenFileDialog ofd, FrostyTaskWindow task)
+        private void ImportSound(FrostyOpenFileDialog ofd, FrostyTaskWindow task, List<Action> undo)
         {
             int index = 0;
             Dispatcher?.Invoke(() =>
@@ -662,10 +694,21 @@ namespace SoundEditorPlugin
 
             resultBuf = SoundImport.Splice(chunkData, start, end, resultBuf);
 
+            // [Editor fix] nothing is changed before this point, and what changes after it is remembered first
+            Dispatcher?.Invoke(() =>
+            {
+                SoundImport.KeepEntry(chunkEntry, undo);
+                SoundImport.KeepEntry(AssetEntry, undo);
+            });
+            SoundImport.KeepValues(RootObject, undo, "Seekable");
+            SoundImport.KeepValues((object)soundDataChunk, undo, "ChunkSize");
+            SoundImport.KeepValues((object)variation, undo, "SegmentCount", "FirstLoopSegmentIndex", "LastLoopSegmentIndex");
+            foreach (object segment in soundWave.Segments)
+                SoundImport.KeepValues(segment, undo, "SamplesOffset", "SeekTableOffset", "SegmentLength");
+
             // [Editor fix] the game jumps to each track inside the chunk, which fails on compressed data
             App.AssetManager.ModifyChunkUncompressed(chunkEntry.Id, resultBuf);
 
-            // [Editor fix] linked right away, so a revert after an error takes the chunk along
             Dispatcher?.Invoke(() => { (AssetEntry as EbxAssetEntry).LinkAsset(chunkEntry); });
 
             foreach (int seg in laterSegments)
@@ -678,8 +721,6 @@ namespace SoundEditorPlugin
             // disable seekable data, not supported
             soundWave.Seekable = false;
             soundWave.Segments[variation.FirstSegmentIndex].SeekTableOffset = 4294967295;
-            if (wasSeekable)
-                logger.LogWarning("Track #{0}: this sound has seek tables, which the import doesn't rewrite. Seeking is now off for the whole sound", index + 1);
 
             // [Editor fix] SegmentLength is the track's length in seconds
             soundWave.Segments[firstSegment].SegmentLength = (dynamic)Convert.ChangeType((samples.Length / channels) / (double)sampleRate, oldLength.GetType());
@@ -713,13 +754,32 @@ namespace SoundEditorPlugin
             //    soundWave.RuntimeVariations.Add(variation);
             //}
 
-            audioPlayer.Dispose();
+            // [Editor fix] the old player goes last, so the tab always has one that plays
+            AudioPlayer oldPlayer = audioPlayer;
             audioPlayer = new AudioPlayer();
+            oldPlayer.Dispose();
 
             List<SoundDataTrack> tracks = InitialLoad(task);
 
             Dispatcher?.Invoke(() =>
             {
+                // [Editor fix] from here on the tab and the explorer can already show the sound as edited
+                List<SoundDataTrack> oldTracks = TracksList.ToList();
+                undo.Add(() =>
+                {
+                    // [Editor fix] it stays true when a handler throws, and later edits would be ignored
+                    AssetModified = false;
+                    if (!TracksList.SequenceEqual(oldTracks))
+                        TracksList = new ObservableCollection<SoundDataTrack>(oldTracks);
+                    try
+                    {
+                        InvokeOnAssetModified();
+                    }
+                    catch (Exception)
+                    {
+                    }
+                });
+
                 // mark asset as modified
                 AssetModified = true;
                 InvokeOnAssetModified();
@@ -728,6 +788,9 @@ namespace SoundEditorPlugin
                 foreach (var track in tracks)
                     TracksList.Add(track);
             });
+
+            if (wasSeekable)
+                logger.LogWarning("Track #{0}: this sound has seek tables, which the import doesn't rewrite. Seeking is now off for the whole sound", index + 1);
         }
     }
 }

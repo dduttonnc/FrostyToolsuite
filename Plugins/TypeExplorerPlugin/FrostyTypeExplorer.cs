@@ -90,8 +90,15 @@ namespace TypeExplorerPlugin
                 TypeFilterTextBox_LostFocus(this, new RoutedEventArgs());
         }
 
+        private string appliedFilter = "";
+
         private void TypeFilterTextBox_LostFocus(object sender, RoutedEventArgs e)
         {
+            // [Editor fix] filtering again for the same text made the list lose the click that took the focus
+            if (typeFilterTextBox.Text == appliedFilter)
+                return;
+            appliedFilter = typeFilterTextBox.Text;
+
             if (!string.IsNullOrEmpty(typeFilterTextBox.Text))
             {
                 if (hideEmptyCheckBox.IsChecked == true)
@@ -269,6 +276,10 @@ namespace TypeExplorerPlugin
             typesListBox.ItemsSource = TypeItems;
             typesListBox.Items.SortDescriptions.Add(new System.ComponentModel.SortDescription("Name", System.ComponentModel.ListSortDirection.Ascending));
             typesListBox.Items.Refresh();
+
+            // the new list isn't filtered yet
+            appliedFilter = null;
+            TypeFilterTextBox_LostFocus(this, new RoutedEventArgs());
         }
     }
 }

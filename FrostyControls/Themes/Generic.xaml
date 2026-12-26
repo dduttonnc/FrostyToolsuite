@@ -2507,7 +2507,8 @@
                                     Value="{DynamicResource AccentSubtleBrush}" />
                             <Setter Property="Foreground"
                                     Value="{DynamicResource FontColor}" />
-                            <Setter Property="FontWeight"
+                            <Setter Property="TextElement.FontWeight"
+                                    TargetName="contentPresenter"
                                     Value="SemiBold" />
                             <Setter Property="Visibility"
                                     TargetName="underline"
@@ -3895,7 +3896,8 @@
                                  Value="True">
                             <Setter Property="Foreground"
                                     Value="{DynamicResource FontColor}" />
-                            <Setter Property="FontWeight"
+                            <Setter Property="TextElement.FontWeight"
+                                    TargetName="contentPresenter"
                                     Value="SemiBold" />
                             <Setter Property="Background"
                                     TargetName="mainBorder"
@@ -4070,11 +4072,36 @@
                                 CornerRadius="4"
                                 SnapsToDevicePixels="True">
                             <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
                                 <ScrollViewer x:Name="PART_ContentHost"
                                               Focusable="False"
                                               HorizontalScrollBarVisibility="Hidden"
                                               VerticalScrollBarVisibility="{TemplateBinding VerticalScrollBarVisibility}"
                                               Padding="0" />
+                                <Button x:Name="PART_ClearButton"
+                                        Grid.Column="1"
+                                        Style="{StaticResource GhostButtonStyle}"
+                                        Visibility="Collapsed"
+                                        Width="18"
+                                        Height="18"
+                                        Margin="2"
+                                        Padding="0"
+                                        VerticalAlignment="Top"
+                                        Focusable="False"
+                                        Cursor="Arrow"
+                                        ToolTip="Clear">
+                                    <Path Data="M1,1 L7,7 M7,1 L1,7"
+                                          Stroke="{DynamicResource IconBrush}"
+                                          StrokeThickness="1.4"
+                                          StrokeStartLineCap="Round"
+                                          StrokeEndLineCap="Round"
+                                          Width="8"
+                                          Height="8"
+                                          Stretch="None" />
+                                </Button>
                                 <TextBlock x:Name="PART_Watermark"
                                            IsHitTestVisible="False"
                                            Margin="4"

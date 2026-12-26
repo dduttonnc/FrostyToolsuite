@@ -8,14 +8,6 @@
     mc:Ignorable="d"
     Title="Replace Text" Height="450" Width="900">
 
-    <Window.Resources>
-        <ResourceDictionary>
-            <ResourceDictionary.MergedDictionaries>
-                <ResourceDictionary Source="/FrostyControls;component/Themes/Generic.xaml"/>
-            </ResourceDictionary.MergedDictionaries>
-        </ResourceDictionary>
-    </Window.Resources>
-
     <Grid Background="{DynamicResource WindowBackground}">
 
         <Grid.ColumnDefinitions>

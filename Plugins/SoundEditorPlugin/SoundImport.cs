@@ -3,6 +3,9 @@ using NAudio.Wave.SampleProviders;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Reflection;
+using FrostySdk.Managers.Entries;
 
 namespace SoundEditorPlugin
 {
@@ -187,6 +190,50 @@ namespace SoundEditorPlugin
                     ms.WriteByte(0);
 
                 return ms.ToArray();
+            }
+        }
+
+        // [Editor fix] adds the step that puts an entry back as it is now, for an import that fails
+        public static void KeepEntry(AssetEntry entry, List<Action> undo)
+        {
+            ModifiedAssetEntry modified = entry.ModifiedEntry;
+            FieldInfo[] fields = typeof(ModifiedAssetEntry).GetFields();
+            object[] values = modified == null ? null : fields.Select(f => f.GetValue(modified)).ToArray();
+            List<Guid> dependencies = modified == null ? null : new List<Guid>(modified.DependentAssets);
+
+            // [Editor fix] IsDirty also counts the linked assets, only the entry's own flag is wanted
+            List<AssetEntry> links = entry.LinkedAssets;
+            entry.LinkedAssets = new List<AssetEntry>();
+            bool dirty = entry.IsDirty;
+            entry.LinkedAssets = links;
+            List<AssetEntry> oldLinks = new List<AssetEntry>(links);
+
+            undo.Add(() =>
+            {
+                if (modified != null)
+                {
+                    for (int i = 0; i < fields.Length; i++)
+                        fields[i].SetValue(modified, values[i]);
+                    modified.DependentAssets.Clear();
+                    modified.DependentAssets.AddRange(dependencies);
+                }
+                entry.ModifiedEntry = modified;
+                links.Clear();
+                links.AddRange(oldLinks);
+                entry.IsDirty = dirty;
+            });
+        }
+
+        public static void KeepValues(object obj, List<Action> undo, params string[] names)
+        {
+            foreach (string name in names)
+            {
+                PropertyInfo property = obj.GetType().GetProperty(name);
+                if (property == null)
+                    continue;
+
+                object value = property.GetValue(obj);
+                undo.Add(() => property.SetValue(obj, value));
             }
         }
 

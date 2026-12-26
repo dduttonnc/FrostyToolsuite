@@ -170,6 +170,8 @@
                                     </DockPanel>
                                 </Border>
 
+                                <!-- the 3D picture has no alpha, so whatever is behind it is added to its colors -->
+                                <Border Grid.Row="1" Background="Black"/>
                                 <core:FrostyViewport x:Name="PART_Renderer" Grid.Row="1"/>
                             </Grid>
                         </ctrl:FrostyDockablePanel>

@@ -8,6 +8,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using Frosty.Controls;
 using Frosty.Core.Bookmarks;
 using System.Linq;
 using Frosty.Hash;
@@ -622,6 +623,11 @@ namespace Frosty.Core.Controls
             {
                 m_keywordTextBox.KeyUp += FilterTextBox_KeyUp;
                 m_keywordTextBox.LostFocus += FilterTextBox_LostFocus;
+            }
+            foreach (TextBox box in new[] { m_filterTextBox, m_keywordTextBox })
+            {
+                if (box is FrostyWatermarkTextBox clearable)
+                    clearable.Cleared += (s, e) => ApplyFilterIfChanged();
             }
 
             m_typePickerButton = GetTemplateChild(PART_TypePickerButton) as Button;

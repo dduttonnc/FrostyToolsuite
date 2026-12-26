@@ -272,15 +272,32 @@ namespace Frosty.Core.Controls
             {
                 if (obj == pg.Object)
                     pg.Object = RootObject;
-                asset.RemoveObject(obj);
+
+                // [Editor fix] each call only takes one off the link count, and nothing links to it any more
+                while (asset.Objects.Contains(obj))
+                    asset.RemoveObject(obj);
             }
 
             // now modify asset
             if (win.Modified)
+            {
+                // [Editor fix] each update only drops one level of what the deleted instances used
+                int count;
+                do
+                {
+                    count = asset.Objects.Count();
+                    asset.Update();
+                } while (asset.Objects.Count() < count);
+
                 AssetModified = true;
+            }
 
             if (result)
                 pg.SetClass(win.SelectedItem);
+
+            // [Editor fix] edits to an instance that is gone would not be saved
+            if (win.Modified && !asset.Objects.Contains(pg.Object))
+                pg.Object = RootObject;
         }
 
         private bool ViewInstances_CanClick(object state) => true;

@@ -8,6 +8,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -51,10 +52,12 @@ namespace Frosty.Core.Windows
         private object rootObject;
         private EbxAsset asset;
         private EbxAssetEntry entry;
+        private bool isReadOnly;
 
-        public AssetInstancesWindow(IEnumerable objects, object inSelected, EbxAsset inAsset, EbxAssetEntry inEntry, bool isReadOnly)
+        public AssetInstancesWindow(IEnumerable objects, object inSelected, EbxAsset inAsset, EbxAssetEntry inEntry, bool inIsReadOnly)
         {
             InitializeComponent();
+            isReadOnly = inIsReadOnly;
             DoubleClickCommand = new ItemDoubleClickCommand(DoubleClickSelectedAsset);
 
             instances = new ObservableCollection<AssetInstanceInfo>();
@@ -112,9 +115,12 @@ namespace Frosty.Core.Windows
         private void instancesListView_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             selectButton.IsEnabled = instancesListView.SelectedItem != null;
-            deleteInstanceButton.IsEnabled = instancesListView.SelectedItem != null;
-            renameInstanceButton.IsEnabled = instancesListView.SelectedItem != null;
-            duplicateInstanceButton.IsEnabled = instancesListView.SelectedItem != null;
+
+            // [Editor fix] a change made in a read-only tab would replace the edits of the asset
+            bool canEdit = !isReadOnly && instancesListView.SelectedItem != null;
+            deleteInstanceButton.IsEnabled = canEdit;
+            renameInstanceButton.IsEnabled = canEdit;
+            duplicateInstanceButton.IsEnabled = canEdit;
         }
 
         private void instancesListView_Click(object sender, RoutedEventArgs e)
@@ -171,9 +177,10 @@ namespace Frosty.Core.Windows
                 return true;
 
             string[] arr = filterText.Split(':');
-            if (arr[0].Equals("guid"))
+            // [Editor fix] "guid" or "type" without a colon crashed, now it searches the names
+            if (arr.Length > 1 && arr[0].Equals("guid"))
                 return ((item as AssetInstanceInfo).Guid.IndexOf(arr[1].Trim(), StringComparison.OrdinalIgnoreCase) >= 0);
-            else if (arr[0].Equals("type"))
+            else if (arr.Length > 1 && arr[0].Equals("type"))
                 return ((item as AssetInstanceInfo).Type.IndexOf(arr[1].Trim(), StringComparison.OrdinalIgnoreCase) >= 0);
             else
                 return ((item as AssetInstanceInfo).Id.IndexOf(arr[0].Trim(), StringComparison.OrdinalIgnoreCase) >= 0);
@@ -199,10 +206,51 @@ namespace Frosty.Core.Windows
         private void DeleteInstanceButton_Click(object sender, RoutedEventArgs e)
         {
             AssetInstanceInfo selectedObj = instancesListView.SelectedItem as AssetInstanceInfo;
+            if (selectedObj == null)
+                return;
+
             if (selectedObj.Data == rootObject)
             {
                 FrostyMessageBox.Show("Cannot remove the primary instance", "Universal Frosty Editor");
                 return;
+            }
+
+            // [Editor fix] the asset can't be updated while something links to an instance that is gone
+            List<Tuple<object, object>> allLinks = asset.GetLinks(asset.RootObjects.Union(NewlyCreatedObjects).Except(DeletedObjects));
+            ILookup<object, object> links = allLinks.ToLookup(l => l.Item1, l => l.Item2);
+            ILookup<object, object> users = allLinks.ToLookup(l => l.Item2, l => l.Item1);
+
+            List<object> Follow(ILookup<object, object> next)
+            {
+                List<object> found = new List<object> { selectedObj.Data };
+                HashSet<object> seen = new HashSet<object>(found);
+                for (int i = 0; i < found.Count; i++)
+                    found.AddRange(next[found[i]].Where(seen.Add));
+                return found;
+            }
+
+            string Names(List<object> objs)
+            {
+                string names = string.Join("\r\n", objs.Take(5).Select(o => new AssetInstanceInfo(o)).Select(i => i.Id + " (" + i.Guid + ")"));
+                return objs.Count > 5 ? names + "\r\nand " + (objs.Count - 5) + " more" : names;
+            }
+
+            // [Editor fix] instances that link here go along when only this one leads to them
+            List<object> goAlong = Follow(users);
+            if (goAlong.Contains(rootObject) || goAlong.Except(Follow(links)).Any())
+            {
+                FrostyMessageBox.Show("This instance can't be deleted yet. It is still used by:\r\n\r\n" + Names(users[selectedObj.Data].Where(o => o != selectedObj.Data).ToList()) + "\r\n\r\nRemove it from there or delete those instances first.", "Universal Frosty Editor");
+                return;
+            }
+
+            List<object> listed = goAlong.Where(o => o != selectedObj.Data && instances.Any(i => i.Data == o)).ToList();
+            if (listed.Count > 0 && FrostyMessageBox.Show("Deleting it also deletes these, because nothing else uses them:\r\n\r\n" + Names(listed) + "\r\n\r\nDelete it anyway?", "Universal Frosty Editor", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+                return;
+
+            foreach (object obj in goAlong.Skip(1))
+            {
+                DeletedObjects.Add(obj);
+                instances.Remove(instances.FirstOrDefault(info => info.Data == obj));
             }
 
             instances.Remove(selectedObj);
@@ -212,6 +260,9 @@ namespace Frosty.Core.Windows
                 if (selectedObj.Data == obj)
                 {
                     NewlyCreatedObjects.Remove(obj);
+
+                    // [Editor fix] a duplicate is already in the asset
+                    DeletedObjects.Add(obj);
                     return;
                 }
             }
@@ -240,6 +291,7 @@ namespace Frosty.Core.Windows
         {
             AssetInstanceInfo selectedObj = instancesListView.SelectedItem as AssetInstanceInfo;
             dynamic obj = selectedObj.Data;
+            List<object> oldObjs = asset.Objects.ToList();
 
             bool copied = false;
             FrostyTaskWindow.Show(this, "Duplicating instance", "This may take a while for large assets", (FrostyTaskWindow owner) =>
@@ -252,6 +304,14 @@ namespace Frosty.Core.Windows
             // [Editor fix] a failed copy must not add the original a second time
             if (!copied)
                 return;
+
+            // [Editor fix] a parent that was copied along would block Delete, and take the new instance with it later
+            object[] copy = { obj };
+            foreach (object extra in asset.Objects.Except(oldObjs).Except(copy).Except(asset.GetLinks(copy).Select(l => l.Item2)).ToList())
+            {
+                while (asset.Objects.Contains(extra))
+                    asset.RemoveObject(extra);
+            }
 
             NewlyCreatedObjects.Add(obj);
             instances.Add(new AssetInstanceInfo(obj));

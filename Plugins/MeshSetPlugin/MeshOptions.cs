@@ -49,25 +49,25 @@ namespace MeshSetPlugin
         [Description("Determines whether or not the ground will be shown by default.")]
         public bool ShowFloor { get; set; }
 
-        [Category("Export/Import")]
+        [Category("Export & Import")]
         [DisplayName("Export Skeleton")]
         [Description("Determines the default skeleton selected when exporting meshes.")]
         [Editor(typeof(FrostySkeletonEditor))]
         public string ExportSkeletonAsset { get; set; }
-        [Category("Export/Import")]
+        [Category("Export & Import")]
         [DisplayName("Import Skeleton")]
         [Description("Determines the default skeleton selected when importing meshes.")]
         [Editor(typeof(FrostySkeletonEditor))]
         public string ImportSkeletonAsset { get; set; }
-        [Category("Export/Import")]
+        [Category("Export & Import")]
         [DisplayName("Pick Skeleton From Mesh Name")]
-        [Description("Dragon Age: Inquisition only. Fills in the skeleton from the race code in the mesh's name (hm, hf, em, ef, dm, df, qm, qf, cm) when you export or import. You can still change it in the window. Meshes without a code get the last skeleton you exported or imported with. Untick to always start from that last skeleton, the old way.")]
+        [Description("Dragon Age: Inquisition only. Fills in the skeleton from the race code in the mesh's name (hm, hf, em, ef, dm, df, qm, qf, cm, hfd) when you export or import, and for longbows, Bianca and Isabela's bow. You can still change it in the window. Other meshes get the last skeleton you exported or imported with. Untick to always start from that last skeleton, the old way.")]
         public bool PickDaiSkeleton { get; set; } = true;
-        [Category("Export/Import")]
+        [Category("Export & Import")]
         [DisplayName("Show Import Warnings")]
         [Description("Shows the warnings of a mesh import in a message when it's done, a wrong skeleton for example. Untick to only have them in the Log.")]
         public bool ShowImportWarnings { get; set; } = true;
-        [Category("Export/Import")]
+        [Category("Export & Import")]
         [DisplayName("Show Export Warnings")]
         [Description("Veilguard only. Shows a message when you export a mesh with another skeleton than the game uses for it. Untick to only have it in the Log.")]
         public bool ShowExportWarnings { get; set; } = true;

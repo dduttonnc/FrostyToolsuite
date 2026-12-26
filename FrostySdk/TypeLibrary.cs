@@ -1217,24 +1217,14 @@ namespace FrostySdk
             return derivedTypes.ToArray();
         }
 
-        public static Type GetType(string name)
+        public static Type GetType(string name) => GetSdkType(name) ?? m_moduleBuilder.Assembly.GetType(Namespace + name);
+
+        // [Fork] only the types from the game's SDK file, not the ones built while reading
+        internal static Type GetSdkType(string name)
         {
-            if (m_existingAssembly != null)
-            {
-                Type type = m_existingAssembly.GetType(Namespace + name);
-                if (type != null)
-                {
-                    return type;
-                }
-
-                type = m_existingAssembly.GetType(Namespace + "Reflection." + name);
-                if (type != null)
-                {
-                    return type;
-                }
-            }
-
-            return m_moduleBuilder.Assembly.GetType(Namespace + name);
+            if (m_existingAssembly == null)
+                return null;
+            return m_existingAssembly.GetType(Namespace + name) ?? m_existingAssembly.GetType(Namespace + "Reflection." + name);
         }
 
         public static Type GetType(Guid guid)

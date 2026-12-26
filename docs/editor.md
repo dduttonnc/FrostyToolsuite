@@ -87,9 +87,11 @@ The settings both programs use (launch, logging, theme, CPU threads and a few pe
 
 ## Batch export
 
-Data Explorer right-click: Export Folder... on a folder (Export Whole Game... on the root), Export Selected... and Export With Textures... in the list; Tools > Batch Export... opens the folder window with nothing ticked. DAI only for now (`BatchExporter.IsAvailable`), meshes and textures only; each further game needs its own skeleton rule first.
+Data Explorer right-click: Export Folder... on a folder (Export Whole Game... on the root), Export Selected... and Export With Textures... in the list; Tools > Batch Export... opens the folder window with nothing ticked. DAI only for now (`BatchExporter.IsAvailable`), each further game needs its own skeleton rule and a look at how it names voice languages first. Kinds: meshes, textures, sounds (`SoundWaveAsset`) and EBX (every asset).
 
-`BatchExportWindow` collects the assets and settings, `BatchExporter` runs them on STA converter threads (CPU Threads option, or one with Slow storage) and calls each type's `AssetDefinition.BatchExport`, which must not open windows and should hand finished files to `BatchExportSettings.Write` so one thread does the writing. Meshes run one at a time. A plugin can add batch export for its own type by overriding `BatchExport` and `MeasureForBatchExport`. The log goes in the export folder, so a run can be checked afterwards.
+`BatchExportWindow` collects the assets and settings, `BatchExporter` runs them on STA converter threads (CPU Threads option, or one with Slow storage) and calls each type's `AssetDefinition.BatchExport`, which must not open windows and should hand finished files to `BatchExportSettings.Write` so one thread does the writing. Up to four meshes are prepared at once, and only one is inside the FBX library. A plugin can add batch export for its own type by overriding `BatchExport` and `MeasureForBatchExport`. The log goes in the export folder, so a run can be checked afterwards.
+
+Sounds: `SoundWaveAssetDefinition.BatchExport` writes one WAV per track through `SoundWaveDecoder`, which the sound editor uses too. `ealayer3.dll` crashes when two threads use it, so `EALayer3.Decode` takes a lock. DAI voice lines carry their language in the asset name (`LanguageFormat_English`), and `BatchExporter.LanguageOf` reads it there. An asset whose sound data isn't in the game files (a language pack that isn't installed) is skipped, not failed.
 
 ## Veilguard cloth meshes
 

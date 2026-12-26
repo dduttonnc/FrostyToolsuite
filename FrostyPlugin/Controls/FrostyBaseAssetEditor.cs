@@ -51,7 +51,7 @@ namespace Frosty.Core.Controls
         
         private void BaseAssetEditor_Undo(object sender, RoutedEventArgs e)
         {
-            UndoManager.Instance.Undo();
+            UndoManager.Instance?.Undo();
         }
         
         public override void Closed()

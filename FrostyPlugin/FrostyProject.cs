@@ -75,7 +75,7 @@ namespace Frosty.Core
             get => requiresNewProfile;
             set => requiresNewProfile = value;
         }
-        public bool IsDirty => App.AssetManager != null ? App.AssetManager.GetDirtyCount() != 0 || modSettings.IsDirty : false;
+        public bool IsDirty => App.AssetManager != null ? App.AssetManager.GetDirtyCount() != 0 || modSettings.IsDirty || (App.AssetManager.HasUnsavedRevert && filename != "") : false;
 
         public ModSettings ModSettings => modSettings;
 
@@ -471,7 +471,10 @@ namespace Frosty.Core
             foreach (AssetEntry entry in saved)
                 entry.IsDirty = false;
             if (updateDirtyState)
+            {
                 modSettings.ClearDirtyFlag();
+                App.AssetManager.HasUnsavedRevert = false;
+            }
         }
 
         private static void TryDelete(string path)
@@ -778,7 +781,7 @@ namespace Frosty.Core
                             if (record.IsCustomHandler)
                             {
                                 // store as modified resource data object
-                                entry.ModifiedEntry.DataObject = ModifiedResource.Read(data);
+                                entry.ModifiedEntry.DataObject = ReadPluginEdits(record.Name, data);
                             }
                             else
                             {
@@ -849,7 +852,7 @@ namespace Frosty.Core
                             if (record.Sha1 == Sha1.Zero)
                             {
                                 // store as modified resource data object
-                                entry.ModifiedEntry.DataObject = ModifiedResource.Read(data);
+                                entry.ModifiedEntry.DataObject = ReadPluginEdits(record.Name, data);
                             }
                             else
                             {
@@ -1008,6 +1011,18 @@ namespace Frosty.Core
 
             App.Logger.Log("{0} uses project format {1}, the one {2} saves", DisplayName, version, file.Format.Editor);
             return true;
+        }
+
+        private static ModifiedResource ReadPluginEdits(string name, byte[] data)
+        {
+            try
+            {
+                return ModifiedResource.Read(data);
+            }
+            catch (Exception e)
+            {
+                throw new InvalidDataException(string.Format("the edits to {0} could not be read: {1}", name, e.Message), e);
+            }
         }
 
         // false when the list had to be left early

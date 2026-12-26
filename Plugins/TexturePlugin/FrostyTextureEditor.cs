@@ -17,6 +17,7 @@ using Frosty.Core;
 using Frosty.Core.Windows;
 using Frosty.Core.Screens;
 using System.Runtime.InteropServices;
+using System.Text;
 using FrostySdk.Managers.Entries;
 
 namespace TexturePlugin
@@ -352,6 +353,9 @@ namespace TexturePlugin
 
                             ConvertImagesToDDS(buf, sizes, sizes.Length, fmt, options, ref blob);
                         }
+                        if (blob.Size == 0)
+                            throw new InvalidOperationException($"The Editor can't convert images to this texture's pixel format ({m_textureAsset.PixelFormat}).");
+
                         memStream = new MemoryStream(blob.Data);
                     }
 
@@ -360,6 +364,10 @@ namespace TexturePlugin
                         TextureUtils.DDSHeader header = new TextureUtils.DDSHeader();
                         if (header.Read(reader))
                         {
+                            // [Editor fix] some programs write 0 for a texture without extra mip maps
+                            if (header.dwMipMapCount == 0)
+                                header.dwMipMapCount = 1;
+
                             TextureType type = TextureType.TT_2d;
                             if (header.HasExtendedHeader)
                             {
@@ -415,8 +423,17 @@ namespace TexturePlugin
 
                             GetPixelFormat(header, out string pixelFormat, out TextureFlags baseFlags);
 
+                            // [Editor fix] every game's format list has an Unknown entry, so the texture would be saved as Unknown
+                            if (!IsGameFormat(pixelFormat))
+                            {
+                                errorMsg = (fmt == ImageFormat.DDS)
+                                    ? $"This file's pixel format ({GetFormatName(header)}) can't be used here."
+                                    : $"The Editor can't convert images to this texture's pixel format ({GetFormatName(header)}).";
+                                errorMsg += "\nDDS formats that can be imported here: " + string.Join(", ", GetImportFormats().OrderBy(name => !name.StartsWith("BC")));
+                                bFailed = true;
+                            }
                             // make sure texture mip maps can be generated
-                            if (TextureUtils.IsCompressedFormat(pixelFormat) && m_textureAsset.MipCount > 1)
+                            else if (TextureUtils.IsCompressedFormat(pixelFormat) && m_textureAsset.MipCount > 1)
                             {
                                 if (header.dwWidth % 4 != 0 || header.dwHeight % 4 != 0)
                                 {
@@ -745,7 +762,7 @@ namespace TexturePlugin
                 if (header.ddspf.dwFourCC == 0x31545844)
                 {
                     pixelFormat = "BC1_UNORM";
-                    if (m_textureAsset.PixelFormat.Contains("Normal"))
+                    if (m_textureAsset.PixelFormat == "NormalDXT1")
                         pixelFormat = m_textureAsset.PixelFormat;
                     else if (m_textureAsset.PixelFormat.StartsWith("BC1A"))
                         pixelFormat = m_textureAsset.PixelFormat;
@@ -779,7 +796,7 @@ namespace TexturePlugin
                         case SharpDX.DXGI.Format.R8G8B8A8_UNorm: pixelFormat = "ARGB8888"; break;
                         case SharpDX.DXGI.Format.BC1_UNorm:
                             pixelFormat = "BC1_UNORM";
-                            if (m_textureAsset.PixelFormat.Contains("Normal") || m_textureAsset.PixelFormat.StartsWith("BC1A"))
+                            if (m_textureAsset.PixelFormat == "NormalDXT1" || m_textureAsset.PixelFormat.StartsWith("BC1A"))
                                 pixelFormat = m_textureAsset.PixelFormat;
                             break;
                         case SharpDX.DXGI.Format.BC2_UNorm: pixelFormat = "BC2_UNORM"; break;
@@ -817,8 +834,8 @@ namespace TexturePlugin
                 else if (header.ddspf.dwFourCC == 0x35545844)
                     pixelFormat = "BC3_UNORM";
 
-                // ATI1
-                else if (header.ddspf.dwFourCC == 0x31495441)
+                // ATI1 or BC4U
+                else if (header.ddspf.dwFourCC == 0x31495441 || header.ddspf.dwFourCC == 0x55344342)
                     pixelFormat = "BC4_UNORM";
 
                 // ATI2 or BC5U
@@ -874,6 +891,44 @@ namespace TexturePlugin
                     }
                 }
             }
+        }
+
+        private static bool IsGameFormat(string pixelFormat)
+        {
+            // [Editor fix] the sizes and the preview of a format TextureUtils doesn't know would be wrong
+            return TextureUtils.ToTextureFormat(pixelFormat) != SharpDX.DXGI.Format.Unknown && Enum.IsDefined(TypeLibrary.GetType("RenderFormat"), "RenderFormat_" + pixelFormat);
+        }
+
+        private static string GetFormatName(TextureUtils.DDSHeader header)
+        {
+            if (header.HasExtendedHeader)
+                return header.ExtendedHeader.dxgiFormat.ToString().ToUpperInvariant();
+
+            int fourCC = header.ddspf.dwFourCC;
+            if (fourCC == 0)
+                return header.ddspf.dwRGBBitCount > 0 ? $"uncompressed {header.ddspf.dwRGBBitCount}-bit, old DDS header" : "not given in the file";
+
+            string code = Encoding.ASCII.GetString(BitConverter.GetBytes(fourCC));
+            return code.All(char.IsLetterOrDigit) ? code : "code " + fourCC;
+        }
+
+        private List<string> GetImportFormats()
+        {
+            List<string> names = new List<string>();
+            foreach (SharpDX.DXGI.Format format in Enum.GetValues(typeof(SharpDX.DXGI.Format)))
+            {
+                TextureUtils.DDSHeader header = new TextureUtils.DDSHeader { HasExtendedHeader = true };
+                header.ddspf.dwFourCC = 0x30315844;
+                header.ExtendedHeader.dxgiFormat = format;
+                GetPixelFormat(header, out string pixelFormat, out TextureFlags flags);
+
+                // [Editor fix] leaves out formats that would be stored as something else
+                bool storedAsIs = TextureUtils.ToShaderFormat(pixelFormat, flags != 0) == format;
+                string name = GetFormatName(header);
+                if (IsGameFormat(pixelFormat) && storedAsIs && name.EndsWith("_SRGB") == m_textureIsSrgb)
+                    names.Add(name);
+            }
+            return names;
         }
 
         public byte[] WriteToDDS()

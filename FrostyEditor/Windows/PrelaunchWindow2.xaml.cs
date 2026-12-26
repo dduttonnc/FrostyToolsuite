@@ -296,7 +296,7 @@ namespace FrostyEditor.Windows
                     }
                     catch (FileNotFoundException)
                     {
-                        string displayName = ProfilesLibrary.GetProfileDisplayName(profile);
+                        string displayName = ProfilesLibrary.FindDisplayName(profile);
                         
                         MessageBoxResult result = FrostyMessageBox.Show($"{displayName} could not be found\n\nDo you want to remove this profile?\n\nSelecting 'No' will allow you to choose another location.", "Missing Profile", MessageBoxButton.YesNoCancel);
 

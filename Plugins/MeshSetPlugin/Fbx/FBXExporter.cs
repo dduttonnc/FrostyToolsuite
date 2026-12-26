@@ -615,6 +615,26 @@ namespace MeshSetPlugin
             m_prepared = prepared;
         }
 
+        // [Fork] after Prepare: whether every bone the mesh is weighted to is in a skeleton of this size
+        public bool FitsSkeleton(int boneCount)
+        {
+            foreach (KeyValuePair<MeshSetSection, SectionData> pair in m_prepared)
+            {
+                List<ushort> boneList = pair.Key.BoneList;
+                ushort[] indices = pair.Value.BoneIndices;
+                float[] weights = pair.Value.BoneWeights;
+                for (int i = 0; indices != null && i < indices.Length; i++)
+                {
+                    // 0x8000 marks a procedural bone, which comes from the mesh
+                    if (weights[i] > 0.0f && (indices[i] & 0x8000) == 0 && (indices[i] >= boneList.Count || boneList[indices[i]] >= boneCount))
+                    {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
+
         private class SectionComparer : IEqualityComparer<MeshSetSection>
         {
             public bool Equals(MeshSetSection a, MeshSetSection b) => ReferenceEquals(a, b);

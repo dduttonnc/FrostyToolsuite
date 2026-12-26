@@ -3198,6 +3198,9 @@ namespace Frosty.Core.Screens
         {
             SharpDX.Mathematics.Interop.RawViewportF[] origViewports = Viewport.Context.Rasterizer.GetViewports<SharpDX.Mathematics.Interop.RawViewportF>();
 
+            // [Editor fix] not set yet in the first preview after a start, which then had no ambient light
+            Viewport.Context.InputAssembler.PrimitiveTopology = SharpDX.Direct3D.PrimitiveTopology.TriangleList;
+
             D3DUtils.BeginPerfEvent(Viewport.Context, "Preintegrate DFG");
             {
                 preintegratedDFGTexture.Clear(Viewport.Context, new Color4(0, 0, 0, 0));

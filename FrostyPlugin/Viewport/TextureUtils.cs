@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using FrostySdk.IO;
 using SharpDX;
 using D3D11 = SharpDX.Direct3D11;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.IO;
 using FrostySdk.Resources;
@@ -91,9 +92,9 @@ namespace Frosty.Core.Viewport
         }
 
         #region -- Singleton --
-        public static FrostyDeviceManager Current => current ?? (current = new FrostyDeviceManager());
+        // [Editor fix] made up front: the window and the draw thread could each make one, and the first 3D view stayed empty
+        public static FrostyDeviceManager Current { get; } = new FrostyDeviceManager();
 
-        private static FrostyDeviceManager current;
         private FrostyDeviceManager()
         {
         }
@@ -113,6 +114,7 @@ namespace Frosty.Core.Viewport
         /// <summary>
         /// Returns the global D3D11 device (creates it if necessary)
         /// </summary>
+        [MethodImpl(MethodImplOptions.Synchronized)]
         public D3D11.Device GetDevice()
         {
             if (device == null)
@@ -148,6 +150,7 @@ namespace Frosty.Core.Viewport
             return device;
         }
 
+        [MethodImpl(MethodImplOptions.Synchronized)]
         public D3D11.SamplerState GetOrCreateSamplerState(D3D11.SamplerStateDescription desc)
         {
             uint hash = Hashing.Hash(desc);
@@ -156,6 +159,7 @@ namespace Frosty.Core.Viewport
             return samplerStates[hash];
         }
 
+        [MethodImpl(MethodImplOptions.Synchronized)]
         public D3D11.DepthStencilState GetOrCreateDepthStencilState(D3D11.DepthStencilStateDescription desc)
         {
             uint hash = Hashing.Hash(desc);
@@ -164,6 +168,7 @@ namespace Frosty.Core.Viewport
             return depthStencilStates[hash];
         }
 
+        [MethodImpl(MethodImplOptions.Synchronized)]
         public D3D11.BlendState GetOrCreateBlendState(D3D11.BlendStateDescription desc)
         {
             uint hash = Hashing.Hash(desc);
@@ -172,6 +177,7 @@ namespace Frosty.Core.Viewport
             return blendStates[hash];
         }
 
+        [MethodImpl(MethodImplOptions.Synchronized)]
         public D3D11.RasterizerState GetOrCreateRasterizerState(D3D11.RasterizerStateDescription desc)
         {
             uint hash = Hashing.Hash(desc);

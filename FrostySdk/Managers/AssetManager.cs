@@ -574,6 +574,9 @@ namespace FrostySdk.Managers
             return modifiedEbx + modifiedRes + modifiedChunks + modifiedCustom;
         }
 
+        // [Editor fix] a revert by the user leaves nothing dirty, but the old change is still in the project file
+        public bool HasUnsavedRevert { get; set; }
+
         public uint GetDirtyCount()
         {
             uint dirtyEbx = (uint)m_ebxList.Values.Count((EbxAssetEntry entry) => entry.IsDirty);
@@ -633,6 +636,7 @@ namespace FrostySdk.Managers
 
             // [Editor fix] bundles a project added go away with it, as in Frosty 1.0.6.3. They stayed for the next project before
             m_bundles.RemoveAll(b => b.Added);
+            HasUnsavedRevert = false;
         }
 
         public void RevertBundle(BundleEntry entry)
@@ -649,6 +653,9 @@ namespace FrostySdk.Managers
             {
                 return;
             }
+
+            if (!suppressOnModify)
+                HasUnsavedRevert = true;
 
             foreach (AssetEntry linkedEntry in entry.LinkedAssets)
             {

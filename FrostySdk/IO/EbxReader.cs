@@ -4,6 +4,7 @@ using FrostySdk.Resources;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 
 namespace FrostySdk.IO
@@ -350,6 +351,40 @@ namespace FrostySdk.IO
                 refCounts.RemoveAt(idx);
                 objects.RemoveAt(idx);
             }
+        }
+
+        // [Editor fix] every link between the objects (from, to), found the way Update counts links
+        public List<Tuple<object, object>> GetLinks(IEnumerable<object> rootObjects)
+        {
+            Dictionary<object, int> mapping = new Dictionary<object, int>();
+            List<int> refCnts = new List<int>();
+            List<object> objsToProcess = new List<object>(rootObjects);
+            HashSet<object> seen = new HashSet<object>(objsToProcess);
+
+            foreach (object obj in objects.Union(objsToProcess))
+            {
+                mapping.Add(obj, refCnts.Count);
+                refCnts.Add(0);
+            }
+
+            List<Tuple<object, object>> links = new List<Tuple<object, object>>();
+            List<Tuple<PropertyInfo, object>> refProps = new List<Tuple<PropertyInfo, object>>();
+            List<Tuple<object, Guid>> externalProps = new List<Tuple<object, Guid>>();
+
+            for (int i = 0; i < objsToProcess.Count; i++)
+            {
+                List<object> targets = new List<object>();
+                CountRefs(objsToProcess[i], objsToProcess[i], ref refCnts, ref mapping, ref refProps, ref externalProps, ref targets);
+                foreach (object target in targets)
+                {
+                    refCnts[mapping[target]] = 0;
+                    links.Add(new Tuple<object, object>(objsToProcess[i], target));
+                    if (seen.Add(target))
+                        objsToProcess.Add(target);
+                }
+            }
+
+            return links;
         }
 
         public void Update()
@@ -1169,7 +1204,20 @@ namespace FrostySdk.IO
             }
         }
 
+        private static readonly object s_buildLock = new object();
+
+        // [Fork] types the SDK file doesn't have are built in shared lists, so only one thread at a time
         internal Type ParseClass(EbxClass classType)
+        {
+            Type sdkType = string.IsNullOrEmpty(classType.Name) ? null : TypeLibrary.GetSdkType(classType.Name);
+            if (sdkType != null)
+                return sdkType;
+
+            lock (s_buildLock)
+                return BuildClass(classType);
+        }
+
+        private Type BuildClass(EbxClass classType)
         {
             Type existingType = TypeLibrary.AddType(classType.Name);
             if (existingType != null)
