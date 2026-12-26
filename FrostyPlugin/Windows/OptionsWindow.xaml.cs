@@ -1188,6 +1188,7 @@ namespace Frosty.Core.Windows
     {
         public const string ShadowRepairKey = "DaiShadowRepair";
         public const string HairLodKey = "DaiHairLodFix";
+        public const string CombineBundleEditsKey = "DaiCombineBundleEdits";
 
         [Category("Saves")]
         [DisplayName("Patch Version Reported to the Game")]
@@ -1214,6 +1215,12 @@ namespace Frosty.Core.Windows
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool HairLodFix { get; set; } = false;
 
+        [Category("Mods")]
+        [DisplayName("Combine Bundle Edits (Experimental)")]
+        [Description("Many character and outfit mods come with a bundle edit, which changes the list of bundles an area of the game loads. When several applied mods change the same area, this uses all their bundle edits together. When off, only the edit of the mod that wins the load order counts, and characters from the other mods can lose their body, hair or clothes.\r\n\r\nYou still need the bundle edit files that come with your mods, so keep them applied. This option only combines them. It doesn't find or create missing ones.\r\n\r\nThe mod files aren't changed, and two mods that change the same character or outfit still follow the load order. Changing this rebuilds ModData on the next launch.\r\n\r\nExperimental: may not work with all mods. If something is missing or an area won't load, turn this off to compare.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool CombineBundleEdits { get; set; } = true;
+
         private int gamePatch;
         private int loadedVersion;
 
@@ -1234,6 +1241,7 @@ namespace Frosty.Core.Windows
             AskForHigherPatch = Config.Get<bool>(DaiPatchVersion.AskKey, true, ConfigScope.Game);
             ShadowRepair = Config.Get<bool>(ShadowRepairKey, true, ConfigScope.Game);
             HairLodFix = Config.Get<bool>(HairLodKey, false, ConfigScope.Game);
+            CombineBundleEdits = Config.Get<bool>(CombineBundleEditsKey, true, ConfigScope.Game);
         }
 
         public override bool Validate()
@@ -1253,6 +1261,7 @@ namespace Frosty.Core.Windows
             Config.Add(DaiPatchVersion.AskKey, AskForHigherPatch, ConfigScope.Game);
             Config.Add(ShadowRepairKey, ShadowRepair, ConfigScope.Game);
             Config.Add(HairLodKey, HairLodFix, ConfigScope.Game);
+            Config.Add(CombineBundleEditsKey, CombineBundleEdits, ConfigScope.Game);
 
             // after Apply the window stays open, so the next check compares with this save
             loadedVersion = DaiPatchVersion.GetChosenVersion(gamePatch);

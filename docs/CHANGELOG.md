@@ -12,6 +12,13 @@ Frosty Editor changes are in [EDITOR_CHANGELOG.md](EDITOR_CHANGELOG.md).
 
 Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[DS fix]`, `[SWBF2 fix]`, `[MEC fix]`, `[NFSU fix]` and `[SWBF fix]` for those games' own changes, `[Linux fix]` for Wine and Proton).
 
+## 1.9 (not released yet)
+
+Data numbers: DAI ModData 13 -> 14.
+
+### New
+- DAI: area description files (`.../description_win32`, `LevelDescriptionAsset`) of several applied mods are combined. The executor notes every mod's copy while loading (`NoteAreaFile`, new and legacy format), and `CombineDaiBundleLists` runs after the last mod: the file that won stays the base, and `DaiBundleLists.AddMissing` appends the `Bundles` and `SuperBundles` entries the other mods have and the game's file doesn't. It only combines entries that applied mods bring: mods still need their bundle edit files, and bundles no mod lists aren't found or added. Unlike `SwapLibraryActionHandler` it isn't a handler, since legacy mods skip an ebx that has one. Option `DaiPatchVersionOptionsData.CombineBundleEdits` (per game `DaiCombineBundleEdits`, default on, experimental), noted in `ModDataMarker` when off. `ModConflicts.Find` leaves these files out while it's on. Marked `[DAI fix]` (`FrostyModSupport/DaiBundleLists.cs` (new), `FrostyModSupport/FrostyModExecutor.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyPlugin/SharedConfig.cs`, `FrostyModManager/ModConflicts.cs`, `FrostySdk/DataVersions.cs`)
+
 ## Not released yet
 
 Data numbers: DAI ModData 12 -> 13, MEA, DAV, Dead Space and NFS Unbound ModData 3 -> 4, every other game ModData 1 -> 2.
