@@ -12,6 +12,10 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 ModData is rebuilt once on the next launch, in every game. Nothing to delete.
 
+### Dead Space
+- The warning about mods another Frosty version left in the game's own files now also shows when there is no backup folder (tested on Steam, EA app untested)
+- Frosty tells you before a new pack's first start that the screen can stay black for a minute or longer
+
 ### Bug fixes
 - A crash or power cut while Frosty saves its settings can no longer lose your packs
 - Shift and Ctrl+A no longer select mods hidden in folded categories, so Uninstall can't remove them by accident

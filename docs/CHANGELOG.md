@@ -16,6 +16,10 @@ Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[
 
 Data numbers: DAI ModData 12 -> 13, MEA, DAV, Dead Space and NFS Unbound ModData 3 -> 4, every other game ModData 1 -> 2.
 
+### Dead Space
+- The check for another Frosty version's mods looks for `.toc` files with a blank signature in the game's Data folder. The backup folder is only named in the message. (`FrostyPlugin/DeadSpaceOtherFrosty.cs`)
+- Message before a pack's first start (no `FrostyLastLaunch.txt` in its ModData folder), option `DeadSpaceFirstStartMessage`. (`FrostyModSupport/FrostyModExecutor.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyPlugin/SharedConfig.cs`)
+
 ### Bug fixes
 - `Config.Save` writes a temp file, flushes it to the disk and swaps it in with `MoveFileEx`, under a lock. Unchanged settings aren't written. (`FrostyPlugin/Config.cs`)
 - Available Mods: `DeselectHiddenMods` takes mods that no open category shows out of a selection of two or more, on selection, folding and searching. (`FrostyModManager/Windows/MainWindow.ModList.cs`, `FrostyModManager/Windows/MainWindow.xaml.cs`)

@@ -18,6 +18,10 @@ Not released yet
 --------
 ModData is rebuilt once on the next launch, in every game. Nothing to delete.
 
+Dead Space:
+- Frosty now warns whenever the game's own files have mods in them from another Frosty version, also when its backup folder was moved, deleted or never made. If you see it, repair the game in Steam or the EA app, then start Frosty again. An old backup folder next to clean game files no longer triggers the warning (tested on Steam, EA app untested)
+- Frosty shows a message before a new pack's first start. Dead Space prepares its shaders again for every new pack, so the screen can stay black for a minute or longer. Later starts are faster. Turn the message off with "Don't ask again" or in Options > Dead Space
+
 Bug Fixes:
 - Settings are now saved to a new file first, which then takes the place of the old one. Before, the settings file was emptied at the start of every save, so a crash or power cut at that moment could lose all your packs
 - Selecting mods with Shift or Ctrl+A in Available Mods no longer also selects the ones inside folded categories. Before, Uninstall removed those hidden mods too
