@@ -8,11 +8,6 @@ After updating, ModData is automatically rebuilt once for Dragon Age: Inquisitio
 
 **Non-Discord Support:** https://www.nexusmods.com/dragonageinquisition/mods/4697?tab=bugs 
 
-## New in 1.9 (not released yet)
-- **DAI:**
-  - **Combine Bundle Edits**: many character and outfit mods come with a bundle edit, so an area of the game loads the bodies and clothes they need. When several mods change the same area, Frosty now uses all their bundle edits together. Before, only the top mod's edit counted. Experimental, on by default.
-  - **Keep the bundle edit files that come with your mods.** Frosty only combines the ones you have applied. It doesn't create missing ones.
-
 ## New in 1.8 vs 1.0.6.3 and 1.0.7
 - **General:**
   - DAI, DAV, MEA, Dead Space and NFS Unbound all in one Mod Manager
