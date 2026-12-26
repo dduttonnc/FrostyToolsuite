@@ -12,6 +12,13 @@ Frosty Editor changes are in [EDITOR_CHANGELOG.md](EDITOR_CHANGELOG.md).
 
 Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[DS fix]`, `[SWBF2 fix]`, `[MEC fix]`, `[NFSU fix]` and `[SWBF fix]` for those games' own changes, `[Linux fix]` for Wine and Proton).
 
+## Not released yet
+
+Data numbers: DAI ModData 12 -> 13, Garden Warfare 2 ModData 1 -> 2.
+
+### Bug fixes
+- Binary superbundles: new `SuperBundleAction.PlaceInsertedRes` puts res from mods and from the game's patch between the base ones by unsigned `resType` instead of last. Base res keep their order, since the delta reads their data in it. Res a mod adds are taken in name order, so their place no longer depends on thread timing. Marked `[Fork]`. Found by BreakfastBrainz2 (upstream #379) (`FrostyModSupport/Actions/StandardModExecutor.cs`, `FrostySdk/DataVersions.cs`)
+
 ## 1.8
 
 Tag `2026.12.23.2`. Data numbers: DAI ModData 10 -> 12, DAV ModData 2 -> 3, MEA ModData 2 -> 3, Dead Space and NFS Unbound ModData 2 -> 3 (for the encrypted initfs fix).

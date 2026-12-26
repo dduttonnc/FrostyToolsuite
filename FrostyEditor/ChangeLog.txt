@@ -3,6 +3,13 @@
 ============================================================
 One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilguard (DAV) and Mass Effect: Andromeda (MEA), also tested with Dead Space (2023), Star Wars Battlefront (2015), Star Wars Battlefront II (SWBF2), Mirror's Edge Catalyst and Need for Speed Unbound (NFS Unbound). https://github.com/dduttonnc/FrostyToolsuite
 
+Not released yet
+--------
+DAI and Plants vs Zombies Garden Warfare 2: ModData is rebuilt once on the next launch, nothing to delete.
+
+Bug Fixes:
+- DAI and Plants vs Zombies Garden Warfare 2: new textures, meshes and other files that mods add to some bundles (in DAI the DLC, item pack and multiplayer ones) now go in the order the game expects. The wrong order crashed Garden Warfare 2 on the loading screen (found by BreakfastBrainz2)
+
 v1.8 - 2026.12.23.2
 --------
 DAI, DAV, MEA, Dead Space and NFS Unbound: ModData is rebuilt once on the next launch, nothing to delete. In other games, only packs with old-format .fbmods (most come with .archive files) are rebuilt once.
