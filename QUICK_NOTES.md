@@ -13,7 +13,8 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 DAI and Plants vs Zombies Garden Warfare 2: ModData is rebuilt once on the next launch, nothing to delete.
 
 ### New
-- DAI: Combine Bundle Edits (experimental, on by default): character and outfit swaps that change the same area now work together, so nobody loses their body or clothes. If something is missing, turn it off in Options > Dragon Age Inquisition to compare
+- DAI: Combine Bundle Edits (experimental, on by default): when several mods change the same area, all their bundle edits now count. Before, only the top mod's did
+- DAI: keep using the bundle edit files that come with your mods, since Frosty doesn't create missing ones. If something is missing in game, turn the option off in Options > Dragon Age Inquisition to compare
 
 ### Bug fixes
 - DAI and Garden Warfare 2: files that mods add to DLC and some other bundles now go in the order the game expects. The wrong order could crash the game (found by BreakfastBrainz2)

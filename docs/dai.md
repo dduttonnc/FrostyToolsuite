@@ -123,7 +123,7 @@ An ebx is replaced as a whole, so of two mods that change the same area only the
 - When nothing is missing, the winning file is used byte for byte. A copy that is damaged (its sha1 doesn't match, or it can't be read) is left out with a warning in the log. A damaged winner is used as it is, without combining.
 - What a mod further down removes is ignored, as before.
 
-The 11 different bundle edits we compared (from 34 mods) only add names at the end. The most bundles seen working in one area is 48, in the Winter Palace ballroom. Where the game's limit is, is **unverified**. Option 'Combine Bundle Edits' (`DaiCombineBundleEdits`, on by default). It doesn't find bundles that no mod asks for.
+The 11 different bundle edits we compared (from 34 mods) only add names at the end. The most bundles seen working in one area is 48, in the Winter Palace ballroom. Where the game's limit is, is **unverified**. Option 'Combine Bundle Edits' (`DaiCombineBundleEdits`, on by default). It only combines the bundle edits that applied mods bring, so mods still need the bundle edit files they come with. It doesn't find or add bundles that no mod asks for.
 
 ## .daimod
 
