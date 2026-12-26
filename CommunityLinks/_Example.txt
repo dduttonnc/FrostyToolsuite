@@ -1,0 +1,31 @@
+# EXAMPLE LINKS FILE FOR HELP > RESOURCES
+#
+# Frosty never shows this file, because its name starts with an underscore.
+# The names and addresses in it are made up.
+#
+# To make one for your community:
+#   1. Copy this file and give the copy its own name, like "My Community.txt". Leave out the underscore.
+#   2. Fill in your own names and links.
+#   3. Restart Frosty and load the game. Your links are under Help > Resources.
+#
+# Every link is a name, a | and an address. Only addresses that start with https:// work.
+# Lines that start with # are notes for yourself. A line with a mistake is skipped, and the Log tab says why.
+# Everything stays in your own file, so other communities can have links for the same game.
+
+# The game's full title. For more than one game, add a Game line for each.
+Game: Dragon Age: Inquisition
+
+# The name shown above your links
+Community: Example Modding Community
+
+# Links at the top show right in the menu
+Example Discord | https://example.com/discord
+Example Wiki | https://example.com/wiki
+
+# Links under a [name] go in a submenu with that name
+[How To]
+Example: Installing Mods | https://example.com/installing-mods
+Example: Making Your First Mod | https://example.com/first-mod
+
+[Tools]
+Example: Mesh Tool | https://example.com/mesh-tool

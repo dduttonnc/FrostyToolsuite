@@ -23,6 +23,7 @@ New:
 - DAI: bundle edits now work in any load order, so you no longer have to place them first or last. Order still matters when mods change the same textures or meshes
 - DAI: you still need the bundle edit files that come with your mods, so keep them applied. Combine Bundle Edits only combines the edits your mods bring. It doesn't find or create missing ones, so a character that no applied mod has a bundle edit for can still lose their body or clothes
 - DAI: Combine Bundle Edits doesn't change the mod files. The log lists what each mod adds and how many bundles each combined area has. Converted .daimods and other old-format mods count too, but that is only tested with made-up ones. It may not work with all mods: if something is missing or an area won't load, turn it off to compare. Changing the option rebuilds ModData
+- Help > Resources: a new menu for links from the loaded game's modding communities, like Discord servers, wikis and guides. No links are included yet, and the menu stays hidden until the loaded game has some. Communities can add theirs with a small text file, see _Example.txt in the CommunityLinks folder. Only https links work, and Frosty shows the full address and asks before it opens one (idea from ɱετλτίκί)
 
 Not released yet
 --------

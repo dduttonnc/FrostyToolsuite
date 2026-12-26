@@ -779,6 +779,8 @@ namespace FrostyModManager
             // [Fork] Help > Guides, the same menu as the Editor's
             if (GuideWindow.FillMenu(guidesMenuItem))
                 guidesMenuItem.Visibility = Visibility.Visible;
+            if (CommunityLinks.FillMenu(resourcesMenuItem))
+                resourcesMenuItem.Visibility = Visibility.Visible;
 
             string selectedPackName = Config.Get<string>("SelectedPack", "", ConfigScope.Game);
             int selectedIndex = 0;

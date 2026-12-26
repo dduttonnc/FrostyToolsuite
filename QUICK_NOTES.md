@@ -16,6 +16,7 @@ DAI: ModData is rebuilt once on the next launch. Nothing to delete.
 - DAI: Combine Bundle Edits (experimental, on by default): when several mods change the same area, all their bundle edits now count. Before, only the top mod's did
 - DAI: bundle edits now work in any load order, so you no longer have to place them first or last. Order still matters when mods change the same textures or meshes
 - DAI: keep using the bundle edit files that come with your mods, since Frosty doesn't create missing ones. If something is missing in game, turn the option off in Options > Dragon Age Inquisition to compare
+- Help > Resources: a new menu for links from the loaded game's modding communities, like Discord servers and guides. No links are included yet, so it stays hidden until a community adds theirs (idea from ɱετλτίκί)
 
 ## Not released yet
 
