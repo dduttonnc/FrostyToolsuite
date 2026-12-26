@@ -20,8 +20,9 @@ DAI and Plants vs Zombies Garden Warfare 2: ModData is rebuilt once on the next 
 
 New:
 - DAI: new 'Combine Bundle Edits' option, experimental and on by default (Options > Dragon Age Inquisition). Many character and outfit mods come with a bundle edit, which changes the list of bundles an area of the game loads. When several applied mods change the same area, Frosty now uses all their bundle edits together, DLC areas included. Before, only the edit of the mod that wins the load order counted, so characters from the other mods could lose their body, hair or clothes
+- DAI: bundle edits now work in any load order, so you no longer have to place them first or last. Order still matters when mods change the same textures or meshes
 - DAI: you still need the bundle edit files that come with your mods, so keep them applied. Combine Bundle Edits only combines the edits your mods bring. It doesn't find or create missing ones, so a character that no applied mod has a bundle edit for can still lose their body or clothes
-- DAI: Combine Bundle Edits doesn't change the mod files, and two mods that change the same character or outfit still follow the load order. The log lists what each mod adds and how many bundles each combined area has. Converted .daimods and other old-format mods count too, but that is only tested with made-up ones. It may not work with all mods: if something is missing or an area won't load, turn it off to compare. Changing the option rebuilds ModData
+- DAI: Combine Bundle Edits doesn't change the mod files. The log lists what each mod adds and how many bundles each combined area has. Converted .daimods and other old-format mods count too, but that is only tested with made-up ones. It may not work with all mods: if something is missing or an area won't load, turn it off to compare. Changing the option rebuilds ModData
 
 Bug Fixes:
 - DAI and Plants vs Zombies Garden Warfare 2: new textures, meshes and other files that mods add to some bundles (in DAI the DLC, item pack and multiplayer ones) now go in the order the game expects. The wrong order crashed Garden Warfare 2 on the loading screen (found by BreakfastBrainz2)
