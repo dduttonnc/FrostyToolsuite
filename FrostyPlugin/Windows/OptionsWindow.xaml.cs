@@ -1265,6 +1265,8 @@ namespace Frosty.Core.Windows
     {
         public const string AddOnsKey = "DeadSpaceGameFolderAddOns";
         public const string SaveFilesKey = "DeadSpaceSaveAddOnFiles";
+        public const string SteamFirstKey = "DeadSpaceSteamFirst";
+        public const string SteamWaitKey = "DeadSpaceSteamWait";
 
         [Category("Launch")]
         [DisplayName("Use Add-ons From the Game Folder")]
@@ -1279,6 +1281,19 @@ namespace Frosty.Core.Windows
         [DependsOn("GameFolderAddOns")]
         public bool SaveAddOnFiles { get; set; } = true;
 
+        [Category("Steam")]
+        [DisplayName("Launch Steam First")]
+        [Description("Steam copies only. Without Steam running, Dead Space stops with \"Unable to initialize SteamAPI\". When on, Frosty starts Steam if it's closed and waits until it's signed in before it launches the game. If Steam is already running and signed in, there is no wait.\r\n\r\nWhen off, the game is launched right away, as before, so start Steam yourself first. Not used on Linux.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool SteamFirst { get; set; } = true;
+
+        [Category("Steam")]
+        [DisplayName("Longest Wait for Steam (Seconds)")]
+        [Description("How long Frosty waits for Steam to start and sign in, from 5 to 600 seconds. The game launches as soon as Steam is ready, so a higher number doesn't slow down a normal launch. After this time the game is launched anyway.\r\n\r\nRaise it if Steam takes long to start on this PC.")]
+        [EbxFieldMeta(EbxFieldType.Int32)]
+        [DependsOn("SteamFirst")]
+        public int SteamWait { get; set; } = Core.SteamFirst.DefaultWaitSeconds;
+
         [Category("Other Frosty Versions")]
         [DisplayName("Check for Other Frosty Versions' Files")]
         [Description("When Dead Space loads, Frosty looks for files that other Frosty versions for Dead Space leave behind: a dpapi.dll or ASI loader setup that loads mods in a normal launch, and game files that still have mods in them. It offers to move those files to a backup folder and never links them into ModData. Turning this back on also brings back any of its questions you chose not to see again.\r\n\r\nWhen off, nothing is checked and those files are linked into ModData like any add-on, as before.")]
@@ -1292,6 +1307,8 @@ namespace Frosty.Core.Windows
             base.Load();
             GameFolderAddOns = Config.Get<bool>(AddOnsKey, true, ConfigScope.Game);
             SaveAddOnFiles = Config.Get<bool>(SaveFilesKey, true, ConfigScope.Game);
+            SteamFirst = Config.Get<bool>(SteamFirstKey, true, ConfigScope.Game);
+            SteamWait = Core.SteamFirst.ClampWait(Config.Get<int>(SteamWaitKey, Core.SteamFirst.DefaultWaitSeconds, ConfigScope.Game));
             CheckOtherFrosty = checkWasOn = Config.Get<bool>(DeadSpaceOtherFrosty.CheckKey, true, ConfigScope.Game);
         }
 
@@ -1300,6 +1317,8 @@ namespace Frosty.Core.Windows
             base.Save();
             Config.Add(AddOnsKey, GameFolderAddOns, ConfigScope.Game);
             Config.Add(SaveFilesKey, SaveAddOnFiles, ConfigScope.Game);
+            Config.Add(SteamFirstKey, SteamFirst, ConfigScope.Game);
+            Config.Add(SteamWaitKey, Core.SteamFirst.ClampWait(SteamWait), ConfigScope.Game);
             Config.Add(DeadSpaceOtherFrosty.CheckKey, CheckOtherFrosty, ConfigScope.Game);
             if (CheckOtherFrosty && !checkWasOn)
             {
@@ -1339,7 +1358,7 @@ namespace Frosty.Core.Windows
 
         [Category("Mods")]
         [DisplayName("Repair Blurry Mod Outfits (Experimental)")]
-        [Description("Outfit mods made with Frosty Editor can look blurry or smeary in game, mostly with FSR, XeSS or Frame Generation on: the game draws their parts into its depth pass only when the shaders the mod links match the depth copies in its mesh, and the Editor did not keep the two in step. When on, Frosty rebuilds those copies while applying mods. The mod files are not changed.\r\n\r\nIt also fills depth copies that hold nothing, which some creators emptied on purpose to drop a mesh's shadow, so that mesh gets its shadow back. A mesh whose parts already write depth the way the game does is left alone.\r\n\r\nChanging this rebuilds ModData on the next launch.")]
+        [Description("Fixes outfit mods that look blurry or smeared with FSR, XeSS or Frame Generation on, and restores shadows some mods lost. The mod files aren't changed.\r\n\r\nMeshes that use their visible parts for depth, like nude bodies and some cloth garments, are left as they are, and so is a mesh whose parts already write depth the way the game does.\r\n\r\nChanging this rebuilds ModData on the next launch.")]
         [EbxFieldMeta(EbxFieldType.Struct)]
         [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
         public CustomComboData<string, string> DepthRepair { get; set; }

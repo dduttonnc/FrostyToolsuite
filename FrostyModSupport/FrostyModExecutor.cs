@@ -20,6 +20,8 @@ using System.Linq;
 using System.Media;
 using System.Runtime;
 using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -1196,6 +1198,11 @@ namespace Frosty.ModSupport
             foreach (DbObject resource in resourceList)
                 resources.Add(resource);
             LegacyResourceData[] resourceData = ReadLegacyResourceData(modPath, resources);
+            if (resourceData.Any(d => d != null && d.Buffer == null))
+            {
+                App.Logger.LogWarning("{0} was left out: its .archive file is missing from the Mods folder. Install the mod again to get it back", Path.GetFileName(modPath));
+                return;
+            }
 
             HashSet<int> sharedChunks = new HashSet<int>();
             HashSet<int> keptGameChunks = new HashSet<int>();
@@ -1384,7 +1391,7 @@ namespace Frosty.ModSupport
                     if (resource.HasValue("archiveIndex"))
                         entry.IsInline = resource.GetValue<bool>("shouldInline");
 
-                    entry.Sha1 = resourceData[resourceIndex].GetSha1();
+                    entry.Sha1 = resourceData[resourceIndex].Sha1;
 
                     m_modifiedEbx.TryAdd(entry.Name, entry);
                     if (!m_archiveData.ContainsKey(entry.Sha1))
@@ -1431,7 +1438,7 @@ namespace Frosty.ModSupport
                     if (resource.HasValue("archiveIndex"))
                         entry.IsInline = resource.GetValue<bool>("shouldInline");
 
-                    entry.Sha1 = resourceData[resourceIndex].GetSha1();
+                    entry.Sha1 = resourceData[resourceIndex].Sha1;
 
                     m_modifiedRes.TryAdd(entry.Name, entry);
                     NoteMeshMod(entry);
@@ -1537,7 +1544,7 @@ namespace Frosty.ModSupport
                         entry.FirstMip = 0;
                     }
 
-                    entry.Sha1 = resourceData[resourceIndex].GetSha1();
+                    entry.Sha1 = resourceData[resourceIndex].Sha1;
 
                     m_modifiedChunks.TryAdd(entry.Id, entry);
                     if (!m_archiveData.ContainsKey(entry.Sha1))
@@ -1739,6 +1746,7 @@ namespace Frosty.ModSupport
 
             bool needsModding = false;
             string oldModData = null;
+            List<ModInfo> currentModInfoList = null;
             if (!File.Exists(Path.Combine(modDataPath, m_patchPath, "mods.json")))
             {
                 needsModding = true;
@@ -1747,7 +1755,7 @@ namespace Frosty.ModSupport
             else
             {
                 List<ModInfo> oldModInfoList = JsonConvert.DeserializeObject<List<ModInfo>>(File.ReadAllText(Path.Combine(modDataPath, m_patchPath, "mods.json")));
-                List<ModInfo> currentModInfoList = GenerateModInfoList(modPaths, rootPath);
+                currentModInfoList = GenerateModInfoList(modPaths, rootPath);
 
                 // check if the mod data needs recreating
                 // ie. mod change or patch
@@ -1842,6 +1850,9 @@ namespace Frosty.ModSupport
                 // [Fork] each step's time goes to the log, to see where applying mods spends its time
                 Stopwatch stepWatch = Stopwatch.StartNew();
                 m_memory = new MemoryPeak();
+                // [Fork] taken before the mods are read, so a mod file replaced during the build is noticed next time
+                if (currentModInfoList == null)
+                    currentModInfoList = GenerateModInfoList(modPaths, rootPath);
                 bool listsTasks = !ProfilesLibrary.IsLoaded(ProfileVersion.Fifa19, ProfileVersion.Fifa20, ProfileVersion.Madden20,
                     ProfileVersion.StarWarsBattlefrontII, ProfileVersion.Battlefield5, ProfileVersion.StarWarsSquadrons);
                 ProgressDetails progress = new ProgressDetails(m_logger, listsTasks);
@@ -1908,8 +1919,10 @@ namespace Frosty.ModSupport
 
                     else if (fi.Extension == ".fbcollection")
                     {
-                        foreach (FrostyMod mod in new FrostyModCollection(fi.FullName).Mods)
-                            modList.Add(mod);
+                        FrostyModCollection collection = new FrostyModCollection(fi.FullName);
+                        modList.AddRange(collection.Mods);
+                        foreach (string skipped in collection.OtherVersionMods)
+                            App.Logger.LogWarning("{0}: {1} was left out, because the collection was made with another version of it", collection.ModDetails.Title, skipped);
                     }
                 }
 
@@ -2903,7 +2916,7 @@ namespace Frosty.ModSupport
                 }
 
                 // create the frosty mod list file
-                File.WriteAllText(Path.Combine(modDataPath, m_patchPath, "mods.json"), JsonConvert.SerializeObject(GenerateModInfoList(modPaths, rootPath), Formatting.Indented));
+                File.WriteAllText(Path.Combine(modDataPath, m_patchPath, "mods.json"), JsonConvert.SerializeObject(currentModInfoList, Formatting.Indented));
                 File.WriteAllText(dataVersionPath, ModDataMarker + Environment.NewLine + ModsJsonStamp(modDataPath));
                 ModDataChanging = false;
                 ModDataBuilt = true;
@@ -3041,6 +3054,9 @@ namespace Frosty.ModSupport
                 App.Logger.Log("Launch cancelled");
                 return -1;
             }
+
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace))
+                SteamFirst.Wait(m_fs.BasePath, Logger, cancelToken);
 
             // launch the game (redirecting to the modPath directory)
             Logger.Log("Launching Game");
@@ -4021,9 +4037,37 @@ namespace Frosty.ModSupport
             return $"{fi.Length}{fi.LastWriteTimeUtc:ddMMyyyyHHmmss}";
         }
 
+        // [Fork] the mods inside a collection and the .archive files of old mods count too
+        private string GenerateModInfoHash(string filename, IEnumerable<string> otherFiles)
+        {
+            StringBuilder others = new StringBuilder();
+            foreach (string file in otherFiles.Where(File.Exists))
+                others.Append(Path.GetFileName(file)).Append('|').Append(GenerateModInfoHash(file)).Append('|');
+
+            string hash = GenerateModInfoHash(filename);
+            return others.Length == 0 ? hash : $"{hash}-{Utils.GenerateSha1(Encoding.UTF8.GetBytes(others.ToString()))}";
+        }
+
+        // name_NN.archive files by mod name, listed once per folder
+        private static IEnumerable<string> GetModArchives(string modPath, Dictionary<string, ILookup<string, string>> folders)
+        {
+            string folder = Path.GetDirectoryName(modPath);
+            if (!folders.TryGetValue(folder, out ILookup<string, string> archives))
+            {
+                archives = Directory.GetFiles(folder, "*.archive")
+                    .Select(f => new { File = f, Match = Regex.Match(Path.GetFileName(f), @"^(.+)_[0-9]+\.archive$", RegexOptions.IgnoreCase) })
+                    .Where(f => f.Match.Success)
+                    .OrderBy(f => f.File, StringComparer.OrdinalIgnoreCase)
+                    .ToLookup(f => f.Match.Groups[1].Value, f => f.File, StringComparer.OrdinalIgnoreCase);
+                folders.Add(folder, archives);
+            }
+            return archives[Path.GetFileNameWithoutExtension(modPath)];
+        }
+
         private List<ModInfo> GenerateModInfoList(string[] modPaths, string rootPath)
         {
             List<ModInfo> modInfoList = new List<ModInfo>();
+            Dictionary<string, ILookup<string, string>> archives = new Dictionary<string, ILookup<string, string>>();
 
             foreach (string path in modPaths)
             {
@@ -4055,7 +4099,7 @@ namespace Frosty.ModSupport
                             Category = fcollection.ModDetails.Category,
                             Link = fcollection.ModDetails.Link,
                             FileName = path,
-                            Hash = GenerateModInfoHash(fi.FullName),
+                            Hash = GenerateModInfoHash(fi.FullName, fcollection.ListedModPaths.SelectMany(mod => new[] { mod }.Concat(GetModArchives(mod, archives)))),
                         };
                     }
                     else
@@ -4071,7 +4115,7 @@ namespace Frosty.ModSupport
                             Category = mod.GetValue<string>("category"),
                             FileName = path,
                             // [Fork] without it a reconfigured .daimod looked unchanged
-                            Hash = GenerateModInfoHash(fi.FullName)
+                            Hash = GenerateModInfoHash(fi.FullName, GetModArchives(fi.FullName, archives))
                         };
                     }
 
@@ -4941,12 +4985,17 @@ namespace Frosty.ModSupport
 
             using (TextWriter writer = new StreamWriter(new FileStream(AppDomain.CurrentDomain.BaseDirectory + "\\run.bat", FileMode.Create)))
             {
+                // [Fork] cmd reads run.bat in the PC's own code page, which garbles non-English letters
+                if (cmdArgs.Any(l => (l.dest + l.src).Any(c => c > 127)))
+                    writer.WriteLine("@chcp 65001 >nul");
+                // [Fork] a single % in a batch file is dropped as part of a variable
                 foreach (SymLinkStruct arg in cmdArgs)
-                    writer.WriteLine("mklink" + ((arg.isFolder) ? "/D " : " ") + "\"" + arg.dest + "\" \"" + arg.src + "\"");
+                    writer.WriteLine("mklink" + ((arg.isFolder) ? "/D " : " ") + "\"" + arg.dest.Replace("%", "%%") + "\" \"" + arg.src.Replace("%", "%%") + "\"");
             }
 
             // create data and update symbolic links
-            ExecuteProcess("cmd.exe", "/C \"" + AppDomain.CurrentDomain.BaseDirectory + "\\run.bat\"", true, true);
+            // [Fork] /S and the outer quotes keep a Frosty folder with & in its path in one piece
+            ExecuteProcess("cmd.exe", "/S /C \"\"" + AppDomain.CurrentDomain.BaseDirectory + "\\run.bat\"\"", true, true);
 
             // delete batch
             if (File.Exists("run.bat"))
@@ -5908,9 +5957,6 @@ namespace Frosty.ModSupport
         {
             public byte[] Buffer;
             public Sha1 Sha1;
-
-            // a missing archive still fails at this asset, as before
-            public Sha1 GetSha1() => (Buffer != null) ? Sha1 : Utils.GenerateSha1(Buffer);
         }
 
         // [Fork] read and hash on all threads; applying stays in mod order

@@ -2,6 +2,8 @@
 
 This version runs Dragon Age: Inquisition, Dragon Age: The Veilguard and Mass Effect: Andromeda (in addition to the games listed below) from one Universal Frosty Mod Manager, with fixes for DAI `.daimod` mods and a much faster cache build and mod apply. 
 
+> **New in 1.8?** See [What's New](https://github.com/dduttonnc/FrostyToolsuite/blob/main/WHATSNEW.md) for how this version compares with the original Frosty and J-Lyt's.
+
 <a title="Downloads" href="https://github.com/dduttonnc/FrostyToolsuite/releases">
   <img alt="Downloads" src="https://img.shields.io/github/downloads/dduttonnc/FrostyToolsuite/total?color=white&label=Downloads&logo=github&style=flat-square"></a>
 <a title="Discord" href="https://discord.gg/Fwxf3sxRu5">
@@ -12,7 +14,7 @@ This version runs Dragon Age: Inquisition, Dragon Age: The Veilguard and Mass Ef
 * Dragon Age: Inquisition (EA app, Steam)
 * Dragon Age: The Veilguard (EA app, Steam)
 * Mass Effect: Andromeda (EA app, Steam)
-* Dead Space (2023) (EA app, Steam). For now, Steam has to be running before you launch it from Frosty. This will be fixed in 1.8.1
+* Dead Space (2023) (EA app, Steam)
 * Star Wars Battlefront (2015) (EA app)
 * Star Wars Battlefront II (EA app)
 * Mirror's Edge Catalyst (EA app, needs xpawelsky's offline fix)

@@ -99,6 +99,7 @@ namespace FrostyModManager.Windows
             FillEarlyLoaderPanel(SimpleEarlyLoaderPanel, configuration);
             FillDepthRepairPanel(SimpleDepthRepairPanel, configuration);
             FillSteamRestartPanel(SimpleSteamRestartPanel, configuration);
+            FillSteamFirstPanel(SimpleSteamFirstPanel, configuration);
             UpdateLayoutGameInfo(selected);
             ScheduleMinSize();
         }
@@ -279,6 +280,7 @@ namespace FrostyModManager.Windows
 
         private const string DaiProfile = "DragonAgeInquisition";
         private const string DavProfile = "Dragon Age The Veilguard";
+        private const string DeadSpaceProfile = "Dead Space";
         private ComboBox rowPatchComboBox;
         private SortedDictionary<int, int> daiSaves;
         private bool fillingPatch;
@@ -504,6 +506,41 @@ namespace FrostyModManager.Windows
                 return;
 
             Config.Add("SteamNoRestart", combo.SelectedIndex == 0);
+            Config.Save();
+        }
+
+        private bool fillingSteamFirst;
+
+        private void SteamFirstPanel_Loaded(object sender, RoutedEventArgs e)
+        {
+            StackPanel panel = (StackPanel)sender;
+            FillSteamFirstPanel(panel, panel.DataContext as FrostyConfiguration);
+        }
+
+        // [DS fix] Yes / No for Launch Steam First in Options > Dead Space, Steam copies only
+        private void FillSteamFirstPanel(StackPanel panel, FrostyConfiguration configuration)
+        {
+            if (configuration?.ProfileName != DeadSpaceProfile || !SteamFirst.IsSteamCopy(configuration.GamePath))
+            {
+                panel.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            fillingSteamFirst = true;
+            panel.Children.OfType<ComboBox>().First().SelectedIndex = Config.Get<bool>(DeadSpaceOptionsData.SteamFirstKey, true, ConfigScope.Game, DeadSpaceProfile) ? 0 : 1;
+            panel.Visibility = Visibility.Visible;
+            fillingSteamFirst = false;
+        }
+
+        private void SteamFirstComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            e.Handled = true;
+
+            ComboBox combo = (ComboBox)sender;
+            if (fillingSteamFirst || combo.SelectedIndex < 0)
+                return;
+
+            Config.Add(DeadSpaceOptionsData.SteamFirstKey, combo.SelectedIndex == 0, ConfigScope.Game, DeadSpaceProfile);
             Config.Save();
         }
 
