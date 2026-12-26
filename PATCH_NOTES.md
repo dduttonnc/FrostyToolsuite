@@ -14,6 +14,21 @@ Frosty Editor changes have their own notes: [EDITOR_PATCH_NOTES.md](https://gith
 
 One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilguard (DAV) and Mass Effect: Andromeda (MEA), also tested with Dead Space (2023), Star Wars Battlefront (2015), Star Wars Battlefront II (SWBF2), Mirror's Edge Catalyst and Need for Speed Unbound (NFS Unbound). https://github.com/dduttonnc/FrostyToolsuite
 
+Not released yet
+--------
+DAI and Plants vs Zombies Garden Warfare 2: ModData is rebuilt once on the next launch, nothing to delete. In other games, only packs with collections or old-format .fbmods (most come with .archive files) are rebuilt once.
+
+Dead Space:
+- Frosty now warns whenever the game's own files have mods in them from another Frosty version, also when its backup folder was moved, deleted or never made. If you see it, repair the game in Steam or the EA app, then start Frosty again. An old backup folder next to clean game files no longer triggers the warning (tested on Steam, EA app untested)
+- Frosty shows a message before a new pack's first start. Dead Space prepares its shaders again for every new pack, so the screen can stay black for a minute or longer. Later starts are faster. Turn the message off with "Don't ask again" or in Options > Dead Space
+
+Bug Fixes:
+- DAI and Plants vs Zombies Garden Warfare 2: new textures, meshes and other files that mods add to some bundles (in DAI the DLC, item pack and multiplayer ones) now go in the order the game expects. The wrong order crashed Garden Warfare 2 on the loading screen (found by BreakfastBrainz2)
+- Changing a mod that is inside a collection, only the .archive file of an old-format mod, or a mod file while ModData is being built now rebuilds ModData. Before, Frosty said ModData was up to date and kept the old version of the mod until you rebuilt it yourself
+- Collections: the log now warns when a mod is left out because the collection was made with another version of it. To use the new version, make the collection again
+- An old-format mod whose .archive file is gone no longer stops the build. The mod is left out and the log names it
+- The Mod Conflicts window no longer warns about a bundle edit mod and the outfit mods it belongs to, like the Main Bundle Edit of Dress Up at the Winter Palace. A bundle edit only says where the game loads a file, so nothing of the outfit is replaced. Files that are the same in both mods no longer count as a conflict either
+
 v1.8 - 2026.12.23.2
 --------
 DAI, DAV, MEA, Dead Space and NFS Unbound: ModData is rebuilt once on the next launch, nothing to delete. In other games, only packs with old-format .fbmods (most come with .archive files) are rebuilt once.

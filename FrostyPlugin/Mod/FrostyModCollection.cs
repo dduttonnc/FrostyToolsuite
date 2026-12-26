@@ -52,6 +52,8 @@ namespace Frosty.Core.Mod
         public List<FrostyMod> Mods { get; }
         // [Fork] every file the manifest lists, also those left out of Mods for a version mismatch
         public List<string> ListedModPaths { get; } = new List<string>();
+        // the ones left out
+        public List<string> OtherVersionMods { get; } = new List<string>();
         public bool IsValid { get; } = false;
 
         private static readonly uint magic = 0x46434F4C;
@@ -116,6 +118,8 @@ namespace Frosty.Core.Mod
 
                         if (fmod.ModDetails.Version == manifest.modVersions[i])
                             Mods.Add(fmod);
+                        else
+                            OtherVersionMods.Add(fi.Name);
                     }
                     else
                         throw new Exception("Mod " + manifest.mods[i] + " is missing.");

@@ -8,6 +8,21 @@ Tested games: DAI, DAV, MEA, Dead Space (2023), Star Wars Battlefront (2015), SW
 
 Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
+## Not released yet
+
+DAI and Plants vs Zombies Garden Warfare 2: ModData is rebuilt once on the next launch, nothing to delete. In other games, only packs with collections or old-format .fbmods (most come with .archive files) are rebuilt once.
+
+### Dead Space
+- The warning about mods another Frosty version left in the game's own files now also shows when there is no backup folder (tested on Steam, EA app untested)
+- Frosty tells you before a new pack's first start that the screen can stay black for a minute or longer
+
+### Bug fixes
+- DAI and Garden Warfare 2: files that mods add to DLC and some other bundles now go in the order the game expects. The wrong order could crash the game (found by BreakfastBrainz2)
+- ModData is rebuilt when you change a mod inside a collection, a mod's .archive file, or a mod while ModData is being built
+- The log warns when a collection leaves a mod out because its version changed
+- A mod with a missing .archive file is left out instead of stopping the build, and the log names it
+- The Mod Conflicts window no longer warns about bundle edit mods and the outfits they belong to, or about files that are the same in both mods
+
 ## 1.8
 
 DAI, DAV, MEA, Dead Space and NFS Unbound: ModData is rebuilt once on the next launch, nothing to delete. In other games, only packs with old-format .fbmods (most come with .archive files) are rebuilt once.
