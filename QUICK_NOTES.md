@@ -10,7 +10,10 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 ## Not released yet
 
+DAI and Plants vs Zombies Garden Warfare 2: ModData is rebuilt once on the next launch, nothing to delete.
+
 ### Bug fixes
+- DAI and Garden Warfare 2: files that mods add to DLC and some other bundles now go in the order the game expects. The wrong order could crash the game (found by BreakfastBrainz2)
 - A maximized window no longer leaves an empty strip above the taskbar on a second monitor
 
 ## 1.8

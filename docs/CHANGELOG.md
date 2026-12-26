@@ -14,7 +14,10 @@ Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[
 
 ## Not released yet
 
+Data numbers: DAI ModData 12 -> 13, Garden Warfare 2 ModData 1 -> 2.
+
 ### Bug fixes
+- Binary superbundles: new `SuperBundleAction.PlaceInsertedRes` puts res from mods and from the game's patch between the base ones by unsigned `resType` instead of last. Base res keep their order, since the delta reads their data in it. Res a mod adds are taken in name order, so their place no longer depends on thread timing. Marked `[Fork]`. Found by BreakfastBrainz2 (upstream #379) (`FrostyModSupport/Actions/StandardModExecutor.cs`, `FrostySdk/DataVersions.cs`)
 - Maximized windows: the margin comes from the monitor's work area now. The old code only looked for the main taskbar, so other monitors got its height as an extra margin (`FrostyControls/FrostyWindow.cs`)
 
 ## 1.8
