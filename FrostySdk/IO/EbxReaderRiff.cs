@@ -313,10 +313,11 @@ namespace FrostySdk.IO
 
         internal override void InternalReadObjects()
         {
-            EbxClass c = std.GetClass(classGuids[0]).Value;
             foreach (EbxInstance inst in instances)
             {
                 Type objType = TypeLibrary.GetType(classGuids[inst.ClassRef]);
+                if (objType == null && inst.Count > 0)
+                    throw new EbxMissingTypeException(classGuids[inst.ClassRef]);
                 for (int i = 0; i < inst.Count; i++)
                 {
                     objects.Add(TypeLibrary.CreateObject(objType));
@@ -357,7 +358,7 @@ namespace FrostySdk.IO
                     }
                     catch (Exception e)
                     {
-                        readErrors.Add(string.Format("object {0} ({1}): {2}", index - 1, classType.Name, e.Message));
+                        readErrors.Add(string.Format("object {0} ({1}): {2}", index - 1, objType.Name, e.Message));
                     }
 
                     Position = classPos + classType.Size;
@@ -593,7 +594,8 @@ namespace FrostySdk.IO
 
         internal override string ReadString(uint offset)
         {
-            if (offset == uint.MaxValue)
+            // 0 is no text too, some mod tools write it
+            if (offset == uint.MaxValue || offset == 0)
             {
                 return string.Empty;
             }
@@ -621,7 +623,8 @@ namespace FrostySdk.IO
             {
                 type &= ~0x80000000;
                 EbxFieldType valuetype = (EbxFieldType)((type >> 5) & 0x1F);
-                return new TypeRef(valuetype.ToString());
+                bool isList = (EbxFieldCategory)((type >> 1) & 0xF) == EbxFieldCategory.ArrayType;
+                return new TypeRef(isList ? $"List<{valuetype}>" : valuetype.ToString());
             }
             else
             {

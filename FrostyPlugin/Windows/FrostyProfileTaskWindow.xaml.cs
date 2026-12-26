@@ -294,6 +294,7 @@ namespace Frosty.Core.Windows
 
                 App.AssetManager.SetLogger(TaskLogger);
                 App.AssetManager.Initialize(App.IsEditor, result);
+                App.AssetManager.SetLogger(App.Logger);
             });
 
             return 0;
@@ -305,6 +306,7 @@ namespace Frosty.Core.Windows
             {
                 App.AssetManager.SetLogger(TaskLogger);
                 App.AssetManager.Initialize(App.IsEditor, result);
+                App.AssetManager.SetLogger(App.Logger);
             });
 
             return 0;

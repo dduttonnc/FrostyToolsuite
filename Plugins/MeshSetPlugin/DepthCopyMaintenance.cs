@@ -51,6 +51,11 @@ namespace MeshSetPlugin
             {
                 cancelToken.ThrowIfCancellationRequested();
                 seen.Add(entry.Guid);
+                // [Fork] goes out as the mod has it, and its materials can't be read
+                if (entry.IsLocked)
+                {
+                    continue;
+                }
                 try
                 {
                     Check(entry, links, logger, restoreEmptied);

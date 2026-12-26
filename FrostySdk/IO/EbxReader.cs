@@ -1421,4 +1421,16 @@ namespace FrostySdk.IO
         }
 
     }
+
+    // [Fork] an asset using a type the game's SDK doesn't have
+    public sealed class EbxMissingTypeException : Exception
+    {
+        public Guid TypeGuid { get; }
+
+        public EbxMissingTypeException(Guid typeGuid)
+            : base(string.Format("it uses a type this game's SDK doesn't have ({0})", typeGuid))
+        {
+            TypeGuid = typeGuid;
+        }
+    }
 }

@@ -8,6 +8,7 @@ namespace FrostySdk.Managers.Entries
         public Sha1 Sha1;
         public byte[] Data;
         public object DataObject;
+        public KeptAssetData Kept;
         public long OriginalSize;
 
         public byte[] ResMeta;

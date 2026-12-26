@@ -186,7 +186,7 @@ namespace Frosty.Core.Controls
                 if (error != null)
                     ExceptionDispatchInfo.Capture(error).Throw();
 
-                if (asset != null && asset.HasReadErrors)
+                if (asset != null && asset.HasReadErrors && !openUnmodifiedData)
                 {
                     App.Logger.LogWarning("{0} was not read completely, so its changes aren't saved and it can't be exported: {1}", entry.Name, string.Join("; ", asset.ReadErrors));
                     FrostyMessageBox.Show(

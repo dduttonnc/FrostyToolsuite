@@ -3,6 +3,7 @@ using FrostySdk.Ebx;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 
 namespace FrostySdk.IO
@@ -169,6 +170,8 @@ namespace FrostySdk.IO
             foreach (EbxInstance inst in instances)
             {
                 Type objType = TypeLibrary.GetType(classGuids[inst.ClassRef]);
+                if (objType == null && inst.Count > 0)
+                    throw new EbxMissingTypeException(classGuids[inst.ClassRef]);
                 for (int i = 0; i < inst.Count; i++)
                 {
                     objects.Add(TypeLibrary.CreateObject(objType));
@@ -235,6 +238,9 @@ namespace FrostySdk.IO
                     }
                 }
             }
+
+            if (!classType.HasValue)
+                throw new EbxMissingTypeException(objType.GetCustomAttributes<TypeInfoGuidAttribute>().Select(a => a.Guid).FirstOrDefault());
             return classType.Value;
         }
 

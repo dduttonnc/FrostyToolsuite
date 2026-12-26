@@ -114,7 +114,11 @@ namespace Frosty.Core.IO
                 byte[] data = null;
 
                 name = entry.Name.ToLower();
-                if (entry.HasModifiedData)
+                if (entry.IsLocked)
+                {
+                    WriteKept(entry, manifest);
+                }
+                else if (entry.HasModifiedData)
                 {
                     userData = entry.ModifiedEntry.UserData;
                     EbxWriteFlags flags = EbxWriteFlags.None;
@@ -151,16 +155,23 @@ namespace Frosty.Core.IO
                 : base(entry)
             {
                 name = entry.Name.ToLower();
-                if (entry.HasModifiedData)
+                if (entry.HasModifiedData || entry.IsLocked)
                 {
-                    sha1 = entry.ModifiedEntry.Sha1;
-                    resourceIndex = manifest.Add(entry.ModifiedEntry.Sha1, entry.ModifiedEntry.Data);
-                    size = entry.ModifiedEntry.OriginalSize;
+                    if (entry.IsLocked)
+                    {
+                        WriteKept(entry, manifest);
+                    }
+                    else
+                    {
+                        sha1 = entry.ModifiedEntry.Sha1;
+                        resourceIndex = manifest.Add(entry.ModifiedEntry.Sha1, entry.ModifiedEntry.Data);
+                        size = entry.ModifiedEntry.OriginalSize;
+                        userData = entry.ModifiedEntry.UserData;
+                    }
 
                     resType = entry.ResType;
                     resRid = entry.ResRid;
                     resMeta = (entry.ModifiedEntry.ResMeta != null) ? entry.ModifiedEntry.ResMeta : entry.ResMeta;
-                    userData = entry.ModifiedEntry.UserData;
 
                     // Frosty 1.0.6 wrote only the inline flag here
                     if (format.IsFrosty106)
@@ -456,6 +467,10 @@ namespace Frosty.Core.IO
                             // use custom action handler to save asset to mod
                             actionHandler.SaveToMod(this, entry);
                         }
+                        else if (entry.ModifiedEntry.DataObject is FrostySdk.Resources.ModifiedResource && entry.ModifiedEntry.Data == null)
+                        {
+                            WarnNoHandler(entry);
+                        }
                         else if (actionHandler != null && !entry.IsAdded)
                         {
                             // [Editor fix] a whole-asset edit (early project or imported mod) has no plugin data, so it goes out whole
@@ -489,6 +504,10 @@ namespace Frosty.Core.IO
                         {
                             // use custom action handler to save resource to mod
                             actionHandler.SaveToMod(this, entry);
+                        }
+                        else if (entry.ModifiedEntry.DataObject is FrostySdk.Resources.ModifiedResource && entry.ModifiedEntry.Data == null)
+                        {
+                            WarnNoHandler(entry);
                         }
                         else if (actionHandler != null && !entry.IsAdded)
                         {
@@ -567,6 +586,12 @@ namespace Frosty.Core.IO
         public void AddResource(BaseModResource resource)
         {
             resources.Add(resource);
+        }
+
+        // [Fork] only a plugin can write these edits, and none here can (not loaded for this game, or the asset is new)
+        private static void WarnNoHandler(AssetEntry entry)
+        {
+            App.Logger.LogWarning("{0} was left out of the mod: its edits can only be saved by a plugin, and none loaded for this game can save them", entry.Name);
         }
     }
 }

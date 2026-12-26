@@ -34,6 +34,11 @@ The Editor has not been released yet. These changes will be in the first Editor 
 - Voice files that closed the Editor when opened now open and play
 
 ### Bug fixes
+- Importing a mod keeps assets this Editor can't read: locked, and back in your mod unchanged (Dead Space RE-ENGINEERED)
+- DAV, Dead Space, NFS Unbound: importing a mod right after starting the Editor works
+- DAV, Dead Space, NFS Unbound: assets from some other mod tools are read completely (23 in Dead Space RE-ENGINEERED)
+- DAV, Dead Space, NFS Unbound: a "list of numbers" type is kept when saving
+- Saving a mod no longer fails on an edit that needs a plugin this game doesn't load. It's left out with a warning
 - Autosave settings changed in Options apply right away instead of after a restart
 - Autosave no longer fails for projects with { or } in their name or folder
 - A maximized window no longer leaves an empty strip above the taskbar on a second monitor

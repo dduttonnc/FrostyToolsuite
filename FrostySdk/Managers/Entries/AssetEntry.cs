@@ -84,6 +84,9 @@ namespace FrostySdk.Managers.Entries
         /// </summary>
         public bool HasModifiedData => ModifiedEntry != null && (ModifiedEntry.Data != null || ModifiedEntry.DataObject != null);
 
+        // [Fork] holds a mod's edit the Editor can't read; reads give the game's own data, and it can't be changed until it's reverted
+        public bool IsLocked => ModifiedEntry?.Kept != null;
+
         /// <summary>
         /// returns true if this asset is considered modified through another linked asset
         /// ie. An ebx would be considered modified if its linked resource has been modified
@@ -248,6 +251,9 @@ namespace FrostySdk.Managers.Entries
                 yield return AddedBundles[i];
             }
         }
+
+        // the caller has just made the ModifiedEntry
+        public virtual void Lock(KeptAssetData kept) => ModifiedEntry.Kept = kept;
 
         public virtual void ClearModifications() => ModifiedEntry = null;
 

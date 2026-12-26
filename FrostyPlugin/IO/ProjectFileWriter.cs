@@ -1,4 +1,5 @@
 ﻿using FrostySdk.IO;
+using FrostySdk.Managers.Entries;
 using System;
 using System.Collections.Generic;
 
@@ -12,6 +13,7 @@ namespace Frosty.Core.IO
 
         private long countPosition = -1;
         private int count;
+        private long keptPosition;
 
         public ProjectFileWriter(NativeWriter writer, ProjectFormat format)
         {
@@ -233,6 +235,65 @@ namespace Frosty.Core.IO
 
             Writer.Write(customActionCount);
             return true;
+        }
+
+        // the block at the end of the file for locked assets: BeginKept, the two lists, EndKept
+        public void BeginKept()
+        {
+            keptPosition = Writer.Position;
+            Writer.Write(ProjectFile.KeptMagic);
+            Writer.Write(ProjectFile.KeptVersion);
+        }
+
+        public void WriteKeptEbx(ProjectFile.EbxRecord record, bool isAdded, Guid guid)
+        {
+            Writer.WriteNullTerminatedString(record.Name);
+            Writer.Write(isAdded);
+            if (isAdded)
+                Writer.Write(guid);
+            WriteLinkedAssets(record.Linked);
+            WriteStrings(record.Bundles);
+            Writer.WriteNullTerminatedString(record.UserData ?? "");
+            WriteKeptData(record.Kept);
+            count++;
+        }
+
+        public void WriteKeptRes(ProjectFile.ResRecord record, ProjectFile.AddedRes added)
+        {
+            Writer.WriteNullTerminatedString(record.Name);
+            Writer.Write(added != null);
+            if (added != null)
+            {
+                Writer.Write(added.ResRid);
+                Writer.Write(added.ResType);
+                Writer.Write(added.ResMeta);
+            }
+            WriteLinkedAssets(record.Linked);
+            WriteStrings(record.Bundles);
+            Writer.WriteNullTerminatedString(record.UserData ?? "");
+            Writer.Write(record.ResMeta?.Length ?? -1);
+            if (record.ResMeta != null)
+                Writer.Write(record.ResMeta);
+            WriteKeptData(record.Kept);
+            count++;
+        }
+
+        public void EndKept()
+        {
+            Writer.Write(keptPosition);
+            Writer.Write(ProjectFile.KeptMagic);
+        }
+
+        private void WriteKeptData(KeptAssetData kept)
+        {
+            Writer.WriteNullTerminatedString(kept.Reason ?? "");
+            Writer.Write(kept.Handler);
+            Writer.Write(kept.Size);
+            Writer.Write(kept.Dependencies.Count);
+            foreach (Guid guid in kept.Dependencies)
+                Writer.Write(guid);
+            Writer.Write(kept.Data.Length);
+            Writer.Write(kept.Data);
         }
 
         // for lists whose items are written by someone else (custom action handlers)

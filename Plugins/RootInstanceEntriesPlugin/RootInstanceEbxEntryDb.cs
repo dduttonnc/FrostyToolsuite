@@ -41,7 +41,8 @@ namespace RootInstanceEntriesPlugin
                     task.Update(progress: progress);
 
                     EbxAsset asset = App.AssetManager.GetEbx(entry);
-                    m_ebxRootInstanceGuidList.Add(asset.RootInstanceGuid, entry.Guid);
+                    if (asset != null)
+                        m_ebxRootInstanceGuidList.Add(asset.RootInstanceGuid, entry.Guid);
 
                     index++;
                 }

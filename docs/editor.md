@@ -30,6 +30,8 @@ Body order: profile key, created and modified times, game `head`, mod details an
 
 After the custom data there can be an **extra block** (magic `0x02005954534F5246`, version 1) for what the chosen layout can't hold: the mod page link, chunk superbundles, and the plugins' custom data when saving in the 1.0.6 layout. Other Editors stop reading before it.
 
+A project with **locked assets** ends with one more block (magic `0x03005954534F5246`, version 1). They come from an imported mod and this Editor can't read them, so the block holds their data as the mod had it (`KeptAssetData`), with name, links, bundles, plugin id and the reason. The last 16 bytes of the file are the block's offset and the magic again, and `ProjectFile.ReadKept` finds it from there. Locked assets are in no other list of the file, so other Editors open the project without them.
+
 ### Which format is saved
 
 `SaveFormat.Current` picks per game:

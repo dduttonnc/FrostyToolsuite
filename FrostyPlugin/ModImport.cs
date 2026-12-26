@@ -221,9 +221,9 @@ namespace Frosty.Core
                         if (record.IsModified)
                         {
                             Func<byte[]> load = Loader(ebx);
-                            record.Data = mod.Keep(() => Decompress(load()));
+                            record.Data = mod.Keep(load);
                             if (ebx.IsAdded && App.AssetManager.GetEbxEntry(name) == null)
-                                mod.File.AddedEbxAssets.Add(new ProjectFile.AddedEbx { Name = name, Guid = ReadEbxGuid(mod.Load(record.Data)) });
+                                mod.File.AddedEbxAssets.Add(new ProjectFile.AddedEbx { Name = name, Guid = ReadEbxGuid(Decompress(mod.Load(record.Data))) });
                         }
                         mod.File.Ebx.Add(record);
                         mod.Bundles[record] = Bundles(ebx);
@@ -243,16 +243,25 @@ namespace Frosty.Core
                             record.Data = mod.Keep(Loader(res));
                             if (res.HasHandler)
                             {
-                                // the plugin's own edit list, read by the plugin when imported
-                                try
+                                // the plugin's own edit list, read by the plugin when imported. [Fork] without the plugin it is kept as it is
+                                string reason = null;
+                                if (App.PluginManager?.GetCustomHandler((ResourceType)entry.ResType) == null)
                                 {
-                                    ModifiedResource.Read(mod.Load(record.Data));
+                                    reason = "it was saved by a plugin that isn't loaded for this game";
                                 }
-                                catch (Exception)
+                                else
                                 {
-                                    mod.LeftOut.Add(string.Format("{0}: saved by a plugin this Editor doesn't have", name));
-                                    continue;
+                                    try
+                                    {
+                                        ModifiedResource.Read(mod.Load(record.Data));
+                                    }
+                                    catch (Exception)
+                                    {
+                                        reason = "it was saved by a plugin this Editor doesn't have";
+                                    }
                                 }
+                                if (reason != null)
+                                    record.Kept = new KeptAssetData { Size = res.Size, Handler = res.Handler, Reason = reason };
                                 record.Sha1 = Sha1.Zero;
                             }
                             else
@@ -318,8 +327,35 @@ namespace Frosty.Core
 
         private static Guid ReadEbxGuid(byte[] data)
         {
-            using (EbxReader reader = EbxReader.CreateReader(new MemoryStream(data)))
+            // [Fork] RIFF games read the shared type list through it, unless an ebx was already read this session
+            using (EbxReader reader = EbxReader.CreateReader(new MemoryStream(data), App.FileSystemManager))
                 return reader.FileGuid;
+        }
+
+        // [Fork] an ebx this Editor can't read completely comes back as the mod's own bytes
+        private static object ReadModEbx(byte[] data)
+        {
+            byte[] ebx = Decompress(data);
+            using (EbxReader reader = EbxReader.CreateReader(new MemoryStream(ebx), App.FileSystemManager))
+            {
+                string reason;
+                try
+                {
+                    EbxAsset asset = reader.ReadAsset<EbxAsset>();
+                    if (asset.IsValid && !asset.HasReadErrors)
+                        return asset;
+                    reason = asset.HasReadErrors ? "it can't be read completely (" + asset.ReadErrors[0].TrimEnd('.') + ")" : "it is damaged or in a format this Editor doesn't know";
+                }
+                catch (EbxMissingTypeException e)
+                {
+                    reason = e.Message;
+                }
+                catch (Exception e) when (!(e is OutOfMemoryException))
+                {
+                    reason = "it can't be read (" + e.Message.TrimEnd('.') + ")";
+                }
+                return new KeptAssetData { Data = data, Size = ebx.Length, Reason = reason.Replace("\r", "").Replace("\n", " "), Dependencies = reader.Dependencies };
+            }
         }
 
         // .daimod files are DAI only: <resource> entries in the XML, data blocks after it
@@ -471,9 +507,9 @@ namespace Frosty.Core
                     EbxAssetEntry existing = App.AssetManager.GetEbxEntry(name);
                     name = existing?.Name ?? name;
                     ProjectFile.EbxRecord record = new ProjectFile.EbxRecord { Name = name, IsModified = true, Linked = new List<ProjectFile.LinkedAsset>() };
-                    record.Data = mod.Keep(() => Decompress(load()));
+                    record.Data = mod.Keep(load);
                     if (existing == null)
-                        mod.File.AddedEbxAssets.Add(new ProjectFile.AddedEbx { Name = name, Guid = ReadEbxGuid(mod.Load(record.Data)) });
+                        mod.File.AddedEbxAssets.Add(new ProjectFile.AddedEbx { Name = name, Guid = ReadEbxGuid(Decompress(mod.Load(record.Data))) });
                     mod.File.Ebx.Add(record);
                     mod.Bundles[record] = bundles;
                 }

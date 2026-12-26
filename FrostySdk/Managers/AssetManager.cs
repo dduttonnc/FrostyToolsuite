@@ -964,6 +964,11 @@ namespace FrostySdk.Managers
             }
 
             ResAssetEntry entry = m_resRidList[resRid];
+            if (RefuseLocked(entry))
+            {
+                return;
+            }
+
             CompressionType compressType = ProfilesLibrary.IsLoaded(ProfileVersion.Fifa18, ProfileVersion.Fifa20,
                 ProfileVersion.Fifa21, ProfileVersion.Madden22,
                 ProfileVersion.Fifa22, ProfileVersion.Madden23) ? CompressionType.Oodle : CompressionType.Default;
@@ -987,6 +992,11 @@ namespace FrostySdk.Managers
         public void ModifyRes(ulong resRid, Resource resource)
         {
             if (!m_resRidList.ContainsKey(resRid))
+            {
+                return;
+            }
+
+            if (RefuseLocked(m_resRidList[resRid]))
             {
                 return;
             }
@@ -1019,6 +1029,11 @@ namespace FrostySdk.Managers
             }
 
             ResAssetEntry entry = m_resList[resName];
+            if (RefuseLocked(entry))
+            {
+                return;
+            }
+
             CompressionType compressType = ProfilesLibrary.IsLoaded(ProfileVersion.Fifa18, ProfileVersion.Fifa20,
                 ProfileVersion.Fifa21, ProfileVersion.Madden22,
                 ProfileVersion.Fifa22, ProfileVersion.Madden23) ? CompressionType.Oodle : CompressionType.Default;
@@ -1042,6 +1057,11 @@ namespace FrostySdk.Managers
         public void ModifyRes(string resName, Resource resource)
         {
             if (!m_resList.ContainsKey(resName))
+            {
+                return;
+            }
+
+            if (RefuseLocked(m_resList[resName]))
             {
                 return;
             }
@@ -1075,6 +1095,10 @@ namespace FrostySdk.Managers
             }
 
             EbxAssetEntry entry = m_ebxList[name];
+            if (RefuseLocked(entry))
+            {
+                return;
+            }
 
             if (entry.ModifiedEntry == null)
             {
@@ -1089,6 +1113,15 @@ namespace FrostySdk.Managers
             entry.ModifiedEntry.DependentAssets.Clear();
             entry.ModifiedEntry.DependentAssets.AddRange(asset.Dependencies);
             entry.IsDirty = true;
+        }
+
+        private bool RefuseLocked(AssetEntry entry)
+        {
+            if (!entry.IsLocked)
+                return false;
+
+            m_logger?.LogError("{0} was not changed: it is locked, as it holds a mod's edit this Editor can't read{1}", entry.Name, entry.IsAdded ? "" : ". Revert it first to edit the game's version");
+            return true;
         }
 
         /// <summary>
@@ -1421,11 +1454,11 @@ namespace FrostySdk.Managers
         /// </summary>
         public Stream GetEbxStream(EbxAssetEntry entry)
         {
-            if (entry.IsModified)
+            if (entry.ModifiedEntry?.DataObject is EbxAsset asset)
             {
                 using (EbxWriter writer = new EbxWriter(new MemoryStream(), EbxWriteFlags.None, true))
                 {
-                    writer.WriteAsset(entry.ModifiedEntry.DataObject as EbxAsset);
+                    writer.WriteAsset(asset);
                     writer.Position = 0;
 
                     return writer.BaseStream;

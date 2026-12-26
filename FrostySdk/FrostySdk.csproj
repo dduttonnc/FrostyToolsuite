@@ -137,6 +137,7 @@
     <Compile Include="Managers\Entries\BundleEntry.cs" />
     <Compile Include="Managers\Entries\ChunkAssetEntry.cs" />
     <Compile Include="Managers\Entries\EbxAssetEntry.cs" />
+    <Compile Include="Managers\Entries\KeptAssetData.cs" />
     <Compile Include="Managers\Entries\ModifiedAssetEntry.cs" />
     <Compile Include="Managers\Entries\ResAssetEntry.cs" />
     <Compile Include="Managers\Entries\SuperBundleEntry.cs" />

@@ -724,6 +724,12 @@ namespace DuplicationPlugin
         public override RelayCommand ContextItemClicked => new RelayCommand((o) =>
         {
             EbxAssetEntry entry = App.SelectedAsset as EbxAssetEntry;
+            if (entry != null && entry.IsLocked)
+            {
+                FrostyMessageBox.Show(entry.Filename + " can't be duplicated: it is locked, as it holds a mod's edit this Editor can't read." + (entry.IsAdded ? "" : "\n\nRevert it to duplicate the game's version."), "Universal Frosty Editor");
+                return;
+            }
+
             EbxAsset asset = App.AssetManager.GetEbx(entry);
             EbxAsset newAsset = null;
 

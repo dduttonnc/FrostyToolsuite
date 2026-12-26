@@ -1271,9 +1271,10 @@ namespace FrostyEditor.Windows
             UpdateWindowTitle();
             UpdateDiscordState();
 
-            foreach (string warning in result.Warnings)
+            foreach (string warning in result.Warnings.Concat(result.Unreadable).Concat(result.Locked))
                 App.Logger.LogWarning("{0}", warning);
 
+            chosen.IntersectWith(parts.SelectMany(p => p.Items));
             // your own edit is kept when neither its row nor a row of another project that edits it was taken
             int kept = imports.SelectMany(i => i.Items).Count(i => i.Status == ProjectImport.ItemStatus.AlsoEdited && !chosen.Contains(i) && !i.SharedWith.Any(chosen.Contains));
             string summary = string.Format("{0} {1} imported.", result.Imported, result.Imported == 1 ? "item was" : "items were");
@@ -1285,6 +1286,12 @@ namespace FrostyEditor.Windows
             if (modLeftOut > 0)
                 summary += string.Format("\n\n{0} of the {1} edits can't be held in a project and {2} left out, see the log.", modLeftOut,
                     parts.Count(p => p.Import.LeftOut.Count > 0) == 1 ? "mod's" : "mods'", modLeftOut == 1 ? "was" : "were");
+            if (result.Unreadable.Count > 0)
+                summary += string.Format("\n\n{0} {1} can't be read completely and {2} left out, see the log.", result.Unreadable.Count,
+                    result.Unreadable.Count == 1 ? "asset" : "assets", result.Unreadable.Count == 1 ? "was" : "were");
+            if (result.Locked.Count > 0)
+                summary += string.Format("\n\n{0} this Editor can't read, so {1} locked. The mod's own version goes into your mod unchanged, see the log.",
+                    result.Locked.Count == 1 ? "1 asset uses data" : result.Locked.Count + " assets use data", result.Locked.Count == 1 ? "it is" : "they are");
             if (backup != null)
                 summary += string.Format("\n\nA backup of your project from before the import was saved as {0}.", m_project.Filename == "" ? backup : Path.GetFileName(backup));
 
@@ -1368,6 +1375,18 @@ namespace FrostyEditor.Windows
                 return;
             }
 
+            // [Fork] a locked asset can only show the game's own version
+            bool isLocked = asset.IsLocked && !openUnmodifiedData;
+            if (isLocked)
+            {
+                if (asset.IsAdded)
+                {
+                    ShowLocked(asset, "");
+                    return;
+                }
+                openUnmodifiedData = true;
+            }
+
             foreach (FrostyTabItem currentTi in GetAssetTabs(asset))
             {
                 FrostyAssetEditor currentEditor = (FrostyAssetEditor)currentTi.Content;
@@ -1410,6 +1429,11 @@ namespace FrostyEditor.Windows
             catch (Exception ex)
             {
                 App.Logger.LogError("Unable to open {0}: {1}", asset.Name, ex.Message.TrimEnd('.'));
+                if (isLocked)
+                {
+                    ShowLocked(asset, "\n\nThe game's own version can't be opened here either.");
+                    return;
+                }
                 FrostyMessageBox.Show("Unable to open asset", "Universal Frosty Editor");
                 return;
             }
@@ -1447,6 +1471,15 @@ namespace FrostyEditor.Windows
             RefreshTabTitle(ti);
             
             AddTab(ti);
+
+            if (isLocked)
+                ShowLocked(asset, "\n\nThe tab shows the game's own version, read-only. Revert the asset if you want to edit that one instead.");
+        }
+
+        private static void ShowLocked(AssetEntry asset, string more)
+        {
+            FrostyMessageBox.Show(string.Format("{0} is locked. It holds a mod's edit this Editor can't read: {1}.\n\nYour project keeps the mod's version, and it goes into your mod unchanged.{2}",
+                asset.Filename, asset.ModifiedEntry.Kept.Reason, more), "Universal Frosty Editor");
         }
 
         private void AddTab(FrostyTabItem ti)
@@ -1870,6 +1903,11 @@ namespace FrostyEditor.Windows
         private void contextMenuImportEbx_Click(object sender, RoutedEventArgs e)
         {
             EbxAssetEntry entry = dataExplorer.SelectedAsset as EbxAssetEntry;
+            if (entry.IsLocked)
+            {
+                ShowLocked(entry, entry.IsAdded ? "" : "\n\nRevert the asset if you want to import something into the game's version instead.");
+                return;
+            }
 
             AssetDefinition assetDefinition = App.PluginManager.GetAssetDefinition(entry.Type) ?? new AssetDefinition();
 
@@ -1898,7 +1936,17 @@ namespace FrostyEditor.Windows
         private void contextMenuExportEbx_Click(object sender, RoutedEventArgs e)
         {
             EbxAssetEntry entry = (EbxAssetEntry)dataExplorer.SelectedAsset;
-            if (entry != null)
+            if (entry != null && entry.IsLocked)
+            {
+                FrostySaveFileDialog sfd = new FrostySaveFileDialog("Export the mod's version", "Binary File (*.bin)|*.bin", "LockedAsset", entry.Filename);
+                if (sfd.ShowDialog())
+                {
+                    using (CasReader reader = new CasReader(new MemoryStream(entry.ModifiedEntry.Kept.Data)))
+                        File.WriteAllBytes(sfd.FileName, reader.Read());
+                    App.Logger.Log("Exported the mod's version of {0} to {1}", entry.Name, sfd.FileName);
+                }
+            }
+            else if (entry != null)
             {
                 AssetDefinition assetDefinition = App.PluginManager.GetAssetDefinition(entry.Type) ?? new AssetDefinition();
 

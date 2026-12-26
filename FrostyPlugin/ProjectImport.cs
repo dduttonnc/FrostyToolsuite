@@ -49,6 +49,10 @@ namespace Frosty.Core
             public int Imported;
             public bool AddedAssets;
             public List<string> Warnings = new List<string>();
+            // assets that can't be read completely, left out of the import
+            public List<string> Unreadable = new List<string>();
+            // assets of a mod that can't be read, carried along as they are
+            public List<string> Locked = new List<string>();
         }
 
         private sealed class LegacyRecord
@@ -144,6 +148,9 @@ namespace Frosty.Core
                 ProjectFile file = ProjectFile.Read(stream);
                 if (!string.Equals(file.Profile, ProfilesLibrary.ProfileName, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException(string.Format("it is a {0} project, and {1} is loaded", ProfilesLibrary.FindDisplayName(file.Profile), ProfilesLibrary.DisplayName));
+
+                if (file.HasNewerKept)
+                    App.Logger.LogWarning("{0} has locked assets saved by a newer Editor. They can't be imported.", Path.GetFileName(path));
 
                 import = new ProjectImport(path, file);
                 import.ReadCustomActions(stream);
@@ -584,7 +591,7 @@ namespace Frosty.Core
                 // the row is named after its first record
                 if (entry == null && i == 0)
                     isNew = true;
-                if (entry != null && hasData && entry.HasModifiedData)
+                if (entry != null && hasData && (entry.HasModifiedData || entry.IsLocked))
                     alsoEdited = true;
             }
 
@@ -708,7 +715,26 @@ namespace Frosty.Core
                             import.earlyData = new List<byte[]>();
                             ReadEarlyProject(stream, import.earlyData, out uint _);
                         }
-                        data.Add(import.ReadData(stream, records[i], progress, i * 90.0 / parts.Count, 90.0 / parts.Count));
+                        List<object> unreadable = new List<object>();
+                        data.Add(import.ReadData(stream, records[i], progress, i * 90.0 / parts.Count, 90.0 / parts.Count, result, unreadable));
+                        if (unreadable.Count > 0)
+                        {
+                            // the rest of that row stays out too, so a mesh or texture isn't half imported, and so does a row that shares an edit with it
+                            HashSet<object> drop = new HashSet<object>(unreadable);
+                            List<Item> dropped;
+                            while ((dropped = parts[i].Items.Where(item => item.Records.Any(drop.Contains)).ToList()).Count > 0)
+                            {
+                                foreach (Item item in dropped)
+                                {
+                                    if (!item.Records.Any(unreadable.Contains))
+                                        result.Unreadable.Add(string.Format("{0} in {1}: it shares an edit with an asset that was left out, so it was left out too", item.Name, import.DisplayName));
+                                    drop.UnionWith(item.Records);
+                                    parts[i].Items.Remove(item);
+                                }
+                                result.Imported -= dropped.Count;
+                            }
+                            records[i].RemoveAll(drop.Contains);
+                        }
                     }
                     finally
                     {
@@ -755,11 +781,18 @@ namespace Frosty.Core
             return result;
         }
 
-        private Dictionary<object, object> ReadData(Stream stream, List<object> records, Action<string, double> progress, double start, double span)
+        private Dictionary<object, object> ReadData(Stream stream, List<object> records, Action<string, double> progress, double start, double span, Result result, List<object> unreadable)
         {
             Dictionary<object, object> data = new Dictionary<object, object>();
             int done = 0;
             int shown = -1;
+
+            void LeaveOut(object record, string reason)
+            {
+                unreadable.Add(record);
+                result.Unreadable.Add(string.Format("{0} in {1}: {2}, so it was left out with the rest of its row", RecordName(record), DisplayName, reason));
+            }
+
             foreach (object record in records)
             {
                 int percent = (int)(start + ++done * span / Math.Max(1, records.Count));
@@ -774,9 +807,18 @@ namespace Frosty.Core
                     {
                         case ProjectFile.EbxRecord ebx when ebx.IsModified:
                             byte[] ebxData = ReadBytes(stream, ebx.Data);
-                            if (IsEarlyProject || IsMod)
+                            if (ebx.Kept != null)
                             {
-                                using (EbxReader reader = EbxReader.CreateReader(new MemoryStream(ebxData)))
+                                ebx.Kept.Data = ebxData;
+                                data[record] = ebx.Kept;
+                            }
+                            else if (IsMod)
+                            {
+                                data[record] = ReadModEbx(ebxData);
+                            }
+                            else if (IsEarlyProject)
+                            {
+                                using (EbxReader reader = EbxReader.CreateReader(new MemoryStream(ebxData), App.FileSystemManager))
                                     data[record] = reader.ReadAsset<EbxAsset>();
                             }
                             else if (ebx.IsCustomHandler)
@@ -788,10 +830,19 @@ namespace Frosty.Core
                                 using (EbxReader reader = EbxReader.CreateProjectReader(new MemoryStream(ebxData), App.FileSystemManager, Project.Version))
                                     data[record] = reader.ReadAsset<EbxAsset>();
                             }
+                            // a save would refuse it, and a mod export would stop at it
+                            if (data[record] is EbxAsset asset && asset.HasReadErrors)
+                                LeaveOut(record, "it can't be read completely (" + asset.ReadErrors[0].TrimEnd('.') + ")");
                             break;
 
                         case ProjectFile.ResRecord res when res.IsModified:
                             byte[] resData = ReadBytes(stream, res.Data);
+                            if (res.Kept != null)
+                            {
+                                res.Kept.Data = resData;
+                                data[record] = res.Kept;
+                                break;
+                            }
                             data[record] = res.Sha1 == Sha1.Zero && !IsEarlyProject ? (object)ModifiedResource.Read(resData) : resData;
                             break;
 
@@ -799,6 +850,10 @@ namespace Frosty.Core
                             data[record] = ReadBytes(stream, chunk.Data);
                             break;
                     }
+                }
+                catch (EbxMissingTypeException e) when (record is ProjectFile.EbxRecord)
+                {
+                    LeaveOut(record, e.Message);
                 }
                 catch (Exception e)
                 {
@@ -883,7 +938,11 @@ namespace Frosty.Core
                         UserData = record.UserData
                     };
 
-                    if (data[record] is EbxAsset asset)
+                    if (data[record] is KeptAssetData kept)
+                    {
+                        Lock(entry, kept, result);
+                    }
+                    else if (data[record] is EbxAsset asset)
                     {
                         entry.ModifiedEntry.DataObject = asset;
                         if (entry.IsAdded)
@@ -918,7 +977,9 @@ namespace Frosty.Core
                         UserData = record.UserData
                     };
 
-                    if (data[record] is ModifiedResource modified)
+                    if (data[record] is KeptAssetData kept)
+                        Lock(entry, kept, result);
+                    else if (data[record] is ModifiedResource modified)
                         entry.ModifiedEntry.DataObject = modified;
                     else
                         entry.ModifiedEntry.Data = (byte[])data[record];
@@ -997,6 +1058,12 @@ namespace Frosty.Core
                     };
                 }
             }
+        }
+
+        private void Lock(AssetEntry entry, KeptAssetData kept, Result result)
+        {
+            entry.Lock(kept);
+            result.Locked.Add(string.Format("{0} in {1}: {2}. It is locked: you can't edit it, and it goes into your mod unchanged", entry.Name, DisplayName, kept.Reason));
         }
 
         private static void Remember(AssetEntry entry, List<Snapshot> undo)

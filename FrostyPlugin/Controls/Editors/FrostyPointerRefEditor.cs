@@ -491,6 +491,11 @@ namespace Frosty.Core.Controls.Editors
                 return;
 
             EbxAsset asset = App.AssetManager.GetEbx(selectedAsset);
+            if (asset == null)
+            {
+                FrostyMessageBox.Show(selectedAsset.Filename + " can't be assigned, this Editor can't read it.", "Universal Frosty Editor");
+                return;
+            }
             assignFileGuid = asset.FileGuid;
 
             int count = 0;
