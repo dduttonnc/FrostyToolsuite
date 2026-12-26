@@ -23,6 +23,7 @@ Data numbers: DAI ModData 12 -> 13, Garden Warfare 2 ModData 1 -> 2.
 - Collections: `OtherVersionMods` lists the mods left out for another version, and the build logs a warning for each. (`FrostyPlugin/Mod/FrostyModCollection.cs`, `FrostyModSupport/FrostyModExecutor.cs`)
 - Old-format mods with a missing `_NN.archive` are skipped with a warning instead of an `ArgumentNullException`. (`FrostyModSupport/FrostyModExecutor.cs`)
 - `RuntimeResources.AddResource` has a lock, since handlers run on several threads and two localized texts could swap their data. (`FrostyPlugin/Mod/RuntimeResources.cs`)
+- `ModConflicts.ReadFiles` skips resources without data (`IsModified` false, only added to bundles). Shared files with the same SHA-1 don't count, unless a chunk both mods have differs, since two textures can have the same header. Marked `[Fork]`. (`FrostyModManager/ModConflicts.cs`)
 
 ## 1.8
 
