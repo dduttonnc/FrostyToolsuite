@@ -2115,12 +2115,25 @@ namespace FrostyModManager
 
         private void availableModsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if ((ListView)e.OriginalSource != availableModsList)
-                availableModsList.SelectedIndex = -1;
-            else
-                NewModsSelectionChanged(e);
+            if (deselectingHiddenMods)
+                return;
 
-            IFrostyMod mod = ((ListView)e.OriginalSource).SelectedItem as IFrostyMod;
+            if ((ListView)e.OriginalSource != availableModsList)
+            {
+                availableModsList.SelectedIndex = -1;
+            }
+            else
+            {
+                NewModsSelectionChanged(e);
+                if (DeselectHiddenMods())
+                    return;
+            }
+
+            ShowSelectedMod(((ListView)e.OriginalSource).SelectedItem as IFrostyMod);
+        }
+
+        private void ShowSelectedMod(IFrostyMod mod)
+        {
             if (mod == null)
             {
                 uninstallModButton.IsEnabled = false;

@@ -14,15 +14,18 @@ Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[
 
 ## Not released yet
 
-Data numbers: DAI ModData 12 -> 13, Garden Warfare 2 ModData 1 -> 2.
+Data numbers: DAI ModData 12 -> 13, MEA, DAV, Dead Space and NFS Unbound ModData 3 -> 4, every other game ModData 1 -> 2.
 
 ### Bug fixes
+- `Config.Save` writes a temp file, flushes it to the disk and swaps it in with `MoveFileEx`, under a lock. Unchanged settings aren't written. (`FrostyPlugin/Config.cs`)
+- Available Mods: `DeselectHiddenMods` takes mods that no open category shows out of a selection of two or more, on selection, folding and searching. (`FrostyModManager/Windows/MainWindow.ModList.cs`, `FrostyModManager/Windows/MainWindow.xaml.cs`)
+- `ProcessModResources`: a handler edit replaces the plain copy that a bundle-only resource left (`CanEditOver`). It was dropped for ebx and res, and crashed for chunks. Another mod's own full file still wins, now with a warning. Found by wannkunstbeikor (upstream #375) and Dyvinia (upstream #333). (`FrostyModSupport/FrostyModExecutor.cs`, `FrostySdk/DataVersions.cs`)
 - Binary superbundles: new `SuperBundleAction.PlaceInsertedRes` puts res from mods and from the game's patch between the base ones by unsigned `resType` instead of last. Base res keep their order, since the delta reads their data in it. Res a mod adds are taken in name order, so their place no longer depends on thread timing. Marked `[Fork]`. Found by BreakfastBrainz2 (upstream #379) (`FrostyModSupport/Actions/StandardModExecutor.cs`, `FrostySdk/DataVersions.cs`)
 - ModData check: a collection's hash in mods.json also covers the size and date of every mod it lists and of their archives, and an old-format mod's hash covers its `_NN.archive` files. New-format mods outside collections keep their old hash. (`FrostyModSupport/FrostyModExecutor.cs`)
 - The mod list for mods.json is made before the mods are read instead of after the build, so a file replaced during a build is rebuilt next time. (`FrostyModSupport/FrostyModExecutor.cs`)
 - Collections: `OtherVersionMods` lists the mods left out for another version, and the build logs a warning for each. (`FrostyPlugin/Mod/FrostyModCollection.cs`, `FrostyModSupport/FrostyModExecutor.cs`)
 - Old-format mods with a missing `_NN.archive` are skipped with a warning instead of an `ArgumentNullException`. (`FrostyModSupport/FrostyModExecutor.cs`)
-- `RuntimeResources.AddResource` has a lock, since handlers run on several threads and two localized texts could swap their data. (`FrostyPlugin/Mod/RuntimeResources.cs`)
+- `RuntimeResources.AddResource` has a lock, since handlers run on several threads and two localized texts could swap their data. Found by shoushou1106 (upstream #381). (`FrostyPlugin/Mod/RuntimeResources.cs`)
 - `ModConflicts.ReadFiles` skips resources without data (`IsModified` false, only added to bundles). Shared files with the same SHA-1 don't count, unless a chunk both mods have differs, since two textures can have the same header. Marked `[Fork]`. (`FrostyModManager/ModConflicts.cs`)
 
 ## 1.8
