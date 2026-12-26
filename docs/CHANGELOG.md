@@ -14,7 +14,10 @@ Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[
 
 ## Not released yet
 
-Data numbers: DAI ModData 12 -> 13, Garden Warfare 2 ModData 1 -> 2.
+Data numbers: DAI ModData 12 -> 14, Garden Warfare 2 ModData 1 -> 2.
+
+### New
+- DAI: area description files (`.../description_win32`, `LevelDescriptionAsset`) of several applied mods are combined. The executor notes every mod's copy while loading (`NoteAreaFile`, new and legacy format), and `CombineDaiBundleLists` runs after the last mod: the file that won stays the base, and `DaiBundleLists.AddMissing` appends the `Bundles` and `SuperBundles` entries the other mods have and the game's file doesn't. Unlike `SwapLibraryActionHandler` it isn't a handler, since legacy mods skip an ebx that has one. Option `DaiPatchVersionOptionsData.CombineBundleEdits` (per game `DaiCombineBundleEdits`, default on, experimental), noted in `ModDataMarker` when off. `ModConflicts.Find` leaves these files out while it's on. Marked `[DAI fix]` (`FrostyModSupport/DaiBundleLists.cs` (new), `FrostyModSupport/FrostyModExecutor.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyPlugin/SharedConfig.cs`, `FrostyModManager/ModConflicts.cs`, `FrostySdk/DataVersions.cs`)
 
 ### Bug fixes
 - Binary superbundles: new `SuperBundleAction.PlaceInsertedRes` puts res from mods and from the game's patch between the base ones by unsigned `resType` instead of last. Base res keep their order, since the delta reads their data in it. Res a mod adds are taken in name order, so their place no longer depends on thread timing. Marked `[Fork]`. Found by BreakfastBrainz2 (upstream #379) (`FrostyModSupport/Actions/StandardModExecutor.cs`, `FrostySdk/DataVersions.cs`)

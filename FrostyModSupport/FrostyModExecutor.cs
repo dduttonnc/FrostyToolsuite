@@ -606,7 +606,7 @@ namespace Frosty.ModSupport
             return modsJson.Exists ? "mods.json " + modsJson.LastWriteTimeUtc.Ticks + " " + modsJson.Length : "";
         }
 
-        private static string ModDataMarker => DataVersions.ModDataVersion.ToString() + ((IsDai && !DaiShadowRepairOn) ? " shadow repair off" : "") + ((IsDai && DaiHairLodFixOn) ? " hair lods" : "") + ((IsDav && !DavCombineSwapModsOn) ? " swap mods not combined" : "") + ((IsDav && DavDepthRepairMode > 0) ? " depth repair on" : "")
+        private static string ModDataMarker => DataVersions.ModDataVersion.ToString() + ((IsDai && !DaiShadowRepairOn) ? " shadow repair off" : "") + ((IsDai && DaiHairLodFixOn) ? " hair lods" : "") + ((IsDai && !DaiBundleLists.Enabled) ? " bundle edits not combined" : "") + ((IsDav && !DavCombineSwapModsOn) ? " swap mods not combined" : "") + ((IsDav && DavDepthRepairMode > 0) ? " depth repair on" : "")
             + ((ProfilesLibrary.IsLoaded(ProfileVersion.NeedForSpeedUnbound) && Config.Get<bool>("DisableShaderCacheSymLink", false)) ? " no shader cache" : ""); // [NFSU fix]
 
         private void AddChunkSuperBundles(ChunkAssetEntry chunkEntry, HashSet<int> bundles, List<int> superBundles)
@@ -749,6 +749,7 @@ namespace Frosty.ModSupport
 
                             byte[] data = fmod.GetResourceData(resource);
                             var ebxEntry = m_am.GetEbxEntry(resource.Name);
+                            NoteAreaFile(entry, data);
 
                             if (data == null)
                             {
@@ -1385,6 +1386,7 @@ namespace Frosty.ModSupport
                         entry.IsInline = resource.GetValue<bool>("shouldInline");
 
                     entry.Sha1 = resourceData[resourceIndex].GetSha1();
+                    NoteAreaFile(entry, buffer);
 
                     m_modifiedEbx.TryAdd(entry.Name, entry);
                     if (!m_archiveData.ContainsKey(entry.Sha1))
@@ -1982,6 +1984,7 @@ namespace Frosty.ModSupport
                     ReportProgress(currentMod++, modList.Count);
                 }
                 m_loadingMod = null;
+                CombineDaiBundleLists();
 
                 logStepTime("Loading mods");
                 DiagnosticLog.Log($"All mods together change {m_modifiedEbx.Count} ebx, {m_modifiedRes.Count} res and {m_modifiedChunks.Count} chunks in {m_modifiedBundles.Count} bundles; "
@@ -5200,6 +5203,106 @@ namespace Frosty.ModSupport
         {
             if (m_loadingMod != null && entry.ResType == (uint)ResourceType.MeshSet && (IsDai || IsDav))
                 m_meshMods[entry.Name] = m_loadingMod;
+        }
+
+        private sealed class AreaFile
+        {
+            public string Mod;
+            public Sha1 Sha1;
+            public byte[] Data;
+        }
+
+        // [DAI fix] every mod's copy of an area's description file, in load order
+        private ConcurrentDictionary<string, List<AreaFile>> m_areaFiles = new ConcurrentDictionary<string, List<AreaFile>>();
+
+        private void NoteAreaFile(EbxAssetEntry entry, byte[] data)
+        {
+            // a mod loads each of its files once and mods load one after another, so a list is never used by two threads
+            if (data != null && m_loadingMod != null && DaiBundleLists.IsAreaFile(entry.Name) && DaiBundleLists.Enabled)
+                m_areaFiles.GetOrAdd(entry.Name, name => new List<AreaFile>()).Add(new AreaFile() { Mod = m_loadingMod, Sha1 = entry.Sha1, Data = data });
+        }
+
+        private EbxAsset ReadAreaFile(AreaFile file)
+        {
+            if (Utils.GenerateSha1(file.Data) != file.Sha1)
+                throw new InvalidDataException("the file is damaged");
+            return DaiBundleLists.Read(DecompressArchiveData(file.Data), m_fs);
+        }
+
+        private void CombineDaiBundleLists()
+        {
+            Dictionary<string, int[]> added = new Dictionary<string, int[]>();
+            List<string> areas = new List<string>();
+            foreach (KeyValuePair<string, List<AreaFile>> pair in m_areaFiles.OrderBy(pair => pair.Key))
+            {
+                m_cancelToken.ThrowIfCancellationRequested();
+
+                // the file that won the load order stays the base
+                if (!m_modifiedEbx.TryGetValue(pair.Key, out EbxAssetEntry entry) || entry.ExtraData != null)
+                    continue;
+                AreaFile winner = pair.Value.FindLast(file => file.Sha1 == entry.Sha1);
+                List<AreaFile> others = pair.Value.AsEnumerable().Reverse().Where(file => file.Sha1 != entry.Sha1).GroupBy(file => file.Sha1).Select(files => files.First()).ToList();
+                EbxAssetEntry gameEntry = m_am.GetEbxEntry(pair.Key);
+                if (winner == null || others.Count == 0 || gameEntry == null)
+                    continue;
+
+                try
+                {
+                    EbxAsset combined = ReadAreaFile(winner);
+                    EbxAsset game = m_am.GetEbx(gameEntry, getUnmodifiedData: true);
+                    if (game == null || !game.IsValid)
+                        throw new InvalidDataException("the game's own file couldn't be read");
+
+                    List<KeyValuePair<string, int[]>> addedHere = new List<KeyValuePair<string, int[]>>();
+                    foreach (AreaFile other in others)
+                    {
+                        try
+                        {
+                            DaiBundleLists.AddMissing(combined, ReadAreaFile(other), game, out int bundles, out int superBundles);
+                            if (bundles + superBundles > 0)
+                                addedHere.Add(new KeyValuePair<string, int[]>(other.Mod, new[] { bundles, superBundles }));
+                        }
+                        catch (Exception e)
+                        {
+                            App.Logger.LogWarning("Bundle edits: couldn't read {0} from {1}, so its bundles there are left out ({2})", pair.Key, other.Mod, e.Message);
+                        }
+                    }
+                    if (addedHere.Count == 0)
+                        continue;
+
+                    byte[] ebx = DaiBundleLists.Write(combined);
+                    byte[] data = Utils.CompressFile(ebx);
+
+                    ReleaseArchiveRef(entry.Sha1);
+                    entry.Sha1 = Utils.GenerateSha1(data);
+                    entry.Size = data.Length;
+                    entry.OriginalSize = ebx.Length;
+                    AddArchiveRef(entry.Sha1, data);
+
+                    foreach (KeyValuePair<string, int[]> mod in addedHere)
+                    {
+                        if (!added.TryGetValue(mod.Key, out int[] total))
+                            added.Add(mod.Key, total = new int[3]);
+                        total[0] += mod.Value[0];
+                        total[1] += mod.Value[1];
+                        total[2]++;
+                    }
+                    string[] path = pair.Key.Split('/');
+                    areas.Add($"{path[path.Length - 2]} ({DaiBundleLists.CountBundles(combined)})");
+                }
+                catch (Exception e)
+                {
+                    App.Logger.LogWarning("Bundle edits: couldn't combine {0}, so only the file from {1} is used there ({2})", pair.Key, winner.Mod, e.Message);
+                }
+            }
+            m_areaFiles.Clear();
+            if (areas.Count == 0)
+                return;
+
+            App.Logger.Log("Bundle edits: applied mods change the bundles of the same areas, combining them (experimental, Options > Dragon Age Inquisition)");
+            foreach (KeyValuePair<string, int[]> mod in added)
+                App.Logger.Log("Bundle edits: {0} adds {1} bundle(s) and {2} superbundle(s) in {3} area(s)", mod.Key, mod.Value[0], mod.Value[1], mod.Value[2]);
+            App.Logger.Log("Bundle edits: {0} area(s) combined, with their number of bundles: {1}", areas.Count, string.Join(", ", areas));
         }
 
         // [DAI fix] meshes imported with the Editor can have the whole outfit or its shadow in one section; split it when it has too many bones

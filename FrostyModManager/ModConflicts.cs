@@ -1,5 +1,6 @@
 ﻿using Frosty.Core;
 using Frosty.Core.Mod;
+using Frosty.ModSupport;
 using FrostySdk;
 using FrostySdk.IO;
 using FrostySdk.Managers.Entries;
@@ -55,6 +56,7 @@ namespace FrostyModManager
 
         public static List<ModConflictGroup> Find(IEnumerable<FrostyAppliedMod> appliedMods, List<string> log)
         {
+            bool combined = DaiBundleLists.Enabled;
             List<Entry> entries = new List<Entry>();
             foreach (FrostyAppliedMod applied in appliedMods)
             {
@@ -69,6 +71,9 @@ namespace FrostyModManager
                         continue;
                     foreach (KeyValuePair<string, bool> file in ReadFiles(mod))
                     {
+                        // [DAI fix] these are combined, so no mod loses them
+                        if (combined && DaiBundleLists.IsAreaFile(file.Key))
+                            continue;
                         entry.Files.Add(file.Key);
                         if (file.Value)
                             entry.Looks.Add(file.Key);
