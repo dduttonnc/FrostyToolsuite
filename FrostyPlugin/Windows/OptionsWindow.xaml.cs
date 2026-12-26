@@ -1002,23 +1002,33 @@ namespace Frosty.Core.Windows
             Application.Current.Resources["LogScrollBar"] = wrap ? System.Windows.Controls.ScrollBarVisibility.Disabled : System.Windows.Controls.ScrollBarVisibility.Auto;
         }
 
-        // [Fork] UIv1 is the usual window; the Mod Manager switches when Options closes
+        // [Fork] UIv1 is the usual window and UIv2 the Defunct one, the saved names stay as they were; the Mod Manager switches when Options closes
         [Category("Interface")]
         [DisplayName("Layout")]
-        [Description("How the Mod Manager's main window is laid out. Both layouts do the same things and use the same theme, icons and font size. The change shows when Options closes, and UI Version 1 can be picked again at any time.")]
+        [Description("How the Mod Manager's main window is laid out. Every layout does the same things. The change shows when Options closes, and Modern Frosty can be picked again at any time.")]
         [ChoiceDescriptions(
-            "UI Version 1: the usual layout, with Available Mods on the left and Applied Mods on the right.",
-            "UI Version 2: an experimental newer layout with a header for the game and pack, the Mod Collection with its categories on the left, the selected pack on the right, and pages for Plugins and the Log.")]
+            "Original: the look Frosty had before the themes, with every newer feature. It has its own colors, so themes can't be used with it. Your theme comes back when you pick another layout.",
+            "Modern Frosty: the usual layout, with Available Mods on the left and Applied Mods on the right.",
+            "Defunct: the old experimental layout, with a header for the game and pack, the Mod Collection with its categories on the left, the selected pack on the right, and pages for Plugins and the Log.")]
         [EbxFieldMeta(EbxFieldType.Struct)]
         [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
         public CustomComboData<string, string> Layout { get; set; }
 
-        private static readonly List<string> layoutValues = new List<string>() { "UIv1", "UIv2" };
+        public const string OriginalLayout = "Original";
+        private const string DefaultLayout = "UIv1";
+        public static readonly List<string> LayoutValues = new List<string>() { OriginalLayout, DefaultLayout, "UIv2" };
+        public static readonly List<string> LayoutNames = new List<string>() { "Original", "Modern Frosty", "Defunct" };
+
+        public static string GetLayout()
+        {
+            string layout = Config.Get<string>("UILayout", DefaultLayout);
+            return LayoutValues.Contains(layout) ? layout : DefaultLayout;
+        }
 
         // [Fork] off is the single window; the Mod Manager switches when Options closes
         [Category("Interface")]
         [DisplayName("Floating Panes")]
-        [Description("Splits the Mod Manager into three windows that can be moved and resized on their own: the top bar, Available Mods and Applied Mods. Their positions are remembered. The change shows when Options closes.\r\n\r\nTools > Floating Panes is the same switch, and closing one of the pane windows puts everything back in a single window. Minimizing a pane window hides only that pane. Its button on the top bar or a click on Frosty's taskbar button brings it back. Minimizing the top bar minimizes all three. In UI Version 2 the Mod Collection and the pack become the two windows, and the Plugins and Log pages open in the top window.")]
+        [Description("Splits the Mod Manager into three windows that can be moved and resized on their own: the top bar, Available Mods and Applied Mods. Their positions are remembered. The change shows when Options closes.\r\n\r\nTools > Floating Panes is the same switch, and closing one of the pane windows puts everything back in a single window. Minimizing a pane window hides only that pane. Its button on the top bar or a click on Frosty's taskbar button brings it back. Minimizing the top bar minimizes all three. In the Defunct layout the Mod Collection and the pack become the two windows, and the Plugins and Log pages open in the top window.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool FloatingPanes { get; set; } = false;
 
@@ -1056,8 +1066,8 @@ namespace Frosty.Core.Windows
             FloatingPanes = Config.Get<bool>("FloatingPanes", false);
             MovePanesTogether = Config.Get<bool>("FloatingPanesMoveTogether", false);
 
-            Layout = new CustomComboData<string, string>(layoutValues, new List<string>() { "UI Version 1 (default)", "UI Version 2 (experimental)" });
-            Layout.SelectedIndex = Math.Max(0, layoutValues.IndexOf(Config.Get<string>("UILayout", "UIv1")));
+            Layout = new CustomComboData<string, string>(LayoutValues, LayoutNames.Select((name, i) => LayoutValues[i] == DefaultLayout ? name + " (default)" : name).ToList());
+            Layout.SelectedIndex = LayoutValues.IndexOf(GetLayout());
 
             PostLaunchBehavior = new CustomComboData<string, string>(postLaunchValues, postLaunchNames);
             PostLaunchBehavior.SelectedIndex = postLaunchValues.IndexOf(GetPostLaunchBehavior());
@@ -1430,6 +1440,7 @@ namespace Frosty.Core.Windows
 
         public OptionsWindow()
         {
+            FrostyThemeManager.KeepUsualControls(this);
             InitializeComponent();
             SetUpSidebar();
             RestoreSize();
@@ -1591,6 +1602,8 @@ namespace Frosty.Core.Windows
                     pg.SetCollapsedCategories(foldedGroups.Where(group => group.StartsWith(page)).Select(group => group.Substring(page.Length)).ToList());
                 pages.Add(new KeyValuePair<string, FrostyPropertyGrid>(header, pg));
 
+                if (optionData is ModManagerOptionsData)
+                    LockThemes(pg);
                 if (sidebar)
                     AddSidebarPage(header, pg, optionData);
                 else

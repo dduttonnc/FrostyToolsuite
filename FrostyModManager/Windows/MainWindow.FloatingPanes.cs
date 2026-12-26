@@ -178,6 +178,8 @@ namespace FrostyModManager
             trackBar = true;
             if (v2)
                 ApplyV2FloatingPage();
+            if (Math.Abs(bar.Height - barHeight) > 2)
+                MovePanesBelowBar(bar.Bottom);
         }
 
         // [Fork] UIv1 floats Available Mods and Applied Mods, UIv2 the Mod Collection and Active Pack cards
@@ -191,6 +193,24 @@ namespace FrostyModManager
             MinHeight = height;
             MaxHeight = height;
             Height = height;
+        }
+
+        // [Fork] the bar can be higher than when the panes were placed, in another layout or Font Size
+        private void MovePanesBelowBar(double oldBottom)
+        {
+            foreach (FrostyWindow pane in new[] { availableWindow, appliedWindow })
+            {
+                bool beside = pane.Left >= Left + Width || pane.Left + pane.Width <= Left;
+                if (pane.Top <= Top || beside || pane.WindowState != WindowState.Normal)
+                    continue;
+
+                double move = Top + barHeight + PaneGap - pane.Top;
+                bool attached = Math.Abs(pane.Top - oldBottom - PaneGap) <= 2;
+                if (move <= 0 && !attached)
+                    continue;
+                pane.Top += move;
+                pane.Height = Math.Max(pane.MinHeight, pane.Height - move);
+            }
         }
 
         private void DockPanes()
@@ -216,8 +236,8 @@ namespace FrostyModManager
             }
             else
             {
-                availablePanel.Margin = new Thickness(0, 0, 3, 0);
-                appliedPanel.Margin = new Thickness(3, 0, 0, 0);
+                availablePanel.Margin = new Thickness(0, 0, original ? 0 : 3, 0);
+                appliedPanel.Margin = new Thickness(original ? 0 : 3, 0, 0, 0);
                 contentGrid.Children.Insert(0, availablePanel);
                 contentGrid.Children.Add(appliedPanel);
                 contentGrid.Visibility = Visibility.Visible;
@@ -619,12 +639,12 @@ namespace FrostyModManager
             if (!floating)
                 return;
 
-            StoreBounds(BarBoundsKey, this);
+            StoreBounds(BarBoundsKey, this, barHeight);
             StoreBounds(AvailableBoundsKey, availableWindow);
             StoreBounds(AppliedBoundsKey, appliedWindow);
         }
 
-        private static void StoreBounds(string key, Window window)
+        private static void StoreBounds(string key, Window window, double? height = null)
         {
             Rect bounds = (window.WindowState == WindowState.Normal)
                 ? new Rect(window.Left, window.Top, window.ActualWidth, window.ActualHeight)
@@ -632,7 +652,7 @@ namespace FrostyModManager
             if (bounds.IsEmpty || double.IsNaN(bounds.Left) || double.IsNaN(bounds.Top))
                 return;
 
-            Config.Add(key, string.Format(CultureInfo.InvariantCulture, "{0:0},{1:0},{2:0},{3:0}", bounds.Left, bounds.Top, bounds.Width, bounds.Height));
+            Config.Add(key, string.Format(CultureInfo.InvariantCulture, "{0:0},{1:0},{2:0},{3:0}", bounds.Left, bounds.Top, bounds.Width, height ?? bounds.Height));
         }
 
         // null when nothing is saved or the saved spot is no longer on a screen

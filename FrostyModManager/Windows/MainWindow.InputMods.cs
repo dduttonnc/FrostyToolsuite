@@ -227,7 +227,7 @@ namespace FrostyModManager
             drawerSlide.X = 0;
             if (animate)
             {
-                // UI Version 2: the drawer comes out of the mod list's side, so its contents slide right to left
+                // Defunct layout: the drawer comes out of the mod list's side, so its contents slide right to left
                 bool fromRight = notInstalledDrawer.Parent == v2DrawerHost;
                 notInstalledDrawerPanel.HorizontalAlignment = fromRight ? HorizontalAlignment.Left : HorizontalAlignment.Right;
                 notInstalledDrawer.BeginAnimation(WidthProperty, new DoubleAnimation(DrawerWidth, TimeSpan.FromMilliseconds(fromRight ? 160 : 220)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });

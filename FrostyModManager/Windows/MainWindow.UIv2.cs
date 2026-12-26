@@ -19,6 +19,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -58,7 +59,7 @@ namespace FrostyModManager
         private bool v2PluginsFilled;
         private bool v2HeaderFilled;
 
-        internal static bool IsUIv2Wanted => Config.Get<string>(LayoutKey, "UIv1") == "UIv2";
+        internal static bool IsUIv2Wanted => ModManagerOptionsData.GetLayout() == "UIv2";
 
         private bool V2FlatList => v2 && v2CategoryListOn;
 
@@ -74,7 +75,7 @@ namespace FrostyModManager
         // floating panes are docked while the layout changes, then float again in the new layout
         private void ApplyLayoutAndPanes()
         {
-            if (floating && IsUIv2Wanted != v2)
+            if (floating && (IsUIv2Wanted != v2 || OriginalLook.IsWanted != original))
                 DockPanes();
             ApplyLayout();
             ApplyFloatingPanes();
@@ -83,12 +84,20 @@ namespace FrostyModManager
         private void ApplyLayout()
         {
             bool wanted = IsUIv2Wanted;
+            if (original && !OriginalLook.IsWanted)
+                LeaveOriginal();
+            if (!wanted && v2)
+            {
+                LeaveUIv2();
+                BuildOnlyVisibleRows();
+            }
+            ApplyLook();
             if (wanted && !v2)
                 EnterUIv2();
-            else if (!wanted && v2)
-                LeaveUIv2();
             else if (v2)
                 RefreshV2();
+            if (OriginalLook.IsWanted && !original)
+                EnterOriginal();
         }
 
         private void EnterUIv2()
@@ -203,17 +212,7 @@ namespace FrostyModManager
             }
             v2Moved.Clear();
 
-            for (int i = v2Saved.Count - 1; i >= 0; i--)
-            {
-                SavedValue saved = v2Saved[i];
-                if (saved.Value == DependencyProperty.UnsetValue)
-                    saved.Target.ClearValue(saved.Property);
-                else if (saved.Value is BindingExpressionBase binding)
-                    BindingOperations.SetBinding(saved.Target, saved.Property, binding.ParentBindingBase);
-                else
-                    saved.Target.SetValue(saved.Property, saved.Value);
-            }
-            v2Saved.Clear();
+            RestoreValues(v2Saved);
 
             v2Root.Visibility = Visibility.Collapsed;
             v1Root.Visibility = Visibility.Visible;
@@ -301,8 +300,34 @@ namespace FrostyModManager
 
         private void SetV2(DependencyObject target, DependencyProperty property, object value)
         {
-            v2Saved.Add(new SavedValue { Target = target, Property = property, Value = target.ReadLocalValue(property) });
+            SaveValue(v2Saved, target, property);
             target.SetValue(property, value);
+        }
+
+        private static void SaveValue(List<SavedValue> list, DependencyObject target, DependencyProperty property)
+        {
+            object value = target.ReadLocalValue(property);
+            // a DynamicResource value can't be set again as it is read, only its key can
+            if (value is Expression && !(value is BindingExpressionBase))
+                value = new ResourceReferenceExpressionConverter().ConvertTo(null, CultureInfo.InvariantCulture, value, typeof(MarkupExtension));
+            list.Add(new SavedValue { Target = target, Property = property, Value = value });
+        }
+
+        private static void RestoreValues(List<SavedValue> list)
+        {
+            for (int i = list.Count - 1; i >= 0; i--)
+            {
+                SavedValue saved = list[i];
+                if (saved.Value == DependencyProperty.UnsetValue)
+                    saved.Target.ClearValue(saved.Property);
+                else if (saved.Value is BindingExpressionBase binding)
+                    BindingOperations.SetBinding(saved.Target, saved.Property, binding.ParentBindingBase);
+                else if (saved.Value is DynamicResourceExtension resource)
+                    ((FrameworkElement)saved.Target).SetResourceReference(saved.Property, resource.ResourceKey);
+                else
+                    saved.Target.SetValue(saved.Property, saved.Value);
+            }
+            list.Clear();
         }
 
         #endregion
@@ -523,7 +548,7 @@ namespace FrostyModManager
             for (int i = 0; i < FrostyThemeManager.ThemeNames.Length; i++)
             {
                 string name = FrostyThemeManager.ThemeNames[i];
-                MenuItem item = new MenuItem { Header = FrostyThemeManager.ThemeDisplayNames[i], IsChecked = name == FrostyThemeManager.CurrentTheme };
+                MenuItem item = new MenuItem { Header = FrostyThemeManager.ThemeDisplayNames[i], IsChecked = name == FrostyThemeManager.CurrentTheme, IsEnabled = !OriginalLook.IsOn };
                 item.Click += (s, a) => PickTheme(name);
                 items.Add(item);
             }
@@ -533,13 +558,10 @@ namespace FrostyModManager
             MenuItem title = new MenuItem { Header = "UI Layout", FontWeight = FontWeights.SemiBold, IsHitTestVisible = false, Focusable = false };
             title.SetResourceReference(ForegroundProperty, "HeaderFontBrush");
             items.Add(title);
-            string current = IsUIv2Wanted ? "UIv2" : "UIv1";
-            string[] layouts = { "UIv1", "UIv2" };
-            string[] headers = { "UI Version 1", "UI Version 2 (experimental)" };
-            for (int i = 0; i < layouts.Length; i++)
+            for (int i = 0; i < ModManagerOptionsData.LayoutValues.Count; i++)
             {
-                string layout = layouts[i];
-                MenuItem item = new MenuItem { Header = headers[i], IsChecked = layout == current };
+                string layout = ModManagerOptionsData.LayoutValues[i];
+                MenuItem item = new MenuItem { Header = ModManagerOptionsData.LayoutNames[i], IsChecked = layout == ModManagerOptionsData.GetLayout() };
                 item.Click += (s, a) => PickLayout(layout);
                 items.Add(item);
             }
@@ -548,7 +570,7 @@ namespace FrostyModManager
         // the same switch as Options > Theme > Layout; waits for the menu to close, since the switch moves the controls
         private void PickLayout(string layout)
         {
-            if ((layout == "UIv2") == IsUIv2Wanted)
+            if (layout == ModManagerOptionsData.GetLayout())
                 return;
             Config.Add(LayoutKey, layout);
             Config.Save();

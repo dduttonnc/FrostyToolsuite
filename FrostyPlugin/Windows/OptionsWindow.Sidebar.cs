@@ -1,4 +1,5 @@
 using Frosty.Core.Controls;
+using Frosty.Core.Misc;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -99,6 +100,28 @@ namespace Frosty.Core.Windows
             }
             foreach (string name in groups.Where(name => !managerEntries.Any(row => row.Skip(1).Contains(name))))
                 sidebarEntries.Add(new SidebarEntry { Name = name, Group = ManagerGroup, Grid = pg, Categories = new[] { name } });
+        }
+
+        // [Fork] the Original layout has its own colors, so the themes are greyed out while it is picked
+        private static void LockThemes(FrostyPropertyGrid pg)
+        {
+            List<FrostyPropertyGridItemData> settings = pg.Categories.SelectMany(group => group.Children).ToList();
+            FrostyPropertyGridItemData layout = settings.First(item => item.Name == nameof(ModManagerOptionsData.Layout));
+            List<FrostyPropertyGridItemData> themes = settings.Where(item => item.Name == nameof(BaseOptionsData.Theme) || item.Name == nameof(BaseOptionsData.DragonAgeDayTheme)).ToList();
+
+            void Update()
+            {
+                bool original = ((CustomComboData<string, string>)layout.Value).SelectedValue == ModManagerOptionsData.OriginalLayout;
+                foreach (FrostyPropertyGridItemData theme in themes)
+                    theme.IsEnabled = !original;
+            }
+
+            layout.PropertyChanged += (s, e) =>
+            {
+                if (e.PropertyName == "Value")
+                    Update();
+            };
+            Update();
         }
 
         private void ClearSidebar()

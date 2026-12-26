@@ -193,6 +193,7 @@
     <Compile Include="ModDelete.cs" />
     <Compile Include="RecycleBin.cs" />
     <Compile Include="CacheTools.cs" />
+    <Compile Include="OriginalLook.cs" />
     <Compile Include="PackHelper.cs" />
     <Compile Include="DesktopShortcut.cs" />
     <Compile Include="PostLaunch.cs" />
@@ -342,6 +343,13 @@
     <Compile Include="Windows\MainWindow.UIv2.cs">
       <DependentUpon>MainWindow.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Windows\MainWindow.Original.cs">
+      <DependentUpon>MainWindow.xaml</DependentUpon>
+    </Compile>
+    <Page Include="Themes\OriginalControls.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Include="Themes\Generic.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>

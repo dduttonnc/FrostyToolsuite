@@ -14,6 +14,17 @@ Frosty Editor changes have their own notes: [EDITOR_PATCH_NOTES.md](https://gith
 
 One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilguard (DAV) and Mass Effect: Andromeda (MEA), also tested with Dead Space (2023), Star Wars Battlefront (2015), Star Wars Battlefront II (SWBF2), Mirror's Edge Catalyst and Need for Speed Unbound (NFS Unbound). https://github.com/dduttonnc/FrostyToolsuite
 
+3.0, not released yet
+--------
+UI:
+- New Original layout (Options > Appearance, or the Themes menu): the look Frosty had before the themes, with every newer feature in it. Themes are greyed out while it's on, and your theme comes back when you pick another layout. Options and Load Profile keep their usual look, in the Original grays
+- The layouts have names now: Original, Modern Frosty (was UI Version 1, still the default) and Defunct (was UI Version 2)
+
+Bug Fixes:
+- Floating Panes: the top bar and the other two windows no longer cover each other after switching to a layout with a taller bar
+- The text in the mod lists no longer turns bold after you switch tabs
+- Sorting and filtering many mods no longer gets slower after leaving the Defunct layout
+
 Not released yet
 --------
 DAI and Plants vs Zombies Garden Warfare 2: ModData is rebuilt once on the next launch, nothing to delete. In other games, only packs with collections or old-format .fbmods (most come with .archive files) are rebuilt once.

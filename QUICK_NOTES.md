@@ -8,6 +8,16 @@ Tested games: DAI, DAV, MEA, Dead Space (2023), Star Wars Battlefront (2015), SW
 
 Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
+## 3.0, not released yet
+
+### UI
+- New Original layout: the look Frosty had before the themes, with every newer feature (Options > Appearance)
+- Layouts have names: Original, Modern Frosty (was UI Version 1) and Defunct (was UI Version 2)
+
+### Bug fixes
+- Floating Panes: the windows no longer cover each other after switching layouts
+- The text in the mod lists no longer turns bold after you switch tabs
+
 ## Not released yet
 
 DAI and Plants vs Zombies Garden Warfare 2: ModData is rebuilt once on the next launch, nothing to delete. In other games, only packs with collections or old-format .fbmods (most come with .archive files) are rebuilt once.

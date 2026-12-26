@@ -791,7 +791,10 @@ namespace FrostyModManager
             string path = value as string;
             bool nested = ModCategoryGrouping.Nested && path != null;
             if (parameter as string == "margin")
-                return new Thickness(6 + (nested ? 18 * (ModCategoryGrouping.Depth(path) - 1) : 0), 5, 0, 3);
+            {
+                double left = nested ? 18 * (ModCategoryGrouping.Depth(path) - 1) : 0;
+                return OriginalLook.IsOn ? new Thickness(left + 1, 1, 1, 1) : new Thickness(left + 6, 5, 0, 3);
+            }
             if (parameter as string == "tip")
                 return path == ModCategoryGrouping.RootDescriptionCategory ? MainWindow.SwapLibraryGroupTip : null;
             if (parameter as string == "swapLink")

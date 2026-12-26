@@ -174,4 +174,69 @@
         <Setter Property="StrokeLineJoin" Value="Round"/>
     </Style>
 
+    <!-- [Fork] parts of the mod lists that the Original layout draws its own way, in OriginalControls.xaml -->
+    <Style x:Key="ModTitleStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource {x:Type TextBlock}}">
+        <Setter Property="Foreground" Value="{DynamicResource FontColor}"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style x:Key="ModAuthorStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource {x:Type TextBlock}}">
+        <Setter Property="Foreground" Value="{DynamicResource SecondaryFontBrush}"/>
+    </Style>
+    <Style x:Key="PriorityTextStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource {x:Type TextBlock}}">
+        <Setter Property="Foreground" Value="{DynamicResource SecondaryFontBrush}"/>
+    </Style>
+    <Style x:Key="IndexBoxStyle" TargetType="{x:Type Border}">
+        <Setter Property="Padding" Value="0,1,0,1"/>
+        <Setter Property="CornerRadius" Value="3"/>
+        <Setter Property="Background" Value="{DynamicResource BadgeBackgroundBrush}"/>
+    </Style>
+    <Style x:Key="IndexTextStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource {x:Type TextBlock}}">
+        <Setter Property="Foreground" Value="{DynamicResource BadgeForegroundBrush}"/>
+    </Style>
+    <ControlTemplate x:Key="AppliedMarkTemplate" TargetType="{x:Type Control}">
+        <TextBlock Text="&#xE73E;" Style="{DynamicResource GlyphTextStyle}" Foreground="{DynamicResource SuccessBrush}" Width="16"/>
+    </ControlTemplate>
+    <ControlTemplate x:Key="GroupHeaderToggleTemplate" TargetType="{x:Type ToggleButton}">
+        <StackPanel Orientation="Horizontal" Background="Transparent">
+            <Border Background="Transparent" Height="16" Width="16">
+                <TextBlock x:Name="ExpandPath" Text="&#xE76C;" FontFamily="{DynamicResource IconFontFamily}" FontSize="9" FontWeight="Normal" Foreground="{DynamicResource ButtonImage}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+
+            <ContentPresenter x:Name="HeaderText" Margin="4 0 0 0" VerticalAlignment="Center" TextElement.Foreground="{DynamicResource SecondaryFontBrush}"/>
+        </StackPanel>
+
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter Property="Text" TargetName="ExpandPath" Value="&#xE70D;"/>
+            </Trigger>
+            <Trigger Property="Tag" Value="new">
+                <Setter Property="TextElement.FontWeight" TargetName="HeaderText" Value="Bold"/>
+                <Setter Property="TextElement.Foreground" TargetName="HeaderText" Value="{DynamicResource FontColor}"/>
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+    <Style x:Key="ExpanderDownHeaderStyle" TargetType="{x:Type ToggleButton}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ToggleButton}">
+                    <Border Padding="{TemplateBinding Padding}">
+                        <Grid Background="Transparent" SnapsToDevicePixels="False" MinHeight="36">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="16"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="icon" Text="&#xE76C;" FontFamily="{DynamicResource IconFontFamily}" FontSize="10" Foreground="{DynamicResource ButtonImage}" Margin="-2,0,0,0" HorizontalAlignment="Center" VerticalAlignment="Center" Cursor="Hand"/>
+                            <ContentPresenter Grid.Column="1" HorizontalAlignment="Left" Margin="4,0,0,0" RecognizesAccessKey="True" SnapsToDevicePixels="True" VerticalAlignment="Center"/>
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="true">
+                            <Setter Property="Text" TargetName="icon" Value="&#xE70D;"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
 </ResourceDictionary>

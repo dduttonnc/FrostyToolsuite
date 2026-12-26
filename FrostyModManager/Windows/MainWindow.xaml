@@ -31,6 +31,15 @@
             <Setter Property="ToolTipService.InitialShowDelay" Value="600"/>
             <Setter Property="ToolTipService.ShowDuration" Value="30000"/>
         </Style>
+        <Style x:Key="DrawerItemStyle" TargetType="{x:Type ListBoxItem}" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+            <Setter Property="ToolTip" Value="{Binding Converter={StaticResource ModTooltipConverter}}"/>
+            <Setter Property="ToolTipService.IsEnabled" Value="{DynamicResource ModTooltipsEnabled}"/>
+            <Setter Property="ToolTipService.InitialShowDelay" Value="600"/>
+            <Setter Property="ToolTipService.ShowDuration" Value="30000"/>
+        </Style>
+        <Style x:Key="CollectionHeaderStyle" TargetType="{x:Type GridViewColumnHeader}" BasedOn="{StaticResource {x:Type GridViewColumnHeader}}">
+            <Setter Property="Visibility" Value="Visible"/>
+        </Style>
         <!-- base for the Applied Mods item style that orderComboBox_SelectionChanged builds -->
         <Style x:Key="AppliedModItemStyle" TargetType="{x:Type ListBoxItem}" BasedOn="{StaticResource {x:Type ListBoxItem}}">
             <Setter Property="DockPanel.Dock" Value="Top"/>
@@ -61,7 +70,7 @@
                                     <DockPanel>
                                         <!-- [DAV fix] the Needs Custom Swap Library group gets a link to a guide next to its name -->
                                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Top">
-                                            <ToggleButton x:Name="HeaderSite" HorizontalAlignment="Left" ContentTemplate="{TemplateBinding HeaderTemplate}" Content="{TemplateBinding Header}" ToolTip="{Binding Name, Converter={StaticResource ModGroupHeaderConverter}, ConverterParameter=tip}" Foreground="{TemplateBinding Foreground}" FontWeight="SemiBold" FontStyle="{TemplateBinding FontStyle}" FontStretch="{TemplateBinding FontStretch}" FontSize="{TemplateBinding FontSize}" FontFamily="{TemplateBinding FontFamily}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" Margin="{Binding Name, Converter={StaticResource ModGroupHeaderConverter}, ConverterParameter=margin}" MinWidth="0" MinHeight="0" Padding="{TemplateBinding Padding}" VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}">
+                                            <ToggleButton x:Name="HeaderSite" Template="{DynamicResource GroupHeaderToggleTemplate}" HorizontalAlignment="Left" ContentTemplate="{TemplateBinding HeaderTemplate}" Content="{TemplateBinding Header}" ToolTip="{Binding Name, Converter={StaticResource ModGroupHeaderConverter}, ConverterParameter=tip}" Foreground="{TemplateBinding Foreground}" FontWeight="SemiBold" FontStyle="{TemplateBinding FontStyle}" FontStretch="{TemplateBinding FontStretch}" FontSize="{TemplateBinding FontSize}" FontFamily="{TemplateBinding FontFamily}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" Margin="{Binding Name, Converter={StaticResource ModGroupHeaderConverter}, ConverterParameter=margin}" MinWidth="0" MinHeight="0" Padding="{TemplateBinding Padding}" VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}">
                                                 <!-- [Fork] Highlight New Mods -->
                                                 <ToggleButton.Tag>
                                                     <MultiBinding Converter="{StaticResource NewModGroupConverter}">
@@ -71,27 +80,6 @@
                                                         <Binding Path="ItemCount"/>
                                                     </MultiBinding>
                                                 </ToggleButton.Tag>
-                                                <ToggleButton.Template>
-                                                    <ControlTemplate TargetType="{x:Type ToggleButton}">
-                                                        <StackPanel Orientation="Horizontal" Background="Transparent">
-                                                            <Border Background="Transparent" Height="16" Width="16">
-                                                                <TextBlock x:Name="ExpandPath" Text="&#xE76C;" FontFamily="{DynamicResource IconFontFamily}" FontSize="9" FontWeight="Normal" Foreground="{DynamicResource ButtonImage}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                            </Border>
-
-                                                            <ContentPresenter x:Name="HeaderText" Margin="4 0 0 0" VerticalAlignment="Center" TextElement.Foreground="{DynamicResource SecondaryFontBrush}"/>
-                                                        </StackPanel>
-
-                                                        <ControlTemplate.Triggers>
-                                                            <Trigger Property="IsChecked" Value="True">
-                                                                <Setter Property="Text" TargetName="ExpandPath" Value="&#xE70D;"/>
-                                                            </Trigger>
-                                                            <Trigger Property="Tag" Value="new">
-                                                                <Setter Property="TextElement.FontWeight" TargetName="HeaderText" Value="Bold"/>
-                                                                <Setter Property="TextElement.Foreground" TargetName="HeaderText" Value="{DynamicResource FontColor}"/>
-                                                            </Trigger>
-                                                        </ControlTemplate.Triggers>
-                                                    </ControlTemplate>
-                                                </ToggleButton.Template>
                                             </ToggleButton>
                                             <TextBlock Margin="10,5,0,3" VerticalAlignment="Center" Visibility="{Binding Name, Converter={StaticResource ModGroupHeaderConverter}, ConverterParameter=swapLink}">
                                                 <Hyperlink Click="SwapLibraryLink_Click" Foreground="{DynamicResource AccentBrush}" TextDecorations="{x:Null}" FocusVisualStyle="{x:Null}">How to make a custom swap library</Hyperlink>
@@ -124,30 +112,6 @@
             <Setter Property="VerticalAlignment" Value="Top" />
         </Style>
 
-        <Style x:Key="ExpanderDownHeaderStyle" TargetType="{x:Type ToggleButton}">
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="{x:Type ToggleButton}">
-                        <Border Padding="{TemplateBinding Padding}">
-                            <Grid Background="Transparent" SnapsToDevicePixels="False" MinHeight="36">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="16"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBlock x:Name="icon" Text="&#xE76C;" FontFamily="{DynamicResource IconFontFamily}" FontSize="10" Foreground="{DynamicResource ButtonImage}" Margin="-2,0,0,0" HorizontalAlignment="Center" VerticalAlignment="Center" Cursor="Hand"/>
-                                <ContentPresenter Grid.Column="1" HorizontalAlignment="Left" Margin="4,0,0,0" RecognizesAccessKey="True" SnapsToDevicePixels="True" VerticalAlignment="Center"/>
-                            </Grid>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsChecked" Value="true">
-                                <Setter Property="Text" TargetName="icon" Value="&#xE70D;"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
         <Style TargetType="{x:Type Expander}">
             <Setter Property="Foreground" Value="{DynamicResource FontColor}"/>
             <Setter Property="Background" Value="Transparent"/>
@@ -160,7 +124,7 @@
                     <ControlTemplate TargetType="{x:Type Expander}">
                         <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Background="{TemplateBinding Background}" CornerRadius="3" SnapsToDevicePixels="true">
                             <DockPanel>
-                                <ToggleButton x:Name="HeaderSite" ContentTemplate="{TemplateBinding HeaderTemplate}" ContentTemplateSelector="{TemplateBinding HeaderTemplateSelector}" Content="{TemplateBinding Header}" DockPanel.Dock="Top" Foreground="{TemplateBinding Foreground}" FontWeight="{TemplateBinding FontWeight}" FontStyle="{TemplateBinding FontStyle}" FontStretch="{TemplateBinding FontStretch}" FontSize="{TemplateBinding FontSize}" FontFamily="{TemplateBinding FontFamily}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" Margin="1" MinWidth="0" MinHeight="0" Padding="{TemplateBinding Padding}" Style="{StaticResource ExpanderDownHeaderStyle}" VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                                <ToggleButton x:Name="HeaderSite" ContentTemplate="{TemplateBinding HeaderTemplate}" ContentTemplateSelector="{TemplateBinding HeaderTemplateSelector}" Content="{TemplateBinding Header}" DockPanel.Dock="Top" Foreground="{TemplateBinding Foreground}" FontWeight="{TemplateBinding FontWeight}" FontStyle="{TemplateBinding FontStyle}" FontStretch="{TemplateBinding FontStretch}" FontSize="{TemplateBinding FontSize}" FontFamily="{TemplateBinding FontFamily}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" Margin="1" MinWidth="0" MinHeight="0" Padding="{TemplateBinding Padding}" Style="{DynamicResource ExpanderDownHeaderStyle}" VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
                                 <ContentPresenter x:Name="ExpandSite" DockPanel.Dock="Bottom" Focusable="false" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" Margin="{TemplateBinding Padding}" Visibility="Collapsed" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
                             </DockPanel>
                         </Border>
@@ -517,19 +481,19 @@
             </Menu>
 
             <!-- Toolbar -->
-            <Grid Grid.Row="1" Background="{DynamicResource MenuItemBackground}">
+            <Grid x:Name="toolbarGrid" Grid.Row="1" Background="{DynamicResource MenuItemBackground}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
-                    <DockPanel Margin="8,0,8,0">
+                <Border x:Name="toolbarBorder" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
+                    <DockPanel x:Name="toolbarDock" Margin="8,0,8,0">
                         <!-- Profile Selection -->
-                        <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" CornerRadius="6" Height="32" HorizontalAlignment="Left" VerticalAlignment="Center" DockPanel.Dock="Left">
-                            <StackPanel Orientation="Horizontal" Margin="10,0,3,0">
+                        <Border x:Name="packGroup" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1" CornerRadius="6" Height="32" HorizontalAlignment="Left" VerticalAlignment="Center" DockPanel.Dock="Left">
+                            <StackPanel x:Name="packStack" Orientation="Horizontal" Margin="10,0,3,0">
                                 <!-- Deco -->
-                                <TextBlock Text="Pack: " VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                                <TextBlock x:Name="packLabel" Text="Pack: " VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
                                 <!-- Profiles ComboBox -->
                                 <ComboBox x:Name="packsComboBox" Width="150" Height="24" Margin="2,0,4,0" SelectionChanged="packsComboBox_SelectionChanged" Padding="4,2,4,2">
                                     <ComboBox.ItemTemplate>
@@ -539,27 +503,27 @@
                                     </ComboBox.ItemTemplate>
                                 </ComboBox>
                                 <!-- Add Pack Button -->
-                                <Button x:Name="addProfileButton" Style="{StaticResource GhostButtonStyle}" Width="26" Height="24" Margin="2,0,0,0" ToolTip="Add Pack" Click="addProfileButton_Click">
+                                <Button x:Name="addProfileButton" Style="{DynamicResource GhostButtonStyle}" Width="26" Height="24" Margin="2,0,0,0" ToolTip="Add Pack" Click="addProfileButton_Click">
                                     <TextBlock Text="&#xE710;" Style="{StaticResource GlyphTextStyle}" Foreground="{DynamicResource IconBrush}"/>
                                 </Button>
                                 <!-- Remove Pack Button -->
-                                <Button x:Name="removeProfileButton" Style="{StaticResource GhostButtonStyle}" Width="26" Height="24" Margin="2,0,0,0" ToolTip="Remove Pack" Click="removeProfileButton_Click">
+                                <Button x:Name="removeProfileButton" Style="{DynamicResource GhostButtonStyle}" Width="26" Height="24" Margin="2,0,0,0" ToolTip="Remove Pack" Click="removeProfileButton_Click">
                                     <TextBlock Text="&#xE738;" Style="{StaticResource GlyphTextStyle}" Foreground="{DynamicResource IconBrush}"/>
                                 </Button>
                                 <!-- Import Button -->
-                                <Button x:Name="importPackButton" Style="{StaticResource GhostButtonStyle}" Width="26" Height="24" Margin="2,0,0,0" ToolTip="Import Pack" Click="packImport_Click">
+                                <Button x:Name="importPackButton" Style="{DynamicResource GhostButtonStyle}" Width="26" Height="24" Margin="2,0,0,0" ToolTip="Import Pack" Click="packImport_Click">
                                     <TextBlock Text="&#xE8B5;" Style="{StaticResource GlyphTextStyle}" Foreground="{DynamicResource IconBrush}"/>
                                 </Button>
                                 <!-- Export Button -->
-                                <Button x:Name="exportPackButton" Style="{StaticResource GhostButtonStyle}" Width="26" Height="24" Margin="2,0,0,0" ToolTip="Export Pack" Click="packExport_Click">
+                                <Button x:Name="exportPackButton" Style="{DynamicResource GhostButtonStyle}" Width="26" Height="24" Margin="2,0,0,0" ToolTip="Export Pack" Click="packExport_Click">
                                     <TextBlock Text="&#xEDE1;" Style="{StaticResource GlyphTextStyle}" Foreground="{DynamicResource IconBrush}"/>
                                 </Button>
                             </StackPanel>
                         </Border>
                         <!-- Launch -->
-                        <Border Margin="10,0,0,0" DockPanel.Dock="Left" VerticalAlignment="Center">
+                        <Border x:Name="launchGroup" Margin="10,0,0,0" DockPanel.Dock="Left" VerticalAlignment="Center">
                             <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
-                                <Button x:Name="launchButton" Style="{StaticResource AccentButtonStyle}" Height="32" Padding="14,0,18,0" ToolTip="Launch game with selected mods applied" Click="launchButton_Click">
+                                <Button x:Name="launchButton" Style="{DynamicResource AccentButtonStyle}" Height="32" Padding="14,0,18,0" ToolTip="Launch game with selected mods applied" Click="launchButton_Click">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="&#xE768;" Style="{StaticResource GlyphTextStyle}" Margin="0,0,8,0"/>
                                         <TextBlock Text="Launch" FontWeight="SemiBold" VerticalAlignment="Center"/>
@@ -587,18 +551,20 @@
                             </Button>
                         </StackPanel>
                         <!-- [Fork] hidden by the Desktop Shortcut Button option -->
-                        <Button x:Name="createShortcutButton" Height="32" Padding="12,0,14,0" Margin="6,0,0,0" DockPanel.Dock="Left" VerticalAlignment="Center" ToolTip="Put a shortcut on the desktop that launches this game with the selected pack" Visibility="{DynamicResource ShortcutButtonVisibility}" Click="createShortcutMenuItem_Click">
-                            <StackPanel Orientation="Horizontal">
-                                <Viewbox Width="16" Height="16" Margin="0,0,8,0"><Path Style="{StaticResource LineIconStyle}" Data="{StaticResource LucideMonitor}"/></Viewbox>
-                                <TextBlock Text="Create Desktop Shortcut" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Button>
+                        <Border x:Name="shortcutGroup" DockPanel.Dock="Left">
+                            <Button x:Name="createShortcutButton" Height="32" Padding="12,0,14,0" Margin="6,0,0,0" VerticalAlignment="Center" ToolTip="Put a shortcut on the desktop that launches this game with the selected pack" Visibility="{DynamicResource ShortcutButtonVisibility}" Click="createShortcutMenuItem_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Viewbox Width="16" Height="16" Margin="0,0,8,0"><Path Style="{StaticResource LineIconStyle}" Data="{StaticResource LucideMonitor}"/></Viewbox>
+                                    <TextBlock Text="Create Desktop Shortcut" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                        </Border>
                         <!-- Filler -->
                         <Border Background="Transparent" Margin="1,0,0,0" HorizontalAlignment="Stretch" DockPanel.Dock="Left"/>
                     </DockPanel>
                 </Border>
                 <!-- [Fork] Floating Panes: each button shows while its pane is minimized and brings it back -->
-                <Border Grid.Column="1" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
+                <Border x:Name="paneButtonsBorder" Grid.Column="1" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Button x:Name="showAvailableButton" Height="32" Padding="12,0,14,0" Margin="0,0,8,0" Visibility="Collapsed" ToolTip="Show the Available Mods window again" Click="showPaneButton_Click">
                             <StackPanel Orientation="Horizontal">
@@ -626,7 +592,7 @@
 
                 <!-- Available Mods / Plugins -->
                 <ctrl:FrostyDockablePanel x:Name="availablePanel" Title="Available Mods" Grid.Column="0" TitleBarVisible="False" Margin="0,0,3,0">
-                    <Grid Background="{DynamicResource ListBackground}">
+                    <Grid x:Name="availablePanelGrid" Background="{DynamicResource ListBackground}">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="1"/>
@@ -769,7 +735,7 @@
 
                             <!-- Available Mods -->
                             <ctrl:FrostyTabItem Header="Available Mods">
-                                <Grid>
+                                <Grid x:Name="availableTabGrid" TextElement.FontWeight="Normal">
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="38"/>
                                         <RowDefinition Height="36"/>
@@ -817,10 +783,10 @@
                                                 <RowDefinition Height="Auto"/>
                                             </Grid.RowDefinitions>
                                             <DockPanel Margin="12,8,6,6">
-                                                <Button x:Name="notInstalledDrawerCloseButton" DockPanel.Dock="Right" Style="{StaticResource GhostButtonStyle}" Width="28" Height="26" ToolTip="Close the drawer. Not Installed goes back to the bottom of Available Mods." Click="notInstalledDrawerClose_Click">
+                                                <Button x:Name="notInstalledDrawerCloseButton" DockPanel.Dock="Right" Style="{DynamicResource GhostButtonStyle}" Width="28" Height="26" ToolTip="Close the drawer. Not Installed goes back to the bottom of Available Mods." Click="notInstalledDrawerClose_Click">
                                                     <Path Data="M1,1 L9,9 M9,1 L1,9" Stroke="{DynamicResource IconBrush}" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="10" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                 </Button>
-                                                <Button DockPanel.Dock="Right" Style="{StaticResource GhostButtonStyle}" Height="26" Padding="8,0,8,0" Margin="0,0,4,0" ToolTip="Read your input folders again, for mods you just downloaded" Click="notInstalledDrawerReadAgain_Click">
+                                                <Button DockPanel.Dock="Right" Style="{DynamicResource GhostButtonStyle}" Height="26" Padding="8,0,8,0" Margin="0,0,4,0" ToolTip="Read your input folders again, for mods you just downloaded" Click="notInstalledDrawerReadAgain_Click">
                                                     <TextBlock Text="Read Again" VerticalAlignment="Center"/>
                                                 </Button>
                                                 <StackPanel VerticalAlignment="Center">
@@ -829,15 +795,7 @@
                                                 </StackPanel>
                                             </DockPanel>
                                             <ctrl:FrostyWatermarkTextBox x:Name="notInstalledDrawerFilter" Grid.Row="1" Height="26" Margin="10,0,10,8" WatermarkText="Search by name or file" TextChanged="notInstalledDrawerFilter_TextChanged"/>
-                                            <ListBox x:Name="notInstalledDrawerList" HorizontalContentAlignment="Stretch" Grid.Row="2" SelectionMode="Extended" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,1" ScrollViewer.HorizontalScrollBarVisibility="Disabled" MouseDoubleClick="notInstalledDrawerList_MouseDoubleClick" SelectionChanged="notInstalledDrawerList_SelectionChanged" ContextMenuOpening="notInstalledDrawerList_ContextMenuOpening">
-                                                <ListBox.ItemContainerStyle>
-                                                    <Style TargetType="{x:Type ListBoxItem}" BasedOn="{StaticResource {x:Type ListBoxItem}}">
-                                                        <Setter Property="ToolTip" Value="{Binding Converter={StaticResource ModTooltipConverter}}"/>
-                                                        <Setter Property="ToolTipService.IsEnabled" Value="{DynamicResource ModTooltipsEnabled}"/>
-                                                        <Setter Property="ToolTipService.InitialShowDelay" Value="600"/>
-                                                        <Setter Property="ToolTipService.ShowDuration" Value="30000"/>
-                                                    </Style>
-                                                </ListBox.ItemContainerStyle>
+                                            <ListBox x:Name="notInstalledDrawerList" ItemContainerStyle="{DynamicResource DrawerItemStyle}" HorizontalContentAlignment="Stretch" Grid.Row="2" SelectionMode="Extended" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,1" ScrollViewer.HorizontalScrollBarVisibility="Disabled" MouseDoubleClick="notInstalledDrawerList_MouseDoubleClick" SelectionChanged="notInstalledDrawerList_SelectionChanged" ContextMenuOpening="notInstalledDrawerList_ContextMenuOpening">
                                                 <ListBox.ContextMenu>
                                                     <ContextMenu>
                                                         <MenuItem x:Name="notInstalledDrawerInstallMenuItem" Header="Install" Click="notInstalledDrawerInstall_Click"/>
@@ -859,7 +817,7 @@
                                                 </ListBox.ItemTemplate>
                                             </ListBox>
                                             <DockPanel Grid.Row="3" Margin="10,7,10,7">
-                                                <Button x:Name="notInstalledDrawerInstallButton" DockPanel.Dock="Right" Style="{StaticResource AccentButtonStyle}" Height="26" Padding="12,0,12,0" IsEnabled="False" ToolTip="Install the selected mods, the same as Add Mod(s)" Click="notInstalledDrawerInstall_Click">
+                                                <Button x:Name="notInstalledDrawerInstallButton" DockPanel.Dock="Right" Style="{DynamicResource AccentButtonStyle}" Height="26" Padding="12,0,12,0" IsEnabled="False" ToolTip="Install the selected mods, the same as Add Mod(s)" Click="notInstalledDrawerInstall_Click">
                                                     <TextBlock x:Name="notInstalledDrawerInstallText" Text="Install" VerticalAlignment="Center"/>
                                                 </Button>
                                                 <TextBlock Text="Double-click to install" Foreground="{DynamicResource SecondaryFontBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
@@ -869,10 +827,10 @@
                                     </Border>
 
                                     <!-- Add/Remove/Apply Mods -->
-                                    <Border Grid.Row="0" Grid.Column="1" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
-                                        <DockPanel Margin="8,0,8,0">
+                                    <Border x:Name="availableToolbar" Grid.Row="0" Grid.Column="1" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
+                                        <DockPanel x:Name="availableToolbarDock" Margin="8,0,8,0">
                                             <!-- Add/Remove/Apply List -->
-                                            <Border DockPanel.Dock="Left">
+                                            <Border x:Name="installGroup" DockPanel.Dock="Left">
                                                 <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
                                                     <!-- Install Mod Button -->
                                                     <Button x:Name="installModButton" Height="26" Padding="8,0,10,0" IsEnabled="True" ToolTip="Import mod(s) from file" Click="installModButton_Click">
@@ -891,10 +849,10 @@
                                                 </StackPanel>
                                             </Border>
                                             <!-- Apply List -->
-                                            <Border DockPanel.Dock="Right">
+                                            <Border x:Name="applyGroup" DockPanel.Dock="Right">
                                                 <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
                                                     <!-- Apply Mod Button -->
-                                                    <Button x:Name="addModButton" Style="{StaticResource AccentButtonStyle}" Height="26" Padding="10,0,12,0" Click="addModButton_Click" IsEnabled="False" ToolTip="Add mod(s) to applied list">
+                                                    <Button x:Name="addModButton" Style="{DynamicResource AccentButtonStyle}" Height="26" Padding="10,0,12,0" Click="addModButton_Click" IsEnabled="False" ToolTip="Add mod(s) to applied list">
                                                         <StackPanel Orientation="Horizontal">
                                                             <TextBlock Text="&#xE74A;" Style="{StaticResource GlyphTextStyle}" Margin="0,0,6,0">
                                                                 <TextBlock.LayoutTransform>
@@ -911,7 +869,7 @@
                                         </DockPanel>
                                     </Border>
 
-                                    <DockPanel Grid.Row="1" Grid.Column="1"
+                                    <DockPanel x:Name="availableFilterDock" Grid.Row="1" Grid.Column="1"
                                                 VerticalAlignment="Center"
                                                 Width="Auto"
                                                 HorizontalAlignment="Stretch"
@@ -960,7 +918,7 @@
                                                                      KeyUp="availableModsFilter_KeyUp"/>
                                     </DockPanel>
 
-                                    <ListView x:Name="availableModsList" Grid.Row="2" Grid.Column="1" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.VirtualizationMode="Standard" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.CanContentScroll="True" ItemContainerStyle="{StaticResource ModTooltipListViewItemStyle}" MouseDoubleClick="availableModsList_MouseDoubleClick" PreviewMouseLeftButtonDown="availableModsList_PreviewMouseLeftButtonDown" SelectionChanged="availableModsList_SelectionChanged" ContextMenuOpening="availableModsList_ContextMenuOpening" FocusManager.IsFocusScope="True" dd:DragDrop.UseDefaultDragAdorner="True" dd:DragDrop.DragHandler="{StaticResource ModListDragHandler}" dd:DragDrop.DropHandler="{StaticResource AvailableModsDropHandler}">
+                                    <ListView x:Name="availableModsList" Grid.Row="2" Grid.Column="1" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.VirtualizationMode="Standard" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.CanContentScroll="True" ItemContainerStyle="{DynamicResource ModTooltipListViewItemStyle}" MouseDoubleClick="availableModsList_MouseDoubleClick" PreviewMouseLeftButtonDown="availableModsList_PreviewMouseLeftButtonDown" SelectionChanged="availableModsList_SelectionChanged" ContextMenuOpening="availableModsList_ContextMenuOpening" FocusManager.IsFocusScope="True" dd:DragDrop.UseDefaultDragAdorner="True" dd:DragDrop.DragHandler="{StaticResource ModListDragHandler}" dd:DragDrop.DropHandler="{StaticResource AvailableModsDropHandler}">
                                         <!-- [DAI fix] Reconfigure... -->
                                         <ListView.ContextMenu>
                                             <ContextMenu>
@@ -992,14 +950,9 @@
                                                                 <Grid Margin="{Binding DataContext.Name, RelativeSource={RelativeSource AncestorType={x:Type GroupItem}}, Converter={StaticResource ModGroupHeaderConverter}, ConverterParameter=indent, FallbackValue='0,0,16,0'}">
                                                                     <Expander x:Name="modsExpander" IsExpanded="False">
                                                                         <Border BorderThickness="1" BorderBrush="{DynamicResource DividerBrush}" Margin="16, 0, -97, 2">
-                                                                            <ListView x:Name="collectionModsList" ItemsSource="{Binding Path=Mods}" ItemContainerStyle="{StaticResource ModTooltipListViewItemStyle}" MouseDoubleClick="collectionModsList_MouseDoubleClick" ScrollViewer.HorizontalScrollBarVisibility="Disabled" PreviewMouseWheel="ScrollViewer_PreviewMouseWheel" LostFocus="collectionModsList_LostFocus">
+                                                                            <ListView x:Name="collectionModsList" ItemsSource="{Binding Path=Mods}" ItemContainerStyle="{DynamicResource ModTooltipListViewItemStyle}" MouseDoubleClick="collectionModsList_MouseDoubleClick" ScrollViewer.HorizontalScrollBarVisibility="Disabled" PreviewMouseWheel="ScrollViewer_PreviewMouseWheel" LostFocus="collectionModsList_LostFocus">
                                                                                 <ListView.View>
-                                                                                    <GridView ScrollViewer.CanContentScroll="False">
-                                                                                        <GridView.ColumnHeaderContainerStyle>
-                                                                                            <Style TargetType="{x:Type GridViewColumnHeader}" BasedOn="{StaticResource {x:Type GridViewColumnHeader}}">
-                                                                                                <Setter Property="Visibility" Value="Visible"/>
-                                                                                            </Style>
-                                                                                        </GridView.ColumnHeaderContainerStyle>
+                                                                                    <GridView ScrollViewer.CanContentScroll="False" ColumnHeaderContainerStyle="{DynamicResource CollectionHeaderStyle}">
                                                                                         <GridView.Columns>
                                                                                             <GridViewColumn Header="Title" Width="382">
                                                                                                 <GridViewColumn.CellTemplate>
@@ -1021,8 +974,8 @@
                                                                                                                     <RowDefinition Height="16"/>
                                                                                                                 </Grid.RowDefinitions>
 
-                                                                                                                <TextBlock Grid.Row="0" Text="{Binding Path=ModDetails.Title}" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}" FontWeight="SemiBold" Margin="8,0,0,0" TextTrimming="CharacterEllipsis"/>
-                                                                                                                <TextBlock Grid.Row="1" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource SecondaryFontBrush}">
+                                                                                                                <TextBlock Grid.Row="0" Text="{Binding Path=ModDetails.Title}" VerticalAlignment="Center" Style="{DynamicResource ModTitleStyle}" Margin="8,0,0,0" TextTrimming="CharacterEllipsis"/>
+                                                                                                                <TextBlock Grid.Row="1" VerticalAlignment="Center" Margin="8,0,0,0" Style="{DynamicResource ModAuthorStyle}">
                                                                                                                     <TextBlock.Text>
                                                                                                                         <Binding Path="ModDetails.Author" StringFormat="by {0}"/>
                                                                                                                     </TextBlock.Text>
@@ -1085,9 +1038,9 @@
                                                                                     </Border.Visibility>
                                                                                     <TextBlock Text="New" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentForegroundBrush}"/>
                                                                                 </Border>
-                                                                                <TextBlock Text="{Binding Path=ModDetails.Title}" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}" FontWeight="SemiBold" Margin="8,0,0,0" TextTrimming="CharacterEllipsis"/>
+                                                                                <TextBlock Text="{Binding Path=ModDetails.Title}" VerticalAlignment="Center" Style="{DynamicResource ModTitleStyle}" Margin="8,0,0,0" TextTrimming="CharacterEllipsis"/>
                                                                             </DockPanel>
-                                                                            <TextBlock Grid.Row="1" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource SecondaryFontBrush}">
+                                                                            <TextBlock Grid.Row="1" VerticalAlignment="Center" Margin="8,0,0,0" Style="{DynamicResource ModAuthorStyle}">
                                                                                 <TextBlock.Text>
                                                                                     <Binding Path="ModDetails.Author" StringFormat="by {0}"/>
                                                                                 </TextBlock.Text>
@@ -1124,7 +1077,7 @@
                                                         <GridViewColumn.CellTemplate>
                                                             <DataTemplate>
                                                                 <Grid Height="32">
-                                                                    <TextBlock Text="&#xE73E;" Style="{StaticResource GlyphTextStyle}" Foreground="{DynamicResource SuccessBrush}" Width="16" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,4,0,0" Visibility="{Binding Path=ModDetails.Title, Converter={StaticResource ModAppliedConverter}, Mode=OneWay}"/>
+                                                                    <Control Template="{DynamicResource AppliedMarkTemplate}" Focusable="False" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,4,0,0" Visibility="{Binding Path=ModDetails.Title, Converter={StaticResource ModAppliedConverter}, Mode=OneWay}"/>
                                                                 </Grid>
                                                             </DataTemplate>
                                                         </GridViewColumn.CellTemplate>
@@ -1180,7 +1133,7 @@
                             </ctrl:FrostyTabItem>
                             <!-- DAVExtender(Dex) Mods -->
                             <ctrl:FrostyTabItem x:Name="dexTabItem" Header="DAVExtender(Dex) Mods" Visibility="Collapsed">
-                                <DockPanel x:Name="dexPagePanel">
+                                <DockPanel x:Name="dexPagePanel" TextElement.FontWeight="Normal">
                                     <StackPanel DockPanel.Dock="Top" Margin="12,8,12,8">
                                         <TextBlock x:Name="dexHintText" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryFontBrush}" Margin="0,0,0,4"/>
                                         <TextBlock>
@@ -1245,7 +1198,7 @@
                             </ctrl:FrostyTabItem>
                             <!-- Installed Plugins -->
                             <ctrl:FrostyTabItem Header="Installed Plugins">
-                                <ListView x:Name="LoadedPluginsList">
+                                <ListView x:Name="LoadedPluginsList" FontWeight="Normal">
                                     <ListView.View>
                                         <ctrl:FrostyAutoSizedGridView>
                                             <GridView.Columns>
@@ -1284,7 +1237,7 @@
                             <!-- Log -->
                             <ctrl:FrostyTabItem Header="Log">
                                 <Grid>
-                                    <Border BorderBrush="{DynamicResource DividerBrush}" RenderOptions.EdgeMode="Aliased" BorderThickness="0">
+                                    <Border x:Name="logBorder" BorderBrush="{DynamicResource DividerBrush}" RenderOptions.EdgeMode="Aliased" BorderThickness="0">
                                         <!-- [Fork] long lines wrap to the panel width; LogTextWrapping and LogScrollBar are set from the Wrap Log Text option -->
                                         <TextBox x:Name="tb" FontFamily="Consolas" IsReadOnly="True" TextWrapping="{DynamicResource LogTextWrapping}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="{DynamicResource LogScrollBar}" Background="{DynamicResource ListBackground}" Foreground="{DynamicResource FontColor}" BorderThickness="0" Padding="8,6,8,6" TextChanged="logTextBox_TextChanged"/>
                                     </Border>
@@ -1292,7 +1245,7 @@
                             </ctrl:FrostyTabItem>
                         </ctrl:FrostyTabControl>
 
-                        <Grid Grid.Row="1" Height="1" Background="{DynamicResource DividerBrush}"/>
+                        <Grid x:Name="availableDivider" Grid.Row="1" Height="1" Background="{DynamicResource DividerBrush}"/>
 
                         <ctrl:FrostyDetachedTabControl Grid.Row="2" x:Name="availableModsTabContent" Foreground="{DynamicResource FontColor}" Margin="0,0,0,26" />
 
@@ -1345,7 +1298,7 @@
 
                 <!-- Applied Mods / Mod Description / Conflicts -->
                 <ctrl:FrostyDockablePanel x:Name="appliedPanel" Grid.Column="1" TitleBarVisible="False" Margin="3,0,0,0">
-                    <Grid Background="{DynamicResource ListBackground}">
+                    <Grid x:Name="appliedPanelGrid" Background="{DynamicResource ListBackground}">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="1"/>
@@ -1488,7 +1441,7 @@
 
                             <!-- Applied Mods -->
                             <ctrl:FrostyTabItem x:Name="appliedModsTabItem" Header="Applied Mods">
-                                <Grid>
+                                <Grid x:Name="appliedTabGrid" TextElement.FontWeight="Normal">
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="38"/>
                                         <RowDefinition Height="*" MinHeight="80"/>
@@ -1496,8 +1449,8 @@
                                     </Grid.RowDefinitions>
 
                                     <Border x:Name="appliedToolbar" Grid.Row="0" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
-                                        <DockPanel Margin="8,0,8,0">
-                                            <Border DockPanel.Dock="Left">
+                                        <DockPanel x:Name="appliedToolbarDock" Margin="8,0,8,0">
+                                            <Border x:Name="appliedButtonsGroup" DockPanel.Dock="Left">
                                                 <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
                                                     <!-- Down Button -->
                                                     <Button x:Name="downButton" Width="28" Height="26" IsEnabled="False" Click="downButton_Click" ToolTip="Move mod down in list &#x0a;Shift click to move down 5 spaces &#x0a;Ctrl Shift click to move to bottom">
@@ -1522,9 +1475,9 @@
                                             </Border>
 
                                             <!-- Loading Order -->
-                                            <Border DockPanel.Dock="Right">
+                                            <Border x:Name="orderGroup" DockPanel.Dock="Right">
                                                 <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
-                                                    <TextBlock Margin="6,0,0,0" Text="Load Order:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                                                    <TextBlock x:Name="orderLabel" Margin="6,0,0,0" Text="Load Order:" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
                                                     <!-- [Fork] was List/Priority; still saved by index -->
                                                     <ComboBox x:Name="orderComboBox" Width="100" Height="24" Margin="6,0,0,0" Padding="4,2,4,2" SelectionChanged="orderComboBox_SelectionChanged" ToolTip="{Binding Path=SelectedItem.ToolTip, RelativeSource={RelativeSource Self}}">
                                                         <ComboBoxItem Content="Bottom wins" ToolTip="Bottom Overrides Top"/>
@@ -1593,9 +1546,9 @@
                                                     </Button>
                                                     <Image Grid.Column="1" Source="{Binding Path=ModIcon}" Margin="8,0,0,0" Width="16" RenderOptions.BitmapScalingMode="Fant" ToolTip="{Binding Path=ModTooltip}"/>
                                                     <TextBlock x:Name="modNameText" Grid.Column="2" FontWeight="{Binding Path=ModFontWeight}" Text="{Binding Path=ModDisplayName}" TextTrimming="CharacterEllipsis" Margin="8,0,0,0" VerticalAlignment="Center" HorizontalAlignment="{Binding Path=ModHorizontalAlignment}" ToolTip="{Binding Path=ModTooltip}"/>
-                                                    <TextBlock Grid.Column="3" Text="{Binding Path=ModPriority}" Margin="8,0,8,0" VerticalAlignment="Center" HorizontalAlignment="Right" Foreground="{DynamicResource SecondaryFontBrush}"/>
-                                                    <Border Grid.Column="4" BorderThickness="0" Padding="0,1,0,1" CornerRadius="3" Background="{DynamicResource BadgeBackgroundBrush}" VerticalAlignment="Center" HorizontalAlignment="Right" Width="30">
-                                                        <TextBlock Text="{Binding Path=ModIndex}" HorizontalAlignment="Center" Foreground="{DynamicResource BadgeForegroundBrush}" />
+                                                    <TextBlock Grid.Column="3" Text="{Binding Path=ModPriority}" Margin="8,0,8,0" VerticalAlignment="Center" HorizontalAlignment="Right" Style="{DynamicResource PriorityTextStyle}"/>
+                                                    <Border Grid.Column="4" Style="{DynamicResource IndexBoxStyle}" VerticalAlignment="Center" HorizontalAlignment="Right" Width="30">
+                                                        <TextBlock Text="{Binding Path=ModIndex}" HorizontalAlignment="Center" Style="{DynamicResource IndexTextStyle}"/>
                                                     </Border>
                                                 </Grid>
                                                 <DataTemplate.Triggers>
@@ -1626,7 +1579,7 @@
 
                                             <Border Grid.Row="0" Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
                                                 <DockPanel Margin="10,5,8,5" LastChildFill="True">
-                                                    <Button x:Name="appliedModDetailsButton" DockPanel.Dock="Right" Style="{StaticResource GhostButtonStyle}" Height="26" Padding="8,0,10,0" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="Show this mod's full description, screenshots and affected files in the Description tab" Click="appliedModDetailsButton_Click">
+                                                    <Button x:Name="appliedModDetailsButton" DockPanel.Dock="Right" Style="{DynamicResource GhostButtonStyle}" Height="26" Padding="8,0,10,0" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip="Show this mod's full description, screenshots and affected files in the Description tab" Click="appliedModDetailsButton_Click">
                                                         <StackPanel Orientation="Horizontal">
                                                             <TextBlock Text="&#xE946;" Style="{StaticResource GlyphTextStyle}" Foreground="{DynamicResource IconBrush}" VerticalAlignment="Center"/>
                                                             <TextBlock Text="Full Details" Margin="6,0,0,0" VerticalAlignment="Center"/>
@@ -1662,15 +1615,15 @@
                             <ctrl:FrostyTabItem x:Name="modDescTabItem" Header="Description" Visibility="Collapsed"/>
                             <!-- Conflicts -->
                             <ctrl:FrostyTabItem x:Name="conflictsTabItem" Header="Resources" Visibility="Collapsed">
-                                <Grid>
+                                <Grid x:Name="conflictsTabGrid" TextElement.FontWeight="Normal">
                                     <Grid.RowDefinitions>
                                         <RowDefinition Height="38"/>
                                         <RowDefinition Height="*"/>
                                     </Grid.RowDefinitions>
 
-                                    <Border Grid.Row="0" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
-                                        <DockPanel Margin="8,0,8,0">
-                                            <Border DockPanel.Dock="Left">
+                                    <Border x:Name="conflictsToolbar" Grid.Row="0" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
+                                        <DockPanel x:Name="conflictsToolbarDock" Margin="8,0,8,0">
+                                            <Border x:Name="conflictsGroup" DockPanel.Dock="Left">
                                                 <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
                                                     <CheckBox x:Name="showOnlyReplacementsCheckBox" VerticalAlignment="Center" Margin="0,0,0,0" Checked="PART_ShowOnlyReplacementsCheckBox_Checked" Unchecked="PART_ShowOnlyReplacementsCheckBox_Unchecked" IsChecked="False" ToolTip="Filter the list so only resources with conflicts are shown." Foreground="{DynamicResource FontColor}">
                                                         <TextBlock Text="Show conflicts only" Margin="4,-1,0,0" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}"/>
@@ -1682,7 +1635,7 @@
                                         </DockPanel>
                                     </Border>
 
-                                    <Border Grid.Row="1" Background="{DynamicResource ListBackground}" Margin="0">
+                                    <Border x:Name="conflictsListBorder" Grid.Row="1" Background="{DynamicResource ListBackground}" Margin="0">
                                         <ListView x:Name="conflictsListView" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Standard" ScrollViewer.CanContentScroll="True">
                                             <ListView.Resources>
                                                 <local:ModPrimaryActionConverter x:Key="ModPrimaryActionConverter"/>
@@ -1724,7 +1677,7 @@
                             </ctrl:FrostyTabItem>
                         </ctrl:FrostyTabControl>
 
-                        <Grid Grid.Row="1" Height="1" Background="{DynamicResource DividerBrush}"/>
+                        <Grid x:Name="appliedDivider" Grid.Row="1" Height="1" Background="{DynamicResource DividerBrush}"/>
 
                         <ctrl:FrostyDetachedTabControl Grid.Row="2" x:Name="tabContent" Foreground="{DynamicResource FontColor}" Grid.ColumnSpan="2"/>
 
@@ -1786,27 +1739,27 @@
             <Border x:Name="v2TopBar" Grid.Row="0" Background="{DynamicResource MenuItemBackground}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
                 <DockPanel Height="48" Margin="12,0,12,0">
                     <StackPanel x:Name="v2TopRight" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button x:Name="v2ThemeButton" Style="{StaticResource GhostButtonStyle}" Height="32" Padding="10,0,10,0" ToolTip="Pick a theme" Click="v2ThemeButton_Click">
+                        <Button x:Name="v2ThemeButton" Style="{DynamicResource GhostButtonStyle}" Height="32" Padding="10,0,10,0" ToolTip="Pick a theme" Click="v2ThemeButton_Click">
                             <StackPanel Orientation="Horizontal">
                                 <Viewbox Width="16" Height="16" Margin="0,0,7,0"><Path Style="{StaticResource LineIconStyle}" Data="{StaticResource LucidePalette}"/></Viewbox>
                                 <TextBlock Text="Theme" VerticalAlignment="Center"/>
                                 <Viewbox Width="12" Height="12" Margin="6,1,0,0"><Path Style="{StaticResource LineIconStyle}" Data="{StaticResource LucideChevronDown}"/></Viewbox>
                             </StackPanel>
                         </Button>
-                        <Button x:Name="v2ToolsButton" Style="{StaticResource GhostButtonStyle}" Height="32" Padding="10,0,10,0" Margin="4,0,0,0" ToolTip="The Tools menu" Click="v2MenuButton_Click">
+                        <Button x:Name="v2ToolsButton" Style="{DynamicResource GhostButtonStyle}" Height="32" Padding="10,0,10,0" Margin="4,0,0,0" ToolTip="The Tools menu" Click="v2MenuButton_Click">
                             <StackPanel Orientation="Horizontal">
                                 <Viewbox Width="16" Height="16" Margin="0,0,7,0"><Path Style="{StaticResource LineIconStyle}" Data="{StaticResource LucideWrench}"/></Viewbox>
                                 <TextBlock Text="Tools" VerticalAlignment="Center"/>
                                 <Viewbox Width="12" Height="12" Margin="6,1,0,0"><Path Style="{StaticResource LineIconStyle}" Data="{StaticResource LucideChevronDown}"/></Viewbox>
                             </StackPanel>
                         </Button>
-                        <Button x:Name="v2OptionsButton" Style="{StaticResource GhostButtonStyle}" Height="32" Padding="10,0,10,0" Margin="4,0,0,0" ToolTip="Options" Click="optionsMenuItem_Click">
+                        <Button x:Name="v2OptionsButton" Style="{DynamicResource GhostButtonStyle}" Height="32" Padding="10,0,10,0" Margin="4,0,0,0" ToolTip="Options" Click="optionsMenuItem_Click">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="&#xE713;" Style="{StaticResource GlyphTextStyle}" Foreground="{DynamicResource IconBrush}" Margin="0,0,7,0"/>
                                 <TextBlock Text="Options" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
-                        <Button x:Name="v2HelpButton" Style="{StaticResource GhostButtonStyle}" Height="32" Padding="10,0,10,0" Margin="4,0,0,0" ToolTip="The Help menu" Click="v2MenuButton_Click">
+                        <Button x:Name="v2HelpButton" Style="{DynamicResource GhostButtonStyle}" Height="32" Padding="10,0,10,0" Margin="4,0,0,0" ToolTip="The Help menu" Click="v2MenuButton_Click">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="&#xE946;" Style="{StaticResource GlyphTextStyle}" Foreground="{DynamicResource IconBrush}" Margin="0,0,7,0"/>
                                 <TextBlock Text="Help" VerticalAlignment="Center"/>
@@ -1819,7 +1772,7 @@
                         <RadioButton x:Name="v2PluginsTab" Content="Plugins" GroupName="v2Pages" Style="{StaticResource V2PageTabStyle}" Checked="v2PageTab_Checked"/>
                         <RadioButton x:Name="v2DexTab" Content="Dex Mods" GroupName="v2Pages" Style="{StaticResource V2PageTabStyle}" Visibility="Collapsed" Checked="v2PageTab_Checked"/>
                         <RadioButton x:Name="v2LogTab" Content="Log" GroupName="v2Pages" Style="{StaticResource V2PageTabStyle}" Checked="v2PageTab_Checked"/>
-                        <Button x:Name="v2CompactButton" Style="{StaticResource GhostButtonStyle}" Height="32" Padding="10,0,10,0" Margin="10,0,0,0" Click="v2CompactButton_Click">
+                        <Button x:Name="v2CompactButton" Style="{DynamicResource GhostButtonStyle}" Height="32" Padding="10,0,10,0" Margin="10,0,0,0" Click="v2CompactButton_Click">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock x:Name="v2CompactGlyph" Text="&#xE70E;" Style="{StaticResource GlyphTextStyle}" FontSize="11" Foreground="{DynamicResource IconBrush}" Margin="0,0,7,0"/>
                                 <TextBlock x:Name="v2CompactText" Text="Smaller Header" VerticalAlignment="Center"/>
@@ -1847,7 +1800,7 @@
                         <Image x:Name="v2GameIcon" Width="72" Height="72" RenderOptions.BitmapScalingMode="HighQuality"/>
                     </Border>
                     <StackPanel x:Name="v2HeaderText" Margin="22,16,170,18">
-                        <Button x:Name="v2SwitchGameButton" Style="{StaticResource GhostButtonStyle}" HorizontalAlignment="Left" Height="24" Padding="6,0,8,0" Margin="-6,0,0,0" ToolTip="Pick another game. The Mod Manager restarts with the Load Profile window." Click="launchConfigurationWindow_Click">
+                        <Button x:Name="v2SwitchGameButton" Style="{DynamicResource GhostButtonStyle}" HorizontalAlignment="Left" Height="24" Padding="6,0,8,0" Margin="-6,0,0,0" ToolTip="Pick another game. The Mod Manager restarts with the Load Profile window." Click="launchConfigurationWindow_Click">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="&#xE8AB;" Style="{StaticResource GlyphTextStyle}" FontSize="12" Foreground="{DynamicResource SecondaryFontBrush}" Margin="0,0,6,0"/>
                                 <TextBlock Text="Switch game" FontSize="12" Foreground="{DynamicResource SecondaryFontBrush}" VerticalAlignment="Center"/>
@@ -1916,11 +1869,11 @@
                             <Border x:Name="v2Sidebar" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,1,0" Background="{DynamicResource SurfaceAltBrush}">
                                 <DockPanel>
                                     <DockPanel DockPanel.Dock="Top" Margin="12,8,8,4">
-                                        <Button x:Name="v2NewCategoryButton" DockPanel.Dock="Right" Style="{StaticResource GhostButtonStyle}" Height="22" Padding="6,0,6,0" ToolTip="Make a new category (Manual Mod Categories)" Click="v2NewCategoryButton_Click">
+                                        <Button x:Name="v2NewCategoryButton" DockPanel.Dock="Right" Style="{DynamicResource GhostButtonStyle}" Height="22" Padding="6,0,6,0" ToolTip="Make a new category (Manual Mod Categories)" Click="v2NewCategoryButton_Click">
                                             <TextBlock Text="+ New" FontSize="11.5" Foreground="{DynamicResource SecondaryFontBrush}"/>
                                         </Button>
-                                        <Button x:Name="v2CollapseAllButton" DockPanel.Dock="Right" Style="{StaticResource GhostButtonStyle}" Width="22" Height="22" Padding="0" Margin="0,0,2,0" ToolTip="Collapse all categories" Click="v2CollapseAll_Click"><Path Data="M1,5 L5,1 L9,5 M1,10 L5,6 L9,10" Stroke="{DynamicResource IconBrush}" StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="11" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"/></Button>
-                                        <Button x:Name="v2ExpandAllButton" DockPanel.Dock="Right" Style="{StaticResource GhostButtonStyle}" Width="22" Height="22" Padding="0" Margin="0,0,2,0" ToolTip="Expand all categories" Click="v2ExpandAll_Click"><Path Data="M1,1 L5,5 L9,1 M1,6 L5,10 L9,6" Stroke="{DynamicResource IconBrush}" StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="11" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"/></Button>
+                                        <Button x:Name="v2CollapseAllButton" DockPanel.Dock="Right" Style="{DynamicResource GhostButtonStyle}" Width="22" Height="22" Padding="0" Margin="0,0,2,0" ToolTip="Collapse all categories" Click="v2CollapseAll_Click"><Path Data="M1,5 L5,1 L9,5 M1,10 L5,6 L9,10" Stroke="{DynamicResource IconBrush}" StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="11" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"/></Button>
+                                        <Button x:Name="v2ExpandAllButton" DockPanel.Dock="Right" Style="{DynamicResource GhostButtonStyle}" Width="22" Height="22" Padding="0" Margin="0,0,2,0" ToolTip="Expand all categories" Click="v2ExpandAll_Click"><Path Data="M1,1 L5,5 L9,1 M1,6 L5,10 L9,6" Stroke="{DynamicResource IconBrush}" StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="11" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"/></Button>
                                         <TextBlock Text="CATEGORIES" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryFontBrush}" VerticalAlignment="Center"/>
                                     </DockPanel>
                                     <ListBox x:Name="v2CategoryList" Background="Transparent" BorderThickness="0" Padding="4,0,4,4" ItemTemplate="{StaticResource V2CategoryTemplate}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="v2CategoryList_SelectionChanged" MouseDoubleClick="v2CategoryList_MouseDoubleClick" PreviewKeyDown="v2CategoryList_PreviewKeyDown" ContextMenuOpening="v2CategoryList_ContextMenuOpening" dd:DragDrop.IsDropTarget="True" dd:DragDrop.DropHandler="{StaticResource V2CategoryDropHandler}">

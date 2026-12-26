@@ -12,6 +12,19 @@ Frosty Editor changes are in [EDITOR_CHANGELOG.md](EDITOR_CHANGELOG.md).
 
 Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[DS fix]`, `[SWBF2 fix]`, `[MEC fix]`, `[NFSU fix]` and `[SWBF fix]` for those games' own changes, `[Linux fix]` for Wine and Proton).
 
+## 3.0, not released yet
+
+### UI
+- `UILayout` has a third value, `Original`. `ModManagerOptionsData.GetLayout`, `LayoutValues` and `LayoutNames` are the one list for Options and the Themes menu. UIv1 is shown as Modern Frosty and UIv2 as Defunct, saved values unchanged (`FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyModManager/Windows/MainWindow.UIv2.cs`)
+- `FrostyThemeManager.SetLook` adds a control dictionary on top of a fixed theme and locks `Apply`. `KeepUsualControls` gives Options, Load Profile and the splash the usual controls back. The old PNG icons are used while a look is on (`FrostyControls/FrostyThemeManager.cs`, `FrostyControls/FrostyIconSet.cs`, `FrostyControls/Themes/Generic.xaml`, `FrostyModManager/Windows/PrelaunchWindow2.xaml.cs`, `FrostyModManager/Windows/SplashWindow.xaml.cs`)
+- `OriginalControls.xaml` holds the control styles from before the themes. `EnterOriginal` and `LeaveOriginal` change the main window's own values and put them back, like UIv2 does (`FrostyModManager/OriginalLook.cs` (new), `FrostyModManager/Themes/OriginalControls.xaml` (new), `FrostyModManager/Windows/MainWindow.Original.cs` (new), `FrostyModManager/Windows/MainWindow.xaml`, `FrostyModManager/Themes/Generic.xaml`, `FrostyModManager/App.xaml.cs`, `FrostyModManager/FrostyModManager.csproj`)
+- `LockThemes` greys out Theme and Dragon Age Day Theme while Original is picked (`FrostyPlugin/Windows/OptionsWindow.Sidebar.cs`)
+
+### Bug fixes
+- Floating Panes: `FloatPanes` calls `MovePanesBelowBar` when the bar's height isn't the saved one, since it differs per layout and Font Size (`FrostyModManager/Windows/MainWindow.FloatingPanes.cs`)
+- The selected `FrostyTabItem` is SemiBold and its content inherited that after a tab change. The tab contents now set `FontWeight` Normal (`FrostyModManager/Windows/MainWindow.xaml`)
+- `BuildOnlyVisibleRows` also runs after `LeaveUIv2`, which left every mod row built (`FrostyModManager/Windows/MainWindow.UIv2.cs`)
+
 ## Not released yet
 
 Data numbers: DAI ModData 12 -> 13, Garden Warfare 2 ModData 1 -> 2.

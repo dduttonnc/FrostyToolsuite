@@ -37,6 +37,7 @@ namespace FrostyModManager.Windows
 
         public PrelaunchWindow2()
         {
+            FrostyThemeManager.KeepUsualControls(this);
             InitializeComponent();
 
             // the Launching window shows its progress on this window's taskbar button

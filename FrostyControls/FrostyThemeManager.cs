@@ -41,6 +41,54 @@ namespace Frosty.Controls
         public static event EventHandler ThemeChanged;
 
         private static ResourceDictionary appliedTheme;
+        private static string lookTheme;
+        private static ResourceDictionary lookControls;
+
+        public static bool HasLook => lookControls != null;
+
+        // [Fork] a layout with its own control styles, which also locks the theme. null takes both away again
+        public static void SetLook(string themeName, ResourceDictionary controls)
+        {
+            Application app = Application.Current;
+            if (app == null)
+                return;
+
+            if (lookControls != null)
+                app.Resources.MergedDictionaries.Remove(lookControls);
+            lookControls = null;
+            lookTheme = themeName;
+            if (themeName != null)
+                Apply(themeName);
+            if (controls != null)
+                app.Resources.MergedDictionaries.Add(controls);
+            lookControls = controls;
+            FrostyIconSet.Refresh();
+        }
+
+        // [Fork] a window that calls this before InitializeComponent keeps the usual controls
+        public static void KeepUsualControls(FrameworkElement window)
+        {
+            if (lookControls == null)
+                return;
+
+            foreach (object key in lookControls.Keys)
+            {
+                object value = FindUsual(Application.Current.Resources, key);
+                if (value != null)
+                    window.Resources[key] = value;
+            }
+        }
+
+        private static object FindUsual(ResourceDictionary resources, object key)
+        {
+            for (int i = resources.MergedDictionaries.Count - 1; i >= 0; i--)
+            {
+                ResourceDictionary merged = resources.MergedDictionaries[i];
+                if (merged != lookControls && merged.Contains(key))
+                    return merged[key];
+            }
+            return null;
+        }
 
         // Added last so its keys win over the defaults merged into Generic.xaml; DynamicResource users update live.
         public static void Apply(string themeName)
@@ -49,6 +97,7 @@ namespace Frosty.Controls
             if (app == null)
                 return;
 
+            themeName = lookTheme ?? themeName;
             if (Array.IndexOf(ThemeNames, themeName) < 0)
                 themeName = DefaultTheme;
 

@@ -5008,24 +5008,26 @@ namespace FrostyModManager
 
         private void orderComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            Setter setter = new Setter(DockPanel.DockProperty, Dock.Top);
             switch (orderComboBox.SelectedIndex)
             {
                 case 0:
-                    setter = new Setter(DockPanel.DockProperty, Dock.Top);
                     Config.Add("ApplyModOrder", "List");
                     break;
                 case 1:
-                    setter = new Setter(DockPanel.DockProperty, Dock.Bottom);
                     Config.Add("ApplyModOrder", "Priority");
                     break;
             }
-            Style style = new Style(typeof(ListBoxItem), FindResource("AppliedModItemStyle") as Style);
-            style.Setters.Add(setter);
-            appliedModsList.ItemContainerStyle = style;
+            ApplyOrderStyle();
 
             UpdateAppliedCategories();
             updateAppliedModButtons();
+        }
+
+        private void ApplyOrderStyle()
+        {
+            Style style = new Style(typeof(ListBoxItem), FindResource("AppliedModItemStyle") as Style);
+            style.Setters.Add(new Setter(DockPanel.DockProperty, orderComboBox.SelectedIndex == 1 ? Dock.Bottom : Dock.Top));
+            appliedModsList.ItemContainerStyle = style;
         }
 
         private void LoadMenuExtensions()
