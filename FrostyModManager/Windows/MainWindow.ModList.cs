@@ -446,6 +446,7 @@ namespace FrostyModManager
                 // only the groups on screen are built, and one built again can come back with an old state, so it's set both ways
                 expander.IsExpanded = availableModsFilterTextBox.Text != "" || !foldedModGroups.Contains(name);
             UpdateSubcategoryVisibility();
+            DeselectHiddenMods();
         }
 
         private void ModGroup_Toggled(object sender, RoutedEventArgs e)
@@ -457,16 +458,61 @@ namespace FrostyModManager
                 return;
             UpdateSubcategoryVisibility();
             if (IsNotInstalledGroup(name))
-            {
                 NotInstalledGroupToggled(expander);
-                return;
-            }
-
             // not while a search shows every group open
-            if (availableModsFilterTextBox.Text != "")
-                return;
-            if (expander.IsExpanded ? foldedModGroups.Remove(name) : foldedModGroups.Add(name))
+            else if (availableModsFilterTextBox.Text == "" && (expander.IsExpanded ? foldedModGroups.Remove(name) : foldedModGroups.Add(name)))
                 Config.Add(FoldedGroupsKey, string.Join("|", foldedModGroups), ConfigScope.Game);
+            DeselectHiddenMods();
+        }
+
+        private bool deselectingHiddenMods;
+
+        // [Fork] Shift and Ctrl+A also select what is inside folded categories. A single mod stays, its description is on screen
+        private bool DeselectHiddenMods()
+        {
+            if (deselectingHiddenMods || foldedModGroups == null || availableModsList.SelectedItems.Count < 2)
+                return false;
+
+            ICollectionView view = CollectionViewSource.GetDefaultView(availableModsList.ItemsSource);
+            if (view?.Groups == null)
+                return false;
+
+            bool searching = availableModsFilterTextBox.Text != "";
+            List<string> folded = new List<string>();
+            HashSet<object> shown = new HashSet<object>();
+            foreach (CollectionViewGroup group in view.Groups.OfType<CollectionViewGroup>())
+            {
+                string path = group.Name as string;
+                bool isFolded;
+                if (searching)
+                    isFolded = availableModsList.ItemContainerGenerator.ContainerFromItem(group) is GroupItem item && FindExpander(item) is Expander expander && !expander.IsExpanded;
+                else
+                    isFolded = IsNotInstalledGroup(path) ? !notInstalledOpen : foldedModGroups.Contains(path);
+
+                if (isFolded)
+                    folded.Add(path);
+                else if (!ModCategoryGrouping.Nested || !folded.Any(parent => ModCategoryGrouping.IsSameOrInside(path, parent)))
+                    shown.UnionWith(group.Items);
+            }
+            if (folded.Count == 0)
+                return false;
+
+            List<object> hidden = availableModsList.SelectedItems.Cast<object>().Where(mod => !shown.Contains(mod)).ToList();
+            if (hidden.Count == 0)
+                return false;
+
+            deselectingHiddenMods = true;
+            try
+            {
+                foreach (object mod in hidden)
+                    availableModsList.SelectedItems.Remove(mod);
+            }
+            finally
+            {
+                deselectingHiddenMods = false;
+            }
+            ShowSelectedMod(availableModsList.SelectedItem as IFrostyMod);
+            return true;
         }
 
         // subcategories are groups of their own, shown under their parent; a folded parent hides them
@@ -518,6 +564,7 @@ namespace FrostyModManager
                     expander.IsExpanded = expanded;
             }
             UpdateSubcategoryVisibility();
+            DeselectHiddenMods();
         }
 
         private static Expander FindExpander(DependencyObject parent)

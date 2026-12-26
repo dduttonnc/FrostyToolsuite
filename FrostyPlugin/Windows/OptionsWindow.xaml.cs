@@ -1276,6 +1276,7 @@ namespace Frosty.Core.Windows
         public const string SaveFilesKey = "DeadSpaceSaveAddOnFiles";
         public const string SteamFirstKey = "DeadSpaceSteamFirst";
         public const string SteamWaitKey = "DeadSpaceSteamWait";
+        public const string FirstStartMessageKey = "DeadSpaceFirstStartMessage";
 
         [Category("Launch")]
         [DisplayName("Use Add-ons From the Game Folder")]
@@ -1289,6 +1290,12 @@ namespace Frosty.Core.Windows
         [EbxFieldMeta(EbxFieldType.Boolean)]
         [DependsOn("GameFolderAddOns")]
         public bool SaveAddOnFiles { get; set; } = true;
+
+        [Category("Launch")]
+        [DisplayName("Show the First Start Message")]
+        [Description("The first start of a new pack takes longer, because Dead Space has to prepare its shaders again. The screen can stay black for a minute or longer. When on, Frosty tells you before that start, so it doesn't look like the game locked up.\r\n\r\nTicking \"Don't ask again\" on the message turns this off.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool FirstStartMessage { get; set; } = true;
 
         [Category("Steam")]
         [DisplayName("Launch Steam First")]
@@ -1316,6 +1323,7 @@ namespace Frosty.Core.Windows
             base.Load();
             GameFolderAddOns = Config.Get<bool>(AddOnsKey, true, ConfigScope.Game);
             SaveAddOnFiles = Config.Get<bool>(SaveFilesKey, true, ConfigScope.Game);
+            FirstStartMessage = Config.Get<bool>(FirstStartMessageKey, true, ConfigScope.Game);
             SteamFirst = Config.Get<bool>(SteamFirstKey, true, ConfigScope.Game);
             SteamWait = Core.SteamFirst.ClampWait(Config.Get<int>(SteamWaitKey, Core.SteamFirst.DefaultWaitSeconds, ConfigScope.Game));
             CheckOtherFrosty = checkWasOn = Config.Get<bool>(DeadSpaceOtherFrosty.CheckKey, true, ConfigScope.Game);
@@ -1326,6 +1334,7 @@ namespace Frosty.Core.Windows
             base.Save();
             Config.Add(AddOnsKey, GameFolderAddOns, ConfigScope.Game);
             Config.Add(SaveFilesKey, SaveAddOnFiles, ConfigScope.Game);
+            Config.Add(FirstStartMessageKey, FirstStartMessage, ConfigScope.Game);
             Config.Add(SteamFirstKey, SteamFirst, ConfigScope.Game);
             Config.Add(SteamWaitKey, Core.SteamFirst.ClampWait(SteamWait), ConfigScope.Game);
             Config.Add(DeadSpaceOtherFrosty.CheckKey, CheckOtherFrosty, ConfigScope.Game);

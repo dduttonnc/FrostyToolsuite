@@ -3,9 +3,9 @@
 ============================================================
 One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilguard (DAV) and Mass Effect: Andromeda (MEA), also tested with Dead Space (2023), Star Wars Battlefront (2015), Star Wars Battlefront II (SWBF2), Mirror's Edge Catalyst and Need for Speed Unbound (NFS Unbound). https://github.com/dduttonnc/FrostyToolsuite
 
-Not released yet
+v1.9 (not released yet)
 --------
-DAI and Plants vs Zombies Garden Warfare 2: ModData is rebuilt once on the next launch, nothing to delete. In other games, only packs with collections or old-format .fbmods (most come with .archive files) are rebuilt once.
+DAI: ModData is rebuilt once on the next launch. Nothing to delete.
 
 New:
 - DAI: new 'Combine Bundle Edits' option, experimental and on by default (Options > Dragon Age Inquisition). Many character and outfit mods come with a bundle edit, which changes the list of bundles an area of the game loads. When several applied mods change the same area, Frosty now uses all their bundle edits together, DLC areas included. Before, only the edit of the mod that wins the load order counted, so characters from the other mods could lose their body, hair or clothes
@@ -13,7 +13,18 @@ New:
 - DAI: you still need the bundle edit files that come with your mods, so keep them applied. Combine Bundle Edits only combines the edits your mods bring. It doesn't find or create missing ones, so a character that no applied mod has a bundle edit for can still lose their body or clothes
 - DAI: Combine Bundle Edits doesn't change the mod files. The log lists what each mod adds and how many bundles each combined area has. Converted .daimods and other old-format mods count too, but that is only tested with made-up ones. It may not work with all mods: if something is missing or an area won't load, turn it off to compare. Changing the option rebuilds ModData
 
+Not released yet
+--------
+ModData is rebuilt once on the next launch, in every game. Nothing to delete.
+
+Dead Space:
+- Frosty now warns whenever the game's own files have mods in them from another Frosty version, also when its backup folder was moved, deleted or never made. If you see it, repair the game in Steam or the EA app, then start Frosty again. An old backup folder next to clean game files no longer triggers the warning (tested on Steam, EA app untested)
+- Frosty shows a message before a new pack's first start. Dead Space prepares its shaders again for every new pack, so the screen can stay black for a minute or longer. Later starts are faster. Turn the message off with "Don't ask again" or in Options > Dead Space
+
 Bug Fixes:
+- Settings are now saved to a new file first, which then takes the place of the old one. Before, the settings file was emptied at the start of every save, so a crash or power cut at that moment could lose all your packs
+- Selecting mods with Shift or Ctrl+A in Available Mods no longer also selects the ones inside folded categories. Before, Uninstall removed those hidden mods too
+- A mod that edits a game text or mesh shaders keeps its edits when a mod earlier in the load order only adds the same file to more places in the game. Before, the edits were lost without a word in the log (found by wannkunstbeikor and Dyvinia)
 - DAI and Plants vs Zombies Garden Warfare 2: new textures, meshes and other files that mods add to some bundles (in DAI the DLC, item pack and multiplayer ones) now go in the order the game expects. The wrong order crashed Garden Warfare 2 on the loading screen (found by BreakfastBrainz2)
 - Changing a mod that is inside a collection, only the .archive file of an old-format mod, or a mod file while ModData is being built now rebuilds ModData. Before, Frosty said ModData was up to date and kept the old version of the mod until you rebuilt it yourself
 - Collections: the log now warns when a mod is left out because the collection was made with another version of it. To use the new version, make the collection again

@@ -636,6 +636,22 @@ namespace Frosty.ModSupport
             App.Logger.LogWarning("{0}: {1} was saved by a plugin that isn't loaded for this game, so it is left unchanged", mod, resource.Name);
         }
 
+        // [Fork] an earlier mod that only adds the game's file to more bundles leaves a plain copy of it, which an edit takes the place of
+        private bool CanEditOver(AssetEntry plain, AssetEntry original, bool hasHandler, IResourceContainer fmod, BaseModResource resource)
+        {
+            if (!hasHandler)
+            {
+                WarnNoHandler(fmod, resource);
+                return false;
+            }
+
+            if (original != null && (plain.Sha1 == original.Sha1 || (original.Sha1 == Sha1.Zero && plain.Sha1 == Utils.GenerateSha1(NativeReader.ReadInStream(m_am.GetRawStream(original))))))
+                return true;
+
+            App.Logger.LogWarning("{0}: an earlier mod has its own full version of {1}, so this mod's edits to it are left out", (fmod as IFrostyMod)?.ModDetails?.Title ?? "A mod", resource.Name);
+            return false;
+        }
+
         private void ProcessModResources(IResourceContainer fmod)
         {
             // Bundle whitelist may not contain the chunk bundle. This adds it to prevent issues
@@ -679,9 +695,12 @@ namespace Frosty.ModSupport
                             HandlerExtraData extraData;
                             byte[] data = fmod.GetResourceData(resource);
 
-                            // [DAV fix] a plain copy an earlier mod put here is replaced, as a later plain copy would have done
-                            if (combineSwap && m_modifiedEbx.TryGetValue(resource.Name, out EbxAssetEntry plain) && !(plain.ExtraData is HandlerExtraData))
+                            if (m_modifiedEbx.TryGetValue(resource.Name, out EbxAssetEntry plain) && !(plain.ExtraData is HandlerExtraData))
                             {
+                                // [DAV fix] swap mods replace any plain copy, as a later plain copy would have done
+                                if (!combineSwap && !CanEditOver(plain, m_am.GetEbxEntry(resource.Name), App.PluginManager.GetCustomHandler((uint)resource.Handler) != null, fmod, resource))
+                                    goto label_add_bundles;
+
                                 ReleaseArchiveRef(plain.Sha1);
                                 if (m_modifiedEbx.TryRemove(resource.Name, out _))
                                     m_numArchiveEntries--;
@@ -794,6 +813,16 @@ namespace Frosty.ModSupport
 
                             byte[] data = fmod.GetResourceData(resource);
 
+                            if (m_modifiedRes.TryGetValue(resource.Name, out ResAssetEntry plain) && !(plain.ExtraData is HandlerExtraData))
+                            {
+                                if (!CanEditOver(plain, m_am.GetResEntry(resource.Name), App.PluginManager.GetCustomHandler((ResourceType)plain.ResType) != null, fmod, resource))
+                                    goto label_add_bundles;
+
+                                ReleaseArchiveRef(plain.Sha1);
+                                if (m_modifiedRes.TryRemove(resource.Name, out _))
+                                    m_numArchiveEntries--;
+                            }
+
                             if (m_modifiedRes.TryGetValue(resource.Name, out ResAssetEntry entry))
                             {
                                 extraData = (HandlerExtraData)entry.ExtraData;
@@ -903,6 +932,17 @@ namespace Frosty.ModSupport
                         {
                             HandlerExtraData extraData;
                             byte[] data = fmod.GetResourceData(resource);
+
+                            if (m_modifiedChunks.TryGetValue(guid, out ChunkAssetEntry plain) && !(plain.ExtraData is HandlerExtraData))
+                            {
+                                bool hasHandler = (uint)resource.Handler == 0xBD9BFB65 || App.PluginManager.GetCustomHandler((uint)resource.Handler) != null;
+                                if (!CanEditOver(plain, m_am.GetChunkEntry(guid), hasHandler, fmod, resource))
+                                    goto label_add_bundles;
+
+                                ReleaseArchiveRef(plain.Sha1);
+                                if (m_modifiedChunks.TryRemove(guid, out _))
+                                    m_numArchiveEntries--;
+                            }
 
                             if (m_modifiedChunks.TryGetValue(guid, out ChunkAssetEntry entry))
                             {
@@ -3059,7 +3099,10 @@ namespace Frosty.ModSupport
             }
 
             if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace))
+            {
                 SteamFirst.Wait(m_fs.BasePath, Logger, cancelToken);
+                ShowFirstStartMessage(modDataPath);
+            }
 
             // launch the game (redirecting to the modPath directory)
             Logger.Log("Launching Game");
@@ -3229,6 +3272,22 @@ namespace Frosty.ModSupport
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern bool CreateHardLink(string fileName, string existingFileName, IntPtr securityAttributes);
+
+        // [DS fix] Windows keeps shaders per exe path, so a new pack starts without any and looks frozen
+        private static void ShowFirstStartMessage(string modDataPath)
+        {
+            if (File.Exists(Path.Combine(modDataPath, LastStartFileName)) || !Config.Get<bool>(Frosty.Core.Windows.DeadSpaceOptionsData.FirstStartMessageKey, true, ConfigScope.Game))
+                return;
+
+            bool dontAsk = false;
+            FrostyMessageBox.Show("This is the first start of this pack. Dead Space has to prepare its shaders, so the screen can stay black for a minute or longer.\r\n\r\nPlease don't close the game. The next start will be faster.",
+                "Dead Space: First Start", System.Windows.MessageBoxButton.OK, ref dontAsk);
+            if (dontAsk)
+            {
+                Config.Add(Frosty.Core.Windows.DeadSpaceOptionsData.FirstStartMessageKey, false, ConfigScope.Game);
+                Config.Save();
+            }
+        }
 
         // [DS fix] hard links to the exe, its DLLs and add-ons in the game folder (same drive, no extra space), checked each launch so a game update or a new add-on is picked up
         private static string PrepareExeInModData(string basePath, string modDataPath)

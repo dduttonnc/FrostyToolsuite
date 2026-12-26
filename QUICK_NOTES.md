@@ -8,16 +8,27 @@ Tested games: DAI, DAV, MEA, Dead Space (2023), Star Wars Battlefront (2015), SW
 
 Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
-## Not released yet
+## 1.9 (not released yet)
 
-DAI and Plants vs Zombies Garden Warfare 2: ModData is rebuilt once on the next launch, nothing to delete. In other games, only packs with collections or old-format .fbmods (most come with .archive files) are rebuilt once.
+DAI: ModData is rebuilt once on the next launch. Nothing to delete.
 
 ### New
 - DAI: Combine Bundle Edits (experimental, on by default): when several mods change the same area, all their bundle edits now count. Before, only the top mod's did
 - DAI: bundle edits now work in any load order, so you no longer have to place them first or last. Order still matters when mods change the same textures or meshes
 - DAI: keep using the bundle edit files that come with your mods, since Frosty doesn't create missing ones. If something is missing in game, turn the option off in Options > Dragon Age Inquisition to compare
 
+## Not released yet
+
+ModData is rebuilt once on the next launch, in every game. Nothing to delete.
+
+### Dead Space
+- The warning about mods another Frosty version left in the game's own files now also shows when there is no backup folder (tested on Steam, EA app untested)
+- Frosty tells you before a new pack's first start that the screen can stay black for a minute or longer
+
 ### Bug fixes
+- A crash or power cut while Frosty saves its settings can no longer lose your packs
+- Shift and Ctrl+A no longer select mods hidden in folded categories, so Uninstall can't remove them by accident
+- Text and mesh shader edits no longer get lost when an earlier mod only adds the same file to more places (found by wannkunstbeikor and Dyvinia)
 - DAI and Garden Warfare 2: files that mods add to DLC and some other bundles now go in the order the game expects. The wrong order could crash the game (found by BreakfastBrainz2)
 - ModData is rebuilt when you change a mod inside a collection, a mod's .archive file, or a mod while ModData is being built
 - The log warns when a collection leaves a mod out because its version changed
