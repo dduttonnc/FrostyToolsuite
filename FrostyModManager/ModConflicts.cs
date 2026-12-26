@@ -45,11 +45,20 @@ namespace FrostyModManager
             public FrostyAppliedMod Applied;
             public string Title;
             public string FileName;
-            public HashSet<string> Files = new HashSet<string>();
+            public Dictionary<string, Sha1> Files = new Dictionary<string, Sha1>();
+            public Dictionary<string, Sha1> Chunks = new Dictionary<string, Sha1>();
             public HashSet<string> Looks = new HashSet<string>();
         }
 
-        private static readonly Dictionary<string, KeyValuePair<DateTime, List<KeyValuePair<string, bool>>>> cache = new Dictionary<string, KeyValuePair<DateTime, List<KeyValuePair<string, bool>>>>();
+        private class ModFile
+        {
+            public string Name;
+            public Sha1 Sha1;
+            public bool IsLook;
+            public bool IsChunk;
+        }
+
+        private static readonly Dictionary<string, KeyValuePair<DateTime, List<ModFile>>> cache = new Dictionary<string, KeyValuePair<DateTime, List<ModFile>>>();
 
         public static bool Enabled => Config.Get<bool>("WarnModConflicts", true);
 
@@ -67,11 +76,11 @@ namespace FrostyModManager
                 {
                     if (mod == null)
                         continue;
-                    foreach (KeyValuePair<string, bool> file in ReadFiles(mod))
+                    foreach (ModFile file in ReadFiles(mod))
                     {
-                        entry.Files.Add(file.Key);
-                        if (file.Value)
-                            entry.Looks.Add(file.Key);
+                        (file.IsChunk ? entry.Chunks : entry.Files)[file.Name] = file.Sha1;
+                        if (file.IsLook)
+                            entry.Looks.Add(file.Name);
                     }
                 }
                 entries.Add(entry);
@@ -81,7 +90,7 @@ namespace FrostyModManager
             Dictionary<string, List<int>> owners = new Dictionary<string, List<int>>();
             for (int i = 0; i < entries.Count; i++)
             {
-                foreach (string file in entries[i].Files)
+                foreach (string file in entries[i].Files.Keys)
                 {
                     if (!owners.TryGetValue(file, out List<int> list))
                         owners.Add(file, list = new List<int>());
@@ -95,7 +104,9 @@ namespace FrostyModManager
             {
                 for (int lo = 0; lo < hi; lo++)
                 {
-                    List<string> shared = entries[lo].Files.Where(file => entries[hi].Files.Contains(file)).ToList();
+                    // two different textures can have the same header, only their chunks tell them apart
+                    bool sameChunks = !entries[lo].Chunks.Any(chunk => entries[hi].Chunks.TryGetValue(chunk.Key, out Sha1 sha1) && !IsSame(sha1, chunk.Value));
+                    List<string> shared = entries[lo].Files.Where(file => entries[hi].Files.TryGetValue(file.Key, out Sha1 sha1) && !(sameChunks && IsSame(sha1, file.Value))).Select(file => file.Key).ToList();
                     if (shared.Count == 0)
                         continue;
 
@@ -147,7 +158,7 @@ namespace FrostyModManager
                 }
                 foreach (int i in mods)
                 {
-                    int total = files.Count(file => entries[i].Files.Contains(file));
+                    int total = files.Count(file => entries[i].Files.ContainsKey(file));
                     int wins = files.Count(file => owners[file].Last() == i);
                     group.Mods.Add(new ModConflictMod { Applied = entries[i].Applied, Title = entries[i].Title, Detail = $"shows {wins} of its {total} file(s) here" });
                 }
@@ -176,8 +187,10 @@ namespace FrostyModManager
 
         private static bool IsLook(uint resType) => resType == (uint)ResourceType.DxTexture || resType == (uint)ResourceType.Texture || resType == (uint)ResourceType.MeshSet;
 
-        // each file as type/name, with true for a mesh or texture
-        private static List<KeyValuePair<string, bool>> ReadFiles(FrostyMod mod)
+        private static bool IsSame(Sha1 a, Sha1 b) => a == b && a != Sha1.Zero;
+
+        // each file as type/name
+        private static List<ModFile> ReadFiles(FrostyMod mod)
         {
             DateTime stamp;
             try
@@ -186,22 +199,23 @@ namespace FrostyModManager
             }
             catch (Exception)
             {
-                return new List<KeyValuePair<string, bool>>();
+                return new List<ModFile>();
             }
-            if (cache.TryGetValue(mod.Path, out KeyValuePair<DateTime, List<KeyValuePair<string, bool>>> cached) && cached.Key == stamp)
+            if (cache.TryGetValue(mod.Path, out KeyValuePair<DateTime, List<ModFile>> cached) && cached.Key == stamp)
                 return cached.Value;
 
-            List<KeyValuePair<string, bool>> files = new List<KeyValuePair<string, bool>>();
+            List<ModFile> files = new List<ModFile>();
             try
             {
                 if (mod.NewFormat)
                 {
                     foreach (BaseModResource resource in mod.Resources)
                     {
-                        if (resource.HasHandler || (resource.Type != ModResourceType.Ebx && resource.Type != ModResourceType.Res))
+                        // [Fork] bundle edits list files without data of their own, those change nothing in the other mod
+                        if (resource.HasHandler || !resource.IsModified || (resource.Type != ModResourceType.Ebx && resource.Type != ModResourceType.Res && resource.Type != ModResourceType.Chunk))
                             continue;
                         bool look = resource is ResResource res && IsLook(res.ResType);
-                        files.Add(new KeyValuePair<string, bool>(resource.Type.ToString().ToLower() + "/" + resource.Name.ToLower(), look));
+                        files.Add(new ModFile { Name = resource.Type.ToString().ToLower() + "/" + resource.Name.ToLower(), Sha1 = resource.Sha1, IsLook = look, IsChunk = resource.Type == ModResourceType.Chunk });
                     }
                 }
                 else
@@ -212,10 +226,10 @@ namespace FrostyModManager
                     foreach (DbObject resource in modObj.GetValue<DbObject>("resources"))
                     {
                         string type = resource.GetValue<string>("type", "");
-                        if ((type != "ebx" && type != "res") || resource.GetValue<bool>("isRemoval", false))
+                        if ((type != "ebx" && type != "res" && type != "chunk") || resource.GetValue<bool>("isRemoval", false))
                             continue;
                         bool look = type == "res" && IsLook((uint)resource.GetValue<int>("resType", 0));
-                        files.Add(new KeyValuePair<string, bool>(type + "/" + resource.GetValue<string>("name", "").ToLower(), look));
+                        files.Add(new ModFile { Name = type + "/" + resource.GetValue<string>("name", "").ToLower(), Sha1 = resource.GetValue<Sha1>("sha1"), IsLook = look, IsChunk = type == "chunk" });
                     }
                 }
             }
@@ -224,7 +238,7 @@ namespace FrostyModManager
                 files.Clear();
             }
 
-            cache[mod.Path] = new KeyValuePair<DateTime, List<KeyValuePair<string, bool>>>(stamp, files);
+            cache[mod.Path] = new KeyValuePair<DateTime, List<ModFile>>(stamp, files);
             return files;
         }
     }
