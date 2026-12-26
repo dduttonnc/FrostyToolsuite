@@ -21,8 +21,12 @@ namespace Frosty.Core.Mod
             if (!(resource is RuntimeEbxResource) && !(resource is RuntimeResResource) && !(resource is RuntimeChunkResource))
                 throw new InvalidDataException();
 
-            resources.Add(resource);
-            data.Add(inData);
+            // [Fork] handlers run on several threads
+            lock (resources)
+            {
+                resources.Add(resource);
+                data.Add(inData);
+            }
         }
     }
 }
