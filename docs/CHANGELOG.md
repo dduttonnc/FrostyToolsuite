@@ -18,6 +18,11 @@ Data numbers: DAI ModData 12 -> 13, Garden Warfare 2 ModData 1 -> 2.
 
 ### Bug fixes
 - Binary superbundles: new `SuperBundleAction.PlaceInsertedRes` puts res from mods and from the game's patch between the base ones by unsigned `resType` instead of last. Base res keep their order, since the delta reads their data in it. Res a mod adds are taken in name order, so their place no longer depends on thread timing. Marked `[Fork]`. Found by BreakfastBrainz2 (upstream #379) (`FrostyModSupport/Actions/StandardModExecutor.cs`, `FrostySdk/DataVersions.cs`)
+- ModData check: a collection's hash in mods.json also covers the size and date of every mod it lists and of their archives, and an old-format mod's hash covers its `_NN.archive` files. New-format mods outside collections keep their old hash. (`FrostyModSupport/FrostyModExecutor.cs`)
+- The mod list for mods.json is made before the mods are read instead of after the build, so a file replaced during a build is rebuilt next time. (`FrostyModSupport/FrostyModExecutor.cs`)
+- Collections: `OtherVersionMods` lists the mods left out for another version, and the build logs a warning for each. (`FrostyPlugin/Mod/FrostyModCollection.cs`, `FrostyModSupport/FrostyModExecutor.cs`)
+- Old-format mods with a missing `_NN.archive` are skipped with a warning instead of an `ArgumentNullException`. (`FrostyModSupport/FrostyModExecutor.cs`)
+- `RuntimeResources.AddResource` has a lock, since handlers run on several threads and two localized texts could swap their data. (`FrostyPlugin/Mod/RuntimeResources.cs`)
 
 ## 1.8
 
