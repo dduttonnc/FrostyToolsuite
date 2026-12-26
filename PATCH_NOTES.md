@@ -18,6 +18,10 @@ Not released yet
 --------
 DAI and Plants vs Zombies Garden Warfare 2: ModData is rebuilt once on the next launch, nothing to delete. In other games, only packs with collections or old-format .fbmods (most come with .archive files) are rebuilt once.
 
+Dead Space:
+- Frosty now warns whenever the game's own files have mods in them from another Frosty version, also when its backup folder was moved, deleted or never made. If you see it, repair the game in Steam or the EA app, then start Frosty again. An old backup folder next to clean game files no longer triggers the warning (tested on Steam, EA app untested)
+- Frosty shows a message before a new pack's first start. Dead Space prepares its shaders again for every new pack, so the screen can stay black for a minute or longer. Later starts are faster. Turn the message off with "Don't ask again" or in Options > Dead Space
+
 Bug Fixes:
 - DAI and Plants vs Zombies Garden Warfare 2: new textures, meshes and other files that mods add to some bundles (in DAI the DLC, item pack and multiplayer ones) now go in the order the game expects. The wrong order crashed Garden Warfare 2 on the loading screen (found by BreakfastBrainz2)
 - Changing a mod that is inside a collection, only the .archive file of an old-format mod, or a mod file while ModData is being built now rebuilds ModData. Before, Frosty said ModData was up to date and kept the old version of the mod until you rebuilt it yourself

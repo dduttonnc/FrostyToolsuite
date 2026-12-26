@@ -16,6 +16,10 @@ Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[
 
 Data numbers: DAI ModData 12 -> 13, Garden Warfare 2 ModData 1 -> 2.
 
+### Dead Space
+- The check for another Frosty version's mods looks for `.toc` files with a blank signature in the game's Data folder. The backup folder is only named in the message. (`FrostyPlugin/DeadSpaceOtherFrosty.cs`)
+- Message before a pack's first start (no `FrostyLastLaunch.txt` in its ModData folder), option `DeadSpaceFirstStartMessage`. (`FrostyModSupport/FrostyModExecutor.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyPlugin/SharedConfig.cs`)
+
 ### Bug fixes
 - Binary superbundles: new `SuperBundleAction.PlaceInsertedRes` puts res from mods and from the game's patch between the base ones by unsigned `resType` instead of last. Base res keep their order, since the delta reads their data in it. Res a mod adds are taken in name order, so their place no longer depends on thread timing. Marked `[Fork]`. Found by BreakfastBrainz2 (upstream #379) (`FrostyModSupport/Actions/StandardModExecutor.cs`, `FrostySdk/DataVersions.cs`)
 - ModData check: a collection's hash in mods.json also covers the size and date of every mod it lists and of their archives, and an old-format mod's hash covers its `_NN.archive` files. New-format mods outside collections keep their old hash. (`FrostyModSupport/FrostyModExecutor.cs`)
