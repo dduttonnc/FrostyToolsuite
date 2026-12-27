@@ -5,7 +5,7 @@ One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilgu
 
 v1.8.1 - 2026.12.27.2
 --------
-Bug fix update. ModData is rebuilt once on the next launch, in every game. Nothing to delete.
+Mostly bug fixes. ModData is rebuilt once on the next launch, in every game. Nothing to delete.
 
 Bug Fixes:
 - Settings are now saved to a new file first, which then takes the place of the old one. Before, the settings file was emptied at the start of every save, so a crash or power cut at that moment could lose all your packs
@@ -17,6 +17,13 @@ Bug Fixes:
 - Collections: the log now warns when a mod is left out because the collection was made with another version of it. To use the new version, make the collection again
 - An old-format mod whose .archive file is gone no longer stops the build. The mod is left out and the log names it
 - The Mod Conflicts window no longer warns about a bundle edit mod and the outfit mods it belongs to, like the Main Bundle Edit of Dress Up at the Winter Palace. A bundle edit only says where the game loads a file, so nothing of the outfit is replaced. Files that are the same in both mods no longer count as a conflict either
+
+New:
+- DAI: new 'Combine Bundle Edits' option, experimental and on by default (Options > Dragon Age Inquisition). Many character and outfit mods come with a bundle edit, which changes the list of bundles an area of the game loads. When several applied mods change the same area, Frosty now uses all their bundle edits together, DLC areas included. Before, only the edit of the mod that wins the load order counted, so characters from the other mods could lose their body, hair or clothes
+- DAI: bundle edits now work in any load order, so you no longer have to place them first or last. Order still matters when mods change the same textures or meshes
+- DAI: you still need the bundle edit files that come with your mods, so keep them applied. Combine Bundle Edits only combines the edits your mods bring. It doesn't find or create missing ones, so a character that no applied mod has a bundle edit for can still lose their body or clothes
+- DAI: Combine Bundle Edits doesn't change the mod files. The log lists what each mod adds and how many bundles each combined area has. Converted .daimods and other old-format mods count too, but that is only tested with made-up ones. It may not work with all mods: if something is missing or an area won't load, turn it off to compare. Changing the option rebuilds ModData
+- Help > Resources: a new menu for links from the loaded game's modding communities, like Discord servers, wikis and guides. No links are included yet, and the menu stays hidden until the loaded game has some. Communities can add theirs with a small text file, see _Example.txt in the CommunityLinks folder. Only https links work, and Frosty shows the full address and asks before it opens one (idea from ɱετλτίκί)
 
 General:
 - The testers are now the Quality Assurance team, credited in the README and the About window: flowers 🌸, ɱετλτίκί and Padme4000 are QA Leads, and Naerys, Dani 🤠 and Toarie are QA Testers

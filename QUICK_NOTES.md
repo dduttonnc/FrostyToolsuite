@@ -8,19 +8,9 @@ Tested games: DAI, DAV, MEA, Dead Space (2023), Star Wars Battlefront (2015), SW
 
 Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
-## 1.9 (not released yet)
-
-DAI: ModData is rebuilt once on the next launch. Nothing to delete.
-
-### New
-- DAI: Combine Bundle Edits (experimental, on by default): when several mods change the same area, all their bundle edits now count. Before, only the top mod's did
-- DAI: bundle edits now work in any load order, so you no longer have to place them first or last. Order still matters when mods change the same textures or meshes
-- DAI: keep using the bundle edit files that come with your mods, since Frosty doesn't create missing ones. If something is missing in game, turn the option off in Options > Dragon Age Inquisition to compare
-- Help > Resources: a new menu for links from the loaded game's modding communities, like Discord servers and guides. No links are included yet, so it stays hidden until a community adds theirs (idea from ɱετλτίκί)
-
 ## 1.8.1
 
-Bug fix update. ModData is rebuilt once on the next launch, in every game. Nothing to delete.
+Mostly bug fixes. ModData is rebuilt once on the next launch, in every game. Nothing to delete.
 
 ### Bug fixes
 - A crash or power cut while Frosty saves its settings can no longer lose your packs
@@ -32,6 +22,12 @@ Bug fix update. ModData is rebuilt once on the next launch, in every game. Nothi
 - The log warns when a collection leaves a mod out because its version changed
 - A mod with a missing .archive file is left out instead of stopping the build, and the log names it
 - The Mod Conflicts window no longer warns about bundle edit mods and the outfits they belong to, or about files that are the same in both mods
+
+### New
+- DAI: Combine Bundle Edits (experimental, on by default): when several mods change the same area, all their bundle edits now count. Before, only the top mod's did
+- DAI: bundle edits now work in any load order, so you no longer have to place them first or last. Order still matters when mods change the same textures or meshes
+- DAI: keep using the bundle edit files that come with your mods, since Frosty doesn't create missing ones. If something is missing in game, turn the option off in Options > Dragon Age Inquisition to compare
+- Help > Resources: a new menu for links from the loaded game's modding communities, like Discord servers and guides. No links are included yet, so it stays hidden until a community adds theirs (idea from ɱετλτίκί)
 
 ### General
 - The testers are now the Quality Assurance team: flowers 🌸, ɱετλτίκί and Padme4000 are QA Leads, and Naerys, Dani 🤠 and Toarie are QA Testers

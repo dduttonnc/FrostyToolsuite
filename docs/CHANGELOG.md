@@ -12,17 +12,9 @@ Frosty Editor changes are in [EDITOR_CHANGELOG.md](EDITOR_CHANGELOG.md).
 
 Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[DS fix]`, `[SWBF2 fix]`, `[MEC fix]`, `[NFSU fix]` and `[SWBF fix]` for those games' own changes, `[Linux fix]` for Wine and Proton).
 
-## 1.9 (not released yet)
-
-Data numbers: DAI ModData 13 -> 14.
-
-### New
-- DAI: area description files (`.../description_win32`, `LevelDescriptionAsset`) of several applied mods are combined. The executor notes every mod's copy while loading (`NoteAreaFile`, new and legacy format), and `CombineDaiBundleLists` runs after the last mod: the file that won stays the base, and `DaiBundleLists.AddMissing` appends the `Bundles` and `SuperBundles` entries the other mods have and the game's file doesn't. It only combines entries that applied mods bring: mods still need their bundle edit files, and bundles no mod lists aren't found or added. Unlike `SwapLibraryActionHandler` it isn't a handler, since legacy mods skip an ebx that has one. Option `DaiPatchVersionOptionsData.CombineBundleEdits` (per game `DaiCombineBundleEdits`, default on, experimental), noted in `ModDataMarker` when off. `ModConflicts.Find` leaves these files out while it's on. Marked `[DAI fix]` (`FrostyModSupport/DaiBundleLists.cs` (new), `FrostyModSupport/FrostyModExecutor.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyPlugin/SharedConfig.cs`, `FrostyModManager/ModConflicts.cs`, `FrostySdk/DataVersions.cs`)
-- Help > Resources lists the links in the text files in `CommunityLinks` that name the loaded game, and stays hidden without any. Only https pages open, after a question that shows the address. (`FrostyPlugin/Windows/CommunityLinks.cs`, `FrostyPlugin/Windows/GuideWindow.xaml.cs`, `CommunityLinks/_Example.txt`, `FrostyModManager/FrostyModManager.csproj`, `FrostyModManager/Windows/MainWindow.xaml`, `FrostyModManager/Windows/MainWindow.xaml.cs`)
-
 ## 1.8.1
 
-Tag `2026.12.27.2`. Data numbers: DAI ModData 12 -> 13, MEA, DAV, Dead Space and NFS Unbound ModData 3 -> 4, every other game ModData 1 -> 2.
+Tag `2026.12.27.2`. Data numbers: DAI ModData 12 -> 14, MEA, DAV, Dead Space and NFS Unbound ModData 3 -> 4, every other game ModData 1 -> 2.
 
 ### Bug fixes
 - `Config.Save` writes a temp file, flushes it to the disk and swaps it in with `MoveFileEx`, under a lock. Unchanged settings aren't written. (`FrostyPlugin/Config.cs`)
@@ -35,6 +27,10 @@ Tag `2026.12.27.2`. Data numbers: DAI ModData 12 -> 13, MEA, DAV, Dead Space and
 - Old-format mods with a missing `_NN.archive` are skipped with a warning instead of an `ArgumentNullException`. (`FrostyModSupport/FrostyModExecutor.cs`)
 - `RuntimeResources.AddResource` has a lock, since handlers run on several threads and two localized texts could swap their data. Found by shoushou1106 (upstream #381). (`FrostyPlugin/Mod/RuntimeResources.cs`)
 - `ModConflicts.ReadFiles` skips resources without data (`IsModified` false, only added to bundles). Shared files with the same SHA-1 don't count, unless a chunk both mods have differs, since two textures can have the same header. Marked `[Fork]`. (`FrostyModManager/ModConflicts.cs`)
+
+### New
+- DAI: area description files (`.../description_win32`, `LevelDescriptionAsset`) of several applied mods are combined. The executor notes every mod's copy while loading (`NoteAreaFile`, new and legacy format), and `CombineDaiBundleLists` runs after the last mod: the file that won stays the base, and `DaiBundleLists.AddMissing` appends the `Bundles` and `SuperBundles` entries the other mods have and the game's file doesn't. It only combines entries that applied mods bring: mods still need their bundle edit files, and bundles no mod lists aren't found or added. Unlike `SwapLibraryActionHandler` it isn't a handler, since legacy mods skip an ebx that has one. Option `DaiPatchVersionOptionsData.CombineBundleEdits` (per game `DaiCombineBundleEdits`, default on, experimental), noted in `ModDataMarker` when off. `ModConflicts.Find` leaves these files out while it's on. Marked `[DAI fix]` (`FrostyModSupport/DaiBundleLists.cs` (new), `FrostyModSupport/FrostyModExecutor.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyPlugin/SharedConfig.cs`, `FrostyModManager/ModConflicts.cs`, `FrostySdk/DataVersions.cs`)
+- Help > Resources lists the links in the text files in `CommunityLinks` that name the loaded game, and stays hidden without any. Only https pages open, after a question that shows the address. (`FrostyPlugin/Windows/CommunityLinks.cs`, `FrostyPlugin/Windows/GuideWindow.xaml.cs`, `CommunityLinks/_Example.txt`, `FrostyModManager/FrostyModManager.csproj`, `FrostyModManager/Windows/MainWindow.xaml`, `FrostyModManager/Windows/MainWindow.xaml.cs`)
 
 ### General
 - Credits: [Testers] is now [Quality Assurance] with all six names, and dduttonnc is now Tall Bear outside of GitHub links (`FrostyPlugin/CreditsFMM.txt`, `FrostyPlugin/Credits.txt`, `README.md`, all notes files)
