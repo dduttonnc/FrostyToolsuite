@@ -2,35 +2,40 @@
 
 Notes for three Frosty programs, each with its own version numbers, newest first:
 
-1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.0.6.4-dai.1 to v1.8
+1. [Frosty by Tall Bear](#1-frosty-by-tall-bear): v1.0.6.4-dai.1 to v1.8.1
 2. [J-Lyt's Frosty](#2-j-lyts-frosty): v1.0.7 builds
 3. [Original Frosty Toolsuite](#3-original-frosty-toolsuite): v1.0.0 to v1.0.6.4
 
-Frosty by dduttonnc is built on J-Lyt's Frosty, which is built on the original Frosty Toolsuite. The short version is in [QUICK_NOTES.md](QUICK_NOTES.md), and the full detail behind each change is in [docs/CHANGELOG.md](https://github.com/dduttonnc/FrostyToolsuite/blob/main/docs/CHANGELOG.md) on GitHub.
+Frosty by Tall Bear is built on J-Lyt's Frosty, which is built on the original Frosty Toolsuite. The short version is in [QUICK_NOTES.md](QUICK_NOTES.md), and the full detail behind each change is in [docs/CHANGELOG.md](https://github.com/dduttonnc/FrostyToolsuite/blob/main/docs/CHANGELOG.md) on GitHub.
 
 Frosty Editor changes have their own notes: [EDITOR_PATCH_NOTES.md](https://github.com/dduttonnc/FrostyToolsuite/blob/main/EDITOR_PATCH_NOTES.md) on GitHub.
 
-# 1. Frosty by dduttonnc
+# 1. Frosty by Tall Bear
 
 One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilguard (DAV) and Mass Effect: Andromeda (MEA), also tested with Dead Space (2023), Star Wars Battlefront (2015), Star Wars Battlefront II (SWBF2), Mirror's Edge Catalyst and Need for Speed Unbound (NFS Unbound). https://github.com/dduttonnc/FrostyToolsuite
 
-Not released yet
+v1.8.1 - 2026.12.27.2
 --------
-ModData is rebuilt once on the next launch, in every game. Nothing to delete.
-
-Dead Space:
-- Frosty now warns whenever the game's own files have mods in them from another Frosty version, also when its backup folder was moved, deleted or never made. If you see it, repair the game in Steam or the EA app, then start Frosty again. An old backup folder next to clean game files no longer triggers the warning (tested on Steam, EA app untested)
-- Frosty shows a message before a new pack's first start. Dead Space prepares its shaders again for every new pack, so the screen can stay black for a minute or longer. Later starts are faster. Turn the message off with "Don't ask again" or in Options > Dead Space
+Bug fix update. ModData is rebuilt once on the next launch, in every game. Nothing to delete.
 
 Bug Fixes:
 - Settings are now saved to a new file first, which then takes the place of the old one. Before, the settings file was emptied at the start of every save, so a crash or power cut at that moment could lose all your packs
 - Selecting mods with Shift or Ctrl+A in Available Mods no longer also selects the ones inside folded categories. Before, Uninstall removed those hidden mods too
 - A mod that edits a game text or mesh shaders keeps its edits when a mod earlier in the load order only adds the same file to more places in the game. Before, the edits were lost without a word in the log (found by wannkunstbeikor and Dyvinia)
-- DAI and Plants vs Zombies Garden Warfare 2: new textures, meshes and other files that mods add to some bundles (in DAI the DLC, item pack and multiplayer ones) now go in the order the game expects. The wrong order crashed Garden Warfare 2 on the loading screen (found by BreakfastBrainz2)
+- Mods that change the game's text in several languages no longer get two texts mixed up. Before, one text could now and then end up with the data of another (found by shoushou1106)
+- DAI and Plants vs Zombies Garden Warfare 2: new textures, meshes and other files that mods add to some bundles (in DAI the DLC, item pack and multiplayer ones) now go in the order the game expects. The wrong order crashed Garden Warfare 2 on the loading screen (found by BreakfastBrainz2, Garden Warfare 2 untested)
 - Changing a mod that is inside a collection, only the .archive file of an old-format mod, or a mod file while ModData is being built now rebuilds ModData. Before, Frosty said ModData was up to date and kept the old version of the mod until you rebuilt it yourself
 - Collections: the log now warns when a mod is left out because the collection was made with another version of it. To use the new version, make the collection again
 - An old-format mod whose .archive file is gone no longer stops the build. The mod is left out and the log names it
 - The Mod Conflicts window no longer warns about a bundle edit mod and the outfit mods it belongs to, like the Main Bundle Edit of Dress Up at the Winter Palace. A bundle edit only says where the game loads a file, so nothing of the outfit is replaced. Files that are the same in both mods no longer count as a conflict either
+
+General:
+- The testers are now the Quality Assurance team, credited in the README and the About window: flowers 🌸, ɱετλτίκί and Padme4000 are QA Leads, and Naerys, Dani 🤠 and Toarie are QA Testers
+- dduttonnc now goes by Tall Bear in the notes and credits. The GitHub links stay the same
+
+Dead Space:
+- Frosty now warns whenever the game's own files have mods in them from another Frosty version, also when its backup folder was moved, deleted or never made. If you see it, repair the game in Steam or the EA app, then start Frosty again. An old backup folder next to clean game files no longer triggers the warning (tested on Steam, EA app untested)
+- Frosty shows a message before a new pack's first start. Dead Space prepares its shaders again for every new pack, so the screen can stay black for a minute or longer. Later starts are faster. Turn the message off with "Don't ask again" or in Options > Dead Space
 
 v1.8 - 2026.12.23.2
 --------

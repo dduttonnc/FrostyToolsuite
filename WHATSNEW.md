@@ -2,7 +2,7 @@
 
 The full list is in [QUICK_NOTES.md](https://github.com/dduttonnc/FrostyToolsuite/blob/main/QUICK_NOTES.md).
 
-After updating, ModData is automatically rebuilt once for Dragon Age: Inquisition, The Veilguard, Mass Effect: Andromeda, Dead Space and NFS Unbound. Editor is in testing.
+After updating, ModData is automatically rebuilt once in every game. Editor is in testing.
 
 **Support Discord:** https://discord.gg/Fwxf3sxRu5
 

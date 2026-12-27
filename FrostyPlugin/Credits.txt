@@ -15,15 +15,16 @@ xpawelsky (Mirror's Edge Catalyst offline fix)
 KrrKs (Bioware Localization plugin)
 Naerys, aka NaerysDellamorte (Veilguard swap library guide, used with her permission)
 Chris (Hawthornecub) (UI design)
-Dduttonnc (Merged DAI/DAV, Multi-threading, and DAI MOD fixes)
+Tall Bear (Merged DAI/DAV, Multi-threading, and DAI MOD fixes)
 
-[Testers]
-Thanks to ɱετλτίκί and flowersforthemachines for testing and for reporting the bugs behind several fixes.
+[Quality Assurance]
+QA Leads: flowers 🌸, ɱετλτίκί, Padme4000
+QA Testers: Naerys, Dani 🤠, Toarie
 
 [Acknowledgements]
 Special thanks to GalaxyMan2015: without his years of work and dedication, Frosty would not exist and Frostbite modding would very well still be in the dark ages. Thanks GMan!
 
-https://github.com/dduttonnc/FrostyToolsuite/releases For the latest version of Frosty by dduttonnc 
+https://github.com/dduttonnc/FrostyToolsuite/releases For the latest version of Frosty by Tall Bear 
 
 https://github.com/CadeEvs/FrostyToolsuite for original Frosty
 
