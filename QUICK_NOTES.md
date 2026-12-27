@@ -18,23 +18,28 @@ DAI: ModData is rebuilt once on the next launch. Nothing to delete.
 - DAI: keep using the bundle edit files that come with your mods, since Frosty doesn't create missing ones. If something is missing in game, turn the option off in Options > Dragon Age Inquisition to compare
 - Help > Resources: a new menu for links from the loaded game's modding communities, like Discord servers and guides. No links are included yet, so it stays hidden until a community adds theirs (idea from ɱετλτίκί)
 
-## Not released yet
+## 1.8.1
 
-ModData is rebuilt once on the next launch, in every game. Nothing to delete.
-
-### Dead Space
-- The warning about mods another Frosty version left in the game's own files now also shows when there is no backup folder (tested on Steam, EA app untested)
-- Frosty tells you before a new pack's first start that the screen can stay black for a minute or longer
+Bug fix update. ModData is rebuilt once on the next launch, in every game. Nothing to delete.
 
 ### Bug fixes
 - A crash or power cut while Frosty saves its settings can no longer lose your packs
 - Shift and Ctrl+A no longer select mods hidden in folded categories, so Uninstall can't remove them by accident
 - Text and mesh shader edits no longer get lost when an earlier mod only adds the same file to more places (found by wannkunstbeikor and Dyvinia)
-- DAI and Garden Warfare 2: files that mods add to DLC and some other bundles now go in the order the game expects. The wrong order could crash the game (found by BreakfastBrainz2)
+- Mods that change the game's text in several languages no longer get two texts mixed up (found by shoushou1106)
+- DAI and Garden Warfare 2: files that mods add to DLC and some other bundles now go in the order the game expects. The wrong order could crash the game (found by BreakfastBrainz2, Garden Warfare 2 untested)
 - ModData is rebuilt when you change a mod inside a collection, a mod's .archive file, or a mod while ModData is being built
 - The log warns when a collection leaves a mod out because its version changed
 - A mod with a missing .archive file is left out instead of stopping the build, and the log names it
 - The Mod Conflicts window no longer warns about bundle edit mods and the outfits they belong to, or about files that are the same in both mods
+
+### General
+- The testers are now the Quality Assurance team: flowers 🌸, ɱετλτίκί and Padme4000 are QA Leads, and Naerys, Dani 🤠 and Toarie are QA Testers
+- dduttonnc now goes by Tall Bear in the notes and credits. The GitHub links stay the same
+
+### Dead Space
+- The warning about mods another Frosty version left in the game's own files now also shows when there is no backup folder (tested on Steam, EA app untested)
+- Frosty tells you before a new pack's first start that the screen can stay black for a minute or longer
 
 ## 1.8
 

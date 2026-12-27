@@ -70,8 +70,8 @@ For the original Frosty Toolsuite (1.0.6.3), the Frosty team's Discord server is
 
 This is a merge of multiple forks with multiple bug fixes, performance enhancements, and new features. Thanks to everyone whose work it is built on:
 * **This version**
-	* **Mod Manager**: Dave (dduttonnc aka TallBear), Chris (Hawthornecub), Brian (CedarCub)
-	* **Editor**: Dave (dduttonnc aka TallBear), Chris (Hawthornecub), Brian (CedarCub), Derek (Mars71), Don (ZeichMan65), Candice (GeekGirl86)
+	* **Mod Manager**: Dave (Tall Bear), Chris (Hawthornecub), Brian (CedarCub)
+	* **Editor**: Dave (Tall Bear), Chris (Hawthornecub), Brian (CedarCub), Derek (Mars71), Don (ZeichMan65), Candice (GeekGirl86)
 
 * **Original Frosty Toolsuite**: GalaxyMan2015 and the Frosty team, https://github.com/CadeEvs/FrostyToolsuite
 * **Frosty for Dragon Age: The Veilguard**: J-Lyt, https://github.com/J-Lyt/FrostyToolsuite
@@ -85,15 +85,16 @@ This is a merge of multiple forks with multiple bug fixes, performance enhanceme
 * **Icons** on the Build ModData and Advanced tools, and the Mod Manager's Lucide icon set: Lucide, https://lucide.dev
 * **The other icon sets** in the Mod Manager's Icons option: Tabler Icons (https://tabler.io/icons), Phosphor Icons (https://phosphoricons.com), Material Design Icons by Google (https://fonts.google.com/icons) and Ionicons (https://ionic.io/ionicons)
 
-### Testers
+### Quality Assurance
 
-Thanks to ɱετλτίκί and flowersforthemachines for testing and for reporting the bugs behind several fixes.
+* **QA Leads**: flowers 🌸, ɱετλτίκί, Padme4000
+* **QA Testers**: Naerys, Dani 🤠, Toarie
 
 The full list is in the About window of the Mod Manager and Editor.
 
 ## License
 
-The Content, Name, Code, and all assets (except the icon sets) are licensed under a Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International License. This version is published with permission from the Frosty team. Universal Frosty Modifications, Optimizations & Additions: Copyright © 2026 David Dutton / dduttonnc
+The Content, Name, Code, and all assets (except the icon sets) are licensed under a Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International License. This version is published with permission from the Frosty team. Universal Frosty Modifications, Optimizations & Additions: Copyright © 2026 David Dutton / Tall Bear
 
 The icons from Lucide, and the `FrostyLucide.ttf` icon font built from them, keep their own license (ISC, and MIT for the ones that came from Feather). The full text is in `FrostyModManager/ThirdParty/Lucide-LICENSE.txt`, and in the `ThirdParty` folder of a release.
 
