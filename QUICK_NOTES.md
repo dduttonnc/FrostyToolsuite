@@ -13,6 +13,7 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 ### QoL
 - Launch can now end a game that is still running without launching it again
 - A game that is stuck while closing gets a clear message with what to do
+- When the EA app is stuck and the game doesn't start, Frosty can restart the EA app and launch the game again
 
 ### Performance
 - Switching the layout or the theme is much faster, especially with many mods or big input folders

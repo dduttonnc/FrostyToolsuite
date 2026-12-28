@@ -19,6 +19,7 @@ v1.9 (not released yet)
 QoL:
 - When you click Launch while the game is still running, you can now end it without launching it again (End Game Only). The question used to offer only end and launch
 - If a game is stuck while closing, Frosty now says so and what to do: wait a minute, try again, then restart the PC. Before, it said the game didn't close and could ask for admin rights that don't help. The Diagnostic Logging file shows the reason
+- If the EA app is stuck and the game doesn't start within a minute, Frosty now asks if it should restart the EA app and launch the game again. If the EA app is only updating or signing in, pick Keep Waiting. This works when Launch Options are set to EADesktop (Battlefront II copies from the EA app have that by default now)
 
 Performance:
 - Switching the layout or the theme is much faster, especially with many mods or big input folders

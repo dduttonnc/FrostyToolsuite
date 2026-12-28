@@ -11,7 +11,7 @@ Everything here is in `FrostyModSupport/FrostyModExecutor.cs` unless a file is n
 - Launch and Build ModData in the main window (`MainWindow.ApplyMods`). Build ModData sets `BuildOnly`, Rebuild sets `ForceRebuild` too.
 - Launch on the Load Profile window and desktop shortcuts (`QuickLaunch`). These first run it with `CheckOnly` to see whether ModData is up to date. If it isn't, the Mod Manager loads as usual and builds it from there. If it is, they run it again with `NoBuild` to launch.
 
-Launch plugins (Launch Platform, DatapathFix) run before it, only when launching (`PluginManager.RunPreLaunchActions`). For SWBF2 copies from the EA app, Launch Platform is on by default (`LaunchDefaults`), since the EA app starts the game itself and that start gets no `-dataPath`. DatapathFix's leftovers are cleaned up before that, with the game's own exe put back first (`DatapathFixFiles.CleanUp`).
+Launch plugins (Launch Platform, DatapathFix) run before it, only when launching (`PluginManager.RunPreLaunchActions`). For SWBF2 copies from the EA app, Launch Platform is on by default (`LaunchDefaults`), since the EA app starts the game itself and that start gets no `-dataPath`. When the game doesn't show up within a minute, Launch Platform offers to restart the EA app and launch again. DatapathFix's leftovers are cleaned up before that, with the game's own exe put back first (`DatapathFixFiles.CleanUp`).
 
 ## Load order
 
