@@ -63,7 +63,7 @@ namespace FrostyModManager.Controls
         }
         #endregion
 
-        // [Fork] the Unreal layout's In pack line
+        // [Fork] the In pack line of the Unreal and Workbench layouts
         public static readonly DependencyProperty PackTextProperty = DependencyProperty.Register("PackText", typeof(string), typeof(FrostyModDescription), new PropertyMetadata(""));
         public string PackText
         {
@@ -110,13 +110,15 @@ namespace FrostyModManager.Controls
             if (Mod != null)
             {
                 // icon
-                if (Mod.ModDetails.Icon != null)
+                if (Mod.ModDetails.Icon != null && modIcon != null)
                     modIcon.Visibility = Visibility.Visible;
 
                 // screenshots
                 int idx = 0;
                 foreach (ImageSource screenshot in Mod.ModDetails.Screenshots)
                 {
+                    if (screenshotPanel == null)
+                        break;
                     Image screenshotImage = screenshotPanel.Children[idx++] as Image;
 
                     screenshotImage.Source = screenshot;
@@ -132,6 +134,10 @@ namespace FrostyModManager.Controls
                 }
                 if (idx > 0 && GetTemplateChild("PART_ScreenshotArea") is FrameworkElement screenshotArea)
                     screenshotArea.Visibility = Visibility.Visible;
+
+                // the Workbench layout shows the files on a tab of their own
+                if (modFilesListBox == null)
+                    return;
 
                 List<AffectedFileInfo> affectedFiles = new List<AffectedFileInfo>();
                 FrostyMod[] localMods;

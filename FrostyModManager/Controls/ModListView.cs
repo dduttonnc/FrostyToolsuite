@@ -32,6 +32,13 @@ namespace FrostyModManager.Controls
         internal Func<string, bool> IsGroupOpen;
         internal Func<string, bool> IsGroupHidden;
 
+        // the rows of another layout have another height
+        internal void ForgetHeights()
+        {
+            storage.Clear();
+            headerHeight = rowHeight = double.NaN;
+        }
+
         private GroupState StateOf(CollectionViewGroup group)
         {
             if (!(group.Name is string name))

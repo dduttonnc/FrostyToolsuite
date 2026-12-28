@@ -832,6 +832,8 @@ namespace FrostyModManager
                 v2DexTab.Visibility = Visibility.Visible;
                 if (ui != null)
                     ui.DexTab.Visibility = Visibility.Visible;
+                if (wb != null)
+                    wb.DexTab.Visibility = Visibility.Visible;
                 dexHeader.Visibility = Visibility.Visible;
 
                 if (dexInstalled)
@@ -2164,7 +2166,7 @@ namespace FrostyModManager
 
         private void ShowSelectedMod(IFrostyMod mod)
         {
-            if (unreal)
+            if (HasDetailsPanel)
             {
                 uninstallModButton.IsEnabled = addModButton.IsEnabled = mod != null;
                 pickedMod = mod;
@@ -4101,7 +4103,7 @@ namespace FrostyModManager
             if (lastInstalledMod != null)
             {
                 // set description to last installed mod
-                if (unreal)
+                if (HasDetailsPanel)
                     detailsFromOrder = false;
                 else
                     tabControl.SelectedIndex = 1;
@@ -4153,7 +4155,7 @@ namespace FrostyModManager
                     appliedModsList.Items.Refresh();
 
                     // focus on tab item
-                    appliedModsTabItem.IsSelected = true;
+                    ShowLoadOrder();
                 }
                 else if (packManifest.mods.Count == 0)
                 {
@@ -4287,7 +4289,7 @@ namespace FrostyModManager
             DeselectHiddenAppliedMods();
             updateAppliedModButtons();
             updateAppliedModDescription();
-            if (unreal)
+            if (HasDetailsPanel)
                 UpdateDetails();
             FollowAppliedSelection();
         }
@@ -4298,8 +4300,8 @@ namespace FrostyModManager
 
         private void updateAppliedModDescription()
         {
-            // the Unreal layout has its own Details panel
-            IFrostyMod mod = unreal ? null : SelectedAppliedMod;
+            // the Unreal and Workbench layouts have their own Details panel
+            IFrostyMod mod = HasDetailsPanel ? null : SelectedAppliedMod;
             bool wasShown = appliedModDescPanel.Visibility == Visibility.Visible;
 
             if (mod == null)
@@ -4388,7 +4390,7 @@ namespace FrostyModManager
             appliedModsList.Items.Refresh();
 
             // focus on tab item
-            appliedModsTabItem.IsSelected = true;
+            ShowLoadOrder();
 
             // Re-run filter since we might be filtering on applied mods.
             RefreshFilter();
@@ -4412,7 +4414,7 @@ namespace FrostyModManager
             appliedModsList.Items.Refresh();
 
             // focus on tab item
-            appliedModsTabItem.IsSelected = true;
+            ShowLoadOrder();
 
             // Re-run filter since we might be filtering on applied mods.
             RefreshFilter();
@@ -4429,7 +4431,12 @@ namespace FrostyModManager
             if (deletingMods)
                 conflictsSkipped = true;
             else if (tabControl.SelectedItem.Equals(conflictsTabItem))
-                UpdateConflicts();
+            {
+                if (workbench)
+                    QueueConflicts();
+                else
+                    UpdateConflicts();
+            }
 
             conflictsTabItem.Visibility = Visibility.Visible;
         }
@@ -4732,6 +4739,10 @@ namespace FrostyModManager
             else if (conflictsTabItem.IsSelected && showOnlyReplacementsCheckBox.IsChecked == true)
             {
                 UpdateConflicts();
+            }
+            else if (workbench)
+            {
+                ShowWorkbenchFiles();
             }
         }
 
@@ -5060,7 +5071,7 @@ namespace FrostyModManager
             appliedModsList.Items.Refresh();
 
             // focus on tab item
-            appliedModsTabItem.IsSelected = true;
+            ShowLoadOrder();
         }
 
         private void ScrollViewer_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
@@ -5100,7 +5111,7 @@ namespace FrostyModManager
 
         private void ApplyOrderStyle()
         {
-            Style style = new Style(typeof(ListBoxItem), (unreal ? ui.FindResource("LoadOrderItemStyle") : FindResource("AppliedModItemStyle")) as Style);
+            Style style = new Style(typeof(ListBoxItem), (workbench ? wb.FindResource("OrderItemStyle") : unreal ? ui.FindResource("LoadOrderItemStyle") : FindResource("AppliedModItemStyle")) as Style);
             style.Setters.Add(new Setter(DockPanel.DockProperty, orderComboBox.SelectedIndex == 1 ? Dock.Bottom : Dock.Top));
             appliedModsList.ItemContainerStyle = style;
         }
@@ -5194,7 +5205,7 @@ namespace FrostyModManager
             appliedModsList.Items.Refresh();
 
             // focus on tab item
-            appliedModsTabItem.IsSelected = true;
+            ShowLoadOrder();
         }
     }
 }

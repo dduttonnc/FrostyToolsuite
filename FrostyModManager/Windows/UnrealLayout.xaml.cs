@@ -144,7 +144,7 @@ namespace FrostyModManager
             Set(width < 520 ? 0 : width < 800 ? 130 : 170, width < 700 ? 0 : width < 900 ? 130 : 170, width < 600 ? 0 : 84);
         }
 
-        private void Set(double category, double author, double version)
+        internal void Set(double category, double author, double version)
         {
             if (Category.Value == category && Author.Value == author && Version.Value == version)
                 return;

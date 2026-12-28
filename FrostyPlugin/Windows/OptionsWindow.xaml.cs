@@ -137,7 +137,7 @@ namespace Frosty.Core.Windows
         // [Fork] color theme for Frosty's windows, applied as soon as the options are saved
         [Category("Interface")]
         [DisplayName("Theme")]
-        [Description("Colors of Frosty's windows: Dark (the default), Light, Frosty, Dark Frosty, Original (the classic Frosty greys), Unreal (near-black greys with blue) or Dragon Age 1 to 4. The new theme shows as soon as the options are saved.")]
+        [Description("Colors of Frosty's windows: Dark (the default), Light, Frosty, Dark Frosty, Original (the classic Frosty greys), Workbench (slate greys with a steel blue), Unreal (near-black greys with blue) or Dragon Age 1 to 4. The new theme shows as soon as the options are saved.")]
         [EbxFieldMeta(EbxFieldType.Struct)]
         [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
         public CustomComboData<string, string> Theme { get; set; }
@@ -1009,6 +1009,7 @@ namespace Frosty.Core.Windows
         [ChoiceDescriptions(
             "Original: the look Frosty had before the themes, with every newer feature. It has its own colors, so themes can't be used with it. Your theme comes back when you pick another layout.",
             "Modern Frosty: the usual layout, with Available Mods on the left and Applied Mods on the right.",
+            "Workbench: a plain working layout with two tables, your mods on the left and the load order on the right, and the details under the load order. Everything is a click away in one toolbar. It remembers a theme of its own and starts with the Workbench theme.",
             "Unreal: a dark working layout in the style of Unreal Engine 5. The load order is on top, your mods are below it as pictures or as a list, and the details and the log stay open on the right. It remembers a theme of its own and starts with the Unreal theme.",
             "Defunct: the old experimental layout, with a header for the game and pack, the Mod Collection with its categories on the left, the selected pack on the right, and pages for Plugins and the Log.")]
         [EbxFieldMeta(EbxFieldType.Struct)]
@@ -1017,9 +1018,10 @@ namespace Frosty.Core.Windows
 
         public const string OriginalLayout = "Original";
         private const string DefaultLayout = "UIv1";
+        public const string WorkbenchLayout = "Workbench";
         public const string UnrealLayout = "Unreal";
-        public static readonly List<string> LayoutValues = new List<string>() { OriginalLayout, DefaultLayout, UnrealLayout, "UIv2" };
-        public static readonly List<string> LayoutNames = new List<string>() { "Original", "Modern Frosty", "Unreal", "Defunct" };
+        public static readonly List<string> LayoutValues = new List<string>() { OriginalLayout, DefaultLayout, WorkbenchLayout, UnrealLayout, "UIv2" };
+        public static readonly List<string> LayoutNames = new List<string>() { "Original", "Modern Frosty", "Workbench", "Unreal", "Defunct" };
 
         public static string GetLayout()
         {
@@ -1030,7 +1032,7 @@ namespace Frosty.Core.Windows
         // [Fork] off is the single window; the Mod Manager switches when Options closes
         [Category("Interface")]
         [DisplayName("Floating Panes")]
-        [Description("Splits the Mod Manager into three windows that can be moved and resized on their own: the top bar, Available Mods and Applied Mods. Their positions are remembered. The change shows when Options closes.\r\n\r\nTools > Floating Panes is the same switch, and closing one of the pane windows puts everything back in a single window. Minimizing a pane window hides only that pane. Its button on the top bar or a click on Frosty's taskbar button brings it back. Minimizing the top bar minimizes all three. In the Unreal layout the two windows are the Mod Collection and the Load Order with the details and the log. In the Defunct layout they are the Mod Collection and the pack. In both, the Plugins and Log pages open in the top window.")]
+        [Description("Splits the Mod Manager into three windows that can be moved and resized on their own: the top bar, Available Mods and Applied Mods. Their positions are remembered. The change shows when Options closes.\r\n\r\nTools > Floating Panes is the same switch, and closing one of the pane windows puts everything back in a single window. Minimizing a pane window hides only that pane. Its button on the top bar or a click on Frosty's taskbar button brings it back. Minimizing the top bar minimizes all three. In the Workbench layout the two windows are the Mod Collection and the Load Order with the details. In the Unreal layout the second one has the log too. In the Defunct layout they are the Mod Collection and the pack. In all three, the Plugins and Log pages open in the top window.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool FloatingPanes { get; set; } = false;
 

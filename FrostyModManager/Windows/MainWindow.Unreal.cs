@@ -94,8 +94,6 @@ namespace FrostyModManager
             ui.WorkFrame.SizeChanged += (s, e) => LimitUnrealSides();
             ui.ListStatus.SetBinding(TextBlock.TextProperty, new Binding("Text") { Source = availableModsStatusBar });
             appliedModsList.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(OrderList_ScrollChanged));
-            appliedModsList.IsKeyboardFocusWithinChanged += UnrealList_FocusChanged;
-            availableModsList.IsKeyboardFocusWithinChanged += UnrealList_FocusChanged;
             foreach (Button button in new[] { clearNewButton, showAvailableButton, showAppliedButton })
                 button.IsVisibleChanged += (s, e) => QueueFitToolbars();
         }
@@ -590,11 +588,13 @@ namespace FrostyModManager
 
         #region -- Details --
 
+        private bool HasDetailsPanel => unreal || workbench;
+
         private IFrostyMod SelectedAppliedMod => (appliedModsList.SelectedItem as FrostyAppliedMod)?.Mod;
 
-        private void UnrealList_FocusChanged(object sender, DependencyPropertyChangedEventArgs e)
+        private void DetailsList_FocusChanged(object sender, DependencyPropertyChangedEventArgs e)
         {
-            if (!unreal || !(bool)e.NewValue)
+            if (!HasDetailsPanel || !(bool)e.NewValue)
                 return;
             detailsFromOrder = sender == appliedModsList;
             UpdateDetails();
@@ -604,6 +604,12 @@ namespace FrostyModManager
 
         private void ShowDetails(IFrostyMod mod)
         {
+            if (workbench)
+            {
+                ShowWorkbenchDetails(mod);
+                return;
+            }
+
             if (mod != detailsMod || mod == null)
             {
                 detailsMod = mod;
@@ -624,11 +630,14 @@ namespace FrostyModManager
 
         private void UpdateDetailsPack()
         {
-            if (!(ui.DetailsHost.Child is FrostyModManager.Controls.FrostyModDescription details) || detailsMod == null)
-                return;
+            if ((workbench ? wb.DetailsHost : ui.DetailsHost).Child is FrostyModManager.Controls.FrostyModDescription details && detailsMod != null)
+                details.PackText = DetailsPackText();
+        }
 
+        private string DetailsPackText()
+        {
             FrostyAppliedMod applied = selectedPack?.AppliedMods.FirstOrDefault(mod => !mod.IsSeparator && (mod.Mod == detailsMod || mod.ModName == detailsMod.ModDetails.Title));
-            details.PackText = applied == null ? "No" : applied.IsEnabled ? "Yes, number " + applied.ModIndex : "Yes, number " + applied.ModIndex + ", turned off";
+            return applied == null ? "No" : applied.IsEnabled ? "Yes, number " + applied.ModIndex : "Yes, number " + applied.ModIndex + ", turned off";
         }
 
         #endregion
@@ -651,16 +660,19 @@ namespace FrostyModManager
 
         #region -- Theme --
 
-        // the Unreal layout remembers a theme of its own, the other layouts share theirs
+        private static string LayoutThemeKey(string layout) => layout == ModManagerOptionsData.UnrealLayout ? UnrealThemeKey : layout == ModManagerOptionsData.WorkbenchLayout ? WorkbenchThemeKey : OtherThemeKey;
+
+        // the Unreal and Workbench layouts each remember a theme of their own, the other layouts share theirs
         private static void SwapLayoutTheme(string before, string after, string theme)
         {
-            bool from = before == ModManagerOptionsData.UnrealLayout, to = after == ModManagerOptionsData.UnrealLayout;
+            string from = LayoutThemeKey(before), to = LayoutThemeKey(after);
             if (from == to)
                 return;
 
             string current = Config.Get<string>("Theme", FrostyThemeManager.DefaultTheme);
-            string next = Config.Get<string>(to ? UnrealThemeKey : OtherThemeKey, to ? "Unreal" : current == "Unreal" ? FrostyThemeManager.DefaultTheme : current);
-            Config.Add(to ? OtherThemeKey : UnrealThemeKey, theme);
+            string start = to != OtherThemeKey ? after : current == "Unreal" || current == "Workbench" ? FrostyThemeManager.DefaultTheme : current;
+            string next = Config.Get<string>(to, start);
+            Config.Add(from, theme);
             // a theme picked together with the layout is kept
             if (theme == current)
                 Config.Add("Theme", next);

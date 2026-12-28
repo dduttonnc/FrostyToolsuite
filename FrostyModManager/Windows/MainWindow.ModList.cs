@@ -648,6 +648,7 @@ namespace FrostyModManager
 
         private void SaveColumnWidths()
         {
+            SaveWorkbenchColumns();
             List<string> widths = new List<string>();
             foreach (GridViewColumn column in availableGridView.Columns)
             {
@@ -661,6 +662,12 @@ namespace FrostyModManager
 
         private void resetColumnsMenuItem_Click(object sender, RoutedEventArgs e)
         {
+            if (workbench)
+            {
+                wb.ResetColumns();
+                return;
+            }
+
             foreach (GridViewColumn column in availableGridView.Columns)
             {
                 if (column.Header is string header && defaultColumnWidths.TryGetValue(header, out double width))

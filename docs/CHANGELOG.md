@@ -26,6 +26,11 @@ Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[
 - `ModTilesPanel` draws the tiles and only builds the rows in view (`FrostyModManager/Controls/ModTilesPanel.cs` (new))
 - `SwapLayoutTheme` keeps one theme for Unreal and one for the other layouts. `Theme` stays the one in use, also in the shared settings (`FrostyModManager/Windows/MainWindow.Unreal.cs`)
 - `FrostyWindow.TitleBarContent` puts the menus into the title bar (`FrostyControls/FrostyWindow.cs`, `FrostyControls/Themes/Generic.xaml`)
+- `UILayout` value `Workbench`. `EnterWorkbench` and `LeaveWorkbench` move the main window's own controls into the hosts of `WorkbenchLayout` and back, like Unreal does. `HasPages` is true for the layouts with their own Plugins, Dex Mods and Log pages, `HasCategoryList` still only for Defunct and Unreal (`FrostyModManager/Windows/WorkbenchLayout.xaml` (new), `FrostyModManager/Windows/MainWindow.Workbench.cs` (new), `FrostyModManager/Windows/MainWindow.UIv2.cs`, `FrostyModManager/Windows/MainWindow.FloatingPanes.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`)
+- The Mod Collection in Workbench is the usual `ModListView` with a `GridView` of its own. Its Name column fills the list until it is sized by hand, narrow lists leave out Author and Link, and Flags only shows with a mod that has one. `ModColumnSort` knows `Author` too and maps the other column names with `KeyOf`. `ModListView.ForgetHeights` drops the measured row heights when the rows of another layout take over (`FrostyModManager/Windows/WorkbenchLayout.xaml.cs` (new), `FrostyModManager/Windows/MainWindow.ListTools.cs`, `FrostyModManager/Controls/ModListView.cs`)
+- The load order and Resources are both in view in Workbench, so `QueueConflicts` waits a second and updates Resources once for several changes in a row. `ShowLoadOrder` replaces the places that picked the Applied Mods tab, which is Details in Workbench (`FrostyModManager/Windows/MainWindow.Workbench.cs`, `FrostyModManager/Windows/MainWindow.xaml.cs`)
+- `SwapLayoutTheme` has one key per layout with a theme of its own, now also `WorkbenchLayoutTheme` (`FrostyModManager/Windows/MainWindow.Unreal.cs`)
+- Theme `Workbench` (`FrostyControls/Themes/Colors/Workbench.xaml` (new), `FrostyControls/FrostyThemeManager.cs`)
 - Theme `Unreal`, and two new brushes in every theme, `SelectedSecondaryFontBrush` and `SelectedLinkBrush`. They only differ from the usual ones in Unreal, where the selected row is blue (`FrostyControls/Themes/Colors/Unreal.xaml` (new), `FrostyControls/FrostyThemeManager.cs`)
 
 ### QoL
@@ -34,6 +39,7 @@ Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[
 ### Bug fixes
 - Floating Panes: `FloatPanes` calls `MovePanesBelowBar` when the bar's height isn't the saved one, since it differs per layout and Font Size (`FrostyModManager/Windows/MainWindow.FloatingPanes.cs`)
 - The selected `FrostyTabItem` is SemiBold and its content inherited that after a tab change. The tab contents now set `FontWeight` Normal (`FrostyModManager/Windows/MainWindow.xaml`)
+- `FrostyAppliedMod.IsEnabled` raises `PropertyChanged`, so the grey row follows the tick box at once (`FrostyModManager/FrostyAppliedMod.cs`)
 
 ## 1.9 (not released yet)
 

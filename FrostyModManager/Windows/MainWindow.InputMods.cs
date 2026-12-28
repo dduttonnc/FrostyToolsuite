@@ -212,6 +212,7 @@ namespace FrostyModManager
                 OpenNotInstalledDrawer(false);
             else if (drawerOpen && InputFolders.Count == 0)
                 CloseNotInstalledDrawer();
+            UpdateNotInstalledButton();
         }
 
         private void OpenNotInstalledDrawer() => OpenNotInstalledDrawer(true);

@@ -64,6 +64,9 @@ namespace FrostyModManager
         // the layouts with a category list beside the mods
         private bool HasCategoryList => v2 || unreal;
 
+        // the layouts with pages for Plugins, Dex Mods and the Log
+        private bool HasPages => HasCategoryList || workbench;
+
         private bool V2FlatList => (HasCategoryList && v2CategoryListOn) || UnrealTiles;
 
         private void InitUIv2()
@@ -73,12 +76,14 @@ namespace FrostyModManager
             v2Sort.Mode = (sort >= 0 && sort <= 2) ? sort : 0;
             v2SortComboBox.SelectedIndex = v2Sort.Mode;
             orderComboBox.SelectionChanged += (s, e) => UpdateV2OrderHint();
+            appliedModsList.IsKeyboardFocusWithinChanged += DetailsList_FocusChanged;
+            availableModsList.IsKeyboardFocusWithinChanged += DetailsList_FocusChanged;
         }
 
         // floating panes are docked while the layout changes, then float again in the new layout
         private void ApplyLayoutAndPanes()
         {
-            if (floating && (IsUIv2Wanted != v2 || IsUnrealWanted != unreal || OriginalLook.IsWanted != original))
+            if (floating && (IsUIv2Wanted != v2 || IsUnrealWanted != unreal || IsWorkbenchWanted != workbench || OriginalLook.IsWanted != original))
                 DockPanes();
             ApplyLayout();
             ApplyFloatingPanes();
@@ -93,6 +98,8 @@ namespace FrostyModManager
                 LeaveUIv2();
             if (!IsUnrealWanted && unreal)
                 LeaveUnreal();
+            if (!IsWorkbenchWanted && workbench)
+                LeaveWorkbench();
             ApplyLook();
             if (wanted && !v2)
                 EnterUIv2();
@@ -102,6 +109,10 @@ namespace FrostyModManager
                 EnterUnreal();
             else if (unreal)
                 RefreshUnreal();
+            if (IsWorkbenchWanted && !workbench)
+                EnterWorkbench();
+            else if (workbench)
+                RefreshWorkbench();
             if (OriginalLook.IsWanted && !original)
                 EnterOriginal();
         }
@@ -484,15 +495,14 @@ namespace FrostyModManager
             }
         }
 
-        // the Defunct and Unreal layouts have pages of their own for Plugins, Dex Mods and the Log
-        private bool OnModsPage => unreal ? ui.ModsTab.IsChecked == true : v2ModsTab.IsChecked == true;
+        private bool OnModsPage => workbench ? wb.ModsTab.IsChecked == true : unreal ? ui.ModsTab.IsChecked == true : v2ModsTab.IsChecked == true;
 
-        private bool V2PageOverPanes => HasCategoryList && floating && !OnModsPage;
+        private bool V2PageOverPanes => HasPages && floating && !OnModsPage;
 
         // with Floating Panes the bar is the header; another page makes it tall enough to show that page
         private void ApplyV2FloatingPage()
         {
-            if (!HasCategoryList || !floating || closingPanes)
+            if (!HasPages || !floating || closingPanes)
                 return;
 
             if (OnModsPage)
@@ -515,7 +525,7 @@ namespace FrostyModManager
             double chrome = ActualHeight - rootGrid.ActualHeight * scale;
             if (double.IsNaN(chrome) || chrome < 0 || chrome > 120 * scale)
                 chrome = 32 * scale;
-            double content = unreal ? ui.TopBar.ActualHeight + ui.StatusBar.ActualHeight : v2TopBar.ActualHeight + v2Header.ActualHeight + v2Header.Margin.Top + 12;
+            double content = workbench ? wb.TopBar.ActualHeight + wb.StatusBar.ActualHeight : unreal ? ui.TopBar.ActualHeight + ui.StatusBar.ActualHeight : v2TopBar.ActualHeight + v2Header.ActualHeight + v2Header.Margin.Top + 12;
             return Math.Round(chrome + content * scale);
         }
 
@@ -702,6 +712,7 @@ namespace FrostyModManager
 
         private void RefreshV2Categories()
         {
+            UpdateNotInstalledButton();
             if (!HasCategoryList)
                 return;
 
@@ -946,6 +957,8 @@ namespace FrostyModManager
         {
             if (unreal)
                 UpdateUnrealCounts();
+            if (workbench)
+                UpdateWorkbenchCounts();
             if (!v2)
                 return;
 

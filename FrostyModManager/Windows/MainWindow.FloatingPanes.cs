@@ -99,7 +99,7 @@ namespace FrostyModManager
             if (!floating || closingPanes || oldScale <= 0)
                 return;
 
-            if (HasCategoryList)
+            if (HasPages)
             {
                 Dispatcher.BeginInvoke(new Action(ApplyV2FloatingPage), DispatcherPriority.Loaded);
                 return;
@@ -141,7 +141,7 @@ namespace FrostyModManager
             barHeight = ActualHeight - (contentGrid.ActualHeight + contentGrid.Margin.Top + contentGrid.Margin.Bottom) * scale;
             if (double.IsNaN(barHeight) || barHeight < 60 * scale || barHeight > 200 * scale)
                 barHeight = 98 * scale;
-            if (HasCategoryList)
+            if (HasPages)
                 barHeight = MeasureV2BarHeight();
 
             Rect bar = LoadBounds(BarBoundsKey) ?? new Rect(dockedBounds.Left, dockedBounds.Top, dockedBounds.Width, barHeight);
@@ -153,10 +153,10 @@ namespace FrostyModManager
             host.Visibility = Visibility.Collapsed;
             rootGrid.Children.Remove(imagePanel);
 
-            availableWindow = CreatePane(HasCategoryList ? "Mod Collection" : "Available Mods", left, null);
+            availableWindow = CreatePane(HasPages ? "Mod Collection" : "Available Mods", left, null);
             // the large screenshot shows over the pane that has the Description tab
-            appliedWindow = CreatePane(v2 ? V2PackTitle : unreal ? "Load Order" : "Applied Mods", right, imagePanel);
-            if (unreal)
+            appliedWindow = CreatePane(v2 ? V2PackTitle : unreal || workbench ? "Load Order" : "Applied Mods", right, imagePanel);
+            if (unreal || workbench)
                 appliedWindow.MinWidth = 400 * scale; // room for the buttons above the load order
 
             floating = true;
@@ -180,16 +180,18 @@ namespace FrostyModManager
             trackBar = true;
             if (unreal)
                 ApplyUnrealSizes();
-            if (HasCategoryList)
+            if (workbench)
+                ApplyWorkbenchPage();
+            if (HasPages)
                 ApplyV2FloatingPage();
             if (Math.Abs(bar.Height - barHeight) > 2)
                 MovePanesBelowBar(bar.Bottom);
         }
 
-        // [Fork] UIv1 floats Available Mods and Applied Mods, UIv2 the Mod Collection and Active Pack cards, Unreal the Mod Collection and everything else on its Mods page
-        private FrameworkElement FloatLeft => unreal ? ui.CollectionPanel : v2 ? (FrameworkElement)v2LibraryCard : availablePanel;
-        private FrameworkElement FloatRight => unreal ? ui.WorkFrame : v2 ? (FrameworkElement)v2PackCard : appliedPanel;
-        private Grid FloatHost => unreal ? ui.ModsPage : v2 ? v2ModsPage : contentGrid;
+        // [Fork] UIv1 floats Available Mods and Applied Mods, UIv2 the Mod Collection and Active Pack cards, Unreal the Mod Collection and everything else on its Mods page, Workbench its two halves
+        private FrameworkElement FloatLeft => workbench ? wb.CollectionPanel : unreal ? ui.CollectionPanel : v2 ? (FrameworkElement)v2LibraryCard : availablePanel;
+        private FrameworkElement FloatRight => workbench ? wb.OrderPanel : unreal ? ui.WorkFrame : v2 ? (FrameworkElement)v2PackCard : appliedPanel;
+        private Grid FloatHost => workbench ? wb.ModsPage : unreal ? ui.ModsPage : v2 ? v2ModsPage : contentGrid;
 
         private void SetBarHeight(double height)
         {
@@ -238,6 +240,12 @@ namespace FrostyModManager
                 ui.ModsPage.Children.Add(ui.WorkFrame);
                 ApplyUnrealSizes();
                 ApplyUnrealPage();
+            }
+            else if (workbench)
+            {
+                wb.ModsPage.Children.Add(wb.CollectionPanel);
+                wb.ModsPage.Children.Add(wb.OrderPanel);
+                ApplyWorkbenchPage();
             }
             else if (v2)
             {
