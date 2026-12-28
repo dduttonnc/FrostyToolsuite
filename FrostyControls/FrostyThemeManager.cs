@@ -106,6 +106,13 @@ namespace Frosty.Controls
             }
         }
 
+        // [Fork] the Original look's buttons have the same gray as its bars, so they need a darker bar in pop-ups to be seen
+        public static void UsePopupBar(FrameworkElement window)
+        {
+            if (lookControls?["PopupBarBrush"] is object bar)
+                window.Resources["SurfaceAltBrush"] = bar;
+        }
+
         private static object FindUsual(ResourceDictionary resources, object key)
         {
             for (int i = resources.MergedDictionaries.Count - 1; i >= 0; i--)

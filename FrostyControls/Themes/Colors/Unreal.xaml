@@ -43,8 +43,8 @@
     <SolidColorBrush x:Key="SurfaceBrush" Color="#242424" />
     <SolidColorBrush x:Key="SurfaceAltBrush" Color="#2F2F2F" />
     <SolidColorBrush x:Key="InputBackgroundBrush" Color="#0F0F0F" />
-    <SolidColorBrush x:Key="ControlBorderBrush" Color="#3D3D3D" />
-    <SolidColorBrush x:Key="ControlBorderHoverBrush" Color="#5A5A5A" />
+    <SolidColorBrush x:Key="ControlBorderBrush" Color="#525252" />
+    <SolidColorBrush x:Key="ControlBorderHoverBrush" Color="#707070" />
     <SolidColorBrush x:Key="DividerBrush" Color="#1A1A1A" />
     <SolidColorBrush x:Key="FocusBrush" Color="#1A86F2" />
     <SolidColorBrush x:Key="SecondaryFontBrush" Color="#9A9A9A" />
