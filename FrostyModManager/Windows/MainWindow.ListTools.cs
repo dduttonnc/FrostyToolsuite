@@ -111,7 +111,7 @@ namespace FrostyModManager
         // after Options and layout changes
         private void UpdateFilterWatermark()
         {
-            string start = v2 ? "Search mods" : "Filter";
+            string start = HasCategoryList ? "Search mods" : "Filter";
             availableModsFilterTextBox.WatermarkText = FilterAsYouType ? start : start + ", then press Enter";
         }
 
@@ -253,7 +253,7 @@ namespace FrostyModManager
 
         #region -- Sorting by column --
 
-        private bool ColumnsShown => !V2FlatList;
+        private bool ColumnsShown => unreal ? !unrealTiles : !V2FlatList;
 
         // first click sorts, second reverses, third goes back to the normal order
         private void AvailableColumnHeader_Click(object sender, RoutedEventArgs e)
@@ -281,7 +281,7 @@ namespace FrostyModManager
 
             // only the order changes, so the groups aren't rebuilt
             ListCollectionView view = (ListCollectionView)CollectionViewSource.GetDefaultView(availableModsList.ItemsSource);
-            view.CustomSort = AvailableModsSort(v2 ? (IComparer)v2Sort : modCategories);
+            view.CustomSort = AvailableModsSort(HasCategoryList ? (IComparer)v2Sort : modCategories);
         }
 
         private IComparer AvailableModsSort(IComparer normal)
@@ -291,7 +291,7 @@ namespace FrostyModManager
                 return normal;
 
             columnSort.Normal = normal;
-            columnSort.Grouping = modCategories;
+            columnSort.Grouping = V2FlatList ? null : modCategories;
             return columnSort;
         }
 

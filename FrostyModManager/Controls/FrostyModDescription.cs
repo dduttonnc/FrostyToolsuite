@@ -63,6 +63,14 @@ namespace FrostyModManager.Controls
         }
         #endregion
 
+        // [Fork] the Unreal layout's In pack line
+        public static readonly DependencyProperty PackTextProperty = DependencyProperty.Register("PackText", typeof(string), typeof(FrostyModDescription), new PropertyMetadata(""));
+        public string PackText
+        {
+            get => (string)GetValue(PackTextProperty);
+            set => SetValue(PackTextProperty, value);
+        }
+
         #endregion
 
         public delegate void ScreenshotButtonEventHandler(object sender, ScreenshotButtonEventArgs e);

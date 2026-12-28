@@ -3129,7 +3129,9 @@
                                         </Canvas>
                                     </Viewbox>
                                     <!--<Image x:Name="windowIcon" Source="{Binding RelativeSource={RelativeSource Mode=FindAncestor, AncestorType={x:Type Window}}, Path=Icon}" Width="16" Height="16" HorizontalAlignment="Left" Margin="3,0,3,0" RenderOptions.BitmapScalingMode="HighQuality" />-->
-                                    <TextBlock Text="{Binding RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type Window}}, Path=Title}"
+                                    <TextBlock x:Name="titleText"
+                                               Visibility="Collapsed"
+                                               Text="{Binding RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type Window}}, Path=Title}"
                                                Foreground="{DynamicResource FontColor}"
                                                VerticalAlignment="Center"
                                                Margin="8,0,3,0"
@@ -3139,6 +3141,21 @@
                                 </StackPanel>
                                 <Label x:Name="dragLabel"
                                        Margin="0" />
+                                <DockPanel x:Name="titleBarPanel"
+                                           Margin="38,0,194,0">
+                                    <ContentPresenter DockPanel.Dock="Left"
+                                                      Content="{TemplateBinding TitleBarContent}"
+                                                      VerticalAlignment="Center"
+                                                      WindowChrome.IsHitTestVisibleInChrome="True" />
+                                    <TextBlock Text="{Binding RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type Window}}, Path=Title}"
+                                               Foreground="{DynamicResource SecondaryFontBrush}"
+                                               HorizontalAlignment="Right"
+                                               VerticalAlignment="Center"
+                                               Margin="24,0,0,0"
+                                               FontSize="12"
+                                               TextTrimming="CharacterEllipsis"
+                                               IsHitTestVisible="False" />
+                                </DockPanel>
                                 <StackPanel Orientation="Horizontal"
                                             HorizontalAlignment="Right"
                                             WindowChrome.IsHitTestVisibleInChrome="True">
@@ -3216,6 +3233,15 @@
                         </Grid>
                     </Grid>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="TitleBarContent"
+                                 Value="{x:Null}">
+                            <Setter Property="Visibility"
+                                    TargetName="titleBarPanel"
+                                    Value="Collapsed" />
+                            <Setter Property="Visibility"
+                                    TargetName="titleText"
+                                    Value="Visible" />
+                        </Trigger>
                         <Trigger Property="WindowState"
                                  Value="Maximized">
                             <Setter Property="Visibility"

@@ -48,6 +48,9 @@
     <SolidColorBrush x:Key="DividerBrush" Color="#2D2148" />
     <SolidColorBrush x:Key="FocusBrush" Color="#A974FF" />
     <SolidColorBrush x:Key="SecondaryFontBrush" Color="#A99CC8" />
+    <!-- small text and links in the selected row -->
+    <SolidColorBrush x:Key="SelectedSecondaryFontBrush" Color="#A99CC8" />
+    <SolidColorBrush x:Key="SelectedLinkBrush" Color="#A974FF" />
     <SolidColorBrush x:Key="DisabledFontBrush" Color="#5F5480" />
     <SolidColorBrush x:Key="IconBrush" Color="#D6CCF2" />
     <SolidColorBrush x:Key="PopupBackgroundBrush" Color="#1B1432" />

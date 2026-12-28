@@ -277,6 +277,10 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
+    <Page Include="Windows\UnrealLayout.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Include="Windows\MainWindow.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
@@ -301,6 +305,7 @@
     <Compile Include="Config.cs" />
     <Compile Include="Controls\AppliedRowsPanel.cs" />
     <Compile Include="Controls\ModListView.cs" />
+    <Compile Include="Controls\ModTilesPanel.cs" />
     <Compile Include="Controls\FrostyModDescription.cs" />
     <Compile Include="Controls\SplashHeader.xaml.cs">
       <DependentUpon>SplashHeader.xaml</DependentUpon>
@@ -344,6 +349,12 @@
     </Compile>
     <Compile Include="Windows\MainWindow.UIv2.cs">
       <DependentUpon>MainWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Windows\MainWindow.Unreal.cs">
+      <DependentUpon>MainWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Windows\UnrealLayout.xaml.cs">
+      <DependentUpon>UnrealLayout.xaml</DependentUpon>
     </Compile>
     <Compile Include="Windows\MainWindow.Original.cs">
       <DependentUpon>MainWindow.xaml</DependentUpon>

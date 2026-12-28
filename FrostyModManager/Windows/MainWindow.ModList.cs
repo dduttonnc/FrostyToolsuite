@@ -56,7 +56,7 @@ namespace FrostyModManager
                 if (!V2FlatList)
                     view.GroupDescriptions.Add(groups);
                 v2Sort.Grouping = V2FlatList ? null : modCategories;
-                view.CustomSort = AvailableModsSort(v2 ? (IComparer)v2Sort : modCategories);
+                view.CustomSort = AvailableModsSort(HasCategoryList ? (IComparer)v2Sort : modCategories);
             }
 
             GongSolutions.Wpf.DragDrop.DragDrop.SetIsDragSource(availableModsList, modCategories.Manual);
@@ -572,7 +572,11 @@ namespace FrostyModManager
         {
             ICollectionView view = CollectionViewSource.GetDefaultView(availableModsList.ItemsSource);
             if (view?.Groups == null)
+            {
+                if (V2FlatList)
+                    SetAllV2CategoriesFolded(!expanded);
                 return;
+            }
 
             if (!listSearched && foldedModGroups != null)
             {

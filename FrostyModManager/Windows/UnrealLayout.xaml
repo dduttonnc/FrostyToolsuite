@@ -1,0 +1,950 @@
+<UserControl x:Class="FrostyModManager.UnrealLayout"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:dd="urn:gong-wpf-dragdrop"
+             xmlns:local="clr-namespace:FrostyModManager"
+             xmlns:controls="clr-namespace:FrostyModManager.Controls"
+             xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
+             xmlns:conv="clr-namespace:Frosty.Core.Converters;assembly=FrostyCore">
+    <UserControl.Resources>
+        <conv:BooleanToVisibilityConverter x:Key="booleanToVisibilityConverter"/>
+        <local:ModAppliedConverter x:Key="ModAppliedConverter"/>
+        <local:NewModVisibilityConverter x:Key="NewModVisibilityConverter"/>
+        <local:ModTooltipConverter x:Key="ModTooltipConverter"/>
+        <local:ModCategoryConverter x:Key="ModCategoryConverter"/>
+        <local:CategoryColorConverter x:Key="CategoryColorConverter"/>
+        <local:ModDescriptionConverter x:Key="ModDescriptionConverter"/>
+        <local:ModWarningsConverter x:Key="ModWarningsConverter"/>
+        <local:UnrealColumns x:Key="Columns"/>
+        <BitmapImage x:Key="ModWarningImage" UriSource="/FrostyModManager;component/Images/ModImportWarning.png"/>
+
+        <!-- the same box as on the tiles, for the list view -->
+        <DrawingImage x:Key="BoxImage">
+            <DrawingImage.Drawing>
+                <DrawingGroup>
+                    <GeometryDrawing Brush="Transparent" Geometry="M-7,-7 H31 V31 H-7 Z"/>
+                    <GeometryDrawing Geometry="{StaticResource LucideBox}">
+                        <GeometryDrawing.Pen>
+                            <Pen Brush="#808080" Thickness="1.4" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/>
+                        </GeometryDrawing.Pen>
+                    </GeometryDrawing>
+                </DrawingGroup>
+            </DrawingImage.Drawing>
+        </DrawingImage>
+
+        <!-- buttons -->
+        <Style x:Key="ToolButtonStyle" TargetType="{x:Type ButtonBase}">
+            <Setter Property="OverridesDefaultStyle" Value="True"/>
+            <Setter Property="Foreground" Value="{DynamicResource FontColor}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="Padding" Value="10,0,10,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ButtonBase}">
+                        <Border x:Name="back" Background="{TemplateBinding Background}" CornerRadius="4" BorderThickness="1" BorderBrush="Transparent" SnapsToDevicePixels="True">
+                            <Border x:Name="hover" Background="Transparent" CornerRadius="3">
+                                <ContentPresenter x:Name="content" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="hover" Property="Background" Value="{DynamicResource ControlHighlight}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="back" Property="BorderBrush" Value="{DynamicResource FocusBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="hover" Property="Background" Value="{DynamicResource ControlPressed}"/>
+                            </Trigger>
+                            <Trigger Property="ToggleButton.IsChecked" Value="True">
+                                <Setter TargetName="hover" Property="Background" Value="{DynamicResource AccentBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource AccentForegroundBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="content" Property="Opacity" Value="0.4"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="FilledButtonStyle" TargetType="{x:Type ButtonBase}" BasedOn="{StaticResource ToolButtonStyle}">
+            <Setter Property="Background" Value="{DynamicResource ControlBackground}"/>
+        </Style>
+        <Style x:Key="LaunchButtonStyle" TargetType="{x:Type ButtonBase}" BasedOn="{StaticResource ToolButtonStyle}">
+            <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}"/>
+            <Setter Property="Padding" Value="14,0,16,0"/>
+        </Style>
+        <Style x:Key="IconButtonStyle" TargetType="{x:Type ButtonBase}" BasedOn="{StaticResource ToolButtonStyle}">
+            <Setter Property="Width" Value="30"/>
+            <Setter Property="Padding" Value="0"/>
+        </Style>
+        <!-- follows the button's own color, so a pressed toggle's icon stays readable -->
+        <Style x:Key="ButtonIconStyle" TargetType="{x:Type Path}" BasedOn="{StaticResource LineIconStyle}">
+            <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type ButtonBase}}}"/>
+        </Style>
+        <!-- text without a frame of its own -->
+        <ControlTemplate x:Key="PlainTextTemplate" TargetType="{x:Type TextBox}">
+            <Border Background="{TemplateBinding Background}">
+                <ScrollViewer x:Name="PART_ContentHost" Focusable="False" HorizontalScrollBarVisibility="{TemplateBinding HorizontalScrollBarVisibility}" VerticalScrollBarVisibility="{TemplateBinding VerticalScrollBarVisibility}"/>
+            </Border>
+        </ControlTemplate>
+        <ControlTemplate x:Key="SearchTemplate" TargetType="{x:Type ctrl:FrostyWatermarkTextBox}">
+            <Grid Background="Transparent">
+                <TextBlock x:Name="PART_Watermark" Text="{TemplateBinding WatermarkText}" Foreground="{DynamicResource SecondaryFontBrush}" Margin="4,0,4,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" IsHitTestVisible="False"/>
+                <ScrollViewer x:Name="PART_ContentHost" Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden" VerticalAlignment="Center"/>
+            </Grid>
+        </ControlTemplate>
+        <Style x:Key="ToolSeparatorStyle" TargetType="{x:Type Border}">
+            <Setter Property="Width" Value="1"/>
+            <Setter Property="Height" Value="22"/>
+            <Setter Property="Margin" Value="8,0,8,0"/>
+            <Setter Property="Background" Value="{DynamicResource ControlBorderBrush}"/>
+        </Style>
+        <Style x:Key="DimTextStyle" TargetType="{x:Type TextBlock}">
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryFontBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
+        <!-- Mods, Plugins, Dex Mods, Log -->
+        <Style x:Key="PageTabStyle" TargetType="{x:Type RadioButton}">
+            <Setter Property="OverridesDefaultStyle" Value="True"/>
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryFontBrush}"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type RadioButton}">
+                        <Border x:Name="back" MinWidth="116" Height="29" Margin="0,0,2,0" Padding="12,0,16,0" CornerRadius="5,5,0,0" Background="Transparent">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Viewbox Width="15" Height="15" Margin="0,0,8,0"><Path x:Name="icon" Style="{StaticResource LineIconStyle}" Data="{TemplateBinding Tag}" Stroke="{TemplateBinding Foreground}"/></Viewbox>
+                                <ContentPresenter VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="back" Property="Background" Value="{DynamicResource SubItemHighlight}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource FontColor}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="back" Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource HeaderFontBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- the small tab on top of each panel -->
+        <Style x:Key="PanelTabStyle" TargetType="{x:Type HeaderedContentControl}">
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type HeaderedContentControl}">
+                        <Border Height="27" VerticalAlignment="Bottom" Padding="11,0,14,0" CornerRadius="4,4,0,0" Background="{DynamicResource SurfaceBrush}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Viewbox Width="14" Height="14" Margin="0,0,7,0"><Path Style="{StaticResource LineIconStyle}" Data="{TemplateBinding Tag}"/></Viewbox>
+                                <TextBlock Text="{TemplateBinding Header}" Foreground="{DynamicResource HeaderFontBrush}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="PanelSideTabStyle" TargetType="{x:Type ToggleButton}">
+            <Setter Property="OverridesDefaultStyle" Value="True"/>
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryFontBrush}"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ToggleButton}">
+                        <Border x:Name="back" Height="27" VerticalAlignment="Bottom" Margin="1,0,0,0" Padding="11,0,14,0" CornerRadius="4,4,0,0" Background="Transparent">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource FontColor}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="back" Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource HeaderFontBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="PanelTabItemStyle" TargetType="{x:Type ctrl:FrostyTabItem}">
+            <Setter Property="OverridesDefaultStyle" Value="True"/>
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryFontBrush}"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ctrl:FrostyTabItem}">
+                        <Border x:Name="back" Height="27" Margin="0,0,1,0" Padding="11,0,14,0" CornerRadius="4,4,0,0" Background="Transparent">
+                            <ContentPresenter ContentSource="Header" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource FontColor}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="back" Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource HeaderFontBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="PanelTabsStyle" TargetType="{x:Type ctrl:FrostyTabControl}">
+            <Setter Property="OverridesDefaultStyle" Value="True"/>
+            <Setter Property="ItemContainerStyle" Value="{StaticResource PanelTabItemStyle}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ctrl:FrostyTabControl}">
+                        <DockPanel KeyboardNavigation.TabNavigation="Local">
+                            <RepeatButton x:Name="PART_ScrollRight" DockPanel.Dock="Right" Style="{StaticResource IconButtonStyle}" Width="20" Height="24" Content="&gt;"/>
+                            <RepeatButton x:Name="PART_ScrollLeft" DockPanel.Dock="Right" Style="{StaticResource IconButtonStyle}" Width="20" Height="24" Content="&lt;"/>
+                            <ScrollViewer x:Name="PART_ScrollViewer" IsTabStop="False" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Hidden" BorderThickness="0" Padding="0">
+                                <TabPanel x:Name="headerPanel" IsItemsHost="True" Background="Transparent" KeyboardNavigation.TabIndex="1"/>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="PanelStyle" TargetType="{x:Type Border}">
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+        </Style>
+        <!-- theme tint and art over a panel, in the corner or in the middle (Center Pane Art). Empty outside the Dragon Age themes -->
+        <Style x:Key="PanelArtStyle" TargetType="{x:Type Control}">
+            <Setter Property="IsHitTestVisible" Value="False"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Control}">
+                        <Grid Background="{TemplateBinding Background}">
+                            <Grid Visibility="{DynamicResource PaneDecoCornerVisibility}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="6*"/>
+                                    <ColumnDefinition Width="4*"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="4*"/>
+                                    <RowDefinition Height="6*"/>
+                                </Grid.RowDefinitions>
+                                <Path Grid.Row="1" Grid.Column="1" Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Fill="{TemplateBinding Foreground}" Opacity="{DynamicResource PaneDecoOpacity}" Stretch="Uniform" MaxWidth="760" MaxHeight="520" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,18,8"/>
+                            </Grid>
+                            <Path Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Fill="{TemplateBinding Foreground}" Opacity="{DynamicResource PaneDecoOpacity}" Stretch="Uniform" MaxWidth="760" MaxHeight="520" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="20" Visibility="{DynamicResource PaneDecoCenterVisibility}"/>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="SplitterStyle" TargetType="{x:Type GridSplitter}">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="VerticalAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type GridSplitter}">
+                        <Border Background="Transparent"><Border x:Name="line" Margin="1" Background="Transparent"/></Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="line" Property="Background" Value="{DynamicResource AccentBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsDragging" Value="True">
+                                <Setter TargetName="line" Property="Background" Value="{DynamicResource AccentBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Load Order -->
+        <ControlTemplate x:Key="FoldButtonTemplate" TargetType="{x:Type Button}">
+            <Border Background="Transparent" Width="20" Height="20">
+                <TextBlock Text="{Binding Path=FoldGlyph}" FontFamily="{DynamicResource IconFontFamily}" FontSize="9" Foreground="{DynamicResource ButtonImage}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+        </ControlTemplate>
+        <DataTemplate x:Key="LoadOrderRowTemplate">
+            <Border x:Name="row" Height="28" Background="Transparent">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="34"/>
+                        <ColumnDefinition Width="42"/>
+                        <ColumnDefinition Width="30"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="{Binding Category, Source={StaticResource Columns}}"/>
+                        <ColumnDefinition Width="{Binding Author, Source={StaticResource Columns}}"/>
+                        <ColumnDefinition Width="{Binding Version, Source={StaticResource Columns}}"/>
+                    </Grid.ColumnDefinitions>
+                    <CheckBox HorizontalAlignment="Center" VerticalAlignment="Center" IsChecked="{Binding Path=IsEnabled}" IsEnabled="{Binding Path=IsFound}" Click="EnabledCheckBox_Click" Visibility="{Binding Path=ModVisibility}" dd:DragDrop.DragSourceIgnore="True" ToolTip="Turn this mod on or off without taking it out of the pack"/>
+                    <Button HorizontalAlignment="Center" Visibility="{Binding Path=FoldVisibility}" Click="FoldButton_Click" Focusable="False" Cursor="Hand" dd:DragDrop.DragSourceIgnore="True" ToolTip="Fold or unfold this category. Folded mods keep their place in the load order." Template="{StaticResource FoldButtonTemplate}"/>
+                    <TextBlock x:Name="index" Grid.Column="1" Text="{Binding Path=ModIndex}" Style="{StaticResource DimTextStyle}" HorizontalAlignment="Center"/>
+                    <Image x:Name="icon" Grid.Column="2" Source="{Binding Path=ModIcon}" Width="22" Height="22" HorizontalAlignment="Left" RenderOptions.BitmapScalingMode="Fant" ToolTip="{Binding Path=ModTooltip}"/>
+                    <Viewbox x:Name="noIcon" Grid.Column="2" Width="17" Height="17" Margin="2,0,0,0" HorizontalAlignment="Left" Opacity="0.55" Visibility="Collapsed"><Path Style="{StaticResource LineIconStyle}" Data="{StaticResource LucideBox}"/></Viewbox>
+                    <DockPanel x:Name="nameBox" Grid.Column="3" Margin="0,0,10,0">
+                        <TextBlock x:Name="priority" DockPanel.Dock="Right" Text="{Binding Path=ModPriority}" Style="{StaticResource DimTextStyle}" FontSize="11" Margin="10,0,0,0"/>
+                        <Image x:Name="warning" DockPanel.Dock="Right" Source="{StaticResource ModWarningImage}" Width="13" Margin="8,0,0,0" VerticalAlignment="Center" Visibility="{Binding Path=Mod.HasWarnings, Converter={StaticResource booleanToVisibilityConverter}, FallbackValue=Collapsed, TargetNullValue=Collapsed}"/>
+                        <TextBlock x:Name="name" Text="{Binding Path=ModDisplayName}" Foreground="{DynamicResource FontColor}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding Path=ModTooltip}"/>
+                    </DockPanel>
+                    <DockPanel Grid.Column="4" Margin="0,0,10,0">
+                        <Rectangle x:Name="color" Width="3" Height="14" RadiusX="1.5" RadiusY="1.5" Margin="0,0,7,0" Fill="{Binding Path=Mod, Converter={StaticResource CategoryColorConverter}}"/>
+                        <TextBlock x:Name="category" Text="{Binding Path=Mod, Converter={StaticResource ModCategoryConverter}}" Style="{StaticResource DimTextStyle}" TextTrimming="CharacterEllipsis"/>
+                    </DockPanel>
+                    <TextBlock x:Name="author" Grid.Column="5" Text="{Binding Path=Mod.ModDetails.Author}" Style="{StaticResource DimTextStyle}" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
+                    <TextBlock x:Name="version" Grid.Column="6" Text="{Binding Path=Mod.ModDetails.Version}" Style="{StaticResource DimTextStyle}" TextTrimming="CharacterEllipsis" Margin="0,0,8,0"/>
+                </Grid>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Path=Mod.ModDetails.Icon}" Value="{x:Null}">
+                    <Setter TargetName="icon" Property="Visibility" Value="Hidden"/>
+                    <Setter TargetName="noIcon" Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+                <!-- a missing mod keeps its warning sign -->
+                <DataTrigger Binding="{Binding Path=Mod}" Value="{x:Null}">
+                    <Setter TargetName="icon" Property="Visibility" Value="Visible"/>
+                    <Setter TargetName="noIcon" Property="Visibility" Value="Collapsed"/>
+                    <Setter TargetName="color" Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Path=IsEnabled}" Value="False">
+                    <Setter TargetName="name" Property="Foreground" Value="{DynamicResource SecondaryFontBrush}"/>
+                    <Setter TargetName="icon" Property="Opacity" Value="0.45"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Path=ModVisibility}" Value="Collapsed">
+                    <Setter TargetName="row" Property="Background" Value="{DynamicResource SurfaceAltBrush}"/>
+                    <Setter TargetName="icon" Property="Visibility" Value="Collapsed"/>
+                    <Setter TargetName="noIcon" Property="Visibility" Value="Collapsed"/>
+                    <Setter TargetName="color" Property="Visibility" Value="Collapsed"/>
+                    <Setter TargetName="name" Property="Foreground" Value="{DynamicResource HeaderFontBrush}"/>
+                    <Setter TargetName="name" Property="FontWeight" Value="SemiBold"/>
+                    <Setter TargetName="nameBox" Property="Grid.Column" Value="2"/>
+                    <Setter TargetName="nameBox" Property="Grid.ColumnSpan" Value="5"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType={x:Type ListBoxItem}}}" Value="True">
+                    <Setter TargetName="row" Property="Background" Value="Transparent"/>
+                    <Setter TargetName="name" Property="Foreground" Value="{DynamicResource FontColor}"/>
+                    <Setter TargetName="index" Property="Foreground" Value="{DynamicResource FontColor}"/>
+                    <Setter TargetName="priority" Property="Foreground" Value="{DynamicResource FontColor}"/>
+                    <Setter TargetName="category" Property="Foreground" Value="{DynamicResource FontColor}"/>
+                    <Setter TargetName="author" Property="Foreground" Value="{DynamicResource FontColor}"/>
+                    <Setter TargetName="version" Property="Foreground" Value="{DynamicResource FontColor}"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+        <Style x:Key="LoadOrderItemStyle" TargetType="{x:Type ListBoxItem}">
+            <Setter Property="OverridesDefaultStyle" Value="True"/>
+            <Setter Property="DockPanel.Dock" Value="Top"/>
+            <Setter Property="Visibility" Value="{Binding RowVisibility}"/>
+            <Setter Property="ToolTip" Value="{Binding Converter={StaticResource ModTooltipConverter}}"/>
+            <Setter Property="ToolTipService.IsEnabled" Value="{DynamicResource ModTooltipsEnabled}"/>
+            <Setter Property="ToolTipService.InitialShowDelay" Value="600"/>
+            <Setter Property="ToolTipService.ShowDuration" Value="30000"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ListBoxItem}">
+                        <Border x:Name="back" Background="Transparent" SnapsToDevicePixels="True">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="back" Property="Background" Value="{DynamicResource SubItemHighlight}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="back" Property="Background" Value="{DynamicResource SubItemPressed}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Mod Collection -->
+        <DataTemplate x:Key="FolderTemplate">
+            <Grid Height="22" Margin="{Binding Path=Indent}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Border Tag="chevron" Width="16" Margin="0,0,2,0" Background="Transparent" Cursor="Hand" Visibility="{Binding Path=ChevronVisibility}" ToolTip="{Binding Path=ChevronToolTip}" MouseLeftButtonDown="FolderChevron_MouseLeftButtonDown">
+                    <Path Data="M0,0 L4,4 L8,0" Stroke="{DynamicResource IconBrush}" StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="8" Height="4" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                        <Path.RenderTransform>
+                            <RotateTransform Angle="{Binding Path=ChevronAngle}"/>
+                        </Path.RenderTransform>
+                    </Path>
+                </Border>
+                <Viewbox Grid.Column="1" Width="15" Height="15" Margin="0,0,7,0">
+                    <Path Style="{StaticResource LineIconStyle}" Data="{StaticResource LucideFolder}" Fill="{Binding Path=Path, Converter={StaticResource CategoryColorConverter}}" Stroke="{Binding Path=Path, Converter={StaticResource CategoryColorConverter}}"/>
+                </Viewbox>
+                <TextBlock Grid.Column="2" Text="{Binding Path=Name}" FontWeight="{Binding Path=NameWeight}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                <TextBlock x:Name="count" Grid.Column="3" Text="{Binding Path=CountText}" FontWeight="{Binding Path=NameWeight}" Style="{StaticResource DimTextStyle}" Margin="6,0,4,0"/>
+            </Grid>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType={x:Type ListBoxItem}}}" Value="True">
+                    <Setter TargetName="count" Property="Foreground" Value="{DynamicResource FontColor}"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+        <DataTemplate x:Key="TileTemplate">
+            <DockPanel>
+                <Grid DockPanel.Dock="Top" Height="104" Background="{DynamicResource InputBackgroundBrush}">
+                    <Viewbox x:Name="noIcon" Width="34" Height="34" Opacity="0.45" Visibility="Collapsed"><Path Style="{StaticResource LineIconStyle}" StrokeThickness="1.3" Data="{StaticResource LucideBox}"/></Viewbox>
+                    <Image x:Name="icon" Source="{Binding Path=ModDetails.Icon}" Stretch="Uniform" RenderOptions.BitmapScalingMode="Fant"/>
+                    <Border x:Name="warning" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="5" Padding="3" CornerRadius="3" Background="#B0101010" Visibility="{Binding Path=HasWarnings, Converter={StaticResource booleanToVisibilityConverter}}">
+                        <Image Source="{StaticResource ModWarningImage}" Width="13"/>
+                    </Border>
+                    <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="5" Padding="4" CornerRadius="3" Background="#B0101010" ToolTip="In this pack" Visibility="{Binding Path=ModDetails.Title, Converter={StaticResource ModAppliedConverter}, Mode=OneWay}">
+                        <Path Data="M0,4 L3.5,7.5 L10,0.5" Stroke="#8AC858" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="11" Height="9" Stretch="None"/>
+                    </Border>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="5">
+                        <Border x:Name="collection" Padding="6,1,6,2" CornerRadius="3" Background="#B0101010" Visibility="Collapsed" ToolTip="A collection of mods. The list view shows what is in it.">
+                            <TextBlock Text="{Binding Path=Mods.Count, StringFormat='{}{0} mods', FallbackValue='', TargetNullValue=''}" FontSize="11" Foreground="#E6E6E6"/>
+                        </Border>
+                        <Border Margin="4,0,0,0" Padding="6,1,6,2" CornerRadius="3" Background="{DynamicResource AccentBrush}" ToolTip="Installed but not clicked yet">
+                            <Border.Visibility>
+                                <MultiBinding Converter="{StaticResource NewModVisibilityConverter}">
+                                    <Binding/>
+                                    <Binding Path="Version" Source="{x:Static local:NewMods.Current}"/>
+                                </MultiBinding>
+                            </Border.Visibility>
+                            <TextBlock Text="New" FontSize="11" Foreground="{DynamicResource AccentForegroundBrush}"/>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+                <Rectangle DockPanel.Dock="Top" Height="3" Fill="{Binding Converter={StaticResource CategoryColorConverter}}"/>
+                <DockPanel Margin="8,5,8,6">
+                    <TextBlock x:Name="author" DockPanel.Dock="Bottom" Text="{Binding Path=ModDetails.Author}" Style="{StaticResource DimTextStyle}" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding Path=ModDetails.Title}" FontSize="12" LineHeight="15" LineStackingStrategy="BlockLineHeight" MaxHeight="30" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Top"/>
+                </DockPanel>
+            </DockPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Path=ModDetails.Icon}" Value="{x:Null}">
+                    <Setter TargetName="noIcon" Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Converter={x:Static local:IsCollectionConverter.Instance}}" Value="True">
+                    <Setter TargetName="collection" Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType={x:Type ListBoxItem}}}" Value="True">
+                    <Setter TargetName="author" Property="Foreground" Value="{DynamicResource FontColor}"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+        <Style x:Key="TileStyle" TargetType="{x:Type ListViewItem}">
+            <Setter Property="OverridesDefaultStyle" Value="True"/>
+            <Setter Property="Foreground" Value="{DynamicResource FontColor}"/>
+            <Setter Property="ToolTip" Value="{Binding Converter={StaticResource ModTooltipConverter}}"/>
+            <Setter Property="ToolTipService.IsEnabled" Value="{DynamicResource ModTooltipsEnabled}"/>
+            <Setter Property="ToolTipService.InitialShowDelay" Value="600"/>
+            <Setter Property="ToolTipService.ShowDuration" Value="30000"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ListViewItem}">
+                        <Border x:Name="back" Margin="4" CornerRadius="4" Background="{DynamicResource SurfaceAltBrush}" SnapsToDevicePixels="True">
+                            <Border x:Name="edge" BorderThickness="2,2,2,0" BorderBrush="Transparent" CornerRadius="4,4,0,0">
+                                <ContentPresenter/>
+                            </Border>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="back" Property="Background" Value="{DynamicResource ControlHighlight}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="back" Property="Background" Value="{DynamicResource SubItemPressed}"/>
+                                <Setter TargetName="edge" Property="BorderBrush" Value="{DynamicResource SubItemPressed}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <ItemsPanelTemplate x:Key="TilesPanel">
+            <controls:ModTilesPanel/>
+        </ItemsPanelTemplate>
+
+        <!-- Details -->
+        <GridLength x:Key="DescriptionHeight">3*</GridLength>
+        <GridLength x:Key="FilesHeight">2*</GridLength>
+        <Style x:Key="SectionBarStyle" TargetType="{x:Type ToggleButton}">
+            <Setter Property="OverridesDefaultStyle" Value="True"/>
+            <Setter Property="IsChecked" Value="True"/>
+            <Setter Property="Foreground" Value="{DynamicResource HeaderFontBrush}"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ToggleButton}">
+                        <Border x:Name="back" Height="28" Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
+                            <StackPanel Orientation="Horizontal" Margin="9,0,8,0">
+                                <Path x:Name="arrow" Data="M0,0 L4,4 L8,0" Stroke="{DynamicResource IconBrush}" StrokeThickness="1.4" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="8" Height="4" Stretch="None" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5"/>
+                                <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="False">
+                                <Setter TargetName="arrow" Property="RenderTransform">
+                                    <Setter.Value>
+                                        <RotateTransform Angle="-90"/>
+                                    </Setter.Value>
+                                </Setter>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="back" Property="Background" Value="{DynamicResource ControlBackground}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="PropertyRowStyle" TargetType="{x:Type HeaderedContentControl}">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type HeaderedContentControl}">
+                        <Border MinHeight="27" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="104"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,1,0">
+                                    <TextBlock Text="{TemplateBinding Header}" Foreground="{DynamicResource FontColor}" Margin="25,0,6,0" VerticalAlignment="Center"/>
+                                </Border>
+                                <ContentPresenter Grid.Column="1" Margin="10,3,8,3" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="DetailsStyle" TargetType="{x:Type controls:FrostyModDescription}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type controls:FrostyModDescription}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition>
+                                    <RowDefinition.Style>
+                                        <Style TargetType="{x:Type RowDefinition}">
+                                            <Setter Property="Height" Value="{DynamicResource DescriptionHeight}"/>
+                                            <Setter Property="MinHeight" Value="40"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsChecked, ElementName=descriptionBar}" Value="False">
+                                                    <Setter Property="Height" Value="Auto"/>
+                                                    <Setter Property="MinHeight" Value="0"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </RowDefinition.Style>
+                                </RowDefinition>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition>
+                                    <RowDefinition.Style>
+                                        <Style TargetType="{x:Type RowDefinition}">
+                                            <Setter Property="Height" Value="{DynamicResource FilesHeight}"/>
+                                            <Setter Property="MinHeight" Value="40"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsChecked, ElementName=filesBar}" Value="False">
+                                                    <Setter Property="Height" Value="Auto"/>
+                                                    <Setter Property="MinHeight" Value="0"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </RowDefinition.Style>
+                                </RowDefinition>
+                            </Grid.RowDefinitions>
+
+                            <DockPanel Margin="12,12,12,12">
+                                <Border Width="76" Height="76" DockPanel.Dock="Left" Margin="0,0,12,0" CornerRadius="4" Background="{DynamicResource InputBackgroundBrush}">
+                                    <Grid>
+                                        <Viewbox Width="30" Height="30" Opacity="0.45"><Path Style="{StaticResource LineIconStyle}" StrokeThickness="1.3" Data="{StaticResource LucideBox}"/></Viewbox>
+                                        <Border x:Name="iconBack" Background="{DynamicResource InputBackgroundBrush}" CornerRadius="4" Visibility="{Binding Visibility, ElementName=PART_ModIcon}"/>
+                                        <Image x:Name="PART_ModIcon" Source="{Binding Path=Mod.ModDetails.Icon, RelativeSource={RelativeSource TemplatedParent}}" Stretch="Uniform" RenderOptions.BitmapScalingMode="Fant" Visibility="Collapsed"/>
+                                    </Grid>
+                                </Border>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Path=Mod.ModDetails.Title, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{DynamicResource HeaderFontBrush}" FontSize="15" TextWrapping="Wrap" MaxHeight="60" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="{Binding Path=Mod.ModDetails.Author, RelativeSource={RelativeSource TemplatedParent}, StringFormat='by {0}'}" Style="{StaticResource DimTextStyle}" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
+                                </StackPanel>
+                            </DockPanel>
+
+                            <Border Grid.Row="1" Padding="12,7,12,7" Background="{DynamicResource ListBackground}" BorderBrush="{DynamicResource WarningBrush}" BorderThickness="2,0,0,0" Visibility="{Binding Path=Mod.HasWarnings, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource booleanToVisibilityConverter}}">
+                                <DockPanel>
+                                    <Image DockPanel.Dock="Left" Source="{StaticResource ModWarningImage}" Width="14" Margin="0,1,8,0" VerticalAlignment="Top"/>
+                                    <TextBlock Text="{Binding Path=Mod, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource ModWarningsConverter}}" TextWrapping="Wrap" Foreground="{DynamicResource FontColor}"/>
+                                </DockPanel>
+                            </Border>
+
+                            <ToggleButton x:Name="modBar" Grid.Row="2" Style="{StaticResource SectionBarStyle}" Content="Mod"/>
+                            <StackPanel Grid.Row="3" Visibility="{Binding IsChecked, ElementName=modBar, Converter={StaticResource booleanToVisibilityConverter}}">
+                                <HeaderedContentControl Style="{StaticResource PropertyRowStyle}" Header="Category">
+                                    <DockPanel>
+                                        <Rectangle Width="3" Height="14" RadiusX="1.5" RadiusY="1.5" Margin="0,0,7,0" Fill="{Binding Path=Mod, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource CategoryColorConverter}}"/>
+                                        <TextBlock Text="{Binding Path=Mod, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource ModCategoryConverter}}" Foreground="{DynamicResource FontColor}" TextTrimming="CharacterEllipsis"/>
+                                    </DockPanel>
+                                </HeaderedContentControl>
+                                <HeaderedContentControl Style="{StaticResource PropertyRowStyle}" Header="Version">
+                                    <TextBlock Text="{Binding Path=Mod.ModDetails.Version, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{DynamicResource FontColor}" TextTrimming="CharacterEllipsis"/>
+                                </HeaderedContentControl>
+                                <HeaderedContentControl Style="{StaticResource PropertyRowStyle}" Header="In pack">
+                                    <TextBlock Text="{TemplateBinding PackText}" Foreground="{DynamicResource FontColor}" TextTrimming="CharacterEllipsis"/>
+                                </HeaderedContentControl>
+                                <HeaderedContentControl x:Name="PART_FilePanel" Style="{StaticResource PropertyRowStyle}" Header="File">
+                                    <DockPanel>
+                                        <TextBlock x:Name="PART_ShowInFolder" DockPanel.Dock="Right" Margin="10,0,0,0" ToolTip="Open the mods folder with this mod's file selected">
+                                            <Hyperlink Foreground="{DynamicResource AccentTextBrush}" TextDecorations="{x:Null}" FocusVisualStyle="{x:Null}">Show</Hyperlink>
+                                        </TextBlock>
+                                        <TextBlock Text="{Binding Path=Mod.Filename, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{DynamicResource FontColor}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                                    </DockPanel>
+                                </HeaderedContentControl>
+                                <HeaderedContentControl Style="{StaticResource PropertyRowStyle}" Header="Link" Visibility="{Binding Path=Mod.ModDetails.HasLink, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource booleanToVisibilityConverter}}">
+                                    <TextBlock TextTrimming="CharacterEllipsis" ToolTip="Opens in your browser">
+                                        <Hyperlink NavigateUri="{Binding Path=Mod.ModDetails.Link, RelativeSource={RelativeSource TemplatedParent}}" RequestNavigate="Link_RequestNavigate" Foreground="{DynamicResource AccentTextBrush}" TextDecorations="{x:Null}" FocusVisualStyle="{x:Null}">
+                                            <Run Text="{Binding Path=Mod.ModDetails.Link, RelativeSource={RelativeSource TemplatedParent}, Mode=OneWay}"/>
+                                        </Hyperlink>
+                                    </TextBlock>
+                                </HeaderedContentControl>
+                            </StackPanel>
+
+                            <ToggleButton x:Name="descriptionBar" Grid.Row="4" Style="{StaticResource SectionBarStyle}" Content="Description"/>
+                            <DockPanel Grid.Row="5">
+                                <Grid x:Name="PART_ScreenshotArea" DockPanel.Dock="Bottom" Height="84" Visibility="Collapsed" Background="{DynamicResource SurfaceBrush}">
+                                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                                        <StackPanel x:Name="PART_ScreenshotPanel" Orientation="Horizontal" Margin="8,0,0,0">
+                                            <Image Width="84" Margin="3" Cursor="Hand" Visibility="Collapsed"/>
+                                            <Image Width="84" Margin="3" Cursor="Hand" Visibility="Collapsed"/>
+                                            <Image Width="84" Margin="3" Cursor="Hand" Visibility="Collapsed"/>
+                                            <Image Width="84" Margin="3" Cursor="Hand" Visibility="Collapsed"/>
+                                        </StackPanel>
+                                    </ScrollViewer>
+                                </Grid>
+                                <TextBox Text="{Binding Path=Mod, RelativeSource={RelativeSource TemplatedParent}, Mode=OneWay, Converter={StaticResource ModDescriptionConverter}}" IsReadOnly="True" Template="{StaticResource PlainTextTemplate}" Padding="10,7,8,7" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" BorderThickness="0" BorderBrush="Transparent"
+                                         Background="{DynamicResource ListBackground}" Foreground="{DynamicResource FontColor}" Visibility="{Binding IsChecked, ElementName=descriptionBar, Converter={StaticResource booleanToVisibilityConverter}}"/>
+                            </DockPanel>
+
+                            <ToggleButton x:Name="filesBar" Grid.Row="6" Style="{StaticResource SectionBarStyle}" Content="Affected Files"/>
+                            <GridSplitter Grid.Row="6" Height="4" VerticalAlignment="Top" HorizontalAlignment="Stretch" ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" DragCompleted="DetailsSplitter_DragCompleted">
+                                <GridSplitter.Style>
+                                    <Style TargetType="{x:Type GridSplitter}" BasedOn="{StaticResource SplitterStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsChecked, ElementName=descriptionBar}" Value="False">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsChecked, ElementName=filesBar}" Value="False">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </GridSplitter.Style>
+                            </GridSplitter>
+                            <Grid Grid.Row="7" Visibility="{Binding IsChecked, ElementName=filesBar, Converter={StaticResource booleanToVisibilityConverter}}">
+                                <ListBox x:Name="PART_ModFilesListBox" BorderThickness="0" Background="{DynamicResource ListBackground}" VirtualizingStackPanel.IsVirtualizing="True">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal" Height="20">
+                                                <Border Width="38" Height="15" CornerRadius="3" Margin="0,0,7,0" Background="{DynamicResource BadgeBackgroundBrush}">
+                                                    <TextBlock x:Name="typeName" Text="{Binding Path=Type}" FontSize="10" Foreground="{DynamicResource BadgeForegroundBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                                <TextBlock Text="{Binding Path=Name}" FontFamily="Consolas" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                            <DataTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding Path=Type}" Value="CHUNK">
+                                                    <Setter TargetName="typeName" Property="Text" Value="CHK"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding Path=Type}" Value="LEGACY">
+                                                    <Setter TargetName="typeName" Property="Text" Value="LEG"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding Path=Type}" Value="FSFILE">
+                                                    <Setter TargetName="typeName" Property="Text" Value="FSF"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding Path=Type}" Value="EMBEDDED">
+                                                    <Setter TargetName="typeName" Property="Text" Value="EMB"/>
+                                                </DataTrigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <TextBlock x:Name="PART_LoadingText" HorizontalAlignment="Center" Style="{StaticResource DimTextStyle}" Text="Loading..."/>
+                            </Grid>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Background="{DynamicResource WindowBackground}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- page tabs and toolbar -->
+        <StackPanel x:Name="TopBar">
+            <DockPanel Height="33" Margin="8,0,8,0">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                    <RadioButton x:Name="ModsTab" Content="Mods" Tag="{StaticResource LucideLayers}" GroupName="unrealPages" Style="{StaticResource PageTabStyle}" IsChecked="True"/>
+                    <RadioButton x:Name="PluginsTab" Content="Plugins" Tag="{StaticResource LucidePuzzle}" GroupName="unrealPages" Style="{StaticResource PageTabStyle}"/>
+                    <RadioButton x:Name="DexTab" Content="Dex Mods" Tag="{StaticResource LucideArchive}" GroupName="unrealPages" Style="{StaticResource PageTabStyle}"/>
+                    <RadioButton x:Name="LogTab" Content="Log" Tag="{StaticResource LucideScroll}" GroupName="unrealPages" Style="{StaticResource PageTabStyle}"/>
+                </StackPanel>
+            </DockPanel>
+            <Border x:Name="Toolbar" Height="44" Background="{DynamicResource SurfaceBrush}">
+                <DockPanel Margin="8,0,8,0">
+                    <StackPanel x:Name="ToolbarRight" DockPanel.Dock="Right" Orientation="Horizontal">
+                        <StackPanel x:Name="PaneButtonsHost" Orientation="Horizontal"/>
+                        <Button x:Name="OptionsButton" Style="{StaticResource IconButtonStyle}" ToolTip="Options">
+                            <TextBlock Text="&#xE713;" Style="{StaticResource GlyphTextStyle}" FontSize="15" Foreground="{DynamicResource IconBrush}"/>
+                        </Button>
+                    </StackPanel>
+                    <StackPanel x:Name="ToolbarLeft" Orientation="Horizontal" HorizontalAlignment="Left">
+                        <Button x:Name="GameButton" Style="{StaticResource ToolButtonStyle}" Height="32" Padding="6,0,10,0" ToolTip="Pick another game. The Mod Manager restarts with the Load Profile window.">
+                            <StackPanel Orientation="Horizontal">
+                                <Image x:Name="GameIcon" Width="24" Height="24" Margin="0,0,9,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                <TextBlock x:Name="GameName" Tag="label" FontWeight="SemiBold" Foreground="{DynamicResource HeaderFontBrush}" VerticalAlignment="Center" Margin="0,0,9,0"/>
+                                <TextBlock Text="&#xE8AB;" Style="{StaticResource GlyphTextStyle}" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                            </StackPanel>
+                        </Button>
+                        <Border Style="{StaticResource ToolSeparatorStyle}"/>
+                        <TextBlock Text="Pack" Style="{StaticResource DimTextStyle}" Margin="2,0,8,0"/>
+                        <Border x:Name="PackHost" VerticalAlignment="Center"/>
+                        <Button x:Name="ManageButton" Style="{StaticResource ToolButtonStyle}" Margin="4,0,0,0" ToolTip="Add, rename, copy, remove, import or export packs">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Manage" VerticalAlignment="Center"/>
+                                <Viewbox Width="12" Height="12" Margin="6,1,0,0"><Path Style="{StaticResource ButtonIconStyle}" Data="{StaticResource LucideChevronDown}"/></Viewbox>
+                            </StackPanel>
+                        </Button>
+                        <Border Style="{StaticResource ToolSeparatorStyle}"/>
+                        <Border x:Name="LaunchHost"/>
+                        <Border>
+                            <Border.Style>
+                                <Style TargetType="{x:Type Border}" BasedOn="{StaticResource ToolSeparatorStyle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding ActualWidth, ElementName=ToolsHost}" Value="0">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                        </Border>
+                        <StackPanel x:Name="ToolsHost" Orientation="Horizontal"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </StackPanel>
+
+        <!-- the Plugins, Dex Mods and Log pages are put in here -->
+        <Grid x:Name="PageHost" Grid.Row="1" Background="{DynamicResource SurfaceBrush}" Visibility="Collapsed"/>
+
+        <Grid x:Name="ModsPage" Grid.Row="1">
+            <Grid x:Name="WorkArea">
+                <Grid.RowDefinitions>
+                    <RowDefinition x:Name="TopRow" Height="1*" MinHeight="120"/>
+                    <RowDefinition x:Name="SplitRow" Height="4"/>
+                    <RowDefinition x:Name="BottomRow" Height="1*" MinHeight="150"/>
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition x:Name="LeftColumn" Width="*" MinWidth="380"/>
+                    <ColumnDefinition x:Name="SplitColumn" Width="4"/>
+                    <ColumnDefinition x:Name="RightColumn" Width="380" MinWidth="220"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Load Order and Resources -->
+                <DockPanel x:Name="LoadOrderPanel">
+                    <Grid DockPanel.Dock="Top" Height="31">
+                        <Border x:Name="PanelTabsHost" VerticalAlignment="Bottom" Margin="3,0,0,0"/>
+                    </Grid>
+                    <Grid>
+                        <Border x:Name="PanelContentHost" Style="{StaticResource PanelStyle}"/>
+                        <Control Style="{StaticResource PanelArtStyle}" Tag="{DynamicResource PaneDecoRightGeometry}" Foreground="{DynamicResource PaneDecoRightBrush}" Background="{DynamicResource PaneTintRightBrush}"/>
+                    </Grid>
+                </DockPanel>
+
+                <GridSplitter x:Name="RowSplitter" Grid.Row="1" ResizeDirection="Rows" Style="{StaticResource SplitterStyle}"/>
+
+                <!-- Mod Collection -->
+                <DockPanel x:Name="CollectionPanel" Grid.Row="2">
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Height="29" Margin="3,0,0,0">
+                        <HeaderedContentControl Header="Mod Collection" Tag="{StaticResource LucideFolder}" Style="{StaticResource PanelTabStyle}"/>
+                        <ToggleButton x:Name="NotInstalledTab" Style="{StaticResource PanelSideTabStyle}" ToolTip="Mods in your input folders that aren't installed yet. Opens or closes the drawer."/>
+                    </StackPanel>
+                    <Border Style="{StaticResource PanelStyle}">
+                        <DockPanel>
+                            <DockPanel x:Name="CollectionBar" DockPanel.Dock="Top" Height="36" Margin="8,2,8,0">
+                                <StackPanel x:Name="CollectionRight" DockPanel.Dock="Right" Orientation="Horizontal"/>
+                                <StackPanel x:Name="CollectionLeft" Orientation="Horizontal" HorizontalAlignment="Left"/>
+                            </DockPanel>
+                            <Grid x:Name="FilterBar" DockPanel.Dock="Top" Margin="8,0,8,2">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="34"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1000*" MaxWidth="560"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel x:Name="ViewHost" Grid.Column="3" Height="34" Orientation="Horizontal">
+                                    <Border x:Name="SortHost" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <ToggleButton x:Name="FoldersToggle" Style="{StaticResource IconButtonStyle}" ToolTip="Show the categories on the left">
+                                        <Viewbox Width="15" Height="15"><Path Style="{StaticResource ButtonIconStyle}" Data="{StaticResource LucideFolder}"/></Viewbox>
+                                    </ToggleButton>
+                                    <Border Style="{StaticResource ToolSeparatorStyle}"/>
+                                    <ToggleButton x:Name="TilesToggle" Style="{StaticResource IconButtonStyle}" ToolTip="Show the mods as pictures">
+                                        <Viewbox Width="15" Height="15"><Path Style="{StaticResource ButtonIconStyle}" Data="M4 4h6v6h-6z M14 4h6v6h-6z M4 14h6v6h-6z M14 14h6v6h-6z"/></Viewbox>
+                                    </ToggleButton>
+                                    <ToggleButton x:Name="ListToggle" Style="{StaticResource IconButtonStyle}" Margin="2,0,0,0" ToolTip="Show the mods as a list with columns: version, applied, flags and link. Click a column to sort by it.">
+                                        <Viewbox Width="15" Height="15"><Path Style="{StaticResource ButtonIconStyle}" Data="{StaticResource LucideList}"/></Viewbox>
+                                    </ToggleButton>
+                                </StackPanel>
+                                <StackPanel x:Name="FilterHost" Grid.Column="1" Height="34" Orientation="Horizontal" Margin="8,0,8,0"/>
+                                <Border x:Name="SearchFrame" Height="27" CornerRadius="13.5" BorderThickness="1" Background="{DynamicResource InputBackgroundBrush}">
+                                    <Border.Style>
+                                        <Style TargetType="{x:Type Border}">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderBrush}"/>
+                                            <Style.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderHoverBrush}"/>
+                                                </Trigger>
+                                                <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource FocusBrush}"/>
+                                                </Trigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <DockPanel>
+                                        <Viewbox DockPanel.Dock="Left" Width="13" Height="13" Margin="11,0,3,0" IsHitTestVisible="False"><Path Style="{StaticResource LineIconStyle}" Data="{StaticResource LucideSearch}"/></Viewbox>
+                                        <Border x:Name="SearchHost" Margin="0,0,10,0" ClipToBounds="True"/>
+                                    </DockPanel>
+                                </Border>
+                            </Grid>
+                            <Grid>
+                                <Border x:Name="CollectionHost" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Background="{DynamicResource ListBackground}"/>
+                                <Control Style="{StaticResource PanelArtStyle}" Tag="{DynamicResource PaneDecoLeftGeometry}" Foreground="{DynamicResource PaneDecoLeftBrush}" Background="{DynamicResource PaneTintLeftBrush}"/>
+                            </Grid>
+                        </DockPanel>
+                    </Border>
+                </DockPanel>
+
+                <GridSplitter x:Name="ColumnSplitter" Grid.Column="1" Grid.RowSpan="3" ResizeDirection="Columns" Style="{StaticResource SplitterStyle}"/>
+
+                <!-- Details and Log -->
+                <Grid x:Name="SidePanel" Grid.Column="2" Grid.RowSpan="3">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" MinHeight="120"/>
+                        <RowDefinition Height="4"/>
+                        <RowDefinition x:Name="LogRow" Height="190" MinHeight="60"/>
+                    </Grid.RowDefinitions>
+                    <DockPanel>
+                        <Border DockPanel.Dock="Top" Height="31" Padding="3,0,0,0"><HeaderedContentControl Header="Details" Tag="{StaticResource LucideList}" Style="{StaticResource PanelTabStyle}"/></Border>
+                        <Border Style="{StaticResource PanelStyle}">
+                            <Grid>
+                                <TextBlock x:Name="NoDetails" Text="Pick a mod to see its details" Style="{StaticResource DimTextStyle}" HorizontalAlignment="Center"/>
+                                <Border x:Name="DetailsHost"/>
+                            </Grid>
+                        </Border>
+                    </DockPanel>
+                    <GridSplitter x:Name="LogSplitter" Grid.Row="1" ResizeDirection="Rows" Style="{StaticResource SplitterStyle}"/>
+                    <DockPanel Grid.Row="2">
+                        <DockPanel DockPanel.Dock="Top" Height="29">
+                            <Button x:Name="LogFolderButton" DockPanel.Dock="Right" Style="{StaticResource IconButtonStyle}" Height="24" Width="26" Margin="0,2,2,0" ToolTip="Open the Logs folder next to FrostyModManager.exe">
+                                <TextBlock Text="&#xE838;" Style="{StaticResource GlyphTextStyle}" Foreground="{DynamicResource IconBrush}"/>
+                            </Button>
+                            <HeaderedContentControl Margin="3,0,0,0" Header="Log" Tag="{StaticResource LucideScroll}" Style="{StaticResource PanelTabStyle}"/>
+                        </DockPanel>
+                        <Border Style="{StaticResource PanelStyle}">
+                            <Border x:Name="LogHost"/>
+                        </Border>
+                    </DockPanel>
+                </Grid>
+            </Grid>
+        </Grid>
+
+        <!-- status row -->
+        <Border x:Name="StatusBar" Grid.Row="2" Height="27">
+            <DockPanel Margin="12,0,12,0">
+                <TextBlock x:Name="PackStatus" DockPanel.Dock="Right" Style="{StaticResource DimTextStyle}"/>
+                <DockPanel>
+                    <TextBlock x:Name="ListStatus" Style="{StaticResource DimTextStyle}"/>
+                    <StackPanel x:Name="NewStatus" Orientation="Horizontal">
+                        <Border Style="{StaticResource ToolSeparatorStyle}" Height="13" Margin="12,0,12,0"/>
+                        <TextBlock x:Name="NewStatusText" Style="{StaticResource DimTextStyle}"/>
+                    </StackPanel>
+                    <Border Style="{StaticResource ToolSeparatorStyle}" Height="13" Margin="12,0,12,0"/>
+                    <TextBlock x:Name="OrderStatus" Style="{StaticResource DimTextStyle}" TextTrimming="CharacterEllipsis" Margin="0,0,16,0"/>
+                </DockPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- taken out of here and shown as the content of the Load Order tab -->
+        <Border x:Name="LoadOrderKeeper" Visibility="Collapsed">
+            <Grid x:Name="LoadOrderPage">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="38"/>
+                    <RowDefinition Height="24"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <DockPanel x:Name="OrderBar" Margin="8,0,8,0">
+                    <StackPanel x:Name="OrderRight" DockPanel.Dock="Right" Orientation="Horizontal"/>
+                    <StackPanel x:Name="OrderLeft" Orientation="Horizontal" HorizontalAlignment="Left">
+                        <Button x:Name="EnableAllButton" Style="{StaticResource ToolButtonStyle}" ToolTip="Turn on every mod in this pack">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE73E;" Style="{StaticResource GlyphTextStyle}" Foreground="{DynamicResource IconBrush}"/>
+                                <TextBlock Tag="label" Text="Enable All" Margin="7,0,0,0" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </DockPanel>
+                <Border Grid.Row="1" Background="{DynamicResource SurfaceAltBrush}">
+                    <Grid x:Name="OrderHeader">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="34"/>
+                            <ColumnDefinition Width="42"/>
+                            <ColumnDefinition Width="30"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="{Binding Category, Source={StaticResource Columns}}"/>
+                            <ColumnDefinition Width="{Binding Author, Source={StaticResource Columns}}"/>
+                            <ColumnDefinition Width="{Binding Version, Source={StaticResource Columns}}"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="1" Text="#" Style="{StaticResource DimTextStyle}" FontSize="11" HorizontalAlignment="Center"/>
+                        <TextBlock Grid.Column="2" Grid.ColumnSpan="2" Text="Mod" Style="{StaticResource DimTextStyle}" FontSize="11"/>
+                        <TextBlock Grid.Column="4" Text="Category" Style="{StaticResource DimTextStyle}" FontSize="11"/>
+                        <TextBlock Grid.Column="5" Text="Author" Style="{StaticResource DimTextStyle}" FontSize="11"/>
+                        <TextBlock Grid.Column="6" Text="Version" Style="{StaticResource DimTextStyle}" FontSize="11"/>
+                    </Grid>
+                </Border>
+                <Border x:Name="OrderListHost" Grid.Row="2" Background="{DynamicResource ListBackground}"/>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

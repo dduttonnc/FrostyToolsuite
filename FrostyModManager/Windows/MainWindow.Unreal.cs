@@ -1,0 +1,551 @@
+﻿using Frosty.Controls;
+using Frosty.Core;
+using Frosty.Core.Mod;
+using Frosty.Core.Windows;
+using FrostySdk;
+using System;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Data;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Shapes;
+using System.Windows.Threading;
+
+namespace FrostyModManager
+{
+    // [Fork] the Unreal layout (Options > Theme > Layout): the usual controls moved into UnrealLayout, so every layout runs the same code
+    public partial class MainWindow
+    {
+        private const string TilesKey = "UnrealTiles";
+        private const string SideWidthKey = "UnrealDetailsWidth";
+        private const string TopShareKey = "UnrealLoadOrderShare";
+        private const string LogHeightKey = "UnrealLogHeight";
+        private const string UnrealThemeKey = "UnrealLayoutTheme";
+        private const string OtherThemeKey = "OtherLayoutsTheme";
+
+        private const double NarrowWidth = 640;
+
+        private UnrealLayout ui;
+        private Border unrealMenuHost;
+        private bool unreal;
+        private bool unrealTiles = true;
+        private IFrostyMod detailsMod;
+        private IFrostyMod pickedMod;
+        private bool detailsFromOrder; // the list that was clicked last
+        private bool movingTabs;
+        private ScrollViewer orderScroller;
+        private object noModIcon;
+        private bool sideBelow; // a narrow floating pane shows the details below the load order
+
+        internal static bool IsUnrealWanted => ModManagerOptionsData.GetLayout() == ModManagerOptionsData.UnrealLayout;
+
+        private bool UnrealTiles => unreal && unrealTiles;
+
+        private void CreateUnreal()
+        {
+            ui = new UnrealLayout { Visibility = Visibility.Collapsed };
+            Grid.SetRowSpan(ui, 2);
+            // under the large screenshot
+            rootGrid.Children.Insert(rootGrid.Children.IndexOf(v2Root) + 1, ui);
+            unrealMenuHost = new Border();
+            unrealTiles = Config.Get<bool>(TilesKey, true);
+
+            ui.EnabledClicked += enabledCheckBox_Click;
+            ui.FoldClicked += categoryFoldButton_Click;
+            ui.ChevronClicked += v2CategoryChevron_MouseLeftButtonDown;
+            ui.LinkClicked += Hyperlink_RequestNavigate;
+            ui.GameButton.Click += launchConfigurationWindow_Click;
+            ui.ManageButton.Click += v2ManagePackButton_Click;
+            ui.OptionsButton.Click += optionsMenuItem_Click;
+            ui.EnableAllButton.Click += v2EnableAllButton_Click;
+            ui.LogFolderButton.Click += openLogFolder_Click;
+            ui.FoldersToggle.Click += (s, e) => SetCategoryListOn(ui.FoldersToggle.IsChecked == true);
+            ui.TilesToggle.Click += (s, e) => SetUnrealTiles(true);
+            ui.ListToggle.Click += (s, e) => SetUnrealTiles(false);
+            ui.NotInstalledTab.Click += (s, e) =>
+            {
+                if (drawerOpen && !KeepDrawerOpen)
+                    CloseNotInstalledDrawer();
+                else
+                    OpenNotInstalledDrawer();
+                UpdateUnrealDrawerTab();
+            };
+            foreach (RadioButton tab in new[] { ui.ModsTab, ui.PluginsTab, ui.DexTab, ui.LogTab })
+                tab.Checked += UnrealPage_Checked;
+            ui.ColumnSplitter.DragCompleted += (s, e) => StoreUnrealSize(SideWidthKey, ui.RightColumn.ActualWidth);
+            ui.RowSplitter.DragCompleted += (s, e) => StoreUnrealSize(TopShareKey, ui.TopRow.ActualHeight / Math.Max(1, ui.TopRow.ActualHeight + ui.BottomRow.ActualHeight));
+            ui.LogSplitter.DragCompleted += (s, e) => StoreUnrealSize(LogHeightKey, ui.LogRow.ActualHeight);
+            ui.WorkArea.SizeChanged += (s, e) => LimitUnrealSides();
+            ui.ListStatus.SetBinding(TextBlock.TextProperty, new Binding("Text") { Source = availableModsStatusBar });
+            appliedModsList.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(OrderList_ScrollChanged));
+            appliedModsList.IsKeyboardFocusWithinChanged += UnrealList_FocusChanged;
+            availableModsList.IsKeyboardFocusWithinChanged += UnrealList_FocusChanged;
+            foreach (Button button in new[] { clearNewButton, showAvailableButton, showAppliedButton })
+                button.IsVisibleChanged += (s, e) => QueueFitToolbars();
+        }
+
+        private void EnterUnreal()
+        {
+            if (ui == null)
+                CreateUnreal();
+            unreal = true;
+            noModIcon = noModIcon ?? Resources["NoModIconImage"];
+
+            // title bar
+            MoveTo(menu, unrealMenuHost);
+            SetV2(menu, BackgroundProperty, Brushes.Transparent);
+            TitleBarContent = unrealMenuHost;
+
+            // toolbar
+            MoveTo(packsComboBox, ui.PackHost);
+            SetV2(packsComboBox, WidthProperty, 190.0);
+            SetV2(packsComboBox, HeightProperty, 28.0);
+            SetV2(packsComboBox, MarginProperty, new Thickness(0));
+            MoveTo(launchButton, ui.LaunchHost);
+            SetUnrealButton(launchButton, "LaunchButtonStyle");
+            MoveTo(toolbarToolsPanel, ui.ToolsHost);
+            SetV2(toolbarToolsPanel, MarginProperty, new Thickness(0));
+            SetUnrealButton(buildModDataButton);
+            SetUnrealButton(advancedButton);
+            MoveTo(createShortcutButton, ui.ToolsHost);
+            SetUnrealButton(createShortcutButton);
+            MoveTo(showAvailableButton, ui.PaneButtonsHost);
+            MoveTo(showAppliedButton, ui.PaneButtonsHost);
+            SetUnrealButton(showAvailableButton);
+            SetUnrealButton(showAppliedButton);
+            SetV2(showAvailableText, TextBlock.TextProperty, "Mod Collection");
+            SetV2(showAppliedText, TextBlock.TextProperty, "Load Order");
+            SetV2(showAvailableButton, ToolTipProperty, "Show the Mod Collection window again");
+            SetV2(showAppliedButton, ToolTipProperty, "Show the Load Order window again");
+
+            // Load Order and Resources
+            int orderTab = modDescTabItem.IsSelected ? 0 : tabControl.SelectedIndex;
+            // no page selected while they move, tabContent would keep hold of the old one
+            movingTabs = true;
+            tabControl.SelectedIndex = -1;
+            modDescTabItem.Visibility = Visibility.Collapsed;
+            modDescTabItem.Content = null;
+            MoveTo(tabControl, ui.PanelTabsHost);
+            SetV2(tabControl, StyleProperty, ui.FindResource("PanelTabsStyle"));
+            SetV2(appliedModsTabItem, HeaderedContentControl.HeaderProperty, "Load Order");
+            MoveTo(tabContent, ui.PanelContentHost);
+            appliedModsTabItem.Content = ui.LoadOrderPage;
+            ui.OrderListHost.Child = appliedTabGrid;
+            SetV2(appliedToolbar, VisibilityProperty, Visibility.Collapsed);
+            SetV2(appliedTabGrid.RowDefinitions[0], RowDefinition.HeightProperty, new GridLength(0));
+            SetV2(appliedModsList, ItemsControl.ItemTemplateProperty, ui.FindResource("LoadOrderRowTemplate"));
+            ApplyOrderStyle();
+            SetV2(appliedModsList, BorderThicknessProperty, new Thickness(0));
+            SetV2(appliedModsList, PaddingProperty, new Thickness(0));
+            MoveTo(upButton, ui.OrderLeft, 0);
+            MoveTo(downButton, ui.OrderLeft, 1);
+            MoveTo(removeButton, ui.OrderLeft, 2);
+            MoveTo(separatorButton, ui.OrderLeft);
+            SetUnrealButton(upButton, "ToolButtonStyle", IconAndText("\uE74A", "Move Up"));
+            SetUnrealButton(downButton, "ToolButtonStyle", IconAndText("\uE74B", "Move Down"));
+            SetUnrealButton(removeButton, "ToolButtonStyle", IconAndText("\uE711", "Remove from Pack"));
+            SetUnrealButton(separatorButton, "ToolButtonStyle", IconAndText("\uE70F", "New Category"));
+            MoveTo(appliedExpandAllButton, ui.OrderRight);
+            MoveTo(appliedCollapseAllButton, ui.OrderRight);
+            SetUnrealButton(appliedExpandAllButton, "IconButtonStyle");
+            SetUnrealButton(appliedCollapseAllButton, "IconButtonStyle");
+            MoveTo(orderComboBox, ui.OrderRight);
+            SetV2(orderComboBox, HeightProperty, 26.0);
+            SetV2(orderComboBox, WidthProperty, 112.0);
+            SetV2(orderComboBox, MarginProperty, new Thickness(8, 0, 0, 0));
+            updateAppliedModDescription();
+
+            // Mod Collection
+            MoveTo(installModButton, ui.CollectionLeft);
+            MoveTo(addModButton, ui.CollectionLeft);
+            MoveTo(uninstallModButton, ui.CollectionLeft);
+            MoveTo(clearNewButton, ui.CollectionLeft);
+            SetUnrealButton(installModButton);
+            SetUnrealButton(uninstallModButton);
+            SetUnrealButton(addModButton);
+            SetUnrealButton(clearNewButton);
+            MoveTo(availableExpandAllButton, ui.CollectionRight);
+            MoveTo(availableCollapseAllButton, ui.CollectionRight);
+            SetUnrealButton(availableExpandAllButton, "IconButtonStyle");
+            SetUnrealButton(availableCollapseAllButton, "IconButtonStyle");
+            SetV2(availableExpandAllButton, VisibilityProperty, Visibility.Visible);
+            SetV2(availableCollapseAllButton, VisibilityProperty, Visibility.Visible);
+            MoveTo(availableModsFilterTextBox, ui.SearchHost);
+            SetV2(availableModsFilterTextBox, HeightProperty, 25.0);
+            SetV2(availableModsFilterTextBox, TemplateProperty, ui.FindResource("SearchTemplate"));
+            SetV2(availableModsFilterTextBox, FrostyWatermarkTextBox.WatermarkTextProperty, FilterAsYouType ? "Search mods" : "Search mods, then press Enter");
+            MoveTo(appliedModsFilterButton, ui.FilterHost);
+            MoveTo(notAppliedModsFilterButton, ui.FilterHost);
+            MoveTo(rootDescriptionFilterButton, ui.FilterHost);
+            foreach (ToggleButton button in new[] { appliedModsFilterButton, notAppliedModsFilterButton, rootDescriptionFilterButton })
+            {
+                SetUnrealButton(button, "IconButtonStyle");
+                SetV2(button, MarginProperty, new Thickness(0, 0, 2, 0));
+
+                // the icons turn into the accent color when pressed, which is the button's own color here
+                DependencyObject icon = (DependencyObject)button.Content;
+                DependencyProperty color = icon is TextBlock ? TextBlock.ForegroundProperty : Shape.FillProperty;
+                SaveValue(v2Saved, icon, color);
+                BindingOperations.SetBinding(icon, color, new Binding("Foreground") { Source = button });
+            }
+            MoveTo(v2SortComboBox, ui.SortHost);
+            SetV2(v2SortComboBox, HeightProperty, 26.0);
+            SetV2(v2SortComboBox, MarginProperty, new Thickness(0));
+            MoveTo(v2LibraryBody, ui.CollectionHost);
+            SetV2(v2Sidebar, Border.BorderThicknessProperty, new Thickness(0, 0, 1, 0));
+            SetV2(v2DrawerHost, Border.BorderThicknessProperty, new Thickness(0));
+            SetV2(v2LibraryListHost, Border.BorderThicknessProperty, new Thickness(0));
+            SetV2(v2CategoryList, ItemsControl.ItemTemplateProperty, ui.FindResource("FolderTemplate"));
+            MoveTo(availableModsList, v2LibraryListHost);
+            MoveTo(notInstalledDrawer, v2DrawerHost);
+            SetV2(availableModsList, ListView.ViewProperty, availableGridView);
+            SetV2(availableModsList, ItemsControl.ItemTemplateProperty, null);
+            SetV2(availableModsList, ItemsControl.ItemContainerStyleProperty, FindResource("ModTooltipListViewItemStyle"));
+            SetV2(availableModsList, ScrollViewer.HorizontalScrollBarVisibilityProperty, ScrollBarVisibility.Auto);
+            SetV2(availableModsList, BorderThicknessProperty, new Thickness(0));
+            SetV2(resetColumnsMenuItem, VisibilityProperty, Visibility.Visible);
+
+            Resources["NoModIconImage"] = ui.FindResource("BoxImage");
+
+            // the other pages
+            MoveTo(tb, ui.LogHost);
+            SetV2(tb, TemplateProperty, ui.FindResource("PlainTextTemplate"));
+            MoveTo(dexPagePanel, v2DexHost);
+            foreach (Border page in new[] { v2PluginsPage, v2DexPage, v2LogPage })
+            {
+                MoveTo(page, ui.PageHost);
+                SetV2(page, MarginProperty, new Thickness(0));
+                SetV2(page, Border.CornerRadiusProperty, new CornerRadius(0));
+                SetV2(page, Border.BorderThicknessProperty, new Thickness(0));
+                SetV2(page, VisibilityProperty, Visibility.Collapsed);
+            }
+
+            v1Root.Visibility = Visibility.Collapsed;
+            ui.Visibility = Visibility.Visible;
+            ApplyUnrealSizes();
+            ApplyV2CategoryList();
+            ApplyUnrealPage();
+            RefreshUnreal();
+            pickedMod = availableModsList.SelectedItem as IFrostyMod;
+            detailsFromOrder = false;
+            UpdateDetails();
+            tabControl.SelectedIndex = Math.Max(0, orderTab);
+            movingTabs = false;
+            ScrollLogToEnd();
+        }
+
+        // a log box that was just moved starts at its first line again, once it is drawn
+        private void ScrollLogToEnd() => Dispatcher.BeginInvoke(new Action(tb.ScrollToEnd), DispatcherPriority.Loaded);
+
+        private void LeaveUnreal()
+        {
+            unreal = false;
+            ui.ShowAllLabels();
+            availableModsList.ClearValue(ItemsControl.ItemsPanelProperty);
+            int orderTab = tabControl.SelectedIndex;
+            movingTabs = true;
+            tabControl.SelectedIndex = -1;
+            ui.OrderListHost.Child = null;
+            appliedModsTabItem.Content = appliedTabGrid;
+            RestoreMoved();
+            tabControl.SelectedIndex = Math.Max(0, orderTab);
+            movingTabs = false;
+            RestoreValues(v2Saved);
+            ApplyOrderStyle();
+            TitleBarContent = null;
+            Resources["NoModIconImage"] = noModIcon;
+            ui.DetailsHost.Child = null;
+            detailsMod = null;
+            pickedMod = null;
+            ui.Visibility = Visibility.Collapsed;
+            v1Root.Visibility = Visibility.Visible;
+
+            updateAppliedModDescription();
+            ShowSelectedMod(availableModsList.SelectedItem as IFrostyMod);
+            if (availableModsList.ItemsSource != null)
+            {
+                GroupAvailableMods();
+                RefreshFilter();
+            }
+            ScrollLogToEnd();
+        }
+
+        private void RefreshUnreal()
+        {
+            if (ui.GameName.Text == "")
+            {
+                ui.GameName.Text = ProfilesLibrary.DisplayName;
+                ui.GameIcon.Source = LoadGameIcon();
+                ui.GameIcon.Visibility = ui.GameIcon.Source != null ? Visibility.Visible : Visibility.Collapsed;
+                v2PluginsSubtitle.Text = "The plugins Frosty found, and which ones " + ProfilesLibrary.DisplayName + " uses";
+            }
+
+            ui.DexTab.Visibility = dexTabItem.Visibility;
+            if (ui.DexTab.Visibility != Visibility.Visible && ui.DexTab.IsChecked == true)
+                ui.ModsTab.IsChecked = true;
+
+            UpdateV2OrderHint();
+            UpdateUnrealDrawerTab();
+            if (availableModsList.ItemsSource != null)
+            {
+                GroupAvailableMods();
+                RefreshFilter();
+            }
+            UpdateV2Counts();
+            QueueFitToolbars();
+        }
+
+        private void QueueFitToolbars()
+        {
+            if (unreal)
+                Dispatcher.BeginInvoke(new Action(ui.FitToolbars), DispatcherPriority.Loaded);
+        }
+
+        private void SetUnrealButton(ButtonBase button, string style = "ToolButtonStyle", object content = null)
+        {
+            SetV2(button, StyleProperty, ui.FindResource(style));
+            SetV2(button, HeightProperty, 28.0);
+            SetV2(button, WidthProperty, style == "IconButtonStyle" ? 30.0 : double.NaN);
+            SetV2(button, PaddingProperty, style == "IconButtonStyle" ? new Thickness(0) : style == "LaunchButtonStyle" ? new Thickness(14, 0, 16, 0) : new Thickness(9, 0, 10, 0));
+            SetV2(button, MarginProperty, new Thickness(0));
+            if (content != null)
+                SetV2(button, ContentProperty, content);
+        }
+
+        private static StackPanel IconAndText(string glyph, string text)
+        {
+            TextBlock icon = new TextBlock { Text = glyph };
+            icon.SetResourceReference(StyleProperty, "GlyphTextStyle");
+            icon.SetResourceReference(TextBlock.ForegroundProperty, "IconBrush");
+            StackPanel panel = new StackPanel { Orientation = Orientation.Horizontal };
+            panel.Children.Add(icon);
+            panel.Children.Add(new TextBlock { Text = text, Margin = new Thickness(7, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+            return panel;
+        }
+
+        #region -- Pages --
+
+        private void UnrealPage_Checked(object sender, RoutedEventArgs e)
+        {
+            if (!unreal)
+                return;
+            ApplyUnrealPage();
+            ApplyV2FloatingPage();
+        }
+
+        private void ApplyUnrealPage()
+        {
+            bool mods = ui.ModsTab.IsChecked == true;
+            ui.ModsPage.Visibility = mods && !floating ? Visibility.Visible : Visibility.Collapsed;
+            ui.PageHost.Visibility = mods ? Visibility.Collapsed : Visibility.Visible;
+            v2PluginsPage.Visibility = ui.PluginsTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+            v2DexPage.Visibility = ui.DexTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+            v2LogPage.Visibility = ui.LogTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+
+            // one log, shown on the page that is open
+            Border logHost = ui.LogTab.IsChecked == true ? v2LogHost : ui.LogHost;
+            if (tb.Parent != logHost)
+            {
+                Detach(tb);
+                logHost.Child = tb;
+                ScrollLogToEnd();
+            }
+
+            if (ui.PluginsTab.IsChecked == true)
+                FillV2Plugins();
+            if (ui.DexTab.IsChecked == true)
+                RefreshDexMods();
+        }
+
+        #endregion
+
+        #region -- Sizes --
+
+        private void ApplyUnrealSizes()
+        {
+            sideBelow = floating && ui.WorkArea.ActualWidth < NarrowWidth;
+            double share = Math.Max(0.15, Math.Min(0.85, Config.Get<double>(TopShareKey, 0.5)));
+            bool twoRows = !floating || sideBelow;
+            ui.TopRow.Height = new GridLength(share, GridUnitType.Star);
+            ui.SplitRow.Height = new GridLength(twoRows ? 4 : 0);
+            ui.BottomRow.MinHeight = twoRows ? 150 : 0;
+            ui.BottomRow.Height = twoRows ? new GridLength(1 - share, GridUnitType.Star) : new GridLength(0);
+
+            Grid.SetColumn(ui.SidePanel, sideBelow ? 0 : 2);
+            Grid.SetRow(ui.SidePanel, sideBelow ? 2 : 0);
+            Grid.SetRowSpan(ui.SidePanel, sideBelow ? 1 : 3);
+            ui.SplitColumn.Width = new GridLength(sideBelow ? 0 : 4);
+            ui.LeftColumn.MinWidth = sideBelow ? 0 : 380;
+            ui.RightColumn.MinWidth = sideBelow ? 0 : 220;
+            LimitUnrealSides();
+        }
+
+        // the wanted sizes are kept, but a small window never lets the side panels push the lists away
+        private void LimitUnrealSides()
+        {
+            double width = ui.WorkArea.ActualWidth;
+            double height = ui.WorkArea.ActualHeight;
+            if (width <= 0 || height <= 0)
+                return;
+            if (sideBelow != (floating && width < NarrowWidth))
+            {
+                ApplyUnrealSizes();
+                return;
+            }
+
+            double wanted = Config.Get<double>(SideWidthKey, 380);
+            ui.RightColumn.Width = new GridLength(sideBelow ? 0 : Math.Max(220, Math.Min(wanted, width * (wanted == 380 ? 0.34 : 0.6))));
+            ui.LogRow.Height = new GridLength(Math.Max(60, Math.Min(Config.Get<double>(LogHeightKey, 190), height * (sideBelow ? 0.15 : 0.5))));
+        }
+
+        private void StoreUnrealSize(string key, double size)
+        {
+            if (sideBelow)
+                return;
+            Config.Add(key, size);
+            Config.Save();
+        }
+
+        // the headers stay above their columns when the list gets a scroll bar
+        private void OrderList_ScrollChanged(object sender, ScrollChangedEventArgs e)
+        {
+            if (!unreal || !(e.OriginalSource is ScrollViewer scroller) || scroller.TemplatedParent != appliedModsList)
+                return;
+            double bar = Math.Max(0, scroller.ActualWidth - scroller.ViewportWidth);
+            if (Math.Abs(ui.OrderHeader.Margin.Right - bar) > 0.5)
+                ui.OrderHeader.Margin = new Thickness(0, 0, bar, 0);
+        }
+
+        #endregion
+
+        #region -- Mod Collection --
+
+        private void SetUnrealTiles(bool tiles)
+        {
+            unrealTiles = tiles;
+            Config.Add(TilesKey, tiles);
+            Config.Save();
+            ApplyV2CategoryList();
+            if (availableModsList.ItemsSource != null)
+            {
+                GroupAvailableMods();
+                RefreshFilter();
+            }
+        }
+
+        private void ShowUnrealList()
+        {
+            ui.FoldersToggle.IsChecked = v2CategoryListOn;
+            ui.TilesToggle.IsChecked = unrealTiles;
+            ui.ListToggle.IsChecked = !unrealTiles;
+            ShowV2Columns(!unrealTiles);
+            if (unrealTiles)
+            {
+                availableModsList.ItemTemplate = (DataTemplate)ui.FindResource("TileTemplate");
+                availableModsList.ItemContainerStyle = (Style)ui.FindResource("TileStyle");
+                availableModsList.ItemsPanel = (ItemsPanelTemplate)ui.FindResource("TilesPanel");
+            }
+            else
+            {
+                availableModsList.ClearValue(ItemsControl.ItemsPanelProperty);
+            }
+        }
+
+        private void UpdateUnrealDrawerTab()
+        {
+            if (!unreal)
+                return;
+            int count = notInstalledMods.Count(mod => !mod.IsPlaceholder);
+            ui.NotInstalledTab.Content = count > 0 ? "Not Installed (" + count + ")" : "Not Installed";
+            ui.NotInstalledTab.IsChecked = drawerOpen;
+            ui.NotInstalledTab.Visibility = InputFolders.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        #endregion
+
+        #region -- Details --
+
+        private IFrostyMod SelectedAppliedMod => (appliedModsList.SelectedItem as FrostyAppliedMod)?.Mod;
+
+        private void UnrealList_FocusChanged(object sender, DependencyPropertyChangedEventArgs e)
+        {
+            if (!unreal || !(bool)e.NewValue)
+                return;
+            detailsFromOrder = sender == appliedModsList;
+            UpdateDetails();
+        }
+
+        private void UpdateDetails() => ShowDetails(detailsFromOrder ? SelectedAppliedMod ?? pickedMod : pickedMod ?? SelectedAppliedMod);
+
+        private void ShowDetails(IFrostyMod mod)
+        {
+            if (mod != detailsMod || mod == null)
+            {
+                detailsMod = mod;
+                if (mod == null)
+                {
+                    ui.DetailsHost.Child = null;
+                }
+                else
+                {
+                    FrostyModManager.Controls.FrostyModDescription details = new FrostyModManager.Controls.FrostyModDescription { Mod = mod, Style = (Style)ui.FindResource("DetailsStyle") };
+                    details.ScreenshotClicked += ModDescPanel_ScreenshotClicked;
+                    ui.DetailsHost.Child = details;
+                }
+                ui.NoDetails.Visibility = mod == null ? Visibility.Visible : Visibility.Collapsed;
+            }
+            UpdateDetailsPack();
+        }
+
+        private void UpdateDetailsPack()
+        {
+            if (!(ui.DetailsHost.Child is FrostyModManager.Controls.FrostyModDescription details) || detailsMod == null)
+                return;
+
+            FrostyAppliedMod applied = selectedPack?.AppliedMods.FirstOrDefault(mod => !mod.IsSeparator && (mod.Mod == detailsMod || mod.ModName == detailsMod.ModDetails.Title));
+            details.PackText = applied == null ? "No" : applied.IsEnabled ? "Yes, number " + applied.ModIndex : "Yes, number " + applied.ModIndex + ", turned off";
+        }
+
+        #endregion
+
+        #region -- Status --
+
+        private void UpdateUnrealCounts()
+        {
+            int fresh = NewMods.Current.AnyNew ? availableMods.Count(NewMods.Current.IsNew) : 0;
+            ui.NewStatusText.Text = fresh + " new";
+            ui.NewStatus.Visibility = fresh > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+            int applied = selectedPack?.AppliedMods.Count(mod => !mod.IsSeparator) ?? 0;
+            int enabled = selectedPack?.AppliedMods.Count(mod => !mod.IsSeparator && mod.IsEnabled) ?? 0;
+            ui.PackStatus.Text = applied == 0 ? V2PackTitle + ": no mods yet" : V2PackTitle + ": " + enabled + " of " + applied + " enabled";
+            UpdateDetailsPack();
+        }
+
+        #endregion
+
+        #region -- Theme --
+
+        // the Unreal layout remembers a theme of its own, the other layouts share theirs
+        private static void SwapLayoutTheme(string before, string after, string theme)
+        {
+            bool from = before == ModManagerOptionsData.UnrealLayout, to = after == ModManagerOptionsData.UnrealLayout;
+            if (from == to)
+                return;
+
+            string current = Config.Get<string>("Theme", FrostyThemeManager.DefaultTheme);
+            string next = Config.Get<string>(to ? UnrealThemeKey : OtherThemeKey, to ? "Unreal" : current == "Unreal" ? FrostyThemeManager.DefaultTheme : current);
+            Config.Add(to ? OtherThemeKey : UnrealThemeKey, theme);
+            // a theme picked together with the layout is kept
+            if (theme == current)
+                Config.Add("Theme", next);
+            Config.Save();
+            BaseOptionsData.ApplyTheme();
+        }
+
+        #endregion
+    }
+}

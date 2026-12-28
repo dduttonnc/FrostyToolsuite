@@ -830,6 +830,8 @@ namespace FrostyModManager
 
                 dexTabItem.Visibility = Visibility.Visible;
                 v2DexTab.Visibility = Visibility.Visible;
+                if (ui != null)
+                    ui.DexTab.Visibility = Visibility.Visible;
                 dexHeader.Visibility = Visibility.Visible;
 
                 if (dexInstalled)
@@ -2162,6 +2164,14 @@ namespace FrostyModManager
 
         private void ShowSelectedMod(IFrostyMod mod)
         {
+            if (unreal)
+            {
+                uninstallModButton.IsEnabled = addModButton.IsEnabled = mod != null;
+                pickedMod = mod;
+                UpdateDetails();
+                return;
+            }
+
             if (mod == null)
             {
                 uninstallModButton.IsEnabled = false;
@@ -4083,7 +4093,10 @@ namespace FrostyModManager
             if (lastInstalledMod != null)
             {
                 // set description to last installed mod
-                tabControl.SelectedIndex = 1;
+                if (unreal)
+                    detailsFromOrder = false;
+                else
+                    tabControl.SelectedIndex = 1;
                 SelectForCode(lastInstalledMod);
             }
 
@@ -4266,6 +4279,8 @@ namespace FrostyModManager
             DeselectHiddenAppliedMods();
             updateAppliedModButtons();
             updateAppliedModDescription();
+            if (unreal)
+                UpdateDetails();
             FollowAppliedSelection();
         }
 
@@ -4275,7 +4290,8 @@ namespace FrostyModManager
 
         private void updateAppliedModDescription()
         {
-            IFrostyMod mod = (appliedModsList.SelectedItem as FrostyAppliedMod)?.Mod;
+            // the Unreal layout has its own Details panel
+            IFrostyMod mod = unreal ? null : SelectedAppliedMod;
             bool wasShown = appliedModDescPanel.Visibility == Visibility.Visible;
 
             if (mod == null)
@@ -4688,7 +4704,7 @@ namespace FrostyModManager
         private void tabControlSecondary_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             // [Fork] a click in the Resources list bubbled up here and rebuilt the whole tab, and turned Show conflicts only back on
-            if (e.OriginalSource != sender)
+            if (e.OriginalSource != sender || movingTabs)
                 return;
 
             if (conflictsTabItem.IsSelected && showOnlyReplacementsCheckBox.IsChecked == false)
@@ -4851,8 +4867,11 @@ namespace FrostyModManager
         private void optionsMenuItem_Click(object sender, RoutedEventArgs e)
         {
             string inputFolders = Config.Get<string>(InputMods.FoldersKey, "");
+            string layout = ModManagerOptionsData.GetLayout();
+            string theme = Config.Get<string>("Theme", FrostyThemeManager.DefaultTheme);
             OptionsWindow win = new OptionsWindow();
             win.ShowDialog();
+            SwapLayoutTheme(layout, ModManagerOptionsData.GetLayout(), theme);
             ApplyLayoutAndPanes();
             UpdateFilterWatermark();
             GroupAvailableMods();
@@ -5067,7 +5086,7 @@ namespace FrostyModManager
 
         private void ApplyOrderStyle()
         {
-            Style style = new Style(typeof(ListBoxItem), FindResource("AppliedModItemStyle") as Style);
+            Style style = new Style(typeof(ListBoxItem), (unreal ? ui.FindResource("LoadOrderItemStyle") : FindResource("AppliedModItemStyle")) as Style);
             style.Setters.Add(new Setter(DockPanel.DockProperty, orderComboBox.SelectedIndex == 1 ? Dock.Bottom : Dock.Top));
             appliedModsList.ItemContainerStyle = style;
         }

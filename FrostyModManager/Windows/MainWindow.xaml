@@ -29,6 +29,7 @@
         <local:NewModVisibilityConverter x:Key="NewModVisibilityConverter"/>
         <!-- [Fork] description tooltips; ModTooltipsEnabled is set from the Mod Description Tooltips option -->
         <local:ModTooltipConverter x:Key="ModTooltipConverter"/>
+        <BitmapImage x:Key="NoModIconImage" UriSource="/FrostyModManager;component/Images/DefaultModIcon.png"/>
         <BitmapImage x:Key="ModWarningImage" UriSource="/FrostyModManager;component/Images/ModImportWarning.png"/>
         <Style x:Key="ModTooltipListViewItemStyle" TargetType="{x:Type ListViewItem}" BasedOn="{StaticResource {x:Type ListViewItem}}">
             <Setter Property="ToolTip" Value="{Binding Converter={StaticResource ModTooltipConverter}}"/>
@@ -153,6 +154,9 @@
             <Setter Property="TextBlock.TextDecorations" Value="{x:Null}" />
             <Setter Property="TextBlock.FontWeight" Value="SemiBold"/>
             <Style.Triggers>
+                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType={x:Type ListViewItem}}}" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource SelectedLinkBrush}"/>
+                </DataTrigger>
                 <Trigger Property="IsMouseOver" Value="True">
                     <Setter Property="Foreground" Value="{DynamicResource AccentHoverBrush}" />
                     <Setter Property="TextBlock.TextDecorations" Value="{x:Null}" />
@@ -301,7 +305,7 @@
 
                                                 <DataTemplate.Triggers>
                                                     <DataTrigger Binding="{Binding Path=ModDetails.Icon}" Value="{x:Null}">
-                                                        <Setter Property="Source" TargetName="collectionModIcon" Value="/FrostyModManager;component/Images/DefaultModIcon.png"/>
+                                                        <Setter Property="Source" TargetName="collectionModIcon" Value="{DynamicResource NoModIconImage}"/>
                                                         <Setter Property="Visibility" TargetName="collectionModIconBack" Value="Visible"/>
                                                     </DataTrigger>
                                                 </DataTemplate.Triggers>
@@ -883,8 +887,13 @@
                                                     <DataTemplate>
                                                         <StackPanel Margin="2,4,2,4">
                                                             <TextBlock Text="{Binding Path=ModDetails.Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                                            <TextBlock Text="{Binding Path=Filename}" Foreground="{DynamicResource SecondaryFontBrush}" TextTrimming="CharacterEllipsis"/>
+                                                            <TextBlock x:Name="drawerFile" Text="{Binding Path=Filename}" Foreground="{DynamicResource SecondaryFontBrush}" TextTrimming="CharacterEllipsis"/>
                                                         </StackPanel>
+                                                        <DataTemplate.Triggers>
+                                                            <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType={x:Type ListBoxItem}}}" Value="True">
+                                                                <Setter TargetName="drawerFile" Property="Foreground" Value="{DynamicResource SelectedSecondaryFontBrush}"/>
+                                                            </DataTrigger>
+                                                        </DataTemplate.Triggers>
                                                     </DataTemplate>
                                                 </ListBox.ItemTemplate>
                                             </ListBox>
@@ -1062,7 +1071,7 @@
 
                                                                 <DataTemplate.Triggers>
                                                                     <DataTrigger Binding="{Binding Path=ModDetails.Icon}" Value="{x:Null}">
-                                                                        <Setter Property="Source" TargetName="modIcon" Value="/FrostyModManager;component/Images/DefaultModIcon.png"/>
+                                                                        <Setter Property="Source" TargetName="modIcon" Value="{DynamicResource NoModIconImage}"/>
                                                                         <Setter Property="Visibility" TargetName="modIconBack" Value="Visible"/>
                                                                     </DataTrigger>
                                                                     <DataTrigger Binding="{Binding Path=Mods}" Value="{x:Null}">
@@ -1877,7 +1886,7 @@
                                 <Viewbox Width="14" Height="14" HorizontalAlignment="Right" Margin="0,0,8,0" IsHitTestVisible="False" Panel.ZIndex="1"><Path Style="{StaticResource LineIconStyle}" Data="{StaticResource LucideSearch}"/></Viewbox>
                             </Grid>
                         </DockPanel>
-                        <Grid Grid.Row="2">
+                        <Grid x:Name="v2LibraryBody" Grid.Row="2">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition x:Name="v2SidebarColumn" Width="190"/>
                                 <ColumnDefinition Width="Auto"/>

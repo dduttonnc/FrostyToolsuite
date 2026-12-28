@@ -18,7 +18,9 @@ One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilgu
 --------
 UI:
 - New Original layout (Options > Appearance, or the Themes menu): the look Frosty had before the themes, with every newer feature in it. Themes are greyed out while it's on, and your theme comes back when you pick another layout. Options and Load Profile keep their usual look, in the Original grays
-- The layouts have names now: Original, Modern Frosty (was UI Version 1, still the default) and Defunct (was UI Version 2)
+- New Unreal layout (Options > Appearance, or the Themes menu): a dark working layout in the style of Unreal Engine 5. The load order is on top with columns for category, author and version. Your mods are below it as picture tiles or as a list. The details of the picked mod and the log stay open on the right, and the panels can be resized
+- New Unreal theme, dark greys with blue. The Unreal layout starts with it and remembers its own theme, so your other layouts keep theirs. It works with every other theme too
+- The layouts have names now: Original, Modern Frosty (was UI Version 1, still the default), Unreal and Defunct (was UI Version 2)
 
 Bug Fixes:
 - Floating Panes: the top bar and the other two windows no longer cover each other after switching to a layout with a taller bar

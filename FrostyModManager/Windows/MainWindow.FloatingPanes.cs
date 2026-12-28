@@ -99,7 +99,7 @@ namespace FrostyModManager
             if (!floating || closingPanes || oldScale <= 0)
                 return;
 
-            if (v2)
+            if (HasCategoryList)
             {
                 Dispatcher.BeginInvoke(new Action(ApplyV2FloatingPage), DispatcherPriority.Loaded);
                 return;
@@ -132,7 +132,7 @@ namespace FrostyModManager
                 ActualWidth, ActualHeight);
 
             Grid host = FloatHost;
-            if (host.ActualWidth > 0)
+            if (!unreal && host.ActualWidth > 0)
                 paneSplit = Math.Min(0.8, Math.Max(0.2, host.ColumnDefinitions[0].ActualWidth / host.ActualWidth));
 
             // what is left of the window without the two panels: title bar, menu and toolbar
@@ -141,21 +141,23 @@ namespace FrostyModManager
             barHeight = ActualHeight - (contentGrid.ActualHeight + contentGrid.Margin.Top + contentGrid.Margin.Bottom) * scale;
             if (double.IsNaN(barHeight) || barHeight < 60 * scale || barHeight > 200 * scale)
                 barHeight = 98 * scale;
-            if (v2)
+            if (HasCategoryList)
                 barHeight = MeasureV2BarHeight();
 
             Rect bar = LoadBounds(BarBoundsKey) ?? new Rect(dockedBounds.Left, dockedBounds.Top, dockedBounds.Width, barHeight);
 
             FrameworkElement left = FloatLeft;
             FrameworkElement right = FloatRight;
-            host.Children.Remove(left);
-            host.Children.Remove(right);
+            Detach(left);
+            Detach(right);
             host.Visibility = Visibility.Collapsed;
             rootGrid.Children.Remove(imagePanel);
 
-            availableWindow = CreatePane(v2 ? "Mod Collection" : "Available Mods", left, null);
+            availableWindow = CreatePane(HasCategoryList ? "Mod Collection" : "Available Mods", left, null);
             // the large screenshot shows over the pane that has the Description tab
-            appliedWindow = CreatePane(v2 ? V2PackTitle : "Applied Mods", right, imagePanel);
+            appliedWindow = CreatePane(v2 ? V2PackTitle : unreal ? "Load Order" : "Applied Mods", right, imagePanel);
+            if (unreal)
+                appliedWindow.MinWidth = 400 * scale; // room for the buttons above the load order
 
             floating = true;
             FrostyFontScale.SetKeepSize(this, true);
@@ -176,16 +178,18 @@ namespace FrostyModManager
 
             lastBarPosition = new Point(Left, Top);
             trackBar = true;
-            if (v2)
+            if (unreal)
+                ApplyUnrealSizes();
+            if (HasCategoryList)
                 ApplyV2FloatingPage();
             if (Math.Abs(bar.Height - barHeight) > 2)
                 MovePanesBelowBar(bar.Bottom);
         }
 
-        // [Fork] UIv1 floats Available Mods and Applied Mods, UIv2 the Mod Collection and Active Pack cards
-        private FrameworkElement FloatLeft => v2 ? (FrameworkElement)v2LibraryCard : availablePanel;
-        private FrameworkElement FloatRight => v2 ? (FrameworkElement)v2PackCard : appliedPanel;
-        private Grid FloatHost => v2 ? v2ModsPage : contentGrid;
+        // [Fork] UIv1 floats Available Mods and Applied Mods, UIv2 the Mod Collection and Active Pack cards, Unreal the Mod Collection and everything else on its Mods page
+        private FrameworkElement FloatLeft => unreal ? ui.CollectionPanel : v2 ? (FrameworkElement)v2LibraryCard : availablePanel;
+        private FrameworkElement FloatRight => unreal ? ui.WorkArea : v2 ? (FrameworkElement)v2PackCard : appliedPanel;
+        private Grid FloatHost => unreal ? ui.ModsPage : v2 ? v2ModsPage : contentGrid;
 
         private void SetBarHeight(double height)
         {
@@ -228,7 +232,14 @@ namespace FrostyModManager
             availableWindow = null;
             appliedWindow = null;
 
-            if (v2)
+            if (unreal)
+            {
+                ui.WorkArea.Children.Add(ui.CollectionPanel);
+                ui.ModsPage.Children.Add(ui.WorkArea);
+                ApplyUnrealSizes();
+                ApplyUnrealPage();
+            }
+            else if (v2)
             {
                 v2ModsPage.Children.Insert(0, v2LibraryCard);
                 v2ModsPage.Children.Add(v2PackCard);

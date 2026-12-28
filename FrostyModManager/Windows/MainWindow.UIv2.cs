@@ -61,7 +61,10 @@ namespace FrostyModManager
 
         internal static bool IsUIv2Wanted => ModManagerOptionsData.GetLayout() == "UIv2";
 
-        private bool V2FlatList => v2 && v2CategoryListOn;
+        // the layouts with a category list beside the mods
+        private bool HasCategoryList => v2 || unreal;
+
+        private bool V2FlatList => (HasCategoryList && v2CategoryListOn) || UnrealTiles;
 
         private void InitUIv2()
         {
@@ -75,7 +78,7 @@ namespace FrostyModManager
         // floating panes are docked while the layout changes, then float again in the new layout
         private void ApplyLayoutAndPanes()
         {
-            if (floating && (IsUIv2Wanted != v2 || OriginalLook.IsWanted != original))
+            if (floating && (IsUIv2Wanted != v2 || IsUnrealWanted != unreal || OriginalLook.IsWanted != original))
                 DockPanes();
             ApplyLayout();
             ApplyFloatingPanes();
@@ -88,11 +91,17 @@ namespace FrostyModManager
                 LeaveOriginal();
             if (!wanted && v2)
                 LeaveUIv2();
+            if (!IsUnrealWanted && unreal)
+                LeaveUnreal();
             ApplyLook();
             if (wanted && !v2)
                 EnterUIv2();
             else if (v2)
                 RefreshV2();
+            if (IsUnrealWanted && !unreal)
+                EnterUnreal();
+            else if (unreal)
+                RefreshUnreal();
             if (OriginalLook.IsWanted && !original)
                 EnterOriginal();
         }
@@ -189,7 +198,21 @@ namespace FrostyModManager
         private void LeaveUIv2()
         {
             v2 = false;
+            RestoreMoved();
+            RestoreValues(v2Saved);
 
+            v2Root.Visibility = Visibility.Collapsed;
+            v1Root.Visibility = Visibility.Visible;
+
+            if (availableModsList.ItemsSource != null)
+            {
+                GroupAvailableMods();
+                RefreshFilter();
+            }
+        }
+
+        private void RestoreMoved()
+        {
             for (int i = v2Moved.Count - 1; i >= 0; i--)
             {
                 MovedElement moved = v2Moved[i];
@@ -208,17 +231,6 @@ namespace FrostyModManager
                 }
             }
             v2Moved.Clear();
-
-            RestoreValues(v2Saved);
-
-            v2Root.Visibility = Visibility.Collapsed;
-            v1Root.Visibility = Visibility.Visible;
-
-            if (availableModsList.ItemsSource != null)
-            {
-                GroupAvailableMods();
-                RefreshFilter();
-            }
         }
 
         private void RefreshV2()
@@ -472,15 +484,18 @@ namespace FrostyModManager
             }
         }
 
-        private bool V2PageOverPanes => v2 && floating && v2ModsTab.IsChecked != true;
+        // the Defunct and Unreal layouts have pages of their own for Plugins, Dex Mods and the Log
+        private bool OnModsPage => unreal ? ui.ModsTab.IsChecked == true : v2ModsTab.IsChecked == true;
+
+        private bool V2PageOverPanes => HasCategoryList && floating && !OnModsPage;
 
         // with Floating Panes the bar is the header; another page makes it tall enough to show that page
         private void ApplyV2FloatingPage()
         {
-            if (!v2 || !floating || closingPanes)
+            if (!HasCategoryList || !floating || closingPanes)
                 return;
 
-            if (v2ModsTab.IsChecked == true)
+            if (OnModsPage)
             {
                 barHeight = MeasureV2BarHeight();
                 SetBarHeight(barHeight);
@@ -500,7 +515,7 @@ namespace FrostyModManager
             double chrome = ActualHeight - rootGrid.ActualHeight * scale;
             if (double.IsNaN(chrome) || chrome < 0 || chrome > 120 * scale)
                 chrome = 32 * scale;
-            double content = v2TopBar.ActualHeight + v2Header.ActualHeight + v2Header.Margin.Top + 12;
+            double content = unreal ? ui.TopBar.ActualHeight + ui.StatusBar.ActualHeight : v2TopBar.ActualHeight + v2Header.ActualHeight + v2Header.Margin.Top + 12;
             return Math.Round(chrome + content * scale);
         }
 
@@ -569,10 +584,12 @@ namespace FrostyModManager
         {
             if (layout == ModManagerOptionsData.GetLayout())
                 return;
+            string before = ModManagerOptionsData.GetLayout();
             Config.Add(LayoutKey, layout);
             Config.Save();
             Dispatcher.BeginInvoke(new Action(() =>
             {
+                SwapLayoutTheme(before, layout, Config.Get<string>("Theme", FrostyThemeManager.DefaultTheme));
                 ApplyLayoutAndPanes();
                 UpdateFilterWatermark();
                 GroupAvailableMods();
@@ -599,12 +616,14 @@ namespace FrostyModManager
             v2SidebarColumn.Width = new GridLength(v2CategoryListOn ? Math.Max(V2SidebarMinWidth, Config.Get<double>(V2SidebarWidthKey, 190)) : 0);
             v2Sidebar.Visibility = v2CategoryListOn ? Visibility.Visible : Visibility.Collapsed;
             v2SidebarGrip.Visibility = v2Sidebar.Visibility;
-            availableExpandAllButton.Visibility = v2CategoryListOn ? Visibility.Collapsed : Visibility.Visible;
+            availableExpandAllButton.Visibility = V2FlatList ? Visibility.Collapsed : Visibility.Visible;
             availableCollapseAllButton.Visibility = availableExpandAllButton.Visibility;
             if (!v2CategoryListOn)
                 v2Category = null;
             if (v2)
                 ShowV2Columns(!v2CategoryListOn);
+            else if (unreal)
+                ShowUnrealList();
         }
 
         // [Fork] the categories list can be made wider, and keeps its width
@@ -635,9 +654,11 @@ namespace FrostyModManager
             resetColumnsMenuItem.Visibility = columns ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        private void v2FoldersToggle_Click(object sender, RoutedEventArgs e)
+        private void v2FoldersToggle_Click(object sender, RoutedEventArgs e) => SetCategoryListOn(v2FoldersToggle.IsChecked == true);
+
+        private void SetCategoryListOn(bool on)
         {
-            v2CategoryListOn = v2FoldersToggle.IsChecked == true;
+            v2CategoryListOn = on;
             Config.Add(CategoryListKey, v2CategoryListOn);
             Config.Save();
             ApplyV2CategoryList();
@@ -654,7 +675,7 @@ namespace FrostyModManager
                 return;
 
             v2Sort.Mode = v2SortComboBox.SelectedIndex;
-            if (!v2)
+            if (!HasCategoryList)
                 return;
 
             // a column sort would hide the change
@@ -681,9 +702,10 @@ namespace FrostyModManager
 
         private void RefreshV2Categories()
         {
-            if (!v2)
+            if (!HasCategoryList)
                 return;
 
+            UpdateUnrealDrawerTab();
             v2NewCategoryButton.Visibility = ManualCategories ? Visibility.Visible : Visibility.Collapsed;
 
             List<string> paths = modCategories.AllNames().ToList();
@@ -922,6 +944,8 @@ namespace FrostyModManager
 
         private void UpdateV2Counts()
         {
+            if (unreal)
+                UpdateUnrealCounts();
             if (!v2)
                 return;
 
@@ -958,6 +982,8 @@ namespace FrostyModManager
             v2OrderHint.Text = orderComboBox.SelectedIndex == 1
                 ? "Top wins: when two mods change the same thing, the higher one in the list wins."
                 : "Bottom wins: when two mods change the same thing, the lower one in the list wins.";
+            if (unreal)
+                ui.OrderStatus.Text = v2OrderHint.Text;
         }
 
         private void v2EnableAllButton_Click(object sender, RoutedEventArgs e)

@@ -2679,6 +2679,7 @@
     <SolidColorBrush x:Key="SurfaceAltBrush" Color="#454545"/>
     <SolidColorBrush x:Key="DividerBrush" Color="#454545"/>
     <SolidColorBrush x:Key="AccentBrush" Color="#A9A9A9"/>
+    <SolidColorBrush x:Key="SelectedLinkBrush" Color="#A9A9A9"/>
     <SolidColorBrush x:Key="AccentHoverBrush" Color="#FFFFFF"/>
     <SolidColorBrush x:Key="AccentForegroundBrush" Color="#141414"/>
     <SolidColorBrush x:Key="BadgeBackgroundBrush" Color="#FFFFFF"/>
