@@ -73,6 +73,7 @@ namespace Frosty.ModSupport
         {
             public ManifestFileInfo FileInfo;
             public ChunkAssetEntry Entry;
+            public bool IsBundle;
         }
         private class CasDataEntry
         {
@@ -1670,10 +1671,18 @@ namespace Frosty.ModSupport
             // [Fork] a second Mod Manager warns before it ends this one part way through
             using (CheckOnly ? null : InstanceMarks.Set(InstanceMarks.ApplyingMods))
             {
+                CancellationTokenSource stop = CancellationTokenSource.CreateLinkedTokenSource(cancelToken);
                 try
                 {
-                    m_cancelToken = cancelToken;
-                    return RunMods(inFs, cancelToken, inLogger, rootPath, modPackName, additionalArgs, modPaths);
+                    m_cancelToken = stop.Token;
+                    return RunMods(inFs, stop.Token, inLogger, rootPath, modPackName, additionalArgs, modPaths);
+                }
+                catch (Exception e) when (!CheckOnly && DiskSpace.IsFull(e))
+                {
+                    stop.Cancel();
+                    WaitForBundleTasks();
+                    StopForDiskSpace(e, modPackName);
+                    return -1;
                 }
                 catch (OperationCanceledException)
                 {
@@ -1691,8 +1700,93 @@ namespace Frosty.ModSupport
                 finally
                 {
                     ReleaseBuildData();
+                    stop.Dispose();
                 }
             }
+        }
+
+        private bool m_oldModDataDeleted;
+
+        // [Fork] the half-written ModData goes, so the drive has its space back and the next launch builds it again
+        private void StopForDiskSpace(Exception e, string modPackName)
+        {
+            string message = (e as LowDiskSpaceException)?.Message;
+            if (message == null)
+            {
+                string drive = new[] { m_fs.BasePath, AppDomain.CurrentDomain.BaseDirectory, Path.GetTempPath() }.OrderBy(p => DiskSpace.Free(p) ?? long.MaxValue).First();
+                message = $"Drive {Path.GetPathRoot(Path.GetFullPath(drive))} is full.";
+            }
+            App.Logger.LogError("Stopped: {0}", message.Replace("\r\n", " "));
+            DiagnosticLog.Log(e.ToString());
+
+            string left = m_oldModDataDeleted ? "The ModData made for an older version of the game was removed." : "Your ModData wasn't changed.";
+            if (ModDataChanging)
+            {
+                left = "The unfinished ModData was removed, and Frosty builds it again the next time.";
+                Logger.Log("Removing the unfinished ModData");
+                // frees the data and closes files a failed step left open
+                ReleaseBuildData();
+                GC.WaitForPendingFinalizers();
+                try
+                {
+                    // [DS fix] keep what add-ons made there
+                    if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace))
+                        SaveAddOnFiles(m_fs.BasePath, m_fs.BasePath + m_modDirName);
+                    List<string> failed = DeleteModData(m_fs.BasePath, modPackName);
+                    if (failed.Count > 0)
+                    {
+                        App.Logger.LogWarning("Could not remove all of the unfinished ModData, first one {0}. It is rebuilt the next time.", failed[0]);
+                        left = "Some of the unfinished ModData couldn't be removed. Frosty builds it again the next time.";
+                    }
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    App.Logger.LogWarning("Could not remove the unfinished ModData ({0}). It is rebuilt the next time.", ex.Message);
+                    left = "The unfinished ModData couldn't be removed. Frosty builds it again the next time.";
+                }
+            }
+
+            FrostyMessageBox.Show($"Frosty stopped applying mods.\r\n\r\n{message}\r\n\r\n{left} Your game files weren't changed.\r\n\r\nFree up some space and try again.{(App.IsEditor ? "" : " ModData of packs you no longer use can be deleted too: select the pack, then pick Delete ModData in the Advanced tools.")}", "Not Enough Disk Space");
+        }
+
+        // [Fork] before ModData is touched, so a pack that can't fit leaves everything as it was
+        private void CheckRoomForBuild(string modDataPath)
+        {
+            long minimum = DiskSpace.Minimum;
+            if (minimum == 0 || !(DiskSpace.Free(modDataPath) is long free))
+                return;
+
+            long needed = m_archiveData.Values.Sum(a => (long)a.Data.Length);
+            long old = Directory.Exists(modDataPath) ? DiskSpace.SizeOf(modDataPath) : 0;
+            DiagnosticLog.Log($"Free space: {DiskSpace.Text(free)}, the mods need at least {DiskSpace.Text(needed)}, the old ModData frees {DiskSpace.Text(old)}, minimum {DiskSpace.Text(minimum)}");
+            if (free + old - needed < minimum)
+                throw new LowDiskSpaceException($"Drive {Path.GetPathRoot(modDataPath)} has {DiskSpace.Text(free)} free{(old > 0 ? $", plus {DiskSpace.Text(old)} from this pack's old ModData" : "")}. These mods need at least {DiskSpace.Text(needed)}, and Frosty keeps {DiskSpace.Text(minimum)} free. You can change that in Options > Mods & ModData.");
+        }
+
+        // a full drive makes closing fail too, but the file is let go
+        private static void CloseAfterError(NativeWriter writer)
+        {
+            try
+            {
+                writer?.Close();
+            }
+            catch (IOException)
+            {
+            }
+        }
+
+        private readonly Stopwatch m_spaceWatch = Stopwatch.StartNew();
+
+        // needed: what is about to be written, checked right away
+        private void CheckFreeSpace(long needed = 0)
+        {
+            if (needed == 0 && m_spaceWatch.ElapsedMilliseconds < 500)
+                return;
+            m_spaceWatch.Restart();
+
+            long minimum = DiskSpace.Minimum;
+            if (minimum > 0 && DiskSpace.Free(m_fs.BasePath + m_modDirName) is long free && free - needed < minimum)
+                throw new LowDiskSpaceException($"Drive {Path.GetPathRoot(m_fs.BasePath)} has {DiskSpace.Text(free)} left{(needed > 0 ? $", the mods need {DiskSpace.Text(needed)} more" : "")}, and Frosty keeps {DiskSpace.Text(minimum)} free. You can change that in Options > Mods & ModData.");
         }
 
         // [Fork] a cancel left superbundle threads writing into ModData while it was deleted
@@ -1882,8 +1976,12 @@ namespace Frosty.ModSupport
                     SaveAddOnFiles(m_fs.BasePath, modDataPath);
             }
 
-            if (oldModData != null && !CleanModData(() => DeleteOldModData(oldModData), cancelToken))
-                return -1;
+            if (oldModData != null)
+            {
+                if (!CleanModData(() => DeleteOldModData(oldModData), cancelToken))
+                    return -1;
+                m_oldModDataDeleted = true;
+            }
 
             cancelToken.ThrowIfCancellationRequested();
             if (needsModding)
@@ -2113,6 +2211,8 @@ namespace Frosty.ModSupport
                 if (checkGame && !EndRunningGame(false))
                     return -1;
 
+                CheckRoomForBuild(modDataPath);
+
                 progress.Begin("Cleaning up ModData");
                 Logger.Log("Cleaning Up ModData");
                 ModDataChanging = true;
@@ -2327,7 +2427,7 @@ namespace Frosty.ModSupport
                         CasBundleAction action = new CasBundleAction(superBundle, doneEvent, this);
                         WorkerPool.Post(() => action.ThreadPoolCallback(null));
                         actions.Add(action);
-                        m_numTasks++;
+                        Interlocked.Increment(ref m_numTasks);
                         totalTasks++;
                     }
 
@@ -2335,6 +2435,7 @@ namespace Frosty.ModSupport
                     {
                         // show progress
                         cancelToken.ThrowIfCancellationRequested();
+                        CheckFreeSpace();
                         ReportProgress(totalTasks - m_numTasks, totalTasks);
                         if (progress.Due)
                             progress.Show($"{totalTasks - m_numTasks} of {totalTasks} superbundles done", actions.Select(a => a.Describe()));
@@ -2462,7 +2563,7 @@ namespace Frosty.ModSupport
                         FifaBundleAction action = new FifaBundleAction(ci, doneEvent, this, cancelToken);
                         WorkerPool.Post(() => action.ThreadPoolCallback(null));
                         actions.Add(action);
-                        m_numTasks++;
+                        Interlocked.Increment(ref m_numTasks);
                         totalTasks++;
                     }
 
@@ -2470,6 +2571,7 @@ namespace Frosty.ModSupport
                     {
                         // show progress
                         cancelToken.ThrowIfCancellationRequested();
+                        CheckFreeSpace();
                         ReportProgress(totalTasks - m_numTasks, totalTasks);
                         Thread.Sleep(1);
                     }
@@ -2550,7 +2652,7 @@ namespace Frosty.ModSupport
                         ManifestBundleAction action = new ManifestBundleAction(task, doneEvent, this, cancelToken);
                         WorkerPool.Post(() => action.ThreadPoolCallback(null));
                         actions.Add(action);
-                        m_numTasks++;
+                        Interlocked.Increment(ref m_numTasks);
                         totalTasks++;
                     }
 
@@ -2558,9 +2660,13 @@ namespace Frosty.ModSupport
                     {
                         // show progress
                         cancelToken.ThrowIfCancellationRequested();
+                        CheckFreeSpace();
                         ReportProgress(totalTasks - m_numTasks, totalTasks);
                         Thread.Sleep(1);
                     }
+
+                    // [SWBF2 fix] data shared by many bundles is written once, in the catalog that is always installed, like the game does itself
+                    bool shareData = ProfilesLibrary.IsLoaded(ProfileVersion.StarWarsBattlefrontII);
 
                     foreach (ManifestBundleAction completedAction in actions)
                     {
@@ -2575,7 +2681,13 @@ namespace Frosty.ModSupport
                         {
                             // add refs to be added to cas (and manifest)
                             for (int i = 0; i < completedAction.DataRefs.Count; i++)
-                                m_casData.Add(m_fs.GetCatalog(completedAction.FileInfos[i].FileInfo.file), completedAction.DataRefs[i], completedAction.FileInfos[i].Entry, completedAction.FileInfos[i].FileInfo);
+                            {
+                                CasFileEntry casFile = completedAction.FileInfos[i];
+                                if (shareData && !casFile.IsBundle)
+                                    casFile.FileInfo.file = new ManifestFileRef(0, false, 0);
+
+                                m_casData.Add(m_fs.GetCatalog(casFile.FileInfo.file), completedAction.DataRefs[i], casFile.Entry, casFile.FileInfo);
+                            }
                         }
                     }
 
@@ -2589,7 +2701,7 @@ namespace Frosty.ModSupport
 
                             if (ci != null)
                             {
-                                if (entry.TocChunkSpecialHack)
+                                if (entry.TocChunkSpecialHack || shareData)
                                 {
                                     // change to using the first catalog
                                     ci.file.file = new ManifestFileRef(0, false, 0);
@@ -2646,6 +2758,7 @@ namespace Frosty.ModSupport
                     {
                         // show progress
                         cancelToken.ThrowIfCancellationRequested();
+                        CheckFreeSpace();
                         ReportProgress(totalTasks - m_numTasks, totalTasks);
                         if (progress.Due)
                             progress.Show($"{totalTasks - m_numTasks} of {totalTasks} superbundles done", startOrder.Select(a => a.Describe()));
@@ -2743,6 +2856,8 @@ namespace Frosty.ModSupport
                 progress.Begin("Writing archive data");
                 Logger.Log("Writing Archive Data");
                 App.Logger.Log("Writing Archive Data");
+
+                CheckFreeSpace(m_casData.EnumerateEntries().Sum(entry => entry.EnumerateDataRefs().Sum(sha1 => m_archiveData.TryGetValue(sha1, out ArchiveInfo info) ? (long)info.Data.Length : 0)));
 
                 int totalEntries = m_casData.CountEntries();
                 int currentEntry = 0;
@@ -3761,7 +3876,7 @@ namespace Frosty.ModSupport
             }
         }
 
-        private static uint GetLinkCount(string path)
+        internal static uint GetLinkCount(string path)
         {
             using (Microsoft.Win32.SafeHandles.SafeFileHandle handle = CreateFile(path, 0, FileShare.ReadWrite | FileShare.Delete, IntPtr.Zero, FileMode.Open, BackupSemantics, IntPtr.Zero))
             {
@@ -4199,75 +4314,83 @@ namespace Frosty.ModSupport
 
             // write data to cas
             Stream currentCasStream = null;
-            foreach (Sha1 sha1 in casDataEntry.EnumerateDataRefs())
+            try
             {
-                ArchiveInfo info = m_archiveData[sha1];
-
-                int casMaxBytes = 536870912;
-                switch (Config.Get("MaxCasFileSize", "1GB"))
+                foreach (Sha1 sha1 in casDataEntry.EnumerateDataRefs())
                 {
-                    case "1GB": casMaxBytes = 1073741824; break;
-                    case "512MB": casMaxBytes = 536870912; break;
-                    case "256MB": casMaxBytes = 268435456; break;
+                    ArchiveInfo info = m_archiveData[sha1];
+                    CheckFreeSpace();
+
+                    int casMaxBytes = 536870912;
+                    switch (Config.Get("MaxCasFileSize", "1GB"))
+                    {
+                        case "1GB": casMaxBytes = 1073741824; break;
+                        case "512MB": casMaxBytes = 536870912; break;
+                        case "256MB": casMaxBytes = 268435456; break;
+                    }
+
+                    // if cas exceeds max size, create a new one (incrementing index)
+                    if (currentCasStream == null || ((totalSize + info.Data.Length) > casMaxBytes))
+                    {
+                        if (currentCasStream != null)
+                        {
+                            currentCasStream.Dispose();
+                            casIndex++;
+                        }
+
+                        FileInfo casFi = new FileInfo(string.Format("{0}\\cas_{1}.cas", catalog, casIndex.ToString("D2")));
+                        Directory.CreateDirectory(casFi.DirectoryName);
+
+                        currentCasStream = new FileStream(casFi.FullName, FileMode.Create, FileAccess.Write);
+                        totalSize = 0;
+                    }
+
+                    if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition, ProfileVersion.Battlefield4, ProfileVersion.NeedForSpeed, ProfileVersion.NeedForSpeedRivals))
+                    {
+                        byte[] tmpBuf = new byte[0x20];
+                        using (NativeWriter tmpWriter = new NativeWriter(new MemoryStream(tmpBuf)))
+                        {
+                            tmpWriter.Write(0xF00FCEFA);
+                            tmpWriter.Write(sha1);
+                            tmpWriter.Write((long)info.Data.Length);
+                        }
+                        currentCasStream.Write(tmpBuf, 0, 0x20);
+                        totalSize += 0x20;
+                    }
+
+                    foreach (CasFileEntry casEntry in casDataEntry.EnumerateFileInfos(sha1))
+                    {
+                        if (casEntry.Entry != null && casEntry.Entry.RangeStart != 0 && !casEntry.FileInfo.isChunk)
+                        {
+                            casEntry.FileInfo.offset = (uint)(currentCasStream.Position + casEntry.Entry.RangeStart);
+                            casEntry.FileInfo.size = (casEntry.Entry.RangeEnd - casEntry.Entry.RangeStart);
+                        }
+                        else
+                        {
+                            casEntry.FileInfo.offset = (uint)currentCasStream.Position;
+                            casEntry.FileInfo.size = info.Data.Length;
+                        }
+                        if (ProfilesLibrary.IsLoaded(ProfileVersion.Battlefield5))
+                        {
+                            casEntry.FileInfo.file = new ManifestFileRef(casEntry.FileInfo.file.CatalogIndex, false, casIndex);
+                        }
+                        else
+                        {
+                            casEntry.FileInfo.file = new ManifestFileRef(casEntry.FileInfo.file.CatalogIndex, true, casIndex);
+                        }
+                    }
+
+                    currentCasStream.Write(info.Data, 0, info.Data.Length);
+
+                    casEntries.Add(casIndex);
+                    totalSize += info.Data.Length;
                 }
-
-                // if cas exceeds max size, create a new one (incrementing index)
-                if (currentCasStream == null || ((totalSize + info.Data.Length) > casMaxBytes))
-                {
-                    if (currentCasStream != null)
-                    {
-                        currentCasStream.Dispose();
-                        casIndex++;
-                    }
-
-                    FileInfo casFi = new FileInfo(string.Format("{0}\\cas_{1}.cas", catalog, casIndex.ToString("D2")));
-                    Directory.CreateDirectory(casFi.DirectoryName);
-
-                    currentCasStream = new FileStream(casFi.FullName, FileMode.Create, FileAccess.Write);
-                    totalSize = 0;
-                }
-
-                if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition, ProfileVersion.Battlefield4, ProfileVersion.NeedForSpeed, ProfileVersion.NeedForSpeedRivals))
-                {
-                    byte[] tmpBuf = new byte[0x20];
-                    using (NativeWriter tmpWriter = new NativeWriter(new MemoryStream(tmpBuf)))
-                    {
-                        tmpWriter.Write(0xF00FCEFA);
-                        tmpWriter.Write(sha1);
-                        tmpWriter.Write((long)info.Data.Length);
-                    }
-                    currentCasStream.Write(tmpBuf, 0, 0x20);
-                    totalSize += 0x20;
-                }
-
-                foreach (CasFileEntry casEntry in casDataEntry.EnumerateFileInfos(sha1))
-                {
-                    if (casEntry.Entry != null && casEntry.Entry.RangeStart != 0 && !casEntry.FileInfo.isChunk)
-                    {
-                        casEntry.FileInfo.offset = (uint)(currentCasStream.Position + casEntry.Entry.RangeStart);
-                        casEntry.FileInfo.size = (casEntry.Entry.RangeEnd - casEntry.Entry.RangeStart);
-                    }
-                    else
-                    {
-                        casEntry.FileInfo.offset = (uint)currentCasStream.Position;
-                        casEntry.FileInfo.size = info.Data.Length;
-                    }
-                    if (ProfilesLibrary.IsLoaded(ProfileVersion.Battlefield5))
-                    {
-                        casEntry.FileInfo.file = new ManifestFileRef(casEntry.FileInfo.file.CatalogIndex, false, casIndex);
-                    }
-                    else
-                    {
-                        casEntry.FileInfo.file = new ManifestFileRef(casEntry.FileInfo.file.CatalogIndex, true, casIndex);
-                    }
-                }
-
-                currentCasStream.Write(info.Data, 0, info.Data.Length);
-
-                casEntries.Add(casIndex);
-                totalSize += info.Data.Length;
             }
-            currentCasStream.Dispose();
+            finally
+            {
+                // [Fork] also after an error, or ModData can't be deleted
+                currentCasStream?.Dispose();
+            }
 
             FileInfo fi = new FileInfo(string.Format("{0}\\cas.cat", catalog));
             List<CatResourceEntry> entries = new List<CatResourceEntry>();

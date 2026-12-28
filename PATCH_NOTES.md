@@ -16,7 +16,15 @@ One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilgu
 
 v1.9 (not released yet)
 --------
+QoL:
+- Frosty now stops applying mods when the game's drive gets down to 10 GB free, and deletes the unfinished ModData so you get the space back. Before, a full drive ended in a crash. If the mods can't fit, it says so before it touches your ModData. Change the limit or turn it off with 'Keep Free Space on the Drive' (Options > Mods & ModData)
+- Installing a mod that doesn't fit on the drive with your Mods folder now says how much space it needs
+- A damaged or password protected archive gets a clear message instead of a technical error
+- If updating a mod fails part way, for example because its file is locked, the version you had stays installed
+
 Performance:
+- Big mods in .7z, .rar and .zip files install much faster, because the archive is now unpacked once. Before, a .7z with many mods was unpacked again from the start for every file in it
+- SWBF2: big packs write much less data when you apply them. Files that many parts of the game share are now written once instead of once for each part, so ModData is smaller too
 - Switching the layout or the theme is much faster, especially with many mods or big input folders
 - UI Version 2 with Categories turned off no longer slows the whole window down after you switch to it. It built every row of the mod list at once, now it only builds the ones you see
 - Sorting and filtering many mods no longer gets slower after leaving UI Version 2

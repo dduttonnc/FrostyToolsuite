@@ -10,7 +10,13 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 ## 1.9 (not released yet)
 
+### QoL
+- Frosty stops applying mods when the drive gets below 10 GB free, instead of crashing on a full drive (Options > Mods & ModData)
+- If updating a mod fails, the version you had stays installed
+
 ### Performance
+- Big mods in .7z, .rar and .zip files install much faster
+- SWBF2: big packs apply with much less data to write, and ModData is smaller
 - Switching the layout or the theme is much faster, especially with many mods or big input folders
 - UI Version 2 with Categories turned off no longer slows the whole window down
 - Scrolling a long mod list is much smoother, and the scroll bar no longer jumps around

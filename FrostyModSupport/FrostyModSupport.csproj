@@ -82,6 +82,7 @@
     <Compile Include="Actions\HeatModExecutor.cs" />
     <Compile Include="DaiBundleLists.cs" />
     <Compile Include="DaiShadowRepair.cs" />
+    <Compile Include="DiskSpace.cs" />
     <Compile Include="FrostyLegacyScripting.cs" />
     <Compile Include="FrostyModExecutor.cs" />
     <Compile Include="StartupShim.cs" />
