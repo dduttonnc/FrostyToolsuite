@@ -91,7 +91,6 @@ namespace FrostyModManager
             if (view?.Groups == null || path == null)
                 return;
 
-            bool searching = availableModsFilterTextBox.Text != "";
             bool changed = false;
             foreach (CollectionViewGroup group in view.Groups.OfType<CollectionViewGroup>())
             {
@@ -100,7 +99,7 @@ namespace FrostyModManager
 
                 if (availableModsList.ItemContainerGenerator.ContainerFromItem(group) is GroupItem item && FindExpander(item) is Expander expander)
                     expander.IsExpanded = true;
-                else if (!searching && foldedModGroups != null && foldedModGroups.Remove(name))
+                else if (!listSearched && foldedModGroups != null && foldedModGroups.Remove(name))
                     changed = true;
             }
 

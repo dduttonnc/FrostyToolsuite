@@ -13,6 +13,8 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 ### Performance
 - Switching the layout or the theme is much faster, especially with many mods or big input folders
 - UI Version 2 with Categories turned off no longer slows the whole window down
+- Scrolling a long mod list is much smoother, and the scroll bar no longer jumps around
+- Expand All and Collapse All no longer stall with many mods
 
 ## 1.8.1
 

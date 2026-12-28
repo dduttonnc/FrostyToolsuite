@@ -22,6 +22,10 @@ Performance:
 - Sorting and filtering many mods no longer gets slower after leaving UI Version 2
 - Applied Mods only builds the rows you see too, which helps with long load orders
 - The settings are no longer saved once for every ticked mod each time the Applied Mods list is drawn
+- Dragging the scroll bar through a long mod list is much smoother, also with every category open
+- The scroll bar no longer changes size and jumps around while you scroll, sort, switch the layout or open and close the Not Installed drawer
+- Expand All and Collapse All no longer stall with many mods, and they always include Not Installed
+- An opened mod collection stays open when you scroll past it
 
 v1.8.1 - 2026.12.27.2
 --------
