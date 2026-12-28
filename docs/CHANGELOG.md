@@ -28,8 +28,18 @@ Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[
 - A row only builds the nested list of a collection if it is one (`CollectionModsTemplate`), the tooltip's text is built when it opens (`ModTooltip`), and one row beyond the visible ones is kept ready instead of a page on each side (`FrostyModManager/Windows/MainWindow.xaml`, `FrostyModManager/Windows/MainWindow.xaml.cs`)
 - The Not Installed drawer starts to slide after the refreshed list is laid out (`FrostyModManager/Windows/MainWindow.InputMods.cs`)
 
+### General
+- `PluginManager.TurnOffUnneededDatapathFix` replaces `TurnOffDatapathFixForLinuxSteamCopy` and `SkipDatapathFixQuestionForSteamCopy`. `DatapathFixFiles.FindCopyWithoutNeed` names the copy: Steam (Dead Space, DAV, DAI and MEA with `steam_appid.txt`, on Linux what `LaunchGame` starts through Steam) or EA app (`__Installer` and no Epic Games Launcher on the PC). The store it was turned off for is kept in `DatapathFixTurnedOffFor` per game, so a player's own choice stays (`FrostyPlugin/DatapathFixFiles.cs` (new), `FrostyPlugin/Managers/PluginManager.cs`, `FrostyPlugin/SharedConfig.cs`)
+- DAI and MEA: the DatapathFix note in the log no longer calls a copy without store files an EA app copy when the Epic Games Launcher is installed (`FrostyPlugin/Managers/PluginManager.cs`)
+
 ### Dead Space
 - `FrostyLastLaunch.txt` gets a third field, `ready`, once a start lasted 180 seconds or its close time isn't known. Without it the slow start message is shown again after a start of 20 to 180 seconds. `EndRunningGame` writes the close time itself, and `SlowStartNote` adds a line to its question during the first 180 seconds (`FrostyModSupport/FrostyModExecutor.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`)
+
+### Bug fixes
+- `DatapathFixFiles.CleanUp` runs before the launch plugins, before DatapathFix loads and after Options is saved with it off. It puts `.orig.exe` back with one `MoveFileEx`, then removes `.old`, `.orig.par` and `tmp`, only files the plugin made (`FrostyPlugin/DatapathFixFiles.cs`, `FrostyPlugin/Managers/PluginManager.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`)
+- An `.orig.exe` next to a full-size exe made every DatapathFix launch fail at its `File.Move`. It now goes to `Backups\DatapathFix\<date>` (`FrostyPlugin/DatapathFixFiles.cs`)
+- Launch Platform: `WaitForProcess` has a limit (180 s for the launcher and for the game, 30 s for `WaitForInputIdle`) and sleeps between looks. If the game shows up within 15 minutes after that, its launchers are still closed when it ends. Every launch now stops the watcher of the one before (`Plugins/LaunchPlatformPlugin/Actions/LaunchExecutionAction.cs`)
+- `ReadModsJson`: a mods.json that isn't our list (the Frosty Linux Patch writes an object) means a rebuild instead of a `JsonSerializationException` (`FrostyModSupport/FrostyModExecutor.cs`)
 
 ## 1.8.1
 

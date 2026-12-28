@@ -37,7 +37,7 @@ namespace Frosty.Core
         private static readonly HashSet<string> s_gameKeys = new HashSet<string>()
         {
             "CommandLineArgs",
-            "DatapathFixEnabled", "DatapathFixFirstLaunch", "DatapathFixLinuxChecked",
+            "DatapathFixEnabled", "DatapathFixFirstLaunch", "DatapathFixLinuxChecked", "DatapathFixTurnedOffFor",
             "PlatformLaunchingEnabled", "Platform", "ShouldRelaunchPlatform",
             DaiPatchVersion.VersionKey, DaiPatchVersion.AskKey, Windows.DaiPatchVersionOptionsData.ShadowRepairKey, Windows.DaiPatchVersionOptionsData.HairLodKey, Windows.DaiPatchVersionOptionsData.CombineBundleEditsKey,
             Windows.VeilguardOptionsData.DepthRepairKey,
