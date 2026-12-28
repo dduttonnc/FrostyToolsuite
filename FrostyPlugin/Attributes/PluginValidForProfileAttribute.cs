@@ -14,6 +14,9 @@ namespace Frosty.Core.Attributes
         /// <returns>The profile name.</returns>
         public int ProfileVersion { get; private set; }
 
+        // [Fork] Editor or ModManager limits this profile to that tool
+        public PluginManagerType ManagerType { get; set; } = PluginManagerType.Both;
+
         /// <summary>
         /// Initializes a new instance of the <see cref="PluginValidForProfileAttribute"/> class with the profile version.
         /// </summary>

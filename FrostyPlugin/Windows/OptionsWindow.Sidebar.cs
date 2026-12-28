@@ -40,7 +40,7 @@ namespace Frosty.Core.Windows
             new[] { "System", "Performance", "Logging", "Updates" },
         };
 
-        private static readonly Type[] gamePageTypes = { typeof(DaiPatchVersionOptionsData), typeof(DeadSpaceOptionsData), typeof(MirrorsEdgeOptionsData) };
+        private static readonly Type[] gamePageTypes = { typeof(DaiPatchVersionOptionsData), typeof(VeilguardOptionsData), typeof(DeadSpaceOptionsData), typeof(MirrorsEdgeOptionsData) };
 
         private bool sidebar;
         private string SizeKey => sidebar ? "OptionsSidebarWindow" : "OptionsWindow";

@@ -187,7 +187,7 @@ namespace BiowareLocalizationPlugin.Controls
             m_toggleTextsOrAdjectivesButton.ToolTip = m_toggleDisplayButtonTooltipTextsString;
             m_toggleTextsOrAdjectivesButton.Click += ToggleTextsOrAdjectives;
 
-            if (ProfilesLibrary.DataVersion == (int)ProfileVersion.DragonAgeTheVeilguard)
+            if (ResourceUtils.UsesTableV2)
             {
                 m_toggleTextsOrAdjectivesButton.Visibility = Visibility.Collapsed;
             }

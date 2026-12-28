@@ -1,4 +1,4 @@
-using Frosty.Controls;
+﻿using Frosty.Controls;
 using Frosty.Core;
 using System;
 using System.ComponentModel;
@@ -112,7 +112,7 @@ namespace FrostyModManager.Windows
             switch (layout)
             {
                 case SplitViewLayout:
-                    double options = new[] { V3ShadowPanel, V3PatchRow, V3EarlyLoaderPanel, V3SteamRestartPanel }.Max(RowWidth) + 64;
+                    double options = new[] { V3ShadowPanel, V3PatchRow, V3EarlyLoaderPanel, V3SteamRestartPanel, V3DepthRepairPanel, V3SteamFirstPanel }.Max(RowWidth) + 64;
                     width = V3Root.ColumnDefinitions[0].ActualWidth + Math.Max(28 + RowWidth(V3FooterLeft) + RowWidth(V3FooterRight), options);
                     height = 360;
                     if (V3Details.Visibility == Visibility.Visible)
@@ -252,8 +252,10 @@ namespace FrostyModManager.Windows
             FillPatchComboBox(V3PatchComboBox, v3);
             FillShadowPanel(V3ShadowPanel, v3);
             FillEarlyLoaderPanel(V3EarlyLoaderPanel, v3);
+            FillDepthRepairPanel(V3DepthRepairPanel, v3);
             FillSteamRestartPanel(V3SteamRestartPanel, v3);
-            bool anyOption = V3PatchComboBox.Visibility == Visibility.Visible || V3ShadowPanel.Visibility == Visibility.Visible || V3EarlyLoaderPanel.Visibility == Visibility.Visible;
+            FillSteamFirstPanel(V3SteamFirstPanel, v3);
+            bool anyOption = V3PatchComboBox.Visibility == Visibility.Visible || V3ShadowPanel.Visibility == Visibility.Visible || V3EarlyLoaderPanel.Visibility == Visibility.Visible || V3DepthRepairPanel.Visibility == Visibility.Visible || V3SteamFirstPanel.Visibility == Visibility.Visible;
             V3NoOptionsText.Visibility = anyOption ? Visibility.Collapsed : Visibility.Visible;
 
             FrostyConfiguration v4 = layout == ShelvesLayout ? selected : null;
@@ -263,7 +265,9 @@ namespace FrostyModManager.Windows
             FillPatchComboBox(V4PatchComboBox, v4);
             FillShadowPanel(V4ShadowPanel, v4);
             FillEarlyLoaderPanel(V4EarlyLoaderPanel, v4);
+            FillDepthRepairPanel(V4DepthRepairPanel, v4);
             FillSteamRestartPanel(V4SteamRestartPanel, v4);
+            FillSteamFirstPanel(V4SteamFirstPanel, v4);
         }
 
         // the patch dropdown for the clicked game, where the layout shows one outside the rows

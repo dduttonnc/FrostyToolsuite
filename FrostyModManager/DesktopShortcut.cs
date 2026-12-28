@@ -133,7 +133,7 @@ namespace FrostyModManager
             string gameExe = GameExe(profile);
             if (!File.Exists(gameExe))
             {
-                FrostyMessageBox.Show($"{game} wasn't found where Frosty expects it:\r\n\r\n{gameExe}\r\n\r\nIf the game was moved or uninstalled, open Frosty Mod Manager, select the game in the Load Profile window and click Modify to point it at the new folder. This shortcut then works again.", "Universal Frosty Mod Manager");
+                FrostyMessageBox.Show($"{game} wasn't found where Frosty expects it:\r\n\r\n{gameExe}\r\n\r\nIf the game was moved, open Frosty Mod Manager, click No when it says the game could not be found, and pick its .exe in the new folder. This shortcut then works again.", "Universal Frosty Mod Manager");
                 return false;
             }
 

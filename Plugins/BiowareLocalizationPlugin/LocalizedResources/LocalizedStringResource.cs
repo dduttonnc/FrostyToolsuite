@@ -137,7 +137,7 @@ namespace BiowareLocalizationPlugin.LocalizedResources
                 App.Logger.Log(Name + " ResMeta is: 0x" + resMetaString);
             }
 
-            if (ProfilesLibrary.DataVersion == (int)ProfileVersion.DragonAgeTheVeilguard)
+            if (ResourceUtils.UsesTableV2)
             {
                 ReadVeilguardStrings(reader, entry);
             }
@@ -161,7 +161,7 @@ namespace BiowareLocalizationPlugin.LocalizedResources
 
         public override byte[] SaveBytes()
         {
-            if (ProfilesLibrary.DataVersion == (int)ProfileVersion.DragonAgeTheVeilguard)
+            if (ResourceUtils.UsesTableV2)
             {
                 return SaveBytesV2();
             }

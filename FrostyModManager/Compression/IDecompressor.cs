@@ -31,6 +31,7 @@ namespace FrostyModManager.Compression
         }
 
         public string FullName => filename;
+        public ulong UncompressedSize => uncompressedSize;
 
         public Stream Stream => stream;
 
@@ -54,6 +55,7 @@ namespace FrostyModManager.Compression
 
         IEnumerable<CompressedFileInfo> EnumerateFiles();
         byte[] DecompressToMemory(CompressedFileInfo fileInfo);
+        byte[] DecompressStart(CompressedFileInfo fileInfo, int maxBytes);
         void DecompressToFile(CompressedFileInfo fileInfo, string filename);
     }
 }

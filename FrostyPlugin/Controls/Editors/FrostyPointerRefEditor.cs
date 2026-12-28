@@ -166,7 +166,7 @@ namespace Frosty.Core.Controls.Editors
             base.OnApplyTemplate();
 
             FrostyPropertyGridItemData p = GetPropertyItem();
-            baseType = p.GetCustomAttribute<EbxFieldMetaAttribute>().BaseType;
+            baseType = p.GetCustomAttribute<EbxFieldMetaAttribute>()?.BaseType;
 
             Focusable = false;
 

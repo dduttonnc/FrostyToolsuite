@@ -446,8 +446,13 @@ namespace MeshSetPlugin
         public bool SingleDepthSection { get; set; }
 
         [DisplayName("Kill Depth Sections")]
-        [Description("Empties the mesh's depth sections instead of filling them.")]
+        [Description("Leave unticked. Ticked, the mesh's depth sections are emptied instead of filled, so the outfit casts no shadow in game and none of it is drawn into the depth buffer. The blur repair then leaves those empty copies alone, at the import and when the mod is written, so it won't be put back for you. Tick it only if you want the outfit to have no shadow.")]
         public bool KillDepthSections { get; set; }
+
+        // [DAV fix] each material gets the depth copy the game ships for the shader it is linked to
+        [DisplayName("Depth Copies Follow The Shader Links")]
+        [Description("Leave ticked. Each material then gets the kind of depth copy the game ships for the shader it is linked to, which is what keeps the outfit, the bare skin, the body paint and the jewelry from smearing or fading in motion with upscaling or frame generation on. Untick only to import the old way.")]
+        public bool LinkedDepthCopies { get; set; } = true;
 
         // [DAV fix] moves the cloth simulation along with a reshaped cloth mesh
         [DisplayName("Reshape Cloth Simulation")]
@@ -1736,6 +1741,46 @@ namespace MeshSetPlugin
             return text + "\r\n\r\nTick only if you've already taken care of that in Blender. If you're not sure, click No and untick, and the Editor tries to fix it for you.\r\n\r\nImport anyway?";
         }
 
+        private static string FixesOffWarningVeilguard(int off)
+        {
+            List<string> boxes = new List<string>();
+            if ((off & 1) != 0)
+            {
+                boxes.Add("'Don't Fix Stretched Shadows' is ticked");
+            }
+            if ((off & 2) != 0)
+            {
+                boxes.Add("'Depth Copies Follow The Shader Links' is unticked");
+            }
+            if ((off & 4) != 0)
+            {
+                boxes.Add("'Kill Depth Sections' is ticked");
+            }
+
+            // the warning is built before it is known whether it will be shown
+            if (boxes.Count == 0)
+            {
+                return "";
+            }
+
+            string text = boxes.Count == 1
+                ? boxes[0] + "."
+                : string.Join(", ", boxes.GetRange(0, boxes.Count - 1)) + " and " + boxes[boxes.Count - 1] + ".";
+            if ((off & 1) != 0)
+            {
+                text += "\r\n\r\nThe shadow is imported in one piece, the old way, so the depth copies don't follow the shader links either. On some meshes the shadow can stretch out in game, and parts of the outfit can blur under FSR.";
+            }
+            else if ((off & 2) != 0)
+            {
+                text += "\r\n\r\nThe depth copies are imported the old way. Parts linked to an alpha or a skin shader can then blur or fade out under FSR and the other upscalers.";
+            }
+            if ((off & 4) != 0)
+            {
+                text += "\r\n\r\nThe mesh's depth sections are emptied, so the outfit casts no shadow and none of it is drawn into the depth buffer. The blur repair leaves them empty while this box is ticked, both now and when the mod is written, so it won't be put back for you.";
+            }
+            return text + "\r\n\r\nIf you're not sure, click No and put it back.\r\n\r\nImport anyway?";
+        }
+
         // 'Don't ask again' holds until a box is ticked that wasn't ticked then
         private static bool ConfirmFixesOff(int off, string warning)
         {
@@ -1762,7 +1807,7 @@ namespace MeshSetPlugin
             return true;
         }
 
-        private static MessageBoxResult ShowImportSettings(FrostyMeshImportSettings settings, ref bool reshapeCloth)
+        private static MessageBoxResult ShowImportSettings(FrostyMeshImportSettings settings, ref bool reshapeCloth, ref bool linkedDepthCopies)
         {
             while (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition))
             {
@@ -1786,16 +1831,18 @@ namespace MeshSetPlugin
                     SkeletonAsset = settings.SkeletonAsset,
                     SingleDepthSection = settings.SingleDepthSection,
                     KillDepthSections = settings.KillDepthSections,
+                    LinkedDepthCopies = linkedDepthCopies,
                     ReshapeClothSimulation = reshapeCloth
                 };
                 MessageBoxResult davResult = FrostyImportExportBox.Show<FrostyMeshImportSettingsVeilguard>("Import Skinned Mesh", FrostyImportExportType.Import, dav);
                 settings.SkeletonAsset = dav.SkeletonAsset;
                 settings.SingleDepthSection = dav.SingleDepthSection;
                 settings.KillDepthSections = dav.KillDepthSections;
+                linkedDepthCopies = dav.LinkedDepthCopies;
                 reshapeCloth = dav.ReshapeClothSimulation;
 
-                if (davResult != MessageBoxResult.OK || ConfirmFixesOff(settings.SingleDepthSection ? 1 : 0,
-                    "'Don't Fix Stretched Shadows' is ticked.\r\n\r\nThe shadow is imported in one piece. On some meshes it can then explode or stretch out in game.\r\n\r\nIf you're not sure, click No and untick.\r\n\r\nImport anyway?"))
+                int davOff = (settings.SingleDepthSection ? 1 : 0) | (linkedDepthCopies ? 0 : 2) | (settings.KillDepthSections ? 4 : 0);
+                if (davResult != MessageBoxResult.OK || ConfirmFixesOff(davOff, FixesOffWarningVeilguard(davOff)))
                 {
                     return davResult;
                 }
@@ -1826,6 +1873,8 @@ namespace MeshSetPlugin
             string skeleton = Config.Get<string>("MeshSetImportSkeleton", "", ConfigScope.Game);
             // [DAV fix] the Reshape Cloth Simulation tick box
             bool reshapeCloth = Config.Get<bool>("MeshSetImportReshapeCloth", false, ConfigScope.Game);
+            // [DAV fix] the depth copies follow the shader links unless the creator turns it off
+            bool linkedDepthCopies = Config.Get<bool>("MeshSetImportLinkedDepthCopies", true, ConfigScope.Game);
             
             settings.SingleDepthSection = singleDepthSection;
             settings.KillDepthSections = killDepthSections;
@@ -1840,12 +1889,13 @@ namespace MeshSetPlugin
                 if (m_meshSet.Type == MeshType.MeshType_Skinned)
                 {
                     settings.SkeletonAsset = DaiSkeletonPicker.Pick(AssetEntry.Name, skeleton);
-                    if (ShowImportSettings(settings, ref reshapeCloth) == MessageBoxResult.OK)
+                    if (ShowImportSettings(settings, ref reshapeCloth, ref linkedDepthCopies) == MessageBoxResult.OK)
                     {
                         bOk = true;
                         Config.Add("MeshSetImportReshapeCloth", reshapeCloth, ConfigScope.Game);
                         Config.Add("MeshSetImportSingleDepthSection", settings.SingleDepthSection, ConfigScope.Game);
                         Config.Add("MeshSetImportKillDepthSections", settings.KillDepthSections, ConfigScope.Game);
+                        Config.Add("MeshSetImportLinkedDepthCopies", linkedDepthCopies, ConfigScope.Game);
                         Config.Add("MeshSetImportKeepSectionsWhole", settings.KeepSectionsWhole, ConfigScope.Game);
                         Config.Add("MeshSetImportSkeleton", settings.SkeletonAsset, ConfigScope.Game);
                     }
@@ -1881,7 +1931,7 @@ namespace MeshSetPlugin
                                 try
                                 {
                                     // import
-                                    FBXImporter importer = new FBXImporter(logger) { DaiKeepBoneWeights = keepBoneWeights, DavReshapeCloth = reshapeCloth && m_meshSet.Type == MeshType.MeshType_Skinned };
+                                    FBXImporter importer = new FBXImporter(logger) { DaiKeepBoneWeights = keepBoneWeights, DavReshapeCloth = reshapeCloth && m_meshSet.Type == MeshType.MeshType_Skinned, DavLinkedDepthCopies = linkedDepthCopies };
                                     importer.ImportFBX(ofd.FileName, m_meshSet, localAsset, localEntry, settings, task);
                                     unfixed.AddRange(importer.DaiUnfixed);
                                     folded.AddRange(importer.DaiFolded);

@@ -97,7 +97,9 @@ namespace FrostyModManager.Windows
             FillPatchComboBox(SimplePatchComboBox, configuration);
             FillShadowPanel(SimpleShadowPanel, configuration);
             FillEarlyLoaderPanel(SimpleEarlyLoaderPanel, configuration);
+            FillDepthRepairPanel(SimpleDepthRepairPanel, configuration);
             FillSteamRestartPanel(SimpleSteamRestartPanel, configuration);
+            FillSteamFirstPanel(SimpleSteamFirstPanel, configuration);
             UpdateLayoutGameInfo(selected);
             ScheduleMinSize();
         }
@@ -278,6 +280,7 @@ namespace FrostyModManager.Windows
 
         private const string DaiProfile = "DragonAgeInquisition";
         private const string DavProfile = "Dragon Age The Veilguard";
+        private const string DeadSpaceProfile = "Dead Space";
         private ComboBox rowPatchComboBox;
         private SortedDictionary<int, int> daiSaves;
         private bool fillingPatch;
@@ -396,6 +399,48 @@ namespace FrostyModManager.Windows
             Config.Save();
         }
 
+        private bool fillingDepthRepair;
+
+        private void DepthRepairPanel_Loaded(object sender, RoutedEventArgs e)
+        {
+            StackPanel panel = (StackPanel)sender;
+            FillDepthRepairPanel(panel, panel.DataContext as FrostyConfiguration);
+        }
+
+        // [DAV fix] Repair Blurry Mod Outfits in Options > Dragon Age The Veilguard
+        private void FillDepthRepairPanel(StackPanel panel, FrostyConfiguration configuration)
+        {
+            if (configuration?.ProfileName != DavProfile)
+            {
+                panel.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            fillingDepthRepair = true;
+            try
+            {
+                int mode = Config.Get<int>(VeilguardOptionsData.DepthRepairKey, 0, ConfigScope.Game, DavProfile);
+                panel.Children.OfType<ComboBox>().First().SelectedIndex = (mode > 0) ? 0 : 1;
+                panel.Visibility = Visibility.Visible;
+            }
+            finally
+            {
+                fillingDepthRepair = false;
+            }
+        }
+
+        private void DepthRepairComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            e.Handled = true;
+
+            ComboBox combo = (ComboBox)sender;
+            if (fillingDepthRepair || combo.SelectedIndex < 0)
+                return;
+
+            Config.Add(VeilguardOptionsData.DepthRepairKey, (combo.SelectedIndex == 0) ? 1 : 0, ConfigScope.Game, DavProfile);
+            Config.Save();
+        }
+
         private bool fillingEarlyLoader;
 
         private void EarlyLoaderPanel_Loaded(object sender, RoutedEventArgs e)
@@ -464,6 +509,41 @@ namespace FrostyModManager.Windows
             Config.Save();
         }
 
+        private bool fillingSteamFirst;
+
+        private void SteamFirstPanel_Loaded(object sender, RoutedEventArgs e)
+        {
+            StackPanel panel = (StackPanel)sender;
+            FillSteamFirstPanel(panel, panel.DataContext as FrostyConfiguration);
+        }
+
+        // [DS fix] Yes / No for Launch Steam First in Options > Dead Space, Steam copies only
+        private void FillSteamFirstPanel(StackPanel panel, FrostyConfiguration configuration)
+        {
+            if (configuration?.ProfileName != DeadSpaceProfile || !SteamFirst.IsSteamCopy(configuration.GamePath))
+            {
+                panel.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            fillingSteamFirst = true;
+            panel.Children.OfType<ComboBox>().First().SelectedIndex = Config.Get<bool>(DeadSpaceOptionsData.SteamFirstKey, true, ConfigScope.Game, DeadSpaceProfile) ? 0 : 1;
+            panel.Visibility = Visibility.Visible;
+            fillingSteamFirst = false;
+        }
+
+        private void SteamFirstComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            e.Handled = true;
+
+            ComboBox combo = (ComboBox)sender;
+            if (fillingSteamFirst || combo.SelectedIndex < 0)
+                return;
+
+            Config.Add(DeadSpaceOptionsData.SteamFirstKey, combo.SelectedIndex == 0, ConfigScope.Game, DeadSpaceProfile);
+            Config.Save();
+        }
+
         // using the dropdown counts as clicking the game
         private void PatchComboBox_DropDownOpened(object sender, EventArgs e)
         {
@@ -522,7 +602,9 @@ namespace FrostyModManager.Windows
                 try
                 {
                     await ScanGames();
-                    RefreshConfigurationList();
+                    // nothing found: a refresh would only ask about the missing game again
+                    if (configurations.Count > 0)
+                        RefreshConfigurationList();
                 }
                 catch
                 {
@@ -661,9 +743,7 @@ namespace FrostyModManager.Windows
             }
 
             // create
-            Config.AddGame(fi.Name.Remove(fi.Name.Length - 4), fi.DirectoryName);
-            configurations.Add(new FrostyConfiguration(fi.Name.Remove(fi.Name.Length - 4)) { NotSupported = IsNotSupported(fi.Name.Remove(fi.Name.Length - 4)), AntiCheat = HasAntiCheat(fi.Name.Remove(fi.Name.Length - 4)) });
-            Config.Save();
+            AddGame(fi.Name.Remove(fi.Name.Length - 4), fi.DirectoryName);
 
             ConfigurationListView.Items.Refresh();
             ApplyCategories();
@@ -710,6 +790,15 @@ namespace FrostyModManager.Windows
             }
         }
 
+        // [Fork] a saved game that isn't in the list was moved: it gets the new folder and keeps its packs
+        private void AddGame(string profile, string folder)
+        {
+            Config.AddGame(profile, folder);
+            Config.Add("GamePath", folder, ConfigScope.Game, profile);
+            Config.Save();
+            configurations.Add(new FrostyConfiguration(profile) { NotSupported = IsNotSupported(profile), AntiCheat = HasAntiCheat(profile) });
+        }
+
         private int AddGamesInFolder(string folder)
         {
             int count = 0;
@@ -725,13 +814,19 @@ namespace FrostyModManager.Windows
                     if (!ProfilesLibrary.HasProfile(profileName))
                         continue;
 
+                    // [Fork] the 2008 Dead Space has the same exe name as the remake
+                    if (!File.Exists(Path.Combine(fi.DirectoryName, "Data", "layout.toc")))
+                    {
+                        App.Logger?.Log("Scan: skipped {0}, there's no Data\\layout.toc next to it", fi.FullName);
+                        continue;
+                    }
+
                     bool added = Application.Current.Dispatcher.Invoke(() =>
                     {
                         if (configurations.Any(c => c.ProfileName == profileName))
                             return false;
 
-                        Config.AddGame(profileName, fi.DirectoryName);
-                        configurations.Add(new FrostyConfiguration(profileName) { NotSupported = IsNotSupported(profileName), AntiCheat = HasAntiCheat(profileName) });
+                        AddGame(profileName, fi.DirectoryName);
                         return true;
                     });
                     if (added)
@@ -835,13 +930,15 @@ namespace FrostyModManager.Windows
 
         private void RemoveConfigurationButton_OnClick(object sender, RoutedEventArgs e)
         {
-            if (FrostyMessageBox.Show("Are you sure you want to remove this profile?", "Universal Frosty Mod Manager", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
-            {
-                FrostyConfiguration selectedItem = ConfigurationListView.SelectedItem as FrostyConfiguration;
+            if (!(ConfigurationListView.SelectedItem is FrostyConfiguration selectedItem))
+                return;
 
+            if (FrostyMessageBox.Show($"Are you sure you want to remove {selectedItem.GameName}?\r\n\r\nThis deletes its packs, load orders and mod categories. The mod files stay.\r\n\r\nIf the game was only moved, click No and use Modify, which keeps everything.", "Universal Frosty Mod Manager", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
+            {
                 Config.RemoveGame(selectedItem.ProfileName);
 
-                configurations.Remove(selectedItem);
+                // by name: a scan that ends meanwhile fills the list anew
+                configurations.Remove(configurations.FirstOrDefault(c => c.ProfileName == selectedItem.ProfileName));
                 ConfigurationListView.Items.Refresh();
                 ApplyCategories();
 
@@ -852,11 +949,13 @@ namespace FrostyModManager.Windows
         
         private void ModifyConfigurationButton_OnClick(object sender, RoutedEventArgs e)
         {
+            if (!(ConfigurationListView.SelectedItem is FrostyConfiguration selectedItem))
+                return;
+
             if (FrostyMessageBox.Show("Are you sure you want to change the game path for this profile?", "Universal Frosty Mod Manager", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
             {
-                FrostyConfiguration selectedItem = ConfigurationListView.SelectedItem as FrostyConfiguration;
-
-                ChangeGamePath(selectedItem.ProfileName, selectedItem.GameName);
+                if (ChangeGamePath(selectedItem.ProfileName, selectedItem.GameName))
+                    RefreshConfigurationList();
             }
         }
 
@@ -868,26 +967,30 @@ namespace FrostyModManager.Windows
                 rowPatchComboBox = null;
                 daiSaves = null;
 
-                foreach (string profile in Config.GameProfiles)
+                List<string> profiles = Config.GameProfiles;
+                for (int i = 0; i < profiles.Count; i++)
                 {
+                    string profile = profiles[i];
                     try
                     {
                         configurations.Add(new FrostyConfiguration(profile) { NotSupported = IsNotSupported(profile), AntiCheat = HasAntiCheat(profile) });
                     }
                     catch (FileNotFoundException)
                     {
-                        string displayName = ProfilesLibrary.GetProfileDisplayName(profile);
+                        string displayName = ProfilesLibrary.FindDisplayName(profile);
+                        string folder = Config.Get<string>("GamePath", "", ConfigScope.Game, profile);
                         
-                        MessageBoxResult result = FrostyMessageBox.Show($"{displayName} could not be found\n\nDo you want to remove this profile?\n\nSelecting 'No' will allow you to choose another location.", "Missing Profile", MessageBoxButton.YesNoCancel);
+                        MessageBoxResult result = FrostyMessageBox.Show($"{displayName} could not be found in:\r\n{folder}\r\n\r\nIf the game was moved, click No and pick its .exe in the new folder. Its packs stay as they are.\r\n\r\nClick Yes to remove the game from Frosty. This deletes its packs, load orders and mod categories. The mod files stay.\r\n\r\nClick Cancel to leave it out of the list for now. Nothing is deleted.", "Missing Profile", MessageBoxButton.YesNoCancel);
 
                         if (result == MessageBoxResult.Yes)
                         {
                             Config.RemoveGame(profile);
                             Config.Save();
                         }
-                        else if (result == MessageBoxResult.No)
+                        else if (result == MessageBoxResult.No && ChangeGamePath(profile, displayName))
                         {
-                            ChangeGamePath(profile, displayName);
+                            // the same game again, from its new folder
+                            i--;
                         }
                     }
                 }
@@ -897,7 +1000,7 @@ namespace FrostyModManager.Windows
             });
         }
         
-        private void ChangeGamePath(string profile, string displayName)
+        private bool ChangeGamePath(string profile, string displayName)
         {
             OpenFileDialog ofd = new OpenFileDialog
             {
@@ -908,7 +1011,7 @@ namespace FrostyModManager.Windows
             if (ofd.ShowDialog() == false)
             {
                 FrostyMessageBox.Show("No game executable chosen.", "Universal Frosty Mod Manager");
-                return;
+                return false;
             }
 
             FileInfo fi = new FileInfo(ofd.FileName);
@@ -917,13 +1020,12 @@ namespace FrostyModManager.Windows
             if (!ProfilesLibrary.HasProfile(profile))
             {
                 FrostyMessageBox.Show("There was an error when trying to load game using specified profile.", "Universal Frosty Mod Manager");
-                return;
+                return false;
             }
             
             Config.Add("GamePath", fi.DirectoryName, ConfigScope.Game, profile);
             Config.Save();
-            
-            RefreshConfigurationList();
+            return true;
         }
 
         private void SelectConfiguration()
@@ -940,7 +1042,7 @@ namespace FrostyModManager.Windows
         private static readonly string[] notSupportedProfiles = { "PVZ.Main_Win64_Retail", "Anthem", "NFSOL", "BF2042" };
 
         // [GW2 fix] games with single player that use EA's anti-cheat: they load, with a warning. Frosty never gets around anti-cheat
-        private static readonly string[] antiCheatProfiles = { "GW2.Main_Win64_Retail" };
+        private static readonly string[] antiCheatProfiles = { "GW2.Main_Win64_Retail", "bf1", "bfv" };
 
         public static bool IsNotSupported(string profile) => profile != null && notSupportedProfiles.Contains(profile, StringComparer.OrdinalIgnoreCase);
 

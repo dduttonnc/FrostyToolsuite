@@ -1,7 +1,11 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
 using FrostySdk;
 using FrostySdk.IO;
 using Newtonsoft.Json;
@@ -519,13 +523,73 @@ namespace Frosty.Core
             if (!Directory.Exists(App.GlobalSettingsPath))
                 Directory.CreateDirectory(App.GlobalSettingsPath);
 
-            SharedConfig.StampOwn(Current);
-            using (StreamWriter writer = new StreamWriter(path))
+            lock (s_saveLock)
             {
-                writer.WriteLine(JsonConvert.SerializeObject(Current, Formatting.Indented));
+                SharedConfig.StampOwn(Current);
+                WriteAndSwap(path, JsonConvert.SerializeObject(Current, Formatting.Indented) + Environment.NewLine);
             }
 
             SharedConfig.Save();
+        }
+
+        private static readonly object s_saveLock = new object();
+
+        private const int MoveReplaceExisting = 0x1;
+        private const int MoveWriteThrough = 0x8;
+
+        // File.Replace has a moment in which neither file has the name
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern bool MoveFileEx(string existingFileName, string newFileName, int flags);
+
+        // [Fork] the old settings stay whole until the new ones are on the disk, so a crash or power cut during a save can't empty the file
+        private static void WriteAndSwap(string path, string text)
+        {
+            byte[] data = new UTF8Encoding(false).GetBytes(text);
+            // many saves change nothing, and waiting for the disk takes time
+            if (SameAsFile(path, data))
+                return;
+
+            string temp = path + "." + Process.GetCurrentProcess().Id + ".tmp";
+            try
+            {
+                using (FileStream stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
+                {
+                    stream.Write(data, 0, data.Length);
+                    stream.Flush(true);
+                }
+
+                for (int attempt = 0; attempt < 6; attempt++)
+                {
+                    if (MoveFileEx(temp, path, MoveReplaceExisting | MoveWriteThrough))
+                        return;
+                    Thread.Sleep(50);
+                }
+
+                // another program keeps the file from being swapped
+                File.WriteAllBytes(path, data);
+            }
+            finally
+            {
+                try
+                {
+                    File.Delete(temp);
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                }
+            }
+        }
+
+        private static bool SameAsFile(string path, byte[] data)
+        {
+            try
+            {
+                return File.Exists(path) && File.ReadAllBytes(path).SequenceEqual(data);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                return false;
+            }
         }
 
         /// <summary>

@@ -1,0 +1,63 @@
+﻿# Fixing blurry Veilguard outfits
+
+Some outfit mods look blurry, smeared or ghosted in game: jewelry fades, thin parts trail behind the body, body paint and tattoos smear. It shows up most with FSR, XeSS or Frame Generation on, and the outfit screen usually looks fine, so it only becomes obvious out in the world.
+
+It is not the upscaler's fault, and it isn't your modelling. The mesh is missing part of what the game draws before it draws anything else, and this guide says how to get it back. Players can fix a mod they downloaded from the Mod Manager; creators can repair the project itself.
+
+## What goes wrong
+
+Every outfit mesh carries its drawn parts and, beside them, **depth copies**: extra copies of the same geometry that only write depth. The game uses them to know how far away each pixel is, and upscalers and frame generation need that to place a moving pixel. A part with no depth of its own gets smeared around by whatever is behind it.
+
+The game only draws a depth copy when it ships the shader your material is linked to together with that exact kind of copy. Replace Shaders in the Editor changes the link in the mesh variation database, but older Editors left the mesh's depth copies as they were, so the two stopped matching and those parts quietly dropped out of the depth pass.
+
+Body paint and tattoos are strict about it: they smear unless **every** part of the body writes depth, not only the skin.
+
+## Players: repairing a mod you downloaded
+
+The Mod Manager can repair the meshes while it applies mods. Nothing in the mod file is changed.
+
+1. On the Load Profile window, set **Blur Fix** on the Veilguard entry (it is called **Fix Blurry Outfits** in the other views), or open Options > Dragon Age The Veilguard and set **Repair Blurry Mod Outfits**.
+2. Pick **Yes**. That also fills depth copies which hold nothing, so a mesh whose shadow was dropped gets it back.
+3. Launch. ModData is rebuilt once after the setting changes, so that launch takes longer than usual.
+4. Turn on ModData Build Log in Options if you want the list of what was repaired.
+
+A mesh that already draws its parts the way the game does is left exactly as it is, so turning this on cannot spoil a mod that was fine.
+
+## Creators: repairing your project
+
+> **Frosty note:** this part needs an Editor whose Veilguard import window has **Depth Copies Follow The Shader Links**. Older Editors don't have it, and don't write the `Depth copies:` lines to the Log.
+
+The Editor keeps the depth copies in step with the shader links by itself now. Two things make that happen:
+
+1. **On import.** The Veilguard import window has **Depth Copies Follow The Shader Links**, ticked by default. With it ticked, the copies are rebuilt from the sections you imported, with or without UVs depending on what the game ships for each material's shader.
+2. **On Export Mod and on Launch.** Every mesh your project holds is checked, and any that needs it is repaired before the mod is written. So a project you made months ago is repaired by exporting it again, with nothing else to do.
+
+**Kill Depth Sections** still does exactly what it says. The copies are emptied and the repair leaves them empty, at the import and when the mod is written, so an outfit you meant to cast no shadow keeps none. The Editor warns you when you tick it. One thing to know: the Mod Manager cannot tell a copy you emptied on purpose from one an old Editor left behind, so a player with the blur fix on gets it filled again and the shadow comes back.
+
+Step by step for an older project:
+
+1. Open the project in the Editor.
+2. Leave **Depth Copies Follow The Shader Links** ticked.
+3. Export Mod, or Launch. Watch the Log for lines that start with `Depth copies:`.
+4. `Depth copies: repaired <mesh>, 3 per LOD, 1 of them in a new section.` means that mesh was put right.
+5. `Depth copies: <mesh> was left as it is (...)` names the reason. The common ones are below.
+6. Test in game with FSR or XeSS on, **outside** the outfit screen: walk around, turn the camera, and look at jewelry, belts, straps and body paint.
+
+If you are importing an FBX anyway, the import does the same work, and the Log shows one line per material, for example `Depth copies: material 0: depth copy with texture coordinates (Shaders/Characters/Master_Shaders/Character_Wardrobe_Master_2Sided_Alpha)`.
+
+## When a mesh is left as it is
+
+- **"the mod does not hold the mesh itself"**: your project changed the shader links but not the mesh, so the game's own mesh is used and its copies cannot be changed. Import the mesh into the project.
+- **"its depth copies hold nothing, which may be on purpose"**: the mesh has empty copies, from Kill Depth Sections or another tool. They are filled again and the mesh gets its shadow back, unless **Kill Depth Sections** is ticked, which leaves them as they are.
+- **"section N is drawn and used as a depth copy at once"**: cloth garments and the nude bodies are built that way, and the repair leaves them alone for now.
+- **"material N is linked to a shader the game never draws with a depth copy"**: an unusual shader link. Send it in, it is worth looking at.
+
+## What this does not fix
+
+- Cloth garments and nude bodies, whose parts are drawn and used for depth in one section.
+- A mesh whose vertex colours matter for its depth copy. Those keep the colours they have.
+- Anything that is blurry with upscaling off. That is something else, and the Log will not mention depth copies.
+
+## When you ask for help
+
+Send the `Depth copies:` lines from the Log, your project or the mod file, and a short video from the game with the upscaler named. A before and after in the same spot helps most.

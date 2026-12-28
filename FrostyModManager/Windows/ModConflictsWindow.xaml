@@ -16,7 +16,7 @@
             <!-- [DAV fix] the swap library warning, when it's due at the same time -->
             <Border x:Name="swapPanel" Margin="12,10,12,0" Padding="10,8" Background="{DynamicResource ListBackground}" BorderBrush="{DynamicResource WarningBrush}" BorderThickness="1" Visibility="Collapsed">
                 <StackPanel>
-                    <TextBlock Text="Custom Swap Library Needed" FontWeight="SemiBold" Foreground="{DynamicResource HeaderFontBrush}"/>
+                    <TextBlock x:Name="swapTitle" Text="Custom Swap Library Needed" FontWeight="SemiBold" Foreground="{DynamicResource HeaderFontBrush}"/>
                     <TextBlock x:Name="swapText" Margin="0,4,0,4" TextWrapping="Wrap" Foreground="{DynamicResource FontColor}"/>
                     <ItemsControl x:Name="swapList" Margin="12,0,0,4">
                         <ItemsControl.ItemTemplate>

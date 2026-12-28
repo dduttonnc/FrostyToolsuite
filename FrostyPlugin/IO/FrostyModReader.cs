@@ -19,7 +19,7 @@ namespace Frosty.Core.IO
         public FrostyModReader(Stream inStream)
             : base(inStream)
         {
-            ulong magic = ReadULong();
+            ulong magic = Length < 8 ? 0 : ReadULong();
             if (magic != FrostyMod.Magic)
                 return;
 
@@ -87,6 +87,42 @@ namespace Frosty.Core.IO
 
             Position = dataOffset + (dataCount * 16) + offset;
             return ReadBytes((int)size);
+        }
+
+        // [Fork] true when the file ends before the data of its last resource does
+        public bool IsCutOff()
+        {
+            if (dataCount <= 0)
+                return false;
+
+            Position = dataOffset + (dataCount - 1) * 16L;
+            long offset = ReadLong();
+            long size = ReadLong();
+            return dataOffset + dataCount * 16L + offset + size > Length;
+        }
+
+        // [Fork] past the end the last byte used to repeat, so a text in a cut-off mod had no end
+        protected override void FillBuffer(int numBytes)
+        {
+            if (stream.Read(buffer, 0, numBytes) < numBytes)
+                throw new InvalidDataException("it is cut off or damaged");
+        }
+    }
+
+    // [Fork] for mods of the old format; stops when a file that is no mod or is cut off has nothing left to read
+    public sealed class OldFrostyModReader : DbReader
+    {
+        private int readsPastEnd;
+
+        public OldFrostyModReader(Stream inStream)
+            : base(inStream, null)
+        {
+        }
+
+        protected override void FillBuffer(int numBytes)
+        {
+            if (stream.Read(buffer, 0, numBytes) == 0 && ++readsPastEnd > 64)
+                throw new InvalidDataException("it is cut off or damaged");
         }
     }
 }

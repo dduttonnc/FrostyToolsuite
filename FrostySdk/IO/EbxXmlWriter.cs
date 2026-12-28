@@ -15,6 +15,8 @@ namespace FrostySdk.IO
     public class EbxXmlWriter : IDisposable
     {
         private const BindingFlags PropertyBindingFlags = BindingFlags.Public | BindingFlags.Instance;
+        // [Fork] files with this mark write every number exactly; EbxXmlReader allows for the rounding of older exports
+        public const string FormatVersion = "2";
         internal class PropertyComparer : IComparer<PropertyInfo>
         {
             public int Compare(PropertyInfo x, PropertyInfo y)
@@ -26,6 +28,7 @@ namespace FrostySdk.IO
         private EbxAsset asset;
         private AssetManager am;
         private List<object> objs = new List<object>();
+        private Dictionary<object, int> stableIds;
         private Stream stream;
 
         private int tabSize = 2;
@@ -46,12 +49,13 @@ namespace FrostySdk.IO
         {
             objs.Clear();
             objs.AddRange(asset.Objects);
+            stableIds = EbxXmlReader.StableIds(asset, out string layout);
             asset.DebugInformation.ResetWorkingVariables();
 
             StringBuilder sb = new StringBuilder();
 
             string offsetTag = isDebugInformationEnabled ? " Offset=\"0x" + "".PadLeft(8, '0') + "\"" : "";
-            sb.AppendLine("<File Guid=\"" + asset.FileGuid.ToString() + "\"" + offsetTag + ">");
+            sb.AppendLine("<File Guid=\"" + asset.FileGuid.ToString() + "\" Format=\"" + FormatVersion + "\" Layout=\"" + layout + "\"" + offsetTag + ">");
 
             foreach (object obj in objs)
                 sb.Append(ClassToXml(obj, obj.GetType(), tabSize));
@@ -62,6 +66,14 @@ namespace FrostySdk.IO
             byte[] valueBuffer = Encoding.UTF8.GetBytes(value);
 
             stream.Write(valueBuffer, 0, valueBuffer.Length);
+        }
+
+        // [Fork] objects without an exported guid get a number that doesn't change when a project is saved and opened again
+        private string XmlId(object obj, AssetClassGuid guid)
+        {
+            if (!guid.IsExported && stableIds.TryGetValue(obj, out int id))
+                return EbxXmlReader.InternalIdPrefix + id.ToString("x12");
+            return guid.ToString();
         }
 
         private string GetDebugOffset(string suffix)
@@ -96,7 +108,7 @@ namespace FrostySdk.IO
             if (FI != null)
             {
                 AssetClassGuid Guid = (AssetClassGuid)FI.GetValue(Obj);
-                StrGuid = " Guid=\"" + Guid.ToString() + "\"";
+                StrGuid = " Guid=\"" + XmlId(Obj, Guid) + "\"";
                 InstanceGuid = Guid.ToString();
             }
 
@@ -110,15 +122,17 @@ namespace FrostySdk.IO
                     if (PI.GetCustomAttribute<IsTransientAttribute>() != null)
                         continue;
 
-                    SB.Append("".PadLeft(TabCount) + "<" + PI.Name + "[AddInfo]" + GetDebugOffset($"_{PI.Name}") + ">");
+                    string DebugOffset = GetDebugOffset($"_{PI.Name}");
 
                     object Value = PI.GetValue(Obj);
                     string Tmp = "";
 
-                    SB.Append(FieldToXml(Value, ref Tmp, TabCount));
+                    // [Fork] the Count is added once the value is written, without a text placeholder that a string value could contain
+                    string ValueXml = FieldToXml(Value, ref Tmp, TabCount);
+                    SB.Append("".PadLeft(TabCount) + "<" + PI.Name + Tmp + DebugOffset + ">");
+                    SB.Append(ValueXml);
 
                     SB.AppendLine("</" + PI.Name + ">");
-                    SB = SB.Replace("[AddInfo]", Tmp);
                     PopDebugOffset();
                 }
 
@@ -172,11 +186,11 @@ namespace FrostySdk.IO
             {
                 if (FieldType.Namespace == "FrostySdk.Ebx" && FieldType.BaseType != typeof(Enum))
                 {
-                    if (FieldType == typeof(CString)) SB.Append(Value.ToString());
+                    if (FieldType == typeof(CString)) SB.Append(EbxTextFormat.EscapeXmlText(Value.ToString()));
                     else if (FieldType == typeof(ResourceRef)) SB.Append(Value.ToString());
-                    else if (FieldType == typeof(FileRef)) SB.Append(Value.ToString());
-                    else if (FieldType == typeof(TypeRef)) SB.Append(Value.ToString());
-                    else if (FieldType == typeof(BoxedValueRef)) SB.Append(Value.ToString());
+                    else if (FieldType == typeof(FileRef)) SB.Append(EbxTextFormat.EscapeXmlText(Value.ToString()));
+                    else if (FieldType == typeof(TypeRef)) SB.Append(EbxTextFormat.EscapeXmlText(Value.ToString()));
+                    else if (FieldType == typeof(BoxedValueRef)) SB.Append(EbxTextFormat.EscapeXmlText(Value.ToString()));
                     else if (FieldType == typeof(PointerRef))
                     {
                         PointerRef Reference = (PointerRef)Value;
@@ -184,14 +198,14 @@ namespace FrostySdk.IO
                         {
                             Type SubObjType = Reference.Internal.GetType();
                             AssetClassGuid guid = (AssetClassGuid)SubObjType.GetField("__Guid", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(Reference.Internal);
-                            SB.Append("[" + SubObjType.Name + "] " + guid.ToString());
+                            SB.Append("[" + SubObjType.Name + "] " + XmlId(Reference.Internal, guid));
                         }
                         else if (Reference.Type == PointerRefType.External)
                         {
                             EbxAssetEntry entry = am.GetEbxEntry(Reference.External.FileGuid);
                             if (entry != null)
                             {
-                                SB.Append("[Ebx] " + entry.Name + " [" + Reference.External.ClassGuid + "]");
+                                SB.Append(EbxTextFormat.EscapeXmlText("[Ebx] " + entry.Name + " [" + Reference.External.ClassGuid + "]"));
                             }
                             else
                             {
@@ -223,7 +237,7 @@ namespace FrostySdk.IO
 
                         if (!val.StartsWith("0x"))
                         {
-                            SB.Append(val + " [" + value.ToString("X8") + "]");
+                            SB.Append(EbxTextFormat.EscapeXmlText(val) + " [" + value.ToString("X8") + "]");
                         }
                         else
                         {
@@ -237,7 +251,7 @@ namespace FrostySdk.IO
 
                         if (!val.StartsWith("0x"))
                         {
-                            SB.Append(val + " [" + value.ToString("X8") + "]");
+                            SB.Append(EbxTextFormat.EscapeXmlText(val) + " [" + value.ToString("X8") + "]");
                         }
                         else
                         {
@@ -245,9 +259,8 @@ namespace FrostySdk.IO
                         }
                     }
                     else if (FieldType == typeof(ulong)) SB.Append(((ulong)Value).ToString("X16"));
-                    else if (FieldType == typeof(float)) SB.Append(((float)Value).ToString());
-                    else if (FieldType == typeof(double)) SB.Append(((double)Value).ToString());
-                    else SB.Append(Value.ToString());
+                    // [Fork] same number format on every PC, every digit kept, so an export can be imported back
+                    else SB.Append(EbxTextFormat.EscapeXmlText(EbxTextFormat.FormatValue(Value)));
                 }
             }
 

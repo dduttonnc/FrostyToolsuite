@@ -1,5 +1,7 @@
 using System.IO;
 using System.Linq;
+using System.Text;
+using FrostySdk;
 
 namespace FrostyModManager
 {
@@ -20,7 +22,15 @@ namespace FrostyModManager
                 packName = char.ToUpper(packName[0]) + packName.Substring(1);
             }
 
-            return packName;
+            return packName.All(c => c < 128) ? packName : PlainLetters(packName);
+        }
+
+        // [Fork] DAI and MEA close at start when -dataPath has a letter like é; the number keeps Café apart from Cafe
+        private static string PlainLetters(string packName)
+        {
+            string plain = new string(packName.Normalize(NormalizationForm.FormD).Where(c => c < 128).ToArray()).TrimEnd('.');
+            uint number = (uint)Utils.HashString(packName.Normalize().ToUpperInvariant());
+            return (plain.Length == 0 ? "Pack" : plain) + "-" + number.ToString("x8");
         }
     }
 }

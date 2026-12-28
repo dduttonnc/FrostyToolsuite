@@ -229,6 +229,12 @@ namespace FrostySdk.IO
         public bool IsValid => objects.Count != 0;
         public bool TransientEdit { get; set; }
 
+        // objects the reader could not read to the end: a save would write their unread values as defaults
+        public IReadOnlyList<string> ReadErrors => readErrors;
+        public bool HasReadErrors => readErrors.Count != 0;
+        // the project bytes such an asset was loaded from, saved back unchanged
+        public byte[] KeptProjectData { get; set; }
+
         public DebugInformation DebugInformation => debugInformation;
 
         internal Guid fileGuid;
@@ -236,6 +242,7 @@ namespace FrostySdk.IO
         internal List<Guid> dependencies;
         internal List<int> refCounts;
         internal DebugInformation debugInformation;
+        internal List<string> readErrors = new List<string>();
 
         public EbxAsset()
         {
@@ -457,6 +464,54 @@ namespace FrostySdk.IO
             refCounts = newRefCnts;
         }
 
+        // [SDK fix] a boxed value can be a link or a list; a link to an object outside this asset comes back cleared
+        private object CountBoxedRefs(object value, object classObj, ref List<int> newRefCnts, ref Dictionary<object, int> mapping, ref List<Tuple<PropertyInfo, object>> refProps, ref List<Tuple<object, Guid>> externalProps, ref List<object> objsToProcess)
+        {
+            if (value is PointerRef pr)
+            {
+                if (pr.Type == PointerRefType.Internal)
+                {
+                    if (!mapping.TryGetValue(pr.Internal, out int idx))
+                        return new PointerRef();
+
+                    if (newRefCnts[idx] == 0)
+                    {
+                        newRefCnts[idx]++;
+                        objsToProcess.Add(pr.Internal);
+                    }
+                }
+                else if (pr.Type == PointerRefType.External)
+                {
+                    externalProps.Add(new Tuple<object, Guid>(classObj, pr.External.FileGuid));
+                }
+            }
+            else if (value is System.Collections.IList list)
+            {
+                for (int i = 0; i < list.Count; i++)
+                {
+                    if (list[i] == null)
+                        continue;
+                    object cleared = CountBoxedRefs(list[i], classObj, ref newRefCnts, ref mapping, ref refProps, ref externalProps, ref objsToProcess);
+                    if (cleared != null)
+                        list[i] = cleared;
+                }
+            }
+            else if (value is BoxedValueRef inner)
+            {
+                if (inner.Value != null)
+                {
+                    object cleared = CountBoxedRefs(inner.Value, classObj, ref newRefCnts, ref mapping, ref refProps, ref externalProps, ref objsToProcess);
+                    if (cleared != null)
+                        inner.SetValue(cleared);
+                }
+            }
+            else if (value.GetType().GetCustomAttribute<EbxClassMetaAttribute>()?.Type == EbxFieldType.Struct)
+            {
+                CountRefs(value, classObj, ref newRefCnts, ref mapping, ref refProps, ref externalProps, ref objsToProcess);
+            }
+            return null;
+        }
+
         private static Type PointerType = typeof(PointerRef);
         private static Type ValueType = typeof(ValueType);
         private static Type BoxedValueType = typeof(BoxedValueRef);
@@ -556,8 +611,8 @@ namespace FrostySdk.IO
                 else if (pType == BoxedValueType)
                 {
                     BoxedValueRef boxedValue = pi.GetValue(obj) as BoxedValueRef;
-                    if (boxedValue.Value != null)
-                        CountRefs(boxedValue.Value, classObj, ref newRefCnts, ref mapping, ref refProps, ref externalProps, ref objsToProcess);
+                    if (boxedValue?.Value != null)
+                        CountBoxedRefs(boxedValue, classObj, ref newRefCnts, ref mapping, ref refProps, ref externalProps, ref objsToProcess);
                 }
 
                 // Structures
@@ -668,6 +723,7 @@ namespace FrostySdk.IO
         internal List<Guid> dependencies = new List<Guid>();
         internal List<object> objects = new List<object>();
         internal List<int> refCounts = new List<int>();
+        internal List<string> readErrors = new List<string>();
 
         protected List<BoxedValueRef> boxedValueRefs = new List<BoxedValueRef>();
 
@@ -856,6 +912,7 @@ namespace FrostySdk.IO
                 asset.dependencies = dependencies;
                 asset.refCounts = refCounts;
                 asset.debugInformation = debugInformation;
+                asset.readErrors = readErrors;
                 asset.OnLoadComplete();
 
                 return asset;
@@ -1202,9 +1259,11 @@ namespace FrostySdk.IO
         internal FileRef ReadFileRef()
         {
             uint index = ReadUInt();
+            // RIFF string offsets count from the field, so look the text up before skipping the padding
+            FileRef value = new FileRef(ReadString(index));
             Position += 4;
 
-            return new FileRef(ReadString(index));
+            return value;
         }
 
         internal virtual PointerRef ReadPointerRef(bool dontRefCount)

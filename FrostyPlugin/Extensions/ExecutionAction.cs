@@ -13,6 +13,13 @@ namespace Frosty.Core
         public virtual Action<ILogger, PluginManagerType, CancellationToken> PreLaunchAction { get; }
         public virtual Action<ILogger, PluginManagerType, CancellationToken> PostLaunchAction { get; }
 
+        // [DAV fix] runs just before a mod is written, so a plugin can put right what the project holds
+        public virtual Action<ILogger, PluginManagerType, CancellationToken> PreExportAction { get; }
+
+        // [DAV fix] a plugin that can rebuild a game mesh hands its routine over here; the Mod Manager reads it
+        // because it cannot reference the plugin
+        public virtual Func<MeshRepairService.Request, MeshRepairService.Result> MeshRepair { get; }
+
         public ExecutionAction()
         {
         }

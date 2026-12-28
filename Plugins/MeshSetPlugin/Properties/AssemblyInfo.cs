@@ -34,6 +34,7 @@ using FrostySdk.Managers.Entries;
 [assembly: PluginVersion("1.0.1.0")]
 
 [assembly: RegisterOptionsExtension(typeof(MeshOptions))]
+[assembly: RegisterExecutionAction(typeof(DepthCopyExportAction))]
 [assembly: RegisterAssetDefinition("RigidMeshAsset", typeof(RigidMeshAssetDefinition))]
 [assembly: RegisterAssetDefinition("SkinnedMeshAsset", typeof(SkinnedMeshAssetDefinition))]
 [assembly: RegisterAssetDefinition("CompositeMeshAsset", typeof(CompositeMeshAssetDefinition))]

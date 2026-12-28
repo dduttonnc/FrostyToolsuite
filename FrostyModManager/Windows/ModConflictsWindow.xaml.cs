@@ -48,6 +48,7 @@ namespace FrostyModManager
             swapPanel.Visibility = swapMods != null ? Visibility.Visible : Visibility.Collapsed;
             if (swapMods != null)
             {
+                swapTitle.Text = MainWindow.SwapLibraryTitle;
                 swapText.Text = MainWindow.SwapLibraryWarning(swapMods.Count);
                 swapList.ItemsSource = swapMods;
             }

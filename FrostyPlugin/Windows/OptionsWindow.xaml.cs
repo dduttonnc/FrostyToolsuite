@@ -1188,6 +1188,7 @@ namespace Frosty.Core.Windows
     {
         public const string ShadowRepairKey = "DaiShadowRepair";
         public const string HairLodKey = "DaiHairLodFix";
+        public const string CombineBundleEditsKey = "DaiCombineBundleEdits";
 
         [Category("Saves")]
         [DisplayName("Patch Version Reported to the Game")]
@@ -1214,6 +1215,12 @@ namespace Frosty.Core.Windows
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool HairLodFix { get; set; } = false;
 
+        [Category("Mods")]
+        [DisplayName("Combine Bundle Edits (Experimental)")]
+        [Description("Many character and outfit mods come with a bundle edit, which changes the list of bundles an area of the game loads. When several applied mods change the same area, this uses all their bundle edits together. When off, only the edit of the mod that wins the load order counts, and characters from the other mods can lose their body, hair or clothes.\r\n\r\nYou still need the bundle edit files that come with your mods, so keep them applied. This option only combines them. It doesn't find or create missing ones.\r\n\r\nThe mod files aren't changed, and two mods that change the same character or outfit still follow the load order. Changing this rebuilds ModData on the next launch.\r\n\r\nExperimental: may not work with all mods. If something is missing or an area won't load, turn this off to compare.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool CombineBundleEdits { get; set; } = true;
+
         private int gamePatch;
         private int loadedVersion;
 
@@ -1234,6 +1241,7 @@ namespace Frosty.Core.Windows
             AskForHigherPatch = Config.Get<bool>(DaiPatchVersion.AskKey, true, ConfigScope.Game);
             ShadowRepair = Config.Get<bool>(ShadowRepairKey, true, ConfigScope.Game);
             HairLodFix = Config.Get<bool>(HairLodKey, false, ConfigScope.Game);
+            CombineBundleEdits = Config.Get<bool>(CombineBundleEditsKey, true, ConfigScope.Game);
         }
 
         public override bool Validate()
@@ -1253,6 +1261,7 @@ namespace Frosty.Core.Windows
             Config.Add(DaiPatchVersion.AskKey, AskForHigherPatch, ConfigScope.Game);
             Config.Add(ShadowRepairKey, ShadowRepair, ConfigScope.Game);
             Config.Add(HairLodKey, HairLodFix, ConfigScope.Game);
+            Config.Add(CombineBundleEditsKey, CombineBundleEdits, ConfigScope.Game);
 
             // after Apply the window stays open, so the next check compares with this save
             loadedVersion = DaiPatchVersion.GetChosenVersion(gamePatch);
@@ -1265,6 +1274,9 @@ namespace Frosty.Core.Windows
     {
         public const string AddOnsKey = "DeadSpaceGameFolderAddOns";
         public const string SaveFilesKey = "DeadSpaceSaveAddOnFiles";
+        public const string SteamFirstKey = "DeadSpaceSteamFirst";
+        public const string SteamWaitKey = "DeadSpaceSteamWait";
+        public const string FirstStartMessageKey = "DeadSpaceFirstStartMessage";
 
         [Category("Launch")]
         [DisplayName("Use Add-ons From the Game Folder")]
@@ -1279,6 +1291,25 @@ namespace Frosty.Core.Windows
         [DependsOn("GameFolderAddOns")]
         public bool SaveAddOnFiles { get; set; } = true;
 
+        [Category("Launch")]
+        [DisplayName("Show the First Start Message")]
+        [Description("The first start of a new pack takes longer, because Dead Space has to prepare its shaders again. The screen can stay black for a minute or longer. When on, Frosty tells you before that start, so it doesn't look like the game locked up.\r\n\r\nTicking \"Don't ask again\" on the message turns this off.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool FirstStartMessage { get; set; } = true;
+
+        [Category("Steam")]
+        [DisplayName("Launch Steam First")]
+        [Description("Steam copies only. Without Steam running, Dead Space stops with \"Unable to initialize SteamAPI\". When on, Frosty starts Steam if it's closed and waits until it's signed in before it launches the game. If Steam is already running and signed in, there is no wait.\r\n\r\nWhen off, the game is launched right away, as before, so start Steam yourself first. Not used on Linux.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool SteamFirst { get; set; } = true;
+
+        [Category("Steam")]
+        [DisplayName("Longest Wait for Steam (Seconds)")]
+        [Description("How long Frosty waits for Steam to start and sign in, from 5 to 600 seconds. The game launches as soon as Steam is ready, so a higher number doesn't slow down a normal launch. After this time the game is launched anyway.\r\n\r\nRaise it if Steam takes long to start on this PC.")]
+        [EbxFieldMeta(EbxFieldType.Int32)]
+        [DependsOn("SteamFirst")]
+        public int SteamWait { get; set; } = Core.SteamFirst.DefaultWaitSeconds;
+
         [Category("Other Frosty Versions")]
         [DisplayName("Check for Other Frosty Versions' Files")]
         [Description("When Dead Space loads, Frosty looks for files that other Frosty versions for Dead Space leave behind: a dpapi.dll or ASI loader setup that loads mods in a normal launch, and game files that still have mods in them. It offers to move those files to a backup folder and never links them into ModData. Turning this back on also brings back any of its questions you chose not to see again.\r\n\r\nWhen off, nothing is checked and those files are linked into ModData like any add-on, as before.")]
@@ -1292,6 +1323,9 @@ namespace Frosty.Core.Windows
             base.Load();
             GameFolderAddOns = Config.Get<bool>(AddOnsKey, true, ConfigScope.Game);
             SaveAddOnFiles = Config.Get<bool>(SaveFilesKey, true, ConfigScope.Game);
+            FirstStartMessage = Config.Get<bool>(FirstStartMessageKey, true, ConfigScope.Game);
+            SteamFirst = Config.Get<bool>(SteamFirstKey, true, ConfigScope.Game);
+            SteamWait = Core.SteamFirst.ClampWait(Config.Get<int>(SteamWaitKey, Core.SteamFirst.DefaultWaitSeconds, ConfigScope.Game));
             CheckOtherFrosty = checkWasOn = Config.Get<bool>(DeadSpaceOtherFrosty.CheckKey, true, ConfigScope.Game);
         }
 
@@ -1300,6 +1334,9 @@ namespace Frosty.Core.Windows
             base.Save();
             Config.Add(AddOnsKey, GameFolderAddOns, ConfigScope.Game);
             Config.Add(SaveFilesKey, SaveAddOnFiles, ConfigScope.Game);
+            Config.Add(FirstStartMessageKey, FirstStartMessage, ConfigScope.Game);
+            Config.Add(SteamFirstKey, SteamFirst, ConfigScope.Game);
+            Config.Add(SteamWaitKey, Core.SteamFirst.ClampWait(SteamWait), ConfigScope.Game);
             Config.Add(DeadSpaceOtherFrosty.CheckKey, CheckOtherFrosty, ConfigScope.Game);
             if (CheckOtherFrosty && !checkWasOn)
             {
@@ -1316,6 +1353,8 @@ namespace Frosty.Core.Windows
     {
         public const string SteamNoRestartKey = "SteamNoRestart";
         public const string SteamNoRestartAskKey = "SteamNoRestartAsk";
+        public const string CombineSwapModsKey = "DavCombineSwapMods";
+        public const string DepthRepairKey = "DavDepthRepair";
 
         [Category("Launch")]
         [DisplayName("Early Mod Loader")]
@@ -1335,12 +1374,31 @@ namespace Frosty.Core.Windows
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool SteamNoRestartAsk { get; set; } = true;
 
+        [Category("Mods")]
+        [DisplayName("Repair Blurry Mod Outfits (Experimental)")]
+        [Description("Fixes outfit mods that look blurry or smeared with FSR, XeSS or Frame Generation on, and restores shadows some mods lost. The mod files aren't changed.\r\n\r\nMeshes that use their visible parts for depth, like nude bodies and some cloth garments, are left as they are, and so is a mesh whose parts already write depth the way the game does.\r\n\r\nChanging this rebuilds ModData on the next launch.")]
+        [EbxFieldMeta(EbxFieldType.Struct)]
+        [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
+        public CustomComboData<string, string> DepthRepair { get; set; }
+
+        [Category("Mods")]
+        [DisplayName("Combine Swap Mods (Experimental)")]
+        [Description("Swap mods change the root description file to add the bundles they need (most often outfit, hair and character swaps, but also some animation and lighting mods), and normally only the bundles of the mod that wins the load order are used. When on, Frosty adds the bundles of every applied swap mod to the game's own list while applying mods, so you don't need to make a custom swap library. The mod files aren't changed.\r\n\r\nExperimental: may not work with all mods. Some setups need the bundles in a set order, and the winning mod's order is kept. If a mod still doesn't show, turn this off and make a custom swap library (Help > Guides). Changing this rebuilds ModData on the next launch.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool CombineSwapMods { get; set; } = true;
+
         public override void Load()
         {
             base.Load();
             EarlyModLoader = Config.Get<bool>("EarlyModLoader", true);
             SteamNoRestart = Config.Get<bool>(SteamNoRestartKey, false);
             SteamNoRestartAsk = Config.Get<bool>(SteamNoRestartAskKey, true);
+            CombineSwapMods = Config.Get<bool>(CombineSwapModsKey, true);
+
+            // the same list as the dropdown on the Load Profile window
+            DepthRepair = new CustomComboData<string, string>(new List<string> { "1", "0" },
+                new List<string> { "Yes", "No" });
+            DepthRepair.SelectedIndex = DepthRepair.Values.IndexOf(Config.Get<int>(DepthRepairKey, 0, ConfigScope.Game) > 0 ? "1" : "0");
         }
 
         public override void Save()
@@ -1349,6 +1407,8 @@ namespace Frosty.Core.Windows
             Config.Add("EarlyModLoader", EarlyModLoader);
             Config.Add(SteamNoRestartKey, SteamNoRestart);
             Config.Add(SteamNoRestartAskKey, SteamNoRestartAsk);
+            Config.Add(CombineSwapModsKey, CombineSwapMods);
+            Config.Add(DepthRepairKey, int.Parse(DepthRepair.SelectedValue), ConfigScope.Game);
         }
     }
 

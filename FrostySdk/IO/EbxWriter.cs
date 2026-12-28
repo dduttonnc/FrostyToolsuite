@@ -90,7 +90,7 @@ namespace FrostySdk.IO
                     case EbxFieldType.UInt64: writer.Write((ulong)obj); break;
                     case EbxFieldType.Guid: writer.Write((Guid)obj); break;
                     case EbxFieldType.Sha1: writer.Write((Sha1)obj); break;
-                    case EbxFieldType.String: writer.WriteFixedSizedString((string)obj, 32); break;
+                    case EbxFieldType.String: writer.WriteFixedSizedEbxString((string)obj, 32); break;
                     case EbxFieldType.ResourceRef: writer.Write((ResourceRef)obj); break;
 
                     default: throw new InvalidDataException($"Unhandled field type: {value.Type}");
@@ -111,14 +111,14 @@ namespace FrostySdk.IO
                 string indexed = m_strings[m_stringsIndexed];
                 if (!m_stringOffsets.ContainsKey(indexed))
                     m_stringOffsets.Add(indexed, m_stringsIndexedLength);
-                m_stringsIndexedLength += (uint)(indexed.Length + 1);
+                m_stringsIndexedLength += (uint)(GetEbxStringByteCount(indexed) + 1);
             }
 
             if (!m_stringOffsets.TryGetValue(stringToAdd, out uint offset))
             {
                 offset = m_stringsLength;
                 m_strings.Add(stringToAdd);
-                m_stringsLength += (uint)(stringToAdd.Length + 1);
+                m_stringsLength += (uint)(GetEbxStringByteCount(stringToAdd) + 1);
             }
 
             return offset;
@@ -379,7 +379,7 @@ namespace FrostySdk.IO
             stringsOffset = (uint)Position;
 
             foreach (string str in m_strings)
-                WriteNullTerminatedString(str);
+                WriteNullTerminatedEbxString(str);
             WritePadding(16);
 
             m_stringsLength = (uint)(Position - stringsOffset);
@@ -983,7 +983,7 @@ namespace FrostySdk.IO
                 case EbxFieldType.UInt64: writer.Write((ulong)obj); break;
                 case EbxFieldType.Guid: writer.Write((Guid)obj); break;
                 case EbxFieldType.Sha1: writer.Write((Sha1)obj); break;
-                case EbxFieldType.String: writer.WriteFixedSizedString((string)obj, 32); break;
+                case EbxFieldType.String: writer.WriteFixedSizedEbxString((string)obj, 32); break;
                 case EbxFieldType.ResourceRef: writer.Write((ResourceRef)obj); break;
                 case EbxFieldType.BoxedValueRef:
                     {
@@ -1110,6 +1110,7 @@ namespace FrostySdk.IO
         private List<string> typeNames = new List<string>();
         private List<EbxImportReference> imports = new List<EbxImportReference>();
         private List<string> strings = new List<string>();
+        private Dictionary<string, uint> v2StringOffsets = new Dictionary<string, uint>();
         private byte[] data = null;
         private List<EbxInstance> instances = new List<EbxInstance>();
         private List<EbxArray> arrays = new List<EbxArray>();
@@ -1260,7 +1261,7 @@ namespace FrostySdk.IO
 
             foreach (string str in strings)
             {
-                WriteNullTerminatedString(str);
+                WriteNullTerminatedEbxString(str);
             }
             
             WritePadding(16);
@@ -1955,7 +1956,7 @@ namespace FrostySdk.IO
                 case EbxFieldType.UInt64: writer.Write((ulong)obj); break;
                 case EbxFieldType.Guid: writer.Write((Guid)obj); break;
                 case EbxFieldType.Sha1: writer.Write((Sha1)obj); break;
-                case EbxFieldType.String: writer.WriteFixedSizedString((string)obj, 32); break;
+                case EbxFieldType.String: writer.WriteFixedSizedEbxString((string)obj, 32); break;
                 case EbxFieldType.ResourceRef: writer.Write((ResourceRef)obj); break;
                 case EbxFieldType.BoxedValueRef:
                     {
@@ -2068,21 +2069,12 @@ namespace FrostySdk.IO
             if (stringToAdd == "")
                 return 0xFFFFFFFF;
 
-            uint offset = 0;
-            if (strings.Contains(stringToAdd))
-            {
-                for (int i = 0; i < strings.Count; i++)
-                {
-                    if (strings[i] == stringToAdd)
-                        break;
-                    offset += (uint)(strings[i].Length + 1);
-                }
-            }
-            else
+            if (!v2StringOffsets.TryGetValue(stringToAdd, out uint offset))
             {
                 offset = m_stringsLength;
+                v2StringOffsets.Add(stringToAdd, offset);
                 strings.Add(stringToAdd);
-                m_stringsLength += (uint)(stringToAdd.Length + 1);
+                m_stringsLength += (uint)(GetEbxStringByteCount(stringToAdd) + 1);
             }
 
             return offset;

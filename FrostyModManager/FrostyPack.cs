@@ -1,4 +1,5 @@
-﻿using Frosty.Core;
+﻿using System;
+using Frosty.Core;
 using Frosty.Core.Mod;
 using System.Collections.Generic;
 using System.Text;
@@ -50,7 +51,7 @@ namespace FrostyModManager
             if (DaiOfficialPatch.Is(mod))
                 return false;
 
-            int index = AppliedMods.FindIndex((FrostyAppliedMod a) => a.Mod != null ? a.Mod == mod : a.ModName == backupFileName);
+            int index = AppliedMods.FindIndex((FrostyAppliedMod a) => a.Mod != null ? a.Mod == mod || (mod != null && string.Equals(a.Mod.Path, mod.Path, StringComparison.OrdinalIgnoreCase)) : a.ModName == backupFileName);
             if (index != -1)
                 return false;
 

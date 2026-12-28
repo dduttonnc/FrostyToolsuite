@@ -20,6 +20,9 @@ namespace Frosty.Core
 
         private const string Title = "Dead Space: Other Frosty Version";
         private const string BackupFolderName = "DSBackup";
+        private const string BackupManifestName = "frosty_hashes.txt";
+        private const uint TocMagic = 0x01CED100;
+        private const int TocHeaderSize = 0x22C;
         private const long AsiLoaderSize = 7478072;
         private const string AsiLoaderMd5 = "ee7e009ffcd5a7a89376341711958fb6";
 
@@ -43,16 +46,15 @@ namespace Frosty.Core
             {
                 CheckFiles(gamePath);
 
-                string backup = FindModdedData(gamePath);
-                if (backup != null)
-                    return WarnModdedData(backup);
+                if (HasModdedData(gamePath, out string backup))
+                    return WarnModdedData(gamePath, backup);
 
                 if (Config.Get<bool>(RebuildKey, false, ConfigScope.Game))
                 {
+                    ForceModDataRebuild(gamePath);
                     Config.Add(RebuildKey, false, ConfigScope.Game);
                     Config.Save();
-                    ForceModDataRebuild(gamePath);
-                    App.Logger.Log("Dead Space's game files no longer have another Frosty version's mods in them, rebuilding the cache and ModData");
+                    App.Logger.Log("Dead Space's game files no longer have mods in them, rebuilding the cache and ModData");
                     return Result.RebuildCache;
                 }
             }
@@ -201,39 +203,82 @@ namespace Frosty.Core
                     (failed.Count < found.Count ? $"\r\n\r\nThe others were moved to:\r\n{backup}" : ""), Title);
         }
 
-        // another Frosty version copies its mods into the game's Data folder and keeps the original files in a backup folder
-        private static string FindModdedData(string gamePath)
+        // another Frosty version copies its mods into the game's Data folder
+        private static bool HasModdedData(string gamePath, out string backup)
         {
-            List<string> backups = new List<string> { Path.Combine(gamePath, BackupFolderName) };
+            backup = null;
+            string unsigned = FindUnsignedToc(gamePath);
+            if (unsigned == null)
+                return false;
+
+            // only named in the message, an old backup differs from a clean game too
+            backup = FindBackup(gamePath);
+            App.Logger.Log($"Dead Space's game files have mods in them, most likely from another Frosty version ({unsigned} isn't the game's original)");
+            return true;
+        }
+
+        // the other version uses the configured folder when there is one
+        private static string FindBackup(string gamePath)
+        {
+            string gameFolder = Path.GetFullPath(gamePath);
             foreach (string key in new[] { "DS_MM_BackupPath", "DS_BackupPath" })
             {
                 string configured = Config.Get<string>(key, "", ConfigScope.Game);
-                if (!string.IsNullOrWhiteSpace(configured))
-                    backups.Add(configured);
-            }
-
-            foreach (string backup in backups.Distinct(StringComparer.OrdinalIgnoreCase))
-            {
-                string backupData = Path.Combine(backup, "Data");
-                if (!Directory.Exists(backupData))
+                if (string.IsNullOrWhiteSpace(configured))
                     continue;
 
-                foreach (string original in Directory.EnumerateFiles(backupData, "*", SearchOption.AllDirectories))
+                try
                 {
-                    string relative = original.Substring(backupData.Length).TrimStart('\\', '/');
-                    FileInfo game = new FileInfo(Path.Combine(gamePath, "Data", relative));
-                    FileInfo saved = new FileInfo(original);
-                    if (!game.Exists || game.Length != saved.Length || (saved.Length <= 1024 * 1024 && !File.ReadAllBytes(game.FullName).SequenceEqual(File.ReadAllBytes(saved.FullName))))
-                    {
-                        App.Logger.Log($"Dead Space's game files have another Frosty version's mods in them ({relative} differs from {backup})");
-                        return backup;
-                    }
+                    // players also pick the game folder or Program Files here, so only a folder with the backup's own file list counts
+                    string folder = Path.GetFullPath(configured);
+                    if (!folder.TrimEnd('\\', '/').Equals(gameFolder.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase)
+                        && File.Exists(Path.Combine(folder, BackupManifestName)) && Directory.Exists(Path.Combine(folder, "Data")))
+                        return folder;
+                }
+                catch (Exception e) when (e is ArgumentException || e is NotSupportedException || e is IOException || e is UnauthorizedAccessException || e is System.Security.SecurityException)
+                {
+                    DiagnosticLog.Log($"Dead Space: could not check the backup path '{configured}': {e.Message}");
                 }
             }
-            return null;
+
+            string defaultBackup = Path.Combine(gameFolder, BackupFolderName);
+            return Directory.Exists(Path.Combine(defaultBackup, "Data")) ? defaultBackup : null;
         }
 
-        private static Result WarnModdedData(string backup)
+        // the game's toc files are signed, Frosty writes them with a blank signature
+        private static string FindUnsignedToc(string gamePath)
+        {
+            string data = Path.Combine(gamePath, "Data");
+            if (IsUnsignedToc(Path.Combine(data, "layout.toc")))
+                return "layout.toc";
+
+            string win32 = Path.Combine(data, "Win32");
+            if (!Directory.Exists(win32))
+                return null;
+
+            // streaminginstall can keep a toc for a language that isn't installed, which a repair leaves alone
+            IEnumerable<string> tocs = Directory.EnumerateFiles(win32, "*.toc");
+            foreach (string folder in Directory.EnumerateDirectories(win32).Where(d => !Path.GetFileName(d).Equals("streaminginstall", StringComparison.OrdinalIgnoreCase)))
+                tocs = tocs.Concat(Directory.EnumerateFiles(folder, "*.toc", SearchOption.AllDirectories));
+
+            string unsigned = tocs.FirstOrDefault(IsUnsignedToc);
+            return unsigned?.Substring(data.Length).TrimStart('\\', '/');
+        }
+
+        // a read error ends the whole check, so a pending rebuild isn't cleared by files nobody could read
+        private static bool IsUnsignedToc(string path)
+        {
+            if (!File.Exists(path))
+                return false;
+
+            using (BinaryReader reader = new BinaryReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)))
+            {
+                byte[] header = reader.ReadBytes(TocHeaderSize);
+                return header.Length == TocHeaderSize && BitConverter.ToUInt32(header, 0) == TocMagic && header.Skip(4).All(b => b == 0);
+            }
+        }
+
+        private static Result WarnModdedData(string gamePath, string backup)
         {
             // stays set until the game files are clean, then the cache and ModData are rebuilt once
             Config.Add(RebuildKey, true, ConfigScope.Game);
@@ -241,15 +286,26 @@ namespace Frosty.Core
             if (Config.Get<bool>(DataNoAskKey, false, ConfigScope.Game))
                 return Result.Continue;
 
+            string intro = "Dead Space's game files have mods in them, most likely from another Frosty version.";
+            string deleteBackup = "";
+            string lastStep = "3";
+            if (backup != null)
+            {
+                bool ownFolder = backup.Equals(Path.Combine(Path.GetFullPath(gamePath), BackupFolderName), StringComparison.OrdinalIgnoreCase);
+                intro += $" The other version keeps its backup in:\r\n\r\n{backup}";
+                deleteBackup = (ownFolder ? "3. Delete that backup folder." : $"3. Delete the old backup:\r\n    {Path.Combine(backup, "Data")}\r\n    {Path.Combine(backup, BackupManifestName)}\r\n   ") + " Only the other Frosty version uses it.\r\n";
+                lastStep = "4";
+            }
+
             bool dontAsk = false;
             MessageBoxResult answer = FrostyMessageBox.Show(
-                $"Dead Space's game files still have mods in them from another Frosty version. It keeps a backup of the original files in:\r\n\r\n{backup}\r\n\r\n" +
+                intro + "\r\n\r\n" +
                 "This Frosty builds its cache and ModData from the game files, so those mods would always be on and couldn't be removed here. A normal Steam or EA app launch also stays modded.\r\n\r\n" +
                 "To fix it:\r\n" +
                 "1. Close Frosty.\r\n" +
                 "2. Repair the game. In Steam, right-click Dead Space and choose Properties > Installed Files > Verify integrity of game files. In the EA app, click the three dots on Dead Space and choose Repair.\r\n" +
-                "3. Delete that backup folder. Only the other Frosty version uses it.\r\n" +
-                "4. Start Frosty again. It rebuilds its cache and ModData by itself.\r\n\r\n" +
+                deleteBackup +
+                lastStep + ". Start Frosty again. It rebuilds its cache and ModData by itself.\r\n\r\n" +
                 "Close Frosty now?",
                 Title, MessageBoxButton.YesNo, ref dontAsk);
 

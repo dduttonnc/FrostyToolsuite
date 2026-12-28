@@ -115,7 +115,9 @@
     <Compile Include="IO\EbxSharedTypeDescriptors.cs" />
     <Compile Include="IO\EbxWriterRiff.cs" />
     <Compile Include="IO\EbxWriter.cs" />
+    <Compile Include="IO\EbxTextFormat.cs" />
     <Compile Include="IO\EbxYamlWriter.cs" />
+    <Compile Include="IO\EbxXmlReader.cs" />
     <Compile Include="IO\EbxXmlWriter.cs" />
     <Compile Include="IO\CacheReadStream.cs" />
     <Compile Include="IO\FileWindowStream.cs" />

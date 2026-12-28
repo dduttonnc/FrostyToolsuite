@@ -36,6 +36,9 @@ namespace Frosty.Core.Controls.Editors
 
         #endregion
 
+        // the id the box showed when editing began; left as it was, a value pasted meanwhile is kept
+        private string editText;
+
         public override void OnApplyTemplate()
         {
             base.OnApplyTemplate();
@@ -50,26 +53,31 @@ namespace Frosty.Core.Controls.Editors
 
         private void FrostyLocalizedStringReferenceControl_LostFocus(object sender, RoutedEventArgs e)
         {
+            // [Editor fix] runs for both focus events; once the tooltip holds the id, Text is the string and not an id
+            if (ToolTip != null)
+                return;
+
             int stringId = ((dynamic)Value).StringId;
 
             // check for change
-            if (!int.TryParse(Text, NumberStyles.HexNumber, null, out int newStringId))
+            if (Text == editText || !int.TryParse(Text, NumberStyles.HexNumber, null, out int newStringId))
                 newStringId = stringId;
 
             if (newStringId != stringId)
             {
                 // update
-                dynamic stringRef = TypeLibrary.CreateObject("LocalizedStringReference");
+                // [Editor fix] Veilguard names the type BWLocalizedStringReference
+                dynamic stringRef = System.Activator.CreateInstance(Value.GetType());
                 stringRef.StringId = newStringId;
                 Value = stringRef;
             }
 
-            ShowStringDisplay(stringId);
+            ShowStringDisplay(newStringId);
         }
 
         private void FrostyLocalizedStringReferenceControl_GotFocus(object sender, RoutedEventArgs e)
         {
-            Text = ((dynamic)Value).StringId.ToString("X8");
+            Text = editText = ((dynamic)Value).StringId.ToString("X8");
             ToolTip = null;
             SelectAll();
         }
@@ -96,6 +104,9 @@ namespace Frosty.Core.Controls.Editors
 
         #endregion
 
+        // the id the box showed when editing began; left as it was, a value pasted meanwhile is kept
+        private string editText;
+
         public override void OnApplyTemplate()
         {
             base.OnApplyTemplate();
@@ -110,6 +121,10 @@ namespace Frosty.Core.Controls.Editors
 
         private void FrostyLocalizedStringIdControl_LostFocus(object sender, RoutedEventArgs e)
         {
+            // [Editor fix] runs for both focus events; once the tooltip holds the id, Text is the string and not an id
+            if (ToolTip != null)
+                return;
+
             int stringId = ((dynamic)Value);
 
             int newStringId = 0;
@@ -120,7 +135,7 @@ namespace Frosty.Core.Controls.Editors
             else
             {
                 // check for change
-                if (!int.TryParse(Text, NumberStyles.HexNumber, null, out newStringId))
+                if (Text == editText || !int.TryParse(Text, NumberStyles.HexNumber, null, out newStringId))
                     newStringId = stringId;
             }
 
@@ -130,7 +145,7 @@ namespace Frosty.Core.Controls.Editors
                 Value = newStringId;
             }
 
-            ShowStringDisplay(stringId);
+            ShowStringDisplay(newStringId);
         }
 
         private uint HashStringId(string stringId)
@@ -143,7 +158,7 @@ namespace Frosty.Core.Controls.Editors
 
         private void FrostyLocalizedStringIdControl_GotFocus(object sender, RoutedEventArgs e)
         {
-            Text = ((dynamic)Value).ToString("X8");
+            Text = editText = ((dynamic)Value).ToString("X8");
             ToolTip = null;
             SelectAll();
         }
