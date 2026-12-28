@@ -12,6 +12,18 @@ Frosty Editor changes are in [EDITOR_CHANGELOG.md](EDITOR_CHANGELOG.md).
 
 Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[DS fix]`, `[SWBF2 fix]`, `[MEC fix]`, `[NFSU fix]` and `[SWBF fix]` for those games' own changes, `[Linux fix]` for Wine and Proton).
 
+## 1.9 (not released yet)
+
+### Performance
+- A `GridView` list built every row for one layout pass each time its template was applied, and kept them all in UI Version 2 with Categories off and after leaving Version 2, because the template sets `CanContentScroll` to False and `BuildOnlyVisibleRows` only turned it on afterwards. The template now follows the attached property `FrostyListRows.OnlyVisible`, off by default so other lists stay as they are, on for Available Mods and Resources. `BuildOnlyVisibleRows` is gone (`FrostyControls/FrostyListRows.cs` (new), `FrostyControls/Themes/Generic.xaml`, `FrostyModManager/Windows/MainWindow.xaml`, `FrostyModManager/Windows/MainWindow.ListTools.cs`, `FrostyModManager/Windows/MainWindow.UIv2.cs`)
+- `AppliedRowsPanel` replaces the `DockPanel` of the Applied Mods list. It keeps every row in its place, but takes the template away from rows far off the screen, so they have no contents to build or restyle. Each row remembers its own height, rows that were never built count with the usual height of their kind (`FrostyModManager/Controls/AppliedRowsPanel.cs` (new))
+- The tick boxes in Applied Mods use `Click` instead of `Checked` and `Unchecked`. Those were also raised for each ticked row that was built, and every one ran `FrostyPack.Refresh`, which saves the config. `ReplaceMod` and picking a pack relied on that, so they save themselves now. Picking the same pack again no longer adds a second `AppliedModsUpdated` handler (`FrostyModManager/Windows/MainWindow.xaml`, `FrostyModManager/Windows/MainWindow.xaml.cs`, `FrostyModManager/FrostyPack.cs`)
+- `FrostyThemeManager.ChangeTogether` puts all resource changes of a theme switch between `BeginInit` and `EndInit`, so the windows refresh once for all of them (`FrostyControls/FrostyThemeManager.cs`)
+- `ModListView` replaces the `ListView` of Available Mods and keeps the heights of its groups (`IContainItemStorage`). WPF forgets them on every refresh and takes the average for groups it hasn't drawn, so the extent changed while scrolling. They are now worked out from the header and row height, the item count and the fold state. `ModGroupsPanel` keeps WPF from assuming that all groups are equally tall (`FrostyModManager/Controls/ModListView.cs` (new))
+- Folded groups and hidden subcategories get their state from a binding before the first layout instead of in `Loaded`, so their rows are no longer built and thrown away. Expand All and Collapse All refresh the list instead of toggling each header (`FrostyModManager/Windows/MainWindow.ModList.cs`)
+- A row only builds the nested list of a collection if it is one (`CollectionModsTemplate`), the tooltip's text is built when it opens (`ModTooltip`), and one row beyond the visible ones is kept ready instead of a page on each side (`FrostyModManager/Windows/MainWindow.xaml`, `FrostyModManager/Windows/MainWindow.xaml.cs`)
+- The Not Installed drawer starts to slide after the refreshed list is laid out (`FrostyModManager/Windows/MainWindow.InputMods.cs`)
+
 ## 1.8.1
 
 Tag `2026.12.27.2`. Data numbers: DAI ModData 12 -> 14, MEA, DAV, Dead Space and NFS Unbound ModData 3 -> 4, every other game ModData 1 -> 2.

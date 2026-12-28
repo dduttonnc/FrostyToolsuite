@@ -5,6 +5,7 @@
         xmlns:dd="urn:gong-wpf-dragdrop"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:FrostyModManager"
+        xmlns:controls="clr-namespace:FrostyModManager.Controls"
         xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
         xmlns:conv="clr-namespace:Frosty.Core.Converters;assembly=FrostyCore"
         mc:Ignorable="d"
@@ -20,11 +21,15 @@
         <local:AvailableModsDropHandler x:Key="AvailableModsDropHandler"/>
         <local:ModListDragHandler x:Key="ModListDragHandler"/>
         <local:ModGroupHeaderConverter x:Key="ModGroupHeaderConverter"/>
+        <local:ModGroupOpenConverter x:Key="ModGroupOpenConverter"/>
+        <local:ModGroupVisibilityConverter x:Key="ModGroupVisibilityConverter"/>
+        <local:CollectionOpenConverter x:Key="CollectionOpenConverter"/>
         <local:ModGroupCountConverter x:Key="ModGroupCountConverter"/>
         <local:NewModGroupConverter x:Key="NewModGroupConverter"/>
         <local:NewModVisibilityConverter x:Key="NewModVisibilityConverter"/>
         <!-- [Fork] description tooltips; ModTooltipsEnabled is set from the Mod Description Tooltips option -->
         <local:ModTooltipConverter x:Key="ModTooltipConverter"/>
+        <BitmapImage x:Key="ModWarningImage" UriSource="/FrostyModManager;component/Images/ModImportWarning.png"/>
         <Style x:Key="ModTooltipListViewItemStyle" TargetType="{x:Type ListViewItem}" BasedOn="{StaticResource {x:Type ListViewItem}}">
             <Setter Property="ToolTip" Value="{Binding Converter={StaticResource ModTooltipConverter}}"/>
             <Setter Property="ToolTipService.IsEnabled" Value="{DynamicResource ModTooltipsEnabled}"/>
@@ -42,10 +47,11 @@
             <Setter Property="ToolTipService.ShowDuration" Value="30000"/>
         </Style>
         <Style x:Key="ContainerStyle" TargetType="{x:Type GroupItem}">
+            <Setter Property="Visibility" Value="{Binding Name, Converter={StaticResource ModGroupVisibilityConverter}, Mode=OneTime}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate>
-                        <Expander IsExpanded="True" Foreground="{DynamicResource FontColor}" Loaded="ModGroup_Loaded" Expanded="ModGroup_Toggled" Collapsed="ModGroup_Toggled">
+                        <Expander IsExpanded="{Binding Name, Converter={StaticResource ModGroupOpenConverter}, Mode=OneTime}" Foreground="{DynamicResource FontColor}" Loaded="ModGroup_Loaded" Expanded="ModGroup_Toggled" Collapsed="ModGroup_Toggled">
                             <Expander.Header>
                                 <!-- the list's Count changes with any add, remove or filter, so a parent's total updates too -->
                                 <MultiBinding Converter="{StaticResource ModGroupCountConverter}">
@@ -292,6 +298,76 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <!-- [Fork] a collection's mods, only built for collections -->
+        <DataTemplate x:Key="CollectionModsTemplate">
+            <Expander IsExpanded="{Binding Filename, Converter={StaticResource CollectionOpenConverter}, Mode=OneTime}" Expanded="CollectionMods_Toggled" Collapsed="CollectionMods_Toggled">
+                <Border BorderThickness="1" BorderBrush="{DynamicResource DividerBrush}" Margin="16, 0, -97, 2">
+                    <ListView x:Name="collectionModsList" ctrl:FrostyListRows.OnlyVisible="False" ItemsSource="{Binding Path=Mods}" ItemContainerStyle="{StaticResource ModTooltipListViewItemStyle}" MouseDoubleClick="collectionModsList_MouseDoubleClick" ScrollViewer.HorizontalScrollBarVisibility="Disabled" PreviewMouseWheel="ScrollViewer_PreviewMouseWheel" LostFocus="collectionModsList_LostFocus">
+                        <ListView.View>
+                            <GridView ScrollViewer.CanContentScroll="False">
+                                <GridView.ColumnHeaderContainerStyle>
+                                    <Style TargetType="{x:Type GridViewColumnHeader}" BasedOn="{StaticResource {x:Type GridViewColumnHeader}}">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </Style>
+                                </GridView.ColumnHeaderContainerStyle>
+                                <GridView.Columns>
+                                    <GridViewColumn Header="Title" Width="382">
+                                        <GridViewColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Grid Height="40" Margin="-2,0,16,0">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="32"/>
+                                                        <ColumnDefinition/>
+                                                    </Grid.ColumnDefinitions>
+
+                                                    <Grid Grid.Column="0">
+                                                        <Ellipse x:Name="collectionModIconBack" Width="30" Height="30" Fill="{DynamicResource ControlHighlight}" Visibility="Collapsed"/>
+                                                        <Image x:Name="collectionModIcon" Grid.Column="0" Source="{Binding Path=ModDetails.Icon}" Width="32" RenderOptions.BitmapScalingMode="Fant"/>
+                                                        <Image Source="{StaticResource ModWarningImage}" Width="12" HorizontalAlignment="Left" VerticalAlignment="Top" Opacity="0.75" Visibility="{Binding Path=HasWarnings, Converter={StaticResource booleanToVisibilityConverter}}"/>
+                                                    </Grid>
+                                                    <Grid Grid.Column="1" VerticalAlignment="Center">
+                                                        <Grid.RowDefinitions>
+                                                            <RowDefinition Height="16"/>
+                                                            <RowDefinition Height="16"/>
+                                                        </Grid.RowDefinitions>
+
+                                                        <TextBlock Grid.Row="0" Text="{Binding Path=ModDetails.Title}" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}" FontWeight="SemiBold" Margin="8,0,0,0" TextTrimming="CharacterEllipsis"/>
+                                                        <TextBlock Grid.Row="1" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource SecondaryFontBrush}">
+                                                            <TextBlock.Text>
+                                                                <Binding Path="ModDetails.Author" StringFormat="by {0}"/>
+                                                            </TextBlock.Text>
+                                                        </TextBlock>
+                                                    </Grid>
+                                                </Grid>
+
+                                                <DataTemplate.Triggers>
+                                                    <DataTrigger Binding="{Binding Path=ModDetails.Icon}" Value="{x:Null}">
+                                                        <Setter Property="Source" TargetName="collectionModIcon" Value="/FrostyModManager;component/Images/DefaultModIcon.png"/>
+                                                        <Setter Property="Visibility" TargetName="collectionModIconBack" Value="Visible"/>
+                                                    </DataTrigger>
+                                                </DataTemplate.Triggers>
+                                            </DataTemplate>
+                                        </GridViewColumn.CellTemplate>
+                                    </GridViewColumn>
+                                    <GridViewColumn Header="Version" Width="74">
+                                        <GridViewColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Grid Height="32">
+                                                    <TextBlock Text="{Binding Path=ModDetails.Version}" MinWidth="75" VerticalAlignment="Top" Margin="0,4,0,0"/>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </GridViewColumn.CellTemplate>
+                                    </GridViewColumn>
+                                </GridView.Columns>
+                            </GridView>
+                        </ListView.View>
+                        <ListView.GroupStyle>
+                            <GroupStyle ContainerStyle="{StaticResource ContainerStyle}"/>
+                        </ListView.GroupStyle>
+                    </ListView>
+                </Border>
+            </Expander>
+        </DataTemplate>
         <DataTemplate x:Key="V2LibraryRowTemplate">
             <Grid Height="50">
                 <Grid.ColumnDefinitions>
@@ -306,7 +382,7 @@
                             <RectangleGeometry Rect="0,0,34,34" RadiusX="7" RadiusY="7"/>
                         </Image.Clip>
                     </Image>
-                    <Image Source="/FrostyModManager;component/Images/ModImportWarning.png" Width="12" HorizontalAlignment="Left" VerticalAlignment="Top" Opacity="0.75" Visibility="{Binding Path=HasWarnings, Converter={StaticResource booleanToVisibilityConverter}}"/>
+                    <Image Source="{StaticResource ModWarningImage}" Width="12" HorizontalAlignment="Left" VerticalAlignment="Top" Opacity="0.75" Visibility="{Binding Path=HasWarnings, Converter={StaticResource booleanToVisibilityConverter}}"/>
                 </Grid>
                 <StackPanel Grid.Column="1" Margin="10,0,8,0" VerticalAlignment="Center">
                     <TextBlock Text="{Binding Path=ModDetails.Title}" Foreground="{DynamicResource FontColor}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
@@ -364,7 +440,7 @@
                     <Image x:Name="rowIcon" Grid.Column="2" Source="{Binding Path=ModIcon}" Width="16" Margin="4,0,0,0" RenderOptions.BitmapScalingMode="Fant" ToolTip="{Binding Path=ModTooltip}"/>
                     <TextBlock x:Name="rowName" Grid.Column="3" Text="{Binding Path=ModDisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="8,0,8,0" VerticalAlignment="Center" ToolTip="{Binding Path=ModTooltip}"/>
                     <TextBlock Grid.Column="3" Text="{Binding Path=ModPriority}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="11" Foreground="{DynamicResource SecondaryFontBrush}"/>
-                    <CheckBox Grid.Column="4" Style="{StaticResource V2SwitchStyle}" VerticalAlignment="Center" IsChecked="{Binding Path=IsEnabled}" IsEnabled="{Binding Path=IsFound}" Checked="enabledCheckBox_Checked" Unchecked="enabledCheckBox_Checked" Visibility="{Binding Path=ModVisibility}" dd:DragDrop.DragSourceIgnore="True" ToolTip="Turn this mod on or off without taking it out of the pack"/>
+                    <CheckBox Grid.Column="4" Style="{StaticResource V2SwitchStyle}" VerticalAlignment="Center" IsChecked="{Binding Path=IsEnabled}" IsEnabled="{Binding Path=IsFound}" Click="enabledCheckBox_Click" Visibility="{Binding Path=ModVisibility}" dd:DragDrop.DragSourceIgnore="True" ToolTip="Turn this mod on or off without taking it out of the pack"/>
                 </Grid>
             </Border>
             <DataTemplate.Triggers>
@@ -961,7 +1037,7 @@
                                                                      KeyUp="availableModsFilter_KeyUp"/>
                                     </DockPanel>
 
-                                    <ListView x:Name="availableModsList" Grid.Row="2" Grid.Column="1" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.VirtualizationMode="Standard" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.CanContentScroll="True" ItemContainerStyle="{StaticResource ModTooltipListViewItemStyle}" MouseDoubleClick="availableModsList_MouseDoubleClick" PreviewMouseLeftButtonDown="availableModsList_PreviewMouseLeftButtonDown" SelectionChanged="availableModsList_SelectionChanged" ContextMenuOpening="availableModsList_ContextMenuOpening" FocusManager.IsFocusScope="True" dd:DragDrop.UseDefaultDragAdorner="True" dd:DragDrop.DragHandler="{StaticResource ModListDragHandler}" dd:DragDrop.DropHandler="{StaticResource AvailableModsDropHandler}">
+                                    <controls:ModListView x:Name="availableModsList" Style="{DynamicResource {x:Type ListView}}" ctrl:FrostyListRows.OnlyVisible="True" Grid.Row="2" Grid.Column="1" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.VirtualizationMode="Standard" VirtualizingPanel.ScrollUnit="Pixel" VirtualizingPanel.CacheLength="1" VirtualizingPanel.CacheLengthUnit="Item" ScrollViewer.CanContentScroll="True" ItemContainerStyle="{StaticResource ModTooltipListViewItemStyle}" MouseDoubleClick="availableModsList_MouseDoubleClick" PreviewMouseLeftButtonDown="availableModsList_PreviewMouseLeftButtonDown" SelectionChanged="availableModsList_SelectionChanged" ContextMenuOpening="availableModsList_ContextMenuOpening" FocusManager.IsFocusScope="True" dd:DragDrop.UseDefaultDragAdorner="True" dd:DragDrop.DragHandler="{StaticResource ModListDragHandler}" dd:DragDrop.DropHandler="{StaticResource AvailableModsDropHandler}">
                                         <!-- [DAI fix] Reconfigure... -->
                                         <ListView.ContextMenu>
                                             <ContextMenu>
@@ -991,73 +1067,7 @@
                                                             <DataTemplate>
                                                                 <!-- [Fork] a mod in a subcategory moves right with its header; the other columns stay put -->
                                                                 <Grid Margin="{Binding DataContext.Name, RelativeSource={RelativeSource AncestorType={x:Type GroupItem}}, Converter={StaticResource ModGroupHeaderConverter}, ConverterParameter=indent, FallbackValue='0,0,16,0'}">
-                                                                    <Expander x:Name="modsExpander" IsExpanded="False">
-                                                                        <Border BorderThickness="1" BorderBrush="{DynamicResource DividerBrush}" Margin="16, 0, -97, 2">
-                                                                            <ListView x:Name="collectionModsList" ItemsSource="{Binding Path=Mods}" ItemContainerStyle="{StaticResource ModTooltipListViewItemStyle}" MouseDoubleClick="collectionModsList_MouseDoubleClick" ScrollViewer.HorizontalScrollBarVisibility="Disabled" PreviewMouseWheel="ScrollViewer_PreviewMouseWheel" LostFocus="collectionModsList_LostFocus">
-                                                                                <ListView.View>
-                                                                                    <GridView ScrollViewer.CanContentScroll="False">
-                                                                                        <GridView.ColumnHeaderContainerStyle>
-                                                                                            <Style TargetType="{x:Type GridViewColumnHeader}" BasedOn="{StaticResource {x:Type GridViewColumnHeader}}">
-                                                                                                <Setter Property="Visibility" Value="Visible"/>
-                                                                                            </Style>
-                                                                                        </GridView.ColumnHeaderContainerStyle>
-                                                                                        <GridView.Columns>
-                                                                                            <GridViewColumn Header="Title" Width="382">
-                                                                                                <GridViewColumn.CellTemplate>
-                                                                                                    <DataTemplate>
-                                                                                                        <Grid Height="40" Margin="-2,0,16,0">
-                                                                                                            <Grid.ColumnDefinitions>
-                                                                                                                <ColumnDefinition Width="32"/>
-                                                                                                                <ColumnDefinition/>
-                                                                                                            </Grid.ColumnDefinitions>
-
-                                                                                                            <Grid Grid.Column="0">
-                                                                                                                <Ellipse x:Name="collectionModIconBack" Width="30" Height="30" Fill="{DynamicResource ControlHighlight}" Visibility="Collapsed"/>
-                                                                                                                <Image x:Name="collectionModIcon" Grid.Column="0" Source="{Binding Path=ModDetails.Icon}" Width="32" RenderOptions.BitmapScalingMode="Fant"/>
-                                                                                                                <Image Source="/FrostyModManager;component/Images/ModImportWarning.png" Width="12" HorizontalAlignment="Left" VerticalAlignment="Top" Opacity="0.75" Visibility="{Binding Path=HasWarnings, Converter={StaticResource booleanToVisibilityConverter}}"/>
-                                                                                                            </Grid>
-                                                                                                            <Grid Grid.Column="1" VerticalAlignment="Center">
-                                                                                                                <Grid.RowDefinitions>
-                                                                                                                    <RowDefinition Height="16"/>
-                                                                                                                    <RowDefinition Height="16"/>
-                                                                                                                </Grid.RowDefinitions>
-
-                                                                                                                <TextBlock Grid.Row="0" Text="{Binding Path=ModDetails.Title}" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}" FontWeight="SemiBold" Margin="8,0,0,0" TextTrimming="CharacterEllipsis"/>
-                                                                                                                <TextBlock Grid.Row="1" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource SecondaryFontBrush}">
-                                                                                                                    <TextBlock.Text>
-                                                                                                                        <Binding Path="ModDetails.Author" StringFormat="by {0}"/>
-                                                                                                                    </TextBlock.Text>
-                                                                                                                </TextBlock>
-                                                                                                            </Grid>
-                                                                                                        </Grid>
-
-                                                                                                        <DataTemplate.Triggers>
-                                                                                                            <DataTrigger Binding="{Binding Path=ModDetails.Icon}" Value="{x:Null}">
-                                                                                                                <Setter Property="Source" TargetName="collectionModIcon" Value="/FrostyModManager;component/Images/DefaultModIcon.png"/>
-                                                                                                                <Setter Property="Visibility" TargetName="collectionModIconBack" Value="Visible"/>
-                                                                                                            </DataTrigger>
-                                                                                                        </DataTemplate.Triggers>
-                                                                                                    </DataTemplate>
-                                                                                                </GridViewColumn.CellTemplate>
-                                                                                            </GridViewColumn>
-                                                                                            <GridViewColumn Header="Version" Width="74">
-                                                                                                <GridViewColumn.CellTemplate>
-                                                                                                    <DataTemplate>
-                                                                                                        <Grid Height="32">
-                                                                                                            <TextBlock Text="{Binding Path=ModDetails.Version}" MinWidth="75" VerticalAlignment="Top" Margin="0,4,0,0"/>
-                                                                                                        </Grid>
-                                                                                                    </DataTemplate>
-                                                                                                </GridViewColumn.CellTemplate>
-                                                                                            </GridViewColumn>
-                                                                                        </GridView.Columns>
-                                                                                    </GridView>
-                                                                                </ListView.View>
-                                                                                <ListView.GroupStyle>
-                                                                                    <GroupStyle ContainerStyle="{StaticResource ContainerStyle}"/>
-                                                                                </ListView.GroupStyle>
-                                                                            </ListView>
-                                                                        </Border>
-                                                                    </Expander>
+                                                                    <ContentPresenter x:Name="modsExpander" Content="{Binding}" ContentTemplate="{StaticResource CollectionModsTemplate}"/>
                                                                     <Grid x:Name="expanderHeaderGrid" Height="40" Style="{StaticResource ResourceKey=ExpanderHeader}">
                                                                         <Grid.ColumnDefinitions>
                                                                             <ColumnDefinition Width="32"/>
@@ -1067,7 +1077,7 @@
                                                                         <Grid Grid.Column="0">
                                                                             <Ellipse x:Name="modIconBack" Width="30" Height="30" Fill="{DynamicResource ControlHighlight}" Visibility="Collapsed"/>
                                                                             <Image x:Name="modIcon" Grid.Column="0" Source="{Binding Path=ModDetails.Icon}" Width="32" RenderOptions.BitmapScalingMode="Fant"/>
-                                                                            <Image Source="/FrostyModManager;component/Images/ModImportWarning.png" Width="12" HorizontalAlignment="Left" VerticalAlignment="Top" Opacity="0.75" Visibility="{Binding Path=HasWarnings, Converter={StaticResource booleanToVisibilityConverter}}"/>
+                                                                            <Image Source="{StaticResource ModWarningImage}" Width="12" HorizontalAlignment="Left" VerticalAlignment="Top" Opacity="0.75" Visibility="{Binding Path=HasWarnings, Converter={StaticResource booleanToVisibilityConverter}}"/>
                                                                         </Grid>
                                                                         <Grid Grid.Column="1" VerticalAlignment="Center">
                                                                             <Grid.RowDefinitions>
@@ -1174,9 +1184,15 @@
                                             </GridView>
                                         </ListView.View>
                                         <ListView.GroupStyle>
-                                            <GroupStyle ContainerStyle="{StaticResource ContainerStyle}"/>
+                                            <GroupStyle ContainerStyle="{StaticResource ContainerStyle}">
+                                                <GroupStyle.Panel>
+                                                    <ItemsPanelTemplate>
+                                                        <controls:ModGroupsPanel/>
+                                                    </ItemsPanelTemplate>
+                                                </GroupStyle.Panel>
+                                            </GroupStyle>
                                         </ListView.GroupStyle>
-                                    </ListView>
+                                    </controls:ModListView>
                                 </Grid>
                             </ctrl:FrostyTabItem>
                             <!-- DAVExtender(Dex) Mods -->
@@ -1581,7 +1597,7 @@
                                                         <ColumnDefinition Width="Auto"/>
                                                     </Grid.ColumnDefinitions>
 
-                                                    <CheckBox x:Name="enabledCheckBox" Grid.Column="0" VerticalAlignment="Center" IsChecked="{Binding Path=IsEnabled}" IsEnabled="{Binding Path=IsFound}" Checked="enabledCheckBox_Checked" Unchecked="enabledCheckBox_Checked" Visibility="{Binding Path=ModVisibility}"/>
+                                                    <CheckBox x:Name="enabledCheckBox" Grid.Column="0" VerticalAlignment="Center" IsChecked="{Binding Path=IsEnabled}" IsEnabled="{Binding Path=IsFound}" Click="enabledCheckBox_Click" Visibility="{Binding Path=ModVisibility}"/>
                                                     <!-- [Fork] folds or unfolds a category -->
                                                     <Button Grid.Column="0" Visibility="{Binding Path=FoldVisibility}" Click="categoryFoldButton_Click" Focusable="False" Cursor="Hand" dd:DragDrop.DragSourceIgnore="True" ToolTip="Fold or unfold this category. Folded mods keep their place in the load order.">
                                                         <Button.Template>
@@ -1611,7 +1627,7 @@
                                         </ListBox.ItemContainerStyle>
                                         <ListBox.ItemsPanel>
                                             <ItemsPanelTemplate>
-                                                <DockPanel LastChildFill='False' />
+                                                <controls:AppliedRowsPanel/>
                                             </ItemsPanelTemplate>
                                         </ListBox.ItemsPanel>
                                     </ListBox>
@@ -1647,7 +1663,7 @@
                                             <!-- [Fork] the mod's warnings, such as being made for another game version -->
                                             <Border x:Name="appliedModDescWarning" Grid.Row="1" Padding="10,5,10,5" Background="{DynamicResource ListBackground}" BorderBrush="{DynamicResource WarningBrush}" BorderThickness="0,0,0,1" Visibility="Collapsed">
                                                 <DockPanel LastChildFill="True">
-                                                    <Image DockPanel.Dock="Left" Source="/FrostyModManager;component/Images/ModImportWarning.png" Width="12" Margin="0,2,8,0" VerticalAlignment="Top"/>
+                                                    <Image DockPanel.Dock="Left" Source="{StaticResource ModWarningImage}" Width="12" Margin="0,2,8,0" VerticalAlignment="Top"/>
                                                     <TextBlock x:Name="appliedModDescWarningText" TextWrapping="Wrap" Foreground="{DynamicResource FontColor}"/>
                                                 </DockPanel>
                                             </Border>
@@ -1684,7 +1700,7 @@
                                     </Border>
 
                                     <Border Grid.Row="1" Background="{DynamicResource ListBackground}" Margin="0">
-                                        <ListView x:Name="conflictsListView" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Standard" ScrollViewer.CanContentScroll="True">
+                                        <ListView x:Name="conflictsListView" ctrl:FrostyListRows.OnlyVisible="True" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Standard" ScrollViewer.CanContentScroll="True">
                                             <ListView.Resources>
                                                 <local:ModPrimaryActionConverter x:Key="ModPrimaryActionConverter"/>
                                                 <DataTemplate x:Key="conflictsNameHeaderTemplate">

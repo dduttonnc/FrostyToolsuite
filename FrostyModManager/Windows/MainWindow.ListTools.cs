@@ -35,8 +35,6 @@ namespace FrostyModManager
             columnSort.IsApplied = mod => selectedPack != null && selectedPack.AppliedMods.Exists(x => x.ModName == mod.ModDetails.Title);
             availableModsList.AddHandler(GridViewColumnHeader.ClickEvent, new RoutedEventHandler(AvailableColumnHeader_Click));
             NewMods.Current.PropertyChanged += (s, e) => UpdateClearNewButton();
-            availableModsList.Loaded += (s, e) => BuildOnlyVisibleRows();
-            conflictsListView.Loaded += (s, e) => BuildOnlyVisibleRows(conflictsListView);
             Activated += (s, e) => ReadInputFoldersOnReturn();
             UpdateFilterWatermark();
         }
@@ -74,19 +72,6 @@ namespace FrostyModManager
         }
 
         #endregion
-
-        // the theme's GridView template turns content scrolling off, which built every row on each sort or filter; back on, only rows on screen are built
-        private void BuildOnlyVisibleRows() => BuildOnlyVisibleRows(availableModsList);
-
-        private void BuildOnlyVisibleRows(ListView list)
-        {
-            Dispatcher.BeginInvoke(new Action(() =>
-            {
-                ScrollViewer viewer = FindDescendant<ScrollViewer>(list);
-                if (viewer?.Template?.FindName("PART_ScrollContentPresenter", viewer) is ScrollContentPresenter presenter && !presenter.CanContentScroll)
-                    presenter.CanContentScroll = true;
-            }), DispatcherPriority.Loaded);
-        }
 
         #region -- Filter --
 
