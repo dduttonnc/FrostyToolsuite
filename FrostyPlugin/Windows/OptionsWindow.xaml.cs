@@ -1280,6 +1280,31 @@ namespace Frosty.Core.Windows
         }
     }
 
+    // [SWBF2 fix] room for big character packs
+    [DisplayName("Star Wars Battlefront II")]
+    public class BattlefrontOptionsData : OptionsExtension
+    {
+        public const string ModelMemoryKey = "BattlefrontMoreModelMemory";
+
+        [Category("Mods")]
+        [DisplayName("More Model Memory")]
+        [Description("Battlefront II only sets aside a fixed amount of graphics memory for models. Very big packs, like the Battlefront Expanded collections, need more. Without it the game can freeze on its loading screen, or characters can be invisible.\r\n\r\nWhen on, the game may use up to about 1 GB for models instead of about 300 MB. Leave it off if you don't have such packs, or if your graphics card has little memory.\r\n\r\nThis only ever raises the limit. If a mod or your own game file sets a higher one, that one stays. The game's own files aren't changed. Changing this rebuilds ModData on the next launch.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool MoreModelMemory { get; set; } = false;
+
+        public override void Load()
+        {
+            base.Load();
+            MoreModelMemory = Config.Get<bool>(ModelMemoryKey, false, ConfigScope.Game);
+        }
+
+        public override void Save()
+        {
+            base.Save();
+            Config.Add(ModelMemoryKey, MoreModelMemory, ConfigScope.Game);
+        }
+    }
+
     // [DS fix] Dead Space runs from ModData, so add-ons in the game folder are linked there
     [DisplayName("Dead Space")]
     public class DeadSpaceOptionsData : OptionsExtension
@@ -1600,6 +1625,8 @@ namespace Frosty.Core.Windows
                 optionDataList.Add(new MirrorsEdgeOptionsData());
             if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard))
                 optionDataList.Add(new VeilguardOptionsData());
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.StarWarsBattlefrontII))
+                optionDataList.Add(new BattlefrontOptionsData());
 
             // Add plugin settings
             foreach (var optionExtType in App.PluginManager.OptionsExtensions)

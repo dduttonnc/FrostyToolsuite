@@ -23,7 +23,7 @@ Launch plugins (Launch Platform, DatapathFix) run before it, only when launching
 
 - `<patch folder>\mods.json` is missing, or its list differs from the applied mods. Each entry has the mod's name, version, category, file name and a hash made of the file's size and last write time. For legacy mods (converted .daimods too) the hash also covers the `_NN.archive` files, and for a collection the mods it lists and their archives. The list is made before the mods are read, so a mod file replaced during a build is picked up next time.
 - The game was patched: the `head` in ModData's layout.toc isn't the game's (`IsSamePatch`). The old ModData folder is deleted.
-- `<patch folder>\moddata_version.txt` doesn't match. Its first line is the game's `DataVersions.ModDataVersion`, plus a few words for some options that change what is written (DAI, DAV and NFS Unbound, see `ModDataMarker`). Its second line stamps mods.json's time and size, so ModData that another Frosty version rebuilt is caught too.
+- `<patch folder>\moddata_version.txt` doesn't match. Its first line is the game's `DataVersions.ModDataVersion`, plus a few words for some options that change what is written (DAI, DAV, NFS Unbound and SWBF2, see `ModDataMarker`). Its second line stamps mods.json's time and size, so ModData that another Frosty version rebuilt is caught too.
 - One of ModData's links to the game's data is missing or broken.
 - Rebuild was asked for.
 
@@ -55,7 +55,7 @@ The step names are the ones in the log and the progress window.
 
    For DAI and MEA the biggest superbundles start first. Each task writes a new toc and sb for its superbundle if a mod touches it. A patch toc or sb nothing changed is linked from the game instead, and a superbundle that only exists in the base data and isn't touched gets nothing in the patch folder.
 6. **Writing archive data.** New data goes into new cas files numbered after the game's last one, and each catalog gets a new cas.cat that lists the game's entries and the new ones (`WriteArchiveData`). For SWBF2, data other than the bundles themselves goes into the first catalog only, since many catalogs share it. `CasBundleAction` games (DAV, Dead Space and the others in its row) have no cas.cat and write their new cas files during step 5 instead.
-7. **Writing manifest.** initfs, layout.toc (for DAI every superbundle with an .sb in ModData's patch folder is marked `delta`), Dex mods (DAV) and last of all mods.json and moddata_version.txt. Writing those two last means a build that stops part way is rebuilt next time.
+7. **Writing manifest.** initfs (for SWBF2 `BattlefrontModelMemory` raises the model memory in it after the mods, if that option is on), layout.toc (for DAI every superbundle with an .sb in ModData's patch folder is marked `delta`), Dex mods (DAV) and last of all mods.json and moddata_version.txt. Writing those two last means a build that stops part way is rebuilt next time.
 
 A nearly full drive stops the build (`MinFreeSpaceGB`, 10 GB by default). `CheckRoomForBuild` runs before step 4, so a pack that can't fit leaves ModData alone. `CheckFreeSpace` runs during steps 5 and 6, and then `StopForDiskSpace` deletes the unfinished ModData.
 

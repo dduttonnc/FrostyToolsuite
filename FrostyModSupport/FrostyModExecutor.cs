@@ -625,8 +625,9 @@ namespace Frosty.ModSupport
             return modsJson.Exists ? "mods.json " + modsJson.LastWriteTimeUtc.Ticks + " " + modsJson.Length : "";
         }
 
-        private static string ModDataMarker => DataVersions.ModDataVersion.ToString() + ((IsDai && !DaiShadowRepairOn) ? " shadow repair off" : "") + ((IsDai && DaiHairLodFixOn) ? " hair lods" : "") + ((IsDai && !DaiBundleLists.Enabled) ? " bundle edits not combined" : "") + ((IsDav && !DavCombineSwapModsOn) ? " swap mods not combined" : "") + ((IsDav && DavDepthRepairMode > 0) ? " depth repair on" : "")
-            + ((ProfilesLibrary.IsLoaded(ProfileVersion.NeedForSpeedUnbound) && Config.Get<bool>("DisableShaderCacheSymLink", false)) ? " no shader cache" : ""); // [NFSU fix]
+        private string ModDataMarker => DataVersions.ModDataVersion.ToString() + ((IsDai && !DaiShadowRepairOn) ? " shadow repair off" : "") + ((IsDai && DaiHairLodFixOn) ? " hair lods" : "") + ((IsDai && !DaiBundleLists.Enabled) ? " bundle edits not combined" : "") + ((IsDav && !DavCombineSwapModsOn) ? " swap mods not combined" : "") + ((IsDav && DavDepthRepairMode > 0) ? " depth repair on" : "")
+            + ((ProfilesLibrary.IsLoaded(ProfileVersion.NeedForSpeedUnbound) && Config.Get<bool>("DisableShaderCacheSymLink", false)) ? " no shader cache" : "") // [NFSU fix]
+            + (BattlefrontModelMemory.Enabled ? BattlefrontModelMemory.Marker(m_fs.BasePath) : "");
 
         private void AddChunkSuperBundles(ChunkAssetEntry chunkEntry, HashSet<int> bundles, List<int> superBundles)
         {
@@ -3059,9 +3060,9 @@ namespace Frosty.ModSupport
                 {
                     // copy from old data to new data
                     CopyFileIfRequired(m_fs.BasePath + "Data/chunkmanifest", modDataPath + "Data/chunkmanifest");
-                    if (m_modifiedFs.Count > 0)
+                    if (m_modifiedFs.Count > 0 || BattlefrontModelMemory.Enabled)
                     {
-                        m_fs.WriteInitFs(m_fs.BasePath + "Data/initfs_Win32", modDataPath + "Data/initfs_Win32", m_modifiedFs);
+                        m_fs.WriteInitFs(m_fs.BasePath + "Data/initfs_Win32", modDataPath + "Data/initfs_Win32", m_modifiedFs, BattlefrontModelMemory.Enabled ? BattlefrontModelMemory.Raise : (Action<string, DbObject>)null);
                     }
                     else
                     {
@@ -6468,7 +6469,12 @@ namespace Frosty.ModSupport
             FileInfo baseFi = new FileInfo(source);
             FileInfo modFi = new FileInfo(dest);
             if (baseFi.Exists && (!modFi.Exists || baseFi.LastWriteTimeUtc != modFi.LastWriteTimeUtc || baseFi.Length != modFi.Length))
+            {
+                // a copy of a write protected file is write protected too
+                if (modFi.Exists)
+                    modFi.IsReadOnly = false;
                 File.Copy(baseFi.FullName, modFi.FullName, true);
+            }
         }
 
         // DAI and NFS dont require bcrypt

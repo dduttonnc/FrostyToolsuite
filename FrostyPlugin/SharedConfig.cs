@@ -41,6 +41,7 @@ namespace Frosty.Core
             "PlatformLaunchingEnabled", "Platform", "ShouldRelaunchPlatform", "PlatformLaunchingChecked",
             DaiPatchVersion.VersionKey, DaiPatchVersion.AskKey, Windows.DaiPatchVersionOptionsData.ShadowRepairKey, Windows.DaiPatchVersionOptionsData.HairLodKey, Windows.DaiPatchVersionOptionsData.CombineBundleEditsKey,
             Windows.VeilguardOptionsData.DepthRepairKey,
+            Windows.BattlefrontOptionsData.ModelMemoryKey,
             Windows.DeadSpaceOptionsData.AddOnsKey, Windows.DeadSpaceOptionsData.SaveFilesKey, Windows.DeadSpaceOptionsData.FirstStartMessageKey, Windows.DeadSpaceOptionsData.SteamFirstKey, Windows.DeadSpaceOptionsData.SteamWaitKey,
             DeadSpaceOtherFrosty.CheckKey, DeadSpaceOtherFrosty.FilesNoAskKey, DeadSpaceOtherFrosty.DataNoAskKey,
             MirrorsEdgeOfflineFix.EnabledKey,
