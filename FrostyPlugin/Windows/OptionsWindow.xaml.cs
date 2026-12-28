@@ -117,7 +117,7 @@ namespace Frosty.Core.Windows
         // [Fork] off gives the old behaviour: refuse to launch while the game is running
         [Category("Launch")]
         [DisplayName("Terminate Stuck Game")]
-        [Description("If the game is still running in the background when you launch, Frosty offers to end it and then launch. Anything not saved in the game is lost. When off, Frosty asks whether to turn this on and end the game. Not used while Disable Launch Process Check is on.")]
+        [Description("If the game is still running in the background when you launch, Frosty offers to end it and launch it again, or only end it. Anything not saved in the game is lost. When off, Frosty asks whether to turn this on and end the game. Not used while Disable Launch Process Check is on.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool TerminateStuckGame { get; set; } = true;
 
@@ -710,7 +710,7 @@ namespace Frosty.Core.Windows
         private static readonly string[][] categoryLayout =
         {
             new[] { "Launch", nameof(UseSteamProtocol), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(PostLaunchBehavior), nameof(CommandLineArgs) },
-            new[] { "Mods & ModData", nameof(ConfirmStopApply), nameof(WarnModConflicts), nameof(ReportOtherGameVersions), nameof(ShowWarningsAgain), nameof(MaxCasFileSize), nameof(UseAltSymLink) },
+            new[] { "Mods & ModData", nameof(ConfirmStopApply), nameof(WarnModConflicts), nameof(ReportOtherGameVersions), nameof(ShowWarningsAgain), nameof(MinFreeSpace), nameof(MaxCasFileSize), nameof(UseAltSymLink) },
             new[] { "Mods & ModData/Mod Folders", nameof(UseCustomModsDirectory), nameof(CustomModsDirectory), nameof(InputModFolders), nameof(InputDuplicates), nameof(KeepDrawerOpen) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
             new[] { "Theme", nameof(Layout), nameof(Theme), nameof(IconSet), nameof(FontSize), nameof(ColumnDividers), nameof(CenterPaneArt) },
@@ -736,6 +736,14 @@ namespace Frosty.Core.Windows
         [Description("Clicking the X (or pressing Esc) while mods are being applied asks before it stops, once ModData is being rewritten. Turn off to stop straight away.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool ConfirmStopApply { get; set; } = true;
+
+        // [Fork] Off gives the old behaviour: the build only stops once the drive is full
+        [Category("Mods & ModData")]
+        [DisplayName("Keep Free Space on the Drive")]
+        [Description("Applying mods stops when the game's drive would have less free space than this. The unfinished ModData is removed and your game files aren't changed. Big mods need several GB each. When off, Frosty only stops once the drive is full.")]
+        [EbxFieldMeta(EbxFieldType.Struct)]
+        [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
+        public CustomComboData<string, string> MinFreeSpace { get; set; }
 
         // [Fork] off gives the old behaviour: conflicts are only written to the log
         [Category("Mods & ModData")]
@@ -1049,6 +1057,9 @@ namespace Frosty.Core.Windows
             CenterPaneArt = Config.Get<bool>("CenterPaneArt", false);
             SingleInstance = Config.Get<bool>("SingleInstance", true);
             ConfirmStopApply = Config.Get<bool>("ConfirmStopApply", true);
+            List<string> spaceValues = new List<string>() { "20", "10", "5", "2", "1", "0" };
+            MinFreeSpace = new CustomComboData<string, string>(spaceValues, spaceValues.Select(v => v == "0" ? "Off" : v + " GB").ToList());
+            MinFreeSpace.SelectedIndex = Math.Max(0, spaceValues.IndexOf(Config.Get<string>("MinFreeSpaceGB", "10")));
             WarnModConflicts = Config.Get<bool>("WarnModConflicts", true);
             ReportOtherGameVersions = Config.Get<bool>("ReportOtherGameVersions", false);
             DragonAgeDaySplash = Config.Get<bool>("DragonAgeDaySplash", true);
@@ -1103,6 +1114,7 @@ namespace Frosty.Core.Windows
             Config.Add("CenterPaneArt", CenterPaneArt);
             Config.Add("SingleInstance", SingleInstance);
             Config.Add("ConfirmStopApply", ConfirmStopApply);
+            Config.Add("MinFreeSpaceGB", MinFreeSpace.SelectedValue);
             Config.Add("WarnModConflicts", WarnModConflicts);
             Config.Add("ReportOtherGameVersions", ReportOtherGameVersions);
             if (ShowWarningsAgain)
@@ -1268,6 +1280,31 @@ namespace Frosty.Core.Windows
         }
     }
 
+    // [SWBF2 fix] room for big character packs
+    [DisplayName("Star Wars Battlefront II")]
+    public class BattlefrontOptionsData : OptionsExtension
+    {
+        public const string ModelMemoryKey = "BattlefrontMoreModelMemory";
+
+        [Category("Mods")]
+        [DisplayName("More Model Memory")]
+        [Description("Battlefront II only sets aside a fixed amount of graphics memory for models. Very big packs, like the Battlefront Expanded collections, need more. Without it the game can freeze on its loading screen, or characters can be invisible.\r\n\r\nWhen on, the game may use up to about 1 GB for models instead of about 300 MB. Leave it off if you don't have such packs, or if your graphics card has little memory.\r\n\r\nThis only ever raises the limit. If a mod or your own game file sets a higher one, that one stays. The game's own files aren't changed. Changing this rebuilds ModData on the next launch.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool MoreModelMemory { get; set; } = false;
+
+        public override void Load()
+        {
+            base.Load();
+            MoreModelMemory = Config.Get<bool>(ModelMemoryKey, false, ConfigScope.Game);
+        }
+
+        public override void Save()
+        {
+            base.Save();
+            Config.Add(ModelMemoryKey, MoreModelMemory, ConfigScope.Game);
+        }
+    }
+
     // [DS fix] Dead Space runs from ModData, so add-ons in the game folder are linked there
     [DisplayName("Dead Space")]
     public class DeadSpaceOptionsData : OptionsExtension
@@ -1293,7 +1330,7 @@ namespace Frosty.Core.Windows
 
         [Category("Launch")]
         [DisplayName("Show the First Start Message")]
-        [Description("The first start of a new pack takes longer, because Dead Space has to prepare its shaders again. The screen can stay black for a minute or longer. When on, Frosty tells you before that start, so it doesn't look like the game locked up.\r\n\r\nTicking \"Don't ask again\" on the message turns this off.")]
+        [Description("The first start of a new pack takes longer, because Dead Space has to prepare its shaders again. The screen can stay black for a minute or longer. When on, Frosty tells you before that start, so it doesn't look like the game locked up. The message comes back if that start was cut short.\r\n\r\nTicking \"Don't ask again\" on the message turns this off.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool FirstStartMessage { get; set; } = true;
 
@@ -1588,6 +1625,8 @@ namespace Frosty.Core.Windows
                 optionDataList.Add(new MirrorsEdgeOptionsData());
             if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard))
                 optionDataList.Add(new VeilguardOptionsData());
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.StarWarsBattlefrontII))
+                optionDataList.Add(new BattlefrontOptionsData());
 
             // Add plugin settings
             foreach (var optionExtType in App.PluginManager.OptionsExtensions)
@@ -1661,6 +1700,7 @@ namespace Frosty.Core.Windows
             }
 
             Config.Save();
+            App.PluginManager.CleanUpTurnedOffDatapathFix();
 
             // the Editor's Share Settings With Mod Manager may have changed
             SharedConfig.Refresh(true);

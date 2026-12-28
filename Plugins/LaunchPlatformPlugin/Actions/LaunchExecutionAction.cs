@@ -1,4 +1,5 @@
-﻿using Frosty.Core;
+﻿using Frosty.Controls;
+using Frosty.Core;
 using Frosty.ModSupport;
 using FrostySdk;
 using FrostySdk.Interfaces;
@@ -6,9 +7,12 @@ using LaunchPlatformPlugin.Options;
 using Microsoft.Win32;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Windows;
 
 namespace LaunchPlatformPlugin.Actions
 {
@@ -89,8 +93,33 @@ namespace LaunchPlatformPlugin.Actions
         private const int ClosedWaitSeconds = 10;
         private const int PlayedSeconds = 30;
 
+        // the launcher may still be updating or signing in when Frosty stops waiting for the game
+        private const int SlowLauncherSeconds = 900;
+
+        // [Fork] the launch waited forever when the launcher or the game didn't start, or hung while starting
+        private const int PlatformWaitSeconds = 180;
+        private const int IdleWaitSeconds = 30;
+
+        // the EA app starts the game within seconds, unless it's stuck
+        private const int AskRestartSeconds = 60;
+        private const int CloseWaitMilliseconds = 5000;
+
+        public LaunchExecutionAction()
+        {
+            ApplyDefaults();
+        }
+
         public override Action<ILogger, PluginManagerType, CancellationToken> PreLaunchAction => new Action<ILogger, PluginManagerType, CancellationToken>((ILogger logger, PluginManagerType type, CancellationToken cancelToken) =>
         {
+            // a watcher from the last launch must not close the launchers this one uses
+            lock (m_launchLock)
+                m_launchId++;
+
+            m_selectedPlatform = null;
+
+            // DatapathFix may have been turned off since the game was loaded
+            ApplyDefaults();
+
             // only run platform launch system when PlatformLaunchingEnabled is true
             if (Config.Get("PlatformLaunchingEnabled", false, ConfigScope.Game))
             {
@@ -100,15 +129,17 @@ namespace LaunchPlatformPlugin.Actions
                     return;
                 }
 
-                // a watcher from the last launch must not close the launcher started below
-                lock (m_launchLock)
-                    m_launchId++;
-
                 var platform = (LaunchPlatform)Enum.Parse(typeof(LaunchPlatform), Config.Get("Platform", "Origin", ConfigScope.Game));
-                m_selectedPlatform = m_platforms[platform];
+                Platform selected = m_platforms[platform];
 
                 // get platform path
-                m_selectedPlatform.Path = FindPlatformPath(m_selectedPlatform.RegistryKey, m_selectedPlatform.RegistryValue) + m_selectedPlatform.AdditionalExecutablePath;
+                selected.Path = FindPlatformPath(selected);
+                if (!File.Exists(selected.Path))
+                {
+                    App.Logger.LogWarning("Launch Platform skipped: {0} wasn't found on this PC. Pick another platform in Options > Launch Options, or turn Platform Launching off", platform);
+                    return;
+                }
+                m_selectedPlatform = selected;
 
                 // check if platform is already launched
                 logger.Log("Checking if platform is executing");
@@ -118,25 +149,9 @@ namespace LaunchPlatformPlugin.Actions
                 // kill all the other platform processes
                 KillPlatformProcesses();
 
-                logger.Log("Executing platform with custom enviroment");
-                // origin doesn't need these modifications to launch with mods
-                if (platform != LaunchPlatform.Origin)
-                {
-                    // run platfrom with the needed environmental variables
-                    string modPath = $"ModData\\{App.SelectedPack}";
-                    // [Fork] App.FileSystem is now App.FileSystemManager; the 1.0.6.3 DLL crashed on the old name
-                    RunPlatformProcess(m_selectedPlatform.Path, App.FileSystemManager.BasePath + modPath);
-                }
-                else
-                {
-                    // run origin like normal
-                    FrostyModExecutor.ExecuteProcess(m_selectedPlatform.Path, "");
-                }
-
-                logger.Log("Waiting for platform");
                 try
                 {
-                    WaitForProcess(m_selectedPlatform.ProcessName, cancelToken, true, logger);
+                    StartPlatform(platform, logger, cancelToken);
                 }
                 catch (OperationCanceledException)
                 {
@@ -144,10 +159,64 @@ namespace LaunchPlatformPlugin.Actions
             }
         });
 
+        private void StartPlatform(LaunchPlatform platform, ILogger logger, CancellationToken cancelToken)
+        {
+            logger.Log("Executing platform with custom enviroment");
+            // origin doesn't need these modifications to launch with mods
+            if (platform != LaunchPlatform.Origin)
+            {
+                // run platfrom with the needed environmental variables
+                string modPath = $"ModData\\{App.SelectedPack}";
+                // [Fork] App.FileSystem is now App.FileSystemManager; the 1.0.6.3 DLL crashed on the old name
+                RunPlatformProcess(m_selectedPlatform.Path, App.FileSystemManager.BasePath + modPath);
+            }
+            else
+            {
+                // run origin like normal
+                FrostyModExecutor.ExecuteProcess(m_selectedPlatform.Path, "");
+            }
+
+            logger.Log("Waiting for platform");
+            if (WaitForProcess(m_selectedPlatform.ProcessName, cancelToken, Stopwatch.StartNew(), PlatformWaitSeconds, true, logger) == null)
+                App.Logger.LogWarning("Launch Platform: {0} didn't start within {1} seconds, launching the game anyway", m_selectedPlatform.ProcessName, PlatformWaitSeconds);
+        }
+
+        // [Fork] after many launches the EA app can get stuck and never start the game
+        private void AskRestartEaApp(ILogger logger, CancellationToken cancelToken, ref bool ask)
+        {
+            string gameName = ProfilesLibrary.ProfileName;
+            MessageBoxResult answer = FrostyMessageBox.ShowYesNo("The game hasn't started after a minute, so the EA app may be stuck.\r\n\r\nDo you want Frosty to restart the EA app and launch the game again? If the EA app is still updating or signing in, keep waiting.",
+                "Game Not Started", "Restart EA App", "Keep Waiting", () => cancelToken.IsCancellationRequested || IsGameRunning(gameName));
+            cancelToken.ThrowIfCancellationRequested();
+
+            // closing the EA app would close the game too
+            if (answer == MessageBoxResult.Yes && IsGameRunning(gameName))
+                return;
+
+            if (answer != MessageBoxResult.Yes)
+            {
+                ask = answer == MessageBoxResult.None;
+                return;
+            }
+
+            App.Logger.Log("Restarting the EA app and launching the game again");
+            logger.Log("Restarting the EA app");
+            if (!KillPlatformProcess(LaunchPlatform.EADesktop))
+            {
+                ask = false;
+                return;
+            }
+
+            StartPlatform(LaunchPlatform.EADesktop, logger, cancelToken);
+            cancelToken.ThrowIfCancellationRequested();
+            if (!IsGameRunning(gameName))
+                FrostyModExecutor.LaunchGameAgain();
+        }
+
         public override Action<ILogger, PluginManagerType, CancellationToken> PostLaunchAction => new Action<ILogger, PluginManagerType, CancellationToken>((ILogger logger, PluginManagerType type, CancellationToken cancelToken) =>
         {
             // only run platform launch system when PlatformLaunchingEnabled is true
-            if (Config.Get("PlatformLaunchingEnabled", false, ConfigScope.Game) && !IsDatapathFixEnabled())
+            if (Config.Get("PlatformLaunchingEnabled", false, ConfigScope.Game) && !IsDatapathFixEnabled() && m_selectedPlatform != null)
             {
                 var platform = (LaunchPlatform)Enum.Parse(typeof(LaunchPlatform), Config.Get("Platform", "Origin", ConfigScope.Game));
 
@@ -160,11 +229,30 @@ namespace LaunchPlatformPlugin.Actions
                     try
                     {
                         Process gameProcess = null;
+                        Stopwatch watch = Stopwatch.StartNew();
+                        bool ask = platform == LaunchPlatform.EADesktop && FrostyModExecutor.CanLaunchGameAgain && !WineSupport.IsWine;
 
                         // needed to weed out false launch by Steam
-                        while (gameProcess == null || gameProcess.HasExited)
+                        while (gameProcess == null || HasExited(gameProcess))
                         {
-                            gameProcess = WaitForProcess(ProfilesLibrary.ProfileName, cancelToken, false, logger);
+                            gameProcess = WaitForProcess(ProfilesLibrary.ProfileName, cancelToken, watch, ask ? AskRestartSeconds : RelaunchWaitSeconds, false, logger);
+                            if (gameProcess == null)
+                            {
+                                if (ask)
+                                {
+                                    AskRestartEaApp(logger, cancelToken, ref ask);
+                                    logger.Log("Waiting for game to launch");
+                                    watch.Restart();
+                                    continue;
+                                }
+
+                                App.Logger.LogWarning("Launch Platform: the game still isn't running after {0} seconds, so Frosty stopped waiting for it", RelaunchWaitSeconds);
+                                break;
+                            }
+
+                            // the EA app may be about to start the next one
+                            if (HasExited(gameProcess))
+                                watch.Restart();
                         }
 
                         // [Fork] watching only this process closed Steam and the EA app as soon as it handed the launch over to them
@@ -172,11 +260,12 @@ namespace LaunchPlatformPlugin.Actions
                         string gameName = ProfilesLibrary.ProfileName;
                         Platform selectedPlatform = m_selectedPlatform;
                         bool relaunch = m_shouldRelaunchPlatform;
+                        bool found = gameProcess != null;
                         new Thread(() =>
                         {
                             try
                             {
-                                CloseLaunchersAfterGame(gameName, launchId, selectedPlatform, relaunch);
+                                CloseLaunchersAfterGame(gameName, launchId, selectedPlatform, relaunch, found);
                             }
                             catch (Exception e)
                             {
@@ -201,13 +290,14 @@ namespace LaunchPlatformPlugin.Actions
         }
 
         // Closes and relaunches platform process without the environmental variables, once no copy of the game is running
-        private void CloseLaunchersAfterGame(string gameName, int launchId, Platform selectedPlatform, bool relaunch)
+        private void CloseLaunchersAfterGame(string gameName, int launchId, Platform selectedPlatform, bool relaunch, bool found)
         {
             Stopwatch notRunning = Stopwatch.StartNew();
             Stopwatch running = new Stopwatch();
             bool played = false;
+            int startSeconds = found ? RelaunchWaitSeconds : SlowLauncherSeconds;
 
-            while (notRunning.Elapsed.TotalSeconds < (played ? ClosedWaitSeconds : RelaunchWaitSeconds))
+            while (notRunning.Elapsed.TotalSeconds < (played ? ClosedWaitSeconds : startSeconds))
             {
                 Thread.Sleep(1000);
 
@@ -218,6 +308,8 @@ namespace LaunchPlatformPlugin.Actions
                 {
                     notRunning.Restart();
                     running.Start();
+                    found = true;
+                    startSeconds = RelaunchWaitSeconds;
                     played |= running.Elapsed.TotalSeconds >= PlayedSeconds;
                 }
                 else
@@ -226,19 +318,36 @@ namespace LaunchPlatformPlugin.Actions
                 }
             }
 
+            // the player may be using the launcher for something else by now
+            if (!found)
+                return;
+
             lock (m_launchLock)
             {
                 // a newer launch has taken over the launchers
                 if (launchId != m_launchId)
                     return;
 
-                string reason = played ? $"{gameName} closed" : $"{gameName} hasn't run for {RelaunchWaitSeconds}s";
+                string reason = played ? $"{gameName} closed" : $"{gameName} hasn't run for {startSeconds}s";
                 DiagnosticLog.Log($"Launch Platform: {reason}, closing the launchers{(relaunch ? " and starting " + selectedPlatform.ProcessName + " again" : "")}");
                 KillPlatformProcesses();
                 if (relaunch)
                 {
                     FrostyModExecutor.ExecuteProcess(selectedPlatform.Path, "");
                 }
+            }
+        }
+
+        private static bool HasExited(Process process)
+        {
+            try
+            {
+                return process.HasExited;
+            }
+            catch (Win32Exception)
+            {
+                // Windows doesn't let Frosty look at a game that runs as admin
+                return false;
             }
         }
 
@@ -271,11 +380,28 @@ namespace LaunchPlatformPlugin.Actions
             FrostyModExecutor.ExecuteProcess(platformPath, "", false, false, env);
         }
 
-        private string FindPlatformPath(string key, string value)
+        private static string FindPlatformPath(Platform platform)
         {
-            using (RegistryKey lmKey = Registry.LocalMachine.OpenSubKey($"SOFTWARE\\WOW6432Node\\{key}"))
+            using (RegistryKey lmKey = Registry.LocalMachine.OpenSubKey($"SOFTWARE\\WOW6432Node\\{platform.RegistryKey}"))
             {
-                return lmKey != null ? (string)lmKey.GetValue(value) : null;
+                return (lmKey != null ? (string)lmKey.GetValue(platform.RegistryValue) : null) + platform.AdditionalExecutablePath;
+            }
+        }
+
+        internal static bool IsEaAppInstalled()
+        {
+            return File.Exists(FindPlatformPath(new EADesktopPlatform()));
+        }
+
+        private static void ApplyDefaults()
+        {
+            try
+            {
+                LaunchDefaults.Apply();
+            }
+            catch (Exception e)
+            {
+                App.Logger.LogWarning("Launch Platform couldn't check its settings: {0}", e.Message);
             }
         }
 
@@ -292,10 +418,11 @@ namespace LaunchPlatformPlugin.Actions
             }
         }
 
-        private Process WaitForProcess(string name, CancellationToken cancelToken, bool exactMatch = false, ILogger logger = null)
+        // null once 'watch' reaches the longest wait
+        private Process WaitForProcess(string name, CancellationToken cancelToken, Stopwatch watch, int longestSeconds, bool exactMatch = false, ILogger logger = null)
         {
             Process foundProcess = null;
-            while (true)
+            while (watch.Elapsed.TotalSeconds < longestSeconds)
             {
                 cancelToken.ThrowIfCancellationRequested();
 
@@ -322,31 +449,72 @@ namespace LaunchPlatformPlugin.Actions
                     logger?.Log($"Waiting for {foundProcess.ProcessName}");
                     try
                     {
-                        foundProcess.WaitForInputIdle();
+                        Stopwatch idleWatch = Stopwatch.StartNew();
+                        while (!foundProcess.WaitForInputIdle(250) && !HasExited(foundProcess) && idleWatch.Elapsed.TotalSeconds < IdleWaitSeconds)
+                            cancelToken.ThrowIfCancellationRequested();
                     }
-                    catch (InvalidOperationException)
+                    catch (Exception e) when (e is InvalidOperationException || e is Win32Exception)
                     {
-                        // not a graphic UI
+                        // not a graphic UI, or Windows doesn't let Frosty look at it
                     }
 
                     return foundProcess;
                 }
+
+                Thread.Sleep(100);
             }
+            return null;
         }
 
-        private void KillPlatformProcess(LaunchPlatform platform)
+        // false when it's still running, e.g. started as admin
+        private bool KillPlatformProcess(LaunchPlatform platform)
         {
-            Process platformProcess = GetProcessByName(m_platforms[platform].ProcessName);
-            if (platformProcess != null)
+            string name = m_platforms[platform].ProcessName;
+            bool closed = true;
+            foreach (Process process in Process.GetProcessesByName(name))
             {
-                platformProcess.Kill();
+                using (process)
+                {
+                    try
+                    {
+                        // another Windows user's launcher
+                        if (process.SessionId != Process.GetCurrentProcess().SessionId)
+                            continue;
+
+                        try
+                        {
+                            process.Kill();
+                        }
+                        catch (Win32Exception)
+                        {
+                            // may be closing already
+                        }
+
+                        // [Fork] a launcher started while the old one is still closing hands over to that one
+                        closed &= process.WaitForExit(CloseWaitMilliseconds);
+                    }
+                    catch (InvalidOperationException)
+                    {
+                        // already closed
+                    }
+                    catch (Win32Exception)
+                    {
+                        closed = false;
+                    }
+                }
             }
+
+            if (!closed)
+                App.Logger.LogWarning("Launch Platform couldn't close {0}. If the game doesn't start or has no mods, close it yourself and launch again", name);
+            return closed;
         }
 
         private void KillPlatformProcesses()
         {
             KillPlatformProcess(LaunchPlatform.Origin);
-            KillPlatformProcess(LaunchPlatform.Steam);
+            // [Fork] an EA app copy has nothing to do with Steam, which may be in use for something else
+            if (m_selectedPlatform != m_platforms[LaunchPlatform.EADesktop] || !LaunchDefaults.IsEaAppCopy())
+                KillPlatformProcess(LaunchPlatform.Steam);
             KillPlatformProcess(LaunchPlatform.EpicGamesLauncher);
             KillPlatformProcess(LaunchPlatform.EADesktop);
         }

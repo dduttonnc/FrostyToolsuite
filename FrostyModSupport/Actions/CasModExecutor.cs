@@ -101,9 +101,9 @@ namespace Frosty.ModSupport
 
             private void Run()
             {
+                NativeWriter casWriter = null;
                 try
                 {
-                    NativeWriter casWriter = null;
                     int casFileIndex = 0;
 
                     Dictionary<int, BundleInfo> bundles = new Dictionary<int, BundleInfo>();
@@ -185,6 +185,7 @@ namespace Frosty.ModSupport
                         // check for modified bundles
                         foreach (int bundleHash in parent.m_modifiedBundles.Keys)
                         {
+                            parent.m_cancelToken.ThrowIfCancellationRequested();
                             if (bundles.ContainsKey(bundleHash))
                             {
                                 // modify
@@ -885,6 +886,7 @@ namespace Frosty.ModSupport
                             string modSbPath = string.Format("{0}\\{1}.sb", modPath, SuperBundleInfo.Name);
                             sbWriter = new NativeWriter(new FileStream(modSbPath, FileMode.Create, FileAccess.Write));
                         }
+                        using (sbWriter)
                         using (DbWriter writer = new DbWriter(new FileStream(fi.FullName, FileMode.Create, FileAccess.Write)))
                         {
                             writer.Write(0x01CED100);
@@ -1137,7 +1139,6 @@ namespace Frosty.ModSupport
                                     sbWriter.Write(modDefaultWriter.ToByteArray());
                                 }
                             }
-                            sbWriter?.Close();
                         }
                     }
                     modDefaultWriter.Close();
@@ -1156,6 +1157,7 @@ namespace Frosty.ModSupport
                                 string modSbPath = string.Format("{0}\\{1}.sb", modPath, sbName);
                                 sbWriter = new NativeWriter(new FileStream(modSbPath, FileMode.Create, FileAccess.Write));
                             }
+                            using (sbWriter)
                             using (DbWriter writer = new DbWriter(new FileStream(fi.FullName, FileMode.Create, FileAccess.Write)))
                             {
                                 writer.Write(0x01CED100);
@@ -1409,7 +1411,6 @@ namespace Frosty.ModSupport
                                         sbWriter.Write(modSplitWriters[splitIndex].ToByteArray());
                                     }
                                 }
-                                sbWriter?.Close();
                             }
                         }
                         modSplitWriters[splitIndex].Close();
@@ -1446,6 +1447,7 @@ namespace Frosty.ModSupport
                 {
                     Exception = e;
                     DiagnosticLog.Log($"Superbundle {SuperBundleInfo.Name} failed: {e}");
+                    CloseAfterError(casWriter);
                 }
             }
 

@@ -29,6 +29,7 @@
                     case ProfileVersion.DeadSpace: return 4;
                     case ProfileVersion.NeedForSpeedUnbound: return 4;
                     case ProfileVersion.PlantsVsZombiesGardenWarfare2: return 2;
+                    case ProfileVersion.StarWarsBattlefrontII: return 3;
                     default: return 2;
                 }
             }

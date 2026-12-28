@@ -583,7 +583,7 @@ namespace SharpSevenZip
         {
             using (var stream = new UnmanagedMemoryStream((byte*)(data + offset).ToPointer(), size))
             {
-                byte[] buffer = System.Buffers.ArrayPool<byte>.Shared.Rent(8192);
+                byte[] buffer = System.Buffers.ArrayPool<byte>.Shared.Rent(Math.Min(size, 256 * 1024));
                 try
                 {
                     int bytesRead;

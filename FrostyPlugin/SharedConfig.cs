@@ -27,7 +27,7 @@ namespace Frosty.Core
         private static readonly HashSet<string> s_globalKeys = new HashSet<string>()
         {
             "UseSteamProtocol", "EarlyModLoader", "SteamNoRestart", "SteamNoRestartAsk", "DisableShaderCacheSymLink", "DisableLaunchProcessCheck", "TerminateStuckGame",
-            "MaxCasFileSize", "UseAltSymLink",
+            "MaxCasFileSize", "UseAltSymLink", "MinFreeSpaceGB",
             "PrintLog", "DiagnosticLogging", "AutoLogCleanup", "LogCleanupDays",
             "Theme", "DragonAgeDayTheme", "ColumnDividers", "SmoothResize", "ProgressView",
             "WorkerThreads", "WorkerPriority",
@@ -37,10 +37,11 @@ namespace Frosty.Core
         private static readonly HashSet<string> s_gameKeys = new HashSet<string>()
         {
             "CommandLineArgs",
-            "DatapathFixEnabled", "DatapathFixFirstLaunch", "DatapathFixLinuxChecked",
-            "PlatformLaunchingEnabled", "Platform", "ShouldRelaunchPlatform",
+            "DatapathFixEnabled", "DatapathFixFirstLaunch", "DatapathFixLinuxChecked", "DatapathFixTurnedOffFor",
+            "PlatformLaunchingEnabled", "Platform", "ShouldRelaunchPlatform", "PlatformLaunchingChecked",
             DaiPatchVersion.VersionKey, DaiPatchVersion.AskKey, Windows.DaiPatchVersionOptionsData.ShadowRepairKey, Windows.DaiPatchVersionOptionsData.HairLodKey, Windows.DaiPatchVersionOptionsData.CombineBundleEditsKey,
             Windows.VeilguardOptionsData.DepthRepairKey,
+            Windows.BattlefrontOptionsData.ModelMemoryKey,
             Windows.DeadSpaceOptionsData.AddOnsKey, Windows.DeadSpaceOptionsData.SaveFilesKey, Windows.DeadSpaceOptionsData.FirstStartMessageKey, Windows.DeadSpaceOptionsData.SteamFirstKey, Windows.DeadSpaceOptionsData.SteamWaitKey,
             DeadSpaceOtherFrosty.CheckKey, DeadSpaceOtherFrosty.FilesNoAskKey, DeadSpaceOtherFrosty.DataNoAskKey,
             MirrorsEdgeOfflineFix.EnabledKey,

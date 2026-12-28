@@ -353,7 +353,7 @@ namespace Frosty.ModSupport
                         ms.Dispose();
 
                         DataRefs.Add(newSha1);
-                        FileInfos.Add(new CasFileEntry{ Entry = null, FileInfo = bundleFile });
+                        FileInfos.Add(new CasFileEntry{ Entry = null, FileInfo = bundleFile, IsBundle = true });
                         parent.m_archiveData.TryAdd(newSha1, new ArchiveInfo() { Data = bundleBuffer });
                     }
                 }
