@@ -240,6 +240,8 @@ namespace FrostyModManager
             clearNewButton.Visibility = NewMods.Current.AnyNew ? Visibility.Visible : Visibility.Collapsed;
             if (workbench)
                 UpdateWorkbenchNew();
+            if (unreal)
+                UpdateUnrealNew();
         }
 
         private void clearNewButton_Click(object sender, RoutedEventArgs e)

@@ -10,8 +10,12 @@ namespace FrostyModManager.Controls
     // [Fork] the Unreal layout's mod tiles: rows of equal tiles, and only the ones on or next to the screen exist
     public class ModTilesPanel : VirtualizingPanel, IScrollInfo
     {
-        private const double MinTileWidth = 150;
-        private const double TileHeight = 178;
+        public static readonly DependencyProperty MinTileWidthProperty = DependencyProperty.Register(nameof(MinTileWidth), typeof(double), typeof(ModTilesPanel), new FrameworkPropertyMetadata(150.0, FrameworkPropertyMetadataOptions.AffectsMeasure));
+        public double MinTileWidth { get => (double)GetValue(MinTileWidthProperty); set => SetValue(MinTileWidthProperty, value); }
+
+        public static readonly DependencyProperty TileHeightProperty = DependencyProperty.Register(nameof(TileHeight), typeof(double), typeof(ModTilesPanel), new FrameworkPropertyMetadata(178.0, FrameworkPropertyMetadataOptions.AffectsMeasure));
+        public double TileHeight { get => (double)GetValue(TileHeightProperty); set => SetValue(TileHeightProperty, value); }
+
         private const double WheelStep = 90;
         private const double LineStep = 30;
 
@@ -20,7 +24,7 @@ namespace FrostyModManager.Controls
         private double offset;
         private int columns = 1;
         private int firstShown; // stays in view when the number of columns changes
-        private double tileWidth = MinTileWidth;
+        private double tileWidth;
 
         protected override Size MeasureOverride(Size availableSize)
         {

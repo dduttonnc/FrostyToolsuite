@@ -21,6 +21,8 @@ namespace FrostyModManager
     public partial class MainWindow
     {
         private const string TilesKey = "UnrealTiles";
+        private const string TileSizeKey = "UnrealTileSize";
+        private static readonly string[] TileSizes = { "Small", "Medium", "Large" };
         private const string SideWidthKey = "UnrealDetailsWidth";
         private const string TopShareKey = "UnrealLoadOrderShare";
         private static readonly bool ShowNexusTab = true; // false hides the Nexus Catalogue teaser
@@ -78,6 +80,7 @@ namespace FrostyModManager
             ui.LogFolderButton.Click += openLogFolder_Click;
             ui.FoldersToggle.Click += (s, e) => SetCategoryListOn(ui.FoldersToggle.IsChecked == true);
             ui.TilesToggle.Click += (s, e) => SetUnrealTiles(true);
+            ui.TileSizeButton.Click += (s, e) => OpenTileSizeMenu();
             ui.ListToggle.Click += (s, e) => SetUnrealTiles(false);
             ui.NexusTab.Visibility = ShowNexusTab ? Visibility.Visible : Visibility.Collapsed;
             foreach (RadioButton tab in new[] { ui.CollectionTab, ui.NotInstalledTab, ui.NexusTab })
@@ -507,6 +510,29 @@ namespace FrostyModManager
             }
         }
 
+        private static string TileSize
+        {
+            get
+            {
+                string size = Config.Get<string>(TileSizeKey, TileSizes[0]);
+                return TileSizes.Contains(size) ? size : TileSizes[0];
+            }
+        }
+
+        private void OpenTileSizeMenu()
+        {
+            ContextMenu menu = new ContextMenu { PlacementTarget = ui.TileSizeButton, Placement = PlacementMode.Bottom };
+            foreach (string size in TileSizes)
+            {
+                menu.Items.Add(ShowMenuItem(size, unrealTiles && size == TileSize, () =>
+                {
+                    Config.Add(TileSizeKey, size);
+                    SetUnrealTiles(true);
+                }));
+            }
+            menu.IsOpen = true;
+        }
+
         private void ShowUnrealList()
         {
             ui.FoldersToggle.IsChecked = v2CategoryListOn;
@@ -515,9 +541,10 @@ namespace FrostyModManager
             ShowV2Columns(!unrealTiles);
             if (unrealTiles)
             {
-                availableModsList.ItemTemplate = (DataTemplate)ui.FindResource("TileTemplate");
-                availableModsList.ItemContainerStyle = (Style)ui.FindResource("TileStyle");
-                availableModsList.ItemsPanel = (ItemsPanelTemplate)ui.FindResource("TilesPanel");
+                string size = TileSize;
+                availableModsList.ItemTemplate = (DataTemplate)ui.FindResource(size == "Small" ? "SmallTileTemplate" : "TileTemplate");
+                availableModsList.ItemContainerStyle = (Style)ui.FindResource(size + "TileStyle");
+                availableModsList.ItemsPanel = (ItemsPanelTemplate)ui.FindResource(size + "TilesPanel");
             }
             else
             {
@@ -644,12 +671,16 @@ namespace FrostyModManager
 
         #region -- Status --
 
-        private void UpdateUnrealCounts()
+        private void UpdateUnrealNew()
         {
             int fresh = NewMods.Current.AnyNew ? availableMods.Count(NewMods.Current.IsNew) : 0;
             ui.NewStatusText.Text = fresh + " new";
             ui.NewStatus.Visibility = fresh > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
 
+        private void UpdateUnrealCounts()
+        {
+            UpdateUnrealNew();
             int applied = selectedPack?.AppliedMods.Count(mod => !mod.IsSeparator) ?? 0;
             int enabled = selectedPack?.AppliedMods.Count(mod => !mod.IsSeparator && mod.IsEnabled) ?? 0;
             ui.PackStatus.Text = applied == 0 ? V2PackTitle + ": no mods yet" : V2PackTitle + ": " + enabled + " of " + applied + " enabled";
