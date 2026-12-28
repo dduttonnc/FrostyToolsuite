@@ -2,6 +2,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Threading;
 
 namespace Frosty.Controls
 {
@@ -159,6 +160,41 @@ namespace Frosty.Controls
         {
             bool rememberAction = false;
             return ShowInternal(text, title, MessageBoxButton.YesNoCancel, false, ref rememberAction, yesText, noText);
+        }
+
+        // [Fork] Yes and No with other texts, closes itself with None once closeWhen is true
+        public static MessageBoxResult ShowYesNo(string text, string title, string yesText, string noText, Func<bool> closeWhen)
+        {
+            return Application.Current.Dispatcher.Invoke(() =>
+            {
+                FrostyMessageBox window = new FrostyMessageBox
+                {
+                    Text = text,
+                    Title = title,
+                    Buttons = MessageBoxButton.YesNo,
+                    YesText = yesText,
+                    NoText = noText
+                };
+
+                DispatcherTimer timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+                timer.Tick += (s, e) =>
+                {
+                    try
+                    {
+                        if (closeWhen())
+                            window.RequestClose(MessageBoxResult.None);
+                    }
+                    catch (Exception)
+                    {
+                        // checked again at the next tick
+                    }
+                };
+                window.Closed += (s, e) => timer.Stop();
+                timer.Start();
+
+                window.ShowDialog();
+                return window.MessageBoxResult;
+            });
         }
 
         private static MessageBoxResult ShowInternal(string text, string title, MessageBoxButton button, bool rememberActionPrompt, ref bool rememberAction, string yesText = "Yes", string noText = "No")

@@ -1683,6 +1683,8 @@ namespace Frosty.ModSupport
 
         public int Run(FileSystemManager inFs, CancellationToken cancelToken, ILogger inLogger, string rootPath, string modPackName, string additionalArgs, params string[] modPaths)
         {
+            s_launchAgain = null;
+
             // [Fork] a second Mod Manager warns before it ends this one part way through
             using (CheckOnly ? null : InstanceMarks.Set(InstanceMarks.ApplyingMods))
             {
@@ -3939,8 +3941,27 @@ namespace Frosty.ModSupport
             return highest;
         }
 
+        private static Action s_launchAgain;
+
+        public static bool CanLaunchGameAgain => s_launchAgain != null;
+
+        // [Fork] the last launch once more, for Launch Platform
+        public static void LaunchGameAgain()
+        {
+            try
+            {
+                s_launchAgain?.Invoke();
+            }
+            catch (Exception ex)
+            {
+                App.Logger.Log("Error Launching Game: " + ex);
+            }
+        }
+
         public static void LaunchGame(string basePath, string modDirName, string modDataPath, string additionalArgs)
         {
+            s_launchAgain = () => LaunchGame(basePath, modDirName, modDataPath, additionalArgs);
+
             string gameExecutable = Path.Combine(basePath, $"{ProfilesLibrary.ProfileName}.exe");
             string dataPathArgument = $"-dataPath \"{modDataPath.Trim('\\')}\" {additionalArgs}";
 
