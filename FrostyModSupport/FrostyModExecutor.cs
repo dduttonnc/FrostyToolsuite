@@ -600,6 +600,22 @@ namespace Frosty.ModSupport
         // [DAV fix] set when two or more mods change the root description file, so their bundle lists are combined
         private SwapLibraryActionHandler m_swapLibrary;
 
+        // [Fork] another Frosty version (e.g. the Frosty Linux Patch) writes mods.json in its own format, which stopped the launch
+        private static List<ModInfo> ReadModsJson(string path)
+        {
+            try
+            {
+                List<ModInfo> mods = JsonConvert.DeserializeObject<List<ModInfo>>(File.ReadAllText(path));
+                if (mods != null && !mods.Contains(null))
+                    return mods;
+            }
+            catch (JsonException e)
+            {
+                DiagnosticLog.Log($"mods.json: {e.Message}");
+            }
+            return null;
+        }
+
         // an option that changes what is written is part of the marker, so switching it rebuilds ModData once
         // [Fork] the marker also notes when mods.json was written, so ModData another Frosty version rebuilt is noticed
         private string ModsJsonStamp(string modDataPath)
@@ -1799,14 +1815,19 @@ namespace Frosty.ModSupport
             }
             else
             {
-                List<ModInfo> oldModInfoList = JsonConvert.DeserializeObject<List<ModInfo>>(File.ReadAllText(Path.Combine(modDataPath, m_patchPath, "mods.json")));
+                List<ModInfo> oldModInfoList = ReadModsJson(Path.Combine(modDataPath, m_patchPath, "mods.json"));
                 currentModInfoList = GenerateModInfoList(modPaths, rootPath);
 
                 // check if the mod data needs recreating
                 // ie. mod change or patch
                 bool hashMatch = true;
 
-                if (oldModInfoList.SequenceEqual(currentModInfoList))
+                if (oldModInfoList == null)
+                {
+                    hashMatch = false;
+                    App.Logger.Log("ModData is damaged or was made by another version of Frosty, rebuilding");
+                }
+                else if (oldModInfoList.SequenceEqual(currentModInfoList))
                 {
                     for (int i = 0; i < oldModInfoList.Count; i++)
                     {

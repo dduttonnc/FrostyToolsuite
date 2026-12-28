@@ -6,6 +6,7 @@ using LaunchPlatformPlugin.Options;
 using Microsoft.Win32;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading;
@@ -89,8 +90,19 @@ namespace LaunchPlatformPlugin.Actions
         private const int ClosedWaitSeconds = 10;
         private const int PlayedSeconds = 30;
 
+        // the launcher may still be updating or signing in when Frosty stops waiting for the game
+        private const int SlowLauncherSeconds = 900;
+
+        // [Fork] the launch waited forever when the launcher or the game didn't start, or hung while starting
+        private const int PlatformWaitSeconds = 180;
+        private const int IdleWaitSeconds = 30;
+
         public override Action<ILogger, PluginManagerType, CancellationToken> PreLaunchAction => new Action<ILogger, PluginManagerType, CancellationToken>((ILogger logger, PluginManagerType type, CancellationToken cancelToken) =>
         {
+            // a watcher from the last launch must not close the launchers this one uses
+            lock (m_launchLock)
+                m_launchId++;
+
             // only run platform launch system when PlatformLaunchingEnabled is true
             if (Config.Get("PlatformLaunchingEnabled", false, ConfigScope.Game))
             {
@@ -99,10 +111,6 @@ namespace LaunchPlatformPlugin.Actions
                     App.Logger.LogWarning("Launch Platform skipped: DatapathFix is enabled for this game, and the two can't be used together");
                     return;
                 }
-
-                // a watcher from the last launch must not close the launcher started below
-                lock (m_launchLock)
-                    m_launchId++;
 
                 var platform = (LaunchPlatform)Enum.Parse(typeof(LaunchPlatform), Config.Get("Platform", "Origin", ConfigScope.Game));
                 m_selectedPlatform = m_platforms[platform];
@@ -136,7 +144,8 @@ namespace LaunchPlatformPlugin.Actions
                 logger.Log("Waiting for platform");
                 try
                 {
-                    WaitForProcess(m_selectedPlatform.ProcessName, cancelToken, true, logger);
+                    if (WaitForProcess(m_selectedPlatform.ProcessName, cancelToken, Stopwatch.StartNew(), PlatformWaitSeconds, true, logger) == null)
+                        App.Logger.LogWarning("Launch Platform: {0} didn't start within {1} seconds, launching the game anyway", m_selectedPlatform.ProcessName, PlatformWaitSeconds);
                 }
                 catch (OperationCanceledException)
                 {
@@ -160,11 +169,17 @@ namespace LaunchPlatformPlugin.Actions
                     try
                     {
                         Process gameProcess = null;
+                        Stopwatch watch = Stopwatch.StartNew();
 
                         // needed to weed out false launch by Steam
-                        while (gameProcess == null || gameProcess.HasExited)
+                        while (gameProcess == null || HasExited(gameProcess))
                         {
-                            gameProcess = WaitForProcess(ProfilesLibrary.ProfileName, cancelToken, false, logger);
+                            gameProcess = WaitForProcess(ProfilesLibrary.ProfileName, cancelToken, watch, RelaunchWaitSeconds, false, logger);
+                            if (gameProcess == null)
+                            {
+                                App.Logger.LogWarning("Launch Platform: the game still isn't running after {0} seconds, so Frosty stopped waiting for it", RelaunchWaitSeconds);
+                                break;
+                            }
                         }
 
                         // [Fork] watching only this process closed Steam and the EA app as soon as it handed the launch over to them
@@ -172,11 +187,12 @@ namespace LaunchPlatformPlugin.Actions
                         string gameName = ProfilesLibrary.ProfileName;
                         Platform selectedPlatform = m_selectedPlatform;
                         bool relaunch = m_shouldRelaunchPlatform;
+                        bool found = gameProcess != null;
                         new Thread(() =>
                         {
                             try
                             {
-                                CloseLaunchersAfterGame(gameName, launchId, selectedPlatform, relaunch);
+                                CloseLaunchersAfterGame(gameName, launchId, selectedPlatform, relaunch, found);
                             }
                             catch (Exception e)
                             {
@@ -201,13 +217,14 @@ namespace LaunchPlatformPlugin.Actions
         }
 
         // Closes and relaunches platform process without the environmental variables, once no copy of the game is running
-        private void CloseLaunchersAfterGame(string gameName, int launchId, Platform selectedPlatform, bool relaunch)
+        private void CloseLaunchersAfterGame(string gameName, int launchId, Platform selectedPlatform, bool relaunch, bool found)
         {
             Stopwatch notRunning = Stopwatch.StartNew();
             Stopwatch running = new Stopwatch();
             bool played = false;
+            int startSeconds = found ? RelaunchWaitSeconds : SlowLauncherSeconds;
 
-            while (notRunning.Elapsed.TotalSeconds < (played ? ClosedWaitSeconds : RelaunchWaitSeconds))
+            while (notRunning.Elapsed.TotalSeconds < (played ? ClosedWaitSeconds : startSeconds))
             {
                 Thread.Sleep(1000);
 
@@ -218,6 +235,8 @@ namespace LaunchPlatformPlugin.Actions
                 {
                     notRunning.Restart();
                     running.Start();
+                    found = true;
+                    startSeconds = RelaunchWaitSeconds;
                     played |= running.Elapsed.TotalSeconds >= PlayedSeconds;
                 }
                 else
@@ -226,19 +245,36 @@ namespace LaunchPlatformPlugin.Actions
                 }
             }
 
+            // the player may be using the launcher for something else by now
+            if (!found)
+                return;
+
             lock (m_launchLock)
             {
                 // a newer launch has taken over the launchers
                 if (launchId != m_launchId)
                     return;
 
-                string reason = played ? $"{gameName} closed" : $"{gameName} hasn't run for {RelaunchWaitSeconds}s";
+                string reason = played ? $"{gameName} closed" : $"{gameName} hasn't run for {startSeconds}s";
                 DiagnosticLog.Log($"Launch Platform: {reason}, closing the launchers{(relaunch ? " and starting " + selectedPlatform.ProcessName + " again" : "")}");
                 KillPlatformProcesses();
                 if (relaunch)
                 {
                     FrostyModExecutor.ExecuteProcess(selectedPlatform.Path, "");
                 }
+            }
+        }
+
+        private static bool HasExited(Process process)
+        {
+            try
+            {
+                return process.HasExited;
+            }
+            catch (Win32Exception)
+            {
+                // Windows doesn't let Frosty look at a game that runs as admin
+                return false;
             }
         }
 
@@ -292,10 +328,11 @@ namespace LaunchPlatformPlugin.Actions
             }
         }
 
-        private Process WaitForProcess(string name, CancellationToken cancelToken, bool exactMatch = false, ILogger logger = null)
+        // null once 'watch' reaches the longest wait
+        private Process WaitForProcess(string name, CancellationToken cancelToken, Stopwatch watch, int longestSeconds, bool exactMatch = false, ILogger logger = null)
         {
             Process foundProcess = null;
-            while (true)
+            while (watch.Elapsed.TotalSeconds < longestSeconds)
             {
                 cancelToken.ThrowIfCancellationRequested();
 
@@ -322,16 +359,21 @@ namespace LaunchPlatformPlugin.Actions
                     logger?.Log($"Waiting for {foundProcess.ProcessName}");
                     try
                     {
-                        foundProcess.WaitForInputIdle();
+                        Stopwatch idleWatch = Stopwatch.StartNew();
+                        while (!foundProcess.WaitForInputIdle(250) && !HasExited(foundProcess) && idleWatch.Elapsed.TotalSeconds < IdleWaitSeconds)
+                            cancelToken.ThrowIfCancellationRequested();
                     }
-                    catch (InvalidOperationException)
+                    catch (Exception e) when (e is InvalidOperationException || e is Win32Exception)
                     {
-                        // not a graphic UI
+                        // not a graphic UI, or Windows doesn't let Frosty look at it
                     }
 
                     return foundProcess;
                 }
+
+                Thread.Sleep(100);
             }
+            return null;
         }
 
         private void KillPlatformProcess(LaunchPlatform platform)
