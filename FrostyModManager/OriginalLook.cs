@@ -27,8 +27,11 @@ namespace FrostyModManager
             }
             else
             {
-                FrostyThemeManager.SetLook(null, null);
-                BaseOptionsData.ApplyTheme();
+                FrostyThemeManager.ChangeTogether(() =>
+                {
+                    FrostyThemeManager.SetLook(null, null);
+                    BaseOptionsData.ApplyTheme();
+                });
             }
             return true;
         }

@@ -20,10 +20,15 @@ UI:
 - New Original layout (Options > Appearance, or the Themes menu): the look Frosty had before the themes, with every newer feature in it. Themes are greyed out while it's on, and your theme comes back when you pick another layout. Options and Load Profile keep their usual look, in the Original grays
 - The layouts have names now: Original, Modern Frosty (was UI Version 1, still the default) and Defunct (was UI Version 2)
 
+Performance:
+- Switching the layout or the theme is much faster, especially with many mods or big input folders
+- Defunct with Categories turned off no longer slows the whole window down after you switch to it. It built every row of the mod list at once, now it only builds the ones you see
+- Applied Mods only builds the rows you see too, which helps with long load orders
+- The settings are no longer saved once for every ticked mod each time the Applied Mods list is drawn
+
 Bug Fixes:
 - Floating Panes: the top bar and the other two windows no longer cover each other after switching to a layout with a taller bar
 - The text in the mod lists no longer turns bold after you switch tabs
-- Sorting and filtering many mods no longer gets slower after leaving the Defunct layout
 
 v1.8.1 - 2026.12.27.2
 --------

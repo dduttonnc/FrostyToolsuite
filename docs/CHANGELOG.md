@@ -20,10 +20,15 @@ Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[
 - `OriginalControls.xaml` holds the control styles from before the themes. `EnterOriginal` and `LeaveOriginal` change the main window's own values and put them back, like UIv2 does (`FrostyModManager/OriginalLook.cs` (new), `FrostyModManager/Themes/OriginalControls.xaml` (new), `FrostyModManager/Windows/MainWindow.Original.cs` (new), `FrostyModManager/Windows/MainWindow.xaml`, `FrostyModManager/Themes/Generic.xaml`, `FrostyModManager/App.xaml.cs`, `FrostyModManager/FrostyModManager.csproj`)
 - `LockThemes` greys out Theme and Dragon Age Day Theme while Original is picked (`FrostyPlugin/Windows/OptionsWindow.Sidebar.cs`)
 
+### Performance
+- A `GridView` list built every row for one layout pass each time its template was applied, and kept them all in Defunct with Categories off, because the template sets `CanContentScroll` to False and `BuildOnlyVisibleRows` only turned it on afterwards. The template now follows the attached property `FrostyListRows.OnlyVisible`, off by default so other lists stay as they are, on for Available Mods and Resources. `BuildOnlyVisibleRows` is gone (`FrostyControls/FrostyListRows.cs` (new), `FrostyControls/Themes/Generic.xaml`, `FrostyModManager/Themes/OriginalControls.xaml`, `FrostyModManager/Windows/MainWindow.xaml`, `FrostyModManager/Windows/MainWindow.ListTools.cs`, `FrostyModManager/Windows/MainWindow.UIv2.cs`)
+- `AppliedRowsPanel` replaces the `DockPanel` of the Applied Mods list. It keeps every row in its place, but takes the template away from rows far off the screen, so they have no contents to build or restyle. Each row remembers its own height, rows that were never built count with the usual height of their kind (`FrostyModManager/Controls/AppliedRowsPanel.cs` (new))
+- The tick boxes in Applied Mods use `Click` instead of `Checked` and `Unchecked`. Those were also raised for each ticked row that was built, and every one ran `FrostyPack.Refresh`, which saves the config. `ReplaceMod` and picking a pack relied on that, so they save themselves now. Picking the same pack again no longer adds a second `AppliedModsUpdated` handler (`FrostyModManager/Windows/MainWindow.xaml`, `FrostyModManager/Windows/MainWindow.xaml.cs`, `FrostyModManager/FrostyPack.cs`)
+- `FrostyThemeManager.ChangeTogether` puts all resource changes of a theme or layout switch between `BeginInit` and `EndInit`, so the windows refresh once for all of them (`FrostyControls/FrostyThemeManager.cs`, `FrostyModManager/OriginalLook.cs`, `FrostyModManager/Windows/MainWindow.Original.cs`)
+
 ### Bug fixes
 - Floating Panes: `FloatPanes` calls `MovePanesBelowBar` when the bar's height isn't the saved one, since it differs per layout and Font Size (`FrostyModManager/Windows/MainWindow.FloatingPanes.cs`)
 - The selected `FrostyTabItem` is SemiBold and its content inherited that after a tab change. The tab contents now set `FontWeight` Normal (`FrostyModManager/Windows/MainWindow.xaml`)
-- `BuildOnlyVisibleRows` also runs after `LeaveUIv2`, which left every mod row built (`FrostyModManager/Windows/MainWindow.UIv2.cs`)
 
 ## 1.8.1
 

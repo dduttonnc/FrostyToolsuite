@@ -43,8 +43,32 @@ namespace Frosty.Controls
         private static ResourceDictionary appliedTheme;
         private static string lookTheme;
         private static ResourceDictionary lookControls;
+        private static bool changingTogether;
 
         public static bool HasLook => lookControls != null;
+
+        // [Fork] each change to the application's resources goes through every element of every window, so a switch makes them all at once
+        public static void ChangeTogether(Action change)
+        {
+            ResourceDictionary resources = Application.Current?.Resources;
+            if (resources == null || changingTogether)
+            {
+                change();
+                return;
+            }
+
+            changingTogether = true;
+            resources.BeginInit();
+            try
+            {
+                change();
+            }
+            finally
+            {
+                changingTogether = false;
+                resources.EndInit();
+            }
+        }
 
         // [Fork] a layout with its own control styles, which also locks the theme. null takes both away again
         public static void SetLook(string themeName, ResourceDictionary controls)
@@ -53,16 +77,19 @@ namespace Frosty.Controls
             if (app == null)
                 return;
 
-            if (lookControls != null)
-                app.Resources.MergedDictionaries.Remove(lookControls);
-            lookControls = null;
-            lookTheme = themeName;
-            if (themeName != null)
-                Apply(themeName);
-            if (controls != null)
-                app.Resources.MergedDictionaries.Add(controls);
-            lookControls = controls;
-            FrostyIconSet.Refresh();
+            ChangeTogether(() =>
+            {
+                if (lookControls != null)
+                    app.Resources.MergedDictionaries.Remove(lookControls);
+                lookControls = null;
+                lookTheme = themeName;
+                if (themeName != null)
+                    Apply(themeName);
+                if (controls != null)
+                    app.Resources.MergedDictionaries.Add(controls);
+                lookControls = controls;
+                FrostyIconSet.Refresh();
+            });
         }
 
         // [Fork] a window that calls this before InitializeComponent keeps the usual controls
@@ -109,13 +136,16 @@ namespace Frosty.Controls
                 Source = new Uri("pack://application:,,,/FrostyControls;component/Themes/Colors/" + themeName + ".xaml", UriKind.Absolute)
             };
 
-            if (appliedTheme != null)
-                app.Resources.MergedDictionaries.Remove(appliedTheme);
-            app.Resources.MergedDictionaries.Add(theme);
+            ChangeTogether(() =>
+            {
+                if (appliedTheme != null)
+                    app.Resources.MergedDictionaries.Remove(appliedTheme);
+                app.Resources.MergedDictionaries.Add(theme);
 
-            appliedTheme = theme;
-            CurrentTheme = themeName;
-            FrostyIconSet.Refresh();
+                appliedTheme = theme;
+                CurrentTheme = themeName;
+                FrostyIconSet.Refresh();
+            });
             ThemeChanged?.Invoke(null, EventArgs.Empty);
         }
     }

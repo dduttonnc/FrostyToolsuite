@@ -71,9 +71,7 @@ namespace FrostyModManager
                 return false;
 
             AppliedMods[index] = new FrostyAppliedMod(newMod, AppliedMods[index].IsEnabled);
-
-            Config.Add(Name, ToConfigString(), ConfigScope.Pack);
-            AppliedModsUpdated?.Invoke(this, new RoutedEventArgs());
+            Refresh();
             return true;
         }
 

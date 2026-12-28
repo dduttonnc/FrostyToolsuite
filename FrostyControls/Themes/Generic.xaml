@@ -2194,7 +2194,7 @@
                             <Grid Margin="4">
                                 <ScrollContentPresenter Name="PART_ScrollContentPresenter"
                                                         KeyboardNavigation.DirectionalNavigation="Local"
-                                                        CanContentScroll="False"
+                                                        CanContentScroll="{TemplateBinding ctrl:FrostyListRows.OnlyVisible}"
                                                         CanHorizontallyScroll="False"
                                                         CanVerticallyScroll="False" />
                             </Grid>

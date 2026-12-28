@@ -22,10 +22,18 @@ namespace FrostyModManager
                 return;
 
             // these styles are built on the plain control styles, which have just changed
-            RebaseStyle("ModTooltipListViewItemStyle", typeof(ListViewItem));
-            RebaseStyle("DrawerItemStyle", typeof(ListBoxItem));
-            RebaseStyle("AppliedModItemStyle", typeof(ListBoxItem));
-            RebaseStyle("CollectionHeaderStyle", typeof(GridViewColumnHeader));
+            Resources.BeginInit();
+            try
+            {
+                RebaseStyle("ModTooltipListViewItemStyle", typeof(ListViewItem));
+                RebaseStyle("DrawerItemStyle", typeof(ListBoxItem));
+                RebaseStyle("AppliedModItemStyle", typeof(ListBoxItem));
+                RebaseStyle("CollectionHeaderStyle", typeof(GridViewColumnHeader));
+            }
+            finally
+            {
+                Resources.EndInit();
+            }
             ApplyOrderStyle();
         }
 

@@ -299,6 +299,7 @@
     <Compile Include="Compression\IDecompressor.cs" />
     <Compile Include="Compression\LZMA.cs" />
     <Compile Include="Config.cs" />
+    <Compile Include="Controls\AppliedRowsPanel.cs" />
     <Compile Include="Controls\FrostyModDescription.cs" />
     <Compile Include="Controls\SplashHeader.xaml.cs">
       <DependentUpon>SplashHeader.xaml</DependentUpon>

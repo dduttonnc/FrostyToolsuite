@@ -939,10 +939,10 @@ namespace FrostyModManager
             if (selectedPack == null)
                 return;
 
+            selectedPack.AppliedModsUpdated -= SelectedProfile_AppliedModsUpdated;
             selectedPack.AppliedModsUpdated += SelectedProfile_AppliedModsUpdated;
-            selectedPack.Refresh();
-
             Config.Add("SelectedPack", selectedPack.Name, ConfigScope.Game);
+            selectedPack.Refresh();
         }
 
         private void removeProfileButton_Click(object sender, RoutedEventArgs e)
@@ -1718,7 +1718,8 @@ namespace FrostyModManager
             return true;
         }
 
-        private void enabledCheckBox_Checked(object sender, RoutedEventArgs e) => selectedPack.Refresh();
+        // [Fork] not Checked and Unchecked: those also come when a row is built, and each one saved the settings
+        private void enabledCheckBox_Click(object sender, RoutedEventArgs e) => selectedPack.Refresh();
 
         private void installModButton_Click(object sender, RoutedEventArgs e)
         {

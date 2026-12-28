@@ -14,6 +14,10 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 - New Original layout: the look Frosty had before the themes, with every newer feature (Options > Appearance)
 - Layouts have names: Original, Modern Frosty (was UI Version 1) and Defunct (was UI Version 2)
 
+### Performance
+- Switching the layout or the theme is much faster, especially with many mods or big input folders
+- Defunct with Categories turned off no longer slows the whole window down
+
 ### Bug fixes
 - Floating Panes: the windows no longer cover each other after switching layouts
 - The text in the mod lists no longer turns bold after you switch tabs
