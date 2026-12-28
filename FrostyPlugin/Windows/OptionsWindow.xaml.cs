@@ -1661,6 +1661,7 @@ namespace Frosty.Core.Windows
             }
 
             Config.Save();
+            App.PluginManager.CleanUpTurnedOffDatapathFix();
 
             // the Editor's Share Settings With Mod Manager may have changed
             SharedConfig.Refresh(true);

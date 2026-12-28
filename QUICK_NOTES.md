@@ -20,8 +20,17 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 - Scrolling a long mod list is much smoother, and the scroll bar no longer jumps around
 - Expand All and Collapse All no longer stall with many mods
 
+### General
+- DatapathFix turns itself off for game copies that don't need it. Epic copies and most Steam copies on Windows keep it (Steam/Epic untested)
+
 ### Dead Space
 - The slow first start message comes back if the last start of the pack was cut short
+
+### Bug fixes
+- DatapathFix's leftover files are cleaned up at every launch, and the game's own exe comes back first (Steam/Epic untested)
+- Turning DatapathFix off puts the game's own exe back right away (found by Persephone)
+- Launch no longer hangs forever at "Waiting for..." with Launch Platform on (found by Persephone)
+- Linux: ModData made by another Frosty version no longer stops the launch
 
 ## 1.8.1
 

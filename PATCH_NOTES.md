@@ -31,9 +31,20 @@ Performance:
 - Expand All and Collapse All no longer stall with many mods, and they always include Not Installed
 - An opened mod collection stays open when you scroll past it
 
+General:
+- DatapathFix now turns itself off for copies that load mods without it: EA app copies, Steam copies of DAV and Dead Space, DAI and MEA Steam copies that launch through Steam, and Steam copies on Linux when Frosty is added to Steam as a non-Steam game. It happens once per game and the log says so. To use it anyway, turn it on again in Options > DatapathFix Options (Steam untested)
+- Epic copies and other Steam copies on Windows keep DatapathFix, since the EA app starts them without mods otherwise. The EA app can also install Epic copies, and those look like EA app copies. So if the Epic Games Launcher is on your PC, Frosty changes nothing and DatapathFix still asks its question
+- When DatapathFix is turned off by itself, Launch Platform is turned off with it if both were on. It was skipped before, and would start closing your launchers now
+
 Dead Space:
 - The message about a slow first start comes back if you closed the game early that time, because the shaders may not be finished. It stops once the pack has run for three minutes. Before, it came only once per pack
 - If you click Launch while Dead Space is still in that slow start, the question says so, since a black screen is normal then
+
+Bug Fixes:
+- The files DatapathFix leaves in the game folder (.orig.exe, .orig.par, .old and tmp) are now cleaned up at every launch, for Epic copies too. The game's own exe is put back first. If a store repair already made a new one, the old one is moved to Frosty's Backups folder (Steam/Epic untested)
+- Turning DatapathFix off in Options puts the game's own exe back right away. Before, that only happened the next time Frosty started, so the next launch could hang or start the game without mods (found by Persephone)
+- Launch Platform no longer waits forever at "Waiting for...". After 3 minutes without the launcher or the game, Frosty stops waiting and the log says why. Cancel also works while the game is starting (found by Persephone)
+- Linux: a ModData folder made by another Frosty version, like the Frosty Linux Patch, is now rebuilt. Before, Launch stopped with an error until you deleted the folder
 
 v1.8.1 - 2026.12.27.2
 --------
