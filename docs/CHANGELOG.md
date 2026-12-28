@@ -2,7 +2,7 @@
 
 The detail behind [PATCH_NOTES.md](../PATCH_NOTES.md): what changed in the code and which files. Same three sections, newest first:
 
-1. [Frosty by Tall Bear](#1-frosty-by-tall-bear): v1.0.6.4-dai.1 to v1.8.1
+1. [Frosty by Tall Bear](#1-frosty-by-tall-bear): v1.0.6.4-dai.1 to v1.8.2
 2. [J-Lyt's Frosty](#2-j-lyts-frosty): v1.0.7 builds
 3. [Original Frosty Toolsuite](#3-original-frosty-toolsuite): v1.0.0 to v1.0.6.4
 
@@ -11,6 +11,41 @@ Frosty Editor changes are in [EDITOR_CHANGELOG.md](EDITOR_CHANGELOG.md).
 # 1. Frosty by Tall Bear
 
 Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[DS fix]`, `[SWBF2 fix]`, `[MEC fix]`, `[NFSU fix]` and `[SWBF fix]` for those games' own changes, `[Linux fix]` for Wine and Proton).
+
+## 1.8.2 (not released yet)
+
+### Bug fixes
+- `NativeWriter` wrote names with `Encoding.Default`, which makes two bytes of an é when the Windows code page is UTF-8 (or 936). The bundle's name offsets counted one per letter, so every later name was read from the wrong place. `GetStringBytes` writes letters up to 0xFF as one byte, the way `NativeReader` reads them, and lengths and offsets now count the written bytes. Output on code page 1252 stays the same. SWBF2's ModData version goes from 2 to 3 (`FrostySdk/IO/NativeWriter.cs`, `FrostySdk/BaseProfile/BaseBinarySbWriter.cs`, `FrostyModSupport/Actions/StandardModExecutor.cs`, `FrostySdk/DataVersions.cs`)
+- Launch Platform: a launcher exe that isn't there is skipped with a warning in the log (`Plugins/LaunchPlatformPlugin/Actions/LaunchExecutionAction.cs`)
+- `DatapathFixFiles.CleanUp` runs before the launch plugins, before DatapathFix loads and after Options is saved with it off. It puts `.orig.exe` back with one `MoveFileEx`, then removes `.old`, `.orig.par` and `tmp`, only files the plugin made (`FrostyPlugin/DatapathFixFiles.cs`, `FrostyPlugin/Managers/PluginManager.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`)
+- An `.orig.exe` next to a full-size exe made every DatapathFix launch fail at its `File.Move`. It now goes to `Backups\DatapathFix\<date>` (`FrostyPlugin/DatapathFixFiles.cs`)
+- Launch Platform: `WaitForProcess` has a limit (180 s for the launcher and for the game, 30 s for `WaitForInputIdle`) and sleeps between looks. If the game shows up within 15 minutes after that, its launchers are still closed when it ends. Every launch now stops the watcher of the one before (`Plugins/LaunchPlatformPlugin/Actions/LaunchExecutionAction.cs`)
+- `ReadModsJson`: a mods.json that isn't our list (the Frosty Linux Patch writes an object) means a rebuild instead of a `JsonSerializationException` (`FrostyModSupport/FrostyModExecutor.cs`)
+
+### QoL
+- New `DiskSpace` and option `MinFreeSpaceGB` (default 10, 0 is off). `CheckRoomForBuild` compares the mods' data with the free space and the old ModData before anything is deleted, `CheckFreeSpace` looks again while bundles and archive data are written, and a "disk full" error takes the same way out. `StopForDiskSpace` waits for the bundle tasks, deletes the unfinished ModData and shows the message (`FrostyModSupport/DiskSpace.cs`, `FrostyModSupport/FrostyModExecutor.cs`, `FrostyModSupport/Actions/CasModExecutor.cs`, `FifaModExecutor.cs`, `HeatModExecutor.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyPlugin/SharedConfig.cs`, `FrostyPlugin/DiagnosticReport.cs`)
+- `InstallMods` moves new files into the Mods folder only once they're all unpacked. The replaced ones are kept aside until then and put back when a move fails. Damaged archives and archives with a password have their own message (`FrostyModManager/Windows/MainWindow.xaml.cs`)
+- `EndRunningGame`: Launch asks with End and Launch, End Game Only and Cancel (`FrostyMessageBox.ShowYesNoCancel`, new `YesText` and `NoText`, the buttons are now told apart by name). End Game Only returns false after the game is gone, so nothing is launched, and the Editor no longer runs the plugins' wait for the game then (`FrostyModSupport/FrostyModExecutor.cs`, `FrostyEditor/Windows/MainWindow.xaml.cs`, `FrostyModManager/Windows/MainWindow.xaml.cs`, `FrostyControls/FrostyMessageBox.cs`, `FrostyControls/Themes/Generic.xaml`)
+- `EndRunningGame`: "access denied" only leads to the admin prompt when `OpenProcess` refuses the right to end the process. Windows gives the same error for one that is already closing, which now counts as stuck and has its own message. The log has that reason and the exit code of `taskkill` (`FrostyModSupport/FrostyModExecutor.cs`)
+- Launch Platform: with `EADesktop`, `AskRestartEaApp` asks after 60 s without the game, ends the EA app, starts it again with `GAME_DATA_DIR` and repeats the launch (`FrostyModExecutor.LaunchGameAgain`). It never does while the game runs, because closing the EA app closes the game too. `FrostyMessageBox.ShowYesNo` can close itself, here once the game shows up. Not under Wine. `KillPlatformProcess` ends every process of that name in the player's own Windows session, waits up to 5 s for each and warns when one stays (`Plugins/LaunchPlatformPlugin/Actions/LaunchExecutionAction.cs`, `FrostyModSupport/FrostyModExecutor.cs`, `FrostyControls/FrostyMessageBox.cs`)
+
+### Performance
+- Archives are unpacked once into `FrostyInstalling` in the Mods folder with the new `IDecompressor.DecompressFiles`, then checked and moved. Each file used to be extracted twice, and in a solid 7z that starts over from the first file every time (`FrostyModManager/Compression/IDecompressor.cs`, `LZMA.cs`, `SharpSevenZip/ArchiveExtractCallback.cs`, `SharpSevenZip/StreamWrappers.cs`, `FrostyModManager/Windows/MainWindow.xaml.cs`)
+- SWBF2: data used by bundles in several catalogs is written once, in the catalog that is always installed, instead of once per catalog. The manifest entries point there (`FrostyModSupport/FrostyModExecutor.cs`, `FrostyModSupport/Actions/ManifestModExecutor.cs`)
+
+### General
+- `PluginManager.TurnOffUnneededDatapathFix` replaces `TurnOffDatapathFixForLinuxSteamCopy` and `SkipDatapathFixQuestionForSteamCopy`. `DatapathFixFiles.FindCopyWithoutNeed` names the copy: Steam (Dead Space, DAV, DAI and MEA with `steam_appid.txt`, on Linux what `LaunchGame` starts through Steam) or EA app (`__Installer` and no Epic Games Launcher on the PC). The store it was turned off for is kept in `DatapathFixTurnedOffFor` per game, so a player's own choice stays (`FrostyPlugin/DatapathFixFiles.cs` (new), `FrostyPlugin/Managers/PluginManager.cs`, `FrostyPlugin/SharedConfig.cs`)
+- DAI and MEA: the DatapathFix note in the log no longer calls a copy without store files an EA app copy when the Epic Games Launcher is installed (`FrostyPlugin/Managers/PluginManager.cs`)
+
+### SWBF2
+- `BattlefrontModelMemory` raises `MeshStreaming.PoolSize` to 999999 in `Scripts/Game.cfg` and `Scripts/UserOptions/Options/Graphics.lua` inside `initfs_Win32`, after the mods' own files are in, and never lowers a higher number. Option `BattlefrontMoreModelMemory` per game, off by default. With it on, ModData's marker has the size and date of the game's initfs, so a replaced one is noticed (`FrostyModSupport/BattlefrontModelMemory.cs` (new), `FrostyModSupport/FrostyModExecutor.cs`, `FrostySdk/Managers/FileSystemManager.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyPlugin/Windows/OptionsWindow.Sidebar.cs`, `FrostyPlugin/SharedConfig.cs`, `FrostyPlugin/DiagnosticReport.cs`)
+- A write protected `initfs_Win32` in ModData no longer stops a build (`FrostyModSupport/FrostyModExecutor.cs`, `FrostySdk/Managers/FileSystemManager.cs`)
+- `LaunchDefaults.Apply` turns Launch Platform on once for EA app copies (`PlatformLaunchingEnabled`, `EADesktop`, `ShouldRelaunchPlatform`), because `-dataPath` only reaches the first exe and the EA app then starts the game itself. `GAME_DATA_DIR` in the EA app's environment covers those starts. The key `PlatformLaunchingChecked` keeps a later change by the player. Skipped with DatapathFix on, under Wine and with the Epic Games Launcher installed (`Plugins/LaunchPlatformPlugin/LaunchDefaults.cs`, `Plugins/LaunchPlatformPlugin/Actions/LaunchExecutionAction.cs`, `FrostyPlugin/FrostyConfiguration.cs`, `FrostyPlugin/SharedConfig.cs`)
+- `TurnOffUnneededDatapathFix` leaves Launch Platform on for these copies (`FrostyPlugin/Managers/PluginManager.cs`)
+- `KillPlatformProcesses` no longer closes Steam for these copies (`Plugins/LaunchPlatformPlugin/Actions/LaunchExecutionAction.cs`)
+
+### Dead Space
+- `FrostyLastLaunch.txt` gets a third field, `ready`, once a start lasted 180 seconds or its close time isn't known. After a start of 20 to 180 seconds the field is `short` until then, and the slow start message is shown again. `EndRunningGame` writes the close time itself, and `SlowStartNote` adds a line to its question during the first 180 seconds (`FrostyModSupport/FrostyModExecutor.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`)
 
 ## 1.8.1
 
