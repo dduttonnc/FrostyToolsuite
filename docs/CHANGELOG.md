@@ -29,7 +29,7 @@ Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[
 - The Not Installed drawer starts to slide after the refreshed list is laid out (`FrostyModManager/Windows/MainWindow.InputMods.cs`)
 
 ### Dead Space
-- `FrostyLastLaunch.txt` gets a third field, `ready`, once a start lasted 180 seconds or its close time isn't known. Without it the slow start message is shown again after a start of 20 to 180 seconds. `EndRunningGame` writes the close time itself, and `SlowStartNote` adds a line to its question during the first 180 seconds (`FrostyModSupport/FrostyModExecutor.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`)
+- `FrostyLastLaunch.txt` gets a third field, `ready`, once a start lasted 180 seconds or its close time isn't known. After a start of 20 to 180 seconds the field is `short` until then, and the slow start message is shown again. `EndRunningGame` writes the close time itself, and `SlowStartNote` adds a line to its question during the first 180 seconds (`FrostyModSupport/FrostyModExecutor.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`)
 
 ## 1.8.1
 

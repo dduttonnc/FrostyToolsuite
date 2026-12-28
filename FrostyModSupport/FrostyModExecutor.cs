@@ -3202,6 +3202,9 @@ namespace Frosty.ModSupport
                 endOnly = answer == System.Windows.MessageBoxResult.No;
             }
 
+            // the question can stay open for a while, and Windows reuses process IDs
+            ids = GetRunningGameIds(processName, null);
+
             Logger.Log("Ending the running game");
             List<int> denied = new List<int>();
             foreach (int id in ids)
@@ -3285,6 +3288,8 @@ namespace Frosty.ModSupport
             DiagnosticLog.Log($"{step}: the game is still running (process ID {string.Join(", ", left)}), cancelled. Reason: {(stuck ? "not gone after the wait" : adminRefused ? "admin prompt declined" : "admin prompt failed")}");
             if (stuck)
             {
+                if (m_deadSpaceModData != null)
+                    MarkGameClosed(m_deadSpaceModData);
                 FrostyMessageBox.Show($"{gameName} (process ID {string.Join(", ", left)}) seems to be stuck while closing. Windows was told to end it{(endedAsAdmin ? " with admin rights" : "")}, but it was still there after {wait.Elapsed.TotalSeconds:0} seconds.{(endedAsAdmin ? "" : " Running Frosty as administrator usually doesn't help.")}\r\n\r\n1. Wait a minute. It may still close by itself.\r\n2. {(launching ? "Launch the game again from Frosty." : "Try again in Frosty.")}\r\n3. If you see this message again, restart your PC. Choose Restart instead of Shut down.",
                     "Frosty Toolsuite");
                 return false;
@@ -3347,16 +3352,19 @@ namespace Frosty.ModSupport
         private const int ShadersReadySeconds = 180;
 
         // an unknown close time counts as long enough, or the message would come back at every launch when Frosty closes after launching
-        private static bool ShadersReady(DateTime started, DateTime closed, bool markedReady) => markedReady || closed == DateTime.MaxValue || (closed - started).TotalSeconds >= ShadersReadySeconds;
+        private static bool ShadersReady(DateTime started, DateTime closed, string mark) => mark == ReadyMarker || closed == DateTime.MaxValue || (closed - started).TotalSeconds >= ShadersReadySeconds;
 
         // a few seconds can also be the game handing over to the EA app, which then starts it again
         private const int HandOverSeconds = 20;
 
-        private static bool CutShort(DateTime started, DateTime closed, bool markedReady) => !ShadersReady(started, closed, markedReady) && (closed - started).TotalSeconds >= HandOverSeconds;
+        private static bool CutShort(DateTime started, DateTime closed, string mark) => !ShadersReady(started, closed, mark) && (mark == ShortMarker || (closed - started).TotalSeconds >= HandOverSeconds);
+
+        // what the next start keeps from the last one
+        private static string NextMark(DateTime started, DateTime closed, string mark) => ShadersReady(started, closed, mark) ? ReadyMarker : CutShort(started, closed, mark) ? ShortMarker : "";
 
         private string SlowStartNote()
         {
-            if (m_deadSpaceModData == null || !TryReadLastLaunch(m_deadSpaceModData, out DateTime started, out DateTime closed, out bool ready) || ready || closed != DateTime.MaxValue)
+            if (m_deadSpaceModData == null || !TryReadLastLaunch(m_deadSpaceModData, out DateTime started, out DateTime closed, out string mark) || mark == ReadyMarker || closed != DateTime.MaxValue)
                 return "";
 
             double seconds = (DateTime.UtcNow - started).TotalSeconds;
@@ -3366,8 +3374,8 @@ namespace Frosty.ModSupport
         // [DS fix] Windows keeps shaders per exe path, so a new pack starts without any and looks frozen
         private static void ShowFirstStartMessage(string modDataPath)
         {
-            bool startedBefore = TryReadLastLaunch(modDataPath, out DateTime started, out DateTime closed, out bool ready);
-            if ((startedBefore ? !CutShort(started, closed, ready) : File.Exists(Path.Combine(modDataPath, LastStartFileName))) || !Config.Get<bool>(Frosty.Core.Windows.DeadSpaceOptionsData.FirstStartMessageKey, true, ConfigScope.Game))
+            bool startedBefore = TryReadLastLaunch(modDataPath, out DateTime started, out DateTime closed, out string mark);
+            if ((startedBefore ? !CutShort(started, closed, mark) : File.Exists(Path.Combine(modDataPath, LastStartFileName))) || !Config.Get<bool>(Frosty.Core.Windows.DeadSpaceOptionsData.FirstStartMessageKey, true, ConfigScope.Game))
                 return;
 
             bool dontAsk = false;
@@ -3480,6 +3488,7 @@ namespace Frosty.ModSupport
         private const string KeptMarker = "kept";
         private const string LastStartFileName = "FrostyLastLaunch.txt";
         private const string ReadyMarker = "ready";
+        private const string ShortMarker = "short";
         private static readonly object s_linkLock = new object();
         private static readonly HashSet<string> ProgramExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".exe", ".dll", ".asi", ".sys", ".bat", ".cmd", ".ps1", ".vbs", ".com", ".scr" };
 
@@ -3554,10 +3563,10 @@ namespace Frosty.ModSupport
         // start and close times of the last game run from this ModData; the close time is only known when Frosty saw the game close
         private static bool TryReadLastLaunch(string modDataPath, out DateTime started, out DateTime closed) => TryReadLastLaunch(modDataPath, out started, out closed, out _);
 
-        // ready: an earlier start lasted long enough for the shaders
-        private static bool TryReadLastLaunch(string modDataPath, out DateTime started, out DateTime closed, out bool ready)
+        // mark: whether an earlier start lasted long enough for the shaders (ready) or was cut short (short)
+        private static bool TryReadLastLaunch(string modDataPath, out DateTime started, out DateTime closed, out string mark)
         {
-            ready = false;
+            mark = "";
             started = DateTime.MaxValue;
             closed = DateTime.MaxValue;
             try
@@ -3572,7 +3581,7 @@ namespace Frosty.ModSupport
                 started = new DateTime(startTicks, DateTimeKind.Utc);
                 if (times.Length > 1 && long.TryParse(times[1], out long closeTicks))
                     closed = new DateTime(closeTicks, DateTimeKind.Utc);
-                ready = times.Length > 2 && times[2] == ReadyMarker;
+                mark = times.Length > 2 ? times[2] : "";
                 return true;
             }
             catch (Exception ex)
@@ -3586,11 +3595,11 @@ namespace Frosty.ModSupport
         {
             lock (s_linkLock)
             {
-                if (!TryReadLastLaunch(modDataPath, out DateTime started, out DateTime closed, out bool ready) || closed != DateTime.MaxValue)
+                if (!TryReadLastLaunch(modDataPath, out DateTime started, out DateTime closed, out string mark) || closed != DateTime.MaxValue)
                     return;
                 try
                 {
-                    File.WriteAllText(Path.Combine(modDataPath, LastStartFileName), $"{started.Ticks}|{DateTime.UtcNow.Ticks}{(ready ? "|" + ReadyMarker : "")}");
+                    File.WriteAllText(Path.Combine(modDataPath, LastStartFileName), $"{started.Ticks}|{DateTime.UtcNow.Ticks}{(mark != "" ? "|" + mark : "")}");
                 }
                 catch (Exception ex)
                 {
@@ -3925,8 +3934,8 @@ namespace Frosty.ModSupport
                 {
                     lock (s_linkLock)
                     {
-                        bool ready = TryReadLastLaunch(modDataPath, out DateTime started, out DateTime closed, out bool wasReady) && ShadersReady(started, closed, wasReady);
-                        File.WriteAllText(Path.Combine(modDataPath, LastStartFileName), DateTime.UtcNow.Ticks + (ready ? "||" + ReadyMarker : ""));
+                        string next = TryReadLastLaunch(modDataPath, out DateTime started, out DateTime closed, out string mark) ? NextMark(started, closed, mark) : "";
+                        File.WriteAllText(Path.Combine(modDataPath, LastStartFileName), DateTime.UtcNow.Ticks + (next != "" ? "||" + next : ""));
                     }
                 }
                 catch (Exception ex)
