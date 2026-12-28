@@ -26,6 +26,9 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 ### Dead Space
 - The slow first start message comes back if the last start of the pack was cut short
 
+### SWBF2
+- EA app copies: mods now also load the first time the EA app starts the game (turn it off in Options > Launch Options)
+
 ### Bug fixes
 - DatapathFix's leftover files are cleaned up at every launch, and the game's own exe comes back first (Steam/Epic untested)
 - Turning DatapathFix off puts the game's own exe back right away (found by Persephone)

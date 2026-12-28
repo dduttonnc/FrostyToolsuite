@@ -35,7 +35,13 @@ Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[
 ### Dead Space
 - `FrostyLastLaunch.txt` gets a third field, `ready`, once a start lasted 180 seconds or its close time isn't known. After a start of 20 to 180 seconds the field is `short` until then, and the slow start message is shown again. `EndRunningGame` writes the close time itself, and `SlowStartNote` adds a line to its question during the first 180 seconds (`FrostyModSupport/FrostyModExecutor.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`)
 
+### SWBF2
+- `LaunchDefaults.Apply` turns Launch Platform on once for EA app copies (`PlatformLaunchingEnabled`, `EADesktop`, `ShouldRelaunchPlatform`), because `-dataPath` only reaches the first exe and the EA app then starts the game itself. `GAME_DATA_DIR` in the EA app's environment covers those starts. The key `PlatformLaunchingChecked` keeps a later change by the player. Skipped with DatapathFix on, under Wine and with the Epic Games Launcher installed (`Plugins/LaunchPlatformPlugin/LaunchDefaults.cs`, `Plugins/LaunchPlatformPlugin/Actions/LaunchExecutionAction.cs`, `FrostyPlugin/FrostyConfiguration.cs`, `FrostyPlugin/SharedConfig.cs`)
+- `TurnOffUnneededDatapathFix` leaves Launch Platform on for these copies (`FrostyPlugin/Managers/PluginManager.cs`)
+- `KillPlatformProcesses` no longer closes Steam for these copies (`Plugins/LaunchPlatformPlugin/Actions/LaunchExecutionAction.cs`)
+
 ### Bug fixes
+- Launch Platform: a launcher exe that isn't there is skipped with a warning in the log (`Plugins/LaunchPlatformPlugin/Actions/LaunchExecutionAction.cs`)
 - `DatapathFixFiles.CleanUp` runs before the launch plugins, before DatapathFix loads and after Options is saved with it off. It puts `.orig.exe` back with one `MoveFileEx`, then removes `.old`, `.orig.par` and `tmp`, only files the plugin made (`FrostyPlugin/DatapathFixFiles.cs`, `FrostyPlugin/Managers/PluginManager.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`)
 - An `.orig.exe` next to a full-size exe made every DatapathFix launch fail at its `File.Move`. It now goes to `Backups\DatapathFix\<date>` (`FrostyPlugin/DatapathFixFiles.cs`)
 - Launch Platform: `WaitForProcess` has a limit (180 s for the launcher and for the game, 30 s for `WaitForInputIdle`) and sleeps between looks. If the game shows up within 15 minutes after that, its launchers are still closed when it ends. Every launch now stops the watcher of the one before (`Plugins/LaunchPlatformPlugin/Actions/LaunchExecutionAction.cs`)

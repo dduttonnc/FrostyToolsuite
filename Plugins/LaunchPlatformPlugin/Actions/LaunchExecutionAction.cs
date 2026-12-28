@@ -8,6 +8,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Threading;
 
@@ -97,11 +98,21 @@ namespace LaunchPlatformPlugin.Actions
         private const int PlatformWaitSeconds = 180;
         private const int IdleWaitSeconds = 30;
 
+        public LaunchExecutionAction()
+        {
+            ApplyDefaults();
+        }
+
         public override Action<ILogger, PluginManagerType, CancellationToken> PreLaunchAction => new Action<ILogger, PluginManagerType, CancellationToken>((ILogger logger, PluginManagerType type, CancellationToken cancelToken) =>
         {
             // a watcher from the last launch must not close the launchers this one uses
             lock (m_launchLock)
                 m_launchId++;
+
+            m_selectedPlatform = null;
+
+            // DatapathFix may have been turned off since the game was loaded
+            ApplyDefaults();
 
             // only run platform launch system when PlatformLaunchingEnabled is true
             if (Config.Get("PlatformLaunchingEnabled", false, ConfigScope.Game))
@@ -113,10 +124,16 @@ namespace LaunchPlatformPlugin.Actions
                 }
 
                 var platform = (LaunchPlatform)Enum.Parse(typeof(LaunchPlatform), Config.Get("Platform", "Origin", ConfigScope.Game));
-                m_selectedPlatform = m_platforms[platform];
+                Platform selected = m_platforms[platform];
 
                 // get platform path
-                m_selectedPlatform.Path = FindPlatformPath(m_selectedPlatform.RegistryKey, m_selectedPlatform.RegistryValue) + m_selectedPlatform.AdditionalExecutablePath;
+                selected.Path = FindPlatformPath(selected);
+                if (!File.Exists(selected.Path))
+                {
+                    App.Logger.LogWarning("Launch Platform skipped: {0} wasn't found on this PC. Pick another platform in Options > Launch Options, or turn Platform Launching off", platform);
+                    return;
+                }
+                m_selectedPlatform = selected;
 
                 // check if platform is already launched
                 logger.Log("Checking if platform is executing");
@@ -156,7 +173,7 @@ namespace LaunchPlatformPlugin.Actions
         public override Action<ILogger, PluginManagerType, CancellationToken> PostLaunchAction => new Action<ILogger, PluginManagerType, CancellationToken>((ILogger logger, PluginManagerType type, CancellationToken cancelToken) =>
         {
             // only run platform launch system when PlatformLaunchingEnabled is true
-            if (Config.Get("PlatformLaunchingEnabled", false, ConfigScope.Game) && !IsDatapathFixEnabled())
+            if (Config.Get("PlatformLaunchingEnabled", false, ConfigScope.Game) && !IsDatapathFixEnabled() && m_selectedPlatform != null)
             {
                 var platform = (LaunchPlatform)Enum.Parse(typeof(LaunchPlatform), Config.Get("Platform", "Origin", ConfigScope.Game));
 
@@ -307,11 +324,28 @@ namespace LaunchPlatformPlugin.Actions
             FrostyModExecutor.ExecuteProcess(platformPath, "", false, false, env);
         }
 
-        private string FindPlatformPath(string key, string value)
+        private static string FindPlatformPath(Platform platform)
         {
-            using (RegistryKey lmKey = Registry.LocalMachine.OpenSubKey($"SOFTWARE\\WOW6432Node\\{key}"))
+            using (RegistryKey lmKey = Registry.LocalMachine.OpenSubKey($"SOFTWARE\\WOW6432Node\\{platform.RegistryKey}"))
             {
-                return lmKey != null ? (string)lmKey.GetValue(value) : null;
+                return (lmKey != null ? (string)lmKey.GetValue(platform.RegistryValue) : null) + platform.AdditionalExecutablePath;
+            }
+        }
+
+        internal static bool IsEaAppInstalled()
+        {
+            return File.Exists(FindPlatformPath(new EADesktopPlatform()));
+        }
+
+        private static void ApplyDefaults()
+        {
+            try
+            {
+                LaunchDefaults.Apply();
+            }
+            catch (Exception e)
+            {
+                App.Logger.LogWarning("Launch Platform couldn't check its settings: {0}", e.Message);
             }
         }
 
@@ -388,7 +422,9 @@ namespace LaunchPlatformPlugin.Actions
         private void KillPlatformProcesses()
         {
             KillPlatformProcess(LaunchPlatform.Origin);
-            KillPlatformProcess(LaunchPlatform.Steam);
+            // [Fork] an EA app copy has nothing to do with Steam, which may be in use for something else
+            if (m_selectedPlatform != m_platforms[LaunchPlatform.EADesktop] || !LaunchDefaults.IsEaAppCopy())
+                KillPlatformProcess(LaunchPlatform.Steam);
             KillPlatformProcess(LaunchPlatform.EpicGamesLauncher);
             KillPlatformProcess(LaunchPlatform.EADesktop);
         }

@@ -40,7 +40,12 @@ Dead Space:
 - The message about a slow first start comes back if you closed the game early that time, because the shaders may not be finished. It stops once the pack has run for three minutes. Before, it came only once per pack
 - If you click Launch while Dead Space is still in that slow start, the question says so, since a black screen is normal then
 
+SWBF2:
+- EA app copies: mods now also load the first time the EA app starts the game. The EA app often starts Battlefront II twice, and the first start had no mods. Frosty turns on 'Platform Launching Enabled' and 'Keep Platform Launched' with EADesktop once for this. If you had changed those options yourself, they stay as they are. You can turn them off in Options > Launch Options, and they stay off
+- With these options on, Frosty restarts the EA app at every launch. Steam and Epic copies don't change. If the Epic Games Launcher is on your PC, Frosty can't tell the copies apart and changes nothing, so turn the options on yourself
+
 Bug Fixes:
+- Launch Platform no longer stops the launch when the platform you picked isn't on your PC. The log says so and the game starts without it
 - The files DatapathFix leaves in the game folder (.orig.exe, .orig.par, .old and tmp) are now cleaned up at every launch, for Epic copies too. The game's own exe is put back first. If a store repair already made a new one, the old one is moved to Frosty's Backups folder (Steam/Epic untested)
 - Turning DatapathFix off in Options puts the game's own exe back right away. Before, that only happened the next time Frosty started, so the next launch could hang or start the game without mods (found by Persephone)
 - Launch Platform no longer waits forever at "Waiting for...". After 3 minutes without the launcher or the game, Frosty stops waiting and the log says why. Cancel also works while the game is starting (found by Persephone)
