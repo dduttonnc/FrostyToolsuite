@@ -138,18 +138,16 @@ namespace FrostyModManager
 
         private bool IsNotInstalledGroup(string name) => name == InputMods.Category;
 
-        // starts folded every time Frosty opens; opening it reads the folders again for new downloads
-        private void NotInstalledGroupLoaded(Expander expander)
-        {
-            expander.IsExpanded = notInstalledOpen || availableModsFilterTextBox.Text != "";
-        }
-
+        // opening it reads the folders again for new downloads
         private void NotInstalledGroupToggled(Expander expander)
         {
-            if (availableModsFilterTextBox.Text != "")
-                return;
+            if (!listSearched)
+                SetNotInstalledOpen(expander.IsExpanded);
+        }
 
-            notInstalledOpen = expander.IsExpanded;
+        private void SetNotInstalledOpen(bool open)
+        {
+            notInstalledOpen = open;
             if (notInstalledOpen && !inputScanning && (DateTime.Now - lastInputScan).TotalSeconds > 10)
                 StartInputModScan();
         }
@@ -223,25 +221,30 @@ namespace FrostyModManager
                 DrawerWidth = Config.Get<double>(DrawerWidthKey, 340);
             DrawerWidth = Math.Max(DrawerMinWidth, Math.Min(DrawerWidth, DrawerMaxWidth()));
             notInstalledDrawerPanel.Width = DrawerWidth;
-            drawerSlide.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, null);
-            drawerSlide.X = 0;
-            if (animate)
+            if (!animate)
             {
-                // Defunct layout: the drawer comes out of the mod list's side, so its contents slide right to left
-                bool fromRight = notInstalledDrawer.Parent == v2DrawerHost;
-                notInstalledDrawerPanel.HorizontalAlignment = fromRight ? HorizontalAlignment.Left : HorizontalAlignment.Right;
-                notInstalledDrawer.BeginAnimation(WidthProperty, new DoubleAnimation(DrawerWidth, TimeSpan.FromMilliseconds(fromRight ? 160 : 220)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
-                if (fromRight)
-                    drawerSlide.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, new DoubleAnimation(DrawerWidth, 0, TimeSpan.FromMilliseconds(260)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
-            }
-            else
-            {
+                drawerSlide.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, null);
+                drawerSlide.X = 0;
                 notInstalledDrawer.BeginAnimation(WidthProperty, null);
                 notInstalledDrawer.Width = DrawerWidth;
             }
 
             RefreshFilter();
             RefreshV2Categories();
+            if (animate)
+            {
+                SlideDrawer(true, () =>
+                {
+                    drawerSlide.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, null);
+                    drawerSlide.X = 0;
+                    // Defunct layout: the drawer comes out of the mod list's side, so its contents slide right to left
+                    bool fromRight = notInstalledDrawer.Parent == v2DrawerHost;
+                    notInstalledDrawerPanel.HorizontalAlignment = fromRight ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+                    notInstalledDrawer.BeginAnimation(WidthProperty, new DoubleAnimation(DrawerWidth, TimeSpan.FromMilliseconds(fromRight ? 160 : 220)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+                    if (fromRight)
+                        drawerSlide.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, new DoubleAnimation(DrawerWidth, 0, TimeSpan.FromMilliseconds(260)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+                });
+            }
             if (!inputScanning && (DateTime.Now - lastInputScan).TotalSeconds > 10)
                 StartInputModScan();
         }
@@ -252,20 +255,32 @@ namespace FrostyModManager
                 return;
             drawerOpen = false;
 
-            bool fromRight = notInstalledDrawer.Parent == v2DrawerHost;
-            notInstalledDrawerPanel.HorizontalAlignment = fromRight ? HorizontalAlignment.Left : HorizontalAlignment.Right;
-            DoubleAnimation close = new DoubleAnimation(0, TimeSpan.FromMilliseconds(fromRight ? 220 : 180)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn } };
-            close.Completed += (s, e) =>
-            {
-                if (!drawerOpen)
-                    notInstalledDrawer.Visibility = Visibility.Collapsed;
-            };
-            notInstalledDrawer.BeginAnimation(WidthProperty, close);
-            if (fromRight)
-                drawerSlide.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, new DoubleAnimation(0, DrawerWidth, TimeSpan.FromMilliseconds(180)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn } });
-
             RefreshFilter();
             RefreshV2Categories();
+            SlideDrawer(false, () =>
+            {
+                bool fromRight = notInstalledDrawer.Parent == v2DrawerHost;
+                notInstalledDrawerPanel.HorizontalAlignment = fromRight ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+                DoubleAnimation close = new DoubleAnimation(0, TimeSpan.FromMilliseconds(fromRight ? 220 : 180)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn } };
+                close.Completed += (s, e) =>
+                {
+                    if (!drawerOpen)
+                        notInstalledDrawer.Visibility = Visibility.Collapsed;
+                };
+                notInstalledDrawer.BeginAnimation(WidthProperty, close);
+                if (fromRight)
+                    drawerSlide.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, new DoubleAnimation(0, DrawerWidth, TimeSpan.FromMilliseconds(180)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn } });
+            });
+        }
+
+        // the refreshed mod list is laid out first, or the slide would skip to its end
+        private void SlideDrawer(bool open, Action slide)
+        {
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (drawerOpen == open)
+                    slide();
+            }), DispatcherPriority.Loaded);
         }
 
         // leaves room for the mod list next to it

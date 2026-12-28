@@ -25,6 +25,10 @@ Performance:
 - Defunct with Categories turned off no longer slows the whole window down after you switch to it. It built every row of the mod list at once, now it only builds the ones you see
 - Applied Mods only builds the rows you see too, which helps with long load orders
 - The settings are no longer saved once for every ticked mod each time the Applied Mods list is drawn
+- Dragging the scroll bar through a long mod list is much smoother, also with every category open
+- The scroll bar no longer changes size and jumps around while you scroll, sort, switch the layout or open and close the Not Installed drawer
+- Expand All and Collapse All no longer stall with many mods, and they always include Not Installed
+- An opened mod collection stays open when you scroll past it
 
 Bug Fixes:
 - Floating Panes: the top bar and the other two windows no longer cover each other after switching to a layout with a taller bar
