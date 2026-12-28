@@ -8,17 +8,9 @@ Tested games: DAI, DAV, MEA, Dead Space (2023), Star Wars Battlefront (2015), SW
 
 Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
-## 1.9 (not released yet)
-
-### Performance
-- Switching the layout or the theme is much faster, especially with many mods or big input folders
-- UI Version 2 with Categories turned off no longer slows the whole window down
-- Scrolling a long mod list is much smoother, and the scroll bar no longer jumps around
-- Expand All and Collapse All no longer stall with many mods
-
 ## 1.8.2
 
-Mostly for Battlefront II. Its ModData is rebuilt once on the next launch, other games keep theirs. Nothing to delete.
+Mostly for Battlefront II, plus faster mod lists for every game. Battlefront II's ModData is rebuilt once on the next launch, other games keep theirs.
 
 ### Bug fixes
 - SWBF2: the Battlefront Expanded Instant Action Collection no longer crashes before the main menu. Short matches worked, but we couldn't test it further
@@ -38,6 +30,10 @@ Mostly for Battlefront II. Its ModData is rebuilt once on the next launch, other
 ### Performance
 - Big mods in .7z, .rar and .zip files install much faster
 - SWBF2: big packs apply with much less data to write, and ModData is smaller
+- Switching the layout or the theme is much faster, especially with many mods or big input folders
+- UI Version 2 with Categories turned off no longer slows the whole window down
+- Scrolling a long mod list is much smoother, and the scroll bar no longer jumps around
+- Expand All and Collapse All no longer stall with many mods
 
 ### General
 - DatapathFix turns itself off for game copies that don't need it. Epic copies and most Steam copies on Windows keep it (Steam/Epic untested)

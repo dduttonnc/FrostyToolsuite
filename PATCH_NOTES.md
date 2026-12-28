@@ -14,22 +14,9 @@ Frosty Editor changes have their own notes: [EDITOR_PATCH_NOTES.md](https://gith
 
 One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilguard (DAV) and Mass Effect: Andromeda (MEA), also tested with Dead Space (2023), Star Wars Battlefront (2015), Star Wars Battlefront II (SWBF2), Mirror's Edge Catalyst and Need for Speed Unbound (NFS Unbound). https://github.com/dduttonnc/FrostyToolsuite
 
-v1.9 (not released yet)
---------
-Performance:
-- Switching the layout or the theme is much faster, especially with many mods or big input folders
-- UI Version 2 with Categories turned off no longer slows the whole window down after you switch to it. It built every row of the mod list at once, now it only builds the ones you see
-- Sorting and filtering many mods no longer gets slower after leaving UI Version 2
-- Applied Mods only builds the rows you see too, which helps with long load orders
-- The settings are no longer saved once for every ticked mod each time the Applied Mods list is drawn
-- Dragging the scroll bar through a long mod list is much smoother, also with every category open
-- The scroll bar no longer changes size and jumps around while you scroll, sort, switch the layout or open and close the Not Installed drawer
-- Expand All and Collapse All no longer stall with many mods, and they always include Not Installed
-- An opened mod collection stays open when you scroll past it
-
 v1.8.2 - 2026.12.28.2
 --------
-Mostly for Battlefront II. Its ModData is rebuilt once on the next launch, other games keep theirs. Nothing to delete.
+Mostly for Battlefront II, plus faster mod lists for every game. Battlefront II's ModData is rebuilt once on the next launch, other games keep theirs.
 
 Bug Fixes:
 - The Battlefront Expanded Instant Action Collection no longer crashes the game before the main menu. It now reaches the menu, and short matches on Tatooine, Endor and the Death Star worked with all three big Battlefront Expanded collections on. We couldn't test it further than that. It also needs the new More Model Memory option, see SWBF2 below
@@ -52,6 +39,15 @@ QoL:
 Performance:
 - Big mods in .7z, .rar and .zip files install much faster, because the archive is now unpacked once. Before, a .7z with many mods was unpacked again from the start for every file in it
 - SWBF2: big packs write much less data when you apply them. Files that many parts of the game share are now written once instead of once for each part, so ModData is smaller too. In our test, all three big Battlefront Expanded collections together took under a minute and 9 GB. Before, two of them took almost three minutes and 45 GB
+- Switching the layout or the theme is much faster, especially with many mods or big input folders
+- UI Version 2 with Categories turned off no longer slows the whole window down after you switch to it. It built every row of the mod list at once, now it only builds the ones you see
+- Sorting and filtering many mods no longer gets slower after leaving UI Version 2
+- Applied Mods only builds the rows you see too, which helps with long load orders
+- The settings are no longer saved once for every ticked mod each time the Applied Mods list is drawn
+- Dragging the scroll bar through a long mod list is much smoother, also with every category open
+- The scroll bar no longer changes size and jumps around while you scroll, sort, switch the layout or open and close the Not Installed drawer
+- Expand All and Collapse All no longer stall with many mods, and they always include Not Installed
+- An opened mod collection stays open when you scroll past it
 
 General:
 - DatapathFix now turns itself off for copies that load mods without it: EA app copies, Steam copies of DAV and Dead Space, DAI and MEA Steam copies that launch through Steam, and Steam copies on Linux when Frosty is added to Steam as a non-Steam game. It happens once per game and the log says so. To use it anyway, turn it on again in Options > DatapathFix Options (Steam untested)
