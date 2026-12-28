@@ -93,7 +93,7 @@
             <Setter Property="Height" Value="24"/>
             <Setter Property="Margin" Value="0,2,2,0"/>
             <Setter Property="HorizontalAlignment" Value="Right"/>
-            <Setter Property="ToolTip" Value="Use the whole height for this panel"/>
+            <Setter Property="ToolTip" Value="Use all the room for this panel"/>
             <Setter Property="ContentTemplate">
                 <Setter.Value>
                     <DataTemplate>
@@ -846,15 +846,20 @@
                         <RowDefinition x:Name="BottomRow" Height="1*" MinHeight="150"/>
                     </Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
+                        <ColumnDefinition x:Name="BesideColumn" Width="0"/>
+                        <ColumnDefinition x:Name="BesideSplitColumn" Width="0"/>
                         <ColumnDefinition x:Name="LeftColumn" Width="*" MinWidth="380"/>
                         <ColumnDefinition x:Name="SplitColumn" Width="4"/>
                         <ColumnDefinition x:Name="RightColumn" Width="380" MinWidth="220"/>
                     </Grid.ColumnDefinitions>
 
                     <!-- Load Order and Resources -->
-                    <DockPanel x:Name="LoadOrderPanel">
+                    <DockPanel x:Name="LoadOrderPanel" Grid.Column="2">
                         <Grid DockPanel.Dock="Top" Height="31">
                             <Border x:Name="PanelTabsHost" VerticalAlignment="Bottom" Margin="3,0,0,0"/>
+                            <Button x:Name="BesideButton" Style="{StaticResource IconButtonStyle}" Width="26" Height="24" Margin="0,2,30,0" HorizontalAlignment="Right" ToolTipService.ShowOnDisabled="True">
+                                <Viewbox Width="13" Height="13"><Path x:Name="BesideIcon" Style="{StaticResource ButtonIconStyle}"/></Viewbox>
+                            </Button>
                             <ToggleButton x:Name="OrderMaximize" Content="" Style="{StaticResource MaximizeButtonStyle}"/>
                         </Grid>
                         <Grid>
@@ -863,11 +868,13 @@
                         </Grid>
                     </DockPanel>
 
-                    <GridSplitter x:Name="RowSplitter" Grid.Row="1" ResizeDirection="Rows" Style="{StaticResource SplitterStyle}"/>
+                    <GridSplitter x:Name="RowSplitter" Grid.Row="1" Grid.Column="2" ResizeDirection="Rows" Style="{StaticResource SplitterStyle}"/>
+
+                    <GridSplitter x:Name="BesideSplitter" Grid.Column="1" Grid.RowSpan="3" ResizeDirection="Columns" Style="{StaticResource SplitterStyle}"/>
 
                     <!-- Mod Collection -->
-                    <DockPanel x:Name="CollectionPanel" Grid.Row="2">
-                        <Grid DockPanel.Dock="Top" Height="29">
+                    <DockPanel x:Name="CollectionPanel" Grid.Row="2" Grid.Column="2">
+                        <Grid x:Name="CollectionHeader" DockPanel.Dock="Top" Height="29">
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="3,0,0,0">
                                 <RadioButton x:Name="CollectionTab" Content="Mod Collection" Style="{StaticResource PanelTabButtonStyle}" IsChecked="True"/>
                                 <RadioButton x:Name="NotInstalledTab" Style="{StaticResource PanelTabButtonStyle}" ToolTip="Mods in your input folders that aren't installed yet"/>
@@ -960,10 +967,10 @@
                         </Border>
                     </DockPanel>
 
-                    <GridSplitter x:Name="ColumnSplitter" Grid.Column="1" Grid.RowSpan="3" ResizeDirection="Columns" Style="{StaticResource SplitterStyle}"/>
+                    <GridSplitter x:Name="ColumnSplitter" Grid.Column="3" Grid.RowSpan="3" ResizeDirection="Columns" Style="{StaticResource SplitterStyle}"/>
 
                     <!-- Details and Log -->
-                    <Grid x:Name="SidePanel" Grid.Column="2" Grid.RowSpan="3">
+                    <Grid x:Name="SidePanel" Grid.Column="4" Grid.RowSpan="3">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="*" MinHeight="120"/>
                             <RowDefinition Height="4"/>

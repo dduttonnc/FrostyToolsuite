@@ -12,9 +12,12 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 ### UI
 - New Original layout: the look Frosty had before the themes, with every newer feature (Options > Appearance)
-- New Unreal layout: load order on top, your mods as picture tiles or a list, details and log on the right (Options > Appearance)
+- New Unreal layout: load order on top, your mods as picture tiles or a list, details and log on the right. The two lists can also be side by side (Options > Appearance)
 - New Unreal theme. The Unreal layout remembers its own theme
 - Layouts have names: Original, Modern Frosty (was UI Version 1), Unreal and Defunct (was UI Version 2)
+
+### QoL
+- Right-click mods and pick Apply, or Install and Apply for mods in Not Installed
 
 ### Bug fixes
 - Floating Panes: the windows no longer cover each other after switching layouts

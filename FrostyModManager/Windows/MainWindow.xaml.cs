@@ -3127,7 +3127,15 @@ namespace FrostyModManager
             bool install = notInstalled.Count > 0;
             bool showFile = HasModFile(mod) || (notInstalled.Count == 1 && availableModsList.SelectedItems.Count == 1);
             bool reconfigure = mod != null && DaiCanReconfigure(mod);
-            int installed = availableModsList.SelectedItems.OfType<IFrostyMod>().Distinct().Count();
+            List<IFrostyMod> selected = SelectedInstalled();
+            int installed = selected.Count;
+            // greyed out when the pack already has all of them
+            int apply = selected.Count(picked => !selectedPack.AppliedMods.Any(applied => applied.Mod == picked));
+            availableModsApplyMenuItem.Visibility = installed > 0 && !install ? Visibility.Visible : Visibility.Collapsed;
+            availableModsApplyMenuItem.IsEnabled = apply > 0;
+            availableModsApplyMenuItem.Header = apply > 1 ? $"Apply {apply} Mods" : "Apply";
+            availableModsInstallApplyMenuItem.Visibility = install ? Visibility.Visible : Visibility.Collapsed;
+            availableModsInstallApplyMenuItem.Header = InstallApplyHeader(notInstalled.Count + apply);
             availableModsUninstallMenuItem.Visibility = installed > 0 ? Visibility.Visible : Visibility.Collapsed;
             availableModsUninstallMenuItem.Header = installed > 1 ? $"Uninstall {installed} Mods" : "Uninstall";
             SetDeleteMenuItem(availableModsDeleteMenuItem, installed + notInstalled.Count);
@@ -4388,12 +4396,18 @@ namespace FrostyModManager
 
         private void addModButton_Click(object sender, RoutedEventArgs e)
         {
-            List<IFrostyMod> selected = availableModsList.SelectedItems.OfType<IFrostyMod>().Distinct().ToList();
-            if (DaiRefuseOfficialPatch(selected) && selected.All(DaiOfficialPatch.Is))
+            ApplyMods(SelectedInstalled());
+        }
+
+        private List<IFrostyMod> SelectedInstalled() => availableModsList.SelectedItems.OfType<IFrostyMod>().Distinct().ToList();
+
+        private void ApplyMods(List<IFrostyMod> mods)
+        {
+            if (DaiRefuseOfficialPatch(mods) && mods.All(DaiOfficialPatch.Is))
                 return;
 
-            selectedPack.AddMods(selected);
-            ClearNewMods(selected);
+            selectedPack.AddMods(mods);
+            ClearNewMods(mods);
 
             appliedModsList.Items.Refresh();
 
@@ -4403,7 +4417,7 @@ namespace FrostyModManager
             // Re-run filter since we might be filtering on applied mods.
             RefreshFilter();
 
-            CheckModConflicts(null, selected);
+            CheckModConflicts(null, mods);
         }
 
         private void SelectedProfile_AppliedModsUpdated(object sender, RoutedEventArgs e)

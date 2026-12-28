@@ -875,6 +875,7 @@
                                                 <ListBox.ContextMenu>
                                                     <ContextMenu>
                                                         <MenuItem x:Name="notInstalledDrawerInstallMenuItem" Header="Install" Click="notInstalledDrawerInstall_Click"/>
+                                                        <MenuItem x:Name="notInstalledDrawerInstallApplyMenuItem" Header="Install and Apply" ToolTip="Install it and add it to the current pack" Click="notInstalledDrawerInstallApply_Click"/>
                                                         <MenuItem x:Name="notInstalledDrawerShowMenuItem" Header="Show in Folder" Click="notInstalledDrawerShow_Click"/>
                                                         <Separator x:Name="notInstalledDrawerDeleteSeparator"/>
                                                         <MenuItem x:Name="notInstalledDrawerDeleteMenuItem" Header="Delete Everywhere..." Foreground="{DynamicResource ErrorBrush}" Click="notInstalledDrawerDelete_Click"/>
@@ -1003,9 +1004,15 @@
                                         <!-- [DAI fix] Reconfigure... -->
                                         <ListView.ContextMenu>
                                             <ContextMenu>
+                                                <MenuItem x:Name="availableModsApplyMenuItem" Header="Apply"
+                                                          ToolTip="Add it to the current pack, the same as Apply Mod(s)"
+                                                          Click="addModButton_Click" />
                                                 <MenuItem x:Name="availableModsInstallMenuItem" Header="Install"
                                                           ToolTip="Install this mod from your input folder, the same as Add Mod(s)"
                                                           Click="availableModsInstallMenuItem_Click" />
+                                                <MenuItem x:Name="availableModsInstallApplyMenuItem" Header="Install and Apply"
+                                                          ToolTip="Install it from your input folder and add it to the current pack"
+                                                          Click="availableModsInstallApplyMenuItem_Click" />
                                                 <MenuItem x:Name="availableModsShowInFolderMenuItem" Header="Show in Folder"
                                                           ToolTip="Open the mods folder with this mod's file selected"
                                                           Click="availableModsShowInFolderMenuItem_Click" />

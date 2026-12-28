@@ -7,9 +7,14 @@ One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilgu
 --------
 UI:
 - New Original layout (Options > Appearance, or the Themes menu): the look Frosty had before the themes, with every newer feature in it. Themes are greyed out while it's on, and your theme comes back when you pick another layout. Options and Load Profile keep their usual look, in the Original grays
-- New Unreal layout (Options > Appearance, or the Themes menu): a dark working layout in the style of Unreal Engine 5. The load order is on top with columns for category, author and version. Your mods are below it as picture tiles or as a list, with a tab for the mods that are not installed yet. The details of the picked mod and the log stay open on the right. The panels can be resized, and a button makes the load order or the mods fill the whole height
+- New Unreal layout (Options > Appearance, or the Themes menu): a dark working layout in the style of Unreal Engine 5. The load order is on top with columns for category, author and version. Your mods are below it as picture tiles or as a list, with a tab for the mods that are not installed yet. The details of the picked mod and the log stay open on the right. The panels can be resized, a button makes the load order or the mods use all the room, and another one puts the two lists side by side (idea from flowersforthemachines)
 - New Unreal theme, dark greys with blue. The Unreal layout starts with it and remembers its own theme, so your other layouts keep theirs. It works with every other theme too
 - The layouts have names now: Original, Modern Frosty (was UI Version 1, still the default), Unreal and Defunct (was UI Version 2)
+
+QoL:
+- Right-click one or more mods and pick Apply to add them to the current pack. It does the same as the Apply Mod(s) button and works in every layout
+- Right-click mods in Not Installed and pick Install and Apply to do both in one go. If one of them can't be installed, the others still are, and the Installation Report names the one that failed
+- The message about files that are gone from your input folders now names them
 
 Bug Fixes:
 - Floating Panes: the top bar and the other two windows no longer cover each other after switching to a layout with a taller bar

@@ -25,11 +25,18 @@ namespace FrostyModManager
         private const string TopShareKey = "UnrealLoadOrderShare";
         private static readonly bool ShowNexusTab = true; // false hides the Nexus Catalogue teaser
         private const string MaximizedKey = "UnrealMaximizedPanel";
+        private const string SideBySideKey = "UnrealSideBySide";
+        private const string CollectionShareKey = "UnrealCollectionShare";
         private const string LogHeightKey = "UnrealLogHeight";
         private const string UnrealThemeKey = "UnrealLayoutTheme";
         private const string OtherThemeKey = "OtherLayoutsTheme";
 
         private const double NarrowWidth = 640;
+        private const double BesideListWidth = 360;
+        private const double DetailsWidth = 220;
+        private const double SplitterWidth = 4;
+        private static readonly Geometry besideIcon = Geometry.Parse("M4 4h16v16H4z M12 4v16");
+        private static readonly Geometry stackedIcon = Geometry.Parse("M4 4h16v16H4z M4 12h16");
 
         private UnrealLayout ui;
         private Border unrealMenuHost;
@@ -45,6 +52,7 @@ namespace FrostyModManager
         private bool drawerBorrowed;
         private readonly List<SavedValue> drawerSaved = new List<SavedValue>();
         private bool sideBelow; // a narrow floating pane shows the details below the load order
+        private bool listsBeside;
 
         internal static bool IsUnrealWanted => ModManagerOptionsData.GetLayout() == ModManagerOptionsData.UnrealLayout;
 
@@ -76,10 +84,12 @@ namespace FrostyModManager
                 tab.Checked += (s, e) => ApplyLowerTab();
             ui.OrderMaximize.Click += (s, e) => MaximizeUnrealPanel(ui.OrderMaximize.IsChecked == true ? "LoadOrder" : "");
             ui.CollectionMaximize.Click += (s, e) => MaximizeUnrealPanel(ui.CollectionMaximize.IsChecked == true ? "Collection" : "");
+            ui.BesideButton.Click += (s, e) => SetSideBySide(!Config.Get<bool>(SideBySideKey, false));
             foreach (RadioButton tab in new[] { ui.ModsTab, ui.PluginsTab, ui.DexTab, ui.LogTab })
                 tab.Checked += UnrealPage_Checked;
             ui.ColumnSplitter.DragCompleted += (s, e) => StoreUnrealSize(SideWidthKey, ui.RightColumn.ActualWidth);
             ui.RowSplitter.DragCompleted += (s, e) => StoreUnrealSize(TopShareKey, ui.TopRow.ActualHeight / Math.Max(1, ui.TopRow.ActualHeight + ui.BottomRow.ActualHeight));
+            ui.BesideSplitter.DragCompleted += (s, e) => StoreUnrealSize(CollectionShareKey, ui.BesideColumn.ActualWidth / Math.Max(1, ui.BesideColumn.ActualWidth + ui.LeftColumn.ActualWidth));
             ui.LogSplitter.DragCompleted += (s, e) => StoreUnrealSize(LogHeightKey, ui.LogRow.ActualHeight);
             ui.WorkFrame.SizeChanged += (s, e) => LimitUnrealSides();
             ui.ListStatus.SetBinding(TextBlock.TextProperty, new Binding("Text") { Source = availableModsStatusBar });
@@ -385,21 +395,56 @@ namespace FrostyModManager
             ui.LoadOrderPanel.Visibility = collectionOnly ? Visibility.Collapsed : Visibility.Visible;
             ui.CollectionPanel.Visibility = orderOnly ? Visibility.Collapsed : Visibility.Visible;
 
-            bool twoRows = floating ? sideBelow : !orderOnly && !collectionOnly;
+            listsBeside = WantsListsBeside(ui.WorkFrame.ActualWidth);
+            double collectionShare = Math.Max(0.15, Math.Min(0.85, Config.Get<double>(CollectionShareKey, 0.5)));
+            ui.BesideColumn.MinWidth = listsBeside ? BesideListWidth : 0;
+            ui.BesideColumn.Width = listsBeside ? new GridLength(collectionShare, GridUnitType.Star) : new GridLength(0);
+            ui.BesideSplitColumn.Width = new GridLength(listsBeside ? SplitterWidth : 0);
+            ui.BesideSplitter.Visibility = listsBeside ? Visibility.Visible : Visibility.Collapsed;
+            ui.LeftColumn.Width = new GridLength(listsBeside ? 1 - collectionShare : 1, GridUnitType.Star);
+            Grid.SetColumn(ui.CollectionPanel, listsBeside ? 0 : 2);
+            Grid.SetRow(ui.CollectionPanel, listsBeside ? 0 : 2);
+            Grid.SetRowSpan(ui.CollectionPanel, listsBeside ? 3 : 1);
+            Grid.SetRowSpan(ui.LoadOrderPanel, listsBeside ? 3 : 1);
+            ui.CollectionHeader.Height = listsBeside ? 31 : 29;
+
+            bool twoRows = floating ? sideBelow : !listsBeside && !orderOnly && !collectionOnly;
             ui.RowSplitter.Visibility = twoRows ? Visibility.Visible : Visibility.Collapsed;
             ui.TopRow.MinHeight = collectionOnly ? 0 : 120;
             ui.TopRow.Height = collectionOnly ? new GridLength(0) : new GridLength(share, GridUnitType.Star);
-            ui.SplitRow.Height = new GridLength(twoRows ? 4 : 0);
+            ui.SplitRow.Height = new GridLength(twoRows ? SplitterWidth : 0);
             ui.BottomRow.MinHeight = twoRows ? 150 : 0;
             ui.BottomRow.Height = twoRows || collectionOnly ? new GridLength(1 - share, GridUnitType.Star) : new GridLength(0);
 
-            Grid.SetColumn(ui.SidePanel, sideBelow ? 0 : 2);
+            Grid.SetColumn(ui.SidePanel, sideBelow ? 2 : 4);
             Grid.SetRow(ui.SidePanel, sideBelow ? 2 : 0);
             Grid.SetRowSpan(ui.SidePanel, sideBelow ? 1 : 3);
-            ui.SplitColumn.Width = new GridLength(sideBelow ? 0 : 4);
-            ui.LeftColumn.MinWidth = sideBelow ? 0 : 380;
-            ui.RightColumn.MinWidth = sideBelow ? 0 : 220;
+            ui.SplitColumn.Width = new GridLength(sideBelow ? 0 : SplitterWidth);
+            ui.LeftColumn.MinWidth = sideBelow ? 0 : listsBeside ? BesideListWidth : 380;
+            ui.RightColumn.MinWidth = sideBelow ? 0 : DetailsWidth;
+            UpdateBesideButton();
             LimitUnrealSides();
+        }
+
+        private static bool RoomForBeside(double width) => width >= 2 * (BesideListWidth + SplitterWidth) + DetailsWidth;
+
+        private bool WantsListsBeside(double width) => !floating && Config.Get<bool>(SideBySideKey, false) && Config.Get<string>(MaximizedKey, "") == "" && RoomForBeside(width);
+
+        private void SetSideBySide(bool beside)
+        {
+            Config.Add(SideBySideKey, beside);
+            Config.Save();
+            ApplyUnrealSizes();
+        }
+
+        private void UpdateBesideButton()
+        {
+            bool beside = Config.Get<bool>(SideBySideKey, false);
+            bool room = RoomForBeside(ui.WorkFrame.ActualWidth);
+            ui.BesideButton.Visibility = floating || Config.Get<string>(MaximizedKey, "") != "" ? Visibility.Collapsed : Visibility.Visible;
+            ui.BesideButton.IsEnabled = room;
+            ui.BesideIcon.Data = beside && room ? stackedIcon : besideIcon;
+            ui.BesideButton.ToolTip = !room ? "The window is too narrow to show the two lists side by side" : beside ? "Show the load order above your mods" : "Show your mods and the load order side by side";
         }
 
         // the wanted sizes are kept, but a small window never lets the side panels push the lists away
@@ -409,15 +454,16 @@ namespace FrostyModManager
             double height = ui.WorkFrame.ActualHeight;
             if (width <= 0 || height <= 0)
                 return;
-            if (sideBelow != (floating && width < NarrowWidth))
+            if (sideBelow != (floating && width < NarrowWidth) || listsBeside != WantsListsBeside(width) || ui.BesideButton.IsEnabled != RoomForBeside(width))
             {
                 ApplyUnrealSizes();
                 return;
             }
 
             double wanted = Config.Get<double>(SideWidthKey, 380);
-            double room = Math.Min(width * (wanted == 380 ? 0.34 : 0.6), width - ui.LeftColumn.MinWidth - ui.SplitColumn.Width.Value);
-            ui.RightColumn.Width = new GridLength(sideBelow ? 0 : Math.Max(220, Math.Min(wanted, room)));
+            double lists = ui.LeftColumn.MinWidth + ui.SplitColumn.Width.Value + ui.BesideColumn.MinWidth + ui.BesideSplitColumn.Width.Value;
+            double room = Math.Min(width * (wanted != 380 ? 0.6 : listsBeside ? 0.25 : 0.34), width - lists);
+            ui.RightColumn.Width = new GridLength(sideBelow ? 0 : Math.Max(DetailsWidth, Math.Min(wanted, room)));
             ui.LogRow.Height = new GridLength(Math.Max(60, Math.Min(Config.Get<double>(LogHeightKey, 190), height * (sideBelow ? 0.15 : 0.5))));
         }
 

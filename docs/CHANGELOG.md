@@ -22,10 +22,14 @@ Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[
 - `LockThemes` greys out Theme and Dragon Age Day Theme while Original is picked (`FrostyPlugin/Windows/OptionsWindow.Sidebar.cs`)
 - `UILayout` value `Unreal`. `EnterUnreal` moves the main window's own controls into the hosts of `UnrealLayout`, `LeaveUnreal` puts them back, so all layouts share one set of controls (`FrostyModManager/Windows/UnrealLayout.xaml` (new), `FrostyModManager/Windows/MainWindow.Unreal.cs` (new), `FrostyModManager/Windows/MainWindow.UIv2.cs`, `FrostyModManager/Windows/MainWindow.xaml`)
 - In Unreal the Not Installed tab borrows the drawer's own controls while it is open (`BorrowDrawer`). `UnrealMaximizedPanel` keeps which half fills the height. `ShowNexusTab` shows or hides the Nexus Catalogue placeholder tab, which only holds a line of text (`FrostyModManager/Windows/MainWindow.Unreal.cs`, `FrostyModManager/Windows/UnrealLayout.xaml`, `FrostyModManager/Windows/MainWindow.InputMods.cs`)
+- `UnrealSideBySide` puts the Mod Collection in a column of its own left of the load order, `UnrealCollectionShare` keeps the split. It only applies while both lists are docked and `RoomForBeside` says the window is wide enough, otherwise they are stacked (`FrostyModManager/Windows/MainWindow.Unreal.cs`, `FrostyModManager/Windows/UnrealLayout.xaml`)
 - `ModTilesPanel` draws the tiles and only builds the rows in view (`FrostyModManager/Controls/ModTilesPanel.cs` (new))
 - `SwapLayoutTheme` keeps one theme for Unreal and one for the other layouts. `Theme` stays the one in use, also in the shared settings (`FrostyModManager/Windows/MainWindow.Unreal.cs`)
 - `FrostyWindow.TitleBarContent` puts the menus into the title bar (`FrostyControls/FrostyWindow.cs`, `FrostyControls/Themes/Generic.xaml`)
 - Theme `Unreal`, and two new brushes in every theme, `SelectedSecondaryFontBrush` and `SelectedLinkBrush`. They only differ from the usual ones in Unreal, where the selected row is blue (`FrostyControls/Themes/Colors/Unreal.xaml` (new), `FrostyControls/FrostyThemeManager.cs`)
+
+### QoL
+- `ApplyMods` is the code of the Apply Mod(s) button, now shared with the right-click entries. `InstallAndApply` installs the picked files, then applies every mod that is new in `availableMods` after it, plus the installed mods that were selected with them (`FrostyModManager/Windows/MainWindow.xaml`, `FrostyModManager/Windows/MainWindow.xaml.cs`, `FrostyModManager/Windows/MainWindow.InputMods.cs`)
 
 ### Bug fixes
 - Floating Panes: `FloatPanes` calls `MovePanesBelowBar` when the bar's height isn't the saved one, since it differs per layout and Font Size (`FrostyModManager/Windows/MainWindow.FloatingPanes.cs`)
