@@ -14,6 +14,15 @@ Frosty Editor changes have their own notes: [EDITOR_PATCH_NOTES.md](https://gith
 
 One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilguard (DAV) and Mass Effect: Andromeda (MEA), also tested with Dead Space (2023), Star Wars Battlefront (2015), Star Wars Battlefront II (SWBF2), Mirror's Edge Catalyst and Need for Speed Unbound (NFS Unbound). https://github.com/dduttonnc/FrostyToolsuite
 
+v1.9 (not released yet)
+--------
+Performance:
+- Switching the layout or the theme is much faster, especially with many mods or big input folders
+- UI Version 2 with Categories turned off no longer slows the whole window down after you switch to it. It built every row of the mod list at once, now it only builds the ones you see
+- Sorting and filtering many mods no longer gets slower after leaving UI Version 2
+- Applied Mods only builds the rows you see too, which helps with long load orders
+- The settings are no longer saved once for every ticked mod each time the Applied Mods list is drawn
+
 v1.8.1 - 2026.12.27.2
 --------
 Mostly bug fixes. ModData is rebuilt once on the next launch, in every game. Nothing to delete.

@@ -136,6 +136,7 @@
     <Compile Include="FrostyFontScale.cs" />
     <Compile Include="FrostyIconSet.cs" />
     <Compile Include="FrostyIconTint.cs" />
+    <Compile Include="FrostyListRows.cs" />
     <Compile Include="FrostyImageButton.cs" />
     <Compile Include="FrostyMessageBox.cs" />
     <Compile Include="FrostySpinner.cs" />

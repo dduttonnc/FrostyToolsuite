@@ -5,6 +5,7 @@
         xmlns:dd="urn:gong-wpf-dragdrop"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:FrostyModManager"
+        xmlns:controls="clr-namespace:FrostyModManager.Controls"
         xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
         xmlns:conv="clr-namespace:Frosty.Core.Converters;assembly=FrostyCore"
         mc:Ignorable="d"
@@ -364,7 +365,7 @@
                     <Image x:Name="rowIcon" Grid.Column="2" Source="{Binding Path=ModIcon}" Width="16" Margin="4,0,0,0" RenderOptions.BitmapScalingMode="Fant" ToolTip="{Binding Path=ModTooltip}"/>
                     <TextBlock x:Name="rowName" Grid.Column="3" Text="{Binding Path=ModDisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="8,0,8,0" VerticalAlignment="Center" ToolTip="{Binding Path=ModTooltip}"/>
                     <TextBlock Grid.Column="3" Text="{Binding Path=ModPriority}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="11" Foreground="{DynamicResource SecondaryFontBrush}"/>
-                    <CheckBox Grid.Column="4" Style="{StaticResource V2SwitchStyle}" VerticalAlignment="Center" IsChecked="{Binding Path=IsEnabled}" IsEnabled="{Binding Path=IsFound}" Checked="enabledCheckBox_Checked" Unchecked="enabledCheckBox_Checked" Visibility="{Binding Path=ModVisibility}" dd:DragDrop.DragSourceIgnore="True" ToolTip="Turn this mod on or off without taking it out of the pack"/>
+                    <CheckBox Grid.Column="4" Style="{StaticResource V2SwitchStyle}" VerticalAlignment="Center" IsChecked="{Binding Path=IsEnabled}" IsEnabled="{Binding Path=IsFound}" Click="enabledCheckBox_Click" Visibility="{Binding Path=ModVisibility}" dd:DragDrop.DragSourceIgnore="True" ToolTip="Turn this mod on or off without taking it out of the pack"/>
                 </Grid>
             </Border>
             <DataTemplate.Triggers>
@@ -961,7 +962,7 @@
                                                                      KeyUp="availableModsFilter_KeyUp"/>
                                     </DockPanel>
 
-                                    <ListView x:Name="availableModsList" Grid.Row="2" Grid.Column="1" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.VirtualizationMode="Standard" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.CanContentScroll="True" ItemContainerStyle="{StaticResource ModTooltipListViewItemStyle}" MouseDoubleClick="availableModsList_MouseDoubleClick" PreviewMouseLeftButtonDown="availableModsList_PreviewMouseLeftButtonDown" SelectionChanged="availableModsList_SelectionChanged" ContextMenuOpening="availableModsList_ContextMenuOpening" FocusManager.IsFocusScope="True" dd:DragDrop.UseDefaultDragAdorner="True" dd:DragDrop.DragHandler="{StaticResource ModListDragHandler}" dd:DragDrop.DropHandler="{StaticResource AvailableModsDropHandler}">
+                                    <ListView x:Name="availableModsList" ctrl:FrostyListRows.OnlyVisible="True" Grid.Row="2" Grid.Column="1" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.VirtualizationMode="Standard" VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.CanContentScroll="True" ItemContainerStyle="{StaticResource ModTooltipListViewItemStyle}" MouseDoubleClick="availableModsList_MouseDoubleClick" PreviewMouseLeftButtonDown="availableModsList_PreviewMouseLeftButtonDown" SelectionChanged="availableModsList_SelectionChanged" ContextMenuOpening="availableModsList_ContextMenuOpening" FocusManager.IsFocusScope="True" dd:DragDrop.UseDefaultDragAdorner="True" dd:DragDrop.DragHandler="{StaticResource ModListDragHandler}" dd:DragDrop.DropHandler="{StaticResource AvailableModsDropHandler}">
                                         <!-- [DAI fix] Reconfigure... -->
                                         <ListView.ContextMenu>
                                             <ContextMenu>
@@ -993,7 +994,7 @@
                                                                 <Grid Margin="{Binding DataContext.Name, RelativeSource={RelativeSource AncestorType={x:Type GroupItem}}, Converter={StaticResource ModGroupHeaderConverter}, ConverterParameter=indent, FallbackValue='0,0,16,0'}">
                                                                     <Expander x:Name="modsExpander" IsExpanded="False">
                                                                         <Border BorderThickness="1" BorderBrush="{DynamicResource DividerBrush}" Margin="16, 0, -97, 2">
-                                                                            <ListView x:Name="collectionModsList" ItemsSource="{Binding Path=Mods}" ItemContainerStyle="{StaticResource ModTooltipListViewItemStyle}" MouseDoubleClick="collectionModsList_MouseDoubleClick" ScrollViewer.HorizontalScrollBarVisibility="Disabled" PreviewMouseWheel="ScrollViewer_PreviewMouseWheel" LostFocus="collectionModsList_LostFocus">
+                                                                            <ListView x:Name="collectionModsList" ctrl:FrostyListRows.OnlyVisible="False" ItemsSource="{Binding Path=Mods}" ItemContainerStyle="{StaticResource ModTooltipListViewItemStyle}" MouseDoubleClick="collectionModsList_MouseDoubleClick" ScrollViewer.HorizontalScrollBarVisibility="Disabled" PreviewMouseWheel="ScrollViewer_PreviewMouseWheel" LostFocus="collectionModsList_LostFocus">
                                                                                 <ListView.View>
                                                                                     <GridView ScrollViewer.CanContentScroll="False">
                                                                                         <GridView.ColumnHeaderContainerStyle>
@@ -1581,7 +1582,7 @@
                                                         <ColumnDefinition Width="Auto"/>
                                                     </Grid.ColumnDefinitions>
 
-                                                    <CheckBox x:Name="enabledCheckBox" Grid.Column="0" VerticalAlignment="Center" IsChecked="{Binding Path=IsEnabled}" IsEnabled="{Binding Path=IsFound}" Checked="enabledCheckBox_Checked" Unchecked="enabledCheckBox_Checked" Visibility="{Binding Path=ModVisibility}"/>
+                                                    <CheckBox x:Name="enabledCheckBox" Grid.Column="0" VerticalAlignment="Center" IsChecked="{Binding Path=IsEnabled}" IsEnabled="{Binding Path=IsFound}" Click="enabledCheckBox_Click" Visibility="{Binding Path=ModVisibility}"/>
                                                     <!-- [Fork] folds or unfolds a category -->
                                                     <Button Grid.Column="0" Visibility="{Binding Path=FoldVisibility}" Click="categoryFoldButton_Click" Focusable="False" Cursor="Hand" dd:DragDrop.DragSourceIgnore="True" ToolTip="Fold or unfold this category. Folded mods keep their place in the load order.">
                                                         <Button.Template>
@@ -1611,7 +1612,7 @@
                                         </ListBox.ItemContainerStyle>
                                         <ListBox.ItemsPanel>
                                             <ItemsPanelTemplate>
-                                                <DockPanel LastChildFill='False' />
+                                                <controls:AppliedRowsPanel/>
                                             </ItemsPanelTemplate>
                                         </ListBox.ItemsPanel>
                                     </ListBox>
@@ -1684,7 +1685,7 @@
                                     </Border>
 
                                     <Border Grid.Row="1" Background="{DynamicResource ListBackground}" Margin="0">
-                                        <ListView x:Name="conflictsListView" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Standard" ScrollViewer.CanContentScroll="True">
+                                        <ListView x:Name="conflictsListView" ctrl:FrostyListRows.OnlyVisible="True" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Standard" ScrollViewer.CanContentScroll="True">
                                             <ListView.Resources>
                                                 <local:ModPrimaryActionConverter x:Key="ModPrimaryActionConverter"/>
                                                 <DataTemplate x:Key="conflictsNameHeaderTemplate">

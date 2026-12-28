@@ -41,6 +41,30 @@ namespace Frosty.Controls
         public static event EventHandler ThemeChanged;
 
         private static ResourceDictionary appliedTheme;
+        private static bool changingTogether;
+
+        // [Fork] each change to the application's resources goes through every element of every window, so a switch makes them all at once
+        public static void ChangeTogether(Action change)
+        {
+            ResourceDictionary resources = Application.Current?.Resources;
+            if (resources == null || changingTogether)
+            {
+                change();
+                return;
+            }
+
+            changingTogether = true;
+            resources.BeginInit();
+            try
+            {
+                change();
+            }
+            finally
+            {
+                changingTogether = false;
+                resources.EndInit();
+            }
+        }
 
         // Added last so its keys win over the defaults merged into Generic.xaml; DynamicResource users update live.
         public static void Apply(string themeName)
@@ -60,13 +84,16 @@ namespace Frosty.Controls
                 Source = new Uri("pack://application:,,,/FrostyControls;component/Themes/Colors/" + themeName + ".xaml", UriKind.Absolute)
             };
 
-            if (appliedTheme != null)
-                app.Resources.MergedDictionaries.Remove(appliedTheme);
-            app.Resources.MergedDictionaries.Add(theme);
+            ChangeTogether(() =>
+            {
+                if (appliedTheme != null)
+                    app.Resources.MergedDictionaries.Remove(appliedTheme);
+                app.Resources.MergedDictionaries.Add(theme);
 
-            appliedTheme = theme;
-            CurrentTheme = themeName;
-            FrostyIconSet.Refresh();
+                appliedTheme = theme;
+                CurrentTheme = themeName;
+                FrostyIconSet.Refresh();
+            });
             ThemeChanged?.Invoke(null, EventArgs.Empty);
         }
     }

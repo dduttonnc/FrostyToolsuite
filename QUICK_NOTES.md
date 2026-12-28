@@ -8,6 +8,12 @@ Tested games: DAI, DAV, MEA, Dead Space (2023), Star Wars Battlefront (2015), SW
 
 Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
+## 1.9 (not released yet)
+
+### Performance
+- Switching the layout or the theme is much faster, especially with many mods or big input folders
+- UI Version 2 with Categories turned off no longer slows the whole window down
+
 ## 1.8.1
 
 Mostly bug fixes. ModData is rebuilt once on the next launch, in every game. Nothing to delete.
