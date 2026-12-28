@@ -277,9 +277,10 @@ namespace Frosty.Core
                 if (WineSupport.IsWine)
                     Config.Add("DatapathFixLinuxChecked", true, ConfigScope.Game);
 
-                // Launch Platform was skipped while DatapathFix was on, so it mustn't start closing launchers now
+                // Launch Platform was skipped while DatapathFix was on, so it mustn't start closing launchers now; Battlefront II's EA app copies need it
                 bool installed = m_unusedDatapathFix != null || m_executionActions.Exists(a => a.GetType().FullName == DatapathFixActionName);
-                bool platformOff = installed && wasOn && !keep && Config.Get("PlatformLaunchingEnabled", false, ConfigScope.Game);
+                bool platformOff = installed && wasOn && !keep && Config.Get("PlatformLaunchingEnabled", false, ConfigScope.Game)
+                    && !(copy == "EA app" && ProfilesLibrary.IsLoaded(ProfileVersion.StarWarsBattlefrontII));
                 if (platformOff)
                     Config.Add("PlatformLaunchingEnabled", false, ConfigScope.Game);
                 Config.Save();
