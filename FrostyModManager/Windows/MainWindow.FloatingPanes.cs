@@ -188,7 +188,7 @@ namespace FrostyModManager
 
         // [Fork] UIv1 floats Available Mods and Applied Mods, UIv2 the Mod Collection and Active Pack cards, Unreal the Mod Collection and everything else on its Mods page
         private FrameworkElement FloatLeft => unreal ? ui.CollectionPanel : v2 ? (FrameworkElement)v2LibraryCard : availablePanel;
-        private FrameworkElement FloatRight => unreal ? ui.WorkArea : v2 ? (FrameworkElement)v2PackCard : appliedPanel;
+        private FrameworkElement FloatRight => unreal ? ui.WorkFrame : v2 ? (FrameworkElement)v2PackCard : appliedPanel;
         private Grid FloatHost => unreal ? ui.ModsPage : v2 ? v2ModsPage : contentGrid;
 
         private void SetBarHeight(double height)
@@ -235,7 +235,7 @@ namespace FrostyModManager
             if (unreal)
             {
                 ui.WorkArea.Children.Add(ui.CollectionPanel);
-                ui.ModsPage.Children.Add(ui.WorkArea);
+                ui.ModsPage.Children.Add(ui.WorkFrame);
                 ApplyUnrealSizes();
                 ApplyUnrealPage();
             }

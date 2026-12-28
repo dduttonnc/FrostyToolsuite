@@ -211,9 +211,9 @@ namespace FrostyModManager
             }
         }
 
-        private void RestoreMoved()
+        private void RestoreMoved(int keep = 0)
         {
-            for (int i = v2Moved.Count - 1; i >= 0; i--)
+            for (int i = v2Moved.Count - 1; i >= keep; i--)
             {
                 MovedElement moved = v2Moved[i];
                 Detach(moved.Element);
@@ -230,7 +230,7 @@ namespace FrostyModManager
                         break;
                 }
             }
-            v2Moved.Clear();
+            v2Moved.RemoveRange(keep, v2Moved.Count - keep);
         }
 
         private void RefreshV2()
@@ -705,7 +705,7 @@ namespace FrostyModManager
             if (!HasCategoryList)
                 return;
 
-            UpdateUnrealDrawerTab();
+            UpdateNotInstalledTab();
             v2NewCategoryButton.Visibility = ManualCategories ? Visibility.Visible : Visibility.Collapsed;
 
             List<string> paths = modCategories.AllNames().ToList();

@@ -4,6 +4,7 @@ using Frosty.Core.Mod;
 using Frosty.Core.Windows;
 using FrostySdk;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -22,6 +23,8 @@ namespace FrostyModManager
         private const string TilesKey = "UnrealTiles";
         private const string SideWidthKey = "UnrealDetailsWidth";
         private const string TopShareKey = "UnrealLoadOrderShare";
+        private static readonly bool ShowNexusTab = true; // false hides the Nexus Catalogue teaser
+        private const string MaximizedKey = "UnrealMaximizedPanel";
         private const string LogHeightKey = "UnrealLogHeight";
         private const string UnrealThemeKey = "UnrealLayoutTheme";
         private const string OtherThemeKey = "OtherLayoutsTheme";
@@ -38,6 +41,9 @@ namespace FrostyModManager
         private bool movingTabs;
         private ScrollViewer orderScroller;
         private object noModIcon;
+        private int movedBeforeDrawer;
+        private bool drawerBorrowed;
+        private readonly List<SavedValue> drawerSaved = new List<SavedValue>();
         private bool sideBelow; // a narrow floating pane shows the details below the load order
 
         internal static bool IsUnrealWanted => ModManagerOptionsData.GetLayout() == ModManagerOptionsData.UnrealLayout;
@@ -65,20 +71,17 @@ namespace FrostyModManager
             ui.FoldersToggle.Click += (s, e) => SetCategoryListOn(ui.FoldersToggle.IsChecked == true);
             ui.TilesToggle.Click += (s, e) => SetUnrealTiles(true);
             ui.ListToggle.Click += (s, e) => SetUnrealTiles(false);
-            ui.NotInstalledTab.Click += (s, e) =>
-            {
-                if (drawerOpen && !KeepDrawerOpen)
-                    CloseNotInstalledDrawer();
-                else
-                    OpenNotInstalledDrawer();
-                UpdateUnrealDrawerTab();
-            };
+            ui.NexusTab.Visibility = ShowNexusTab ? Visibility.Visible : Visibility.Collapsed;
+            foreach (RadioButton tab in new[] { ui.CollectionTab, ui.NotInstalledTab, ui.NexusTab })
+                tab.Checked += (s, e) => ApplyLowerTab();
+            ui.OrderMaximize.Click += (s, e) => MaximizeUnrealPanel(ui.OrderMaximize.IsChecked == true ? "LoadOrder" : "");
+            ui.CollectionMaximize.Click += (s, e) => MaximizeUnrealPanel(ui.CollectionMaximize.IsChecked == true ? "Collection" : "");
             foreach (RadioButton tab in new[] { ui.ModsTab, ui.PluginsTab, ui.DexTab, ui.LogTab })
                 tab.Checked += UnrealPage_Checked;
             ui.ColumnSplitter.DragCompleted += (s, e) => StoreUnrealSize(SideWidthKey, ui.RightColumn.ActualWidth);
             ui.RowSplitter.DragCompleted += (s, e) => StoreUnrealSize(TopShareKey, ui.TopRow.ActualHeight / Math.Max(1, ui.TopRow.ActualHeight + ui.BottomRow.ActualHeight));
             ui.LogSplitter.DragCompleted += (s, e) => StoreUnrealSize(LogHeightKey, ui.LogRow.ActualHeight);
-            ui.WorkArea.SizeChanged += (s, e) => LimitUnrealSides();
+            ui.WorkFrame.SizeChanged += (s, e) => LimitUnrealSides();
             ui.ListStatus.SetBinding(TextBlock.TextProperty, new Binding("Text") { Source = availableModsStatusBar });
             appliedModsList.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(OrderList_ScrollChanged));
             appliedModsList.IsKeyboardFocusWithinChanged += UnrealList_FocusChanged;
@@ -103,6 +106,7 @@ namespace FrostyModManager
             MoveTo(packsComboBox, ui.PackHost);
             SetV2(packsComboBox, WidthProperty, 190.0);
             SetV2(packsComboBox, HeightProperty, 28.0);
+            SetV2(packsComboBox, VerticalContentAlignmentProperty, VerticalAlignment.Center);
             SetV2(packsComboBox, MarginProperty, new Thickness(0));
             MoveTo(launchButton, ui.LaunchHost);
             SetUnrealButton(launchButton, "LaunchButtonStyle");
@@ -154,6 +158,7 @@ namespace FrostyModManager
             SetUnrealButton(appliedCollapseAllButton, "IconButtonStyle");
             MoveTo(orderComboBox, ui.OrderRight);
             SetV2(orderComboBox, HeightProperty, 26.0);
+            SetV2(orderComboBox, VerticalContentAlignmentProperty, VerticalAlignment.Center);
             SetV2(orderComboBox, WidthProperty, 112.0);
             SetV2(orderComboBox, MarginProperty, new Thickness(8, 0, 0, 0));
             updateAppliedModDescription();
@@ -193,6 +198,7 @@ namespace FrostyModManager
             }
             MoveTo(v2SortComboBox, ui.SortHost);
             SetV2(v2SortComboBox, HeightProperty, 26.0);
+            SetV2(v2SortComboBox, VerticalContentAlignmentProperty, VerticalAlignment.Center);
             SetV2(v2SortComboBox, MarginProperty, new Thickness(0));
             MoveTo(v2LibraryBody, ui.CollectionHost);
             SetV2(v2Sidebar, Border.BorderThicknessProperty, new Thickness(0, 0, 1, 0));
@@ -242,6 +248,7 @@ namespace FrostyModManager
 
         private void LeaveUnreal()
         {
+            ui.CollectionTab.IsChecked = true;
             unreal = false;
             ui.ShowAllLabels();
             availableModsList.ClearValue(ItemsControl.ItemsPanelProperty);
@@ -288,7 +295,7 @@ namespace FrostyModManager
                 ui.ModsTab.IsChecked = true;
 
             UpdateV2OrderHint();
-            UpdateUnrealDrawerTab();
+            UpdateNotInstalledTab();
             if (availableModsList.ItemsSource != null)
             {
                 GroupAvailableMods();
@@ -366,13 +373,25 @@ namespace FrostyModManager
 
         private void ApplyUnrealSizes()
         {
-            sideBelow = floating && ui.WorkArea.ActualWidth < NarrowWidth;
+            sideBelow = floating && ui.WorkFrame.ActualWidth < NarrowWidth;
             double share = Math.Max(0.15, Math.Min(0.85, Config.Get<double>(TopShareKey, 0.5)));
-            bool twoRows = !floating || sideBelow;
-            ui.TopRow.Height = new GridLength(share, GridUnitType.Star);
+
+            // a floating pane has a maximize button of its own
+            string maximized = floating ? "" : Config.Get<string>(MaximizedKey, "");
+            bool orderOnly = maximized == "LoadOrder", collectionOnly = maximized == "Collection";
+            ui.OrderMaximize.IsChecked = orderOnly;
+            ui.CollectionMaximize.IsChecked = collectionOnly;
+            ui.OrderMaximize.Visibility = ui.CollectionMaximize.Visibility = floating ? Visibility.Collapsed : Visibility.Visible;
+            ui.LoadOrderPanel.Visibility = collectionOnly ? Visibility.Collapsed : Visibility.Visible;
+            ui.CollectionPanel.Visibility = orderOnly ? Visibility.Collapsed : Visibility.Visible;
+
+            bool twoRows = floating ? sideBelow : !orderOnly && !collectionOnly;
+            ui.RowSplitter.Visibility = twoRows ? Visibility.Visible : Visibility.Collapsed;
+            ui.TopRow.MinHeight = collectionOnly ? 0 : 120;
+            ui.TopRow.Height = collectionOnly ? new GridLength(0) : new GridLength(share, GridUnitType.Star);
             ui.SplitRow.Height = new GridLength(twoRows ? 4 : 0);
             ui.BottomRow.MinHeight = twoRows ? 150 : 0;
-            ui.BottomRow.Height = twoRows ? new GridLength(1 - share, GridUnitType.Star) : new GridLength(0);
+            ui.BottomRow.Height = twoRows || collectionOnly ? new GridLength(1 - share, GridUnitType.Star) : new GridLength(0);
 
             Grid.SetColumn(ui.SidePanel, sideBelow ? 0 : 2);
             Grid.SetRow(ui.SidePanel, sideBelow ? 2 : 0);
@@ -386,8 +405,8 @@ namespace FrostyModManager
         // the wanted sizes are kept, but a small window never lets the side panels push the lists away
         private void LimitUnrealSides()
         {
-            double width = ui.WorkArea.ActualWidth;
-            double height = ui.WorkArea.ActualHeight;
+            double width = ui.WorkFrame.ActualWidth;
+            double height = ui.WorkFrame.ActualHeight;
             if (width <= 0 || height <= 0)
                 return;
             if (sideBelow != (floating && width < NarrowWidth))
@@ -397,8 +416,16 @@ namespace FrostyModManager
             }
 
             double wanted = Config.Get<double>(SideWidthKey, 380);
-            ui.RightColumn.Width = new GridLength(sideBelow ? 0 : Math.Max(220, Math.Min(wanted, width * (wanted == 380 ? 0.34 : 0.6))));
+            double room = Math.Min(width * (wanted == 380 ? 0.34 : 0.6), width - ui.LeftColumn.MinWidth - ui.SplitColumn.Width.Value);
+            ui.RightColumn.Width = new GridLength(sideBelow ? 0 : Math.Max(220, Math.Min(wanted, room)));
             ui.LogRow.Height = new GridLength(Math.Max(60, Math.Min(Config.Get<double>(LogHeightKey, 190), height * (sideBelow ? 0.15 : 0.5))));
+        }
+
+        private void MaximizeUnrealPanel(string panel)
+        {
+            Config.Add(MaximizedKey, panel);
+            Config.Save();
+            ApplyUnrealSizes();
         }
 
         private void StoreUnrealSize(string key, double size)
@@ -454,14 +481,63 @@ namespace FrostyModManager
             }
         }
 
-        private void UpdateUnrealDrawerTab()
+        private void UpdateNotInstalledTab()
         {
             if (!unreal)
                 return;
             int count = notInstalledMods.Count(mod => !mod.IsPlaceholder);
             ui.NotInstalledTab.Content = count > 0 ? "Not Installed (" + count + ")" : "Not Installed";
-            ui.NotInstalledTab.IsChecked = drawerOpen;
             ui.NotInstalledTab.Visibility = InputFolders.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            if (InputFolders.Count == 0 && ui.NotInstalledTab.IsChecked == true)
+                ui.CollectionTab.IsChecked = true;
+        }
+
+        private void ApplyLowerTab()
+        {
+            if (!unreal)
+                return;
+            ui.CollectionPage.Visibility = ui.CollectionTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+            ui.NotInstalledPage.Visibility = ui.NotInstalledTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+            ui.NexusPage.Visibility = ui.NexusTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+            BorrowDrawer(ui.NotInstalledTab.IsChecked == true);
+        }
+
+        // the Not Installed tab shows the drawer's own controls, the drawer gets them back when the tab closes
+        private void BorrowDrawer(bool borrow)
+        {
+            if (borrow == drawerBorrowed)
+                return;
+            drawerBorrowed = borrow;
+            notInstalledDrawerCloseMenuItem.Visibility = borrow ? Visibility.Collapsed : notInstalledDrawerCloseButton.Visibility;
+            if (!borrow)
+            {
+                RestoreMoved(movedBeforeDrawer);
+                RestoreValues(drawerSaved);
+                return;
+            }
+
+            FillDrawerList();
+            movedBeforeDrawer = v2Moved.Count;
+            MoveTo(notInstalledDrawerInstallButton, ui.InstallHost);
+            MoveTo(notInstalledDrawerReadButton, ui.InstallHost);
+            MoveTo(notInstalledDrawerFilter, ui.InstallSearchHost);
+            MoveTo(notInstalledDrawerCount, ui.InstallCountHost);
+            MoveTo(notInstalledDrawerList, ui.InstallListHost);
+            SetBorrowed(notInstalledDrawerReadButton, StyleProperty, ui.FindResource("ToolButtonStyle"));
+            SetBorrowed(notInstalledDrawerReadButton, HeightProperty, 28.0);
+            SetBorrowed(notInstalledDrawerReadButton, MarginProperty, new Thickness(6, 0, 0, 0));
+            SetBorrowed(notInstalledDrawerFilter, HeightProperty, 25.0);
+            SetBorrowed(notInstalledDrawerFilter, MarginProperty, new Thickness(0));
+            SetBorrowed(notInstalledDrawerFilter, TemplateProperty, ui.FindResource("SearchTemplate"));
+            SetBorrowed(notInstalledDrawerList, ItemsControl.ItemTemplateProperty, ui.FindResource("NotInstalledRowTemplate"));
+            SetBorrowed(notInstalledDrawerList, BorderThicknessProperty, new Thickness(0));
+            ScanInputFoldersIfOld();
+        }
+
+        private void SetBorrowed(DependencyObject target, DependencyProperty property, object value)
+        {
+            SaveValue(drawerSaved, target, property);
+            target.SetValue(property, value);
         }
 
         #endregion

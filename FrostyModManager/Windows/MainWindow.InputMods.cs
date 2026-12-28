@@ -207,12 +207,7 @@ namespace FrostyModManager
             drawerOpen = true;
 
             List<NotInstalledMod> selected = SelectedNotInstalled();
-            if (notInstalledDrawerList.ItemsSource == null)
-            {
-                notInstalledDrawerList.ItemsSource = notInstalledMods;
-                notInstalledDrawerList.Items.SortDescriptions.Add(new SortDescription("ModDetails.Title", ListSortDirection.Ascending));
-            }
-            UpdateDrawer();
+            FillDrawerList();
             foreach (NotInstalledMod mod in selected)
                 notInstalledDrawerList.SelectedItems.Add(mod);
 
@@ -245,8 +240,7 @@ namespace FrostyModManager
                         drawerSlide.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, new DoubleAnimation(DrawerWidth, 0, TimeSpan.FromMilliseconds(260)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
                 });
             }
-            if (!inputScanning && (DateTime.Now - lastInputScan).TotalSeconds > 10)
-                StartInputModScan();
+            ScanInputFoldersIfOld();
         }
 
         private void CloseNotInstalledDrawer()
@@ -308,6 +302,22 @@ namespace FrostyModManager
         {
             Config.Add(DrawerWidthKey, DrawerWidth);
             Config.Save();
+        }
+
+        private void ScanInputFoldersIfOld()
+        {
+            if (!inputScanning && (DateTime.Now - lastInputScan).TotalSeconds > 10)
+                StartInputModScan();
+        }
+
+        private void FillDrawerList()
+        {
+            if (notInstalledDrawerList.ItemsSource == null)
+            {
+                notInstalledDrawerList.ItemsSource = notInstalledMods;
+                notInstalledDrawerList.Items.SortDescriptions.Add(new SortDescription("ModDetails.Title", ListSortDirection.Ascending));
+            }
+            UpdateDrawer();
         }
 
         private void UpdateDrawer()

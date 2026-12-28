@@ -862,7 +862,7 @@
                                                 <Button x:Name="notInstalledDrawerCloseButton" DockPanel.Dock="Right" Style="{DynamicResource GhostButtonStyle}" Width="28" Height="26" ToolTip="Close the drawer. Not Installed goes back to the bottom of Available Mods." Click="notInstalledDrawerClose_Click">
                                                     <Path Data="M1,1 L9,9 M9,1 L1,9" Stroke="{DynamicResource IconBrush}" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="10" Height="10" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                 </Button>
-                                                <Button DockPanel.Dock="Right" Style="{DynamicResource GhostButtonStyle}" Height="26" Padding="8,0,8,0" Margin="0,0,4,0" ToolTip="Read your input folders again, for mods you just downloaded" Click="notInstalledDrawerReadAgain_Click">
+                                                <Button x:Name="notInstalledDrawerReadButton" DockPanel.Dock="Right" Style="{DynamicResource GhostButtonStyle}" Height="26" Padding="8,0,8,0" Margin="0,0,4,0" ToolTip="Read your input folders again, for mods you just downloaded" Click="notInstalledDrawerReadAgain_Click">
                                                     <TextBlock Text="Read Again" VerticalAlignment="Center"/>
                                                 </Button>
                                                 <StackPanel VerticalAlignment="Center">
