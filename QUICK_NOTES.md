@@ -10,11 +10,18 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 ## 1.9 (not released yet)
 
+### QoL
+- Launch can now end a game that is still running without launching it again
+- A game that is stuck while closing gets a clear message with what to do
+
 ### Performance
 - Switching the layout or the theme is much faster, especially with many mods or big input folders
 - UI Version 2 with Categories turned off no longer slows the whole window down
 - Scrolling a long mod list is much smoother, and the scroll bar no longer jumps around
 - Expand All and Collapse All no longer stall with many mods
+
+### Dead Space
+- The slow first start message comes back if the last start of the pack was cut short
 
 ## 1.8.1
 

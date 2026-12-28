@@ -23,12 +23,13 @@ namespace Frosty.Controls
             Button btn = parameter as Button;
             FrostyMessageBox parentWin = Window.GetWindow(btn) as FrostyMessageBox;
 
-            string buttonName = (string)btn.Content;
+            // [Fork] by name, since the buttons can have other texts
+            string buttonName = btn.Name;
 
             MessageBoxResult result = MessageBoxResult.None;
-            if (buttonName == "OK") result = MessageBoxResult.OK;
-            else if (buttonName == "No") result = MessageBoxResult.No;
-            else if (buttonName == "Yes") result = MessageBoxResult.Yes;
+            if (buttonName == "PART_MessageBoxOk") result = MessageBoxResult.OK;
+            else if (buttonName == "PART_MessageBoxNo") result = MessageBoxResult.No;
+            else if (buttonName == "PART_MessageBoxYes") result = MessageBoxResult.Yes;
             else result = MessageBoxResult.Cancel;
 
             parentWin.RequestClose(result);
@@ -63,6 +64,24 @@ namespace Frosty.Controls
         {
             get => (MessageBoxButton)GetValue(ButtonsProperty);
             set => SetValue(ButtonsProperty, value);
+        }
+        #endregion
+
+        #region -- YesText --
+        public static readonly DependencyProperty YesTextProperty = DependencyProperty.Register("YesText", typeof(string), typeof(FrostyMessageBox), new PropertyMetadata("Yes"));
+        protected string YesText
+        {
+            get => (string)GetValue(YesTextProperty);
+            set => SetValue(YesTextProperty, value);
+        }
+        #endregion
+
+        #region -- NoText --
+        public static readonly DependencyProperty NoTextProperty = DependencyProperty.Register("NoText", typeof(string), typeof(FrostyMessageBox), new PropertyMetadata("No"));
+        protected string NoText
+        {
+            get => (string)GetValue(NoTextProperty);
+            set => SetValue(NoTextProperty, value);
         }
         #endregion
 
@@ -135,7 +154,14 @@ namespace Frosty.Controls
             return ShowInternal(text, title, button, true, ref rememberAction);
         }
 
-        private static MessageBoxResult ShowInternal(string text, string title, MessageBoxButton button, bool rememberActionPrompt, ref bool rememberAction)
+        // [Fork] Yes, No and Cancel with other texts on the Yes and No buttons
+        public static MessageBoxResult ShowYesNoCancel(string text, string title, string yesText, string noText)
+        {
+            bool rememberAction = false;
+            return ShowInternal(text, title, MessageBoxButton.YesNoCancel, false, ref rememberAction, yesText, noText);
+        }
+
+        private static MessageBoxResult ShowInternal(string text, string title, MessageBoxButton button, bool rememberActionPrompt, ref bool rememberAction, string yesText = "Yes", string noText = "No")
         {
             MessageBoxResult msgBoxResult = MessageBoxResult.None;
             TextAlignment alignment = TextAlignment.Center;
@@ -154,6 +180,8 @@ namespace Frosty.Controls
                         Text = text,
                         Title = title,
                         Buttons = button,
+                        YesText = yesText,
+                        NoText = noText,
                         Alignment = alignment,
                         RememberActionPrompt = rememberActionPrompt,
                         RememberActionResult = rememberActionResult
@@ -177,6 +205,8 @@ namespace Frosty.Controls
                     Text = text,
                     Title = title,
                     Buttons = button,
+                    YesText = yesText,
+                    NoText = noText,
                     Alignment = alignment,
                     RememberActionPrompt = rememberActionPrompt,
                     RememberActionResult = rememberAction

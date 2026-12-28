@@ -636,6 +636,10 @@ namespace FrostyEditor.Windows
                         task.Update("");
                         retCode = executor.Run(App.FileSystem, cancelToken.Token, task.TaskLogger, $"Mods/{ProfilesLibrary.ProfileName}/", App.SelectedPack, additionalArgs, modPaths.ToArray());
 
+                        // [Fork] nothing was launched, so Launch Platform must not wait for the game
+                        if (retCode != 0 && !FrostyModExecutor.IsGameRunning())
+                            cancelToken.Cancel();
+
                         App.PluginManager.RunPostLaunchActions(task.TaskLogger, PluginManagerType.Editor, cancelToken.Token);
                     }
                     catch (OperationCanceledException)

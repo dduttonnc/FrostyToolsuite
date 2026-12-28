@@ -16,6 +16,10 @@ One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilgu
 
 v1.9 (not released yet)
 --------
+QoL:
+- When you click Launch while the game is still running, you can now end it without launching it again (End Game Only). The question used to offer only end and launch
+- If a game is stuck while closing, Frosty now says so and what to do: wait a minute, try again, then restart the PC. Before, it said the game didn't close and could ask for admin rights that don't help. The Diagnostic Logging file shows the reason
+
 Performance:
 - Switching the layout or the theme is much faster, especially with many mods or big input folders
 - UI Version 2 with Categories turned off no longer slows the whole window down after you switch to it. It built every row of the mod list at once, now it only builds the ones you see
@@ -26,6 +30,10 @@ Performance:
 - The scroll bar no longer changes size and jumps around while you scroll, sort, switch the layout or open and close the Not Installed drawer
 - Expand All and Collapse All no longer stall with many mods, and they always include Not Installed
 - An opened mod collection stays open when you scroll past it
+
+Dead Space:
+- The message about a slow first start comes back if you closed the game early that time, because the shaders may not be finished. It stops once the pack has run for three minutes. Before, it came only once per pack
+- If you click Launch while Dead Space is still in that slow start, the question says so, since a black screen is normal then
 
 v1.8.1 - 2026.12.27.2
 --------

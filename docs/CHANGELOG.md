@@ -14,6 +14,10 @@ Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[
 
 ## 1.9 (not released yet)
 
+### QoL
+- `EndRunningGame`: Launch asks with End and Launch, End Game Only and Cancel (`FrostyMessageBox.ShowYesNoCancel`, new `YesText` and `NoText`, the buttons are now told apart by name). End Game Only returns false after the game is gone, so nothing is launched, and the Editor no longer runs the plugins' wait for the game then (`FrostyModSupport/FrostyModExecutor.cs`, `FrostyEditor/Windows/MainWindow.xaml.cs`, `FrostyModManager/Windows/MainWindow.xaml.cs`, `FrostyControls/FrostyMessageBox.cs`, `FrostyControls/Themes/Generic.xaml`)
+- `EndRunningGame`: "access denied" only leads to the admin prompt when `OpenProcess` refuses the right to end the process. Windows gives the same error for one that is already closing, which now counts as stuck and has its own message. The log has that reason and the exit code of `taskkill` (`FrostyModSupport/FrostyModExecutor.cs`)
+
 ### Performance
 - A `GridView` list built every row for one layout pass each time its template was applied, and kept them all in UI Version 2 with Categories off and after leaving Version 2, because the template sets `CanContentScroll` to False and `BuildOnlyVisibleRows` only turned it on afterwards. The template now follows the attached property `FrostyListRows.OnlyVisible`, off by default so other lists stay as they are, on for Available Mods and Resources. `BuildOnlyVisibleRows` is gone (`FrostyControls/FrostyListRows.cs` (new), `FrostyControls/Themes/Generic.xaml`, `FrostyModManager/Windows/MainWindow.xaml`, `FrostyModManager/Windows/MainWindow.ListTools.cs`, `FrostyModManager/Windows/MainWindow.UIv2.cs`)
 - `AppliedRowsPanel` replaces the `DockPanel` of the Applied Mods list. It keeps every row in its place, but takes the template away from rows far off the screen, so they have no contents to build or restyle. Each row remembers its own height, rows that were never built count with the usual height of their kind (`FrostyModManager/Controls/AppliedRowsPanel.cs` (new))
@@ -23,6 +27,9 @@ Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[
 - Folded groups and hidden subcategories get their state from a binding before the first layout instead of in `Loaded`, so their rows are no longer built and thrown away. Expand All and Collapse All refresh the list instead of toggling each header (`FrostyModManager/Windows/MainWindow.ModList.cs`)
 - A row only builds the nested list of a collection if it is one (`CollectionModsTemplate`), the tooltip's text is built when it opens (`ModTooltip`), and one row beyond the visible ones is kept ready instead of a page on each side (`FrostyModManager/Windows/MainWindow.xaml`, `FrostyModManager/Windows/MainWindow.xaml.cs`)
 - The Not Installed drawer starts to slide after the refreshed list is laid out (`FrostyModManager/Windows/MainWindow.InputMods.cs`)
+
+### Dead Space
+- `FrostyLastLaunch.txt` gets a third field, `ready`, once a start lasted 180 seconds or its close time isn't known. Without it the slow start message is shown again after a start of 20 to 180 seconds. `EndRunningGame` writes the close time itself, and `SlowStartNote` adds a line to its question during the first 180 seconds (`FrostyModSupport/FrostyModExecutor.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`)
 
 ## 1.8.1
 
