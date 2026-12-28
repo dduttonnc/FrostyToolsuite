@@ -1234,6 +1234,9 @@ namespace FrostyModManager
 
                     retCode = modExecutor.Run(fs, cancelToken.Token, task.TaskLogger, modsDir.FullName, App.SelectedPack, additionalArgs.Trim(), modPaths.ToArray());
 
+                    if (modExecutor.EndedGameOnly)
+                        lastLaunch = DateTime.MinValue;
+
                     // [Fork] nothing was launched, so Launch Platform must not wait for the game
                     if (retCode != 0 && !FrostyModExecutor.IsGameRunning())
                         cancelToken.Cancel();

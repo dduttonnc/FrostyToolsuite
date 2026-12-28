@@ -117,7 +117,7 @@ namespace Frosty.Core.Windows
         // [Fork] off gives the old behaviour: refuse to launch while the game is running
         [Category("Launch")]
         [DisplayName("Terminate Stuck Game")]
-        [Description("If the game is still running in the background when you launch, Frosty offers to end it and then launch. Anything not saved in the game is lost. When off, Frosty asks whether to turn this on and end the game. Not used while Disable Launch Process Check is on.")]
+        [Description("If the game is still running in the background when you launch, Frosty offers to end it and launch it again, or only end it. Anything not saved in the game is lost. When off, Frosty asks whether to turn this on and end the game. Not used while Disable Launch Process Check is on.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool TerminateStuckGame { get; set; } = true;
 
@@ -1293,7 +1293,7 @@ namespace Frosty.Core.Windows
 
         [Category("Launch")]
         [DisplayName("Show the First Start Message")]
-        [Description("The first start of a new pack takes longer, because Dead Space has to prepare its shaders again. The screen can stay black for a minute or longer. When on, Frosty tells you before that start, so it doesn't look like the game locked up.\r\n\r\nTicking \"Don't ask again\" on the message turns this off.")]
+        [Description("The first start of a new pack takes longer, because Dead Space has to prepare its shaders again. The screen can stay black for a minute or longer. When on, Frosty tells you before that start, so it doesn't look like the game locked up. The message comes back if that start was cut short.\r\n\r\nTicking \"Don't ask again\" on the message turns this off.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool FirstStartMessage { get; set; } = true;
 
