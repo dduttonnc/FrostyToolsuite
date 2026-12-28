@@ -211,6 +211,27 @@ namespace FrostyModManager
         }
     }
 
+    // [Fork] every row in the lists has a tooltip, so its text is only built when it opens
+    public sealed class ModTooltip : Decorator
+    {
+        private Func<UIElement> build;
+
+        public ModTooltip(Func<UIElement> inBuild)
+        {
+            build = inBuild;
+        }
+
+        protected override Size MeasureOverride(Size constraint)
+        {
+            if (build != null)
+            {
+                Child = build();
+                build = null;
+            }
+            return base.MeasureOverride(constraint);
+        }
+    }
+
     // [Fork] hover tooltip with the mod's file name and the start of its description (Mod Description Tooltips option)
     public class ModTooltipConverter : IValueConverter
     {
@@ -223,9 +244,11 @@ namespace FrostyModManager
             NotInstalledMod notInstalled = value as NotInstalledMod;
             FrostyModDetails details = mod?.ModDetails ?? notInstalled?.ModDetails;
             string filename = mod?.Filename ?? notInstalled?.Filename;
-            if (details == null || notInstalled?.IsPlaceholder == true)
-                return null;
+            return details == null || notInstalled?.IsPlaceholder == true ? null : new ModTooltip(() => BuildText(details, filename, notInstalled != null));
+        }
 
+        private static TextBlock BuildText(FrostyModDetails details, string filename, bool notInstalled)
+        {
             TextBlock text = new TextBlock { MaxWidth = 420, TextWrapping = TextWrapping.Wrap };
             text.Inlines.Add(new System.Windows.Documents.Run(details.Title) { FontWeight = FontWeights.SemiBold });
             if (!string.IsNullOrEmpty(filename))
@@ -235,7 +258,7 @@ namespace FrostyModManager
                 file.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "SecondaryFontBrush");
                 text.Inlines.Add(file);
             }
-            if (notInstalled != null)
+            if (notInstalled)
             {
                 text.Inlines.Add(new System.Windows.Documents.LineBreak());
                 text.Inlines.Add(new System.Windows.Documents.Run("Not installed. Double-click to install.") { FontStyle = FontStyles.Italic });
@@ -667,6 +690,8 @@ namespace FrostyModManager
             availableMods = availableMods.OrderBy(o => o.Filename).ToList();
             foreach (IFrostyMod mod in availableMods.Where(DaiOfficialPatch.Is))
                 ((FrostyMod)mod).AddWarning(DaiOfficialPatch.Warning);
+            ModGroupOpenConverter.IsOpen = availableModsList.IsGroupOpen = ModGroupOpen;
+            ModGroupVisibilityConverter.IsHidden = availableModsList.IsGroupHidden = ModGroupHidden;
             // [Fork] the Not Installed rows of Input Mod Folders are shown after the mods
             availableModsList.ItemsSource = new AvailableModsSource(() => availableMods, () => notInstalledMods);
 
@@ -779,6 +804,8 @@ namespace FrostyModManager
             // [Fork] Help > Guides, the same menu as the Editor's
             if (GuideWindow.FillMenu(guidesMenuItem))
                 guidesMenuItem.Visibility = Visibility.Visible;
+            if (CommunityLinks.FillMenu(resourcesMenuItem))
+                resourcesMenuItem.Visibility = Visibility.Visible;
 
             string selectedPackName = Config.Get<string>("SelectedPack", "", ConfigScope.Game);
             int selectedIndex = 0;
@@ -937,10 +964,10 @@ namespace FrostyModManager
             if (selectedPack == null)
                 return;
 
+            selectedPack.AppliedModsUpdated -= SelectedProfile_AppliedModsUpdated;
             selectedPack.AppliedModsUpdated += SelectedProfile_AppliedModsUpdated;
-            selectedPack.Refresh();
-
             Config.Add("SelectedPack", selectedPack.Name, ConfigScope.Game);
+            selectedPack.Refresh();
         }
 
         private void removeProfileButton_Click(object sender, RoutedEventArgs e)
@@ -1716,7 +1743,8 @@ namespace FrostyModManager
             return true;
         }
 
-        private void enabledCheckBox_Checked(object sender, RoutedEventArgs e) => selectedPack.Refresh();
+        // [Fork] not Checked and Unchecked: those also come when a row is built, and each one saved the settings
+        private void enabledCheckBox_Click(object sender, RoutedEventArgs e) => selectedPack.Refresh();
 
         private void installModButton_Click(object sender, RoutedEventArgs e)
         {
@@ -4724,6 +4752,7 @@ namespace FrostyModManager
             // [Fork] Not Installed rows have their own filter and aren't counted
             UpdateRootDescriptionButton();
             bool rootOnly = rootDescriptionFilterButton.IsChecked == true;
+            listSearched = availableModsFilterTextBox.Text != "";
             availableModsList.Items.Filter = new Predicate<object>((object a) => a is NotInstalledMod notInstalled ? NotInstalledFilter(notInstalled) : appliedOrNotFilter((IFrostyMod)a) && nameFilter((IFrostyMod)a) && V2CategoryMatch((IFrostyMod)a) && (!rootOnly || HasRootDescription((IFrostyMod)a)));
             UpdateV2Counts();
             // a mod in the swap library group is listed twice

@@ -10,7 +10,7 @@ What's different about DAI, and the DAI specific code. For the general flow see 
 - Superbundles come in both kinds. Many are cas based, but some are binary (bundles and data inside the .sb), the Trespasser levels for example. See [Binary superbundles](#binary-superbundles).
 - Patched binary superbundle data is merged once at cache build and kept in `Caches\dragonage_sbdata.cas`. A cache without it breaks mod building.
 
-Data numbers in `DataVersions.cs` today: cache revision 0, ModData version 13.
+Data numbers in `DataVersions.cs` today: cache revision 0, ModData version 14.
 
 ## Chunks and the chunk superbundles
 
@@ -111,6 +111,19 @@ Most hair mods only replace LOD0. Below Mesh Quality Ultra, and on characters fu
 - `DaiHairLods.OnlyLod0Changed` (FrostySdk): a mesh counts when LOD0 differs from the game's and every other LOD has the game's section count and section triangles, vertices, material and stride. Buffer sizes and bones are not compared: mods made in the Editor import the game's lower LODs again, which pads the index buffer and rebuilds the bone lists (Big Bun LOD1: index buffer 9,408 bytes against the game's 9,396, 4 bones against 5). Only skinned meshes with 'hair' in the name, no inline data.
 - `DaiHairLods.CopyLod0`: each other LOD gets copies of LOD0's sections, section bone lists, categories and bone arrays, appended before the res pointer table, and LOD0's index format and buffer sizes. Its own chunk id, names, name hash and flags stay (LODs 3 to 5 have `IsBaseLod`). The old LOD data stays in the res, unused. The header's total section count (u16 at 110) is updated. Each LOD chunk then needs LOD0's chunk data.
 - **Mod Manager** (`FixDaiHairLods`, after `DaiShadowRepair`): only whole chunks the mod supplies are rewritten, and a mesh is skipped when another mesh uses one of its chunks (another modified mesh, or a game chunk whose `h32` is another mesh's). A launch from the Editor only logs it, so modders see the hair as it will ship. Option 'Fix Hair Mods That Need Ultra' (`DaiHairLodFix`, per game, default off), part of the ModData marker. With it off, a box asks while ModData is built (`NoWarnHairLods` turns it off).
+
+## Bundle lists of areas
+
+Every area has a `LevelDescriptionAsset` ebx whose name ends in `/description_win32`: 55 for the single player areas (DLC included), 36 for multiplayer, menus and the world map. It has two lists, `Bundles` (`LevelBundleLoad`, with `TryKeepBetweenLevels`) and `SuperBundles`. A mesh the area's bundles don't have isn't drawn, so character and outfit swaps add the bundle that has it, plus its superbundle. Without it the character is only a head, for example. Tested in game with Cullen's outfit in Trespasser and with several outfits at the Winter Palace.
+
+An ebx is replaced as a whole, so of two mods that change the same area only the last one's lists were used. `CombineDaiBundleLists` in `FrostyModExecutor` fixes that after all mods are loaded:
+
+- `NoteAreaFile` keeps each mod's copy while mods load, for the new format and for legacy mods.
+- The file that won the load order stays the base, with its own order, removals and other fields. The entries other mods have and the game's file doesn't are added at the end, the mod closest to the winner first. Names are compared without case. Empty names and names already in the list are skipped, and a misspelled one is copied like any other.
+- When nothing is missing, the winning file is used byte for byte. A copy that is damaged (its sha1 doesn't match, or it can't be read) is left out with a warning in the log. A damaged winner is used as it is, without combining.
+- What a mod further down removes is ignored, as before.
+
+The 11 different bundle edits we compared (from 34 mods) only add names at the end. The most bundles seen working in one area is 48, in the Winter Palace ballroom. Where the game's limit is, is **unverified**. Option 'Combine Bundle Edits' (`DaiCombineBundleEdits`, on by default). It only combines the bundle edits that applied mods bring, so mods still need the bundle edit files they come with. It doesn't find or add bundles that no mod asks for.
 
 ## .daimod
 

@@ -136,7 +136,7 @@ namespace Frosty.Core.Windows
             return guides.Count > 0;
         }
 
-        private static MenuItem SectionLabel(string text, double height)
+        internal static MenuItem SectionLabel(string text, double height)
         {
             TextBlock header = new TextBlock { Text = text, FontSize = 11, FontWeight = FontWeights.SemiBold };
             header.SetResourceReference(TextBlock.ForegroundProperty, "SecondaryFontBrush");
@@ -385,7 +385,7 @@ namespace Frosty.Core.Windows
             paragraph.Inlines.Add(hyperlink);
         }
 
-        private static void OpenUrl(string url)
+        internal static void OpenUrl(string url)
         {
             try
             {

@@ -2,23 +2,31 @@
 
 The detail behind [PATCH_NOTES.md](../PATCH_NOTES.md): what changed in the code and which files. Same three sections, newest first:
 
-1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.0.6.4-dai.1 to v1.8
+1. [Frosty by Tall Bear](#1-frosty-by-tall-bear): v1.0.6.4-dai.1 to v1.8.1
 2. [J-Lyt's Frosty](#2-j-lyts-frosty): v1.0.7 builds
 3. [Original Frosty Toolsuite](#3-original-frosty-toolsuite): v1.0.0 to v1.0.6.4
 
 Frosty Editor changes are in [EDITOR_CHANGELOG.md](EDITOR_CHANGELOG.md).
 
-# 1. Frosty by dduttonnc
+# 1. Frosty by Tall Bear
 
 Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[DS fix]`, `[SWBF2 fix]`, `[MEC fix]`, `[NFSU fix]` and `[SWBF fix]` for those games' own changes, `[Linux fix]` for Wine and Proton).
 
-## Not released yet
+## 1.9 (not released yet)
 
-Data numbers: DAI ModData 12 -> 13, MEA, DAV, Dead Space and NFS Unbound ModData 3 -> 4, every other game ModData 1 -> 2.
+### Performance
+- A `GridView` list built every row for one layout pass each time its template was applied, and kept them all in UI Version 2 with Categories off and after leaving Version 2, because the template sets `CanContentScroll` to False and `BuildOnlyVisibleRows` only turned it on afterwards. The template now follows the attached property `FrostyListRows.OnlyVisible`, off by default so other lists stay as they are, on for Available Mods and Resources. `BuildOnlyVisibleRows` is gone (`FrostyControls/FrostyListRows.cs` (new), `FrostyControls/Themes/Generic.xaml`, `FrostyModManager/Windows/MainWindow.xaml`, `FrostyModManager/Windows/MainWindow.ListTools.cs`, `FrostyModManager/Windows/MainWindow.UIv2.cs`)
+- `AppliedRowsPanel` replaces the `DockPanel` of the Applied Mods list. It keeps every row in its place, but takes the template away from rows far off the screen, so they have no contents to build or restyle. Each row remembers its own height, rows that were never built count with the usual height of their kind (`FrostyModManager/Controls/AppliedRowsPanel.cs` (new))
+- The tick boxes in Applied Mods use `Click` instead of `Checked` and `Unchecked`. Those were also raised for each ticked row that was built, and every one ran `FrostyPack.Refresh`, which saves the config. `ReplaceMod` and picking a pack relied on that, so they save themselves now. Picking the same pack again no longer adds a second `AppliedModsUpdated` handler (`FrostyModManager/Windows/MainWindow.xaml`, `FrostyModManager/Windows/MainWindow.xaml.cs`, `FrostyModManager/FrostyPack.cs`)
+- `FrostyThemeManager.ChangeTogether` puts all resource changes of a theme switch between `BeginInit` and `EndInit`, so the windows refresh once for all of them (`FrostyControls/FrostyThemeManager.cs`)
+- `ModListView` replaces the `ListView` of Available Mods and keeps the heights of its groups (`IContainItemStorage`). WPF forgets them on every refresh and takes the average for groups it hasn't drawn, so the extent changed while scrolling. They are now worked out from the header and row height, the item count and the fold state. `ModGroupsPanel` keeps WPF from assuming that all groups are equally tall (`FrostyModManager/Controls/ModListView.cs` (new))
+- Folded groups and hidden subcategories get their state from a binding before the first layout instead of in `Loaded`, so their rows are no longer built and thrown away. Expand All and Collapse All refresh the list instead of toggling each header (`FrostyModManager/Windows/MainWindow.ModList.cs`)
+- A row only builds the nested list of a collection if it is one (`CollectionModsTemplate`), the tooltip's text is built when it opens (`ModTooltip`), and one row beyond the visible ones is kept ready instead of a page on each side (`FrostyModManager/Windows/MainWindow.xaml`, `FrostyModManager/Windows/MainWindow.xaml.cs`)
+- The Not Installed drawer starts to slide after the refreshed list is laid out (`FrostyModManager/Windows/MainWindow.InputMods.cs`)
 
-### Dead Space
-- The check for another Frosty version's mods looks for `.toc` files with a blank signature in the game's Data folder. The backup folder is only named in the message. (`FrostyPlugin/DeadSpaceOtherFrosty.cs`)
-- Message before a pack's first start (no `FrostyLastLaunch.txt` in its ModData folder), option `DeadSpaceFirstStartMessage`. (`FrostyModSupport/FrostyModExecutor.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyPlugin/SharedConfig.cs`)
+## 1.8.1
+
+Tag `2026.12.27.2`. Data numbers: DAI ModData 12 -> 14, MEA, DAV, Dead Space and NFS Unbound ModData 3 -> 4, every other game ModData 1 -> 2.
 
 ### Bug fixes
 - `Config.Save` writes a temp file, flushes it to the disk and swaps it in with `MoveFileEx`, under a lock. Unchanged settings aren't written. (`FrostyPlugin/Config.cs`)
@@ -31,6 +39,17 @@ Data numbers: DAI ModData 12 -> 13, MEA, DAV, Dead Space and NFS Unbound ModData
 - Old-format mods with a missing `_NN.archive` are skipped with a warning instead of an `ArgumentNullException`. (`FrostyModSupport/FrostyModExecutor.cs`)
 - `RuntimeResources.AddResource` has a lock, since handlers run on several threads and two localized texts could swap their data. Found by shoushou1106 (upstream #381). (`FrostyPlugin/Mod/RuntimeResources.cs`)
 - `ModConflicts.ReadFiles` skips resources without data (`IsModified` false, only added to bundles). Shared files with the same SHA-1 don't count, unless a chunk both mods have differs, since two textures can have the same header. Marked `[Fork]`. (`FrostyModManager/ModConflicts.cs`)
+
+### New
+- DAI: area description files (`.../description_win32`, `LevelDescriptionAsset`) of several applied mods are combined. The executor notes every mod's copy while loading (`NoteAreaFile`, new and legacy format), and `CombineDaiBundleLists` runs after the last mod: the file that won stays the base, and `DaiBundleLists.AddMissing` appends the `Bundles` and `SuperBundles` entries the other mods have and the game's file doesn't. It only combines entries that applied mods bring: mods still need their bundle edit files, and bundles no mod lists aren't found or added. Unlike `SwapLibraryActionHandler` it isn't a handler, since legacy mods skip an ebx that has one. Option `DaiPatchVersionOptionsData.CombineBundleEdits` (per game `DaiCombineBundleEdits`, default on, experimental), noted in `ModDataMarker` when off. `ModConflicts.Find` leaves these files out while it's on. Marked `[DAI fix]` (`FrostyModSupport/DaiBundleLists.cs` (new), `FrostyModSupport/FrostyModExecutor.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyPlugin/SharedConfig.cs`, `FrostyModManager/ModConflicts.cs`, `FrostySdk/DataVersions.cs`)
+- Help > Resources lists the links in the text files in `CommunityLinks` that name the loaded game, and stays hidden without any. Only https pages open, after a question that shows the address. (`FrostyPlugin/Windows/CommunityLinks.cs`, `FrostyPlugin/Windows/GuideWindow.xaml.cs`, `CommunityLinks/_Example.txt`, `FrostyModManager/FrostyModManager.csproj`, `FrostyModManager/Windows/MainWindow.xaml`, `FrostyModManager/Windows/MainWindow.xaml.cs`)
+
+### General
+- Credits: [Testers] is now [Quality Assurance] with all six names, and dduttonnc is now Tall Bear outside of GitHub links (`FrostyPlugin/CreditsFMM.txt`, `FrostyPlugin/Credits.txt`, `README.md`, all notes files)
+
+### Dead Space
+- The check for another Frosty version's mods looks for `.toc` files with a blank signature in the game's Data folder. The backup folder is only named in the message. (`FrostyPlugin/DeadSpaceOtherFrosty.cs`)
+- Message before a pack's first start (no `FrostyLastLaunch.txt` in its ModData folder), option `DeadSpaceFirstStartMessage`. (`FrostyModSupport/FrostyModExecutor.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyPlugin/SharedConfig.cs`)
 
 ## 1.8
 
@@ -536,7 +555,7 @@ Shows as 1.7 - 2026.11.21.1 (FileVersion 1.7.0.0). Changes on top of J-Lyt's bra
 ### General
 - v1-v7 Mod Manager changes, splash loading list, CPU Threads / CPU Priority options, server GC, version suffix (`FrostyModManager/Windows/MainWindow.xaml(.cs)`, `ConfigWindow.xaml.cs`, `FrostyPack.cs`, `SplashWindow.xaml(.cs)`, `App.xaml.cs`, `App.config`, `Properties/AssemblyInfo.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`)
 - The solution lists four plugins (AnimationEditorPlugin, UnifyAssetsPlugin, DatapathFixPlugin, MeshVariationDbPlugin) as SDK-style, so Visual Studio 2022 loads them. DatapathFix(DEBUG) always builds `Debug - Veilguard`, so DatapathFixPlugin finds `DatapathFix(DEBUG).exe` (`FrostyEditor/FrostyEditor.sln`)
-- Version 1.7 (FileVersion 1.7.0.0) everywhere, Editor title included. Credits list the fork chain (Wavebend, CosmicDreamsofCode, J-Lyt, dduttonnc) and link this fork, the original Frosty and Frosty v2 (`FrostyModManager/Properties/AssemblyInfo.cs`, `FrostyEditor/Properties/AssemblyInfo.cs`, `FrostyEditor/App.xaml.cs`, `FrostyPlugin/App.cs`, `FrostyPlugin/CreditsFMM.txt`)
+- Version 1.7 (FileVersion 1.7.0.0) everywhere, Editor title included. Credits list the fork chain (Wavebend, CosmicDreamsofCode, J-Lyt, Tall Bear) and link this fork, the original Frosty and Frosty v2 (`FrostyModManager/Properties/AssemblyInfo.cs`, `FrostyEditor/Properties/AssemblyInfo.cs`, `FrostyEditor/App.xaml.cs`, `FrostyPlugin/App.cs`, `FrostyPlugin/CreditsFMM.txt`)
 - Check for Updates compares the latest `dduttonnc/FrostyToolsuite` release tag (the build date) with `App.BuildVersion`, shows newer `ChangeLog.txt` entries and Yes opens the release page. Errors are only logged (`FrostyPlugin/Utils/UpdateCheckerUtils.cs`, `FrostyPlugin/Windows/UpdateCheckerWindow.xaml.cs`, `FrostyModManager/App.xaml.cs`, `FrostyEditor/App.xaml.cs`, `FrostyEditor/ChangeLog.txt`)
 
 ### DAI
@@ -714,8 +733,8 @@ Cache build about 32 s instead of 10-15 min on a 16-thread CPU. Each step was ch
 
 # 2. J-Lyt's Frosty
 
-Frosty for Dragon Age: The Veilguard, built on the original Frosty's unreleased 1.0.7. Its notes are in section 2 of [PATCH_NOTES.md](../PATCH_NOTES.md), and the code is at https://github.com/J-Lyt/FrostyToolsuite (branch `DragonAge`). Frosty by dduttonnc 1.7 starts from its build "v1.0.7 - 2026.08.21.0" (commit 68f741f).
+Frosty for Dragon Age: The Veilguard, built on the original Frosty's unreleased 1.0.7. Its notes are in section 2 of [PATCH_NOTES.md](../PATCH_NOTES.md), and the code is at https://github.com/J-Lyt/FrostyToolsuite (branch `DragonAge`). Frosty by Tall Bear 1.7 starts from its build "v1.0.7 - 2026.08.21.0" (commit 68f741f).
 
 # 3. Original Frosty Toolsuite
 
-The original Frosty Toolsuite by GalaxyMan2015 and the Frosty team. Its notes are in section 3 of [PATCH_NOTES.md](../PATCH_NOTES.md), and the code is at https://github.com/CadeEvs/FrostyToolsuite. Frosty by dduttonnc 1.0.6.4-dai.1 starts from its branch `1.0.6.4`.
+The original Frosty Toolsuite by GalaxyMan2015 and the Frosty team. Its notes are in section 3 of [PATCH_NOTES.md](../PATCH_NOTES.md), and the code is at https://github.com/CadeEvs/FrostyToolsuite. Frosty by Tall Bear 1.0.6.4-dai.1 starts from its branch `1.0.6.4`.
