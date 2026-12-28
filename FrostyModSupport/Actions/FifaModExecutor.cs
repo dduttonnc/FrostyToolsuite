@@ -54,9 +54,9 @@ namespace Frosty.ModSupport
 
             private void Run()
             {
+                NativeWriter casWriter = null;
                 try
                 {
-                    NativeWriter casWriter = null;
                     int casFileIndex = 0;
 
                     byte[] key = KeyManager.Instance.GetKey("Key2");
@@ -738,6 +738,7 @@ namespace Frosty.ModSupport
                 catch (Exception e)
                 {
                     Exception = e;
+                    CloseAfterError(casWriter);
                 }
             }
 

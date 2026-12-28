@@ -593,6 +593,9 @@ namespace FrostyModManager
             {
                 if (!modsDir.Exists)
                     Directory.CreateDirectory(modsDir.FullName);
+                // another Mod Manager may be installing right now
+                if (System.Diagnostics.Process.GetProcessesByName("FrostyModManager").Length <= 1)
+                    DeleteUnpacked();
 
                 int currentMod = 0;
                 int totalMods = modsDir.EnumerateFiles().Count();
@@ -2097,7 +2100,7 @@ namespace FrostyModManager
             {
                 lock (availableMods)
                 {
-                    int index = availableMods.FindIndex((IFrostyMod a) => a.Filename == mod.Filename);
+                    int index = availableMods.FindIndex((IFrostyMod a) => string.Equals(a.Filename, mod.Filename, StringComparison.OrdinalIgnoreCase));
                     if (index != -1)
                     {
                         availableMods.RemoveAt(index);
@@ -3679,6 +3682,7 @@ namespace FrostyModManager
                             List<string> collections = new List<string>();
                             List<int> format = new List<int>();
                             List<string> archives = new List<string>();
+                            List<CompressedFileInfo> toUnpack = new List<CompressedFileInfo>();
                             List<CompressedFileInfo> daimods = new List<CompressedFileInfo>();
                             int fbpacks = 0;
                             int refused = 0;
@@ -3722,51 +3726,16 @@ namespace FrostyModManager
 
                                         fbpacks++;
                                     }
-                                    else if (compressedFi.Extension == ".fbcollection")
+                                    // [Fork] .archive in any letter case
+                                    else if (compressedFi.Extension == ".fbcollection" || compressedFi.Extension == ".fbmod" || string.Equals(compressedFi.Extension, ".archive", StringComparison.OrdinalIgnoreCase))
                                     {
-                                        collections.Add(compressedFi.Filename);
-                                    }
-                                    else if (compressedFi.Extension == ".fbmod")
-                                    {
-                                        string modFilename = compressedFi.Filename;
-                                        // [Fork] a big mod is checked from its start only, as over 2 GB it doesn't fit in memory
-                                        bool startOnly = compressedFi.UncompressedSize > 512UL * 1024 * 1024;
-                                        byte[] buffer = startOnly ? decompressor.DecompressStart(compressedFi, 1024 * 1024) : decompressor.DecompressToMemory(compressedFi);
-
-                                        using (MemoryStream ms = new MemoryStream(buffer))
+                                        if (toUnpack.Exists(f => string.Equals(f.Filename, compressedFi.Filename, StringComparison.OrdinalIgnoreCase)))
                                         {
-                                            int retCode = VerifyMod(ms, out string modProfile, !startOnly);
-                                            if (retCode >= 0)
-                                            {
-                                                if ((retCode & 0x4000) != 0)
-                                                    errors.Add(new ImportErrorInfo() { filename = modFilename, error = FrostyMod.CutOffWarning, isWarning = true });
-                                                if ((retCode & 1) != 0 && ReportOtherGameVersions)
-                                                {
-                                                    // continue with import (warning)
-                                                    errors.Add(new ImportErrorInfo() { filename = modFilename, error = "Mod was designed for a different game version, it may or may not work.", isWarning = true });
-                                                }
-
-                                                // add mod
-                                                mods.Add(compressedFi.Filename);
-                                                format.Add((retCode & 0x8000) != 0 ? 1 : 0);
-                                            }
-                                            // [Fork] these used to be skipped without a word
-                                            else if (retCode == -2)
-                                            {
-                                                errors.Add(new ImportErrorInfo() { filename = modFilename, error = WrongGameMods.Error(modProfile) });
-                                                refused++;
-                                            }
-                                            else
-                                            {
-                                                errors.Add(new ImportErrorInfo() { filename = modFilename, error = "File is not a valid Frosty Mod." });
-                                                refused++;
-                                            }
+                                            errors.Add(new ImportErrorInfo() { filename = compressedFi.FullName, error = "Skipped: the archive has another file with the same name, which was used instead. To install this one, extract it and add it by itself.", isWarning = true });
+                                            continue;
                                         }
-                                    }
-                                    // [Fork] any letter case
-                                    else if (string.Equals(compressedFi.Extension, ".archive", StringComparison.OrdinalIgnoreCase))
-                                    {
-                                        archives.Add(compressedFi.Filename);
+                                        toUnpack.Add(compressedFi);
+                                        (compressedFi.Extension == ".fbcollection" ? collections : compressedFi.Extension == ".fbmod" ? mods : archives).Add(compressedFi.Filename);
                                     }
                                     else if (string.Equals(compressedFi.Extension, ".daimod", StringComparison.OrdinalIgnoreCase))
                                     {
@@ -3789,40 +3758,94 @@ namespace FrostyModManager
                             if (mods.Count == 0 && fbpacks == 0 && daimods.Count == 0)
                             {
                                 // no point continuing with this archive
-                                if (refused == 0)
-                                    errors.Add(new ImportErrorInfo() { filename = fi.Name, error = "Archive contains no installable mods.", isWarning = true });
+                                errors.Add(new ImportErrorInfo() { filename = fi.Name, error = "Archive contains no installable mods.", isWarning = true });
                                 continue;
                             }
+
+                            // [Fork] unpacked once, before an installed version is touched
+                            if (mods.Count == 0)
+                                toUnpack.RemoveAll(f => !collections.Contains(f.Filename));
+                            long modBytes = toUnpack.Sum(f => (long)f.UncompressedSize);
+                            if (DiskSpace.Free(modsDir.FullName) is long free && free < modBytes)
+                            {
+                                errors.Add(new ImportErrorInfo() { filename = fi.Name, error = $"Not installed: it needs {DiskSpace.Text(modBytes)}, and the drive with Frosty's Mods folder has {DiskSpace.Text(free)} free." });
+                                continue;
+                            }
+
+                            if (toUnpack.Count > 0)
+                            {
+                                try
+                                {
+                                    DeleteUnpacked();
+                                    Directory.CreateDirectory(UnpackFolder);
+                                    decompressor.DecompressFiles(toUnpack, UnpackFolder, percent => task.Update(progress: percent));
+                                    task.Update(progress: 0);
+                                }
+                                // [Fork] a full drive or a damaged archive closed Frosty here
+                                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is SharpSevenZip.Exceptions.SharpSevenZipException)
+                                {
+                                    App.Logger.LogError("Could not install {0}: {1}", fi.Name, e.Message);
+                                    errors.Add(new ImportErrorInfo() { filename = fi.Name, error = "Not installed: " + (e.Message.Contains("File is corrupted") ? "the archive is damaged or has a password. Try downloading it again." : e.Message) });
+                                    task.Update(progress: 0);
+                                    continue;
+                                }
+                            }
+
+                            foreach (string modFilename in mods.ToList())
+                            {
+                                int retCode;
+                                string modProfile;
+                                try
+                                {
+                                    using (FileStream stream = new FileStream(Path.Combine(UnpackFolder, modFilename), FileMode.Open, FileAccess.Read))
+                                        retCode = VerifyMod(stream, out modProfile, true);
+                                }
+                                // [Fork] an antivirus can lock or remove a file it just saw
+                                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                                {
+                                    errors.Add(new ImportErrorInfo() { filename = modFilename, error = "Not installed: " + e.Message });
+                                    mods.Remove(modFilename);
+                                    refused++;
+                                    continue;
+                                }
+
+                                if (retCode >= 0)
+                                {
+                                    if ((retCode & 0x4000) != 0)
+                                        errors.Add(new ImportErrorInfo() { filename = modFilename, error = FrostyMod.CutOffWarning, isWarning = true });
+                                    if ((retCode & 1) != 0 && ReportOtherGameVersions)
+                                    {
+                                        // continue with import (warning)
+                                        errors.Add(new ImportErrorInfo() { filename = modFilename, error = "Mod was designed for a different game version, it may or may not work.", isWarning = true });
+                                    }
+
+                                    format.Add((retCode & 0x8000) != 0 ? 1 : 0);
+                                }
+                                // [Fork] these used to be skipped without a word
+                                else
+                                {
+                                    errors.Add(new ImportErrorInfo() { filename = modFilename, error = retCode == -2 ? WrongGameMods.Error(modProfile) : "File is not a valid Frosty Mod." });
+                                    mods.Remove(modFilename);
+                                    refused++;
+                                }
+                            }
+
+                            if (mods.Count == 0 && fbpacks == 0 && daimods.Count == 0)
+                                continue;
 
                             // remove any invalid mods
                             for (int i = 0; i < mods.Count; i++)
                             {
                                 string mod = mods[i];
-                                if (format[i] == 0)
+                                // old legacy format requires an archive
+                                if (format[i] == 0 && !archives.Contains(Path.GetFileNameWithoutExtension(mod) + "_01.archive", StringComparer.OrdinalIgnoreCase))
                                 {
-                                    // old legacy format requires an archive
-                                    if (!archives.Contains(Path.GetFileNameWithoutExtension(mod) + "_01.archive", StringComparer.OrdinalIgnoreCase))
-                                    {
-                                        errors.Add(new ImportErrorInfo() { filename = mod, error = "Mod is missing the archive component." });
-                                        mods.RemoveAt(i);
-                                        // [Fork] format used to stay behind, so later mods were checked with the wrong format
-                                        format.RemoveAt(i);
-                                        noArchive++;
-                                        i--;
-                                        continue;
-                                    }
-                                }
-
-                                // check for existing mod of same name
-                                FrostyMod existingMod = availableMods.Find((IFrostyMod a) => { return a.Filename.ToLower().CompareTo(mod.ToLower()) == 0; }) as FrostyMod;
-                                if (existingMod != null)
-                                {
-                                    availableMods.Remove(existingMod);
-                                    // [Fork] only this mod's own archives
-                                    foreach (string archive in ModArchives(Path.Combine(modsDir.FullName, mod)))
-                                    {
-                                        File.Delete(archive);
-                                    }
+                                    errors.Add(new ImportErrorInfo() { filename = mod, error = "Mod is missing the archive component." });
+                                    mods.RemoveAt(i);
+                                    // [Fork] format used to stay behind, so later mods were checked with the wrong format
+                                    format.RemoveAt(i);
+                                    noArchive++;
+                                    i--;
                                 }
                             }
 
@@ -3830,37 +3853,28 @@ namespace FrostyModManager
                             if (noArchive > 0 && mods.Count == 0 && fbpacks == 0 && daimods.Count == 0 && collections.Count == 0 && refused == 0 && !readFailed && !otherFiles && archives.Count == 0)
                                 missingArchive.Add(fi.FullName);
 
-                            // remove unreferenced .archives
-                            for (int i = 0; i < archives.Count; i++)
+                            for (int i = 0; i < mods.Count; i++)
                             {
-                                string archive = archives[i];
-                                // [Fork] every name_NN.archive, not just _01
-                                Match owner = Regex.Match(archive, @"^(.+)_[0-9]+\.archive$", RegexOptions.IgnoreCase);
-                                if (!owner.Success || !mods.Contains(owner.Groups[1].Value + ".fbmod", StringComparer.OrdinalIgnoreCase))
+                                string target;
+                                IFrostyMod existingMod = availableMods.Find(a => a is FrostyMod && string.Equals(a.Filename, mods[i], StringComparison.OrdinalIgnoreCase));
+                                try
                                 {
-                                    archives.RemoveAt(i);
+                                    target = MoveIntoMods(mods[i]);
+                                    availableMods.Remove(existingMod);
+                                }
+                                // [Fork] a locked file used to close Frosty
+                                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                                {
+                                    errors.Add(new ImportErrorInfo { filename = mods[i], error = (existingMod != null ? "Not updated, the version you had is still installed. " : "Not installed: ") + e.Message });
+                                    mods.RemoveAt(i);
+                                    format.RemoveAt(i);
                                     i--;
-                                }
-                            }
-
-                            if (mods.Count > 0)
-                            {
-                                // now actually decompress files
-                                decompressor.OpenArchive(filename);
-                                foreach (CompressedFileInfo compressedFi in decompressor.EnumerateFiles())
-                                {
-                                    if (mods.Contains(compressedFi.Filename) || archives.Contains(compressedFi.Filename))
-                                    {
-                                        decompressor.DecompressToFile(compressedFi,Path.Combine(modsDir.FullName, compressedFi.Filename));
-                                    }
+                                    continue;
                                 }
 
-                                // and add them to the mod manager
-                                for (int i = 0; i < mods.Count; i++)
-                                {
-                                    fi = new FileInfo(Path.Combine(modsDir.FullName, mods[i]));
-                                    lastInstalledMod = DaiRefuseInstalledPatch(AddMod(fi.FullName, format[i]), errors) ?? lastInstalledMod;
-                                }
+                                // and add it to the mod manager
+                                fi = new FileInfo(target);
+                                lastInstalledMod = DaiRefuseInstalledPatch(AddMod(fi.FullName, format[i]), errors) ?? lastInstalledMod;
                             }
 
                             if (daimods.Count > 0)
@@ -3868,28 +3882,24 @@ namespace FrostyModManager
 
                             if (collections.Count > 0)
                             {
-                                // now actually decompress files
-                                decompressor.OpenArchive(filename);
-                                foreach (CompressedFileInfo compressedFi in decompressor.EnumerateFiles())
+                                List<string> movedCollections = new List<string>();
+                                foreach (string collection in collections)
                                 {
-                                    if (collections.Contains(compressedFi.Filename))
+                                    try
                                     {
-                                        try
-                                        {
-                                            decompressor.DecompressToFile(compressedFi, Path.Combine(modsDir.FullName, compressedFi.Filename));
-                                        }
-                                        catch (Exception ex)
-                                        {
-                                            App.Logger.Log($"Exception while decompressing zip collection file '{compressedFi.Filename}'. Details: {ex}");
-                                            errors.Add(new ImportErrorInfo { error = ex.Message, filename = compressedFi.Filename });
-                                        }
+                                        movedCollections.Add(MoveIntoMods(collection));
+                                    }
+                                    catch (Exception ex)
+                                    {
+                                        App.Logger.Log($"Exception while installing collection file '{collection}'. Details: {ex}");
+                                        errors.Add(new ImportErrorInfo { error = ex.Message, filename = collection });
                                     }
                                 }
 
                                 // and add them to the mod manager
-                                for (int i = 0; i < collections.Count; i++)
+                                foreach (string movedCollection in movedCollections)
                                 {
-                                    fi = new FileInfo(Path.Combine(modsDir.FullName, collections[i]));
+                                    fi = new FileInfo(movedCollection);
                                     FrostyModCollection collection = AddCollection(fi.FullName, 0);
                                     if (collection != null)
                                     {
@@ -3900,8 +3910,15 @@ namespace FrostyModManager
                                     else
                                     {
                                         // [Fork] used to stay in the Mods folder without a word
-                                        errors.Add(new ImportErrorInfo { filename = collections[i], error = "Collection not installed: one or more of its mods are missing or couldn't be installed." });
-                                        File.Delete(fi.FullName);
+                                        errors.Add(new ImportErrorInfo { filename = fi.Name, error = "Collection not installed: one or more of its mods are missing or couldn't be installed." });
+                                        try
+                                        {
+                                            File.Delete(fi.FullName);
+                                        }
+                                        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                                        {
+                                            App.Logger.LogWarning("Could not delete {0}: {1}", fi.Name, e.Message);
+                                        }
                                     }
                                 }
                             }
@@ -4049,6 +4066,7 @@ namespace FrostyModManager
 
                 // [DAI fix] free the game data loaded for .daimod imports
                 DaiReleaseAssetManager();
+                DeleteUnpacked();
             });
 
             GroupAvailableMods();
@@ -4083,11 +4101,11 @@ namespace FrostyModManager
                     // [Fork] collections too
                     IFrostyMod mod = availableMods.Find((IFrostyMod a) =>
                     {
-                        return a.Filename.CompareTo(modName) == 0;
+                        return string.Equals(a.Filename, modName, StringComparison.OrdinalIgnoreCase);
                     });
                     // [Fork] a mod that an installed collection now holds, as when packs load at startup
                     if (mod == null)
-                        mod = availableMods.OfType<FrostyModCollection>().SelectMany(c => c.Mods).FirstOrDefault(a => a.Filename == modName);
+                        mod = availableMods.OfType<FrostyModCollection>().SelectMany(c => c.Mods).FirstOrDefault(a => string.Equals(a.Filename, modName, StringComparison.OrdinalIgnoreCase));
 
                     if (mod != null)
                     {
@@ -4135,6 +4153,122 @@ namespace FrostyModManager
             // Re-run filter since we might be filtering on applied mods.
             RefreshFilter();
             UpdateNotInstalled();
+        }
+
+        // [Fork] on the drive of the Mods folder, so unpacked mods only have to be moved
+        private string UnpackFolder => Path.Combine(modsDir.FullName, "FrostyInstalling");
+
+        private string ReplacedFolder => Path.Combine(UnpackFolder, "Replaced");
+
+        // [Fork] the installed version is only set aside until the new one is in place
+        private string MoveIntoMods(string filename)
+        {
+            string unpacked = Path.Combine(UnpackFolder, filename);
+            // packs find a mod by its exact name, so an update keeps the installed one's upper and lower case
+            string target = Directory.EnumerateFiles(modsDir.FullName).FirstOrDefault(f => string.Equals(Path.GetFileName(f), filename, StringComparison.OrdinalIgnoreCase)) ?? Path.Combine(modsDir.FullName, filename);
+            List<string> added = new List<string>();
+            List<string> replaced = new List<string>();
+            try
+            {
+                if (File.Exists(target))
+                {
+                    List<string> oldArchives = ModArchives(target);
+                    Directory.CreateDirectory(ReplacedFolder);
+                    // the mod itself first: PutBackReplaced goes by it
+                    foreach (string file in new[] { target }.Concat(oldArchives))
+                    {
+                        string setAside = Path.Combine(ReplacedFolder, Path.GetFileName(file));
+                        MoveOver(file, setAside);
+                        replaced.Add(setAside);
+                    }
+                }
+
+                foreach (string archive in ModArchives(unpacked))
+                {
+                    string archiveTarget = Path.Combine(modsDir.FullName, Path.GetFileName(archive));
+                    MoveOver(archive, archiveTarget);
+                    added.Add(archiveTarget);
+                }
+                File.Move(unpacked, target);
+            }
+            catch
+            {
+                try
+                {
+                    added.ForEach(File.Delete);
+                    PutBackReplaced();
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    App.Logger.LogWarning("Could not put back the installed version of {0}, Frosty tries again on the next start: {1}", filename, e.Message);
+                }
+                throw;
+            }
+
+            try
+            {
+                // renamed first: one that can't be deleted yet must not be put back later
+                foreach (string file in replaced)
+                    MoveOver(file, file + DoneExtension);
+                foreach (string file in replaced)
+                    DeleteFile(file + DoneExtension);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                App.Logger.LogWarning("Could not delete the replaced version of {0} yet: {1}", filename, e.Message);
+            }
+            return target;
+        }
+
+        private const string DoneExtension = ".done";
+
+        private static void MoveOver(string source, string target)
+        {
+            DeleteFile(target);
+            File.Move(source, target);
+        }
+
+        // read-only files too
+        private static void DeleteFile(string path)
+        {
+            if (File.Exists(path))
+                File.SetAttributes(path, FileAttributes.Normal);
+            File.Delete(path);
+        }
+
+        // also after Frosty was closed in the middle of an install
+        private void PutBackReplaced()
+        {
+            if (!Directory.Exists(ReplacedFolder))
+                return;
+
+            foreach (string file in Directory.GetFiles(ReplacedFolder).Where(f => !f.EndsWith(".archive", StringComparison.OrdinalIgnoreCase) && !f.EndsWith(DoneExtension)))
+            {
+                string target = Path.Combine(modsDir.FullName, Path.GetFileName(file));
+                if (File.Exists(target))
+                    continue;
+                foreach (string archive in ModArchives(file))
+                    MoveOver(archive, Path.Combine(modsDir.FullName, Path.GetFileName(archive)));
+                File.Move(file, target);
+            }
+        }
+
+        private void DeleteUnpacked()
+        {
+            try
+            {
+                PutBackReplaced();
+                if (Directory.Exists(UnpackFolder))
+                {
+                    foreach (string file in Directory.GetFiles(UnpackFolder, "*", SearchOption.AllDirectories))
+                        DeleteFile(file);
+                    Directory.Delete(UnpackFolder, true);
+                }
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                App.Logger.LogWarning("Could not delete {0}: {1}", UnpackFolder, e.Message);
+            }
         }
 
         // [Fork] off by default: those mods show their warning on the description page and pane instead

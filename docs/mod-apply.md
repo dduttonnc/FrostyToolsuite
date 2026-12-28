@@ -54,8 +54,10 @@ The step names are the ones in the log and the progress window.
    | `FifaBundleAction` (FifaModExecutor) | FIFA 19/20, Madden 20 |
 
    For DAI and MEA the biggest superbundles start first. Each task writes a new toc and sb for its superbundle if a mod touches it. A patch toc or sb nothing changed is linked from the game instead, and a superbundle that only exists in the base data and isn't touched gets nothing in the patch folder.
-6. **Writing archive data.** New data goes into new cas files numbered after the game's last one, and each catalog gets a new cas.cat that lists the game's entries and the new ones (`WriteArchiveData`). `CasBundleAction` games (DAV, Dead Space and the others in its row) have no cas.cat and write their new cas files during step 5 instead.
+6. **Writing archive data.** New data goes into new cas files numbered after the game's last one, and each catalog gets a new cas.cat that lists the game's entries and the new ones (`WriteArchiveData`). For SWBF2, data other than the bundles themselves goes into the first catalog only, since many catalogs share it. `CasBundleAction` games (DAV, Dead Space and the others in its row) have no cas.cat and write their new cas files during step 5 instead.
 7. **Writing manifest.** initfs, layout.toc (for DAI every superbundle with an .sb in ModData's patch folder is marked `delta`), Dex mods (DAV) and last of all mods.json and moddata_version.txt. Writing those two last means a build that stops part way is rebuilt next time.
+
+A nearly full drive stops the build (`MinFreeSpaceGB`, 10 GB by default). `CheckRoomForBuild` runs before step 4, so a pack that can't fit leaves ModData alone. `CheckFreeSpace` runs during steps 5 and 6, and then `StopForDiskSpace` deletes the unfinished ModData.
 
 A cancel waits (up to 5 minutes) for the superbundle tasks to finish before ModData is touched (`WaitForBundleTasks`), since they keep the .sb files open.
 
