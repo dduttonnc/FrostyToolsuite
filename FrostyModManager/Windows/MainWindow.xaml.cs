@@ -779,6 +779,8 @@ namespace FrostyModManager
             // [Fork] Help > Guides, the same menu as the Editor's
             if (GuideWindow.FillMenu(guidesMenuItem))
                 guidesMenuItem.Visibility = Visibility.Visible;
+            if (CommunityLinks.FillMenu(resourcesMenuItem))
+                resourcesMenuItem.Visibility = Visibility.Visible;
 
             string selectedPackName = Config.Get<string>("SelectedPack", "", ConfigScope.Game);
             int selectedIndex = 0;
@@ -2115,12 +2117,25 @@ namespace FrostyModManager
 
         private void availableModsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if ((ListView)e.OriginalSource != availableModsList)
-                availableModsList.SelectedIndex = -1;
-            else
-                NewModsSelectionChanged(e);
+            if (deselectingHiddenMods)
+                return;
 
-            IFrostyMod mod = ((ListView)e.OriginalSource).SelectedItem as IFrostyMod;
+            if ((ListView)e.OriginalSource != availableModsList)
+            {
+                availableModsList.SelectedIndex = -1;
+            }
+            else
+            {
+                NewModsSelectionChanged(e);
+                if (DeselectHiddenMods())
+                    return;
+            }
+
+            ShowSelectedMod(((ListView)e.OriginalSource).SelectedItem as IFrostyMod);
+        }
+
+        private void ShowSelectedMod(IFrostyMod mod)
+        {
             if (mod == null)
             {
                 uninstallModButton.IsEnabled = false;
