@@ -44,6 +44,7 @@ Dead Space:
 SWBF2:
 - EA app copies: mods now also load the first time the EA app starts the game. The EA app often starts Battlefront II twice, and the first start had no mods. Frosty turns on 'Platform Launching Enabled' and 'Keep Platform Launched' with EADesktop once for this. If you had changed those options yourself, they stay as they are. You can turn them off in Options > Launch Options, and they stay off
 - With these options on, Frosty restarts the EA app at every launch. Steam and Epic copies don't change. If the Epic Games Launcher is on your PC, Frosty can't tell the copies apart and changes nothing, so turn the options on yourself
+- Mods whose files have an accented letter in their name no longer crash the game before the main menu. This only happened when Windows uses UTF-8 or some Asian languages for all programs. It hit both big Battlefront Expanded collections, because of the é in Hero - Padme's file names. ModData is rebuilt once
 
 Bug Fixes:
 - Launch Platform no longer stops the launch when the platform you picked isn't on your PC. The log says so and the game starts without it

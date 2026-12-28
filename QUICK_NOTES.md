@@ -29,6 +29,7 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 ### SWBF2
 - EA app copies: mods now also load the first time the EA app starts the game (turn it off in Options > Launch Options)
+- Mods with an accented letter in their file names no longer crash the game on some PCs, like Hero - Padme in the Battlefront Expanded collections
 
 ### Bug fixes
 - DatapathFix's leftover files are cleaned up at every launch, and the game's own exe comes back first (Steam/Epic untested)
