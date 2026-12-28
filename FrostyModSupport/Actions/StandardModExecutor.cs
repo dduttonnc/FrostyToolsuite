@@ -1116,7 +1116,7 @@ namespace Frosty.ModSupport
                                             {
                                                 stringsToPrint.Add(info.Asset.GetValue<string>("name"));
                                                 stringToOffsetMap.Add(hash, nameOffset);
-                                                nameOffset += info.Asset.GetValue<string>("name").Length + 1;
+                                                nameOffset += NativeWriter.GetStringBytes(info.Asset.GetValue<string>("name")).Length + 1;
                                             }
                                             writer.Write((uint)stringToOffsetMap[hash], Endian.Big);
                                             writer.Write(info.Asset.GetValue<int>("originalSize"), Endian.Big);
