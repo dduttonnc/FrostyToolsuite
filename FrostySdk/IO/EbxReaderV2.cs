@@ -21,9 +21,27 @@ namespace FrostySdk.IO
         }
         internal List<Guid> classGuids = new List<Guid>();
 
-        internal static EbxSharedTypeDescriptors std = null;
+        internal static volatile EbxSharedTypeDescriptors std = null;
         internal static EbxSharedTypeDescriptors patchStd = null;
         internal static bool patched = false;
+
+        private static readonly object s_stdLock = new object();
+
+        // [Editor fix] std comes last, so another thread's first read doesn't miss the patch's types
+        protected static void LoadSharedTypeDescriptors(FileSystemManager fs)
+        {
+            if (std != null)
+                return;
+
+            lock (s_stdLock)
+            {
+                if (std != null)
+                    return;
+                if (fs.HasFileInMemoryFs("SharedTypeDescriptors_patch.ebx"))
+                    patchStd = new EbxSharedTypeDescriptors(fs, "SharedTypeDescriptors_patch.ebx");
+                std = new EbxSharedTypeDescriptors(fs, "SharedTypeDescriptors.ebx");
+            }
+        }
 
         internal EbxReaderV2(Stream inStream, bool passthru)
             : base(inStream, passthru)
@@ -33,12 +51,7 @@ namespace FrostySdk.IO
         public EbxReaderV2(Stream InStream, FileSystemManager fs, bool inPatched)
             : base(InStream, true)
         {
-            if (std == null)
-            {
-                std = new EbxSharedTypeDescriptors(fs, "SharedTypeDescriptors.ebx");
-                if (fs.HasFileInMemoryFs("SharedTypeDescriptors_patch.ebx"))
-                    patchStd = new EbxSharedTypeDescriptors(fs, "SharedTypeDescriptors_patch.ebx");
-            }
+            LoadSharedTypeDescriptors(fs);
 
             patched = inPatched;
             magic = (EbxVersion)ReadUInt();

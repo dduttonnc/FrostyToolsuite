@@ -12,6 +12,7 @@ The Editor has not been released yet. These changes will be in the first Editor 
 
 ### New
 - DAI batch export also does sounds (WAV, one file per track, voice lines in your language or all of them) and EBX (BIN, XML or YAML)
+- DAV batch export: meshes and textures, a folder or the whole game, without having to pick skeletons
 - Red warnings against asset and mod theft: on the Home Page, in the Import window, and once in a message before your first import
 - A message at every start says the Editor is only for testing and to work on a copy of your project. Tick "Don't show this again" to turn it off
 - Mod creators: tick "Don't let this Editor import this mod" when you export, and this Editor never imports or opens that mod, not even for you. It shows greyed out with a red note. Off by default, and Options > Mod Settings can start it ticked. The mod works as before in the Mod Manager

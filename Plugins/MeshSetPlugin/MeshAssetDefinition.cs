@@ -1,4 +1,5 @@
-﻿using FrostySdk.Attributes;
+﻿using FrostySdk;
+using FrostySdk.Attributes;
 using FrostySdk.IO;
 using FrostySdk.Managers;
 using System;
@@ -137,17 +138,27 @@ namespace MeshSetPlugin
             string note = "";
             bool shapeOnly = false;
             bool otherBones = false;
+            string doubt = "";
+            bool dav = ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard);
             // an OBJ file never has a skeleton
             if (meshSet.Type == MeshType.MeshType_Skinned && settings.MeshFormat == "fbx")
             {
-                skeleton = DaiSkeletonPicker.FromName(entry.Name);
-                if (skeleton == null && DaiSkeletonPicker.HasRule(entry.Name))
+                string why = "no skeleton is known for its name";
+                if (dav)
                 {
-                    return BatchExportItemResult.Failed("the skeleton its name asks for wasn't found");
+                    skeleton = DavSkeletonPicker.Pick(entry.Name, rEntry, meshSet, out why, out doubt);
                 }
-                shapeOnly = skeleton == null;
-                skeleton = skeleton ?? "";
-                note = shapeOnly ? "no skeleton is known for its name" : "skeleton " + skeleton.Substring(skeleton.LastIndexOf('/') + 1);
+                else
+                {
+                    skeleton = DaiSkeletonPicker.FromName(entry.Name);
+                    if (skeleton == null && DaiSkeletonPicker.HasRule(entry.Name))
+                    {
+                        return BatchExportItemResult.Failed("the skeleton its name asks for wasn't found");
+                    }
+                    skeleton = skeleton ?? "";
+                }
+                shapeOnly = skeleton == "";
+                note = shapeOnly ? why : "skeleton " + skeleton.Substring(skeleton.LastIndexOf('/') + 1);
             }
 
             string path = basePath + "." + settings.MeshFormat;
@@ -182,12 +193,18 @@ namespace MeshSetPlugin
             BatchExportTiming.Add(BatchExportTiming.Load, timing);
 
             FBXExporter exporter = new FBXExporter(null) { PreloadedChunks = chunks, Timing = timing, PreloadedSkeleton = skeletonAsset, UncompressedArrays = settings.FasterMeshes };
-            exporter.Prepare(settings.ExportSingleLod, false, skeleton != "" || meshSet.Type == MeshType.MeshType_Composite, meshSet);
+            bool davSkin = dav && meshSet.Type == MeshType.MeshType_Skinned;
+            exporter.Prepare(settings.ExportSingleLod, false, skeleton != "" || davSkin || meshSet.Type == MeshType.MeshType_Composite, meshSet);
+            // [DAV fix] the swarm meshes are stored in a way the exporter misreads, they come out as scrambled triangles
+            if (dav && exporter.HasBrokenTriangles() || davSkin && !rEntry.HasModifiedData && !exporter.FitsSkeleton(int.MaxValue, false))
+            {
+                return BatchExportItemResult.Skipped("its data is stored in a way that can't be read yet");
+            }
             // a skeleton with too few bones is the wrong one
-            if (skeletonAsset != null && !exporter.FitsSkeleton(skeletonAsset.BoneNames.Count))
+            if (skeletonAsset != null && !exporter.FitsSkeleton(skeletonAsset.BoneNames.Count, !dav))
             {
                 shapeOnly = true;
-                note = "its bones aren't all in " + skeleton.Substring(skeleton.LastIndexOf('/') + 1);
+                note = dav ? "its weights use bones its skeleton in the game doesn't have" : "its bones aren't all in " + skeleton.Substring(skeleton.LastIndexOf('/') + 1);
                 skeleton = "";
             }
             else if (skeletonAsset != null)
@@ -195,6 +212,11 @@ namespace MeshSetPlugin
                 int differ = CountOtherBones(meshSet.Lods[0], skeletonAsset.BoneNames);
                 otherBones = differ > 0;
                 note += otherBones ? $", but {differ} of the mesh's {meshSet.Lods[0].BoneIndexArray.Count} bones have another name there" : "";
+                if (doubt != "")
+                {
+                    otherBones = true;
+                    note += ", " + doubt;
+                }
             }
             BatchExportTiming.Add(BatchExportTiming.Decode, timing);
             if (System.Threading.Interlocked.Exchange(ref s_endHooked, 1) == 0)

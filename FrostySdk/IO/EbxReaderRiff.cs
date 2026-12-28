@@ -118,14 +118,7 @@ namespace FrostySdk.IO
         public EbxReaderRiff(Stream InStream, FileSystemManager fs, bool inPatched)
             : base(InStream, true)
         {
-            if (std == null)
-            {
-                std = new EbxSharedTypeDescriptors(fs, "SharedTypeDescriptors.ebx");
-                if (fs.HasFileInMemoryFs("SharedTypeDescriptors_patch.ebx"))
-                {
-                    patchStd = new EbxSharedTypeDescriptors(fs, "SharedTypeDescriptors_patch.ebx");
-                }
-            }
+            LoadSharedTypeDescriptors(fs);
 
             Position = 0;
             patched = inPatched;

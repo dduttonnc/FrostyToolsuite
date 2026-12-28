@@ -172,7 +172,7 @@ namespace FrostyEditor.Windows
             LoadTabExtensions();
             LoadDataExplorerMenuItemExtensions();
 
-            // [DAI fix] batch export is DAI only for now
+            // [Fork] batch export is only on for the games it was made for
             if (!BatchExporter.IsAvailable)
             {
                 dataExplorer.FolderContextMenu = null;
@@ -2067,7 +2067,7 @@ namespace FrostyEditor.Windows
                 return;
 
             List<AssetEntry> selected = dataExplorer.GetSelectedListAssets();
-            contextMenuExportSelected.IsEnabled = selected.Any();
+            contextMenuExportSelected.IsEnabled = selected.Any(BatchExporter.CanExport);
             contextMenuExportWithTextures.IsEnabled = selected.Any(BatchExporter.IsMesh);
         }
 

@@ -515,7 +515,7 @@ namespace FrostySdk
         public static class Reflection
         {
             private static Dictionary<Guid, string> typeInfos = new Dictionary<Guid, string>();
-            private static Dictionary<uint, Type> typeInfosByHash = new Dictionary<uint, Type>();
+            private static volatile Dictionary<uint, Type> typeInfosByHash;
 
             private static int cacheVersion = 1;
 
@@ -638,30 +638,39 @@ namespace FrostySdk
 
             public static Type LookupType(uint hash)
             {
-                if (typeInfosByHash.Count == 0)
+                if (typeInfosByHash == null)
                 {
-                    foreach (Type t in TypeLibrary.GetConcreteTypes())
+                    lock (m_mappingLock)
                     {
-                        string name = t.Name;
-                        DisplayNameAttribute dispNameAttr = t.GetCustomAttribute<DisplayNameAttribute>();
-                        if (dispNameAttr != null)
+                        if (typeInfosByHash == null)
                         {
-                            name = t.GetCustomAttribute<DisplayNameAttribute>().Name;
-                        }
+                            Dictionary<uint, Type> byHash = new Dictionary<uint, Type>();
+                            foreach (Type t in TypeLibrary.GetConcreteTypes())
+                            {
+                                string name = t.Name;
+                                DisplayNameAttribute dispNameAttr = t.GetCustomAttribute<DisplayNameAttribute>();
+                                if (dispNameAttr != null)
+                                {
+                                    name = t.GetCustomAttribute<DisplayNameAttribute>().Name;
+                                }
 
-                        ArrayGuidAttribute arrayAttr = t.GetCustomAttribute<ArrayGuidAttribute>();
-                        if (arrayAttr != null)
-                        {
-                            name = $"List<{name}>";
-                        }
+                                ArrayGuidAttribute arrayAttr = t.GetCustomAttribute<ArrayGuidAttribute>();
+                                if (arrayAttr != null)
+                                {
+                                    name = $"List<{name}>";
+                                }
 
-                        typeInfosByHash.Add((uint)Fnv1.HashString(name), t);
+                                byHash.Add((uint)Fnv1.HashString(name), t);
+                            }
+                            // nothing to find before the game's types are loaded
+                            if (byHash.Count == 0)
+                                return null;
+                            typeInfosByHash = byHash;
+                        }
                     }
                 }
 
-                if (!typeInfosByHash.ContainsKey(hash))
-                    return null;
-                return typeInfosByHash[hash];
+                return typeInfosByHash.TryGetValue(hash, out Type type) ? type : null;
             }
         }
 
@@ -676,7 +685,9 @@ namespace FrostySdk
         private static readonly List<ConstructorBuilder> m_constructors = new List<ConstructorBuilder>();
         private static readonly List<Guid> m_constructingGuids = new List<Guid>();
 
-        private static readonly Dictionary<Guid, Type> m_guidTypeMapping = new Dictionary<Guid, Type>();
+        // [Editor fix] filled by several threads at once, a Dictionary can loop forever
+        private static readonly object m_mappingLock = new object();
+        private static volatile Dictionary<Guid, Type> m_guidTypeMapping;
         
         public static void Initialize(bool loadSdk = true)
         {
@@ -1231,20 +1242,28 @@ namespace FrostySdk
         {
             if (m_existingAssembly != null)
             {
-                if (m_guidTypeMapping.Count == 0)
+                if (m_guidTypeMapping == null)
                 {
-                    foreach (Type subType in m_existingAssembly.GetExportedTypes())
+                    lock (m_mappingLock)
                     {
-                        foreach (TypeInfoGuidAttribute guidAttr in subType.GetCustomAttributes<TypeInfoGuidAttribute>())
+                        if (m_guidTypeMapping == null)
                         {
-                            m_guidTypeMapping.Add(guidAttr.Guid, subType);
+                            Dictionary<Guid, Type> mapping = new Dictionary<Guid, Type>();
+                            foreach (Type subType in m_existingAssembly.GetExportedTypes())
+                            {
+                                foreach (TypeInfoGuidAttribute guidAttr in subType.GetCustomAttributes<TypeInfoGuidAttribute>())
+                                {
+                                    mapping.Add(guidAttr.Guid, subType);
+                                }
+                            }
+                            m_guidTypeMapping = mapping;
                         }
                     }
                 }
 
-                if (m_guidTypeMapping.ContainsKey(guid))
+                if (m_guidTypeMapping.TryGetValue(guid, out Type type))
                 {
-                    return m_guidTypeMapping[guid];
+                    return type;
                 }
             }
             return null;

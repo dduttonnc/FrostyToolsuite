@@ -38,6 +38,7 @@ namespace Frosty.Core
     {
         public const long LowDiskFloor = 1L << 30;
         private const long DiskCheckBytes = 128L << 20;
+        private const long CleanUpBytes = 2L << 30;
         public const int MaxPath = 259;
         private const int LongestSuffix = 8;
         private const int MaxLoggedFailures = 50;
@@ -95,12 +96,20 @@ namespace Frosty.Core
             }
         }
 
-        public static bool IsAvailable => FrostySdk.ProfilesLibrary.IsLoaded(FrostySdk.ProfileVersion.DragonAgeInquisition);
+        public static bool IsAvailable => ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition, ProfileVersion.DragonAgeTheVeilguard);
+
+        // Veilguard stores its sounds another way, and its EBX hasn't been tried yet
+        public static bool HasSoundsAndEbx => ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition);
+
+        // the textures a mesh uses are listed in the game's variation data, in Veilguard in the mesh's own materials
+        public static bool TexturesFromVariations => !ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard);
+
+        public static bool CanExport(AssetEntry entry) => entry != null && (HasSoundsAndEbx || IsMesh(entry) || IsTexture(entry));
 
         // loads the variation data the mesh to texture links come from; needs a task window the first time
         public static void EnsureVariationsLoaded(Window owner = null)
         {
-            if (MeshVariationDb.IsLoaded)
+            if (MeshVariationDb.IsLoaded || !TexturesFromVariations)
                 return;
 
             FrostyTaskCallback load = task =>
@@ -123,6 +132,9 @@ namespace Frosty.Core
         // nonPattern also gets the textures used in at least one slot that isn't a Pattern slot
         public static List<EbxAssetEntry> TexturesUsedBy(EbxAssetEntry mesh, bool includePatterns, HashSet<EbxAssetEntry> nonPattern)
         {
+            if (!TexturesFromVariations)
+                return TexturesInMaterials(mesh, nonPattern);
+
             List<EbxAssetEntry> result = new List<EbxAssetEntry>();
             MeshVariationDbEntry mvEntry = MeshVariationDb.GetVariations(mesh.Guid);
             if (mvEntry == null)
@@ -158,6 +170,72 @@ namespace Frosty.Core
                 }
             }
             return result;
+        }
+
+        private class MaterialTextures
+        {
+            public readonly HashSet<EbxAssetEntry> Textures = new HashSet<EbxAssetEntry>();
+            public readonly HashSet<EbxAssetEntry> ReadFrom = new HashSet<EbxAssetEntry>();
+        }
+
+        // a whole game takes a while to read, so what the project didn't change is read once
+        private static readonly ConcurrentDictionary<EbxAssetEntry, MaterialTextures> s_materialTextures = new ConcurrentDictionary<EbxAssetEntry, MaterialTextures>();
+
+        private static List<EbxAssetEntry> TexturesInMaterials(EbxAssetEntry mesh, HashSet<EbxAssetEntry> nonPattern)
+        {
+            if (!s_materialTextures.TryGetValue(mesh, out MaterialTextures found) || found.ReadFrom.Any(e => e.HasModifiedData))
+            {
+                found = ReadMaterialTextures(mesh);
+                if (!found.ReadFrom.Any(e => e.HasModifiedData))
+                    s_materialTextures[mesh] = found;
+            }
+            nonPattern?.UnionWith(found.Textures);
+            return found.Textures.ToList();
+        }
+
+        private static MaterialTextures ReadMaterialTextures(EbxAssetEntry mesh)
+        {
+            MaterialTextures found = new MaterialTextures();
+            found.ReadFrom.Add(mesh);
+            dynamic meshAsset = App.AssetManager.GetEbx(mesh).RootObject;
+            foreach (PointerRef materialRef in meshAsset.Materials)
+            {
+                dynamic material = materialRef.Internal;
+                if (material == null)
+                    continue;
+
+                if (((object)material).GetType().GetProperty("DisplacementMap")?.GetValue((object)material) is PointerRef map && map.Type == PointerRefType.External)
+                {
+                    EbxAssetEntry displacement = App.AssetManager.GetEbxEntry(map.External.FileGuid);
+                    if (IsTexture(displacement))
+                        found.Textures.Add(displacement);
+                }
+
+                // a material can sit on a shader preset with textures of its own, and only names the ones it changes
+                HashSet<string> slots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                HashSet<EbxAssetEntry> presets = new HashSet<EbxAssetEntry>();
+                dynamic shader = material.Shader;
+                while (shader != null)
+                {
+                    foreach (dynamic param in shader.TextureParameters)
+                    {
+                        PointerRef value = param.Value;
+                        EbxAssetEntry texture = value.Type == PointerRefType.External ? App.AssetManager.GetEbxEntry(value.External.FileGuid) : null;
+                        if (slots.Add((string)param.ParameterName) && IsTexture(texture))
+                            found.Textures.Add(texture);
+                    }
+
+                    PointerRef presetRef = shader.Shader;
+                    EbxAssetEntry preset = presetRef.Type == PointerRefType.External ? App.AssetManager.GetEbxEntry(presetRef.External.FileGuid) : null;
+                    shader = null;
+                    if (preset != null && TypeLibrary.IsSubClassOf(preset.Type, "SurfaceShaderPreset") && presets.Add(preset))
+                    {
+                        shader = ((dynamic)App.AssetManager.GetEbx(preset).RootObject).ShaderPreset;
+                        found.ReadFrom.Add(preset);
+                    }
+                }
+            }
+            return found;
         }
 
         public static string BasePath(string root, EbxAssetEntry entry, bool keepStructure, string flatName = null)
@@ -310,6 +388,8 @@ namespace Frosty.Core
                     item.Result = BatchExportItemResult.Failed(item.WriteError);
                 foreach (Item item in items.Where(i => i.Result?.Status == BatchExportStatus.Failed && i.Started != DateTime.MinValue))
                     RemovePartialFiles(BasePath(job.Root, item.Entry, job.KeepStructure, item.FlatName), item, job.Settings);
+                // .NET keeps what the last files needed for as long as the Editor sits idle
+                CleanUp();
                 task.Update("Writing the log", 100.0);
                 ended = true;
             }, showCancelButton: true, cancelCallback: task => state.Cancel = true);
@@ -483,6 +563,7 @@ namespace Frosty.Core
                                 state.Writes.Add(current, path, data, state);
                         };
                         settings.ShouldStop = () => ShouldStop(state);
+                        FreeFinishedFiles();
                         item.Result = ExportOne(item, state.Job, settings);
                         InterlockedMax(ref state.DoneTicks[(int)item.Kind], state.Watch.Elapsed.Ticks);
                     }
@@ -499,6 +580,24 @@ namespace Frosty.Core
                 state.Cancel = true;
                 App.Logger.LogError("Batch export stopped: {0}", e.Message);
             }
+        }
+
+        private static long s_heapAfterCleanUp;
+        private static int s_cleaningUp;
+
+        // [Fork] with many threads .NET lets gigabytes of written files pile up before it frees them
+        private static void FreeFinishedFiles()
+        {
+            if (GC.GetTotalMemory(false) - Interlocked.Read(ref s_heapAfterCleanUp) < CleanUpBytes || Interlocked.CompareExchange(ref s_cleaningUp, 1, 0) != 0)
+                return;
+            CleanUp();
+            Volatile.Write(ref s_cleaningUp, 0);
+        }
+
+        private static void CleanUp()
+        {
+            GC.Collect();
+            Interlocked.Exchange(ref s_heapAfterCleanUp, GC.GetTotalMemory(false));
         }
 
         private static void InterlockedMax(ref long target, long value)
@@ -799,7 +898,7 @@ namespace Frosty.Core
             if (fallbacks > 0)
                 App.Logger.LogWarning("Batch export: {0} texture(s) couldn't be converted to {1} and were saved as DDS instead. They're listed in {2}", fallbacks, job.Settings.TextureFormat.ToUpper(), logPath != null ? Path.GetFileName(logPath) : "the export log");
             if (otherBones.Count > 0)
-                App.Logger.LogWarning("Batch export: {0} mesh(es) have bone names that aren't in the skeleton picked for them. They're listed in {1}", otherBones.Count, logPath != null ? Path.GetFileName(logPath) : "the export log");
+                App.Logger.LogWarning("Batch export: {0} mesh(es) may have the wrong skeleton. They're listed in {1}", otherBones.Count, logPath != null ? Path.GetFileName(logPath) : "the export log");
             if (shapeOnly.Count > 0)
                 App.Logger.Log("Batch export: {0} skinned mesh(es) went out as shape only, without a skeleton or weights. They're listed in {1}", shapeOnly.Count, logPath != null ? Path.GetFileName(logPath) : "the export log");
 
@@ -860,7 +959,10 @@ namespace Frosty.Core
 
             string text = summary;
             if (logPath != null)
-                text += "\r\n\r\nThe list of what was skipped or failed, and why, is in the log file in the export folder:\r\n" + Path.GetFileName(logPath);
+            {
+                bool leftOut = items.Any(i => i.Result != null && i.Result.Status != BatchExportStatus.Exported);
+                text += (leftOut ? "\r\n\r\nThe list of what was skipped or failed, and why," : "\r\n\r\nThe full list") + " is in the log file in the export folder:\r\n" + Path.GetFileName(logPath);
+            }
             text += "\r\n\r\nOpen the export folder?";
 
             if (FrostyMessageBox.Show(text, "Batch Export", MessageBoxButton.YesNo) == MessageBoxResult.Yes)

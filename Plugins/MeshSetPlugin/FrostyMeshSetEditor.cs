@@ -350,7 +350,7 @@ namespace MeshSetPlugin
             }
         }
 
-        private static int BoneCount(string skeletonName)
+        public static int BoneCount(string skeletonName)
         {
             int count;
             if (!s_boneCounts.TryGetValue(skeletonName, out count))
@@ -426,6 +426,79 @@ namespace MeshSetPlugin
             {
                 // only the hint is lost
             }
+        }
+    }
+
+    // [DAV fix] for batch export: the skeleton a Veilguard mesh is on, from the length of its bone lists and its name
+    public static class DavSkeletonPicker
+    {
+        // a smaller rig the game doesn't have a skeleton for can match another one's count by chance
+        private const int TellingBones = 50;
+
+        private static readonly object s_lock = new object();
+        private static Dictionary<int, List<string>> s_byBones;
+
+        // "" when no skeleton fits for sure, and why. The doubt is about meshes the project changed
+        public static string Pick(string meshName, ResAssetEntry meshRes, MeshSet meshSet, out string why, out string doubt)
+        {
+            int bones = meshSet.Lods.SelectMany(l => l.Sections).Select(s => s.BoneList.Count).DefaultIfEmpty(0).Max();
+            int gameBones = meshRes.HasModifiedData ? DavSkeletonCheck.GameBones(meshRes, meshSet) : bones;
+            doubt = "";
+            if (gameBones == 0)
+            {
+                doubt = meshRes.HasModifiedData ? "but the game has no original of it to check that with" : "";
+                gameBones = bones;
+            }
+            else if (gameBones != bones)
+            {
+                // an import writes the bones of the skeleton it was done with, the game still uses its own
+                doubt = "but your project has it imported with a skeleton of " + bones + " bones, so its bones can have the wrong names";
+            }
+            return Pick(meshName, gameBones, out why);
+        }
+
+        private static string Pick(string meshName, int bones, out string why)
+        {
+            why = "";
+            List<string> fitting;
+            lock (s_lock)
+            {
+                if (s_byBones == null)
+                {
+                    s_byBones = App.AssetManager.EnumerateEbx("SkeletonAsset").Where(e => !e.IsAdded)
+                        .GroupBy(e => DavSkeletonCheck.BoneCount(e.Name)).ToDictionary(g => g.Key, g => g.Select(e => e.Name).ToList());
+                }
+                if (bones == 0 || !s_byBones.TryGetValue(bones, out fitting))
+                {
+                    why = "the game has no skeleton with its " + bones + " bones";
+                    return "";
+                }
+            }
+
+            string fileName = meshName.Substring(meshName.LastIndexOf('/') + 1).ToLower();
+            List<string> named = fitting.Where(s => IsNamed(fileName, s)).ToList();
+            if (named.Count == 1)
+            {
+                return named[0];
+            }
+            if (fitting.Count == 1 && bones >= TellingBones)
+            {
+                return fitting[0];
+            }
+            why = "its name doesn't say if it's on " + string.Join(" or ", (named.Count > 1 ? named : fitting).Take(3).Select(Path.GetFileName)) + " (" + bones + " bones)";
+            return "";
+        }
+
+        // x_model.rgz_mesh and x_modelbls_mesh name the RGZ and BLS rigs, a tree is named like its own skeleton
+        private static bool IsNamed(string meshName, string skeleton)
+        {
+            string rig = Path.GetFileName(skeleton).ToLower();
+            foreach (string end in new[] { "_skeleton", "_skel", "_wind" })
+            {
+                rig = rig.EndsWith(end, StringComparison.Ordinal) ? rig.Substring(0, rig.Length - end.Length) : rig;
+            }
+            string[] words = meshName.Split('.', '_');
+            return words.Contains(rig) || words.Contains("model" + rig) || meshName.StartsWith(rig + "_", StringComparison.Ordinal);
         }
     }
 

@@ -114,6 +114,7 @@ namespace Frosty.Core.Windows
         private Task m_measureTask;
         private bool m_measuring = true;
         private bool m_ready;
+        private bool m_lookupStopped;
         private bool m_slowStorageSetByHand;
         // a kind ticked for this once because nothing else was there to export; not remembered
         private System.Windows.Controls.CheckBox m_tickedForNow;
@@ -132,13 +133,13 @@ namespace Frosty.Core.Windows
         // folder "" is the root (the whole game), null opens with nothing ticked
         public static void ShowForFolder(string folder, Func<AssetEntry, bool> shownBySearch, bool searchActive)
         {
-            List<EbxAssetEntry> assets = App.AssetManager.EnumerateEbx().ToList();
+            List<EbxAssetEntry> assets = App.AssetManager.EnumerateEbx().Where(BatchExporter.CanExport).ToList();
             if (folder != "" && folder != null)
             {
                 string prefix = folder + "/";
                 if (!assets.Any(e => e.Path.Equals(folder, StringComparison.OrdinalIgnoreCase) || e.Path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
                 {
-                    FrostyMessageBox.Show("This folder and its subfolders have nothing to export.", "Export Folder");
+                    FrostyMessageBox.Show(BatchExporter.HasSoundsAndEbx ? "This folder and its subfolders have nothing to export." : "This folder and its subfolders have no meshes or textures.", "Export Folder");
                     return;
                 }
             }
@@ -153,13 +154,13 @@ namespace Frosty.Core.Windows
 
         public static void ShowForSelection(IEnumerable<AssetEntry> selection, bool withTextures)
         {
-            List<EbxAssetEntry> assets = selection.OfType<EbxAssetEntry>().Distinct().ToList();
+            List<EbxAssetEntry> assets = selection.OfType<EbxAssetEntry>().Where(BatchExporter.CanExport).Distinct().ToList();
             if (withTextures)
                 assets = assets.Where(BatchExporter.IsMesh).ToList();
 
             if (assets.Count == 0)
             {
-                FrostyMessageBox.Show(withTextures ? "Select one or more meshes first." : "Select one or more assets first.", withTextures ? "Export With Textures" : "Export Selected");
+                FrostyMessageBox.Show(withTextures ? "Select one or more meshes first." : BatchExporter.HasSoundsAndEbx ? "Select one or more assets first." : "Select one or more meshes or textures first.", withTextures ? "Export With Textures" : "Export Selected");
                 return;
             }
 
@@ -242,6 +243,18 @@ namespace Frosty.Core.Windows
                     break;
             }
 
+            if (!BatchExporter.HasSoundsAndEbx)
+            {
+                soundsPanel.Visibility = Visibility.Collapsed;
+                ebxPanel.Visibility = Visibility.Collapsed;
+            }
+            if (!BatchExporter.TexturesFromVariations)
+            {
+                patternsCheckBox.Visibility = Visibility.Collapsed;
+                meshTexturesCheckBox.ToolTip = "Adds the textures of these meshes' own materials, also when they live in other folders. Textures that only another color or look of a mesh uses aren't added";
+                skeletonText.Text = "Each skinned mesh gets the skeleton the game has it on. The few where that isn't certain export as shape only, with no skeleton or weights. The low-detail crowd copies (swarm) can't be read yet and are skipped. The log lists both.";
+            }
+
             const ConfigScope game = ConfigScope.Game;
             meshFormatComboBox.ItemsSource = s_meshFormats.Select(f => f.ToUpper()).ToList();
             textureFormatComboBox.ItemsSource = s_textureFormats.Select(f => f.ToUpper()).ToList();
@@ -252,12 +265,13 @@ namespace Frosty.Core.Windows
             meshFormatComboBox.SelectedIndex = IndexOr(s_meshFormats, Config.Get("BatchExportMeshFormat", "fbx", game));
             textureFormatComboBox.SelectedIndex = IndexOr(s_textureFormats, Config.Get("BatchExportTextureFormat", "png", game));
             ebxFormatComboBox.SelectedIndex = IndexOr(s_ebxFormats, Config.Get("BatchExportEbxFormat", "bin", game));
-            soundsCheckBox.IsChecked = m_mode != BatchExportMode.WithTextures && Config.Get("BatchExportSounds", false, game);
-            ebxCheckBox.IsChecked = m_mode != BatchExportMode.WithTextures && Config.Get("BatchExportEbx", false, game);
+            bool soundsAndEbx = m_mode != BatchExportMode.WithTextures && BatchExporter.HasSoundsAndEbx;
+            soundsCheckBox.IsChecked = soundsAndEbx && Config.Get("BatchExportSounds", false, game);
+            ebxCheckBox.IsChecked = soundsAndEbx && Config.Get("BatchExportEbx", false, game);
             allVoicesCheckBox.Content = $"Voice lines in every language, not only {m_voiceLanguage}";
             allVoicesCheckBox.IsChecked = Config.Get("BatchExportAllVoices", false, game);
             // hand-picked sounds go out whatever their language
-            allVoicesCheckBox.Visibility = m_mode == BatchExportMode.Folder ? Visibility.Visible : Visibility.Collapsed;
+            allVoicesCheckBox.Visibility = m_mode == BatchExportMode.Folder && soundsAndEbx ? Visibility.Visible : Visibility.Collapsed;
             meshesCheckBox.IsChecked = m_mode == BatchExportMode.WithTextures || Config.Get("BatchExportMeshes", true, game);
             texturesCheckBox.IsChecked = m_mode == BatchExportMode.WithTextures || Config.Get("BatchExportTextures", true, game);
             meshTexturesCheckBox.IsChecked = m_mode == BatchExportMode.WithTextures || Config.Get("BatchExportMeshTextures", false, game);
@@ -365,6 +379,12 @@ namespace Frosty.Core.Windows
             m_ebx = Ticked(ebxCheckBox) ? picked.Select(c => c.Entry).ToList() : new List<EbxAssetEntry>();
 
             int ownTextures = m_textures.Count;
+            if (meshTextures && !ReadMaterials())
+            {
+                m_lookupStopped = true;
+                meshTextures = false;
+                meshTexturesCheckBox.IsChecked = false;
+            }
             if (meshTextures)
             {
                 // reading the links for thousands of meshes takes a moment the first time
@@ -399,7 +419,7 @@ namespace Frosty.Core.Windows
                 ? $"Also export the textures these meshes use ({m_textures.Count - ownTextures} more)"
                 : "Also export the textures these meshes use";
 
-            meshTexturesCheckBox.IsEnabled = meshes && m_mode != BatchExportMode.WithTextures;
+            meshTexturesCheckBox.IsEnabled = meshes && (m_mode != BatchExportMode.WithTextures || m_lookupStopped);
             patternsCheckBox.IsEnabled = meshTextures;
             meshFormatComboBox.IsEnabled = meshes;
             textureFormatComboBox.IsEnabled = Ticked(texturesCheckBox) || meshTextures;
@@ -409,6 +429,42 @@ namespace Frosty.Core.Windows
             exportButton.IsEnabled = FileCount > 0;
 
             UpdateSize();
+        }
+
+        // without variation data every mesh has to be opened, which takes a while for a whole game. False when it was stopped
+        private bool ReadMaterials()
+        {
+            List<EbxAssetEntry> meshes = m_meshes.Where(m => !m_usedTextures.ContainsKey(m)).ToList();
+            if (BatchExporter.TexturesFromVariations || meshes.Count <= 200)
+                return true;
+
+            using (CancellationTokenSource cancel = new CancellationTokenSource())
+            {
+                CancellationToken token = cancel.Token;
+                bool done = false;
+                FrostyTaskCallback read = task =>
+                {
+                    for (int i = 0; i < meshes.Count && !token.IsCancellationRequested; i++)
+                    {
+                        if (i % 50 == 0)
+                            task.Update($"{i} of {meshes.Count} meshes", i / (double)meshes.Count * 100.0);
+                        try
+                        {
+                            BatchExporter.TexturesUsedBy(meshes[i], true);
+                        }
+                        catch (Exception)
+                        {
+                            // read again and logged by UsedTextures
+                        }
+                    }
+                    done = !token.IsCancellationRequested;
+                };
+                FrostyTaskWindow.Show(IsLoaded ? this : App.WorkWindow, "Looking Up Textures", "", read, true, task => cancel.Cancel());
+                // closed with Alt+F4 it would go on in the background
+                if (!done)
+                    cancel.Cancel();
+                return done;
+            }
         }
 
         private int FileCount => m_meshes.Count + m_textures.Count + m_sounds.Count + m_ebx.Count;
@@ -477,7 +533,7 @@ namespace Frosty.Core.Windows
             }
 
             // EBX sizes are known, only the text formats need a sample
-            List<EbxAssetEntry> textSample = m_mode == BatchExportMode.WithTextures ? new List<EbxAssetEntry>()
+            List<EbxAssetEntry> textSample = m_mode == BatchExportMode.WithTextures || !BatchExporter.HasSoundsAndEbx ? new List<EbxAssetEntry>()
                 : App.AssetManager.EnumerateEbx().Where(e => e.OriginalSize > 0 && e.OriginalSize <= TextSampleMaxBytes && !e.HasModifiedData).OrderBy(e => random.Next()).Take(TextSampleCap).ToList();
 
             CancellationToken token = m_measureCancel.Token;
