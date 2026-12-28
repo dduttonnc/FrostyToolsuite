@@ -36,6 +36,7 @@ General:
 - DatapathFix now turns itself off for copies that load mods without it: EA app copies, Steam copies of DAV and Dead Space, DAI and MEA Steam copies that launch through Steam, and Steam copies on Linux when Frosty is added to Steam as a non-Steam game. It happens once per game and the log says so. To use it anyway, turn it on again in Options > DatapathFix Options (Steam untested)
 - Epic copies and other Steam copies on Windows keep DatapathFix, since the EA app starts them without mods otherwise. The EA app can also install Epic copies, and those look like EA app copies. So if the Epic Games Launcher is on your PC, Frosty changes nothing and DatapathFix still asks its question
 - When DatapathFix is turned off by itself, Launch Platform is turned off with it if both were on. It was skipped before, and would start closing your launchers now
+- Launch Options no longer lists Origin, since EA shut it down in 2025 and replaced it with the EA app (EADesktop). If you still have Origin picked with Platform Launching on, it stays as it is and is marked as old
 
 Dead Space:
 - The message about a slow first start comes back if you closed the game early that time, because the shaders may not be finished. It stops once the pack has run for three minutes. Before, it came only once per pack

@@ -23,6 +23,7 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 ### General
 - DatapathFix turns itself off for game copies that don't need it. Epic copies and most Steam copies on Windows keep it (Steam/Epic untested)
+- Origin is gone from Launch Options, since the EA app replaced it
 
 ### Dead Space
 - The slow first start message comes back if the last start of the pack was cut short
