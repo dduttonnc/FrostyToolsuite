@@ -8,10 +8,12 @@ Tested games: DAI, DAV, MEA, Dead Space (2023), Star Wars Battlefront (2015), SW
 
 Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
-## 1.8.2 (not released yet)
+## 1.8.2
+
+Mostly for Battlefront II. Its ModData is rebuilt once on the next launch, other games keep theirs. Nothing to delete.
 
 ### Bug fixes
-- SWBF2: the Battlefront Expanded Instant Action Collection no longer crashes before the main menu. We couldn't test it further, so no full match yet
+- SWBF2: the Battlefront Expanded Instant Action Collection no longer crashes before the main menu. Short matches worked, but we couldn't test it further
 - SWBF2: mods with an accented letter in their file names no longer crash the game on some PCs (the cause of that crash)
 - DatapathFix's leftover files are cleaned up at every launch, and the game's own exe comes back first (Steam/Epic untested)
 - Turning DatapathFix off puts the game's own exe back right away (found by Persephone)
@@ -33,7 +35,7 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 - DatapathFix turns itself off for game copies that don't need it. Epic copies and most Steam copies on Windows keep it (Steam/Epic untested)
 
 ### SWBF2
-- New option More Model Memory for very big packs that freeze on the loading screen (Options > Star Wars Battlefront II, off by default)
+- If the game freezes on its loading screen with a very big collection, turn on the new More Model Memory option (Options > Star Wars Battlefront II, off by default)
 - EA app copies: mods now also load the first time the EA app starts the game (turn it off in Options > Launch Options)
 
 ### Dead Space

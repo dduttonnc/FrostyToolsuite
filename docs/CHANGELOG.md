@@ -12,7 +12,9 @@ Frosty Editor changes are in [EDITOR_CHANGELOG.md](EDITOR_CHANGELOG.md).
 
 Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[DS fix]`, `[SWBF2 fix]`, `[MEC fix]`, `[NFSU fix]` and `[SWBF fix]` for those games' own changes, `[Linux fix]` for Wine and Proton).
 
-## 1.8.2 (not released yet)
+## 1.8.2
+
+Tag `2026.12.28.2`. Data numbers: SWBF2 ModData 2 -> 3.
 
 ### Bug fixes
 - `NativeWriter` wrote names with `Encoding.Default`, which makes two bytes of an é when the Windows code page is UTF-8 (or 936). The bundle's name offsets counted one per letter, so every later name was read from the wrong place. `GetStringBytes` writes letters up to 0xFF as one byte, the way `NativeReader` reads them, and lengths and offsets now count the written bytes. Output on code page 1252 stays the same. SWBF2's ModData version goes from 2 to 3 (`FrostySdk/IO/NativeWriter.cs`, `FrostySdk/BaseProfile/BaseBinarySbWriter.cs`, `FrostyModSupport/Actions/StandardModExecutor.cs`, `FrostySdk/DataVersions.cs`)

@@ -14,12 +14,12 @@ Frosty Editor changes have their own notes: [EDITOR_PATCH_NOTES.md](https://gith
 
 One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilguard (DAV) and Mass Effect: Andromeda (MEA), also tested with Dead Space (2023), Star Wars Battlefront (2015), Star Wars Battlefront II (SWBF2), Mirror's Edge Catalyst and Need for Speed Unbound (NFS Unbound). https://github.com/dduttonnc/FrostyToolsuite
 
-v1.8.2 (not released yet)
+v1.8.2 - 2026.12.28.2
 --------
 Mostly for Battlefront II. Its ModData is rebuilt once on the next launch, other games keep theirs. Nothing to delete.
 
 Bug Fixes:
-- The Battlefront Expanded Instant Action Collection no longer crashes the game before the main menu. It now reaches the menu and its hero screen, but we couldn't test it further, so we haven't played a full match with the new heroes. It also needs the new More Model Memory option, see SWBF2 below
+- The Battlefront Expanded Instant Action Collection no longer crashes the game before the main menu. It now reaches the menu, and short matches on Tatooine, Endor and the Death Star worked with all three big Battlefront Expanded collections on. We couldn't test it further than that. It also needs the new More Model Memory option, see SWBF2 below
 - SWBF2: the cause of that crash was an accented letter in a mod's file names, and it could hit other mods too. It only happened when Windows uses UTF-8 or some Asian languages for all programs. Both big Battlefront Expanded collections had it, because of the é in Hero - Padme's file names
 - Launch Platform no longer stops the launch when the platform you picked isn't on your PC. The log says so and the game starts without it
 - The files DatapathFix leaves in the game folder (.orig.exe, .orig.par, .old and tmp) are now cleaned up at every launch, for Epic copies too. The game's own exe is put back first. If a store repair already made a new one, the old one is moved to Frosty's Backups folder (Steam/Epic untested)
@@ -38,7 +38,7 @@ QoL:
 
 Performance:
 - Big mods in .7z, .rar and .zip files install much faster, because the archive is now unpacked once. Before, a .7z with many mods was unpacked again from the start for every file in it
-- SWBF2: big packs write much less data when you apply them. Files that many parts of the game share are now written once instead of once for each part, so ModData is smaller too
+- SWBF2: big packs write much less data when you apply them. Files that many parts of the game share are now written once instead of once for each part, so ModData is smaller too. In our test, all three big Battlefront Expanded collections together took under a minute and 9 GB. Before, two of them took almost three minutes and 45 GB
 
 General:
 - DatapathFix now turns itself off for copies that load mods without it: EA app copies, Steam copies of DAV and Dead Space, DAI and MEA Steam copies that launch through Steam, and Steam copies on Linux when Frosty is added to Steam as a non-Steam game. It happens once per game and the log says so. To use it anyway, turn it on again in Options > DatapathFix Options (Steam untested)
@@ -46,7 +46,7 @@ General:
 - When DatapathFix is turned off by itself, Launch Platform is turned off with it if both were on. It was skipped before, and would start closing your launchers now
 
 SWBF2:
-- New option More Model Memory (Options > Star Wars Battlefront II), off by default. Very big packs, like the Battlefront Expanded collections, need more memory for models than the game sets aside, and then it freezes on its loading screen or characters are invisible. Turn the option on for those packs, you don't need a separate memory mod or a changed initfs file. It only ever raises the limit, so a memory mod with a higher number keeps its own. ModData is rebuilt when you change it
+- If Battlefront II freezes on its loading screen or characters are invisible with a very big collection, like the Battlefront Expanded ones, turn on the new More Model Memory option (Options > Star Wars Battlefront II). It's off by default, because only very big packs need more memory for models than the game sets aside. You don't need a separate memory mod or a changed initfs file. It only ever raises the limit, so a memory mod with a higher number keeps its own. ModData is rebuilt when you change it
 - EA app copies: mods now also load the first time the EA app starts the game. The EA app often starts Battlefront II twice, and the first start had no mods. Frosty turns on 'Platform Launching Enabled' and 'Keep Platform Launched' with EADesktop once for this. If you had changed those options yourself, they stay as they are. You can turn them off in Options > Launch Options, and they stay off
 - With these options on, Frosty restarts the EA app at every launch. Steam and Epic copies don't change. If the Epic Games Launcher is on your PC, Frosty can't tell the copies apart and changes nothing, so turn the options on yourself
 
