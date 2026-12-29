@@ -27,7 +27,7 @@ DAV is a much newer Frostbite and shares little with DAI.
 - Applied by `CasBundleAction` (`Actions/CasModExecutor.cs`). New data goes into new cas files after the game's.
 - The EA app and Steam builds have different `head` numbers and slightly different types, so each has its own SDK (`DragonAgeTheVeilguardSDK` and `DragonAgeTheVeilguardSDK_EA`). The known heads are in `GameVersions` in `ProfilesLibrary.cs`, and need adding to when the game updates. A mod made on one platform that fails on the other gets a message naming the platform.
 - The cache is several times bigger than any other game's. `CasAssetLoader.Veilguard.cs` reads each bundle's asset lists straight from its bytes on the worker threads, and `CacheReadStream` reads the cache file in blocks.
-- Data numbers: cache revision 0, ModData version 4.
+- Data numbers: cache revision 0, ModData version 5.
 
 ### Meshes
 

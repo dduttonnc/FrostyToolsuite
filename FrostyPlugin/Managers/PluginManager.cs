@@ -192,9 +192,12 @@ namespace Frosty.Core
         {
             if (preLaunch)
             {
-                TurnOffDatapathFixForLinuxSteamCopy();
+                if (App.FileSystemManager != null)
+                {
+                    TurnOffUnneededDatapathFix();
+                    CleanUpDatapathFix();
+                }
                 LoadDatapathFixIfTurnedOn();
-                SkipDatapathFixQuestionForSteamCopy();
             }
 
             foreach (ExecutionAction executionAction in m_executionActions)
@@ -232,57 +235,78 @@ namespace Frosty.Core
 
         private void LoadDatapathFixIfTurnedOn()
         {
-            if (m_unusedDatapathFix == null || !Config.Get("DatapathFixEnabled", false))
+            if (m_unusedDatapathFix == null || (!Config.Get("DatapathFixEnabled", false) && !Config.Get("DatapathFixFirstLaunch", true)))
                 return;
 
             m_executionActions.Insert(Math.Min(m_unusedDatapathFixIndex, m_executionActions.Count), CreateExecutionAction(m_unusedDatapathFix));
             m_unusedDatapathFix = null;
         }
 
-        // [Linux fix] DatapathFix's question says Steam copies need it, but on Linux it stops LaunchGame from starting them through Steam. Done once per game, so a player can still turn it on
-        private void TurnOffDatapathFixForLinuxSteamCopy()
+        private const string DatapathFixCopyKey = "DatapathFixTurnedOffFor";
+
+        // [Fork] DatapathFix's question says Steam copies need it, but some don't, and on Linux it stops LaunchGame from starting them through Steam. Done once per store, so a player can still turn it on
+        private void TurnOffUnneededDatapathFix()
         {
             try
             {
-                if (!WineSupport.IsWine || ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace)
-                    || Config.Get("DatapathFixLinuxChecked", false, ConfigScope.Game)
-                    || Config.Get("PlatformLaunchingEnabled", false, ConfigScope.Game))
+                string copy = DatapathFixFiles.FindCopyWithoutNeed(App.FileSystemManager.BasePath);
+                string turnedOffFor = Config.Get(DatapathFixCopyKey, "", ConfigScope.Game);
+                if (copy == turnedOffFor || (copy == null && turnedOffFor == ""))
                     return;
 
-                // these setups start the exe DatapathFix swaps in where the game's EA app is, so it can work there
                 bool wasOn = Config.Get("DatapathFixEnabled", false);
-                if ((wasOn && Config.Get("UseSteamProtocol", false)) || !WineLaunch.IsSteamCopyOutsideItsPrefix(App.FileSystemManager.BasePath))
-                    return;
+                if (copy == null)
+                {
+                    // on since then is the player's choice, and on Linux it only means that Steam wouldn't start the game this time
+                    if (wasOn || WineSupport.IsWine)
+                        return;
 
-                Config.Add("DatapathFixEnabled", false);
+                    // the game comes from another store now, so the plugin may ask again
+                    Config.Add("DatapathFixFirstLaunch", true);
+                    Config.Add(DatapathFixCopyKey, "", ConfigScope.Game);
+                    Config.Save();
+                    return;
+                }
+
+                // 1.8 did this for Linux Steam copies, so on since then is the player's choice
+                bool keep = wasOn && WineSupport.IsWine && Config.Get("DatapathFixLinuxChecked", false, ConfigScope.Game);
+                if (!keep)
+                    Config.Add("DatapathFixEnabled", false);
                 Config.Add("DatapathFixFirstLaunch", false);
-                Config.Add("DatapathFixLinuxChecked", true, ConfigScope.Game);
+                Config.Add(DatapathFixCopyKey, copy, ConfigScope.Game);
+                if (WineSupport.IsWine)
+                    Config.Add("DatapathFixLinuxChecked", true, ConfigScope.Game);
+
+                // Launch Platform was skipped while DatapathFix was on, so it mustn't start closing launchers now; Battlefront II's EA app copies need it
+                bool installed = m_unusedDatapathFix != null || m_executionActions.Exists(a => a.GetType().FullName == DatapathFixActionName);
+                bool platformOff = installed && wasOn && !keep && Config.Get("PlatformLaunchingEnabled", false, ConfigScope.Game)
+                    && !(copy == "EA app" && ProfilesLibrary.IsLoaded(ProfileVersion.StarWarsBattlefrontII));
+                if (platformOff)
+                    Config.Add("PlatformLaunchingEnabled", false, ConfigScope.Game);
                 Config.Save();
 
-                if (wasOn || m_unusedDatapathFix != null || m_executionActions.Exists(a => a.GetType().FullName == DatapathFixActionName))
-                    App.Logger.Log("Linux: DatapathFix {0}, because this Steam copy launches through Steam with mods. If mods don't load, it can be turned on in Options > DatapathFix Options", wasOn ? "turned off" : "left off");
+                if (installed && !keep)
+                    App.Logger.Log("DatapathFix {0}: this looks like {1}, which loads mods without it. If {2}, turn it on in Options > DatapathFix Options", wasOn ? "turned off" : "left off",
+                        copy == "Steam" ? "a Steam copy" : "an EA app copy", copy == "Steam" ? "mods don't load" : "you bought it on Epic or mods don't load");
+                if (platformOff)
+                    App.Logger.Log("Launch Platform turned off too, since it was skipped while DatapathFix was on. It can be turned on again in Options > Launch Options");
             }
             catch (Exception ex)
             {
-                App.Logger.LogError("Linux: DatapathFix couldn't be checked: {0}", ex.Message);
+                App.Logger.LogError("DatapathFix couldn't be checked: {0}", ex.Message);
             }
         }
 
-        // [DAI fix] DatapathFix's question says Steam copies need it, but DAI/MEA Steam copies with steam_appid.txt launch through Steam with mods, and DatapathFix loses the Steam overlay
-        private void SkipDatapathFixQuestionForSteamCopy()
+        // [Fork] turned off in Options: the plugin itself would only put the game's exe back the next time Frosty starts
+        public void CleanUpTurnedOffDatapathFix()
         {
-            if (!ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition, ProfileVersion.MassEffectAndromeda))
-                return;
+            if (App.FileSystemManager != null && !Config.Get("DatapathFixEnabled", false))
+                CleanUpDatapathFix();
+        }
 
-            if (!m_executionActions.Exists(a => a.GetType().FullName == DatapathFixActionName)
-                || !Config.Get("DatapathFixFirstLaunch", true)
-                || !File.Exists(Path.Combine(App.FileSystemManager.BasePath, "steam_appid.txt")))
-                return;
-
-            Config.Add("DatapathFixEnabled", false);
-            Config.Add("DatapathFixFirstLaunch", false);
-            Config.Save();
-            App.Logger.Log("DatapathFix left off: this Steam copy launches through Steam, which loads mods without it");
+        private static void CleanUpDatapathFix()
+        {
+            DatapathFixFiles.CleanUp(App.FileSystemManager.BasePath, ProfilesLibrary.ProfileName, Config.Get("DatapathFixEnabled", false));
         }
 
         // [DAI fix] DatapathFix's startup note says Steam copies need it, so DAI and MEA get a note for the copy in the game folder
@@ -309,11 +333,19 @@ namespace Frosty.Core
             string game = ProfilesLibrary.DisplayName;
             string basePath = App.FileSystemManager.BasePath;
 
-            if (File.Exists(Path.Combine(basePath, "steam_appid.txt")))
-                return $"Note: Steam copy of '{game}' found. It launches through Steam with mods, so this plugin can stay off.";
+            switch (DatapathFixFiles.FindCopyWithoutNeed(basePath))
+            {
+                case "Steam":
+                    return $"Note: Steam copy of '{game}' found. It loads mods without this plugin, so it can stay off.";
+                case "EA app":
+                    return $"Note: No Steam or Epic Games Store files found, so '{game}' looks like an EA app copy. This plugin can stay off.";
+            }
             if (Directory.Exists(Path.Combine(basePath, ".egstore")))
                 return $"Note: Epic Games Store copy of '{game}' found. This plugin needs to be enabled for mods to load.";
-            return $"Note: No Steam or Epic Games Store files found in the game folder, so '{game}' looks like an EA app copy. This plugin can stay off.";
+            if (WineSupport.IsWine && basePath.Replace('/', '\\').IndexOf("\\steamapps\\", StringComparison.OrdinalIgnoreCase) >= 0)
+                return $"Note: Steam copy of '{game}' found. With Frosty added to Steam as a non-Steam game, mods load without this plugin.";
+            // the EA app installs Epic copies too, without a trace in the game folder
+            return $"Note: Steam and Epic Games Store copies of '{game}' need this plugin for mods to load. An EA app copy doesn't.";
         }
 
         /// <summary>
@@ -827,6 +859,10 @@ namespace Frosty.Core
                     }
                     else if (tmpAttr is RegisterExecutionAction attr11)
                     {
+                        // [Fork] the plugin's own clean-up deletes its exe before it moves the game's back
+                        if (attr11.ExecutionActionType.FullName == DatapathFixActionName && App.FileSystemManager != null)
+                            CleanUpDatapathFix();
+
                         if (IsUnusedDatapathFix(attr11.ExecutionActionType))
                         {
                             m_unusedDatapathFix = attr11.ExecutionActionType;

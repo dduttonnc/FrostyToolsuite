@@ -10,9 +10,12 @@ namespace FrostySdk.IO
         public long Position { get => BaseStream.Position; set => BaseStream.Position = value; }
         public long Length => BaseStream.Length;
 
+        private readonly bool isWide;
+
         public NativeWriter(Stream inStream, bool leaveOpen = false, bool wide = false)
             : base(inStream, (wide) ? Encoding.Unicode : Encoding.Default, leaveOpen)
         {
+            isWide = wide;
         }
 
         public void Write(Guid value, Endian endian)
@@ -84,37 +87,40 @@ namespace FrostySdk.IO
                 Write(value);
         }
 
-        private void WriteString(string str)
-        {
-            for (int i = 0; i < str.Length; i++)
-                Write(str[i]);
-        }
+        // [Fork] NativeReader reads one byte per char, so write it back the same way, also when Windows uses UTF-8 for all text
+        public static byte[] GetStringBytes(string str) => GetBytes(str, Encoding.Default);
+
+        private byte[] ToBytes(string str) => isWide ? Encoding.Unicode.GetBytes(str) : GetStringBytes(str);
 
         public void WriteNullTerminatedString(string str)
         {
-            WriteString(str);
+            Write(ToBytes(str));
             Write((char)0x00);
         }
 
         public void WriteSizedString(string str)
         {
-            Write7BitEncodedInt(str.Length);
-            WriteString(str);
+            byte[] bytes = ToBytes(str);
+            Write7BitEncodedInt(bytes.Length);
+            Write(bytes);
         }
 
         public void WriteFixedSizedString(string str, int size)
         {
-            WriteString(str);
-            for (int i = 0; i < (size - str.Length); i++)
+            byte[] bytes = ToBytes(str);
+            Write(bytes);
+            for (int i = 0; i < (size - bytes.Length); i++)
                 Write((char)0x00);
         }
 
         // ebx text is read one byte per char, so chars up to 0xFF go back as that byte; typed chars above it go out as UTF-8 like the game's own text
         public static byte[] GetEbxStringBytes(string str)
         {
-            if (string.IsNullOrEmpty(str))
-                return new byte[0];
+            return string.IsNullOrEmpty(str) ? new byte[0] : GetBytes(str, Encoding.UTF8);
+        }
 
+        private static byte[] GetBytes(string str, Encoding aboveFF)
+        {
             List<byte> bytes = new List<byte>(str.Length);
             int i = 0;
             while (i < str.Length)
@@ -128,7 +134,7 @@ namespace FrostySdk.IO
                 int start = i;
                 while (i < str.Length && str[i] > 0xFF)
                     i++;
-                bytes.AddRange(Encoding.UTF8.GetBytes(str.Substring(start, i - start)));
+                bytes.AddRange(aboveFF.GetBytes(str.Substring(start, i - start)));
             }
             return bytes.ToArray();
         }
@@ -200,7 +206,7 @@ namespace FrostySdk.IO
 
         public void WriteLine(string str)
         {
-            WriteString(str);
+            Write(ToBytes(str));
             Write((char)0x0D);
             Write((char)0x0A);
         }

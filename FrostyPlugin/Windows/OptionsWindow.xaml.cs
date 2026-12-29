@@ -117,7 +117,7 @@ namespace Frosty.Core.Windows
         // [Fork] off gives the old behaviour: refuse to launch while the game is running
         [Category("Launch")]
         [DisplayName("Terminate Stuck Game")]
-        [Description("If the game is still running in the background when you launch, Frosty offers to end it and then launch. Anything not saved in the game is lost. When off, Frosty asks whether to turn this on and end the game. Not used while Disable Launch Process Check is on.")]
+        [Description("If the game is still running in the background when you launch, Frosty offers to end it and launch it again, or only end it. Anything not saved in the game is lost. When off, Frosty asks whether to turn this on and end the game. Not used while Disable Launch Process Check is on.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool TerminateStuckGame { get; set; } = true;
 
@@ -1280,6 +1280,31 @@ namespace Frosty.Core.Windows
         }
     }
 
+    // [SWBF2 fix] room for big character packs
+    [DisplayName("Star Wars Battlefront II")]
+    public class BattlefrontOptionsData : OptionsExtension
+    {
+        public const string ModelMemoryKey = "BattlefrontMoreModelMemory";
+
+        [Category("Mods")]
+        [DisplayName("More Model Memory")]
+        [Description("Battlefront II only sets aside a fixed amount of graphics memory for models. Very big packs, like the Battlefront Expanded collections, need more. Without it the game can freeze on its loading screen, or characters can be invisible.\r\n\r\nWhen on, the game may use up to about 1 GB for models instead of about 300 MB. Leave it off if you don't have such packs, or if your graphics card has little memory.\r\n\r\nThis only ever raises the limit. If a mod or your own game file sets a higher one, that one stays. The game's own files aren't changed. Changing this rebuilds ModData on the next launch.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool MoreModelMemory { get; set; } = false;
+
+        public override void Load()
+        {
+            base.Load();
+            MoreModelMemory = Config.Get<bool>(ModelMemoryKey, false, ConfigScope.Game);
+        }
+
+        public override void Save()
+        {
+            base.Save();
+            Config.Add(ModelMemoryKey, MoreModelMemory, ConfigScope.Game);
+        }
+    }
+
     // [DS fix] Dead Space runs from ModData, so add-ons in the game folder are linked there
     [DisplayName("Dead Space")]
     public class DeadSpaceOptionsData : OptionsExtension
@@ -1305,7 +1330,7 @@ namespace Frosty.Core.Windows
 
         [Category("Launch")]
         [DisplayName("Show the First Start Message")]
-        [Description("The first start of a new pack takes longer, because Dead Space has to prepare its shaders again. The screen can stay black for a minute or longer. When on, Frosty tells you before that start, so it doesn't look like the game locked up.\r\n\r\nTicking \"Don't ask again\" on the message turns this off.")]
+        [Description("The first start of a new pack takes longer, because Dead Space has to prepare its shaders again. The screen can stay black for a minute or longer. When on, Frosty tells you before that start, so it doesn't look like the game locked up. The message comes back if that start was cut short.\r\n\r\nTicking \"Don't ask again\" on the message turns this off.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool FirstStartMessage { get; set; } = true;
 
@@ -1600,6 +1625,8 @@ namespace Frosty.Core.Windows
                 optionDataList.Add(new MirrorsEdgeOptionsData());
             if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard))
                 optionDataList.Add(new VeilguardOptionsData());
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.StarWarsBattlefrontII))
+                optionDataList.Add(new BattlefrontOptionsData());
 
             // Add plugin settings
             foreach (var optionExtType in App.PluginManager.OptionsExtensions)
@@ -1673,6 +1700,7 @@ namespace Frosty.Core.Windows
             }
 
             Config.Save();
+            App.PluginManager.CleanUpTurnedOffDatapathFix();
 
             // the Editor's Share Settings With Mod Manager may have changed
             SharedConfig.Refresh(true);

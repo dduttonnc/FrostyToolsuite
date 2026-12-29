@@ -24,7 +24,7 @@ namespace LaunchPlatformPlugin.Options
     public class LaunchOptions : OptionsExtension
     {
         [Category("General")]
-        [Description("Enables the platform launching system. This is not needed if only Origin is being used. Skipped while DatapathFix is enabled for this game.")]
+        [Description("Enables the platform launching system. This is not needed if only Origin is being used. Skipped while DatapathFix is enabled for this game. Star Wars Battlefront II copies from the EA app start with this on, because mods are missing in the game's first start without it.")]
         [DisplayName("Platform Launching Enabled")]
         [EbxFieldMeta(FrostySdk.IO.EbxFieldType.Boolean)]
         public bool PlatformLaunchingEnabled { get; set; } = false;

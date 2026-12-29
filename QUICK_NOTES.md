@@ -10,9 +10,29 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 ## 1.9 (not released yet)
 
+DAV, Dead Space and NFS Unbound: ModData is rebuilt once on the next launch.
+
+### Bug fixes
+- DAV and Dead Space: voice mods no longer make some voices go missing
+
+## 1.8.2
+
+Mostly for Battlefront II, plus faster mod lists for every game. Battlefront II's ModData is rebuilt once on the next launch, other games keep theirs.
+
+### Bug fixes
+- SWBF2: the Battlefront Expanded Instant Action Collection no longer crashes before the main menu. Short matches worked, but we couldn't test it further
+- SWBF2: mods with an accented letter in their file names no longer crash the game on some PCs (the cause of that crash)
+- DatapathFix's leftover files are cleaned up at every launch, and the game's own exe comes back first (Steam/Epic untested)
+- Turning DatapathFix off puts the game's own exe back right away (found by Persephone)
+- Launch no longer hangs forever at "Waiting for..." with Launch Platform on (found by Persephone)
+- Linux: ModData made by another Frosty version no longer stops the launch
+
 ### QoL
 - Frosty stops applying mods when the drive gets below 10 GB free, instead of crashing on a full drive (Options > Mods & ModData)
 - If updating a mod fails, the version you had stays installed
+- Launch can now end a game that is still running without launching it again
+- A game that is stuck while closing gets a clear message with what to do
+- When the EA app is stuck and the game doesn't start, Frosty can restart the EA app and launch the game again
 
 ### Performance
 - Big mods in .7z, .rar and .zip files install much faster
@@ -21,6 +41,16 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 - UI Version 2 with Categories turned off no longer slows the whole window down
 - Scrolling a long mod list is much smoother, and the scroll bar no longer jumps around
 - Expand All and Collapse All no longer stall with many mods
+
+### General
+- DatapathFix turns itself off for game copies that don't need it. Epic copies and most Steam copies on Windows keep it (Steam/Epic untested)
+
+### SWBF2
+- If the game freezes on its loading screen with a very big collection, turn on the new More Model Memory option (Options > Star Wars Battlefront II, off by default)
+- EA app copies: mods now also load the first time the EA app starts the game (turn it off in Options > Launch Options)
+
+### Dead Space
+- The slow first start message comes back if the last start of the pack was cut short
 
 ## 1.8.1
 

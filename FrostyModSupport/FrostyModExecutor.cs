@@ -601,6 +601,22 @@ namespace Frosty.ModSupport
         // [DAV fix] set when two or more mods change the root description file, so their bundle lists are combined
         private SwapLibraryActionHandler m_swapLibrary;
 
+        // [Fork] another Frosty version (e.g. the Frosty Linux Patch) writes mods.json in its own format, which stopped the launch
+        private static List<ModInfo> ReadModsJson(string path)
+        {
+            try
+            {
+                List<ModInfo> mods = JsonConvert.DeserializeObject<List<ModInfo>>(File.ReadAllText(path));
+                if (mods != null && !mods.Contains(null))
+                    return mods;
+            }
+            catch (JsonException e)
+            {
+                DiagnosticLog.Log($"mods.json: {e.Message}");
+            }
+            return null;
+        }
+
         // an option that changes what is written is part of the marker, so switching it rebuilds ModData once
         // [Fork] the marker also notes when mods.json was written, so ModData another Frosty version rebuilt is noticed
         private string ModsJsonStamp(string modDataPath)
@@ -609,8 +625,9 @@ namespace Frosty.ModSupport
             return modsJson.Exists ? "mods.json " + modsJson.LastWriteTimeUtc.Ticks + " " + modsJson.Length : "";
         }
 
-        private static string ModDataMarker => DataVersions.ModDataVersion.ToString() + ((IsDai && !DaiShadowRepairOn) ? " shadow repair off" : "") + ((IsDai && DaiHairLodFixOn) ? " hair lods" : "") + ((IsDai && !DaiBundleLists.Enabled) ? " bundle edits not combined" : "") + ((IsDav && !DavCombineSwapModsOn) ? " swap mods not combined" : "") + ((IsDav && DavDepthRepairMode > 0) ? " depth repair on" : "")
-            + ((ProfilesLibrary.IsLoaded(ProfileVersion.NeedForSpeedUnbound) && Config.Get<bool>("DisableShaderCacheSymLink", false)) ? " no shader cache" : ""); // [NFSU fix]
+        private string ModDataMarker => DataVersions.ModDataVersion.ToString() + ((IsDai && !DaiShadowRepairOn) ? " shadow repair off" : "") + ((IsDai && DaiHairLodFixOn) ? " hair lods" : "") + ((IsDai && !DaiBundleLists.Enabled) ? " bundle edits not combined" : "") + ((IsDav && !DavCombineSwapModsOn) ? " swap mods not combined" : "") + ((IsDav && DavDepthRepairMode > 0) ? " depth repair on" : "")
+            + ((ProfilesLibrary.IsLoaded(ProfileVersion.NeedForSpeedUnbound) && Config.Get<bool>("DisableShaderCacheSymLink", false)) ? " no shader cache" : "") // [NFSU fix]
+            + (BattlefrontModelMemory.Enabled ? BattlefrontModelMemory.Marker(m_fs.BasePath) : "");
 
         private void AddChunkSuperBundles(ChunkAssetEntry chunkEntry, HashSet<int> bundles, List<int> superBundles)
         {
@@ -1668,6 +1685,8 @@ namespace Frosty.ModSupport
 
         public int Run(FileSystemManager inFs, CancellationToken cancelToken, ILogger inLogger, string rootPath, string modPackName, string additionalArgs, params string[] modPaths)
         {
+            s_launchAgain = null;
+
             // [Fork] a second Mod Manager warns before it ends this one part way through
             using (CheckOnly ? null : InstanceMarks.Set(InstanceMarks.ApplyingMods))
             {
@@ -1864,6 +1883,9 @@ namespace Frosty.ModSupport
                 }
             }
 
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace))
+                m_deadSpaceModData = modDataPath;
+
             // check for already running process ([Fork] always for a build, since the game holds ModData's files open; a plain build checks once it knows a rebuild is needed)
             bool checkGameLater = (BuildOnly && !ForceRebuild) || CheckOnly;
             bool checkGame = BuildOnly || !Config.Get<bool>("DisableLaunchProcessCheck", false);
@@ -1890,14 +1912,19 @@ namespace Frosty.ModSupport
             }
             else
             {
-                List<ModInfo> oldModInfoList = JsonConvert.DeserializeObject<List<ModInfo>>(File.ReadAllText(Path.Combine(modDataPath, m_patchPath, "mods.json")));
+                List<ModInfo> oldModInfoList = ReadModsJson(Path.Combine(modDataPath, m_patchPath, "mods.json"));
                 currentModInfoList = GenerateModInfoList(modPaths, rootPath);
 
                 // check if the mod data needs recreating
                 // ie. mod change or patch
                 bool hashMatch = true;
 
-                if (oldModInfoList.SequenceEqual(currentModInfoList))
+                if (oldModInfoList == null)
+                {
+                    hashMatch = false;
+                    App.Logger.Log("ModData is damaged or was made by another version of Frosty, rebuilding");
+                }
+                else if (oldModInfoList.SequenceEqual(currentModInfoList))
                 {
                     for (int i = 0; i < oldModInfoList.Count; i++)
                     {
@@ -3033,9 +3060,9 @@ namespace Frosty.ModSupport
                 {
                     // copy from old data to new data
                     CopyFileIfRequired(m_fs.BasePath + "Data/chunkmanifest", modDataPath + "Data/chunkmanifest");
-                    if (m_modifiedFs.Count > 0)
+                    if (m_modifiedFs.Count > 0 || BattlefrontModelMemory.Enabled)
                     {
-                        m_fs.WriteInitFs(m_fs.BasePath + "Data/initfs_Win32", modDataPath + "Data/initfs_Win32", m_modifiedFs);
+                        m_fs.WriteInitFs(m_fs.BasePath + "Data/initfs_Win32", modDataPath + "Data/initfs_Win32", m_modifiedFs, BattlefrontModelMemory.Enabled ? BattlefrontModelMemory.Raise : (Action<string, DbObject>)null);
                     }
                     else
                     {
@@ -3248,6 +3275,12 @@ namespace Frosty.ModSupport
         // when the player agreed to end the game: if it comes back by itself within a minute, it is ended once more without asking
         private DateTime m_gameEnded;
 
+        // [DS fix] ModData of the pack being launched or built, null in other games
+        private string m_deadSpaceModData;
+
+        // the player chose End Game Only
+        public bool EndedGameOnly { get; private set; }
+
         // nextGame: Launch on the Load Profile window is about to start another game, and the EA app signs out when two run at once
         public bool EndRunningGame(bool launching, string processName, string gameName, string nextGame)
         {
@@ -3259,6 +3292,7 @@ namespace Frosty.ModSupport
             string step = launching ? "Launch" : "ModData";
             DiagnosticLog.Log($"{step}: {processName}.exe is already running (process ID {idText})");
 
+            bool endOnly = false;
             bool cameBack = (DateTime.UtcNow - m_gameEnded).TotalSeconds < 60;
             if (cameBack)
             {
@@ -3284,7 +3318,7 @@ namespace Frosty.ModSupport
             }
             else if (!Config.Get<bool>("TerminateStuckGame", true))
             {
-                if (FrostyMessageBox.Show($"{gameName} is already running (process ID {idText}), so it can't be launched again. This can happen when the game closes but doesn't fully shut down.\r\n\r\nDo you want Frosty to turn on Terminate Stuck Game and end {gameName} now? Anything not saved in that game will be lost. The option can be turned off again in Options.",
+                if (FrostyMessageBox.Show($"{gameName} is already running (process ID {idText}), so it can't be launched again. This can happen when the game closes but doesn't fully shut down.{SlowStartNote()}\r\n\r\nDo you want Frosty to turn on Terminate Stuck Game and end {gameName} now? Anything not saved in that game will be lost. The option can be turned off again in Options.",
                     "Frosty Toolsuite", System.Windows.MessageBoxButton.YesNo) != System.Windows.MessageBoxResult.Yes)
                 {
                     DiagnosticLog.Log("Launch: cancelled, the game was left running (Terminate Stuck Game is off)");
@@ -3295,12 +3329,20 @@ namespace Frosty.ModSupport
                 Config.Save();
                 DiagnosticLog.Log("Launch: Terminate Stuck Game turned on");
             }
-            else if (FrostyMessageBox.Show($"{gameName} is still running (process ID {idText}), so it can't be launched again yet. This can happen when the game closes but doesn't fully shut down.\r\n\r\nDo you want Frosty to end it now and then launch? Anything not saved in that game will be lost.",
-                "Frosty Toolsuite", System.Windows.MessageBoxButton.YesNo) != System.Windows.MessageBoxResult.Yes)
+            else
             {
-                DiagnosticLog.Log("Launch: cancelled, the game was left running");
-                return false;
+                System.Windows.MessageBoxResult answer = FrostyMessageBox.ShowYesNoCancel($"{gameName} is still running (process ID {idText}), so it can't be launched again yet. This can happen when the game closes but doesn't fully shut down.{SlowStartNote()}\r\n\r\nFrosty can end it and launch it again, or only end it. Anything not saved in that game will be lost.",
+                    "Frosty Toolsuite", "End and Launch", "End Game Only");
+                if (answer != System.Windows.MessageBoxResult.Yes && answer != System.Windows.MessageBoxResult.No)
+                {
+                    DiagnosticLog.Log("Launch: cancelled, the game was left running");
+                    return false;
+                }
+                endOnly = answer == System.Windows.MessageBoxResult.No;
             }
+
+            // the question can stay open for a while, and Windows reuses process IDs
+            ids = GetRunningGameIds(processName, null);
 
             Logger.Log("Ending the running game");
             List<int> denied = new List<int>();
@@ -3317,8 +3359,11 @@ namespace Frosty.ModSupport
                 }
                 catch (System.ComponentModel.Win32Exception e)
                 {
-                    DiagnosticLog.Log($"{step}: could not end process {id}: {e.Message}");
-                    denied.Add(id);
+                    // Windows gives the same "access denied" for a process that is already closing
+                    bool closing = MayEndProcess(id);
+                    DiagnosticLog.Log($"{step}: could not end process {id}: {e.Message}{(closing ? " (it is already closing, admin rights aren't the problem)" : "")}");
+                    if (!closing)
+                        denied.Add(id);
                 }
                 catch (Exception e)
                 {
@@ -3327,6 +3372,8 @@ namespace Frosty.ModSupport
             }
 
             bool adminRefused = false;
+            bool adminFailed = false;
+            bool endedAsAdmin = false;
             denied = GetRunningGameIds(processName, denied);
             if (denied.Count > 0)
             {
@@ -3340,19 +3387,24 @@ namespace Frosty.ModSupport
                         WindowStyle = ProcessWindowStyle.Hidden
                     };
                     using (Process taskkill = Process.Start(info))
-                        taskkill?.WaitForExit(15000);
+                    {
+                        endedAsAdmin = true;
+                        if (taskkill != null)
+                            DiagnosticLog.Log($"{step}: taskkill as admin {(taskkill.WaitForExit(15000) ? "finished with exit code " + DescribeExitCode(taskkill) : "didn't finish within 15s")}");
+                    }
                 }
                 catch (System.ComponentModel.Win32Exception e)
                 {
                     // 1223: the Windows admin prompt was answered No
                     adminRefused = e.NativeErrorCode == 1223;
+                    adminFailed = !adminRefused;
                     DiagnosticLog.Log($"{step}: ending the game as admin failed: {e.Message}");
                 }
             }
 
             Logger.Log("Waiting for the game to close");
             Stopwatch wait = Stopwatch.StartNew();
-            while (GetRunningGameIds(processName, ids).Count > 0 && !adminRefused && wait.Elapsed.TotalSeconds < 20)
+            while (GetRunningGameIds(processName, ids).Count > 0 && !adminRefused && !adminFailed && wait.Elapsed.TotalSeconds < 20)
                 Thread.Sleep(250);
 
             List<int> left = GetRunningGameIds(processName, ids);
@@ -3360,11 +3412,29 @@ namespace Frosty.ModSupport
             {
                 DiagnosticLog.Log($"{step}: the old game process closed after {wait.Elapsed.TotalSeconds:0.0}s");
                 m_gameEnded = cameBack ? DateTime.MinValue : DateTime.UtcNow;
-                return true;
+                if (m_deadSpaceModData != null)
+                    MarkGameClosed(m_deadSpaceModData);
+                if (!endOnly)
+                    return true;
+
+                EndedGameOnly = true;
+                App.Logger.Log("{0} was ended, nothing was launched", gameName);
+                FrostyMessageBox.Show($"{gameName} was ended. Frosty didn't launch it again.", "Frosty Toolsuite");
+                return false;
             }
 
-            DiagnosticLog.Log($"{step}: the game is still running (process ID {string.Join(", ", left)}), cancelled");
-            string reason = adminRefused ? "Windows needs admin rights to end it, and the admin prompt was declined." : "It didn't close when asked.";
+            bool stuck = !adminRefused && !adminFailed;
+            DiagnosticLog.Log($"{step}: the game is still running (process ID {string.Join(", ", left)}), cancelled. Reason: {(stuck ? "not gone after the wait" : adminRefused ? "admin prompt declined" : "admin prompt failed")}");
+            if (stuck)
+            {
+                if (m_deadSpaceModData != null)
+                    MarkGameClosed(m_deadSpaceModData);
+                FrostyMessageBox.Show($"{gameName} (process ID {string.Join(", ", left)}) seems to be stuck while closing. Windows was told to end it{(endedAsAdmin ? " with admin rights" : "")}, but it was still there after {wait.Elapsed.TotalSeconds:0} seconds.{(endedAsAdmin ? "" : " Running Frosty as administrator usually doesn't help.")}\r\n\r\n1. Wait a minute. It may still close by itself.\r\n2. {(launching ? "Launch the game again from Frosty." : "Try again in Frosty.")}\r\n3. If you see this message again, restart your PC. Choose Restart instead of Shut down.",
+                    "Frosty Toolsuite");
+                return false;
+            }
+
+            string reason = adminRefused ? "Windows needs admin rights to end it, and the admin prompt was declined." : "Windows needs admin rights to end it, and Frosty couldn't ask for them.";
             FrostyMessageBox.Show($"Frosty couldn't end {gameName} (process ID {string.Join(", ", left)}). {reason}\r\n\r\nTo end it yourself:\r\n1. Press Ctrl+Shift+Esc to open Task Manager. If that doesn't open it, press Ctrl+Alt+Del and choose Task Manager.\r\n2. If it opens as a small window, click More details.\r\n3. Go to the Details tab (on Windows 11 it's in the list on the left).\r\n4. Find {processName}.exe, right-click it and choose End task.\r\n5. If Windows asks whether you want to end it, click End process.\r\n6. {(launching ? "Launch the game again from Frosty." : "Try again in Frosty.")}\r\n\r\nIf it still won't close, restart your PC.",
                 "Frosty Toolsuite");
             return false;
@@ -3385,18 +3455,73 @@ namespace Frosty.ModSupport
             return ids;
         }
 
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern IntPtr OpenProcess(uint access, bool inheritHandle, int processId);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool CloseHandle(IntPtr handle);
+
+        // whether Windows lets Frosty end this process, without ending it
+        private static bool MayEndProcess(int id)
+        {
+            const uint processTerminate = 1;
+            IntPtr handle = OpenProcess(processTerminate, false, id);
+            if (handle == IntPtr.Zero)
+                return false;
+            CloseHandle(handle);
+            return true;
+        }
+
+        private static string DescribeExitCode(Process process)
+        {
+            try
+            {
+                return process.ExitCode.ToString();
+            }
+            catch (Exception e)
+            {
+                return $"unknown ({e.Message})";
+            }
+        }
+
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern bool CreateHardLink(string fileName, string existingFileName, IntPtr securityAttributes);
+
+        // [DS fix] a start that lasted this long has its shaders; the slowest first start seen took a bit over a minute
+        private const int ShadersReadySeconds = 180;
+
+        // an unknown close time counts as long enough, or the message would come back at every launch when Frosty closes after launching
+        private static bool ShadersReady(DateTime started, DateTime closed, string mark) => mark == ReadyMarker || closed == DateTime.MaxValue || (closed - started).TotalSeconds >= ShadersReadySeconds;
+
+        // a few seconds can also be the game handing over to the EA app, which then starts it again
+        private const int HandOverSeconds = 20;
+
+        private static bool CutShort(DateTime started, DateTime closed, string mark) => !ShadersReady(started, closed, mark) && (mark == ShortMarker || (closed - started).TotalSeconds >= HandOverSeconds);
+
+        // what the next start keeps from the last one
+        private static string NextMark(DateTime started, DateTime closed, string mark) => ShadersReady(started, closed, mark) ? ReadyMarker : CutShort(started, closed, mark) ? ShortMarker : "";
+
+        private string SlowStartNote()
+        {
+            if (m_deadSpaceModData == null || !TryReadLastLaunch(m_deadSpaceModData, out DateTime started, out DateTime closed, out string mark) || mark == ReadyMarker || closed != DateTime.MaxValue)
+                return "";
+
+            double seconds = (DateTime.UtcNow - started).TotalSeconds;
+            return (seconds < 0 || seconds >= ShadersReadySeconds) ? "" : $"\r\n\r\nIt was started {seconds:0} seconds ago and may still be preparing its shaders. A black screen is normal then and can last a minute or longer, so waiting may be all it needs.";
+        }
 
         // [DS fix] Windows keeps shaders per exe path, so a new pack starts without any and looks frozen
         private static void ShowFirstStartMessage(string modDataPath)
         {
-            if (File.Exists(Path.Combine(modDataPath, LastStartFileName)) || !Config.Get<bool>(Frosty.Core.Windows.DeadSpaceOptionsData.FirstStartMessageKey, true, ConfigScope.Game))
+            bool startedBefore = TryReadLastLaunch(modDataPath, out DateTime started, out DateTime closed, out string mark);
+            if ((startedBefore ? !CutShort(started, closed, mark) : File.Exists(Path.Combine(modDataPath, LastStartFileName))) || !Config.Get<bool>(Frosty.Core.Windows.DeadSpaceOptionsData.FirstStartMessageKey, true, ConfigScope.Game))
                 return;
 
             bool dontAsk = false;
-            FrostyMessageBox.Show("This is the first start of this pack. Dead Space has to prepare its shaders, so the screen can stay black for a minute or longer.\r\n\r\nPlease don't close the game. The next start will be faster.",
-                "Dead Space: First Start", System.Windows.MessageBoxButton.OK, ref dontAsk);
+            string text = startedBefore
+                ? "The last start of this pack was cut short, so Dead Space may still have to prepare its shaders. The screen can stay black for a minute or longer.\r\n\r\nPlease don't close the game, even if it looks frozen. Later starts will be faster."
+                : "This is the first start of this pack. Dead Space has to prepare its shaders, so the screen can stay black for a minute or longer.\r\n\r\nPlease don't close the game. The next start will be faster.";
+            FrostyMessageBox.Show(text, startedBefore ? "Dead Space: Slow Start" : "Dead Space: First Start", System.Windows.MessageBoxButton.OK, ref dontAsk);
             if (dontAsk)
             {
                 Config.Add(Frosty.Core.Windows.DeadSpaceOptionsData.FirstStartMessageKey, false, ConfigScope.Game);
@@ -3501,6 +3626,8 @@ namespace Frosty.ModSupport
         private const string LinkedFilesListName = "FrostyLinkedFiles.txt";
         private const string KeptMarker = "kept";
         private const string LastStartFileName = "FrostyLastLaunch.txt";
+        private const string ReadyMarker = "ready";
+        private const string ShortMarker = "short";
         private static readonly object s_linkLock = new object();
         private static readonly HashSet<string> ProgramExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".exe", ".dll", ".asi", ".sys", ".bat", ".cmd", ".ps1", ".vbs", ".com", ".scr" };
 
@@ -3573,8 +3700,12 @@ namespace Frosty.ModSupport
         }
 
         // start and close times of the last game run from this ModData; the close time is only known when Frosty saw the game close
-        private static bool TryReadLastLaunch(string modDataPath, out DateTime started, out DateTime closed)
+        private static bool TryReadLastLaunch(string modDataPath, out DateTime started, out DateTime closed) => TryReadLastLaunch(modDataPath, out started, out closed, out _);
+
+        // mark: whether an earlier start lasted long enough for the shaders (ready) or was cut short (short)
+        private static bool TryReadLastLaunch(string modDataPath, out DateTime started, out DateTime closed, out string mark)
         {
+            mark = "";
             started = DateTime.MaxValue;
             closed = DateTime.MaxValue;
             try
@@ -3589,6 +3720,7 @@ namespace Frosty.ModSupport
                 started = new DateTime(startTicks, DateTimeKind.Utc);
                 if (times.Length > 1 && long.TryParse(times[1], out long closeTicks))
                     closed = new DateTime(closeTicks, DateTimeKind.Utc);
+                mark = times.Length > 2 ? times[2] : "";
                 return true;
             }
             catch (Exception ex)
@@ -3602,11 +3734,11 @@ namespace Frosty.ModSupport
         {
             lock (s_linkLock)
             {
-                if (!TryReadLastLaunch(modDataPath, out DateTime started, out DateTime closed) || closed != DateTime.MaxValue)
+                if (!TryReadLastLaunch(modDataPath, out DateTime started, out DateTime closed, out string mark) || closed != DateTime.MaxValue)
                     return;
                 try
                 {
-                    File.WriteAllText(Path.Combine(modDataPath, LastStartFileName), $"{started.Ticks}|{DateTime.UtcNow.Ticks}");
+                    File.WriteAllText(Path.Combine(modDataPath, LastStartFileName), $"{started.Ticks}|{DateTime.UtcNow.Ticks}{(mark != "" ? "|" + mark : "")}");
                 }
                 catch (Exception ex)
                 {
@@ -3661,6 +3793,7 @@ namespace Frosty.ModSupport
             catch (Exception ex)
             {
                 DiagnosticLog.Log($"Could not start {executable}: {ex.Message}");
+                MarkGameClosed(modDataPath);
                 process.Dispose();
             }
         }
@@ -3924,8 +4057,27 @@ namespace Frosty.ModSupport
             return highest;
         }
 
+        private static Action s_launchAgain;
+
+        public static bool CanLaunchGameAgain => s_launchAgain != null;
+
+        // [Fork] the last launch once more, for Launch Platform
+        public static void LaunchGameAgain()
+        {
+            try
+            {
+                s_launchAgain?.Invoke();
+            }
+            catch (Exception ex)
+            {
+                App.Logger.Log("Error Launching Game: " + ex);
+            }
+        }
+
         public static void LaunchGame(string basePath, string modDirName, string modDataPath, string additionalArgs)
         {
+            s_launchAgain = () => LaunchGame(basePath, modDirName, modDataPath, additionalArgs);
+
             string gameExecutable = Path.Combine(basePath, $"{ProfilesLibrary.ProfileName}.exe");
             string dataPathArgument = $"-dataPath \"{modDataPath.Trim('\\')}\" {additionalArgs}";
 
@@ -3938,7 +4090,11 @@ namespace Frosty.ModSupport
                 DiagnosticLog.Log($"Starting Dead Space from its ModData folder: \"{moddedExecutable}\" {additionalArgs}");
                 try
                 {
-                    File.WriteAllText(Path.Combine(modDataPath, LastStartFileName), DateTime.UtcNow.Ticks.ToString());
+                    lock (s_linkLock)
+                    {
+                        string next = TryReadLastLaunch(modDataPath, out DateTime started, out DateTime closed, out string mark) ? NextMark(started, closed, mark) : "";
+                        File.WriteAllText(Path.Combine(modDataPath, LastStartFileName), DateTime.UtcNow.Ticks + (next != "" ? "||" + next : ""));
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -6313,7 +6469,12 @@ namespace Frosty.ModSupport
             FileInfo baseFi = new FileInfo(source);
             FileInfo modFi = new FileInfo(dest);
             if (baseFi.Exists && (!modFi.Exists || baseFi.LastWriteTimeUtc != modFi.LastWriteTimeUtc || baseFi.Length != modFi.Length))
+            {
+                // a copy of a write protected file is write protected too
+                if (modFi.Exists)
+                    modFi.IsReadOnly = false;
                 File.Copy(baseFi.FullName, modFi.FullName, true);
+            }
         }
 
         // DAI and NFS dont require bcrypt
