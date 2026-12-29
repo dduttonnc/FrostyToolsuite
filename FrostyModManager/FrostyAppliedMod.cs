@@ -111,7 +111,8 @@ namespace FrostyModManager
 
                 packList = pack.Split('|').ToList();
 
-                int index = packList.FindIndex(x => x == $"{modFilename}:{IsEnabled}");
+                string entry = $"{modFilename}:{IsEnabled}";
+                int index = packList.IndexOf(entry);
                 return index;
             }
         }

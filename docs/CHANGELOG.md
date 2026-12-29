@@ -18,6 +18,7 @@ Data numbers: DAV, Dead Space and NFS Unbound ModData 4 -> 5.
 
 ### Bug fixes
 - `ModListView.Learn` took the row height from a category's total, which WPF counts as 16 a row until one is drawn. The heights then disagreed, and `OnAnchorOperation` threw or never ended. It now measures a drawn row (`FrostyModManager/Controls/ModListView.cs`)
+- `AppliedRowsPanel` took the contents of rows away once they were off the screen, so a scroll bar drag built them again at every step. Built rows now stay, and the others are built while idle with the mouse over the list. Row heights are kept per mod, so `Items.Refresh` no longer moves the list (`FrostyModManager/Controls/AppliedRowsPanel.cs`, `FrostyModManager/FrostyAppliedMod.cs`)
 - `CasBundleAction` kept one open cas file per superbundle. A split superbundle (`splitSuperBundles` in layout.toc, like `win32/loc/en`) has a toc in each install folder, so data for the second folder went into the first folder's cas while its toc entry named a cas that was never written. `GetCasWriter` now keeps one open cas per catalog (`FrostyModSupport/Actions/CasModExecutor.cs`, `FrostySdk/DataVersions.cs`)
 - The same class read the chunks and bundles of all those tocs into one table each, so one listed in several tocs was only written back to the last one. The key now includes the toc, and a changed chunk or bundle is written for every toc that lists it (`FindInTocs`). Dead Space has 447 such voice chunks (`FrostyModSupport/Actions/CasModExecutor.cs`)
 
