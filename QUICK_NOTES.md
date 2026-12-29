@@ -14,6 +14,7 @@ DAV, Dead Space and NFS Unbound: ModData is rebuilt once on the next launch.
 
 ### DAV
 - New 'Fill In Missing IDs' option, off by default: some older mods, like music mods for Arlathan and Dock Town, no longer need DEX to keep the game from crashing
+- New option to show the Swap Mods group at the bottom of Available Mods (Options > Main Window > Mod Lists)
 
 ### Bug fixes
 - DAV and Dead Space: voice mods no longer make some voices go missing

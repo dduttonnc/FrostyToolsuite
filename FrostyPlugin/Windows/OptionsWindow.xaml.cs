@@ -716,7 +716,7 @@ namespace Frosty.Core.Windows
             new[] { "Theme", nameof(Layout), nameof(Theme), nameof(IconSet), nameof(FontSize), nameof(ColumnDividers), nameof(CenterPaneArt) },
             new[] { "Dragon Age Day", nameof(DragonAgeDayTheme), nameof(DragonAgeDaySplash) },
             new[] { "Main Window", nameof(FloatingPanes), nameof(MovePanesTogether), nameof(ToolbarTools), nameof(ShortcutButton), nameof(LogWrap), nameof(SmoothResize) },
-            new[] { "Main Window/Mod Lists", nameof(ModTooltips), nameof(FollowSelection), nameof(HighlightNewMods), nameof(FilterAsYouType), nameof(RootDescriptionGroup), nameof(ManualCategories) },
+            new[] { "Main Window/Mod Lists", nameof(ModTooltips), nameof(FollowSelection), nameof(HighlightNewMods), nameof(FilterAsYouType), nameof(RootDescriptionGroup), nameof(RootDescriptionGroupLast), nameof(ManualCategories) },
             new[] { "Startup and Loading", nameof(RememberChoice), nameof(SingleInstance), nameof(ProfileView), nameof(ProgressView) },
             new[] { "Performance", nameof(WorkerPriority), nameof(WorkerThreads) },
             new[] { "Updates", nameof(UpdateCheck) },
@@ -898,6 +898,14 @@ namespace Frosty.Core.Windows
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool RootDescriptionGroup { get; set; } = true;
 
+        // [DAV fix] off keeps the group at the top
+        [Category("Interface")]
+        [DisplayName("Swap Library Group at the Bottom")]
+        [Description("Moves the group with your Veilguard swap mods (Swap Mods or Needs Custom Swap Library) from the top of Available Mods to the very bottom, below every other category. Your load order stays the same. Off by default.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        [DependsOn("RootDescriptionGroup")]
+        public bool RootDescriptionGroupLast { get; set; } = false;
+
         public static void ApplyModTooltips()
         {
             if (Application.Current != null)
@@ -1052,6 +1060,7 @@ namespace Frosty.Core.Windows
             HighlightNewMods = Config.Get<bool>("HighlightNewMods", true);
             FilterAsYouType = Config.Get<bool>("FilterAsYouType", true);
             RootDescriptionGroup = Config.Get<bool>("RootDescriptionGroup", true);
+            RootDescriptionGroupLast = Config.Get<bool>("RootDescriptionGroupLast", false);
             ToolbarTools = Config.Get<bool>("ToolbarTools", true);
             ShortcutButton = Config.Get<bool>("ShortcutButton", true);
             CenterPaneArt = Config.Get<bool>("CenterPaneArt", false);
@@ -1109,6 +1118,7 @@ namespace Frosty.Core.Windows
             Config.Add("HighlightNewMods", HighlightNewMods);
             Config.Add("FilterAsYouType", FilterAsYouType);
             Config.Add("RootDescriptionGroup", RootDescriptionGroup);
+            Config.Add("RootDescriptionGroupLast", RootDescriptionGroupLast);
             Config.Add("ToolbarTools", ToolbarTools);
             Config.Add("ShortcutButton", ShortcutButton);
             Config.Add("CenterPaneArt", CenterPaneArt);

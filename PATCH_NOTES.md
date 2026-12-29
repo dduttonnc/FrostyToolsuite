@@ -21,6 +21,7 @@ DAV, Dead Space and NFS Unbound: ModData is rebuilt once on the next launch.
 DAV:
 - New 'Fill In Missing IDs' option (Options > Dragon Age The Veilguard), off by default. Some older mods, like music mods for Arlathan and Dock Town, crash the game unless DAVExtender (DEX) is installed. Their files have no IDs on their lists, because Frosty only writes those since J-Lyt's December 2025 version. With the option on, Frosty fills them in while it applies mods. Nothing else in the mod changes. Mods with a DEX script still need DEX
 - With the option off, the log says how many applied mods have no IDs and names the first five
+- New 'Swap Library Group at the Bottom' option (Options > Main Window > Mod Lists), off by default. It moves the Swap Mods or Needs Custom Swap Library group from the top of Available Mods to the very bottom. Your load order stays the same
 
 Bug Fixes:
 - DAV and Dead Space: voice mods no longer make voices go missing. When mods changed voice files from more than one of the game's install folders, some of them were saved in the wrong folder and the game couldn't find them

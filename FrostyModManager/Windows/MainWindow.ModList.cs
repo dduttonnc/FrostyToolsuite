@@ -33,6 +33,7 @@ namespace FrostyModManager
             LoadManualCategories();
             modCategories.Manual = ManualCategories;
             modCategories.RootGroup = RootGroupWanted;
+            modCategories.RootGroupLast = RootGroupLast;
             ModCategoryGrouping.Nested = modCategories.Manual;
             ModCategoryGrouping.Current = modCategories;
             modCategories.Update(availableMods);
@@ -790,11 +791,13 @@ namespace FrostyModManager
             return all;
         }
 
-        // [DAV fix] root description mods also get their own group at the top, keyed by a name no category can have since the player can rename it (RootGroupName)
+        // [DAV fix] root description mods also get their own group at the top or bottom, keyed by a name no category can have since the player can rename it (RootGroupName)
         public const string RootDescriptionCategory = "<Root Description>";
         public bool RootGroup { get; set; }
+        public bool RootGroupLast { get; set; }
         public bool InRootGroup(IFrostyMod mod) => RootGroup && MainWindow.HasRootDescription(mod);
-        public string GroupOf(IFrostyMod mod) => InRootGroup(mod) ? RootDescriptionCategory : CategoryOf(mod);
+        // the first group the mod is listed in, where the list scrolls to
+        public string GroupOf(IFrostyMod mod) => InRootGroup(mod) && !RootGroupLast ? RootDescriptionCategory : CategoryOf(mod);
 
         // a list puts the mod in both groups
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
@@ -805,7 +808,7 @@ namespace FrostyModManager
             return InRootGroup(mod) ? (object)new[] { RootDescriptionCategory, CategoryOf(mod) } : CategoryOf(mod);
         }
 
-        // group order: the swap library group first, Not Installed last, the categories in between
+        // group order: the swap library group first or last, Not Installed after the categories
         public IComparer GroupOrder => new GroupComparer(this);
 
         private class GroupComparer : IComparer
@@ -813,7 +816,7 @@ namespace FrostyModManager
             private readonly ModCategoryGrouping owner;
             public GroupComparer(ModCategoryGrouping owner) => this.owner = owner;
 
-            private static int Rank(string name) => name == RootDescriptionCategory ? 0 : name == InputMods.Category ? 2 : 1;
+            private int Rank(string name) => name == RootDescriptionCategory ? (owner.RootGroupLast ? 3 : 0) : name == InputMods.Category ? 2 : 1;
 
             public int Compare(object x, object y)
             {
