@@ -13,6 +13,8 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 DAV, Dead Space and NFS Unbound: ModData is rebuilt once on the next launch.
 
 ### Bug fixes
+- Applying or filtering mods while the list scrolls no longer freezes or crashes the Mod Manager (found by Persephone)
+- Applied Mods scrolls smoothly again with hundreds of mods, and stays in place when you change it
 - DAV and Dead Space: voice mods no longer make some voices go missing
 
 ## 1.8.2
