@@ -12,6 +12,14 @@ Frosty Editor changes are in [EDITOR_CHANGELOG.md](EDITOR_CHANGELOG.md).
 
 Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[DS fix]`, `[SWBF2 fix]`, `[MEC fix]`, `[NFSU fix]` and `[SWBF fix]` for those games' own changes, `[Linux fix]` for Wine and Proton).
 
+## 1.9 (not released yet)
+
+Data numbers: DAV, Dead Space and NFS Unbound ModData 4 -> 5.
+
+### Bug fixes
+- `CasBundleAction` kept one open cas file per superbundle. A split superbundle (`splitSuperBundles` in layout.toc, like `win32/loc/en`) has a toc in each install folder, so data for the second folder went into the first folder's cas while its toc entry named a cas that was never written. `GetCasWriter` now keeps one open cas per catalog (`FrostyModSupport/Actions/CasModExecutor.cs`, `FrostySdk/DataVersions.cs`)
+- The same class read the chunks and bundles of all those tocs into one table each, so one listed in several tocs was only written back to the last one. The key now includes the toc, and a changed chunk or bundle is written for every toc that lists it (`FindInTocs`). Dead Space has 447 such voice chunks (`FrostyModSupport/Actions/CasModExecutor.cs`)
+
 ## 1.8.2
 
 Tag `2026.12.28.2`. Data numbers: SWBF2 ModData 2 -> 3.
