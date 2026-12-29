@@ -5,6 +5,7 @@ using FrostySdk.Ebx;
 using FrostySdk.Interfaces;
 using FrostySdk.IO;
 using FrostySdk.Managers.Entries;
+using SoundEditorPlugin.Resources;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -66,7 +67,23 @@ namespace SoundEditorPlugin
                 return BatchExportItemResult.Skipped("it has no tracks");
 
             HashSet<int> otherLanguages = TracksInOtherLanguages(soundWave, settings.VoiceLanguage, out bool noneMatched);
+            SoundWaveDecoder decoder = new SoundWaveDecoder(soundWave);
+            Dictionary<Guid, byte[]> chunks = new Dictionary<Guid, byte[]>();
+            return ExportTracks(entry, basePath, settings, trackCount, otherLanguages, noneMatched, i => Seconds(soundWave, soundWave.RuntimeVariations[i]), (int i, out string problem, out bool isMissing) =>
+            {
+                problem = null;
+                dynamic variation = soundWave.RuntimeVariations[i];
+                byte[] chunk = ReadChunk(soundWave.Chunks[(int)variation.ChunkIndex].ChunkId, chunks);
+                isMissing = chunk == null;
+                return isMissing ? null : DecodeTrack(decoder, i, chunk, out problem);
+            });
+        }
 
+        // null for a track that can't be decoded, or whose audio isn't in this install
+        protected delegate byte[] TrackReader(int index, out string problem, out bool isMissing);
+
+        protected static BatchExportItemResult ExportTracks(EbxAssetEntry entry, string basePath, BatchExportSettings settings, int trackCount, HashSet<int> otherLanguages, bool noneMatched, Func<int, double> seconds, TrackReader readTrack)
+        {
             // a crash inside the decoder closes the Editor, so the name is in the diagnostic log first
             FrostySdk.DiagnosticLog.Detail($"Batch export: decoding {entry.Name} ({trackCount} tracks)");
             FrostySdk.DiagnosticLog.Flush();
@@ -79,8 +96,6 @@ namespace SoundEditorPlugin
             int existing = 0;
             bool stopped = false;
 
-            SoundWaveDecoder decoder = new SoundWaveDecoder(soundWave);
-            Dictionary<Guid, byte[]> chunks = new Dictionary<Guid, byte[]>();
             for (int i = 0; i < trackCount; i++)
             {
                 if (otherLanguages.Contains(i))
@@ -108,29 +123,20 @@ namespace SoundEditorPlugin
                     if (path.Length > BatchExporter.MaxPath)
                         throw new System.IO.PathTooLongException("path too long for Windows, pick a shorter export folder");
 
-                    dynamic variation = soundWave.RuntimeVariations[i];
-                    Guid chunkId = soundWave.Chunks[(int)variation.ChunkIndex].ChunkId;
-                    if (!chunks.TryGetValue(chunkId, out byte[] chunk))
+                    bool isMissing;
+                    // minutes of music take hundreds of MB while they're decoded
+                    if (seconds(i) > 60)
                     {
-                        ChunkAssetEntry chunkEntry = App.AssetManager.GetChunkEntry(chunkId);
-                        System.IO.Stream stream = chunkEntry != null ? App.AssetManager.GetChunk(chunkEntry) : null;
-                        chunk = stream != null ? NativeReader.ReadInStream(stream) : null;
-                        chunks[chunkId] = chunk;
+                        lock (s_longTrackLock)
+                            wav = readTrack(i, out problem, out isMissing);
                     }
-                    if (chunk == null)
+                    else
+                        wav = readTrack(i, out problem, out isMissing);
+                    if (isMissing)
                     {
                         missing++;
                         continue;
                     }
-
-                    // minutes of music take hundreds of MB while they're decoded
-                    if (Seconds(soundWave, variation) > 60)
-                    {
-                        lock (s_longTrackLock)
-                            wav = DecodeTrack(decoder, i, chunk, out problem);
-                    }
-                    else
-                        wav = DecodeTrack(decoder, i, chunk, out problem);
                 }
                 catch (Exception e)
                 {
@@ -169,6 +175,17 @@ namespace SoundEditorPlugin
         }
 
         private static readonly object s_longTrackLock = new object();
+
+        protected static byte[] ReadChunk(Guid id, Dictionary<Guid, byte[]> chunks)
+        {
+            if (!chunks.TryGetValue(id, out byte[] chunk))
+            {
+                ChunkAssetEntry entry = App.AssetManager.GetChunkEntry(id);
+                System.IO.Stream stream = entry != null ? App.AssetManager.GetChunk(entry) : null;
+                chunks[id] = chunk = stream != null ? NativeReader.ReadInStream(stream) : null;
+            }
+            return chunk;
+        }
 
         private static byte[] DecodeTrack(SoundWaveDecoder decoder, int index, byte[] chunk, out string problem)
         {
@@ -234,11 +251,53 @@ namespace SoundEditorPlugin
             return new BatchExportMeasure { WavBytes = (long)(seconds * 48000) * 2 * Math.Max(1, (int)soundWave.ChannelCount) + 2048L * soundWave.RuntimeVariations.Count };
         }
     }
-    public class NewWaveAssetDefinition : SoundAssetDefinition
+    public class NewWaveAssetDefinition : SoundWaveAssetDefinition
     {
         public override FrostyAssetEditor GetEditor(ILogger logger)
         {
             return new FrostyNewWaveEditor(logger);
+        }
+
+        public override BatchExportItemResult BatchExport(EbxAssetEntry entry, string basePath, BatchExportSettings settings)
+        {
+            NewWaveResource sound = FrostyNewWaveEditor.GetSound(entry.Name);
+            if (sound == null)
+                return BatchExportItemResult.Failed("its data wasn't found");
+            if (sound.Variations.Count == 0)
+                return BatchExportItemResult.Skipped("it has no tracks");
+
+            Dictionary<Guid, byte[]> chunks = new Dictionary<Guid, byte[]>();
+            NewWaveDecoder decoder = new NewWaveDecoder(sound, id => ReadChunk(id, chunks));
+            return ExportTracks(entry, basePath, settings, sound.Variations.Count, new HashSet<int>(), false, i => Seconds(sound, i), (int i, out string problem, out bool isMissing) =>
+            {
+                SoundDataTrack track = new SoundDataTrack { VariationIndex = i };
+                problem = decoder.Decode(track, out isMissing);
+                return problem != null ? null : SoundWaveDecoder.ToWav(track.Samples, track.ChannelCount, track.SampleRate, track.LoopStart / (uint)track.ChannelCount, track.LoopEnd / (uint)track.ChannelCount, true);
+            });
+        }
+
+        private static double Seconds(NewWaveResource sound, int index)
+        {
+            return NewWaveDecoder.SegmentsOf(sound, sound.Variations[index]).Sum(s => (double)s.SegmentLength);
+        }
+
+        public override BatchExportMeasure MeasureForBatchExport(EbxAssetEntry entry)
+        {
+            NewWaveResource sound = FrostyNewWaveEditor.GetSound(entry.Name);
+            if (sound == null)
+                return null;
+
+            dynamic root = App.AssetManager.GetEbx(entry).RootObject;
+            double seconds = 0;
+            for (int i = 0; i < sound.Variations.Count; i++)
+            {
+                Segment first = NewWaveDecoder.SegmentsOf(sound, sound.Variations[i]).FirstOrDefault();
+                int chunk = first != null ? NewWaveDecoder.ChunkOf(sound.Variations[i], first.SamplesOffsetFlag) : -1;
+                if (chunk >= 0 && App.AssetManager.GetChunkEntry(sound.Chunks[chunk].ChunkId) != null)
+                    seconds += Seconds(sound, i);
+            }
+            // nearly every sound is 48 kHz
+            return new BatchExportMeasure { WavBytes = (long)(seconds * 48000) * 2 * Math.Max(1, (int)root.ChannelCount) + 2048L * sound.Variations.Count };
         }
     }
     public class HarmonySampleBankAssetDefinition : SoundAssetDefinition

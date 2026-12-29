@@ -56,9 +56,14 @@ namespace Frosty.Core.Windows
             new Guide { Title = "Replacing Sounds and Voice Lines", File = "ReplacingSounds.txt", When = HasImportableSounds }
         };
 
-        // the sound import takes SoundWaveAsset sounds; games newer than 1.0.6.3's list wait until their audio is looked at
+        // the sound import takes SoundWaveAsset sounds and Veilguard's; the other games newer than 1.0.6.3's list wait until their audio is looked at
         private static bool HasImportableSounds()
         {
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard))
+            {
+                return true;
+            }
+
             if (ProfilesLibrary.DataVersion >= (int)ProfileVersion.Fifa21 || App.AssetManager == null)
             {
                 return false;

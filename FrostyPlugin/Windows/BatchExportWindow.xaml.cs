@@ -139,7 +139,7 @@ namespace Frosty.Core.Windows
                 string prefix = folder + "/";
                 if (!assets.Any(e => e.Path.Equals(folder, StringComparison.OrdinalIgnoreCase) || e.Path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
                 {
-                    FrostyMessageBox.Show(BatchExporter.HasSoundsAndEbx ? "This folder and its subfolders have nothing to export." : "This folder and its subfolders have no meshes or textures.", "Export Folder");
+                    FrostyMessageBox.Show(BatchExporter.HasEbx ? "This folder and its subfolders have nothing to export." : "This folder and its subfolders have no meshes, textures or sounds.", "Export Folder");
                     return;
                 }
             }
@@ -160,7 +160,7 @@ namespace Frosty.Core.Windows
 
             if (assets.Count == 0)
             {
-                FrostyMessageBox.Show(withTextures ? "Select one or more meshes first." : BatchExporter.HasSoundsAndEbx ? "Select one or more assets first." : "Select one or more meshes or textures first.", withTextures ? "Export With Textures" : "Export Selected");
+                FrostyMessageBox.Show(withTextures ? "Select one or more meshes first." : BatchExporter.HasEbx ? "Select one or more assets first." : "Select one or more meshes, textures or sounds first.", withTextures ? "Export With Textures" : "Export Selected");
                 return;
             }
 
@@ -243,11 +243,8 @@ namespace Frosty.Core.Windows
                     break;
             }
 
-            if (!BatchExporter.HasSoundsAndEbx)
-            {
-                soundsPanel.Visibility = Visibility.Collapsed;
+            if (!BatchExporter.HasEbx)
                 ebxPanel.Visibility = Visibility.Collapsed;
-            }
             if (!BatchExporter.TexturesFromVariations)
             {
                 patternsCheckBox.Visibility = Visibility.Collapsed;
@@ -265,13 +262,13 @@ namespace Frosty.Core.Windows
             meshFormatComboBox.SelectedIndex = IndexOr(s_meshFormats, Config.Get("BatchExportMeshFormat", "fbx", game));
             textureFormatComboBox.SelectedIndex = IndexOr(s_textureFormats, Config.Get("BatchExportTextureFormat", "png", game));
             ebxFormatComboBox.SelectedIndex = IndexOr(s_ebxFormats, Config.Get("BatchExportEbxFormat", "bin", game));
-            bool soundsAndEbx = m_mode != BatchExportMode.WithTextures && BatchExporter.HasSoundsAndEbx;
-            soundsCheckBox.IsChecked = soundsAndEbx && Config.Get("BatchExportSounds", false, game);
-            ebxCheckBox.IsChecked = soundsAndEbx && Config.Get("BatchExportEbx", false, game);
+            bool sounds = m_mode != BatchExportMode.WithTextures;
+            soundsCheckBox.IsChecked = sounds && Config.Get("BatchExportSounds", false, game);
+            ebxCheckBox.IsChecked = sounds && BatchExporter.HasEbx && Config.Get("BatchExportEbx", false, game);
             allVoicesCheckBox.Content = $"Voice lines in every language, not only {m_voiceLanguage}";
             allVoicesCheckBox.IsChecked = Config.Get("BatchExportAllVoices", false, game);
             // hand-picked sounds go out whatever their language
-            allVoicesCheckBox.Visibility = m_mode == BatchExportMode.Folder && soundsAndEbx ? Visibility.Visible : Visibility.Collapsed;
+            allVoicesCheckBox.Visibility = m_mode == BatchExportMode.Folder ? Visibility.Visible : Visibility.Collapsed;
             meshesCheckBox.IsChecked = m_mode == BatchExportMode.WithTextures || Config.Get("BatchExportMeshes", true, game);
             texturesCheckBox.IsChecked = m_mode == BatchExportMode.WithTextures || Config.Get("BatchExportTextures", true, game);
             meshTexturesCheckBox.IsChecked = m_mode == BatchExportMode.WithTextures || Config.Get("BatchExportMeshTextures", false, game);
@@ -353,7 +350,7 @@ namespace Frosty.Core.Windows
 
             m_tickedForNow = picked.Any(c => c.Kind == BatchExportKind.Mesh) ? meshesCheckBox
                 : picked.Any(c => c.Kind == BatchExportKind.Texture) ? texturesCheckBox
-                : picked.Any(c => c.Kind == BatchExportKind.Sound && IsRightLanguage(c)) ? soundsCheckBox
+                : picked.Any(c => c.Kind == BatchExportKind.Sound && IsRightLanguage(c)) || !BatchExporter.HasEbx ? soundsCheckBox
                 : ebxCheckBox;
             m_tickedForNow.IsChecked = true;
             return true;
@@ -533,7 +530,7 @@ namespace Frosty.Core.Windows
             }
 
             // EBX sizes are known, only the text formats need a sample
-            List<EbxAssetEntry> textSample = m_mode == BatchExportMode.WithTextures || !BatchExporter.HasSoundsAndEbx ? new List<EbxAssetEntry>()
+            List<EbxAssetEntry> textSample = m_mode == BatchExportMode.WithTextures || !BatchExporter.HasEbx ? new List<EbxAssetEntry>()
                 : App.AssetManager.EnumerateEbx().Where(e => e.OriginalSize > 0 && e.OriginalSize <= TextSampleMaxBytes && !e.HasModifiedData).OrderBy(e => random.Next()).Take(TextSampleCap).ToList();
 
             CancellationToken token = m_measureCancel.Token;
@@ -700,7 +697,8 @@ namespace Frosty.Core.Windows
             if (free >= 0)
             {
                 text += $" Drive {driveName} has {BatchExporter.FormatSize(free)} free.";
-                long needed = estimate + Math.Max(estimate / 2, MinHeadroom);
+                // the size of a WAV is known from its length, only the picked sample can be off
+                long needed = estimate + Math.Max((estimate - soundBytes) / 2 + soundBytes / 5, MinHeadroom);
                 if (free < needed)
                 {
                     warningText.Text = $"That may not be enough. The size is only a rough estimate, so keep well more than that free: at least {BatchExporter.FormatSize(needed)}. You can still export, and it pauses if the drive runs low.";

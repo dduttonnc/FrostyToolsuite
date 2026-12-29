@@ -15,7 +15,9 @@ namespace SoundEditorPlugin
         // the sound editors read sample counts as 24 bits
         public const int MaxFrames = 0x00ffffff;
 
-        private const int MaxBlockFrames = 0x2600;
+        public const int MaxBlockFrames = 0x2600;
+        // Veilguard has tracks past 24 bits, so only the size of the chunk counts there
+        private const int MaxSamples = 0x0fffffff;
         private const int MinBlockFrames = 256;
         private const int FallbackBlockFrames = 1024;
 
@@ -108,8 +110,124 @@ namespace SoundEditorPlugin
             return Math.Max(MinBlockFrames, Math.Min(MaxBlockFrames, frames));
         }
 
+        // the whole file as 16-bit samples; the loop is in frames, -1 when the file names none
+        // inWavOrder is off for a file with more than 2 channels that doesn't name its speakers
+        public static short[] ReadFile(string fileName, int channels, int sampleRate, out int loopStart, out int loopEnd, out bool cutOff, out bool inWavOrder)
+        {
+            short[] samples;
+            using (WaveStream stream = Open(fileName, out loopStart, out loopEnd, out bool namesSpeakers))
+            {
+                inWavOrder = namesSpeakers || stream.WaveFormat.Channels <= 2;
+                ISampleProvider source = stream.ToSampleProvider();
+                double scale = sampleRate / (double)source.WaveFormat.SampleRate;
+                if (channels > 2 && source.WaveFormat.Channels <= 2)
+                    source = new FrontSpeakersProvider(source, channels);
+                samples = Convert(source, channels, sampleRate, out cutOff, MaxSamples / channels);
+                if (loopStart >= 0)
+                {
+                    loopStart = (int)Math.Round(loopStart * scale);
+                    loopEnd = (int)Math.Min(samples.Length / channels, Math.Round(loopEnd * scale));
+                }
+            }
+            return samples;
+        }
+
+        // also takes WAV files with an extensible header, which programs write for 24 bits or more than 2 channels
+        public static WaveStream Open(string fileName, out int loopStart, out int loopEnd, out bool namesSpeakers)
+        {
+            namesSpeakers = false;
+            loopStart = -1;
+            loopEnd = -1;
+            if (!fileName.EndsWith(".wav", StringComparison.OrdinalIgnoreCase))
+                return new MediaFoundationReader(fileName);
+            if (new FileInfo(fileName).Length > int.MaxValue / 2)
+                return new AudioFileReader(fileName);
+
+            byte[] file = File.ReadAllBytes(fileName);
+            WaveFormat format = null;
+            int dataStart = -1;
+            int dataLength = 0;
+            for (long position = 12; position + 8 <= file.Length;)
+            {
+                string id = System.Text.Encoding.ASCII.GetString(file, (int)position, 4);
+                long size = Math.Min(BitConverter.ToUInt32(file, (int)position + 4), file.Length - position - 8);
+                int start = (int)position + 8;
+                if (id == "fmt " && size >= 16)
+                {
+                    int encoding = BitConverter.ToUInt16(file, start);
+                    if (encoding == 0xFFFE && size >= 26)
+                    {
+                        namesSpeakers = BitConverter.ToInt32(file, start + 20) != 0;
+                        encoding = BitConverter.ToUInt16(file, start + 24);
+                    }
+                    int fileChannels = BitConverter.ToUInt16(file, start + 2);
+                    int rate = BitConverter.ToInt32(file, start + 4);
+                    int bits = BitConverter.ToUInt16(file, start + 14);
+                    if (encoding == 1 && fileChannels > 0 && rate > 0 && (bits == 8 || bits == 16 || bits == 24 || bits == 32))
+                        format = new WaveFormat(rate, bits, fileChannels);
+                    else if (encoding == 3 && fileChannels > 0 && rate > 0 && bits == 32)
+                        format = WaveFormat.CreateIeeeFloatWaveFormat(rate, fileChannels);
+                }
+                else if (id == "data" && dataStart < 0)
+                {
+                    dataStart = start;
+                    dataLength = (int)size;
+                }
+                else if (id == "smpl" && size >= 60 && BitConverter.ToUInt32(file, start + 28) > 0)
+                {
+                    long first = BitConverter.ToUInt32(file, start + 44);
+                    long last = BitConverter.ToUInt32(file, start + 48);
+                    if (last > first && last < int.MaxValue)
+                    {
+                        loopStart = (int)first;
+                        loopEnd = (int)last + 1;
+                    }
+                }
+                position += 8 + size + (size & 1);
+            }
+
+            // anything else is left to Windows
+            if (format == null || dataStart < 0)
+                return new AudioFileReader(fileName);
+            return new RawSourceWaveStream(new MemoryStream(file, dataStart, dataLength - dataLength % format.BlockAlign), format);
+        }
+
+        // mono and stereo files play from the front speakers of a sound with more channels
+        private class FrontSpeakersProvider : ISampleProvider
+        {
+            private readonly ISampleProvider m_source;
+            private readonly int m_sourceChannels;
+            private float[] m_buffer = new float[0];
+
+            public WaveFormat WaveFormat { get; }
+
+            public FrontSpeakersProvider(ISampleProvider source, int channels)
+            {
+                m_source = source;
+                m_sourceChannels = source.WaveFormat.Channels;
+                WaveFormat = WaveFormat.CreateIeeeFloatWaveFormat(source.WaveFormat.SampleRate, channels);
+            }
+
+            public int Read(float[] buffer, int offset, int count)
+            {
+                int channels = WaveFormat.Channels;
+                int wanted = count / channels * m_sourceChannels;
+                if (m_buffer.Length < wanted)
+                    m_buffer = new float[wanted];
+
+                int frames = m_source.Read(m_buffer, 0, wanted) / m_sourceChannels;
+                Array.Clear(buffer, offset, frames * channels);
+                for (int i = 0; i < frames; i++)
+                {
+                    buffer[offset + i * channels] = m_buffer[i * m_sourceChannels];
+                    buffer[offset + i * channels + 1] = m_buffer[i * m_sourceChannels + m_sourceChannels - 1];
+                }
+                return frames * channels;
+            }
+        }
+
         // reads the whole source as 16-bit samples with the wanted channels and sample rate
-        public static short[] Convert(ISampleProvider source, int channels, int sampleRate, out bool cutOff)
+        public static short[] Convert(ISampleProvider source, int channels, int sampleRate, out bool cutOff, int maxFrames = MaxFrames)
         {
             cutOff = false;
 
@@ -136,7 +254,7 @@ namespace SoundEditorPlugin
                 if (read <= 0)
                     break;
 
-                int room = (MaxFrames - samples.Count / channels) * channels;
+                int room = (maxFrames - samples.Count / channels) * channels;
                 if (read > room)
                 {
                     read = room;
@@ -145,7 +263,7 @@ namespace SoundEditorPlugin
 
                 for (int i = 0; i < read; i++)
                 {
-                    float sample = buffer[i] * 32767.0f;
+                    float sample = (float)Math.Round(buffer[i] * 32768.0f);
                     if (sample > short.MaxValue)
                         sample = short.MaxValue;
                     else if (sample < short.MinValue)

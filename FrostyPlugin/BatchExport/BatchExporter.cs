@@ -49,20 +49,28 @@ namespace Frosty.Core
         public static bool IsMesh(AssetEntry entry) => entry != null && s_meshTypes.Contains(entry.Type ?? "");
         public static bool IsTexture(AssetEntry entry) => entry != null && string.Equals(entry.Type, "TextureAsset", StringComparison.OrdinalIgnoreCase);
 
-        public static bool IsSound(AssetEntry entry) => entry != null && string.Equals(entry.Type, "SoundWaveAsset", StringComparison.OrdinalIgnoreCase);
+        private static readonly HashSet<string> s_soundTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "SoundWaveAsset", "NewWaveAsset", "LocalizedWaveAsset" };
+
+        public static bool IsSound(AssetEntry entry) => entry != null && s_soundTypes.Contains(entry.Type ?? "");
 
         public static BatchExportKind KindOf(AssetEntry entry)
         {
             return IsMesh(entry) ? BatchExportKind.Mesh : IsTexture(entry) ? BatchExportKind.Texture : IsSound(entry) ? BatchExportKind.Sound : BatchExportKind.Ebx;
         }
 
-        // "English" for name.LanguageFormat_English.VoiceOver, null when the name has no language
+        // how Veilguard's voice sounds end, some of them followed by _stereo
+        private static readonly Dictionary<string, string> s_voiceEndings = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { [".vo.en"] = "English", [".vo.fr"] = "French", [".vo.de"] = "German" };
+
+        // "English" for name.LanguageFormat_English.VoiceOver or name.vo.en, null when the name has no language
         public static string LanguageOf(AssetEntry entry)
         {
             string name = entry.Filename;
             int start = name.IndexOf(LanguageMark, StringComparison.OrdinalIgnoreCase);
             if (start < 0)
-                return null;
+            {
+                string plain = name.EndsWith("_stereo", StringComparison.OrdinalIgnoreCase) ? name.Substring(0, name.Length - 7) : name;
+                return plain.Length > 6 && s_voiceEndings.TryGetValue(plain.Substring(plain.Length - 6), out string language) ? language : null;
+            }
 
             start += LanguageMark.Length;
             int end = name.IndexOf('.', start);
@@ -98,13 +106,13 @@ namespace Frosty.Core
 
         public static bool IsAvailable => ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition, ProfileVersion.DragonAgeTheVeilguard);
 
-        // Veilguard stores its sounds another way, and its EBX hasn't been tried yet
-        public static bool HasSoundsAndEbx => ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition);
+        // Veilguard's EBX hasn't been tried yet
+        public static bool HasEbx => ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition);
 
         // the textures a mesh uses are listed in the game's variation data, in Veilguard in the mesh's own materials
         public static bool TexturesFromVariations => !ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard);
 
-        public static bool CanExport(AssetEntry entry) => entry != null && (HasSoundsAndEbx || IsMesh(entry) || IsTexture(entry));
+        public static bool CanExport(AssetEntry entry) => entry != null && (HasEbx || IsMesh(entry) || IsTexture(entry) || IsSound(entry));
 
         // loads the variation data the mesh to texture links come from; needs a task window the first time
         public static void EnsureVariationsLoaded(Window owner = null)

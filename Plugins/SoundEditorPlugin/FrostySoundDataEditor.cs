@@ -177,11 +177,8 @@ namespace SoundEditorPlugin
 
                                     int num12 = blockBuffer[index5 - 1] * consts1[index4] + blockBuffer[index5 - 2] * consts2[index4];
 
-                                    blockBuffer[index5] = (short)(num12 + (num11 << 20 - num10) + 128 >> 8);
-                                    if (blockBuffer[index5] > (int)short.MaxValue)
-                                        blockBuffer[index5] = (int)short.MaxValue;
-                                    else if (blockBuffer[index5] < (int)short.MinValue)
-                                        blockBuffer[index5] = (int)short.MinValue;
+                                    // [Editor fix] limit the value before the cast, or loud samples flip to the other side
+                                    blockBuffer[index5] = (short)Math.Max(short.MinValue, Math.Min(short.MaxValue, num12 + (num11 << 20 - num10) + 128 >> 8));
 
                                     int num13 = (int)buffer[12 + k + index5 * 2] & 15;
                                     if (num13 > 7)
@@ -189,11 +186,7 @@ namespace SoundEditorPlugin
 
                                     int num14 = blockBuffer[index5] * consts1[index4] + blockBuffer[index5 - 1] * consts2[index4];
 
-                                    blockBuffer[index5 + 1] = (short)(num14 + (num13 << 20 - num10) + 128 >> 8);
-                                    if (blockBuffer[index5 + 1] > (int)short.MaxValue)
-                                        blockBuffer[index5 + 1] = (int)short.MaxValue;
-                                    else if (blockBuffer[index5 + 1] < (int)short.MinValue)
-                                        blockBuffer[index5 + 1] = (int)short.MinValue;
+                                    blockBuffer[index5 + 1] = (short)Math.Max(short.MinValue, Math.Min(short.MaxValue, num14 + (num13 << 20 - num10) + 128 >> 8));
 
                                     index5 += 2;
                                 }
@@ -554,32 +547,16 @@ namespace SoundEditorPlugin
             }
         }
 
+        // whether an exported file names the loop and the speakers, for a game whose import reads them back
+        protected virtual bool WritesDetails => false;
+
         private void SoundExportMenuItem_Export(SoundDataTrack track, String filename)
         {
             FrostyTaskWindow.Show("Exporting Sound", "", task =>
             {
-                WAV.WAVFormatChunk fmt = new WAV.WAVFormatChunk(WAV.WAVFormatChunk.DataFormats.WAVE_FORMAT_PCM, (ushort)track.ChannelCount, (uint)track.SampleRate, (uint)(track.ChannelCount * 2 * track.SampleRate), (ushort)(2 * track.ChannelCount), 16);
-                List<WAV.WAVDataFrame> frames = new List<WAV.WAVDataFrame>();
-
-                for (int i = 0; i < track.Samples.Length / track.ChannelCount; i++)
-                {
-                    // write frame
-                    WAV.WAV16BitDataFrame frame = new WAV.WAV16BitDataFrame((ushort)track.ChannelCount);
-                    for (int channel = 0; channel < track.ChannelCount; channel++)
-                    {
-                        frame.Data[channel] = track.Samples[i * track.ChannelCount + channel];
-                    }
-                    frames.Add(frame);
-                }
-
-                WAV.WAVDataChunk data = new WAV.WAVDataChunk(fmt, frames);
-                WAV.RIFFMainChunk main = new WAV.RIFFMainChunk(new WAV.RIFFChunkHeader(0, new byte[] { 0x52, 0x49, 0x46, 0x46 }, 0), new byte[] { 0x57, 0x41, 0x56, 0x45 });
-
-                using (FileStream stream = new FileStream(filename, FileMode.Create))
-                using (BinaryWriter writer = new BinaryWriter(stream))
-                {
-                    main.Write(writer, new List<WAV.IRIFFChunk>(new WAV.IRIFFChunk[] { fmt, data }));
-                }
+                bool loop = WritesDetails && track.LoopEnd > 0;
+                uint channels = (uint)track.ChannelCount;
+                File.WriteAllBytes(filename, SoundWaveDecoder.ToWav(track.Samples, track.ChannelCount, track.SampleRate, loop ? track.LoopStart / channels : 0, loop ? track.LoopEnd / channels : 0, WritesDetails));
             });
         }
 
@@ -614,7 +591,7 @@ namespace SoundEditorPlugin
             }
         }
 
-        private void ImportSound(FrostyOpenFileDialog ofd, FrostyTaskWindow task, List<Action> undo)
+        private int SelectedVariation()
         {
             int index = 0;
             Dispatcher?.Invoke(() =>
@@ -623,10 +600,28 @@ namespace SoundEditorPlugin
                 SoundDataTrack selected = tracksListBox.SelectedItem as SoundDataTrack;
                 index = (selected != null && selected.VariationIndex >= 0) ? selected.VariationIndex : tracksListBox.SelectedIndex;
             });
+            return index;
+        }
 
+        // [Editor fix] null after an import that did nothing
+        protected virtual string ImportTrack(int index, string fileName, List<Action> undo)
+        {
+            logger.LogError("Importing isn't supported for this kind of sound yet");
+            return null;
+        }
+
+        private void ImportSound(FrostyOpenFileDialog ofd, FrostyTaskWindow task, List<Action> undo)
+        {
+            int index = SelectedVariation();
             if (RootObject.GetType().GetProperty("RuntimeVariations") == null)
             {
-                logger.LogError("Importing isn't supported for this kind of sound yet");
+                string note = ImportTrack(index, ofd.FileName, undo);
+                if (note == null)
+                    return;
+                ShowImported(task, undo);
+                Dispatcher?.Invoke(ReloadProperties);
+                if (note != "")
+                    logger.LogWarning(note);
                 return;
             }
 
@@ -657,7 +652,7 @@ namespace SoundEditorPlugin
 
             short[] samples;
             bool cutOff;
-            using (WaveStream stream = ofd.FileName.EndsWith(".wav", StringComparison.OrdinalIgnoreCase) ? (WaveStream)new AudioFileReader(ofd.FileName) : new MediaFoundationReader(ofd.FileName))
+            using (WaveStream stream = SoundImport.Open(ofd.FileName, out _, out _, out _))
             {
                 ISampleProvider source = stream as ISampleProvider ?? stream.ToSampleProvider();
                 int sourceChannels = source.WaveFormat.Channels;
@@ -754,6 +749,25 @@ namespace SoundEditorPlugin
             //    soundWave.RuntimeVariations.Add(variation);
             //}
 
+            ShowImported(task, undo);
+
+            if (wasSeekable)
+                logger.LogWarning("Track #{0}: this sound has seek tables, which the import doesn't rewrite. Seeking is now off for the whole sound", index + 1);
+        }
+
+        // the lengths and offsets in the properties come from the sound's res, which the import changed
+        protected void ReloadProperties()
+        {
+            if (GetTemplateChild("PART_AssetPropertyGrid") is FrostyPropertyGrid propertyGrid)
+            {
+                object shown = propertyGrid.Object;
+                propertyGrid.Object = null;
+                propertyGrid.Object = shown;
+            }
+        }
+
+        private void ShowImported(FrostyTaskWindow task, List<Action> undo)
+        {
             // [Editor fix] the old player goes last, so the tab always has one that plays
             AudioPlayer oldPlayer = audioPlayer;
             audioPlayer = new AudioPlayer();
@@ -788,9 +802,6 @@ namespace SoundEditorPlugin
                 foreach (var track in tracks)
                     TracksList.Add(track);
             });
-
-            if (wasSeekable)
-                logger.LogWarning("Track #{0}: this sound has seek tables, which the import doesn't rewrite. Seeking is now off for the whole sound", index + 1);
         }
     }
 }

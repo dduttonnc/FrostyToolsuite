@@ -12,7 +12,8 @@ The Editor has not been released yet. These changes will be in the first Editor 
 
 ### New
 - DAI batch export also does sounds (WAV, one file per track, voice lines in your language or all of them) and EBX (BIN, XML or YAML)
-- DAV batch export: meshes and textures, a folder or the whole game, without having to pick skeletons
+- DAV batch export: meshes, textures and sounds, a folder or the whole game, without having to pick skeletons
+- DAV sounds: replace or export music, effects, ambient sounds and voice lines from the track's right-click menu. No DEX needed
 - Red warnings against asset and mod theft: on the Home Page, in the Import window, and once in a message before your first import
 - A message at every start says the Editor is only for testing and to work on a copy of your project. Tick "Don't show this again" to turn it off
 - Mod creators: tick "Don't let this Editor import this mod" when you export, and this Editor never imports or opens that mod, not even for you. It shows greyed out with a red note. Off by default, and Options > Mod Settings can start it ticked. The mod works as before in the Mod Manager
@@ -50,6 +51,9 @@ The Editor has not been released yet. These changes will be in the first Editor 
 - Voice files that closed the Editor when opened now open and play
 
 ### Bug fixes
+- Exported and played sounds no longer miss 24 thousandths of a second right after their start (voice lines and music in DAI and DAV)
+- Very loud effects no longer crackle in their loudest spots when played or exported
+- 24-bit .wav files can be imported as sounds
 - Importing a mod keeps assets this Editor can't read: locked, and back in your mod unchanged (Dead Space RE-ENGINEERED)
 - DAV, Dead Space, NFS Unbound: importing a mod right after starting the Editor works
 - DAV, Dead Space, NFS Unbound: assets from some other mod tools are read completely (23 in Dead Space RE-ENGINEERED)
@@ -113,7 +117,7 @@ The Editor was not released in this version. These changes will be in the first 
 - Exporting a mod no longer crashes on weapon difficulty tables and other plugin-saved assets from early projects or imported mods
 - .daimod files are only mentioned when Dragon Age: Inquisition is loaded
 - Replacing a sound with a longer one no longer crashes
-- An imported sound matches the channels and sample rate of the track it replaces. The changed sound data is stored uncompressed like the game's own, which stops a replaced voice line from silencing the rest of its conversation (tested in DAI so far; import a sound again if it was imported with an older build)
+- An imported sound matches the channels and sample rate of the track it replaces. The changed sound data is stored uncompressed like the game's own, which stops a replaced voice line from silencing the rest of its conversation (tested in DAI and MEA; import a sound again if it was imported with an older build)
 - DAV: a mesh imports straight back from the FBX the Editor exported, without the "at least one UV channel" error
 - Mesh export keeps the tangents of meshes that store them with the binormal sign (some DAV outfits came back black in the Editor and sparkling in game)
 - DAV: cloth meshes (capes, skirts, hair with physics) no longer explode in game after a mesh import that adds or removes vertices (found by flowersforthemachines and ɱετλτίκί)
