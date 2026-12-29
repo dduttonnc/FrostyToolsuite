@@ -83,7 +83,7 @@ namespace Frosty.Core.Windows
         {
             InitializeComponent();
 
-            Window mainWin = Application.Current.MainWindow;
+            Window mainWin = App.WorkWindow;
             if (mainWin != null && mainWin != this)
             {
                 Icon = mainWin.Icon;
@@ -155,6 +155,7 @@ namespace Frosty.Core.Windows
             GuideWindow window;
             if (s_open.TryGetValue(guide, out window))
             {
+                window.Owner = App.WorkWindow;
                 if (window.WindowState == WindowState.Minimized)
                 {
                     window.WindowState = WindowState.Normal;
@@ -280,7 +281,7 @@ namespace Frosty.Core.Windows
 
         private static void ShowFullSize(BitmapSource bitmap, string tip)
         {
-            Window owner = Application.Current.Windows.OfType<GuideWindow>().FirstOrDefault(w => w.IsActive) ?? Application.Current.MainWindow;
+            Window owner = Application.Current.Windows.OfType<GuideWindow>().FirstOrDefault(w => w.IsActive) ?? App.WorkWindow;
             Window window = new global::Frosty.Controls.FrostyDockableWindow
             {
                 Title = tip.Length > 0 ? tip : "Picture",

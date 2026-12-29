@@ -110,6 +110,20 @@ namespace Frosty.Core
             return import;
         }
 
+        // the icon and up to four screenshots, null where there is none
+        public byte[][] ReadModImages()
+        {
+            if (modKind != ".fbmod")
+                return new byte[0][];
+            using (FrostyModReader reader = new FrostyModReader(new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.Read)))
+            {
+                if (!reader.IsValid)
+                    return new byte[0][];
+                reader.ReadModDetails();
+                return reader.ReadResources().Take(5).Where(r => r.Type == ModResourceType.Embedded).Select(reader.GetResourceData).ToArray();
+            }
+        }
+
         // Throws InvalidDataException with a readable reason. Data is read from the stream when asked for.
         private static ModContents ReadMod(string path, Stream stream)
         {

@@ -96,7 +96,7 @@ namespace Frosty.Core.Controls
             Width = 900;
 
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
-            Window mainWin = Application.Current.MainWindow;
+            Window mainWin = App.WorkWindow;
 
             if (mainWin != null)
             {

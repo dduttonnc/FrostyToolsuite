@@ -125,7 +125,7 @@ namespace FrostySdk
             Log((error == null) ? "Diagnostic logging is on. The whole log is also saved to " + FilePath : "Diagnostic logging is on, but the log file could not be created: " + error);
         }
 
-        // [Fork] Options > Logging > Automatic Log Cleanup; only Frosty's own Log, Diagnostics and ModData Build Log files
+        // [Fork] Options > Logging > Automatic Log Cleanup; only Frosty's own Log, Diagnostics, ModData Build Log and Scenery Editor report files
         public static int DeleteOldFiles(string folder, int days)
         {
             if (!Directory.Exists(folder))
@@ -136,7 +136,7 @@ namespace FrostySdk
             try
             {
                 DirectoryInfo dir = new DirectoryInfo(folder);
-                foreach (FileInfo old in dir.GetFiles("Log_*.txt").Concat(dir.GetFiles("Diagnostics_*.txt")).Concat(dir.GetFiles("ModDataBuild_*.txt")).Where(f => f.LastWriteTime < cutoff))
+                foreach (FileInfo old in dir.GetFiles("Log_*.txt").Concat(dir.GetFiles("Diagnostics_*.txt")).Concat(dir.GetFiles("ModDataBuild_*.txt")).Concat(dir.GetFiles("SceneryReport_*.txt")).Where(f => f.LastWriteTime < cutoff))
                 {
                     try { old.Delete(); deleted++; } catch { }
                 }

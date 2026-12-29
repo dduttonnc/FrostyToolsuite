@@ -216,6 +216,9 @@ namespace Frosty.Core.Controls
 
         public Func<AssetEntry, bool> EntryFilterFunction { get; set; } = null;
 
+        // [Fork] narrows the list like a search does, so open folders stay open. Call RefreshAll after a change
+        public Func<AssetEntry, bool> SearchFunction { get; set; } = null;
+
         private const string PART_ShowOnlyModifiedCheckBox = "PART_ShowOnlyModifiedCheckBox";
         private const string PART_FilterTextBox = "PART_FilterTextBox";
         private const string PART_AssetTreeView = "PART_AssetTreeView";
@@ -1166,7 +1169,7 @@ namespace Frosty.Core.Controls
 
         private bool ShouldDisplayAsset(AssetEntry entry)
         {
-            return entry != null &&
+            return entry != null && (SearchFunction == null || SearchFunction(entry)) &&
                 (!ShowOnlyModified || entry.IsModified) && (m_appliedTypes.Count == 0 || m_appliedTypes.Contains(entry.Type ?? "")) && FilterKeywords(entry.Name) && FilterText(entry.Name, entry);
         }
 

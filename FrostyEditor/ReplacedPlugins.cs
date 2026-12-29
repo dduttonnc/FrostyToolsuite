@@ -16,6 +16,8 @@ namespace FrostyEditor
             { "ProjectMerger", "Importing projects is now built in: File > Import Project..." },
             { "FrostyProjectMerger", "Importing projects is now built in: File > Import Project..." },
             { "EbxXmlImportPlugin", "XML import is now built in: right-click an asset > Import, then pick the file type XML File (from Export)" },
+            { "SceneryEditorPlugin", "The Scenery Editor is now built in: View > Scenery Editor" },
+            { "LevelPiecesPlugin", "It became the Scenery Editor, which is now built in: View > Scenery Editor" },
         };
 
         private static readonly SortedDictionary<string, string> s_skipped = new SortedDictionary<string, string>(StringComparer.OrdinalIgnoreCase);

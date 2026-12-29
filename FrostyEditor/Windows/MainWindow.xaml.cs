@@ -28,6 +28,7 @@ using Frosty.Core.Mod;
 using Frosty.Core.Windows;
 using Frosty.ModSupport;
 using FrostyCore;
+using FrostyEditor.Scenery;
 using FrostySdk;
 using FrostySdk.IO;
 using FrostySdk.Managers.Entries;
@@ -184,10 +185,22 @@ namespace FrostyEditor.Windows
             IEnumerable<ToolbarItem> toolbarItems = App.PluginManager.ToolbarExtensions.Select(toolbarExtension => new ToolbarItem(toolbarExtension.Name, toolbarExtension.Tooltip, toolbarExtension.Icon, toolbarExtension.ToolbarItemClicked, true, true));
             EditorToolbarItems.ItemsSource = toolbarItems;
         }
+
+        private static IEnumerable<MenuExtension> OwnMenuExtensions
+        {
+            get
+            {
+                if (!ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition))
+                    yield break;
+                yield return new SceneryEditorMenuExtension();
+                yield return new SceneryReportMenuExtension();
+            }
+        }
+
         private void LoadMenuExtensions()
         {
             // Add menu extensions to Editor
-            foreach (MenuExtension menuExtension in App.PluginManager.MenuExtensions)
+            foreach (MenuExtension menuExtension in App.PluginManager.MenuExtensions.Concat(OwnMenuExtensions))
             {
                 // find top level menu if there is one, and create one if not
                 MenuItem foundMenuItem = menu.Items.Cast<MenuItem>().FirstOrDefault(menuItem => menuExtension.TopLevelMenuName.Equals(menuItem.Header as string, StringComparison.OrdinalIgnoreCase));
@@ -353,9 +366,12 @@ namespace FrostyEditor.Windows
 
         private void UpdateWindowTitle()
         {
+            // the Scenery Editor counts its own builds
+            string date = " - " + Frosty.Core.App.BuildVersion;
+            string name = "Universal Frosty Editor - " + Frosty.Core.App.Version.Replace(date, " (SE " + SceneryEditorWindow.BuildNumber + ")" + date);
             if (ProfilesLibrary.HasLoadedProfile)
             {
-                Title = "Universal Frosty Editor - " + Frosty.Core.App.Version + " (" + ProfilesLibrary.DisplayName + ") ";
+                Title = name + " (" + ProfilesLibrary.DisplayName + ") ";
 
                 if (ProfilesLibrary.EnableExecution)
                     Title += "[" + m_project.DisplayName + "]";
@@ -364,7 +380,7 @@ namespace FrostyEditor.Windows
             }
             else
             {
-                Title = "Universal Frosty Editor - " + Frosty.Core.App.Version;
+                Title = name;
             }
         }
 
@@ -391,6 +407,9 @@ namespace FrostyEditor.Windows
 
         private void launchConfigurationWindow_Click(object sender, RoutedEventArgs e)
         {
+            if (!SceneryEditorWindow.CommitTyped())
+                return;
+
             Config.Add("UseDefaultProfile2", false);
             Config.Remove("DefaultProfile2");
             StoreWindowBounds();
@@ -554,6 +573,9 @@ namespace FrostyEditor.Windows
         // false when the user cancelled Save As or the save failed
         private bool SaveProjectWithDialog(bool forceSaveAs)
         {
+            if (!SceneryEditorWindow.CommitTyped())
+                return false;
+
             FrostyPropertyGrid.CommitPendingEdit(tabContent);
             string oldFilename = m_project.Filename;
             if (!SaveProject(forceSaveAs))
@@ -606,6 +628,8 @@ namespace FrostyEditor.Windows
                 return;
 
             FrostyPropertyGrid.CommitPendingEdit(tabContent);
+            if (!SceneryEditorWindow.CommitTyped())
+                return;
 
             // setup ability to cancel the process
             CancellationTokenSource cancelToken = new CancellationTokenSource();
@@ -719,7 +743,12 @@ namespace FrostyEditor.Windows
             string partFile = filename + ".part";
             try
             {
-                m_project.WriteToMod(partFile, modSettings, bSilent, cancelToken);
+                // no autosave while the project holds the light for the mod
+                lock (m_saveLock)
+                {
+                    using (new ModLight(cancelToken))
+                        m_project.WriteToMod(partFile, modSettings, bSilent, cancelToken);
+                }
                 if (File.Exists(filename))
                     File.Delete(filename);
                 File.Move(partFile, filename);
@@ -812,6 +841,9 @@ namespace FrostyEditor.Windows
         // false when the user cancelled
         private bool NewProject()
         {
+            if (!SceneryEditorWindow.CommitTyped())
+                return false;
+
             StopAutosave();
             FrostyPropertyGrid.CommitPendingEdit(tabContent);
 
@@ -884,6 +916,18 @@ namespace FrostyEditor.Windows
                     settings.Description = import.ModDescription;
                 if (!string.IsNullOrEmpty(import.ModLink))
                     settings.Link = import.ModLink;
+                try
+                {
+                    byte[][] images = import.ReadModImages();
+                    if (images.Length != 0)
+                        settings.Icon = images[0];
+                    for (int i = 1; i < images.Length; i++)
+                        settings.SetScreenshot(i - 1, images[i]);
+                }
+                catch (Exception e)
+                {
+                    App.Logger.LogWarning("The icon and pictures of {0} couldn't be read: {1}", import.DisplayName, e.Message);
+                }
                 UpdateWindowTitle();
             });
         }
@@ -897,10 +941,13 @@ namespace FrostyEditor.Windows
 
             if (ProjectImport.IsModFile(ofd.FileName))
             {
-                Notices.ShowBeforeImport(this);
+                Notices.ShowBeforeImport(Frosty.Core.App.WorkWindow);
                 OpenMod(ofd.FileName);
                 return;
             }
+
+            if (!SceneryEditorWindow.CommitTyped())
+                return;
 
             FrostyPropertyGrid.CommitPendingEdit(tabContent);
 
@@ -1034,13 +1081,25 @@ namespace FrostyEditor.Windows
                 AddRecentProject(m_project.Filename);
             }
 
+            string repaired = newProject != null ? HideRepair.Run() : null;
             StartAutosave();
+            if (repaired != null)
+            {
+                dataExplorer.RefreshItems();
+                UpdateWindowTitle();
+                FrostyMessageBox.Show(repaired, "Scenery Editor");
+            }
+            if (newProject != null && LookRepair.OfferFor(newProject.Filename))
+            {
+                dataExplorer.RefreshItems();
+                UpdateWindowTitle();
+            }
         }
 
         // [Editor fix] brings the edits of other projects into the open one
         private void importProjectMenuItem_Click(object sender, RoutedEventArgs e)
         {
-            Notices.ShowBeforeImport(this);
+            Notices.ShowBeforeImport(Frosty.Core.App.WorkWindow);
 
             FrostyOpenFileDialog ofd = new FrostyOpenFileDialog("Import Project or Mod", ImportFilter, "Project") { Multiselect = true };
             if (!ofd.ShowDialog())
@@ -1071,7 +1130,7 @@ namespace FrostyEditor.Windows
         // [Editor fix] every project in a folder (and its subfolders when the option is on), in one go
         private void importFolderMenuItem_Click(object sender, RoutedEventArgs e)
         {
-            Notices.ShowBeforeImport(this);
+            Notices.ShowBeforeImport(Frosty.Core.App.WorkWindow);
 
             bool subfolders = Config.Get("ImportFolderSubfolders", false);
             FrostyOpenFolderDialog dialog = new FrostyOpenFolderDialog(subfolders ? "Import every project and mod in a folder and its subfolders" : "Import every project and mod in a folder", "Project");
@@ -1254,6 +1313,7 @@ namespace FrostyEditor.Windows
 
             if (parts.Count == 1)
                 imported?.Invoke(parts[0].Import);
+            string repaired = HideRepair.Run();
 
             if (result.AddedAssets)
                 ResetItemsSources();
@@ -1292,6 +1352,8 @@ namespace FrostyEditor.Windows
             if (result.Locked.Count > 0)
                 summary += string.Format("\n\n{0} this Editor can't read, so {1} locked. The mod's own version goes into your mod unchanged, see the log.",
                     result.Locked.Count == 1 ? "1 asset uses data" : result.Locked.Count + " assets use data", result.Locked.Count == 1 ? "it is" : "they are");
+            if (repaired != null)
+                summary += "\n\n" + repaired;
             if (backup != null)
                 summary += string.Format("\n\nA backup of your project from before the import was saved as {0}.", m_project.Filename == "" ? backup : Path.GetFileName(backup));
 
@@ -1301,6 +1363,11 @@ namespace FrostyEditor.Windows
             App.NotificationManager.Show(parts.Count == 1 ? string.Format("{0} has been merged", title) : string.Format("{0} have been merged", title));
             FrostyMessageBox.Show(string.Format("{0} successfully.\n\n{1}\n\nSave your project to keep the result.",
                 parts.Count == 1 ? title + " has been merged" : title + " have been merged", summary), "Universal Frosty Editor");
+            if (LookRepair.OfferFor(changed))
+            {
+                dataExplorer.RefreshItems();
+                UpdateWindowTitle();
+            }
         }
 
         // next to the project, or in the Autosave folder when it was never saved
@@ -1620,6 +1687,12 @@ namespace FrostyEditor.Windows
 
         private void FrostyWindow_Closing(object sender, CancelEventArgs e)
         {
+            if (!SceneryEditorWindow.CommitTyped())
+            {
+                e.Cancel = true;
+                return;
+            }
+
             FrostyPropertyGrid.CommitPendingEdit(tabContent);
             if (m_project.IsDirty)
             {
@@ -2393,6 +2466,9 @@ namespace FrostyEditor.Windows
         /// <returns>A <see cref="MessageBoxResult"/> representing the user's choice.</returns>
         public MessageBoxResult AskIfShouldSaveProject(bool isSilent = false)
         {
+            if (!SceneryEditorWindow.CommitTyped())
+                return MessageBoxResult.Cancel;
+
             FrostyPropertyGrid.CommitPendingEdit(tabContent);
 
             // check if the project is modified, which determines whether or not execution should proceed

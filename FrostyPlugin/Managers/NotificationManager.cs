@@ -15,11 +15,16 @@ namespace Frosty.Core.Managers
 
         private void AddNotification(FrostyNotification notification)
         {
-            if (App.EditorWindow is Window window)
+            if (App.EditorWindow is Window)
             {
+                Window window = App.WorkWindow;
                 notification.Owner = window;
-                notification.Top = window.Top + window.ActualHeight - notification.Height - 10;
-                notification.Left = window.Left + window.ActualWidth - notification.Width - 10;
+                // [Fork] Left and Top of a maximized window are the ones from before
+                Point corner = new Point(window.Left + window.ActualWidth, window.Top + window.ActualHeight);
+                if (window.WindowState == WindowState.Maximized && PresentationSource.FromVisual(window) is PresentationSource source)
+                    corner = source.CompositionTarget.TransformFromDevice.Transform(window.PointToScreen(new Point(window.ActualWidth, window.ActualHeight)));
+                notification.Top = corner.Y - notification.Height - 10;
+                notification.Left = corner.X - notification.Width - 10;
 
                 foreach (FrostyNotification existingNotification in notifications)
                 {

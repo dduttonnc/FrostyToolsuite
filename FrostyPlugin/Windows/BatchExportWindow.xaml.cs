@@ -186,7 +186,7 @@ namespace Frosty.Core.Windows
         private BatchExportWindow(BatchExportMode mode, string folder, List<EbxAssetEntry> assets, Func<AssetEntry, bool> shownBySearch, bool searchActive)
         {
             InitializeComponent();
-            Owner = Application.Current.MainWindow;
+            Owner = App.WorkWindow;
             // [Fork] the first size from SizeToContent left black bands on the right and bottom until the content changed size
             ContentRendered += (sender, e) =>
             {

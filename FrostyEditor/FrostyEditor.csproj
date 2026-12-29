@@ -124,10 +124,88 @@
     <Compile Include="FileUnblocker.cs" />
     <Compile Include="Notices.cs" />
     <Compile Include="ReplacedPlugins.cs" />
+    <Compile Include="SceneryEditor\CardFrame.cs" />
+    <Compile Include="SceneryEditor\CardGround.cs" />
+    <Compile Include="SceneryEditor\CardSkins.cs" />
+    <Compile Include="SceneryEditor\CardWindow.cs" />
+    <Compile Include="SceneryEditor\Catalog.cs" />
+    <Compile Include="SceneryEditor\DrawSpeed.cs" />
+    <Compile Include="SceneryEditor\EditorBar.cs" />
+    <Compile Include="SceneryEditor\History.cs" />
+    <Compile Include="SceneryEditor\Level.cs" />
+    <Compile Include="SceneryEditor\LightFiles.cs" />
+    <Compile Include="SceneryEditor\LightFinder.cs" />
+    <Compile Include="SceneryEditor\LoadAreas.cs" />
+    <Compile Include="SceneryEditor\MapAim.cs" />
+    <Compile Include="SceneryEditor\CameraSpots.cs" />
+    <Compile Include="SceneryEditor\MapCamera.cs" />
+    <Compile Include="SceneryEditor\MapPlacing.cs" />
+    <Compile Include="SceneryEditor\SpotWindow.xaml.cs">
+      <DependentUpon>SpotWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="SceneryEditor\UndoList.cs" />
+    <Compile Include="SceneryEditor\MapCard.cs" />
+    <Compile Include="SceneryEditor\MapHandles.cs" />
+    <Compile Include="SceneryEditor\MapPicture.cs" />
+    <Compile Include="SceneryEditor\ModelShape.cs" />
+    <Compile Include="SceneryEditor\ModelSkin.cs" />
+    <Compile Include="SceneryEditor\ModLight.cs" />
+    <Compile Include="SceneryEditor\ModelWindow.xaml.cs">
+      <DependentUpon>ModelWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="SceneryEditor\ModelGroups.cs" />
+    <Compile Include="SceneryEditor\Models.cs" />
+    <Compile Include="SceneryEditor\HideRepair.cs" />
+    <Compile Include="SceneryEditor\PackedFile.cs" />
+    <Compile Include="SceneryEditor\PhysicsParts.cs" />
+    <Compile Include="SceneryEditor\Piece.cs" />
+    <Compile Include="SceneryEditor\PieceTransform.cs" />
+    <Compile Include="SceneryEditor\Room.cs" />
+    <Compile Include="SceneryEditor\RoomArea.cs" />
+    <Compile Include="SceneryEditor\RoomFile.cs" />
+    <Compile Include="SceneryEditor\RoomMap.cs" />
+    <Compile Include="SceneryEditor\SceneIcon.cs" />
+    <Compile Include="SceneryEditor\SceneRow.cs" />
+    <Compile Include="SceneryEditor\SceneryEditor.cs" />
+    <Compile Include="SceneryEditor\SceneryEditorMenuExtension.cs" />
+    <Compile Include="SceneryEditor\SceneryEditorWindow.cs" />
+    <Compile Include="SceneryEditor\SceneryPanes.cs" />
+    <Compile Include="SceneryEditor\SceneryCheck.cs" />
+    <Compile Include="SceneryEditor\SceneryReport.cs" />
+    <Compile Include="SceneryEditor\SceneTree.cs" />
+    <Compile Include="SceneryEditor\StoredLight.cs" />
+    <Compile Include="SceneryEditor\StoredLightEdges.cs" />
+    <Compile Include="SceneryEditor\StoryStep.cs" />
+    <Compile Include="SceneryEditor\StoryTimes.cs" />
+    <Compile Include="SceneryEditor\Surroundings.cs" />
+    <Compile Include="SceneryEditor\Terrain.cs" />
+    <Compile Include="SceneryEditor\TerrainCover.cs" />
+    <Compile Include="SceneryEditor\Twins.cs" />
+    <Compile Include="SceneryEditor\CheckList.cs" />
+    <Compile Include="SceneryEditor\Finishes.cs" />
+    <Compile Include="SceneryEditor\LookRepair.cs" />
+    <Compile Include="SceneryEditor\ValueSlider.cs" />
+    <Compile Include="SceneryEditor\Wiring.cs" />
     <Compile Include="Windows\MainWindow.xaml.cs">
       <DependentUpon>MainWindow.xaml</DependentUpon>
     </Compile>
+    <Page Include="SceneryEditor\ModelWindow.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="SceneryEditor\SpotWindow.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Include="Themes\Generic.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Themes\SceneryEditor.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Themes\SceneryStyle.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
@@ -252,6 +330,11 @@
     <ProjectReference Include="..\FrostyControls\FrostyControls.csproj">
       <Project>{51d3305b-48d0-4d4c-9d64-727185420eac}</Project>
       <Name>FrostyControls</Name>
+    </ProjectReference>
+    <ProjectReference Include="..\Plugins\MeshSetPlugin\MeshSetPlugin.csproj">
+      <Project>{31fb80cc-d822-4fbf-98cf-9e987ac71817}</Project>
+      <Name>MeshSetPlugin</Name>
+      <Private>False</Private>
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>

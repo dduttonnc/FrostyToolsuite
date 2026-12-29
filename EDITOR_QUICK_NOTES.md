@@ -28,6 +28,21 @@ The Editor has not been released yet. These changes will be in the first Editor 
 ### Performance
 - Data Explorer: folders with thousands of assets no longer freeze the Editor
 
+### Scenery Editor (SE Build 28.2)
+- A new window for Skyhold in DAI (View > Scenery Editor) that puts models into its rooms (experimental)
+- A search through all rooms, a catalog of the models, and undo with a list of the steps
+- A map with the game's textures that you can fly through and drag things on, with the ground, the mountains and the frozen lake. The mountains and textures load faster now
+- Pick a step of the story, and what you change there counts from that step on
+- The game's own things can be hidden or moved. What you hid with a build before 28.1 and still saw in the game is fixed when you open the project. Save it and export your mod again
+- Walls you add match the game's own ones around them: the same clean stone, still solid, and soft light that fits. Opening an older project offers to fix the ones in it
+- Things you drag no longer slip through floors and walls, and small ones land on tables
+- New pieces follow the mouse until you click, Shift+F brings the picked thing to you, Home and End take it up or down a floor
+- The map opens with perspective and the controls of the Unreal editor. To get the basic controls back, click Perspective on top of the map and untick Unreal Controls
+- Ctrl and a number saves the view you have, the number brings you back
+- Check looks for mistakes in your changes, also before every export
+- The map is about a third faster than in build 28.1
+- A report you can send when something doesn't look right in the game. It also checks the exported mod
+
 ### DAV
 - Reshape Cloth Simulation in the mesh import window: small folds are evened out, and a mesh joined with another one usually works too
 - Mesh export and import warn in a message when you picked the wrong skeleton and name the right one (thanks to flowersforthemachines)
