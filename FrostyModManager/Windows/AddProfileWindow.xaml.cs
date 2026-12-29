@@ -23,6 +23,7 @@ namespace FrostyModManager.Windows
             addButton.Content = button;
             packs = frostyPacks;
             currentName = renaming;
+            Loaded += (s, e) => profileNameTextBox.Focus();
 
             Window mainWin = Application.Current.MainWindow;
             if (mainWin != null)

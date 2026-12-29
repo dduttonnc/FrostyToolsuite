@@ -1,4 +1,5 @@
-﻿using FrostySdk.IO;
+﻿using Frosty.Core.IO;
+using FrostySdk.IO;
 using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
@@ -51,6 +52,8 @@ namespace Frosty.Core.Mod
         public List<FrostyMod> Mods { get; }
         // [Fork] every file the manifest lists, also those left out of Mods for a version mismatch
         public List<string> ListedModPaths { get; } = new List<string>();
+        // the ones left out
+        public List<string> OtherVersionMods { get; } = new List<string>();
         public bool IsValid { get; } = false;
 
         private static readonly uint magic = 0x46434F4C;
@@ -109,12 +112,14 @@ namespace Frosty.Core.Mod
                         FrostyMod fmod = new FrostyMod(fi.FullName);
                         if (!fmod.NewFormat)
                         {
-                            using (DbReader dbReader = new DbReader(new FileStream(fi.FullName, FileMode.Open, FileAccess.Read), null))
+                            using (OldFrostyModReader dbReader = new OldFrostyModReader(new FileStream(fi.FullName, FileMode.Open, FileAccess.Read)))
                                 fmod = new FrostyMod(fi.FullName, dbReader.ReadDbObject());
                         }
 
                         if (fmod.ModDetails.Version == manifest.modVersions[i])
                             Mods.Add(fmod);
+                        else
+                            OtherVersionMods.Add(fi.Name);
                     }
                     else
                         throw new Exception("Mod " + manifest.mods[i] + " is missing.");
@@ -155,7 +160,8 @@ namespace Frosty.Core.Mod
                 }
 
                 uint manifestOffset = (uint)writer.Position;
-                writer.Write(Encoding.ASCII.GetBytes(JsonConvert.SerializeObject(manifest, Formatting.Indented)));
+                // [Fork] not ASCII: with other letters in a mod's name the collection could not be installed
+                writer.Write(Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(manifest, Formatting.Indented)));
                 int manifestSize = (int)(writer.Position - manifestOffset);
 
                 uint iconOffset = (uint)writer.Position;

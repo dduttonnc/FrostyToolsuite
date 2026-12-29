@@ -298,6 +298,8 @@
     <Compile Include="Compression\IDecompressor.cs" />
     <Compile Include="Compression\LZMA.cs" />
     <Compile Include="Config.cs" />
+    <Compile Include="Controls\AppliedRowsPanel.cs" />
+    <Compile Include="Controls\ModListView.cs" />
     <Compile Include="Controls\FrostyModDescription.cs" />
     <Compile Include="Controls\SplashHeader.xaml.cs">
       <DependentUpon>SplashHeader.xaml</DependentUpon>
@@ -510,6 +512,10 @@
     </Content>
     <Content Include="..\QUICK_NOTES.md">
       <Link>QUICK_NOTES.md</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="..\CommunityLinks\*.txt">
+      <Link>CommunityLinks\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <None Include="..\FrostyEditor\ChangeLog.txt">

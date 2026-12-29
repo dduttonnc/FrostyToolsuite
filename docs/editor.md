@@ -102,6 +102,14 @@ Help > Guides opens how-to texts that ship inside the program, so a creator can'
 
 To add a guide, put a text file there, add it to `FrostyCore.csproj` as a `Resource` and add a line to `Guide.All`. The window reads a small markup: `# ` title, `## ` heading, `- ` bullet, `1. ` numbered step (a list starts at the number its first step has), `> ` note box, a blank line between blocks, and inside a line backticks for names, `**` for bold and `[text](https://...)` for a link (only https links open). A line `![tip](Folder/picture.png)` shows a picture from `FrostyPlugin/Guides`, at its own size or smaller to fit, and a click opens it full size. Add each picture to `FrostyCore.csproj` as a `Resource` too. `GuideWindow.Show` opens one window per guide and doesn't block the Editor, so it can stay open next to the work.
 
+## Resources
+
+Help > Resources lists web links for the loaded game: Discord servers, wikis, tutorials. The links belong to the game's modding communities, not to us, so they aren't in the code. Each community has a text file in the `CommunityLinks` folder next to the exe, and `CommunityLinks.FillMenu` (`FrostyPlugin/Windows/CommunityLinks.cs`) reads the ones for the loaded game when the main window opens. Without any, the menu stays hidden. Only the Mod Manager has the menu so far. The Editor can call the same `FillMenu`, and needs the `CommunityLinks` item from `FrostyModManager.csproj` in its own project file.
+
+`CommunityLinks/_Example.txt` in the repo explains the format. Files that start with an underscore are skipped. A new file in that folder is copied to the build without a change to the project file.
+
+The files come from outside, so only `https://` pages with a normal host name are accepted (no user name, port or IP address). Look-alike letters in a host name are shown as `xn--`. A click shows the full address and asks before the browser opens. Lines that don't fit are skipped with a warning in the log.
+
 ## MeshVariationDatabase
 
 For DAI, MEA and other games that use `MeshVariationDatabase` ebx, the Editor builds an index of every variation the first time it needs one and keeps it in `Caches\<cache name>_mvdb.cache` (`FrostyPlugin/Viewport/MeshVariationDb.cs`). The mesh viewer uses it to find each mesh's materials and textures. The newer games (DAV, Dead Space, NFS Unbound, recent FIFA and Madden) skip it.

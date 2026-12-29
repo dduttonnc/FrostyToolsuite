@@ -64,7 +64,7 @@ The Editor imports them through `ProjectImport.ReadOldFbmod` (`FrostyPlugin/OldM
 
 ## .fbcollection
 
-A collection of mods that sit next to it: magic `0x46434F4C`, version 1, then offsets of a JSON manifest (title, author, version, `mods`, `modVersions`...), an icon and screenshots (`FrostyModCollection`). A mod is only included when its version matches the one in the manifest, and a missing mod file is an error.
+A collection of mods that sit next to it: magic `0x46434F4C`, version 1, then offsets of a JSON manifest (title, author, version, `mods`, `modVersions`...), an icon and screenshots (`FrostyModCollection`). A mod is only included when its version matches the one in the manifest (the build logs a warning for the others), and a missing mod file is an error.
 
 ## .daimod
 

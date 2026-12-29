@@ -259,6 +259,12 @@ namespace Frosty.ModSupport
                         }
 
                         DbObject chunkMeta = bundleObj.GetValue<DbObject>("chunkMeta");
+                        // [SWBF2 fix] the game's bundles without chunks have none
+                        if (chunkMeta == null && bundle.Add.Chunks.Count > 0)
+                        {
+                            chunkMeta = DbObject.CreateList();
+                            bundleObj.SetValue("chunkMeta", chunkMeta);
+                        }
 
                         // modify chunks
                         int chunkIndex = 0;
@@ -347,7 +353,7 @@ namespace Frosty.ModSupport
                         ms.Dispose();
 
                         DataRefs.Add(newSha1);
-                        FileInfos.Add(new CasFileEntry{ Entry = null, FileInfo = bundleFile });
+                        FileInfos.Add(new CasFileEntry{ Entry = null, FileInfo = bundleFile, IsBundle = true });
                         parent.m_archiveData.TryAdd(newSha1, new ArchiveInfo() { Data = bundleBuffer });
                     }
                 }

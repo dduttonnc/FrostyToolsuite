@@ -614,7 +614,6 @@ namespace FrostyModManager
             availableModsList.ItemContainerStyle = (Style)FindResource(columns ? "ModTooltipListViewItemStyle" : "V2LibraryItemStyle");
             ScrollViewer.SetHorizontalScrollBarVisibility(availableModsList, columns ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled);
             resetColumnsMenuItem.Visibility = columns ? Visibility.Visible : Visibility.Collapsed;
-            BuildOnlyVisibleRows();
         }
 
         private void v2FoldersToggle_Click(object sender, RoutedEventArgs e)

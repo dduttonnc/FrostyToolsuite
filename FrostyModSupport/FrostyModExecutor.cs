@@ -20,6 +20,8 @@ using System.Linq;
 using System.Media;
 using System.Runtime;
 using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -71,6 +73,7 @@ namespace Frosty.ModSupport
         {
             public ManifestFileInfo FileInfo;
             public ChunkAssetEntry Entry;
+            public bool IsBundle;
         }
         private class CasDataEntry
         {
@@ -598,6 +601,22 @@ namespace Frosty.ModSupport
         // [DAV fix] set when two or more mods change the root description file, so their bundle lists are combined
         private SwapLibraryActionHandler m_swapLibrary;
 
+        // [Fork] another Frosty version (e.g. the Frosty Linux Patch) writes mods.json in its own format, which stopped the launch
+        private static List<ModInfo> ReadModsJson(string path)
+        {
+            try
+            {
+                List<ModInfo> mods = JsonConvert.DeserializeObject<List<ModInfo>>(File.ReadAllText(path));
+                if (mods != null && !mods.Contains(null))
+                    return mods;
+            }
+            catch (JsonException e)
+            {
+                DiagnosticLog.Log($"mods.json: {e.Message}");
+            }
+            return null;
+        }
+
         // an option that changes what is written is part of the marker, so switching it rebuilds ModData once
         // [Fork] the marker also notes when mods.json was written, so ModData another Frosty version rebuilt is noticed
         private string ModsJsonStamp(string modDataPath)
@@ -606,7 +625,9 @@ namespace Frosty.ModSupport
             return modsJson.Exists ? "mods.json " + modsJson.LastWriteTimeUtc.Ticks + " " + modsJson.Length : "";
         }
 
-        private static string ModDataMarker => DataVersions.ModDataVersion.ToString() + ((IsDai && !DaiShadowRepairOn) ? " shadow repair off" : "") + ((IsDai && DaiHairLodFixOn) ? " hair lods" : "") + ((IsDav && !DavCombineSwapModsOn) ? " swap mods not combined" : "") + ((IsDav && DavDepthRepairMode > 0) ? " depth repair on" : "");
+        private string ModDataMarker => DataVersions.ModDataVersion.ToString() + ((IsDai && !DaiShadowRepairOn) ? " shadow repair off" : "") + ((IsDai && DaiHairLodFixOn) ? " hair lods" : "") + ((IsDai && !DaiBundleLists.Enabled) ? " bundle edits not combined" : "") + ((IsDav && !DavCombineSwapModsOn) ? " swap mods not combined" : "") + ((IsDav && DavDepthRepairMode > 0) ? " depth repair on" : "")
+            + ((ProfilesLibrary.IsLoaded(ProfileVersion.NeedForSpeedUnbound) && Config.Get<bool>("DisableShaderCacheSymLink", false)) ? " no shader cache" : "") // [NFSU fix]
+            + (BattlefrontModelMemory.Enabled ? BattlefrontModelMemory.Marker(m_fs.BasePath) : "");
 
         private void AddChunkSuperBundles(ChunkAssetEntry chunkEntry, HashSet<int> bundles, List<int> superBundles)
         {
@@ -631,6 +652,22 @@ namespace Frosty.ModSupport
         {
             string mod = (fmod as IFrostyMod)?.ModDetails?.Title ?? "A mod";
             App.Logger.LogWarning("{0}: {1} was saved by a plugin that isn't loaded for this game, so it is left unchanged", mod, resource.Name);
+        }
+
+        // [Fork] an earlier mod that only adds the game's file to more bundles leaves a plain copy of it, which an edit takes the place of
+        private bool CanEditOver(AssetEntry plain, AssetEntry original, bool hasHandler, IResourceContainer fmod, BaseModResource resource)
+        {
+            if (!hasHandler)
+            {
+                WarnNoHandler(fmod, resource);
+                return false;
+            }
+
+            if (original != null && (plain.Sha1 == original.Sha1 || (original.Sha1 == Sha1.Zero && plain.Sha1 == Utils.GenerateSha1(NativeReader.ReadInStream(m_am.GetRawStream(original))))))
+                return true;
+
+            App.Logger.LogWarning("{0}: an earlier mod has its own full version of {1}, so this mod's edits to it are left out", (fmod as IFrostyMod)?.ModDetails?.Title ?? "A mod", resource.Name);
+            return false;
         }
 
         private void ProcessModResources(IResourceContainer fmod)
@@ -676,9 +713,12 @@ namespace Frosty.ModSupport
                             HandlerExtraData extraData;
                             byte[] data = fmod.GetResourceData(resource);
 
-                            // [DAV fix] a plain copy an earlier mod put here is replaced, as a later plain copy would have done
-                            if (combineSwap && m_modifiedEbx.TryGetValue(resource.Name, out EbxAssetEntry plain) && !(plain.ExtraData is HandlerExtraData))
+                            if (m_modifiedEbx.TryGetValue(resource.Name, out EbxAssetEntry plain) && !(plain.ExtraData is HandlerExtraData))
                             {
+                                // [DAV fix] swap mods replace any plain copy, as a later plain copy would have done
+                                if (!combineSwap && !CanEditOver(plain, m_am.GetEbxEntry(resource.Name), App.PluginManager.GetCustomHandler((uint)resource.Handler) != null, fmod, resource))
+                                    goto label_add_bundles;
+
                                 ReleaseArchiveRef(plain.Sha1);
                                 if (m_modifiedEbx.TryRemove(resource.Name, out _))
                                     m_numArchiveEntries--;
@@ -706,6 +746,11 @@ namespace Frosty.ModSupport
 
                                 // add in existing bundles
                                 var ebxEntry = m_am.GetEbxEntry(resource.Name);
+                                if (ebxEntry == null)
+                                {
+                                    App.Logger.LogWarning("{0}: {1} isn't in this game, so the mod's edits to it are left out", (fmod as IFrostyMod)?.ModDetails?.Title ?? "A mod", resource.Name);
+                                    return;
+                                }
                                 foreach (int bid in ebxEntry.Bundles)
                                 {
                                     bundles.Add(HashBundle(m_am.GetBundleEntry(bid)));
@@ -743,6 +788,7 @@ namespace Frosty.ModSupport
 
                             byte[] data = fmod.GetResourceData(resource);
                             var ebxEntry = m_am.GetEbxEntry(resource.Name);
+                            NoteAreaFile(entry, data);
 
                             if (data == null)
                             {
@@ -784,6 +830,16 @@ namespace Frosty.ModSupport
                             HandlerExtraData extraData;
 
                             byte[] data = fmod.GetResourceData(resource);
+
+                            if (m_modifiedRes.TryGetValue(resource.Name, out ResAssetEntry plain) && !(plain.ExtraData is HandlerExtraData))
+                            {
+                                if (!CanEditOver(plain, m_am.GetResEntry(resource.Name), App.PluginManager.GetCustomHandler((ResourceType)plain.ResType) != null, fmod, resource))
+                                    goto label_add_bundles;
+
+                                ReleaseArchiveRef(plain.Sha1);
+                                if (m_modifiedRes.TryRemove(resource.Name, out _))
+                                    m_numArchiveEntries--;
+                            }
 
                             if (m_modifiedRes.TryGetValue(resource.Name, out ResAssetEntry entry))
                             {
@@ -894,6 +950,17 @@ namespace Frosty.ModSupport
                         {
                             HandlerExtraData extraData;
                             byte[] data = fmod.GetResourceData(resource);
+
+                            if (m_modifiedChunks.TryGetValue(guid, out ChunkAssetEntry plain) && !(plain.ExtraData is HandlerExtraData))
+                            {
+                                bool hasHandler = (uint)resource.Handler == 0xBD9BFB65 || App.PluginManager.GetCustomHandler((uint)resource.Handler) != null;
+                                if (!CanEditOver(plain, m_am.GetChunkEntry(guid), hasHandler, fmod, resource))
+                                    goto label_add_bundles;
+
+                                ReleaseArchiveRef(plain.Sha1);
+                                if (m_modifiedChunks.TryRemove(guid, out _))
+                                    m_numArchiveEntries--;
+                            }
 
                             if (m_modifiedChunks.TryGetValue(guid, out ChunkAssetEntry entry))
                             {
@@ -1190,6 +1257,11 @@ namespace Frosty.ModSupport
             foreach (DbObject resource in resourceList)
                 resources.Add(resource);
             LegacyResourceData[] resourceData = ReadLegacyResourceData(modPath, resources);
+            if (resourceData.Any(d => d != null && d.Buffer == null))
+            {
+                App.Logger.LogWarning("{0} was left out: its .archive file is missing from the Mods folder. Install the mod again to get it back", Path.GetFileName(modPath));
+                return;
+            }
 
             HashSet<int> sharedChunks = new HashSet<int>();
             HashSet<int> keptGameChunks = new HashSet<int>();
@@ -1378,7 +1450,8 @@ namespace Frosty.ModSupport
                     if (resource.HasValue("archiveIndex"))
                         entry.IsInline = resource.GetValue<bool>("shouldInline");
 
-                    entry.Sha1 = resourceData[resourceIndex].GetSha1();
+                    entry.Sha1 = resourceData[resourceIndex].Sha1;
+                    NoteAreaFile(entry, buffer);
 
                     m_modifiedEbx.TryAdd(entry.Name, entry);
                     if (!m_archiveData.ContainsKey(entry.Sha1))
@@ -1425,7 +1498,7 @@ namespace Frosty.ModSupport
                     if (resource.HasValue("archiveIndex"))
                         entry.IsInline = resource.GetValue<bool>("shouldInline");
 
-                    entry.Sha1 = resourceData[resourceIndex].GetSha1();
+                    entry.Sha1 = resourceData[resourceIndex].Sha1;
 
                     m_modifiedRes.TryAdd(entry.Name, entry);
                     NoteMeshMod(entry);
@@ -1531,7 +1604,7 @@ namespace Frosty.ModSupport
                         entry.FirstMip = 0;
                     }
 
-                    entry.Sha1 = resourceData[resourceIndex].GetSha1();
+                    entry.Sha1 = resourceData[resourceIndex].Sha1;
 
                     m_modifiedChunks.TryAdd(entry.Id, entry);
                     if (!m_archiveData.ContainsKey(entry.Sha1))
@@ -1612,24 +1685,127 @@ namespace Frosty.ModSupport
 
         public int Run(FileSystemManager inFs, CancellationToken cancelToken, ILogger inLogger, string rootPath, string modPackName, string additionalArgs, params string[] modPaths)
         {
+            s_launchAgain = null;
+
             // [Fork] a second Mod Manager warns before it ends this one part way through
             using (CheckOnly ? null : InstanceMarks.Set(InstanceMarks.ApplyingMods))
             {
+                CancellationTokenSource stop = CancellationTokenSource.CreateLinkedTokenSource(cancelToken);
                 try
                 {
-                    m_cancelToken = cancelToken;
-                    return RunMods(inFs, cancelToken, inLogger, rootPath, modPackName, additionalArgs, modPaths);
+                    m_cancelToken = stop.Token;
+                    return RunMods(inFs, stop.Token, inLogger, rootPath, modPackName, additionalArgs, modPaths);
+                }
+                catch (Exception e) when (!CheckOnly && DiskSpace.IsFull(e))
+                {
+                    stop.Cancel();
+                    WaitForBundleTasks();
+                    StopForDiskSpace(e, modPackName);
+                    return -1;
                 }
                 catch (OperationCanceledException)
                 {
                     WaitForBundleTasks();
                     throw;
                 }
+                catch (Exception e) when (!CheckOnly && (IsFileInUse(e.GetBaseException()) || (ModDataChanging && e.GetBaseException() is UnauthorizedAccessException)))
+                {
+                    WaitForBundleTasks();
+                    App.Logger.LogError("Stopped, a file could not be used: {0}", e.GetBaseException().Message);
+                    DiagnosticLog.Log(e.ToString());
+                    FrostyMessageBox.Show($"Frosty had to stop because another program seems to be using a file it needs.\r\n\r\n{e.GetBaseException().Message}\r\n\r\nIf {ProfilesLibrary.DisplayName} is open, close it and try again.{(ModDataChanging ? " ModData wasn't finished, so Frosty will build it again." : "")}", "Frosty Toolsuite");
+                    return -1;
+                }
                 finally
                 {
                     ReleaseBuildData();
+                    stop.Dispose();
                 }
             }
+        }
+
+        private bool m_oldModDataDeleted;
+
+        // [Fork] the half-written ModData goes, so the drive has its space back and the next launch builds it again
+        private void StopForDiskSpace(Exception e, string modPackName)
+        {
+            string message = (e as LowDiskSpaceException)?.Message;
+            if (message == null)
+            {
+                string drive = new[] { m_fs.BasePath, AppDomain.CurrentDomain.BaseDirectory, Path.GetTempPath() }.OrderBy(p => DiskSpace.Free(p) ?? long.MaxValue).First();
+                message = $"Drive {Path.GetPathRoot(Path.GetFullPath(drive))} is full.";
+            }
+            App.Logger.LogError("Stopped: {0}", message.Replace("\r\n", " "));
+            DiagnosticLog.Log(e.ToString());
+
+            string left = m_oldModDataDeleted ? "The ModData made for an older version of the game was removed." : "Your ModData wasn't changed.";
+            if (ModDataChanging)
+            {
+                left = "The unfinished ModData was removed, and Frosty builds it again the next time.";
+                Logger.Log("Removing the unfinished ModData");
+                // frees the data and closes files a failed step left open
+                ReleaseBuildData();
+                GC.WaitForPendingFinalizers();
+                try
+                {
+                    // [DS fix] keep what add-ons made there
+                    if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace))
+                        SaveAddOnFiles(m_fs.BasePath, m_fs.BasePath + m_modDirName);
+                    List<string> failed = DeleteModData(m_fs.BasePath, modPackName);
+                    if (failed.Count > 0)
+                    {
+                        App.Logger.LogWarning("Could not remove all of the unfinished ModData, first one {0}. It is rebuilt the next time.", failed[0]);
+                        left = "Some of the unfinished ModData couldn't be removed. Frosty builds it again the next time.";
+                    }
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    App.Logger.LogWarning("Could not remove the unfinished ModData ({0}). It is rebuilt the next time.", ex.Message);
+                    left = "The unfinished ModData couldn't be removed. Frosty builds it again the next time.";
+                }
+            }
+
+            FrostyMessageBox.Show($"Frosty stopped applying mods.\r\n\r\n{message}\r\n\r\n{left} Your game files weren't changed.\r\n\r\nFree up some space and try again.{(App.IsEditor ? "" : " ModData of packs you no longer use can be deleted too: select the pack, then pick Delete ModData in the Advanced tools.")}", "Not Enough Disk Space");
+        }
+
+        // [Fork] before ModData is touched, so a pack that can't fit leaves everything as it was
+        private void CheckRoomForBuild(string modDataPath)
+        {
+            long minimum = DiskSpace.Minimum;
+            if (minimum == 0 || !(DiskSpace.Free(modDataPath) is long free))
+                return;
+
+            long needed = m_archiveData.Values.Sum(a => (long)a.Data.Length);
+            long old = Directory.Exists(modDataPath) ? DiskSpace.SizeOf(modDataPath) : 0;
+            DiagnosticLog.Log($"Free space: {DiskSpace.Text(free)}, the mods need at least {DiskSpace.Text(needed)}, the old ModData frees {DiskSpace.Text(old)}, minimum {DiskSpace.Text(minimum)}");
+            if (free + old - needed < minimum)
+                throw new LowDiskSpaceException($"Drive {Path.GetPathRoot(modDataPath)} has {DiskSpace.Text(free)} free{(old > 0 ? $", plus {DiskSpace.Text(old)} from this pack's old ModData" : "")}. These mods need at least {DiskSpace.Text(needed)}, and Frosty keeps {DiskSpace.Text(minimum)} free. You can change that in Options > Mods & ModData.");
+        }
+
+        // a full drive makes closing fail too, but the file is let go
+        private static void CloseAfterError(NativeWriter writer)
+        {
+            try
+            {
+                writer?.Close();
+            }
+            catch (IOException)
+            {
+            }
+        }
+
+        private readonly Stopwatch m_spaceWatch = Stopwatch.StartNew();
+
+        // needed: what is about to be written, checked right away
+        private void CheckFreeSpace(long needed = 0)
+        {
+            if (needed == 0 && m_spaceWatch.ElapsedMilliseconds < 500)
+                return;
+            m_spaceWatch.Restart();
+
+            long minimum = DiskSpace.Minimum;
+            if (minimum > 0 && DiskSpace.Free(m_fs.BasePath + m_modDirName) is long free && free - needed < minimum)
+                throw new LowDiskSpaceException($"Drive {Path.GetPathRoot(m_fs.BasePath)} has {DiskSpace.Text(free)} left{(needed > 0 ? $", the mods need {DiskSpace.Text(needed)} more" : "")}, and Frosty keeps {DiskSpace.Text(minimum)} free. You can change that in Options > Mods & ModData.");
         }
 
         // [Fork] a cancel left superbundle threads writing into ModData while it was deleted
@@ -1707,9 +1883,13 @@ namespace Frosty.ModSupport
                 }
             }
 
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace))
+                m_deadSpaceModData = modDataPath;
+
             // check for already running process ([Fork] always for a build, since the game holds ModData's files open; a plain build checks once it knows a rebuild is needed)
             bool checkGameLater = (BuildOnly && !ForceRebuild) || CheckOnly;
-            if (!checkGameLater && (BuildOnly || !Config.Get<bool>("DisableLaunchProcessCheck", false)) && !EndRunningGame(!BuildOnly))
+            bool checkGame = BuildOnly || !Config.Get<bool>("DisableLaunchProcessCheck", false);
+            if (!checkGameLater && checkGame && !EndRunningGame(!BuildOnly))
                 return -1;
 
             // [DS fix] before ModData can be rebuilt
@@ -1724,6 +1904,7 @@ namespace Frosty.ModSupport
 
             bool needsModding = false;
             string oldModData = null;
+            List<ModInfo> currentModInfoList = null;
             if (!File.Exists(Path.Combine(modDataPath, m_patchPath, "mods.json")))
             {
                 needsModding = true;
@@ -1731,14 +1912,19 @@ namespace Frosty.ModSupport
             }
             else
             {
-                List<ModInfo> oldModInfoList = JsonConvert.DeserializeObject<List<ModInfo>>(File.ReadAllText(Path.Combine(modDataPath, m_patchPath, "mods.json")));
-                List<ModInfo> currentModInfoList = GenerateModInfoList(modPaths, rootPath);
+                List<ModInfo> oldModInfoList = ReadModsJson(Path.Combine(modDataPath, m_patchPath, "mods.json"));
+                currentModInfoList = GenerateModInfoList(modPaths, rootPath);
 
                 // check if the mod data needs recreating
                 // ie. mod change or patch
                 bool hashMatch = true;
 
-                if (oldModInfoList.SequenceEqual(currentModInfoList))
+                if (oldModInfoList == null)
+                {
+                    hashMatch = false;
+                    App.Logger.Log("ModData is damaged or was made by another version of Frosty, rebuilding");
+                }
+                else if (oldModInfoList.SequenceEqual(currentModInfoList))
                 {
                     for (int i = 0; i < oldModInfoList.Count; i++)
                     {
@@ -1754,7 +1940,7 @@ namespace Frosty.ModSupport
                     hashMatch = false;
                 }
 
-                bool samePatch = IsSamePatch(modDataPath + m_patchPath, !checkGameLater && !NoBuild, out oldModData);
+                bool samePatch = IsSamePatch(modDataPath + m_patchPath, out oldModData);
                 if (!samePatch || !hashMatch)
                 {
                     needsModding = true;
@@ -1815,11 +2001,13 @@ namespace Frosty.ModSupport
                     return -1;
                 if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace) && Directory.Exists(modDataPath))
                     SaveAddOnFiles(m_fs.BasePath, modDataPath);
-                if (oldModData != null && Directory.Exists(oldModData))
-                {
-                    WineSupport.PrepareDelete(oldModData);
-                    Directory.Delete(oldModData, true);
-                }
+            }
+
+            if (oldModData != null)
+            {
+                if (!CleanModData(() => DeleteOldModData(oldModData), cancelToken))
+                    return -1;
+                m_oldModDataDeleted = true;
             }
 
             cancelToken.ThrowIfCancellationRequested();
@@ -1829,6 +2017,9 @@ namespace Frosty.ModSupport
                 // [Fork] each step's time goes to the log, to see where applying mods spends its time
                 Stopwatch stepWatch = Stopwatch.StartNew();
                 m_memory = new MemoryPeak();
+                // [Fork] taken before the mods are read, so a mod file replaced during the build is noticed next time
+                if (currentModInfoList == null)
+                    currentModInfoList = GenerateModInfoList(modPaths, rootPath);
                 bool listsTasks = !ProfilesLibrary.IsLoaded(ProfileVersion.Fifa19, ProfileVersion.Fifa20, ProfileVersion.Madden20,
                     ProfileVersion.StarWarsBattlefrontII, ProfileVersion.Battlefield5, ProfileVersion.StarWarsSquadrons);
                 ProgressDetails progress = new ProgressDetails(m_logger, listsTasks);
@@ -1895,8 +2086,10 @@ namespace Frosty.ModSupport
 
                     else if (fi.Extension == ".fbcollection")
                     {
-                        foreach (FrostyMod mod in new FrostyModCollection(fi.FullName).Mods)
-                            modList.Add(mod);
+                        FrostyModCollection collection = new FrostyModCollection(fi.FullName);
+                        modList.AddRange(collection.Mods);
+                        foreach (string skipped in collection.OtherVersionMods)
+                            App.Logger.LogWarning("{0}: {1} was left out, because the collection was made with another version of it", collection.ModDetails.Title, skipped);
                     }
                 }
 
@@ -1915,6 +2108,8 @@ namespace Frosty.ModSupport
                     Logger.Log($"Loading Mods ({mod.ModDetails?.Title ?? mod.Filename.Replace(".fbmod", "")})");
                     m_loadingMod = mod.ModDetails?.Title ?? mod.Filename.Replace(".fbmod", "");
                     progress.Show($"{currentMod + 1} of {modList.Count}", new[] { mod.ModDetails?.Title ?? mod.Filename.Replace(".fbmod", "") });
+                    foreach (string warning in mod.Warnings)
+                        App.Logger.LogWarning("{0}: {1}", mod.Filename, warning);
                     if (mod.NewFormat)
                     {
                         try
@@ -1967,6 +2162,7 @@ namespace Frosty.ModSupport
                     ReportProgress(currentMod++, modList.Count);
                 }
                 m_loadingMod = null;
+                CombineDaiBundleLists();
 
                 logStepTime("Loading mods");
                 DiagnosticLog.Log($"All mods together change {m_modifiedEbx.Count} ebx, {m_modifiedRes.Count} res and {m_modifiedChunks.Count} chunks in {m_modifiedBundles.Count} bundles; "
@@ -2037,6 +2233,13 @@ namespace Frosty.ModSupport
 
                 cancelToken.ThrowIfCancellationRequested();
                 logStepTime("Applying handlers");
+
+                // [Fork] the EA app can start the game again seconds after it was ended
+                if (checkGame && !EndRunningGame(false))
+                    return -1;
+
+                CheckRoomForBuild(modDataPath);
+
                 progress.Begin("Cleaning up ModData");
                 Logger.Log("Cleaning Up ModData");
                 ModDataChanging = true;
@@ -2046,14 +2249,19 @@ namespace Frosty.ModSupport
                 bool newInstallation = false;
 
                 // [DS fix] ModData made with another folder layout can link straight into the game's folders: start it over so nothing in the game is changed
-                if (PathGoesThroughLink(modDataPath, m_patchPath))
-                {
+                bool otherLayout = PathGoesThroughLink(modDataPath, m_patchPath);
+                if (otherLayout)
                     App.Logger.Log("ModData was made with a different folder layout and is rebuilt from scratch");
-                    DeleteWithoutFollowingLinks(new DirectoryInfo(modDataPath));
-                }
 
                 m_fs.ResetManifest();
-                DeleteSelectFiles(modDataPath + m_patchPath);
+                bool cleaned = CleanModData(() =>
+                {
+                    if (otherLayout)
+                        DeleteWithoutFollowingLinks(new DirectoryInfo(modDataPath));
+                    DeleteSelectFiles(modDataPath + m_patchPath);
+                }, cancelToken);
+                if (!cleaned)
+                    return -1;
 
                 // [Fork] the links to the game's data are checked on every build, not only for a new folder, so ModData left half-made (Frosty closed or crashed before the links were made) gets them back
                 if (!Directory.Exists(modDataPath))
@@ -2161,7 +2369,7 @@ namespace Frosty.ModSupport
                             }
                         }
                         else if (fi.Extension == ".cat")
-                            fi.CopyTo(tempPath, false);
+                            fi.CopyTo(tempPath, false).IsReadOnly = false; // mods write to it later
                     }
                 }
 
@@ -2246,7 +2454,7 @@ namespace Frosty.ModSupport
                         CasBundleAction action = new CasBundleAction(superBundle, doneEvent, this);
                         WorkerPool.Post(() => action.ThreadPoolCallback(null));
                         actions.Add(action);
-                        m_numTasks++;
+                        Interlocked.Increment(ref m_numTasks);
                         totalTasks++;
                     }
 
@@ -2254,6 +2462,7 @@ namespace Frosty.ModSupport
                     {
                         // show progress
                         cancelToken.ThrowIfCancellationRequested();
+                        CheckFreeSpace();
                         ReportProgress(totalTasks - m_numTasks, totalTasks);
                         if (progress.Due)
                             progress.Show($"{totalTasks - m_numTasks} of {totalTasks} superbundles done", actions.Select(a => a.Describe()));
@@ -2381,7 +2590,7 @@ namespace Frosty.ModSupport
                         FifaBundleAction action = new FifaBundleAction(ci, doneEvent, this, cancelToken);
                         WorkerPool.Post(() => action.ThreadPoolCallback(null));
                         actions.Add(action);
-                        m_numTasks++;
+                        Interlocked.Increment(ref m_numTasks);
                         totalTasks++;
                     }
 
@@ -2389,6 +2598,7 @@ namespace Frosty.ModSupport
                     {
                         // show progress
                         cancelToken.ThrowIfCancellationRequested();
+                        CheckFreeSpace();
                         ReportProgress(totalTasks - m_numTasks, totalTasks);
                         Thread.Sleep(1);
                     }
@@ -2436,15 +2646,26 @@ namespace Frosty.ModSupport
                     if (m_addedBundles.Count != 0)
                     {
                         int hash = Fnv1a.HashString("<none>");
+                        // only new bundles that get files: the manifest can't list an empty one
                         foreach (string bundleName in m_addedBundles[hash])
-                            m_fs.AddManifestBundle(new ManifestBundleInfo() { hash = Fnv1.HashString(bundleName) });
+                        {
+                            int bundleHash = Fnv1.HashString(bundleName);
+                            if (m_modifiedBundles.ContainsKey(bundleHash) && m_fs.GetManifestBundle(bundleHash) == null)
+                                m_fs.AddManifestBundle(new ManifestBundleInfo() { hash = bundleHash });
+                        }
                     }
 
                     Dictionary<string, List<ModBundleInfo>> tasks = new Dictionary<string, List<ModBundleInfo>>();
                     foreach (ModBundleInfo bundle in m_modifiedBundles.Values)
                     {
                         ManifestBundleInfo manifestBundle = m_fs.GetManifestBundle(bundle.Name);
-                        string catalog = m_fs.GetCatalog(manifestBundle.files[0].file);
+                        if (manifestBundle == null)
+                        {
+                            App.Logger.LogWarning("Bundle {0:x8} was skipped: it wasn't found in the game or in an applied mod", bundle.Name);
+                            continue;
+                        }
+                        // [SWBF2 fix] a bundle added by a mod has no files yet: the catalog ManifestBundleAction puts it in
+                        string catalog = m_fs.GetCatalog(manifestBundle.files.Count == 0 ? new ManifestFileRef(1, false, 0) : manifestBundle.files[0].file);
 
                         if (!tasks.ContainsKey(catalog))
                             tasks.Add(catalog, new List<ModBundleInfo>());
@@ -2458,7 +2679,7 @@ namespace Frosty.ModSupport
                         ManifestBundleAction action = new ManifestBundleAction(task, doneEvent, this, cancelToken);
                         WorkerPool.Post(() => action.ThreadPoolCallback(null));
                         actions.Add(action);
-                        m_numTasks++;
+                        Interlocked.Increment(ref m_numTasks);
                         totalTasks++;
                     }
 
@@ -2466,9 +2687,13 @@ namespace Frosty.ModSupport
                     {
                         // show progress
                         cancelToken.ThrowIfCancellationRequested();
+                        CheckFreeSpace();
                         ReportProgress(totalTasks - m_numTasks, totalTasks);
                         Thread.Sleep(1);
                     }
+
+                    // [SWBF2 fix] data shared by many bundles is written once, in the catalog that is always installed, like the game does itself
+                    bool shareData = ProfilesLibrary.IsLoaded(ProfileVersion.StarWarsBattlefrontII);
 
                     foreach (ManifestBundleAction completedAction in actions)
                     {
@@ -2483,7 +2708,13 @@ namespace Frosty.ModSupport
                         {
                             // add refs to be added to cas (and manifest)
                             for (int i = 0; i < completedAction.DataRefs.Count; i++)
-                                m_casData.Add(m_fs.GetCatalog(completedAction.FileInfos[i].FileInfo.file), completedAction.DataRefs[i], completedAction.FileInfos[i].Entry, completedAction.FileInfos[i].FileInfo);
+                            {
+                                CasFileEntry casFile = completedAction.FileInfos[i];
+                                if (shareData && !casFile.IsBundle)
+                                    casFile.FileInfo.file = new ManifestFileRef(0, false, 0);
+
+                                m_casData.Add(m_fs.GetCatalog(casFile.FileInfo.file), completedAction.DataRefs[i], casFile.Entry, casFile.FileInfo);
+                            }
                         }
                     }
 
@@ -2497,7 +2728,7 @@ namespace Frosty.ModSupport
 
                             if (ci != null)
                             {
-                                if (entry.TocChunkSpecialHack)
+                                if (entry.TocChunkSpecialHack || shareData)
                                 {
                                     // change to using the first catalog
                                     ci.file.file = new ManifestFileRef(0, false, 0);
@@ -2554,6 +2785,7 @@ namespace Frosty.ModSupport
                     {
                         // show progress
                         cancelToken.ThrowIfCancellationRequested();
+                        CheckFreeSpace();
                         ReportProgress(totalTasks - m_numTasks, totalTasks);
                         if (progress.Due)
                             progress.Show($"{totalTasks - m_numTasks} of {totalTasks} superbundles done", startOrder.Select(a => a.Describe()));
@@ -2651,6 +2883,8 @@ namespace Frosty.ModSupport
                 progress.Begin("Writing archive data");
                 Logger.Log("Writing Archive Data");
                 App.Logger.Log("Writing Archive Data");
+
+                CheckFreeSpace(m_casData.EnumerateEntries().Sum(entry => entry.EnumerateDataRefs().Sum(sha1 => m_archiveData.TryGetValue(sha1, out ArchiveInfo info) ? (long)info.Data.Length : 0)));
 
                 int totalEntries = m_casData.CountEntries();
                 int currentEntry = 0;
@@ -2826,9 +3060,9 @@ namespace Frosty.ModSupport
                 {
                     // copy from old data to new data
                     CopyFileIfRequired(m_fs.BasePath + "Data/chunkmanifest", modDataPath + "Data/chunkmanifest");
-                    if (m_modifiedFs.Count > 0)
+                    if (m_modifiedFs.Count > 0 || BattlefrontModelMemory.Enabled)
                     {
-                        m_fs.WriteInitFs(m_fs.BasePath + "Data/initfs_Win32", modDataPath + "Data/initfs_Win32", m_modifiedFs);
+                        m_fs.WriteInitFs(m_fs.BasePath + "Data/initfs_Win32", modDataPath + "Data/initfs_Win32", m_modifiedFs, BattlefrontModelMemory.Enabled ? BattlefrontModelMemory.Raise : (Action<string, DbObject>)null);
                     }
                     else
                     {
@@ -2867,7 +3101,7 @@ namespace Frosty.ModSupport
                 }
 
                 // create the frosty mod list file
-                File.WriteAllText(Path.Combine(modDataPath, m_patchPath, "mods.json"), JsonConvert.SerializeObject(GenerateModInfoList(modPaths, rootPath), Formatting.Indented));
+                File.WriteAllText(Path.Combine(modDataPath, m_patchPath, "mods.json"), JsonConvert.SerializeObject(currentModInfoList, Formatting.Indented));
                 File.WriteAllText(dataVersionPath, ModDataMarker + Environment.NewLine + ModsJsonStamp(modDataPath));
                 ModDataChanging = false;
                 ModDataBuilt = true;
@@ -2910,6 +3144,18 @@ namespace Frosty.ModSupport
             }
 
             cancelToken.ThrowIfCancellationRequested();
+
+            // [Fork] a game the EA app started during the build runs on ModData that wasn't finished
+            if (ModDataBuilt && checkGame && IsGameRunning())
+            {
+                if (!EndRunningGame(true))
+                    return -1;
+
+                // the EA app needs a moment after a game closes
+                Logger.Log("Waiting a moment before launching");
+                Thread.Sleep(3000);
+                cancelToken.ThrowIfCancellationRequested();
+            }
 
             bool usesCryptBase = UsesCryptBase;
             if (usesCryptBase)
@@ -2994,6 +3240,12 @@ namespace Frosty.ModSupport
                 return -1;
             }
 
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace))
+            {
+                SteamFirst.Wait(m_fs.BasePath, Logger, cancelToken);
+                ShowFirstStartMessage(modDataPath);
+            }
+
             // launch the game (redirecting to the modPath directory)
             Logger.Log("Launching Game");
 
@@ -3020,6 +3272,15 @@ namespace Frosty.ModSupport
         // launching false: for Build ModData and Delete ModData, which can't change ModData while the game has it open
         public bool EndRunningGame(bool launching) => EndRunningGame(launching, ProfilesLibrary.ProfileName, ProfilesLibrary.DisplayName, null);
 
+        // when the player agreed to end the game: if it comes back by itself within a minute, it is ended once more without asking
+        private DateTime m_gameEnded;
+
+        // [DS fix] ModData of the pack being launched or built, null in other games
+        private string m_deadSpaceModData;
+
+        // the player chose End Game Only
+        public bool EndedGameOnly { get; private set; }
+
         // nextGame: Launch on the Load Profile window is about to start another game, and the EA app signs out when two run at once
         public bool EndRunningGame(bool launching, string processName, string gameName, string nextGame)
         {
@@ -3031,7 +3292,13 @@ namespace Frosty.ModSupport
             string step = launching ? "Launch" : "ModData";
             DiagnosticLog.Log($"{step}: {processName}.exe is already running (process ID {idText})");
 
-            if (nextGame != null)
+            bool endOnly = false;
+            bool cameBack = (DateTime.UtcNow - m_gameEnded).TotalSeconds < 60;
+            if (cameBack)
+            {
+                App.Logger.Log("{0} started again by itself, so it is ended again", gameName);
+            }
+            else if (nextGame != null)
             {
                 if (FrostyMessageBox.Show($"{gameName} is still running (process ID {idText}), so {nextGame} can't be launched yet.\r\n\r\nDo you want Frosty to end {gameName} now and then launch {nextGame}? Anything not saved in {gameName} will be lost.",
                     "Frosty Toolsuite", System.Windows.MessageBoxButton.YesNo) != System.Windows.MessageBoxResult.Yes)
@@ -3051,7 +3318,7 @@ namespace Frosty.ModSupport
             }
             else if (!Config.Get<bool>("TerminateStuckGame", true))
             {
-                if (FrostyMessageBox.Show($"{gameName} is already running (process ID {idText}), so it can't be launched again. This can happen when the game closes but doesn't fully shut down.\r\n\r\nDo you want Frosty to turn on Terminate Stuck Game and end {gameName} now? Anything not saved in that game will be lost. The option can be turned off again in Options.",
+                if (FrostyMessageBox.Show($"{gameName} is already running (process ID {idText}), so it can't be launched again. This can happen when the game closes but doesn't fully shut down.{SlowStartNote()}\r\n\r\nDo you want Frosty to turn on Terminate Stuck Game and end {gameName} now? Anything not saved in that game will be lost. The option can be turned off again in Options.",
                     "Frosty Toolsuite", System.Windows.MessageBoxButton.YesNo) != System.Windows.MessageBoxResult.Yes)
                 {
                     DiagnosticLog.Log("Launch: cancelled, the game was left running (Terminate Stuck Game is off)");
@@ -3062,12 +3329,20 @@ namespace Frosty.ModSupport
                 Config.Save();
                 DiagnosticLog.Log("Launch: Terminate Stuck Game turned on");
             }
-            else if (FrostyMessageBox.Show($"{gameName} is still running (process ID {idText}), so it can't be launched again yet. This can happen when the game closes but doesn't fully shut down.\r\n\r\nDo you want Frosty to end it now and then launch? Anything not saved in that game will be lost.",
-                "Frosty Toolsuite", System.Windows.MessageBoxButton.YesNo) != System.Windows.MessageBoxResult.Yes)
+            else
             {
-                DiagnosticLog.Log("Launch: cancelled, the game was left running");
-                return false;
+                System.Windows.MessageBoxResult answer = FrostyMessageBox.ShowYesNoCancel($"{gameName} is still running (process ID {idText}), so it can't be launched again yet. This can happen when the game closes but doesn't fully shut down.{SlowStartNote()}\r\n\r\nFrosty can end it and launch it again, or only end it. Anything not saved in that game will be lost.",
+                    "Frosty Toolsuite", "End and Launch", "End Game Only");
+                if (answer != System.Windows.MessageBoxResult.Yes && answer != System.Windows.MessageBoxResult.No)
+                {
+                    DiagnosticLog.Log("Launch: cancelled, the game was left running");
+                    return false;
+                }
+                endOnly = answer == System.Windows.MessageBoxResult.No;
             }
+
+            // the question can stay open for a while, and Windows reuses process IDs
+            ids = GetRunningGameIds(processName, null);
 
             Logger.Log("Ending the running game");
             List<int> denied = new List<int>();
@@ -3084,8 +3359,11 @@ namespace Frosty.ModSupport
                 }
                 catch (System.ComponentModel.Win32Exception e)
                 {
-                    DiagnosticLog.Log($"{step}: could not end process {id}: {e.Message}");
-                    denied.Add(id);
+                    // Windows gives the same "access denied" for a process that is already closing
+                    bool closing = MayEndProcess(id);
+                    DiagnosticLog.Log($"{step}: could not end process {id}: {e.Message}{(closing ? " (it is already closing, admin rights aren't the problem)" : "")}");
+                    if (!closing)
+                        denied.Add(id);
                 }
                 catch (Exception e)
                 {
@@ -3094,6 +3372,8 @@ namespace Frosty.ModSupport
             }
 
             bool adminRefused = false;
+            bool adminFailed = false;
+            bool endedAsAdmin = false;
             denied = GetRunningGameIds(processName, denied);
             if (denied.Count > 0)
             {
@@ -3107,30 +3387,54 @@ namespace Frosty.ModSupport
                         WindowStyle = ProcessWindowStyle.Hidden
                     };
                     using (Process taskkill = Process.Start(info))
-                        taskkill?.WaitForExit(15000);
+                    {
+                        endedAsAdmin = true;
+                        if (taskkill != null)
+                            DiagnosticLog.Log($"{step}: taskkill as admin {(taskkill.WaitForExit(15000) ? "finished with exit code " + DescribeExitCode(taskkill) : "didn't finish within 15s")}");
+                    }
                 }
                 catch (System.ComponentModel.Win32Exception e)
                 {
                     // 1223: the Windows admin prompt was answered No
                     adminRefused = e.NativeErrorCode == 1223;
+                    adminFailed = !adminRefused;
                     DiagnosticLog.Log($"{step}: ending the game as admin failed: {e.Message}");
                 }
             }
 
             Logger.Log("Waiting for the game to close");
             Stopwatch wait = Stopwatch.StartNew();
-            while (GetRunningGameIds(processName, ids).Count > 0 && !adminRefused && wait.Elapsed.TotalSeconds < 20)
+            while (GetRunningGameIds(processName, ids).Count > 0 && !adminRefused && !adminFailed && wait.Elapsed.TotalSeconds < 20)
                 Thread.Sleep(250);
 
             List<int> left = GetRunningGameIds(processName, ids);
             if (left.Count == 0)
             {
                 DiagnosticLog.Log($"{step}: the old game process closed after {wait.Elapsed.TotalSeconds:0.0}s");
-                return true;
+                m_gameEnded = cameBack ? DateTime.MinValue : DateTime.UtcNow;
+                if (m_deadSpaceModData != null)
+                    MarkGameClosed(m_deadSpaceModData);
+                if (!endOnly)
+                    return true;
+
+                EndedGameOnly = true;
+                App.Logger.Log("{0} was ended, nothing was launched", gameName);
+                FrostyMessageBox.Show($"{gameName} was ended. Frosty didn't launch it again.", "Frosty Toolsuite");
+                return false;
             }
 
-            DiagnosticLog.Log($"{step}: the game is still running (process ID {string.Join(", ", left)}), cancelled");
-            string reason = adminRefused ? "Windows needs admin rights to end it, and the admin prompt was declined." : "It didn't close when asked.";
+            bool stuck = !adminRefused && !adminFailed;
+            DiagnosticLog.Log($"{step}: the game is still running (process ID {string.Join(", ", left)}), cancelled. Reason: {(stuck ? "not gone after the wait" : adminRefused ? "admin prompt declined" : "admin prompt failed")}");
+            if (stuck)
+            {
+                if (m_deadSpaceModData != null)
+                    MarkGameClosed(m_deadSpaceModData);
+                FrostyMessageBox.Show($"{gameName} (process ID {string.Join(", ", left)}) seems to be stuck while closing. Windows was told to end it{(endedAsAdmin ? " with admin rights" : "")}, but it was still there after {wait.Elapsed.TotalSeconds:0} seconds.{(endedAsAdmin ? "" : " Running Frosty as administrator usually doesn't help.")}\r\n\r\n1. Wait a minute. It may still close by itself.\r\n2. {(launching ? "Launch the game again from Frosty." : "Try again in Frosty.")}\r\n3. If you see this message again, restart your PC. Choose Restart instead of Shut down.",
+                    "Frosty Toolsuite");
+                return false;
+            }
+
+            string reason = adminRefused ? "Windows needs admin rights to end it, and the admin prompt was declined." : "Windows needs admin rights to end it, and Frosty couldn't ask for them.";
             FrostyMessageBox.Show($"Frosty couldn't end {gameName} (process ID {string.Join(", ", left)}). {reason}\r\n\r\nTo end it yourself:\r\n1. Press Ctrl+Shift+Esc to open Task Manager. If that doesn't open it, press Ctrl+Alt+Del and choose Task Manager.\r\n2. If it opens as a small window, click More details.\r\n3. Go to the Details tab (on Windows 11 it's in the list on the left).\r\n4. Find {processName}.exe, right-click it and choose End task.\r\n5. If Windows asks whether you want to end it, click End process.\r\n6. {(launching ? "Launch the game again from Frosty." : "Try again in Frosty.")}\r\n\r\nIf it still won't close, restart your PC.",
                 "Frosty Toolsuite");
             return false;
@@ -3151,8 +3455,79 @@ namespace Frosty.ModSupport
             return ids;
         }
 
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern IntPtr OpenProcess(uint access, bool inheritHandle, int processId);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool CloseHandle(IntPtr handle);
+
+        // whether Windows lets Frosty end this process, without ending it
+        private static bool MayEndProcess(int id)
+        {
+            const uint processTerminate = 1;
+            IntPtr handle = OpenProcess(processTerminate, false, id);
+            if (handle == IntPtr.Zero)
+                return false;
+            CloseHandle(handle);
+            return true;
+        }
+
+        private static string DescribeExitCode(Process process)
+        {
+            try
+            {
+                return process.ExitCode.ToString();
+            }
+            catch (Exception e)
+            {
+                return $"unknown ({e.Message})";
+            }
+        }
+
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern bool CreateHardLink(string fileName, string existingFileName, IntPtr securityAttributes);
+
+        // [DS fix] a start that lasted this long has its shaders; the slowest first start seen took a bit over a minute
+        private const int ShadersReadySeconds = 180;
+
+        // an unknown close time counts as long enough, or the message would come back at every launch when Frosty closes after launching
+        private static bool ShadersReady(DateTime started, DateTime closed, string mark) => mark == ReadyMarker || closed == DateTime.MaxValue || (closed - started).TotalSeconds >= ShadersReadySeconds;
+
+        // a few seconds can also be the game handing over to the EA app, which then starts it again
+        private const int HandOverSeconds = 20;
+
+        private static bool CutShort(DateTime started, DateTime closed, string mark) => !ShadersReady(started, closed, mark) && (mark == ShortMarker || (closed - started).TotalSeconds >= HandOverSeconds);
+
+        // what the next start keeps from the last one
+        private static string NextMark(DateTime started, DateTime closed, string mark) => ShadersReady(started, closed, mark) ? ReadyMarker : CutShort(started, closed, mark) ? ShortMarker : "";
+
+        private string SlowStartNote()
+        {
+            if (m_deadSpaceModData == null || !TryReadLastLaunch(m_deadSpaceModData, out DateTime started, out DateTime closed, out string mark) || mark == ReadyMarker || closed != DateTime.MaxValue)
+                return "";
+
+            double seconds = (DateTime.UtcNow - started).TotalSeconds;
+            return (seconds < 0 || seconds >= ShadersReadySeconds) ? "" : $"\r\n\r\nIt was started {seconds:0} seconds ago and may still be preparing its shaders. A black screen is normal then and can last a minute or longer, so waiting may be all it needs.";
+        }
+
+        // [DS fix] Windows keeps shaders per exe path, so a new pack starts without any and looks frozen
+        private static void ShowFirstStartMessage(string modDataPath)
+        {
+            bool startedBefore = TryReadLastLaunch(modDataPath, out DateTime started, out DateTime closed, out string mark);
+            if ((startedBefore ? !CutShort(started, closed, mark) : File.Exists(Path.Combine(modDataPath, LastStartFileName))) || !Config.Get<bool>(Frosty.Core.Windows.DeadSpaceOptionsData.FirstStartMessageKey, true, ConfigScope.Game))
+                return;
+
+            bool dontAsk = false;
+            string text = startedBefore
+                ? "The last start of this pack was cut short, so Dead Space may still have to prepare its shaders. The screen can stay black for a minute or longer.\r\n\r\nPlease don't close the game, even if it looks frozen. Later starts will be faster."
+                : "This is the first start of this pack. Dead Space has to prepare its shaders, so the screen can stay black for a minute or longer.\r\n\r\nPlease don't close the game. The next start will be faster.";
+            FrostyMessageBox.Show(text, startedBefore ? "Dead Space: Slow Start" : "Dead Space: First Start", System.Windows.MessageBoxButton.OK, ref dontAsk);
+            if (dontAsk)
+            {
+                Config.Add(Frosty.Core.Windows.DeadSpaceOptionsData.FirstStartMessageKey, false, ConfigScope.Game);
+                Config.Save();
+            }
+        }
 
         // [DS fix] hard links to the exe, its DLLs and add-ons in the game folder (same drive, no extra space), checked each launch so a game update or a new add-on is picked up
         private static string PrepareExeInModData(string basePath, string modDataPath)
@@ -3251,6 +3626,8 @@ namespace Frosty.ModSupport
         private const string LinkedFilesListName = "FrostyLinkedFiles.txt";
         private const string KeptMarker = "kept";
         private const string LastStartFileName = "FrostyLastLaunch.txt";
+        private const string ReadyMarker = "ready";
+        private const string ShortMarker = "short";
         private static readonly object s_linkLock = new object();
         private static readonly HashSet<string> ProgramExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".exe", ".dll", ".asi", ".sys", ".bat", ".cmd", ".ps1", ".vbs", ".com", ".scr" };
 
@@ -3323,8 +3700,12 @@ namespace Frosty.ModSupport
         }
 
         // start and close times of the last game run from this ModData; the close time is only known when Frosty saw the game close
-        private static bool TryReadLastLaunch(string modDataPath, out DateTime started, out DateTime closed)
+        private static bool TryReadLastLaunch(string modDataPath, out DateTime started, out DateTime closed) => TryReadLastLaunch(modDataPath, out started, out closed, out _);
+
+        // mark: whether an earlier start lasted long enough for the shaders (ready) or was cut short (short)
+        private static bool TryReadLastLaunch(string modDataPath, out DateTime started, out DateTime closed, out string mark)
         {
+            mark = "";
             started = DateTime.MaxValue;
             closed = DateTime.MaxValue;
             try
@@ -3339,6 +3720,7 @@ namespace Frosty.ModSupport
                 started = new DateTime(startTicks, DateTimeKind.Utc);
                 if (times.Length > 1 && long.TryParse(times[1], out long closeTicks))
                     closed = new DateTime(closeTicks, DateTimeKind.Utc);
+                mark = times.Length > 2 ? times[2] : "";
                 return true;
             }
             catch (Exception ex)
@@ -3352,11 +3734,11 @@ namespace Frosty.ModSupport
         {
             lock (s_linkLock)
             {
-                if (!TryReadLastLaunch(modDataPath, out DateTime started, out DateTime closed) || closed != DateTime.MaxValue)
+                if (!TryReadLastLaunch(modDataPath, out DateTime started, out DateTime closed, out string mark) || closed != DateTime.MaxValue)
                     return;
                 try
                 {
-                    File.WriteAllText(Path.Combine(modDataPath, LastStartFileName), $"{started.Ticks}|{DateTime.UtcNow.Ticks}");
+                    File.WriteAllText(Path.Combine(modDataPath, LastStartFileName), $"{started.Ticks}|{DateTime.UtcNow.Ticks}{(mark != "" ? "|" + mark : "")}");
                 }
                 catch (Exception ex)
                 {
@@ -3411,6 +3793,7 @@ namespace Frosty.ModSupport
             catch (Exception ex)
             {
                 DiagnosticLog.Log($"Could not start {executable}: {ex.Message}");
+                MarkGameClosed(modDataPath);
                 process.Dispose();
             }
         }
@@ -3626,7 +4009,7 @@ namespace Frosty.ModSupport
             }
         }
 
-        private static uint GetLinkCount(string path)
+        internal static uint GetLinkCount(string path)
         {
             using (Microsoft.Win32.SafeHandles.SafeFileHandle handle = CreateFile(path, 0, FileShare.ReadWrite | FileShare.Delete, IntPtr.Zero, FileMode.Open, BackupSemantics, IntPtr.Zero))
             {
@@ -3674,8 +4057,27 @@ namespace Frosty.ModSupport
             return highest;
         }
 
+        private static Action s_launchAgain;
+
+        public static bool CanLaunchGameAgain => s_launchAgain != null;
+
+        // [Fork] the last launch once more, for Launch Platform
+        public static void LaunchGameAgain()
+        {
+            try
+            {
+                s_launchAgain?.Invoke();
+            }
+            catch (Exception ex)
+            {
+                App.Logger.Log("Error Launching Game: " + ex);
+            }
+        }
+
         public static void LaunchGame(string basePath, string modDirName, string modDataPath, string additionalArgs)
         {
+            s_launchAgain = () => LaunchGame(basePath, modDirName, modDataPath, additionalArgs);
+
             string gameExecutable = Path.Combine(basePath, $"{ProfilesLibrary.ProfileName}.exe");
             string dataPathArgument = $"-dataPath \"{modDataPath.Trim('\\')}\" {additionalArgs}";
 
@@ -3688,7 +4090,11 @@ namespace Frosty.ModSupport
                 DiagnosticLog.Log($"Starting Dead Space from its ModData folder: \"{moddedExecutable}\" {additionalArgs}");
                 try
                 {
-                    File.WriteAllText(Path.Combine(modDataPath, LastStartFileName), DateTime.UtcNow.Ticks.ToString());
+                    lock (s_linkLock)
+                    {
+                        string next = TryReadLastLaunch(modDataPath, out DateTime started, out DateTime closed, out string mark) ? NextMark(started, closed, mark) : "";
+                        File.WriteAllText(Path.Combine(modDataPath, LastStartFileName), DateTime.UtcNow.Ticks + (next != "" ? "||" + next : ""));
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -3964,9 +4370,37 @@ namespace Frosty.ModSupport
             return $"{fi.Length}{fi.LastWriteTimeUtc:ddMMyyyyHHmmss}";
         }
 
+        // [Fork] the mods inside a collection and the .archive files of old mods count too
+        private string GenerateModInfoHash(string filename, IEnumerable<string> otherFiles)
+        {
+            StringBuilder others = new StringBuilder();
+            foreach (string file in otherFiles.Where(File.Exists))
+                others.Append(Path.GetFileName(file)).Append('|').Append(GenerateModInfoHash(file)).Append('|');
+
+            string hash = GenerateModInfoHash(filename);
+            return others.Length == 0 ? hash : $"{hash}-{Utils.GenerateSha1(Encoding.UTF8.GetBytes(others.ToString()))}";
+        }
+
+        // name_NN.archive files by mod name, listed once per folder
+        private static IEnumerable<string> GetModArchives(string modPath, Dictionary<string, ILookup<string, string>> folders)
+        {
+            string folder = Path.GetDirectoryName(modPath);
+            if (!folders.TryGetValue(folder, out ILookup<string, string> archives))
+            {
+                archives = Directory.GetFiles(folder, "*.archive")
+                    .Select(f => new { File = f, Match = Regex.Match(Path.GetFileName(f), @"^(.+)_[0-9]+\.archive$", RegexOptions.IgnoreCase) })
+                    .Where(f => f.Match.Success)
+                    .OrderBy(f => f.File, StringComparer.OrdinalIgnoreCase)
+                    .ToLookup(f => f.Match.Groups[1].Value, f => f.File, StringComparer.OrdinalIgnoreCase);
+                folders.Add(folder, archives);
+            }
+            return archives[Path.GetFileNameWithoutExtension(modPath)];
+        }
+
         private List<ModInfo> GenerateModInfoList(string[] modPaths, string rootPath)
         {
             List<ModInfo> modInfoList = new List<ModInfo>();
+            Dictionary<string, ILookup<string, string>> archives = new Dictionary<string, ILookup<string, string>>();
 
             foreach (string path in modPaths)
             {
@@ -3998,7 +4432,7 @@ namespace Frosty.ModSupport
                             Category = fcollection.ModDetails.Category,
                             Link = fcollection.ModDetails.Link,
                             FileName = path,
-                            Hash = GenerateModInfoHash(fi.FullName),
+                            Hash = GenerateModInfoHash(fi.FullName, fcollection.ListedModPaths.SelectMany(mod => new[] { mod }.Concat(GetModArchives(mod, archives)))),
                         };
                     }
                     else
@@ -4012,7 +4446,9 @@ namespace Frosty.ModSupport
                             Name = mod.GetValue<string>("title"),
                             Version = mod.GetValue<string>("version"),
                             Category = mod.GetValue<string>("category"),
-                            FileName = path
+                            FileName = path,
+                            // [Fork] without it a reconfigured .daimod looked unchanged
+                            Hash = GenerateModInfoHash(fi.FullName, GetModArchives(fi.FullName, archives))
                         };
                     }
 
@@ -4034,75 +4470,83 @@ namespace Frosty.ModSupport
 
             // write data to cas
             Stream currentCasStream = null;
-            foreach (Sha1 sha1 in casDataEntry.EnumerateDataRefs())
+            try
             {
-                ArchiveInfo info = m_archiveData[sha1];
-
-                int casMaxBytes = 536870912;
-                switch (Config.Get("MaxCasFileSize", "1GB"))
+                foreach (Sha1 sha1 in casDataEntry.EnumerateDataRefs())
                 {
-                    case "1GB": casMaxBytes = 1073741824; break;
-                    case "512MB": casMaxBytes = 536870912; break;
-                    case "256MB": casMaxBytes = 268435456; break;
+                    ArchiveInfo info = m_archiveData[sha1];
+                    CheckFreeSpace();
+
+                    int casMaxBytes = 536870912;
+                    switch (Config.Get("MaxCasFileSize", "1GB"))
+                    {
+                        case "1GB": casMaxBytes = 1073741824; break;
+                        case "512MB": casMaxBytes = 536870912; break;
+                        case "256MB": casMaxBytes = 268435456; break;
+                    }
+
+                    // if cas exceeds max size, create a new one (incrementing index)
+                    if (currentCasStream == null || ((totalSize + info.Data.Length) > casMaxBytes))
+                    {
+                        if (currentCasStream != null)
+                        {
+                            currentCasStream.Dispose();
+                            casIndex++;
+                        }
+
+                        FileInfo casFi = new FileInfo(string.Format("{0}\\cas_{1}.cas", catalog, casIndex.ToString("D2")));
+                        Directory.CreateDirectory(casFi.DirectoryName);
+
+                        currentCasStream = new FileStream(casFi.FullName, FileMode.Create, FileAccess.Write);
+                        totalSize = 0;
+                    }
+
+                    if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition, ProfileVersion.Battlefield4, ProfileVersion.NeedForSpeed, ProfileVersion.NeedForSpeedRivals))
+                    {
+                        byte[] tmpBuf = new byte[0x20];
+                        using (NativeWriter tmpWriter = new NativeWriter(new MemoryStream(tmpBuf)))
+                        {
+                            tmpWriter.Write(0xF00FCEFA);
+                            tmpWriter.Write(sha1);
+                            tmpWriter.Write((long)info.Data.Length);
+                        }
+                        currentCasStream.Write(tmpBuf, 0, 0x20);
+                        totalSize += 0x20;
+                    }
+
+                    foreach (CasFileEntry casEntry in casDataEntry.EnumerateFileInfos(sha1))
+                    {
+                        if (casEntry.Entry != null && casEntry.Entry.RangeStart != 0 && !casEntry.FileInfo.isChunk)
+                        {
+                            casEntry.FileInfo.offset = (uint)(currentCasStream.Position + casEntry.Entry.RangeStart);
+                            casEntry.FileInfo.size = (casEntry.Entry.RangeEnd - casEntry.Entry.RangeStart);
+                        }
+                        else
+                        {
+                            casEntry.FileInfo.offset = (uint)currentCasStream.Position;
+                            casEntry.FileInfo.size = info.Data.Length;
+                        }
+                        if (ProfilesLibrary.IsLoaded(ProfileVersion.Battlefield5))
+                        {
+                            casEntry.FileInfo.file = new ManifestFileRef(casEntry.FileInfo.file.CatalogIndex, false, casIndex);
+                        }
+                        else
+                        {
+                            casEntry.FileInfo.file = new ManifestFileRef(casEntry.FileInfo.file.CatalogIndex, true, casIndex);
+                        }
+                    }
+
+                    currentCasStream.Write(info.Data, 0, info.Data.Length);
+
+                    casEntries.Add(casIndex);
+                    totalSize += info.Data.Length;
                 }
-
-                // if cas exceeds max size, create a new one (incrementing index)
-                if (currentCasStream == null || ((totalSize + info.Data.Length) > casMaxBytes))
-                {
-                    if (currentCasStream != null)
-                    {
-                        currentCasStream.Dispose();
-                        casIndex++;
-                    }
-
-                    FileInfo casFi = new FileInfo(string.Format("{0}\\cas_{1}.cas", catalog, casIndex.ToString("D2")));
-                    Directory.CreateDirectory(casFi.DirectoryName);
-
-                    currentCasStream = new FileStream(casFi.FullName, FileMode.Create, FileAccess.Write);
-                    totalSize = 0;
-                }
-
-                if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition, ProfileVersion.Battlefield4, ProfileVersion.NeedForSpeed, ProfileVersion.NeedForSpeedRivals))
-                {
-                    byte[] tmpBuf = new byte[0x20];
-                    using (NativeWriter tmpWriter = new NativeWriter(new MemoryStream(tmpBuf)))
-                    {
-                        tmpWriter.Write(0xF00FCEFA);
-                        tmpWriter.Write(sha1);
-                        tmpWriter.Write((long)info.Data.Length);
-                    }
-                    currentCasStream.Write(tmpBuf, 0, 0x20);
-                    totalSize += 0x20;
-                }
-
-                foreach (CasFileEntry casEntry in casDataEntry.EnumerateFileInfos(sha1))
-                {
-                    if (casEntry.Entry != null && casEntry.Entry.RangeStart != 0 && !casEntry.FileInfo.isChunk)
-                    {
-                        casEntry.FileInfo.offset = (uint)(currentCasStream.Position + casEntry.Entry.RangeStart);
-                        casEntry.FileInfo.size = (casEntry.Entry.RangeEnd - casEntry.Entry.RangeStart);
-                    }
-                    else
-                    {
-                        casEntry.FileInfo.offset = (uint)currentCasStream.Position;
-                        casEntry.FileInfo.size = info.Data.Length;
-                    }
-                    if (ProfilesLibrary.IsLoaded(ProfileVersion.Battlefield5))
-                    {
-                        casEntry.FileInfo.file = new ManifestFileRef(casEntry.FileInfo.file.CatalogIndex, false, casIndex);
-                    }
-                    else
-                    {
-                        casEntry.FileInfo.file = new ManifestFileRef(casEntry.FileInfo.file.CatalogIndex, true, casIndex);
-                    }
-                }
-
-                currentCasStream.Write(info.Data, 0, info.Data.Length);
-
-                casEntries.Add(casIndex);
-                totalSize += info.Data.Length;
             }
-            currentCasStream.Dispose();
+            finally
+            {
+                // [Fork] also after an error, or ModData can't be deleted
+                currentCasStream?.Dispose();
+            }
 
             FileInfo fi = new FileInfo(string.Format("{0}\\cas.cat", catalog));
             List<CatResourceEntry> entries = new List<CatResourceEntry>();
@@ -4274,6 +4718,9 @@ namespace Frosty.ModSupport
             {
                 // [Linux fix] deleting a Linux file link from here would delete the game's file, so links go first (they're made again below)
                 WineSupport.PrepareDelete(modPath);
+
+                // [Fork] first, so ModData that is only half cleaned is always built again
+                File.Delete(Path.Combine(modPath, "mods.json"));
                 RecursiveDeleteFiles(modPath);
                 foreach (string catalog in m_fs.Catalogs)
                 {
@@ -4306,19 +4753,74 @@ namespace Frosty.ModSupport
             return false;
         }
 
-        // deleteOld false: ModData from an older game patch is left for the caller, its path in oldModData
-        private bool IsSamePatch(string modPath, bool deleteOld, out string oldModData)
+        private static void DeleteOldModData(string path)
+        {
+            if (!Directory.Exists(path))
+                return;
+            WineSupport.PrepareDelete(path);
+            Directory.Delete(path, true);
+        }
+
+        // [Fork] a file still in use closed Frosty here
+        private bool CleanModData(Action clean, CancellationToken cancelToken)
+        {
+            Stopwatch wait = Stopwatch.StartNew();
+            string lastError = null;
+            while (true)
+            {
+                try
+                {
+                    clean();
+                    if (lastError != null)
+                        Logger.Log("Cleaning Up ModData");
+                    return true;
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    if (e.Message != lastError)
+                        App.Logger.LogWarning("Waiting for a ModData file: {0}", e.Message);
+                    lastError = e.Message;
+                }
+
+                Logger.Log("Waiting for ModData to be free");
+                if (IsGameRunning())
+                {
+                    if (!EndRunningGame(false))
+                        return false;
+                    wait.Restart();
+                }
+                else if (wait.Elapsed.TotalSeconds >= 10)
+                {
+                    if (FrostyMessageBox.Show($"Frosty can't clean up ModData because another program seems to be using one of its files.\r\n\r\n{lastError}\r\n\r\nClose the game and anything else that may be using it, then click Yes to try again. If you click No, Frosty stops here and builds ModData again the next time.\r\n\r\nIf this keeps happening, try running Frosty as administrator.",
+                        "Frosty Toolsuite", System.Windows.MessageBoxButton.YesNo) != System.Windows.MessageBoxResult.Yes)
+                    {
+                        App.Logger.LogWarning("Stopped: ModData could not be cleaned up");
+                        return false;
+                    }
+                    wait.Restart();
+                }
+
+                cancelToken.ThrowIfCancellationRequested();
+                Thread.Sleep(500);
+            }
+        }
+
+        // Windows errors: open elsewhere (32), locked (33), folder not empty yet (145), mapped by a program (1224)
+        private static bool IsFileInUse(Exception e) => e is IOException && new[] { 32, 33, 145, 1224 }.Contains(e.HResult & 0xFFFF);
+
+        // ModData from an older game patch is left for the caller, its path in oldModData
+        private bool IsSamePatch(string modPath, out string oldModData)
         {
             oldModData = null;
-            // [DS fix] Dead Space has no Patch folder either, so its layout was never found and ModData was rebuilt on every launch
+            // [DS fix] [NFSU fix] no Patch folder either, so the layout was never found and ModData was rebuilt on every launch
             string baseLayoutPath = m_fs.ResolvePath("native_patch/layout.toc");
-            if (ProfilesLibrary.IsLoaded(ProfileVersion.StarWarsBattlefrontII, ProfileVersion.Battlefield5, ProfileVersion.StarWarsSquadrons, ProfileVersion.DragonAgeTheVeilguard, ProfileVersion.DeadSpace))
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.StarWarsBattlefrontII, ProfileVersion.Battlefield5, ProfileVersion.StarWarsSquadrons, ProfileVersion.DragonAgeTheVeilguard, ProfileVersion.DeadSpace, ProfileVersion.NeedForSpeedUnbound))
             {
                 baseLayoutPath = m_fs.ResolvePath("native_data/layout.toc");
             }
 
             string modLayoutPath = modPath + "/layout.toc";
-            if (ProfilesLibrary.IsLoaded(ProfileVersion.StarWarsBattlefrontII, ProfileVersion.Battlefield5, ProfileVersion.StarWarsSquadrons, ProfileVersion.DragonAgeTheVeilguard, ProfileVersion.DeadSpace))
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.StarWarsBattlefrontII, ProfileVersion.Battlefield5, ProfileVersion.StarWarsSquadrons, ProfileVersion.DragonAgeTheVeilguard, ProfileVersion.DeadSpace, ProfileVersion.NeedForSpeedUnbound))
             {
                 modLayoutPath = Directory.GetParent(modPath).FullName + "/Data/layout.toc";
             }
@@ -4346,26 +4848,14 @@ namespace Frosty.ModSupport
                 if (patchHead == 0xBDFB3 && modHead != patchHead)
                 {
                     // SWBF2 new layout requires completely rebuilding ModData from scratch
-                    if (deleteOld)
-                    {
-                        WineSupport.PrepareDelete(modPathParent);
-                        Directory.Delete(modPathParent, true);
-                    }
-                    else
-                        oldModData = modPathParent;
+                    oldModData = modPathParent;
                     return false;
                 }
             }
 
             if (modHead != patchHead)
             {
-                if (deleteOld)
-                {
-                    WineSupport.PrepareDelete(modPathParent);
-                    Directory.Delete(modPathParent, true);
-                }
-                else
-                    oldModData = modPathParent;
+                oldModData = modPathParent;
                 return false;
             }
 
@@ -4836,12 +5326,17 @@ namespace Frosty.ModSupport
 
             using (TextWriter writer = new StreamWriter(new FileStream(AppDomain.CurrentDomain.BaseDirectory + "\\run.bat", FileMode.Create)))
             {
+                // [Fork] cmd reads run.bat in the PC's own code page, which garbles non-English letters
+                if (cmdArgs.Any(l => (l.dest + l.src).Any(c => c > 127)))
+                    writer.WriteLine("@chcp 65001 >nul");
+                // [Fork] a single % in a batch file is dropped as part of a variable
                 foreach (SymLinkStruct arg in cmdArgs)
-                    writer.WriteLine("mklink" + ((arg.isFolder) ? "/D " : " ") + "\"" + arg.dest + "\" \"" + arg.src + "\"");
+                    writer.WriteLine("mklink" + ((arg.isFolder) ? "/D " : " ") + "\"" + arg.dest.Replace("%", "%%") + "\" \"" + arg.src.Replace("%", "%%") + "\"");
             }
 
             // create data and update symbolic links
-            ExecuteProcess("cmd.exe", "/C \"" + AppDomain.CurrentDomain.BaseDirectory + "\\run.bat\"", true, true);
+            // [Fork] /S and the outer quotes keep a Frosty folder with & in its path in one piece
+            ExecuteProcess("cmd.exe", "/S /C \"\"" + AppDomain.CurrentDomain.BaseDirectory + "\\run.bat\"\"", true, true);
 
             // delete batch
             if (File.Exists("run.bat"))
@@ -5087,6 +5582,106 @@ namespace Frosty.ModSupport
         {
             if (m_loadingMod != null && entry.ResType == (uint)ResourceType.MeshSet && (IsDai || IsDav))
                 m_meshMods[entry.Name] = m_loadingMod;
+        }
+
+        private sealed class AreaFile
+        {
+            public string Mod;
+            public Sha1 Sha1;
+            public byte[] Data;
+        }
+
+        // [DAI fix] every mod's copy of an area's description file, in load order
+        private ConcurrentDictionary<string, List<AreaFile>> m_areaFiles = new ConcurrentDictionary<string, List<AreaFile>>();
+
+        private void NoteAreaFile(EbxAssetEntry entry, byte[] data)
+        {
+            // a mod loads each of its files once and mods load one after another, so a list is never used by two threads
+            if (data != null && m_loadingMod != null && DaiBundleLists.IsAreaFile(entry.Name) && DaiBundleLists.Enabled)
+                m_areaFiles.GetOrAdd(entry.Name, name => new List<AreaFile>()).Add(new AreaFile() { Mod = m_loadingMod, Sha1 = entry.Sha1, Data = data });
+        }
+
+        private EbxAsset ReadAreaFile(AreaFile file)
+        {
+            if (Utils.GenerateSha1(file.Data) != file.Sha1)
+                throw new InvalidDataException("the file is damaged");
+            return DaiBundleLists.Read(DecompressArchiveData(file.Data), m_fs);
+        }
+
+        private void CombineDaiBundleLists()
+        {
+            Dictionary<string, int[]> added = new Dictionary<string, int[]>();
+            List<string> areas = new List<string>();
+            foreach (KeyValuePair<string, List<AreaFile>> pair in m_areaFiles.OrderBy(pair => pair.Key))
+            {
+                m_cancelToken.ThrowIfCancellationRequested();
+
+                // the file that won the load order stays the base
+                if (!m_modifiedEbx.TryGetValue(pair.Key, out EbxAssetEntry entry) || entry.ExtraData != null)
+                    continue;
+                AreaFile winner = pair.Value.FindLast(file => file.Sha1 == entry.Sha1);
+                List<AreaFile> others = pair.Value.AsEnumerable().Reverse().Where(file => file.Sha1 != entry.Sha1).GroupBy(file => file.Sha1).Select(files => files.First()).ToList();
+                EbxAssetEntry gameEntry = m_am.GetEbxEntry(pair.Key);
+                if (winner == null || others.Count == 0 || gameEntry == null)
+                    continue;
+
+                try
+                {
+                    EbxAsset combined = ReadAreaFile(winner);
+                    EbxAsset game = m_am.GetEbx(gameEntry, getUnmodifiedData: true);
+                    if (game == null || !game.IsValid)
+                        throw new InvalidDataException("the game's own file couldn't be read");
+
+                    List<KeyValuePair<string, int[]>> addedHere = new List<KeyValuePair<string, int[]>>();
+                    foreach (AreaFile other in others)
+                    {
+                        try
+                        {
+                            DaiBundleLists.AddMissing(combined, ReadAreaFile(other), game, out int bundles, out int superBundles);
+                            if (bundles + superBundles > 0)
+                                addedHere.Add(new KeyValuePair<string, int[]>(other.Mod, new[] { bundles, superBundles }));
+                        }
+                        catch (Exception e)
+                        {
+                            App.Logger.LogWarning("Bundle edits: couldn't read {0} from {1}, so its bundles there are left out ({2})", pair.Key, other.Mod, e.Message);
+                        }
+                    }
+                    if (addedHere.Count == 0)
+                        continue;
+
+                    byte[] ebx = DaiBundleLists.Write(combined);
+                    byte[] data = Utils.CompressFile(ebx);
+
+                    ReleaseArchiveRef(entry.Sha1);
+                    entry.Sha1 = Utils.GenerateSha1(data);
+                    entry.Size = data.Length;
+                    entry.OriginalSize = ebx.Length;
+                    AddArchiveRef(entry.Sha1, data);
+
+                    foreach (KeyValuePair<string, int[]> mod in addedHere)
+                    {
+                        if (!added.TryGetValue(mod.Key, out int[] total))
+                            added.Add(mod.Key, total = new int[3]);
+                        total[0] += mod.Value[0];
+                        total[1] += mod.Value[1];
+                        total[2]++;
+                    }
+                    string[] path = pair.Key.Split('/');
+                    areas.Add($"{path[path.Length - 2]} ({DaiBundleLists.CountBundles(combined)})");
+                }
+                catch (Exception e)
+                {
+                    App.Logger.LogWarning("Bundle edits: couldn't combine {0}, so only the file from {1} is used there ({2})", pair.Key, winner.Mod, e.Message);
+                }
+            }
+            m_areaFiles.Clear();
+            if (areas.Count == 0)
+                return;
+
+            App.Logger.Log("Bundle edits: applied mods change the bundles of the same areas, combining them (experimental, Options > Dragon Age Inquisition)");
+            foreach (KeyValuePair<string, int[]> mod in added)
+                App.Logger.Log("Bundle edits: {0} adds {1} bundle(s) and {2} superbundle(s) in {3} area(s)", mod.Key, mod.Value[0], mod.Value[1], mod.Value[2]);
+            App.Logger.Log("Bundle edits: {0} area(s) combined, with their number of bundles: {1}", areas.Count, string.Join(", ", areas));
         }
 
         // [DAI fix] meshes imported with the Editor can have the whole outfit or its shadow in one section; split it when it has too many bones
@@ -5803,9 +6398,6 @@ namespace Frosty.ModSupport
         {
             public byte[] Buffer;
             public Sha1 Sha1;
-
-            // a missing archive still fails at this asset, as before
-            public Sha1 GetSha1() => (Buffer != null) ? Sha1 : Utils.GenerateSha1(Buffer);
         }
 
         // [Fork] read and hash on all threads; applying stays in mod order
@@ -5877,7 +6469,12 @@ namespace Frosty.ModSupport
             FileInfo baseFi = new FileInfo(source);
             FileInfo modFi = new FileInfo(dest);
             if (baseFi.Exists && (!modFi.Exists || baseFi.LastWriteTimeUtc != modFi.LastWriteTimeUtc || baseFi.Length != modFi.Length))
+            {
+                // a copy of a write protected file is write protected too
+                if (modFi.Exists)
+                    modFi.IsReadOnly = false;
                 File.Copy(baseFi.FullName, modFi.FullName, true);
+            }
         }
 
         // DAI and NFS dont require bcrypt

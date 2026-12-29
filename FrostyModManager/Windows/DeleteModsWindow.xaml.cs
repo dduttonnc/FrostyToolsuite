@@ -34,7 +34,8 @@ namespace FrostyModManager
         private DeleteModsWindow(Window owner)
         {
             InitializeComponent();
-            MaxHeight = Math.Min(MaxHeight, SystemParameters.WorkArea.Height);
+            // Font Size scales MaxHeight as the window loads
+            MaxHeight = Math.Min(MaxHeight, SystemParameters.WorkArea.Height / FrostyFontScale.Scale);
             if (owner != null && owner.IsLoaded)
                 Owner = owner;
             else

@@ -57,6 +57,9 @@ namespace FrostySdk
     {
         public static readonly int[] DragonAgeTheVeilguardEA = {2355866, 3359200, 3373777, 3376665, 3377309};
         public static readonly int[] DragonAgeTheVeilguardSteam = {2306651, 2355883, 2370459, 2373347, 2373991};
+
+        // [DAV fix] place in either store's list, as both list the same patches; -1 if unknown
+        public static int VeilguardPatch(int version) => Math.Max(Array.IndexOf(DragonAgeTheVeilguardEA, version), Array.IndexOf(DragonAgeTheVeilguardSteam, version));
     }
     
     public struct Profile

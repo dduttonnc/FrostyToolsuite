@@ -2,19 +2,27 @@
 
 Editor notes for three Frosty programs, each with its own version numbers, newest first:
 
-1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.7.9.1, v1.7.9, v1.7.8, v1.7.7.2, v1.7.7.1, v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
+1. [Frosty by Tall Bear](#1-frosty-by-tall-bear): v1.8.2, v1.8.1, v1.8, v1.7.9.1, v1.7.9, v1.7.8, v1.7.7.2, v1.7.7.1, v1.7.6, v1.7.5, v1.7.4, v1.7.3, v1.7.2, v1.7.1, v1.7 and v1.0.6.4-dai.1
 2. [J-Lyt's Frosty](#2-j-lyts-frosty): v1.0.7 builds
 3. [Original Frosty Toolsuite](#3-original-frosty-toolsuite): v1.0.0 to v1.0.6.4
 
-Frosty by dduttonnc is built on J-Lyt's Frosty, which is built on the original Frosty Toolsuite. The short version is in [EDITOR_QUICK_NOTES.md](EDITOR_QUICK_NOTES.md), and the full detail behind each change is in [docs/EDITOR_CHANGELOG.md](https://github.com/dduttonnc/FrostyToolsuite/blob/main/docs/EDITOR_CHANGELOG.md) on GitHub.
+Frosty by Tall Bear is built on J-Lyt's Frosty, which is built on the original Frosty Toolsuite. The short version is in [EDITOR_QUICK_NOTES.md](EDITOR_QUICK_NOTES.md), and the full detail behind each change is in [docs/EDITOR_CHANGELOG.md](https://github.com/dduttonnc/FrostyToolsuite/blob/main/docs/EDITOR_CHANGELOG.md) on GitHub.
 
 Mod Manager changes, and changes the two programs share, are in [PATCH_NOTES.md](https://github.com/dduttonnc/FrostyToolsuite/blob/main/PATCH_NOTES.md) on GitHub.
 
-# 1. Frosty by dduttonnc
+# 1. Frosty by Tall Bear
 
 Frosty Editor changes. Changes it shares with the Mod Manager (game support, cache, applying mods, launching) are in PATCH_NOTES.md. https://github.com/dduttonnc/FrostyToolsuite
 
-Not released yet
+v1.8.2 - 2026.12.28.2
+--------
+The Editor was not released in this version.
+
+v1.8.1 - 2026.12.27.2
+--------
+The Editor was not released in this version.
+
+v1.8 - 2026.12.23.2
 --------
 The Editor was not released in this version. The changes below will be in the first Editor release.
 
