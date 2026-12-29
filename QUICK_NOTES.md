@@ -8,6 +8,13 @@ Tested games: DAI, DAV, MEA, Dead Space (2023), Star Wars Battlefront (2015), SW
 
 Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
+## 1.9 (not released yet)
+
+DAV, Dead Space and NFS Unbound: ModData is rebuilt once on the next launch.
+
+### Bug fixes
+- DAV and Dead Space: voice mods no longer make some voices go missing
+
 ## 1.8.2
 
 Mostly for Battlefront II, plus faster mod lists for every game. Battlefront II's ModData is rebuilt once on the next launch, other games keep theirs.

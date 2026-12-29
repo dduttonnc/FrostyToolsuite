@@ -14,6 +14,14 @@ Frosty Editor changes have their own notes: [EDITOR_PATCH_NOTES.md](https://gith
 
 One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilguard (DAV) and Mass Effect: Andromeda (MEA), also tested with Dead Space (2023), Star Wars Battlefront (2015), Star Wars Battlefront II (SWBF2), Mirror's Edge Catalyst and Need for Speed Unbound (NFS Unbound). https://github.com/dduttonnc/FrostyToolsuite
 
+v1.9 (not released yet)
+--------
+DAV, Dead Space and NFS Unbound: ModData is rebuilt once on the next launch.
+
+Bug Fixes:
+- DAV and Dead Space: voice mods no longer make voices go missing. When mods changed voice files from more than one of the game's install folders, some of them were saved in the wrong folder and the game couldn't find them
+- Dead Space: a voice mod no longer drops other voice lines from the game's lists. A voice file that is in several lists is now changed in all of them
+
 v1.8.2 - 2026.12.28.2
 --------
 Mostly for Battlefront II, plus faster mod lists for every game. Battlefront II's ModData is rebuilt once on the next launch, other games keep theirs.
