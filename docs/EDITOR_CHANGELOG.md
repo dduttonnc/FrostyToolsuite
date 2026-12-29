@@ -2,13 +2,13 @@
 
 The detail behind [EDITOR_PATCH_NOTES.md](../EDITOR_PATCH_NOTES.md): what changed in the code and which files. Same three sections, newest first:
 
-1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.8, v1.7.9, v1.7.8, v1.7.7.1, v1.7.6, v1.7.5, v1.7.1 and v1.7
+1. [Frosty by Tall Bear](#1-frosty-by-tall-bear): v1.8, v1.7.9, v1.7.8, v1.7.7.1, v1.7.6, v1.7.5, v1.7.1 and v1.7
 2. [J-Lyt's Frosty](#2-j-lyts-frosty): v1.0.7 builds
 3. [Original Frosty Toolsuite](#3-original-frosty-toolsuite): v1.0.0 to v1.0.6.4
 
 Mod Manager changes, and changes the two programs share, are in [CHANGELOG.md](CHANGELOG.md).
 
-# 1. Frosty by dduttonnc
+# 1. Frosty by Tall Bear
 
 Code changes are marked with a `[DAI fix]` comment (`[MEA fix]`, `[DS fix]`, `[SWBF2 fix]` and `[MEC fix]` for those games' own changes).
 
@@ -339,7 +339,7 @@ Tag `2026.11.21.1`. Base: J-Lyt's branch `DragonAge` (https://github.com/J-Lyt/F
 
 ### General
 - The solution lists four plugins (AnimationEditorPlugin, UnifyAssetsPlugin, DatapathFixPlugin, MeshVariationDbPlugin) as SDK-style, so Visual Studio 2022 loads them. DatapathFix(DEBUG) always builds `Debug - Veilguard`, so DatapathFixPlugin finds `DatapathFix(DEBUG).exe` (`FrostyEditor/FrostyEditor.sln`)
-- Version 1.7 (FileVersion 1.7.0.0) everywhere, Editor title included. Credits list the fork chain (Wavebend, CosmicDreamsofCode, J-Lyt, dduttonnc) and link this fork, the original Frosty and Frosty v2 (`FrostyModManager/Properties/AssemblyInfo.cs`, `FrostyEditor/Properties/AssemblyInfo.cs`, `FrostyEditor/App.xaml.cs`, `FrostyPlugin/App.cs`, `FrostyPlugin/CreditsFMM.txt`)
+- Version 1.7 (FileVersion 1.7.0.0) everywhere, Editor title included. Credits list the fork chain (Wavebend, CosmicDreamsofCode, J-Lyt, Tall Bear) and link this fork, the original Frosty and Frosty v2 (`FrostyModManager/Properties/AssemblyInfo.cs`, `FrostyEditor/Properties/AssemblyInfo.cs`, `FrostyEditor/App.xaml.cs`, `FrostyPlugin/App.cs`, `FrostyPlugin/CreditsFMM.txt`)
 - Check for Updates compares the latest `dduttonnc/FrostyToolsuite` release tag (the build date) with `App.BuildVersion`, shows newer `ChangeLog.txt` entries and Yes opens the release page. Errors are only logged (`FrostyPlugin/Utils/UpdateCheckerUtils.cs`, `FrostyPlugin/Windows/UpdateCheckerWindow.xaml.cs`, `FrostyModManager/App.xaml.cs`, `FrostyEditor/App.xaml.cs`, `FrostyEditor/ChangeLog.txt`)
 
 ### DAI
@@ -347,8 +347,8 @@ Tag `2026.11.21.1`. Base: J-Lyt's branch `DragonAge` (https://github.com/J-Lyt/F
 
 # 2. J-Lyt's Frosty
 
-Frosty for Dragon Age: The Veilguard, built on the original Frosty's unreleased 1.0.7. Its notes are in section 2 of [EDITOR_PATCH_NOTES.md](../EDITOR_PATCH_NOTES.md), and the code is at https://github.com/J-Lyt/FrostyToolsuite (branch `DragonAge`). Frosty by dduttonnc 1.7 starts from its build "v1.0.7 - 2026.08.21.0" (commit 68f741f).
+Frosty for Dragon Age: The Veilguard, built on the original Frosty's unreleased 1.0.7. Its notes are in section 2 of [EDITOR_PATCH_NOTES.md](../EDITOR_PATCH_NOTES.md), and the code is at https://github.com/J-Lyt/FrostyToolsuite (branch `DragonAge`). Frosty by Tall Bear 1.7 starts from its build "v1.0.7 - 2026.08.21.0" (commit 68f741f).
 
 # 3. Original Frosty Toolsuite
 
-The original Frosty Toolsuite by GalaxyMan2015 and the Frosty team. Its notes are in section 3 of [EDITOR_PATCH_NOTES.md](../EDITOR_PATCH_NOTES.md), and the code is at https://github.com/CadeEvs/FrostyToolsuite. Frosty by dduttonnc 1.0.6.4-dai.1 starts from its branch `1.0.6.4`.
+The original Frosty Toolsuite by GalaxyMan2015 and the Frosty team. Its notes are in section 3 of [EDITOR_PATCH_NOTES.md](../EDITOR_PATCH_NOTES.md), and the code is at https://github.com/CadeEvs/FrostyToolsuite. Frosty by Tall Bear 1.0.6.4-dai.1 starts from its branch `1.0.6.4`.

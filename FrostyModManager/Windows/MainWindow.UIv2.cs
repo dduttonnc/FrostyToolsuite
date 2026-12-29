@@ -19,6 +19,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -58,9 +59,15 @@ namespace FrostyModManager
         private bool v2PluginsFilled;
         private bool v2HeaderFilled;
 
-        internal static bool IsUIv2Wanted => Config.Get<string>(LayoutKey, "UIv1") == "UIv2";
+        internal static bool IsUIv2Wanted => ModManagerOptionsData.GetLayout() == "UIv2";
 
-        private bool V2FlatList => v2 && v2CategoryListOn;
+        // the layouts with a category list beside the mods
+        private bool HasCategoryList => v2 || unreal;
+
+        // the layouts with pages for Plugins, Dex Mods and the Log
+        private bool HasPages => HasCategoryList || workbench;
+
+        private bool V2FlatList => (HasCategoryList && v2CategoryListOn) || UnrealTiles;
 
         private void InitUIv2()
         {
@@ -69,12 +76,14 @@ namespace FrostyModManager
             v2Sort.Mode = (sort >= 0 && sort <= 2) ? sort : 0;
             v2SortComboBox.SelectedIndex = v2Sort.Mode;
             orderComboBox.SelectionChanged += (s, e) => UpdateV2OrderHint();
+            appliedModsList.IsKeyboardFocusWithinChanged += DetailsList_FocusChanged;
+            availableModsList.IsKeyboardFocusWithinChanged += DetailsList_FocusChanged;
         }
 
         // floating panes are docked while the layout changes, then float again in the new layout
         private void ApplyLayoutAndPanes()
         {
-            if (floating && IsUIv2Wanted != v2)
+            if (floating && (IsUIv2Wanted != v2 || IsUnrealWanted != unreal || IsWorkbenchWanted != workbench || OriginalLook.IsWanted != original))
                 DockPanes();
             ApplyLayout();
             ApplyFloatingPanes();
@@ -83,12 +92,29 @@ namespace FrostyModManager
         private void ApplyLayout()
         {
             bool wanted = IsUIv2Wanted;
+            if (original && !OriginalLook.IsWanted)
+                LeaveOriginal();
+            if (!wanted && v2)
+                LeaveUIv2();
+            if (!IsUnrealWanted && unreal)
+                LeaveUnreal();
+            if (!IsWorkbenchWanted && workbench)
+                LeaveWorkbench();
+            ApplyLook();
             if (wanted && !v2)
                 EnterUIv2();
-            else if (!wanted && v2)
-                LeaveUIv2();
             else if (v2)
                 RefreshV2();
+            if (IsUnrealWanted && !unreal)
+                EnterUnreal();
+            else if (unreal)
+                RefreshUnreal();
+            if (IsWorkbenchWanted && !workbench)
+                EnterWorkbench();
+            else if (workbench)
+                RefreshWorkbench();
+            if (OriginalLook.IsWanted && !original)
+                EnterOriginal();
         }
 
         private void EnterUIv2()
@@ -183,8 +209,22 @@ namespace FrostyModManager
         private void LeaveUIv2()
         {
             v2 = false;
+            RestoreMoved();
+            RestoreValues(v2Saved);
 
-            for (int i = v2Moved.Count - 1; i >= 0; i--)
+            v2Root.Visibility = Visibility.Collapsed;
+            v1Root.Visibility = Visibility.Visible;
+
+            if (availableModsList.ItemsSource != null)
+            {
+                GroupAvailableMods();
+                RefreshFilter();
+            }
+        }
+
+        private void RestoreMoved(int keep = 0)
+        {
+            for (int i = v2Moved.Count - 1; i >= keep; i--)
             {
                 MovedElement moved = v2Moved[i];
                 Detach(moved.Element);
@@ -201,28 +241,7 @@ namespace FrostyModManager
                         break;
                 }
             }
-            v2Moved.Clear();
-
-            for (int i = v2Saved.Count - 1; i >= 0; i--)
-            {
-                SavedValue saved = v2Saved[i];
-                if (saved.Value == DependencyProperty.UnsetValue)
-                    saved.Target.ClearValue(saved.Property);
-                else if (saved.Value is BindingExpressionBase binding)
-                    BindingOperations.SetBinding(saved.Target, saved.Property, binding.ParentBindingBase);
-                else
-                    saved.Target.SetValue(saved.Property, saved.Value);
-            }
-            v2Saved.Clear();
-
-            v2Root.Visibility = Visibility.Collapsed;
-            v1Root.Visibility = Visibility.Visible;
-
-            if (availableModsList.ItemsSource != null)
-            {
-                GroupAvailableMods();
-                RefreshFilter();
-            }
+            v2Moved.RemoveRange(keep, v2Moved.Count - keep);
         }
 
         private void RefreshV2()
@@ -301,8 +320,34 @@ namespace FrostyModManager
 
         private void SetV2(DependencyObject target, DependencyProperty property, object value)
         {
-            v2Saved.Add(new SavedValue { Target = target, Property = property, Value = target.ReadLocalValue(property) });
+            SaveValue(v2Saved, target, property);
             target.SetValue(property, value);
+        }
+
+        private static void SaveValue(List<SavedValue> list, DependencyObject target, DependencyProperty property)
+        {
+            object value = target.ReadLocalValue(property);
+            // a DynamicResource value can't be set again as it is read, only its key can
+            if (value is Expression && !(value is BindingExpressionBase))
+                value = new ResourceReferenceExpressionConverter().ConvertTo(null, CultureInfo.InvariantCulture, value, typeof(MarkupExtension));
+            list.Add(new SavedValue { Target = target, Property = property, Value = value });
+        }
+
+        private static void RestoreValues(List<SavedValue> list)
+        {
+            for (int i = list.Count - 1; i >= 0; i--)
+            {
+                SavedValue saved = list[i];
+                if (saved.Value == DependencyProperty.UnsetValue)
+                    saved.Target.ClearValue(saved.Property);
+                else if (saved.Value is BindingExpressionBase binding)
+                    BindingOperations.SetBinding(saved.Target, saved.Property, binding.ParentBindingBase);
+                else if (saved.Value is DynamicResourceExtension resource)
+                    ((FrameworkElement)saved.Target).SetResourceReference(saved.Property, resource.ResourceKey);
+                else
+                    saved.Target.SetValue(saved.Property, saved.Value);
+            }
+            list.Clear();
         }
 
         #endregion
@@ -450,15 +495,17 @@ namespace FrostyModManager
             }
         }
 
-        private bool V2PageOverPanes => v2 && floating && v2ModsTab.IsChecked != true;
+        private bool OnModsPage => workbench ? wb.ModsTab.IsChecked == true : unreal ? ui.ModsTab.IsChecked == true : v2ModsTab.IsChecked == true;
+
+        private bool V2PageOverPanes => HasPages && floating && !OnModsPage;
 
         // with Floating Panes the bar is the header; another page makes it tall enough to show that page
         private void ApplyV2FloatingPage()
         {
-            if (!v2 || !floating || closingPanes)
+            if (!HasPages || !floating || closingPanes)
                 return;
 
-            if (v2ModsTab.IsChecked == true)
+            if (OnModsPage)
             {
                 barHeight = MeasureV2BarHeight();
                 SetBarHeight(barHeight);
@@ -478,7 +525,7 @@ namespace FrostyModManager
             double chrome = ActualHeight - rootGrid.ActualHeight * scale;
             if (double.IsNaN(chrome) || chrome < 0 || chrome > 120 * scale)
                 chrome = 32 * scale;
-            double content = v2TopBar.ActualHeight + v2Header.ActualHeight + v2Header.Margin.Top + 12;
+            double content = workbench ? wb.TopBar.ActualHeight + wb.StatusBar.ActualHeight : unreal ? ui.TopBar.ActualHeight + ui.StatusBar.ActualHeight : v2TopBar.ActualHeight + v2Header.ActualHeight + v2Header.Margin.Top + 12;
             return Math.Round(chrome + content * scale);
         }
 
@@ -523,7 +570,7 @@ namespace FrostyModManager
             for (int i = 0; i < FrostyThemeManager.ThemeNames.Length; i++)
             {
                 string name = FrostyThemeManager.ThemeNames[i];
-                MenuItem item = new MenuItem { Header = FrostyThemeManager.ThemeDisplayNames[i], IsChecked = name == FrostyThemeManager.CurrentTheme };
+                MenuItem item = new MenuItem { Header = FrostyThemeManager.ThemeDisplayNames[i], IsChecked = name == FrostyThemeManager.CurrentTheme, IsEnabled = !OriginalLook.IsOn };
                 item.Click += (s, a) => PickTheme(name);
                 items.Add(item);
             }
@@ -533,13 +580,10 @@ namespace FrostyModManager
             MenuItem title = new MenuItem { Header = "UI Layout", FontWeight = FontWeights.SemiBold, IsHitTestVisible = false, Focusable = false };
             title.SetResourceReference(ForegroundProperty, "HeaderFontBrush");
             items.Add(title);
-            string current = IsUIv2Wanted ? "UIv2" : "UIv1";
-            string[] layouts = { "UIv1", "UIv2" };
-            string[] headers = { "UI Version 1", "UI Version 2 (experimental)" };
-            for (int i = 0; i < layouts.Length; i++)
+            for (int i = 0; i < ModManagerOptionsData.LayoutValues.Count; i++)
             {
-                string layout = layouts[i];
-                MenuItem item = new MenuItem { Header = headers[i], IsChecked = layout == current };
+                string layout = ModManagerOptionsData.LayoutValues[i];
+                MenuItem item = new MenuItem { Header = ModManagerOptionsData.LayoutNames[i], IsChecked = layout == ModManagerOptionsData.GetLayout() };
                 item.Click += (s, a) => PickLayout(layout);
                 items.Add(item);
             }
@@ -548,12 +592,14 @@ namespace FrostyModManager
         // the same switch as Options > Theme > Layout; waits for the menu to close, since the switch moves the controls
         private void PickLayout(string layout)
         {
-            if ((layout == "UIv2") == IsUIv2Wanted)
+            if (layout == ModManagerOptionsData.GetLayout())
                 return;
+            string before = ModManagerOptionsData.GetLayout();
             Config.Add(LayoutKey, layout);
             Config.Save();
             Dispatcher.BeginInvoke(new Action(() =>
             {
+                SwapLayoutTheme(before, layout, Config.Get<string>("Theme", FrostyThemeManager.DefaultTheme));
                 ApplyLayoutAndPanes();
                 UpdateFilterWatermark();
                 GroupAvailableMods();
@@ -580,12 +626,14 @@ namespace FrostyModManager
             v2SidebarColumn.Width = new GridLength(v2CategoryListOn ? Math.Max(V2SidebarMinWidth, Config.Get<double>(V2SidebarWidthKey, 190)) : 0);
             v2Sidebar.Visibility = v2CategoryListOn ? Visibility.Visible : Visibility.Collapsed;
             v2SidebarGrip.Visibility = v2Sidebar.Visibility;
-            availableExpandAllButton.Visibility = v2CategoryListOn ? Visibility.Collapsed : Visibility.Visible;
+            availableExpandAllButton.Visibility = V2FlatList ? Visibility.Collapsed : Visibility.Visible;
             availableCollapseAllButton.Visibility = availableExpandAllButton.Visibility;
             if (!v2CategoryListOn)
                 v2Category = null;
             if (v2)
                 ShowV2Columns(!v2CategoryListOn);
+            else if (unreal)
+                ShowUnrealList();
         }
 
         // [Fork] the categories list can be made wider, and keeps its width
@@ -614,12 +662,13 @@ namespace FrostyModManager
             availableModsList.ItemContainerStyle = (Style)FindResource(columns ? "ModTooltipListViewItemStyle" : "V2LibraryItemStyle");
             ScrollViewer.SetHorizontalScrollBarVisibility(availableModsList, columns ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled);
             resetColumnsMenuItem.Visibility = columns ? Visibility.Visible : Visibility.Collapsed;
-            BuildOnlyVisibleRows();
         }
 
-        private void v2FoldersToggle_Click(object sender, RoutedEventArgs e)
+        private void v2FoldersToggle_Click(object sender, RoutedEventArgs e) => SetCategoryListOn(v2FoldersToggle.IsChecked == true);
+
+        private void SetCategoryListOn(bool on)
         {
-            v2CategoryListOn = v2FoldersToggle.IsChecked == true;
+            v2CategoryListOn = on;
             Config.Add(CategoryListKey, v2CategoryListOn);
             Config.Save();
             ApplyV2CategoryList();
@@ -636,7 +685,7 @@ namespace FrostyModManager
                 return;
 
             v2Sort.Mode = v2SortComboBox.SelectedIndex;
-            if (!v2)
+            if (!HasCategoryList)
                 return;
 
             // a column sort would hide the change
@@ -663,9 +712,11 @@ namespace FrostyModManager
 
         private void RefreshV2Categories()
         {
-            if (!v2)
+            UpdateNotInstalledButton();
+            if (!HasCategoryList)
                 return;
 
+            UpdateNotInstalledTab();
             v2NewCategoryButton.Visibility = ManualCategories ? Visibility.Visible : Visibility.Collapsed;
 
             List<string> paths = modCategories.AllNames().ToList();
@@ -904,6 +955,10 @@ namespace FrostyModManager
 
         private void UpdateV2Counts()
         {
+            if (unreal)
+                UpdateUnrealCounts();
+            if (workbench)
+                UpdateWorkbenchCounts();
             if (!v2)
                 return;
 
@@ -940,6 +995,8 @@ namespace FrostyModManager
             v2OrderHint.Text = orderComboBox.SelectedIndex == 1
                 ? "Top wins: when two mods change the same thing, the higher one in the list wins."
                 : "Bottom wins: when two mods change the same thing, the lower one in the list wins.";
+            if (unreal)
+                ui.OrderStatus.Text = v2OrderHint.Text;
         }
 
         private void v2EnableAllButton_Click(object sender, RoutedEventArgs e)

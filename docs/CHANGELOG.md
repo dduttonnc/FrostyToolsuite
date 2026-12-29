@@ -2,23 +2,85 @@
 
 The detail behind [PATCH_NOTES.md](../PATCH_NOTES.md): what changed in the code and which files. Same three sections, newest first:
 
-1. [Frosty by dduttonnc](#1-frosty-by-dduttonnc): v1.0.6.4-dai.1 to v1.8
+1. [Frosty by Tall Bear](#1-frosty-by-tall-bear): v1.0.6.4-dai.1 to v1.8.1
 2. [J-Lyt's Frosty](#2-j-lyts-frosty): v1.0.7 builds
 3. [Original Frosty Toolsuite](#3-original-frosty-toolsuite): v1.0.0 to v1.0.6.4
 
 Frosty Editor changes are in [EDITOR_CHANGELOG.md](EDITOR_CHANGELOG.md).
 
-# 1. Frosty by dduttonnc
+# 1. Frosty by Tall Bear
 
 Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[DS fix]`, `[SWBF2 fix]`, `[MEC fix]`, `[NFSU fix]` and `[SWBF fix]` for those games' own changes, `[Linux fix]` for Wine and Proton).
 
-## Not released yet
+## 3.0, not released yet
 
-Data numbers: DAI ModData 12 -> 13, Garden Warfare 2 ModData 1 -> 2.
+### UI
+- `UILayout` has a third value, `Original`. `ModManagerOptionsData.GetLayout`, `LayoutValues` and `LayoutNames` are the one list for Options and the Themes menu. UIv1 is shown as Modern Frosty and UIv2 as Defunct, saved values unchanged (`FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyModManager/Windows/MainWindow.UIv2.cs`)
+- `FrostyThemeManager.SetLook` adds a control dictionary on top of a fixed theme and locks `Apply`. `KeepUsualControls` gives Options, Load Profile and the splash the usual controls back. The old PNG icons are used while a look is on (`FrostyControls/FrostyThemeManager.cs`, `FrostyControls/FrostyIconSet.cs`, `FrostyControls/Themes/Generic.xaml`, `FrostyModManager/Windows/PrelaunchWindow2.xaml.cs`, `FrostyModManager/Windows/SplashWindow.xaml.cs`)
+- `OriginalControls.xaml` holds the control styles from before the themes. `EnterOriginal` and `LeaveOriginal` change the main window's own values and put them back, like UIv2 does (`FrostyModManager/OriginalLook.cs` (new), `FrostyModManager/Themes/OriginalControls.xaml` (new), `FrostyModManager/Windows/MainWindow.Original.cs` (new), `FrostyModManager/Windows/MainWindow.xaml`, `FrostyModManager/Themes/Generic.xaml`, `FrostyModManager/App.xaml.cs`, `FrostyModManager/FrostyModManager.csproj`)
+- `UsePopupBar` gives every pop-up of the Original layout the dark button strip of the old message boxes, so the gray buttons stand out (`FrostyControls/FrostyThemeManager.cs`, `FrostyControls/FrostyDockableWindow.cs`)
+- `LockThemes` greys out Theme and Dragon Age Day Theme while Original is picked (`FrostyPlugin/Windows/OptionsWindow.Sidebar.cs`)
+- `UILayout` value `Unreal`. `EnterUnreal` moves the main window's own controls into the hosts of `UnrealLayout`, `LeaveUnreal` puts them back, so all layouts share one set of controls (`FrostyModManager/Windows/UnrealLayout.xaml` (new), `FrostyModManager/Windows/MainWindow.Unreal.cs` (new), `FrostyModManager/Windows/MainWindow.UIv2.cs`, `FrostyModManager/Windows/MainWindow.xaml`)
+- In Unreal the Not Installed tab borrows the drawer's own controls while it is open (`BorrowDrawer`). `UnrealMaximizedPanel` keeps which half fills the height. `ShowNexusTab` shows or hides the Nexus Catalogue placeholder tab, which only holds a line of text (`FrostyModManager/Windows/MainWindow.Unreal.cs`, `FrostyModManager/Windows/UnrealLayout.xaml`, `FrostyModManager/Windows/MainWindow.InputMods.cs`)
+- `UnrealSideBySide` puts the Mod Collection in a column of its own left of the load order, `UnrealCollectionShare` keeps the split. It only applies while both lists are docked and `RoomForBeside` says the window is wide enough, otherwise they are stacked (`FrostyModManager/Windows/MainWindow.Unreal.cs`, `FrostyModManager/Windows/UnrealLayout.xaml`)
+- `ModTilesPanel` draws the tiles and only builds the rows in view (`FrostyModManager/Controls/ModTilesPanel.cs` (new))
+- `UnrealTileSize` is `Small`, `Medium` or `Large`. Each size has its own panel and item style, Medium and Large share `TileTemplate` and only differ in `TilePictureHeight` (`FrostyModManager/Windows/UnrealLayout.xaml`, `FrostyModManager/Windows/MainWindow.Unreal.cs`)
+- `SwapLayoutTheme` keeps one theme for Unreal and one for the other layouts. `Theme` stays the one in use, also in the shared settings (`FrostyModManager/Windows/MainWindow.Unreal.cs`)
+- `FrostyWindow.TitleBarContent` puts the menus into the title bar (`FrostyControls/FrostyWindow.cs`, `FrostyControls/Themes/Generic.xaml`)
+- `UILayout` value `Workbench`. `EnterWorkbench` and `LeaveWorkbench` move the main window's own controls into the hosts of `WorkbenchLayout` and back, like Unreal does. `HasPages` is true for the layouts with their own Plugins, Dex Mods and Log pages, `HasCategoryList` still only for Defunct and Unreal (`FrostyModManager/Windows/WorkbenchLayout.xaml` (new), `FrostyModManager/Windows/MainWindow.Workbench.cs` (new), `FrostyModManager/Windows/MainWindow.UIv2.cs`, `FrostyModManager/Windows/MainWindow.FloatingPanes.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`)
+- The Mod Collection in Workbench is the usual `ModListView` with a `GridView` of its own. Its Name column fills the list until it is sized by hand, narrow lists leave out Author and Link, and Flags only shows with a mod that has one. `ModColumnSort` knows `Author` too and maps the other column names with `KeyOf`. `ModListView.ForgetHeights` drops the measured row heights when the rows of another layout take over (`FrostyModManager/Windows/WorkbenchLayout.xaml.cs` (new), `FrostyModManager/Windows/MainWindow.ListTools.cs`, `FrostyModManager/Controls/ModListView.cs`)
+- The load order and Resources are both in view in Workbench, so `QueueConflicts` waits a second and updates Resources once for several changes in a row. `ShowLoadOrder` replaces the places that picked the Applied Mods tab, which is Details in Workbench (`FrostyModManager/Windows/MainWindow.Workbench.cs`, `FrostyModManager/Windows/MainWindow.xaml.cs`)
+- `SwapLayoutTheme` has one key per layout with a theme of its own, now also `WorkbenchLayoutTheme` (`FrostyModManager/Windows/MainWindow.Unreal.cs`)
+- Theme `Workbench` (`FrostyControls/Themes/Colors/Workbench.xaml` (new), `FrostyControls/FrostyThemeManager.cs`)
+- Theme `Unreal`, and two new brushes in every theme, `SelectedSecondaryFontBrush` and `SelectedLinkBrush`. They only differ from the usual ones in Unreal, where the selected row is blue (`FrostyControls/Themes/Colors/Unreal.xaml` (new), `FrostyControls/FrostyThemeManager.cs`)
+
+### QoL
+- `ApplyMods` is the code of the Apply Mod(s) button, now shared with the right-click entries. `InstallAndApply` installs the picked files, then applies every mod that is new in `availableMods` after it, plus the installed mods that were selected with them (`FrostyModManager/Windows/MainWindow.xaml`, `FrostyModManager/Windows/MainWindow.xaml.cs`, `FrostyModManager/Windows/MainWindow.InputMods.cs`)
 
 ### Bug fixes
+- Floating Panes: `FloatPanes` calls `MovePanesBelowBar` when the bar's height isn't the saved one, since it differs per layout and Font Size (`FrostyModManager/Windows/MainWindow.FloatingPanes.cs`)
+- The selected `FrostyTabItem` is SemiBold and its content inherited that after a tab change. The tab contents now set `FontWeight` Normal (`FrostyModManager/Windows/MainWindow.xaml`)
+- `FrostyAppliedMod.IsEnabled` raises `PropertyChanged`, so the grey row follows the tick box at once (`FrostyModManager/FrostyAppliedMod.cs`)
+
+## 1.9 (not released yet)
+
+### Performance
+- A `GridView` list built every row for one layout pass each time its template was applied, and kept them all in UI Version 2 with Categories off and after leaving Version 2, because the template sets `CanContentScroll` to False and `BuildOnlyVisibleRows` only turned it on afterwards. The template now follows the attached property `FrostyListRows.OnlyVisible`, off by default so other lists stay as they are, on for Available Mods and Resources. `BuildOnlyVisibleRows` is gone (`FrostyControls/FrostyListRows.cs` (new), `FrostyControls/Themes/Generic.xaml`, `FrostyModManager/Windows/MainWindow.xaml`, `FrostyModManager/Windows/MainWindow.ListTools.cs`, `FrostyModManager/Windows/MainWindow.UIv2.cs`)
+- `AppliedRowsPanel` replaces the `DockPanel` of the Applied Mods list. It keeps every row in its place, but takes the template away from rows far off the screen, so they have no contents to build or restyle. Each row remembers its own height, rows that were never built count with the usual height of their kind (`FrostyModManager/Controls/AppliedRowsPanel.cs` (new))
+- The tick boxes in Applied Mods use `Click` instead of `Checked` and `Unchecked`. Those were also raised for each ticked row that was built, and every one ran `FrostyPack.Refresh`, which saves the config. `ReplaceMod` and picking a pack relied on that, so they save themselves now. Picking the same pack again no longer adds a second `AppliedModsUpdated` handler (`FrostyModManager/Windows/MainWindow.xaml`, `FrostyModManager/Windows/MainWindow.xaml.cs`, `FrostyModManager/FrostyPack.cs`)
+- `FrostyThemeManager.ChangeTogether` puts all resource changes of a theme switch between `BeginInit` and `EndInit`, so the windows refresh once for all of them (`FrostyControls/FrostyThemeManager.cs`)
+- `ModListView` replaces the `ListView` of Available Mods and keeps the heights of its groups (`IContainItemStorage`). WPF forgets them on every refresh and takes the average for groups it hasn't drawn, so the extent changed while scrolling. They are now worked out from the header and row height, the item count and the fold state. `ModGroupsPanel` keeps WPF from assuming that all groups are equally tall (`FrostyModManager/Controls/ModListView.cs` (new))
+- Folded groups and hidden subcategories get their state from a binding before the first layout instead of in `Loaded`, so their rows are no longer built and thrown away. Expand All and Collapse All refresh the list instead of toggling each header (`FrostyModManager/Windows/MainWindow.ModList.cs`)
+- A row only builds the nested list of a collection if it is one (`CollectionModsTemplate`), the tooltip's text is built when it opens (`ModTooltip`), and one row beyond the visible ones is kept ready instead of a page on each side (`FrostyModManager/Windows/MainWindow.xaml`, `FrostyModManager/Windows/MainWindow.xaml.cs`)
+- The Not Installed drawer starts to slide after the refreshed list is laid out (`FrostyModManager/Windows/MainWindow.InputMods.cs`)
+
+## 1.8.1
+
+Tag `2026.12.27.2`. Data numbers: DAI ModData 12 -> 14, MEA, DAV, Dead Space and NFS Unbound ModData 3 -> 4, every other game ModData 1 -> 2.
+
+### Bug fixes
+- `Config.Save` writes a temp file, flushes it to the disk and swaps it in with `MoveFileEx`, under a lock. Unchanged settings aren't written. (`FrostyPlugin/Config.cs`)
+- Available Mods: `DeselectHiddenMods` takes mods that no open category shows out of a selection of two or more, on selection, folding and searching. (`FrostyModManager/Windows/MainWindow.ModList.cs`, `FrostyModManager/Windows/MainWindow.xaml.cs`)
+- `ProcessModResources`: a handler edit replaces the plain copy that a bundle-only resource left (`CanEditOver`). It was dropped for ebx and res, and crashed for chunks. Another mod's own full file still wins, now with a warning. Found by wannkunstbeikor (upstream #375) and Dyvinia (upstream #333). (`FrostyModSupport/FrostyModExecutor.cs`, `FrostySdk/DataVersions.cs`)
 - Binary superbundles: new `SuperBundleAction.PlaceInsertedRes` puts res from mods and from the game's patch between the base ones by unsigned `resType` instead of last. Base res keep their order, since the delta reads their data in it. Res a mod adds are taken in name order, so their place no longer depends on thread timing. Marked `[Fork]`. Found by BreakfastBrainz2 (upstream #379) (`FrostyModSupport/Actions/StandardModExecutor.cs`, `FrostySdk/DataVersions.cs`)
 - Maximized windows: the margin comes from the monitor's work area now. The old code only looked for the main taskbar, so other monitors got its height as an extra margin (`FrostyControls/FrostyWindow.cs`)
+- ModData check: a collection's hash in mods.json also covers the size and date of every mod it lists and of their archives, and an old-format mod's hash covers its `_NN.archive` files. New-format mods outside collections keep their old hash. (`FrostyModSupport/FrostyModExecutor.cs`)
+- The mod list for mods.json is made before the mods are read instead of after the build, so a file replaced during a build is rebuilt next time. (`FrostyModSupport/FrostyModExecutor.cs`)
+- Collections: `OtherVersionMods` lists the mods left out for another version, and the build logs a warning for each. (`FrostyPlugin/Mod/FrostyModCollection.cs`, `FrostyModSupport/FrostyModExecutor.cs`)
+- Old-format mods with a missing `_NN.archive` are skipped with a warning instead of an `ArgumentNullException`. (`FrostyModSupport/FrostyModExecutor.cs`)
+- `RuntimeResources.AddResource` has a lock, since handlers run on several threads and two localized texts could swap their data. Found by shoushou1106 (upstream #381). (`FrostyPlugin/Mod/RuntimeResources.cs`)
+- `ModConflicts.ReadFiles` skips resources without data (`IsModified` false, only added to bundles). Shared files with the same SHA-1 don't count, unless a chunk both mods have differs, since two textures can have the same header. Marked `[Fork]`. (`FrostyModManager/ModConflicts.cs`)
+
+### New
+- DAI: area description files (`.../description_win32`, `LevelDescriptionAsset`) of several applied mods are combined. The executor notes every mod's copy while loading (`NoteAreaFile`, new and legacy format), and `CombineDaiBundleLists` runs after the last mod: the file that won stays the base, and `DaiBundleLists.AddMissing` appends the `Bundles` and `SuperBundles` entries the other mods have and the game's file doesn't. It only combines entries that applied mods bring: mods still need their bundle edit files, and bundles no mod lists aren't found or added. Unlike `SwapLibraryActionHandler` it isn't a handler, since legacy mods skip an ebx that has one. Option `DaiPatchVersionOptionsData.CombineBundleEdits` (per game `DaiCombineBundleEdits`, default on, experimental), noted in `ModDataMarker` when off. `ModConflicts.Find` leaves these files out while it's on. Marked `[DAI fix]` (`FrostyModSupport/DaiBundleLists.cs` (new), `FrostyModSupport/FrostyModExecutor.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyPlugin/SharedConfig.cs`, `FrostyModManager/ModConflicts.cs`, `FrostySdk/DataVersions.cs`)
+- Help > Resources lists the links in the text files in `CommunityLinks` that name the loaded game, and stays hidden without any. Only https pages open, after a question that shows the address. (`FrostyPlugin/Windows/CommunityLinks.cs`, `FrostyPlugin/Windows/GuideWindow.xaml.cs`, `CommunityLinks/_Example.txt`, `FrostyModManager/FrostyModManager.csproj`, `FrostyModManager/Windows/MainWindow.xaml`, `FrostyModManager/Windows/MainWindow.xaml.cs`)
+
+### General
+- Credits: [Testers] is now [Quality Assurance] with all six names, and dduttonnc is now Tall Bear outside of GitHub links (`FrostyPlugin/CreditsFMM.txt`, `FrostyPlugin/Credits.txt`, `README.md`, all notes files)
+
+### Dead Space
+- The check for another Frosty version's mods looks for `.toc` files with a blank signature in the game's Data folder. The backup folder is only named in the message. (`FrostyPlugin/DeadSpaceOtherFrosty.cs`)
+- Message before a pack's first start (no `FrostyLastLaunch.txt` in its ModData folder), option `DeadSpaceFirstStartMessage`. (`FrostyModSupport/FrostyModExecutor.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyPlugin/SharedConfig.cs`)
 
 ## 1.8
 
@@ -524,7 +586,7 @@ Shows as 1.7 - 2026.11.21.1 (FileVersion 1.7.0.0). Changes on top of J-Lyt's bra
 ### General
 - v1-v7 Mod Manager changes, splash loading list, CPU Threads / CPU Priority options, server GC, version suffix (`FrostyModManager/Windows/MainWindow.xaml(.cs)`, `ConfigWindow.xaml.cs`, `FrostyPack.cs`, `SplashWindow.xaml(.cs)`, `App.xaml.cs`, `App.config`, `Properties/AssemblyInfo.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`)
 - The solution lists four plugins (AnimationEditorPlugin, UnifyAssetsPlugin, DatapathFixPlugin, MeshVariationDbPlugin) as SDK-style, so Visual Studio 2022 loads them. DatapathFix(DEBUG) always builds `Debug - Veilguard`, so DatapathFixPlugin finds `DatapathFix(DEBUG).exe` (`FrostyEditor/FrostyEditor.sln`)
-- Version 1.7 (FileVersion 1.7.0.0) everywhere, Editor title included. Credits list the fork chain (Wavebend, CosmicDreamsofCode, J-Lyt, dduttonnc) and link this fork, the original Frosty and Frosty v2 (`FrostyModManager/Properties/AssemblyInfo.cs`, `FrostyEditor/Properties/AssemblyInfo.cs`, `FrostyEditor/App.xaml.cs`, `FrostyPlugin/App.cs`, `FrostyPlugin/CreditsFMM.txt`)
+- Version 1.7 (FileVersion 1.7.0.0) everywhere, Editor title included. Credits list the fork chain (Wavebend, CosmicDreamsofCode, J-Lyt, Tall Bear) and link this fork, the original Frosty and Frosty v2 (`FrostyModManager/Properties/AssemblyInfo.cs`, `FrostyEditor/Properties/AssemblyInfo.cs`, `FrostyEditor/App.xaml.cs`, `FrostyPlugin/App.cs`, `FrostyPlugin/CreditsFMM.txt`)
 - Check for Updates compares the latest `dduttonnc/FrostyToolsuite` release tag (the build date) with `App.BuildVersion`, shows newer `ChangeLog.txt` entries and Yes opens the release page. Errors are only logged (`FrostyPlugin/Utils/UpdateCheckerUtils.cs`, `FrostyPlugin/Windows/UpdateCheckerWindow.xaml.cs`, `FrostyModManager/App.xaml.cs`, `FrostyEditor/App.xaml.cs`, `FrostyEditor/ChangeLog.txt`)
 
 ### DAI
@@ -702,8 +764,8 @@ Cache build about 32 s instead of 10-15 min on a 16-thread CPU. Each step was ch
 
 # 2. J-Lyt's Frosty
 
-Frosty for Dragon Age: The Veilguard, built on the original Frosty's unreleased 1.0.7. Its notes are in section 2 of [PATCH_NOTES.md](../PATCH_NOTES.md), and the code is at https://github.com/J-Lyt/FrostyToolsuite (branch `DragonAge`). Frosty by dduttonnc 1.7 starts from its build "v1.0.7 - 2026.08.21.0" (commit 68f741f).
+Frosty for Dragon Age: The Veilguard, built on the original Frosty's unreleased 1.0.7. Its notes are in section 2 of [PATCH_NOTES.md](../PATCH_NOTES.md), and the code is at https://github.com/J-Lyt/FrostyToolsuite (branch `DragonAge`). Frosty by Tall Bear 1.7 starts from its build "v1.0.7 - 2026.08.21.0" (commit 68f741f).
 
 # 3. Original Frosty Toolsuite
 
-The original Frosty Toolsuite by GalaxyMan2015 and the Frosty team. Its notes are in section 3 of [PATCH_NOTES.md](../PATCH_NOTES.md), and the code is at https://github.com/CadeEvs/FrostyToolsuite. Frosty by dduttonnc 1.0.6.4-dai.1 starts from its branch `1.0.6.4`.
+The original Frosty Toolsuite by GalaxyMan2015 and the Frosty team. Its notes are in section 3 of [PATCH_NOTES.md](../PATCH_NOTES.md), and the code is at https://github.com/CadeEvs/FrostyToolsuite. Frosty by Tall Bear 1.0.6.4-dai.1 starts from its branch `1.0.6.4`.

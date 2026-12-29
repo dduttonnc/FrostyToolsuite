@@ -8,13 +8,61 @@ Tested games: DAI, DAV, MEA, Dead Space (2023), Star Wars Battlefront (2015), SW
 
 Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
-## Not released yet
+## 3.0, not released yet
 
-DAI and Plants vs Zombies Garden Warfare 2: ModData is rebuilt once on the next launch, nothing to delete.
+### UI
+- New Original layout: the look Frosty had before the themes, with every newer feature (Options > Appearance)
+- New Unreal layout: load order on top, your mods as picture tiles or a list, details and log on the right. The two lists can also be side by side, and the tiles come in three sizes (Options > Appearance)
+- New Unreal theme. The Unreal layout remembers its own theme
+- New Workbench layout: two plain tables, your mods on the left and the load order on the right, with the details below it (Options > Appearance)
+- New Workbench theme. The Workbench layout remembers its own theme too
+- Layouts have names: Original, Modern Frosty (was UI Version 1), Workbench, Unreal and Defunct (was UI Version 2)
+
+### QoL
+- Right-click mods and pick Apply, or Install and Apply for mods in Not Installed
 
 ### Bug fixes
-- DAI and Garden Warfare 2: files that mods add to DLC and some other bundles now go in the order the game expects. The wrong order could crash the game (found by BreakfastBrainz2)
 - A maximized window no longer leaves an empty strip above the taskbar on a second monitor
+- Floating Panes: the windows no longer cover each other after switching layouts
+- The text in the mod lists no longer turns bold after you switch tabs
+- A mod you turn off turns grey right away
+
+## 1.9 (not released yet)
+
+### Performance
+- Switching the layout or the theme is much faster, especially with many mods or big input folders
+- UI Version 2 with Categories turned off no longer slows the whole window down
+- Scrolling a long mod list is much smoother, and the scroll bar no longer jumps around
+- Expand All and Collapse All no longer stall with many mods
+
+## 1.8.1
+
+Mostly bug fixes. ModData is rebuilt once on the next launch, in every game. Nothing to delete.
+
+### Bug fixes
+- A crash or power cut while Frosty saves its settings can no longer lose your packs
+- Shift and Ctrl+A no longer select mods hidden in folded categories, so Uninstall can't remove them by accident
+- Text and mesh shader edits no longer get lost when an earlier mod only adds the same file to more places (found by wannkunstbeikor and Dyvinia)
+- Mods that change the game's text in several languages no longer get two texts mixed up (found by shoushou1106)
+- DAI and Garden Warfare 2: files that mods add to DLC and some other bundles now go in the order the game expects. The wrong order could crash the game (found by BreakfastBrainz2, Garden Warfare 2 untested)
+- ModData is rebuilt when you change a mod inside a collection, a mod's .archive file, or a mod while ModData is being built
+- The log warns when a collection leaves a mod out because its version changed
+- A mod with a missing .archive file is left out instead of stopping the build, and the log names it
+- The Mod Conflicts window no longer warns about bundle edit mods and the outfits they belong to, or about files that are the same in both mods
+
+### New
+- DAI: Combine Bundle Edits (experimental, on by default): when several mods change the same area, all their bundle edits now count. Before, only the top mod's did
+- DAI: bundle edits now work in any load order, so you no longer have to place them first or last. Order still matters when mods change the same textures or meshes
+- DAI: keep using the bundle edit files that come with your mods, since Frosty doesn't create missing ones. If something is missing in game, turn the option off in Options > Dragon Age Inquisition to compare
+- Help > Resources: a new menu for links from the loaded game's modding communities, like Discord servers and guides. No links are included yet, so it stays hidden until a community adds theirs (idea from ɱετλτίκί)
+
+### General
+- The testers are now the Quality Assurance team: flowers 🌸, ɱετλτίκί and Padme4000 are QA Leads, and Naerys, Dani 🤠 and Toarie are QA Testers
+- dduttonnc now goes by Tall Bear in the notes and credits. The GitHub links stay the same
+
+### Dead Space
+- The warning about mods another Frosty version left in the game's own files now also shows when there is no backup folder (tested on Steam, EA app untested)
+- Frosty tells you before a new pack's first start that the screen can stay black for a minute or longer
 
 ## 1.8
 

@@ -35,8 +35,6 @@ namespace FrostyModManager
             columnSort.IsApplied = mod => selectedPack != null && selectedPack.AppliedMods.Exists(x => x.ModName == mod.ModDetails.Title);
             availableModsList.AddHandler(GridViewColumnHeader.ClickEvent, new RoutedEventHandler(AvailableColumnHeader_Click));
             NewMods.Current.PropertyChanged += (s, e) => UpdateClearNewButton();
-            availableModsList.Loaded += (s, e) => BuildOnlyVisibleRows();
-            conflictsListView.Loaded += (s, e) => BuildOnlyVisibleRows(conflictsListView);
             Activated += (s, e) => ReadInputFoldersOnReturn();
             UpdateFilterWatermark();
         }
@@ -74,19 +72,6 @@ namespace FrostyModManager
         }
 
         #endregion
-
-        // the theme's GridView template turns content scrolling off, which built every row on each sort or filter; back on, only rows on screen are built
-        private void BuildOnlyVisibleRows() => BuildOnlyVisibleRows(availableModsList);
-
-        private void BuildOnlyVisibleRows(ListView list)
-        {
-            Dispatcher.BeginInvoke(new Action(() =>
-            {
-                ScrollViewer viewer = FindDescendant<ScrollViewer>(list);
-                if (viewer?.Template?.FindName("PART_ScrollContentPresenter", viewer) is ScrollContentPresenter presenter && !presenter.CanContentScroll)
-                    presenter.CanContentScroll = true;
-            }), DispatcherPriority.Loaded);
-        }
 
         #region -- Filter --
 
@@ -126,7 +111,7 @@ namespace FrostyModManager
         // after Options and layout changes
         private void UpdateFilterWatermark()
         {
-            string start = v2 ? "Search mods" : "Filter";
+            string start = HasPages ? "Search mods" : "Filter";
             availableModsFilterTextBox.WatermarkText = FilterAsYouType ? start : start + ", then press Enter";
         }
 
@@ -253,6 +238,10 @@ namespace FrostyModManager
         private void UpdateClearNewButton()
         {
             clearNewButton.Visibility = NewMods.Current.AnyNew ? Visibility.Visible : Visibility.Collapsed;
+            if (workbench)
+                UpdateWorkbenchNew();
+            if (unreal)
+                UpdateUnrealNew();
         }
 
         private void clearNewButton_Click(object sender, RoutedEventArgs e)
@@ -268,13 +257,16 @@ namespace FrostyModManager
 
         #region -- Sorting by column --
 
-        private bool ColumnsShown => !V2FlatList;
+        private GridView ShownGridView => workbench ? wb.CollectionView : availableGridView;
+
+        private bool ColumnsShown => unreal ? !unrealTiles : !V2FlatList;
 
         // first click sorts, second reverses, third goes back to the normal order
         private void AvailableColumnHeader_Click(object sender, RoutedEventArgs e)
         {
-            if (!(e.OriginalSource is GridViewColumnHeader header) || header.Column == null || availableGridView == null || !availableGridView.Columns.Contains(header.Column) || !(header.Column.Header is string name))
+            if (!(e.OriginalSource is GridViewColumnHeader header) || header.Column == null || ShownGridView?.Columns.Contains(header.Column) != true || !(header.Column.Header is string title))
                 return;
+            string name = ModColumnSort.KeyOf(title);
             e.Handled = true;
 
             if (columnSort.Column != name)
@@ -296,28 +288,28 @@ namespace FrostyModManager
 
             // only the order changes, so the groups aren't rebuilt
             ListCollectionView view = (ListCollectionView)CollectionViewSource.GetDefaultView(availableModsList.ItemsSource);
-            view.CustomSort = AvailableModsSort(v2 ? (IComparer)v2Sort : modCategories);
+            view.CustomSort = AvailableModsSort(HasCategoryList ? (IComparer)v2Sort : modCategories);
         }
 
         private IComparer AvailableModsSort(IComparer normal)
         {
             UpdateSortArrows();
-            if (!ColumnsShown || columnSort.Column == null)
+            if (!ColumnsShown || columnSort.Column == null || (columnSort.Column == "Author" && !workbench))
                 return normal;
 
             columnSort.Normal = normal;
-            columnSort.Grouping = modCategories;
+            columnSort.Grouping = V2FlatList ? null : modCategories;
             return columnSort;
         }
 
         private void UpdateSortArrows()
         {
-            if (availableGridView == null)
+            if (ShownGridView == null)
                 return;
 
-            foreach (GridViewColumn column in availableGridView.Columns)
+            foreach (GridViewColumn column in workbench ? wb.Columns : (IEnumerable<GridViewColumn>)ShownGridView.Columns)
             {
-                bool sorted = ColumnsShown && column.Header is string name && name == columnSort.Column;
+                bool sorted = ColumnsShown && column.Header is string title && ModColumnSort.KeyOf(title) == columnSort.Column;
                 column.HeaderTemplate = !sorted ? null : (DataTemplate)FindResource(columnSort.Descending ? "SortedDownHeaderTemplate" : "SortedUpHeaderTemplate");
             }
         }
@@ -328,7 +320,10 @@ namespace FrostyModManager
     // [Fork] Available Mods sorted by a column, inside each category; ties keep the normal order
     internal class ModColumnSort : IComparer
     {
-        public static readonly string[] Columns = { "Title", "Version", "Applied", "Flags", "Link" };
+        public static readonly string[] Columns = { "Title", "Version", "Applied", "Flags", "Link", "Author" };
+
+        // the Workbench columns have other names
+        public static string KeyOf(string header) => header == "Name" ? "Title" : header == "In pack" ? "Applied" : header;
 
         public string Column { get; set; }
         public bool Descending { get; set; }
@@ -363,6 +358,8 @@ namespace FrostyModManager
             {
                 case "Title":
                     return string.Compare(a?.ModDetails?.Title, b?.ModDetails?.Title, StringComparison.CurrentCultureIgnoreCase);
+                case "Author":
+                    return string.Compare(a?.ModDetails?.Author, b?.ModDetails?.Author, StringComparison.CurrentCultureIgnoreCase);
                 case "Version":
                     return CompareVersions(a?.ModDetails?.Version, b?.ModDetails?.Version);
                 case "Applied":

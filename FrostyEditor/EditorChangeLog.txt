@@ -1,5 +1,5 @@
 ﻿============================================================
-1. Frosty by dduttonnc
+1. Frosty by Tall Bear
 ============================================================
 Frosty Editor changes. Changes it shares with the Mod Manager (game support, cache, applying mods, launching) are in PATCH_NOTES.md. https://github.com/dduttonnc/FrostyToolsuite
 
@@ -120,6 +120,10 @@ Bug Fixes:
 - Editor: Extract Materials writes a file other programs can read
 - Editor: Export EBX to XML works on a PC with 1 or 2 processor threads
 - Editor: if a project was closed right after a revert, the old change may still be in it. Revert it again and save
+
+v1.8.1 - 2026.12.27.2
+--------
+The Editor was not released in this version.
 
 v1.8 - 2026.12.23.2
 --------

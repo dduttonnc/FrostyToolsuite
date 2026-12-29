@@ -23,13 +23,14 @@
             {
                 switch ((ProfileVersion)ProfilesLibrary.DataVersion)
                 {
-                    case ProfileVersion.DragonAgeInquisition: return 13;
-                    case ProfileVersion.MassEffectAndromeda: return 3;
-                    case ProfileVersion.DragonAgeTheVeilguard: return 3;
-                    case ProfileVersion.DeadSpace: return 3;
-                    case ProfileVersion.NeedForSpeedUnbound: return 3;
+                    case ProfileVersion.DragonAgeInquisition: return 14;
+                    case ProfileVersion.MassEffectAndromeda: return 4;
+                    case ProfileVersion.DragonAgeTheVeilguard: return 4;
+                    case ProfileVersion.DeadSpace: return 4;
+                    case ProfileVersion.NeedForSpeedUnbound: return 4;
                     case ProfileVersion.PlantsVsZombiesGardenWarfare2: return 2;
-                    default: return 1;
+                    case ProfileVersion.StarWarsBattlefrontII: return 3;
+                    default: return 2;
                 }
             }
         }

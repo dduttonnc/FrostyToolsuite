@@ -20,6 +20,8 @@ using System.Linq;
 using System.Media;
 using System.Runtime;
 using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -606,7 +608,7 @@ namespace Frosty.ModSupport
             return modsJson.Exists ? "mods.json " + modsJson.LastWriteTimeUtc.Ticks + " " + modsJson.Length : "";
         }
 
-        private static string ModDataMarker => DataVersions.ModDataVersion.ToString() + ((IsDai && !DaiShadowRepairOn) ? " shadow repair off" : "") + ((IsDai && DaiHairLodFixOn) ? " hair lods" : "") + ((IsDav && !DavCombineSwapModsOn) ? " swap mods not combined" : "") + ((IsDav && DavDepthRepairMode > 0) ? " depth repair on" : "")
+        private static string ModDataMarker => DataVersions.ModDataVersion.ToString() + ((IsDai && !DaiShadowRepairOn) ? " shadow repair off" : "") + ((IsDai && DaiHairLodFixOn) ? " hair lods" : "") + ((IsDai && !DaiBundleLists.Enabled) ? " bundle edits not combined" : "") + ((IsDav && !DavCombineSwapModsOn) ? " swap mods not combined" : "") + ((IsDav && DavDepthRepairMode > 0) ? " depth repair on" : "")
             + ((ProfilesLibrary.IsLoaded(ProfileVersion.NeedForSpeedUnbound) && Config.Get<bool>("DisableShaderCacheSymLink", false)) ? " no shader cache" : ""); // [NFSU fix]
 
         private void AddChunkSuperBundles(ChunkAssetEntry chunkEntry, HashSet<int> bundles, List<int> superBundles)
@@ -632,6 +634,22 @@ namespace Frosty.ModSupport
         {
             string mod = (fmod as IFrostyMod)?.ModDetails?.Title ?? "A mod";
             App.Logger.LogWarning("{0}: {1} was saved by a plugin that isn't loaded for this game, so it is left unchanged", mod, resource.Name);
+        }
+
+        // [Fork] an earlier mod that only adds the game's file to more bundles leaves a plain copy of it, which an edit takes the place of
+        private bool CanEditOver(AssetEntry plain, AssetEntry original, bool hasHandler, IResourceContainer fmod, BaseModResource resource)
+        {
+            if (!hasHandler)
+            {
+                WarnNoHandler(fmod, resource);
+                return false;
+            }
+
+            if (original != null && (plain.Sha1 == original.Sha1 || (original.Sha1 == Sha1.Zero && plain.Sha1 == Utils.GenerateSha1(NativeReader.ReadInStream(m_am.GetRawStream(original))))))
+                return true;
+
+            App.Logger.LogWarning("{0}: an earlier mod has its own full version of {1}, so this mod's edits to it are left out", (fmod as IFrostyMod)?.ModDetails?.Title ?? "A mod", resource.Name);
+            return false;
         }
 
         private void ProcessModResources(IResourceContainer fmod)
@@ -677,9 +695,12 @@ namespace Frosty.ModSupport
                             HandlerExtraData extraData;
                             byte[] data = fmod.GetResourceData(resource);
 
-                            // [DAV fix] a plain copy an earlier mod put here is replaced, as a later plain copy would have done
-                            if (combineSwap && m_modifiedEbx.TryGetValue(resource.Name, out EbxAssetEntry plain) && !(plain.ExtraData is HandlerExtraData))
+                            if (m_modifiedEbx.TryGetValue(resource.Name, out EbxAssetEntry plain) && !(plain.ExtraData is HandlerExtraData))
                             {
+                                // [DAV fix] swap mods replace any plain copy, as a later plain copy would have done
+                                if (!combineSwap && !CanEditOver(plain, m_am.GetEbxEntry(resource.Name), App.PluginManager.GetCustomHandler((uint)resource.Handler) != null, fmod, resource))
+                                    goto label_add_bundles;
+
                                 ReleaseArchiveRef(plain.Sha1);
                                 if (m_modifiedEbx.TryRemove(resource.Name, out _))
                                     m_numArchiveEntries--;
@@ -749,6 +770,7 @@ namespace Frosty.ModSupport
 
                             byte[] data = fmod.GetResourceData(resource);
                             var ebxEntry = m_am.GetEbxEntry(resource.Name);
+                            NoteAreaFile(entry, data);
 
                             if (data == null)
                             {
@@ -790,6 +812,16 @@ namespace Frosty.ModSupport
                             HandlerExtraData extraData;
 
                             byte[] data = fmod.GetResourceData(resource);
+
+                            if (m_modifiedRes.TryGetValue(resource.Name, out ResAssetEntry plain) && !(plain.ExtraData is HandlerExtraData))
+                            {
+                                if (!CanEditOver(plain, m_am.GetResEntry(resource.Name), App.PluginManager.GetCustomHandler((ResourceType)plain.ResType) != null, fmod, resource))
+                                    goto label_add_bundles;
+
+                                ReleaseArchiveRef(plain.Sha1);
+                                if (m_modifiedRes.TryRemove(resource.Name, out _))
+                                    m_numArchiveEntries--;
+                            }
 
                             if (m_modifiedRes.TryGetValue(resource.Name, out ResAssetEntry entry))
                             {
@@ -900,6 +932,17 @@ namespace Frosty.ModSupport
                         {
                             HandlerExtraData extraData;
                             byte[] data = fmod.GetResourceData(resource);
+
+                            if (m_modifiedChunks.TryGetValue(guid, out ChunkAssetEntry plain) && !(plain.ExtraData is HandlerExtraData))
+                            {
+                                bool hasHandler = (uint)resource.Handler == 0xBD9BFB65 || App.PluginManager.GetCustomHandler((uint)resource.Handler) != null;
+                                if (!CanEditOver(plain, m_am.GetChunkEntry(guid), hasHandler, fmod, resource))
+                                    goto label_add_bundles;
+
+                                ReleaseArchiveRef(plain.Sha1);
+                                if (m_modifiedChunks.TryRemove(guid, out _))
+                                    m_numArchiveEntries--;
+                            }
 
                             if (m_modifiedChunks.TryGetValue(guid, out ChunkAssetEntry entry))
                             {
@@ -1196,6 +1239,11 @@ namespace Frosty.ModSupport
             foreach (DbObject resource in resourceList)
                 resources.Add(resource);
             LegacyResourceData[] resourceData = ReadLegacyResourceData(modPath, resources);
+            if (resourceData.Any(d => d != null && d.Buffer == null))
+            {
+                App.Logger.LogWarning("{0} was left out: its .archive file is missing from the Mods folder. Install the mod again to get it back", Path.GetFileName(modPath));
+                return;
+            }
 
             HashSet<int> sharedChunks = new HashSet<int>();
             HashSet<int> keptGameChunks = new HashSet<int>();
@@ -1384,7 +1432,8 @@ namespace Frosty.ModSupport
                     if (resource.HasValue("archiveIndex"))
                         entry.IsInline = resource.GetValue<bool>("shouldInline");
 
-                    entry.Sha1 = resourceData[resourceIndex].GetSha1();
+                    entry.Sha1 = resourceData[resourceIndex].Sha1;
+                    NoteAreaFile(entry, buffer);
 
                     m_modifiedEbx.TryAdd(entry.Name, entry);
                     if (!m_archiveData.ContainsKey(entry.Sha1))
@@ -1431,7 +1480,7 @@ namespace Frosty.ModSupport
                     if (resource.HasValue("archiveIndex"))
                         entry.IsInline = resource.GetValue<bool>("shouldInline");
 
-                    entry.Sha1 = resourceData[resourceIndex].GetSha1();
+                    entry.Sha1 = resourceData[resourceIndex].Sha1;
 
                     m_modifiedRes.TryAdd(entry.Name, entry);
                     NoteMeshMod(entry);
@@ -1537,7 +1586,7 @@ namespace Frosty.ModSupport
                         entry.FirstMip = 0;
                     }
 
-                    entry.Sha1 = resourceData[resourceIndex].GetSha1();
+                    entry.Sha1 = resourceData[resourceIndex].Sha1;
 
                     m_modifiedChunks.TryAdd(entry.Id, entry);
                     if (!m_archiveData.ContainsKey(entry.Sha1))
@@ -1739,6 +1788,7 @@ namespace Frosty.ModSupport
 
             bool needsModding = false;
             string oldModData = null;
+            List<ModInfo> currentModInfoList = null;
             if (!File.Exists(Path.Combine(modDataPath, m_patchPath, "mods.json")))
             {
                 needsModding = true;
@@ -1747,7 +1797,7 @@ namespace Frosty.ModSupport
             else
             {
                 List<ModInfo> oldModInfoList = JsonConvert.DeserializeObject<List<ModInfo>>(File.ReadAllText(Path.Combine(modDataPath, m_patchPath, "mods.json")));
-                List<ModInfo> currentModInfoList = GenerateModInfoList(modPaths, rootPath);
+                currentModInfoList = GenerateModInfoList(modPaths, rootPath);
 
                 // check if the mod data needs recreating
                 // ie. mod change or patch
@@ -1842,6 +1892,9 @@ namespace Frosty.ModSupport
                 // [Fork] each step's time goes to the log, to see where applying mods spends its time
                 Stopwatch stepWatch = Stopwatch.StartNew();
                 m_memory = new MemoryPeak();
+                // [Fork] taken before the mods are read, so a mod file replaced during the build is noticed next time
+                if (currentModInfoList == null)
+                    currentModInfoList = GenerateModInfoList(modPaths, rootPath);
                 bool listsTasks = !ProfilesLibrary.IsLoaded(ProfileVersion.Fifa19, ProfileVersion.Fifa20, ProfileVersion.Madden20,
                     ProfileVersion.StarWarsBattlefrontII, ProfileVersion.Battlefield5, ProfileVersion.StarWarsSquadrons);
                 ProgressDetails progress = new ProgressDetails(m_logger, listsTasks);
@@ -1908,8 +1961,10 @@ namespace Frosty.ModSupport
 
                     else if (fi.Extension == ".fbcollection")
                     {
-                        foreach (FrostyMod mod in new FrostyModCollection(fi.FullName).Mods)
-                            modList.Add(mod);
+                        FrostyModCollection collection = new FrostyModCollection(fi.FullName);
+                        modList.AddRange(collection.Mods);
+                        foreach (string skipped in collection.OtherVersionMods)
+                            App.Logger.LogWarning("{0}: {1} was left out, because the collection was made with another version of it", collection.ModDetails.Title, skipped);
                     }
                 }
 
@@ -1982,6 +2037,7 @@ namespace Frosty.ModSupport
                     ReportProgress(currentMod++, modList.Count);
                 }
                 m_loadingMod = null;
+                CombineDaiBundleLists();
 
                 logStepTime("Loading mods");
                 DiagnosticLog.Log($"All mods together change {m_modifiedEbx.Count} ebx, {m_modifiedRes.Count} res and {m_modifiedChunks.Count} chunks in {m_modifiedBundles.Count} bundles; "
@@ -2903,7 +2959,7 @@ namespace Frosty.ModSupport
                 }
 
                 // create the frosty mod list file
-                File.WriteAllText(Path.Combine(modDataPath, m_patchPath, "mods.json"), JsonConvert.SerializeObject(GenerateModInfoList(modPaths, rootPath), Formatting.Indented));
+                File.WriteAllText(Path.Combine(modDataPath, m_patchPath, "mods.json"), JsonConvert.SerializeObject(currentModInfoList, Formatting.Indented));
                 File.WriteAllText(dataVersionPath, ModDataMarker + Environment.NewLine + ModsJsonStamp(modDataPath));
                 ModDataChanging = false;
                 ModDataBuilt = true;
@@ -3043,7 +3099,10 @@ namespace Frosty.ModSupport
             }
 
             if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace))
+            {
                 SteamFirst.Wait(m_fs.BasePath, Logger, cancelToken);
+                ShowFirstStartMessage(modDataPath);
+            }
 
             // launch the game (redirecting to the modPath directory)
             Logger.Log("Launching Game");
@@ -3213,6 +3272,22 @@ namespace Frosty.ModSupport
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern bool CreateHardLink(string fileName, string existingFileName, IntPtr securityAttributes);
+
+        // [DS fix] Windows keeps shaders per exe path, so a new pack starts without any and looks frozen
+        private static void ShowFirstStartMessage(string modDataPath)
+        {
+            if (File.Exists(Path.Combine(modDataPath, LastStartFileName)) || !Config.Get<bool>(Frosty.Core.Windows.DeadSpaceOptionsData.FirstStartMessageKey, true, ConfigScope.Game))
+                return;
+
+            bool dontAsk = false;
+            FrostyMessageBox.Show("This is the first start of this pack. Dead Space has to prepare its shaders, so the screen can stay black for a minute or longer.\r\n\r\nPlease don't close the game. The next start will be faster.",
+                "Dead Space: First Start", System.Windows.MessageBoxButton.OK, ref dontAsk);
+            if (dontAsk)
+            {
+                Config.Add(Frosty.Core.Windows.DeadSpaceOptionsData.FirstStartMessageKey, false, ConfigScope.Game);
+                Config.Save();
+            }
+        }
 
         // [DS fix] hard links to the exe, its DLLs and add-ons in the game folder (same drive, no extra space), checked each launch so a game update or a new add-on is picked up
         private static string PrepareExeInModData(string basePath, string modDataPath)
@@ -4024,9 +4099,37 @@ namespace Frosty.ModSupport
             return $"{fi.Length}{fi.LastWriteTimeUtc:ddMMyyyyHHmmss}";
         }
 
+        // [Fork] the mods inside a collection and the .archive files of old mods count too
+        private string GenerateModInfoHash(string filename, IEnumerable<string> otherFiles)
+        {
+            StringBuilder others = new StringBuilder();
+            foreach (string file in otherFiles.Where(File.Exists))
+                others.Append(Path.GetFileName(file)).Append('|').Append(GenerateModInfoHash(file)).Append('|');
+
+            string hash = GenerateModInfoHash(filename);
+            return others.Length == 0 ? hash : $"{hash}-{Utils.GenerateSha1(Encoding.UTF8.GetBytes(others.ToString()))}";
+        }
+
+        // name_NN.archive files by mod name, listed once per folder
+        private static IEnumerable<string> GetModArchives(string modPath, Dictionary<string, ILookup<string, string>> folders)
+        {
+            string folder = Path.GetDirectoryName(modPath);
+            if (!folders.TryGetValue(folder, out ILookup<string, string> archives))
+            {
+                archives = Directory.GetFiles(folder, "*.archive")
+                    .Select(f => new { File = f, Match = Regex.Match(Path.GetFileName(f), @"^(.+)_[0-9]+\.archive$", RegexOptions.IgnoreCase) })
+                    .Where(f => f.Match.Success)
+                    .OrderBy(f => f.File, StringComparer.OrdinalIgnoreCase)
+                    .ToLookup(f => f.Match.Groups[1].Value, f => f.File, StringComparer.OrdinalIgnoreCase);
+                folders.Add(folder, archives);
+            }
+            return archives[Path.GetFileNameWithoutExtension(modPath)];
+        }
+
         private List<ModInfo> GenerateModInfoList(string[] modPaths, string rootPath)
         {
             List<ModInfo> modInfoList = new List<ModInfo>();
+            Dictionary<string, ILookup<string, string>> archives = new Dictionary<string, ILookup<string, string>>();
 
             foreach (string path in modPaths)
             {
@@ -4058,7 +4161,7 @@ namespace Frosty.ModSupport
                             Category = fcollection.ModDetails.Category,
                             Link = fcollection.ModDetails.Link,
                             FileName = path,
-                            Hash = GenerateModInfoHash(fi.FullName),
+                            Hash = GenerateModInfoHash(fi.FullName, fcollection.ListedModPaths.SelectMany(mod => new[] { mod }.Concat(GetModArchives(mod, archives)))),
                         };
                     }
                     else
@@ -4074,7 +4177,7 @@ namespace Frosty.ModSupport
                             Category = mod.GetValue<string>("category"),
                             FileName = path,
                             // [Fork] without it a reconfigured .daimod looked unchanged
-                            Hash = GenerateModInfoHash(fi.FullName)
+                            Hash = GenerateModInfoHash(fi.FullName, GetModArchives(fi.FullName, archives))
                         };
                     }
 
@@ -5202,6 +5305,106 @@ namespace Frosty.ModSupport
                 m_meshMods[entry.Name] = m_loadingMod;
         }
 
+        private sealed class AreaFile
+        {
+            public string Mod;
+            public Sha1 Sha1;
+            public byte[] Data;
+        }
+
+        // [DAI fix] every mod's copy of an area's description file, in load order
+        private ConcurrentDictionary<string, List<AreaFile>> m_areaFiles = new ConcurrentDictionary<string, List<AreaFile>>();
+
+        private void NoteAreaFile(EbxAssetEntry entry, byte[] data)
+        {
+            // a mod loads each of its files once and mods load one after another, so a list is never used by two threads
+            if (data != null && m_loadingMod != null && DaiBundleLists.IsAreaFile(entry.Name) && DaiBundleLists.Enabled)
+                m_areaFiles.GetOrAdd(entry.Name, name => new List<AreaFile>()).Add(new AreaFile() { Mod = m_loadingMod, Sha1 = entry.Sha1, Data = data });
+        }
+
+        private EbxAsset ReadAreaFile(AreaFile file)
+        {
+            if (Utils.GenerateSha1(file.Data) != file.Sha1)
+                throw new InvalidDataException("the file is damaged");
+            return DaiBundleLists.Read(DecompressArchiveData(file.Data), m_fs);
+        }
+
+        private void CombineDaiBundleLists()
+        {
+            Dictionary<string, int[]> added = new Dictionary<string, int[]>();
+            List<string> areas = new List<string>();
+            foreach (KeyValuePair<string, List<AreaFile>> pair in m_areaFiles.OrderBy(pair => pair.Key))
+            {
+                m_cancelToken.ThrowIfCancellationRequested();
+
+                // the file that won the load order stays the base
+                if (!m_modifiedEbx.TryGetValue(pair.Key, out EbxAssetEntry entry) || entry.ExtraData != null)
+                    continue;
+                AreaFile winner = pair.Value.FindLast(file => file.Sha1 == entry.Sha1);
+                List<AreaFile> others = pair.Value.AsEnumerable().Reverse().Where(file => file.Sha1 != entry.Sha1).GroupBy(file => file.Sha1).Select(files => files.First()).ToList();
+                EbxAssetEntry gameEntry = m_am.GetEbxEntry(pair.Key);
+                if (winner == null || others.Count == 0 || gameEntry == null)
+                    continue;
+
+                try
+                {
+                    EbxAsset combined = ReadAreaFile(winner);
+                    EbxAsset game = m_am.GetEbx(gameEntry, getUnmodifiedData: true);
+                    if (game == null || !game.IsValid)
+                        throw new InvalidDataException("the game's own file couldn't be read");
+
+                    List<KeyValuePair<string, int[]>> addedHere = new List<KeyValuePair<string, int[]>>();
+                    foreach (AreaFile other in others)
+                    {
+                        try
+                        {
+                            DaiBundleLists.AddMissing(combined, ReadAreaFile(other), game, out int bundles, out int superBundles);
+                            if (bundles + superBundles > 0)
+                                addedHere.Add(new KeyValuePair<string, int[]>(other.Mod, new[] { bundles, superBundles }));
+                        }
+                        catch (Exception e)
+                        {
+                            App.Logger.LogWarning("Bundle edits: couldn't read {0} from {1}, so its bundles there are left out ({2})", pair.Key, other.Mod, e.Message);
+                        }
+                    }
+                    if (addedHere.Count == 0)
+                        continue;
+
+                    byte[] ebx = DaiBundleLists.Write(combined);
+                    byte[] data = Utils.CompressFile(ebx);
+
+                    ReleaseArchiveRef(entry.Sha1);
+                    entry.Sha1 = Utils.GenerateSha1(data);
+                    entry.Size = data.Length;
+                    entry.OriginalSize = ebx.Length;
+                    AddArchiveRef(entry.Sha1, data);
+
+                    foreach (KeyValuePair<string, int[]> mod in addedHere)
+                    {
+                        if (!added.TryGetValue(mod.Key, out int[] total))
+                            added.Add(mod.Key, total = new int[3]);
+                        total[0] += mod.Value[0];
+                        total[1] += mod.Value[1];
+                        total[2]++;
+                    }
+                    string[] path = pair.Key.Split('/');
+                    areas.Add($"{path[path.Length - 2]} ({DaiBundleLists.CountBundles(combined)})");
+                }
+                catch (Exception e)
+                {
+                    App.Logger.LogWarning("Bundle edits: couldn't combine {0}, so only the file from {1} is used there ({2})", pair.Key, winner.Mod, e.Message);
+                }
+            }
+            m_areaFiles.Clear();
+            if (areas.Count == 0)
+                return;
+
+            App.Logger.Log("Bundle edits: applied mods change the bundles of the same areas, combining them (experimental, Options > Dragon Age Inquisition)");
+            foreach (KeyValuePair<string, int[]> mod in added)
+                App.Logger.Log("Bundle edits: {0} adds {1} bundle(s) and {2} superbundle(s) in {3} area(s)", mod.Key, mod.Value[0], mod.Value[1], mod.Value[2]);
+            App.Logger.Log("Bundle edits: {0} area(s) combined, with their number of bundles: {1}", areas.Count, string.Join(", ", areas));
+        }
+
         // [DAI fix] meshes imported with the Editor can have the whole outfit or its shadow in one section; split it when it has too many bones
         private void RepairDaiShadowSections()
         {
@@ -5916,9 +6119,6 @@ namespace Frosty.ModSupport
         {
             public byte[] Buffer;
             public Sha1 Sha1;
-
-            // a missing archive still fails at this asset, as before
-            public Sha1 GetSha1() => (Buffer != null) ? Sha1 : Utils.GenerateSha1(Buffer);
         }
 
         // [Fork] read and hash on all threads; applying stays in mod order
