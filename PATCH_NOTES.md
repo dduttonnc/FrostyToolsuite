@@ -19,6 +19,7 @@ v1.9 (not released yet)
 DAV, Dead Space and NFS Unbound: ModData is rebuilt once on the next launch.
 
 Bug Fixes:
+- The Mod Manager no longer freezes or crashes when you apply or filter mods while Available Mods is still scrolling. This came with the faster mod lists in 1.8.2 (found by Persephone)
 - DAV and Dead Space: voice mods no longer make voices go missing. When mods changed voice files from more than one of the game's install folders, some of them were saved in the wrong folder and the game couldn't find them
 - Dead Space: a voice mod no longer drops other voice lines from the game's lists. A voice file that is in several lists is now changed in all of them
 
