@@ -16,6 +16,9 @@ Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[
 
 Data numbers: DAV, Dead Space and NFS Unbound ModData 4 -> 5.
 
+### DAV
+- New 'Fill In Missing IDs' (`DavFillListIds`, `ConfigScope.Game`, off by default). Every list and boxed value in a RIFF ebx has an entry in the EBXX section with a reflection id, which Frosty writes since 1.0.7 2025.12.13.0. Mods exported before that have 0 there, and Veilguard can crash on it without DEX. `FrostyModExecutor.FillMissingListIds` runs after the outfit blur repair, only on ebx files a mod brings itself. `EbxReflectionIds.Fill` follows the fields to each list like `EbxWriterRiff` does, looks the id up in `SharedTypeDescriptors.ebx` and changes only the ids that are 0. An id the game's type list doesn't settle stays 0, and a file that can't be read is used as it is. The option is part of `ModDataMarker`. With it off, `CountMissing` finds the mods for the log line (`FrostySdk/IO/EbxReflectionIds.cs` (new), `FrostySdk/IO/EbxReaderRiff.cs`, `FrostySdk/IO/EbxWriterRiff.cs`, `FrostyModSupport/FrostyModExecutor.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyPlugin/SharedConfig.cs`)
+
 ### Bug fixes
 - `CasBundleAction` kept one open cas file per superbundle. A split superbundle (`splitSuperBundles` in layout.toc, like `win32/loc/en`) has a toc in each install folder, so data for the second folder went into the first folder's cas while its toc entry named a cas that was never written. `GetCasWriter` now keeps one open cas per catalog (`FrostyModSupport/Actions/CasModExecutor.cs`, `FrostySdk/DataVersions.cs`)
 - The same class read the chunks and bundles of all those tocs into one table each, so one listed in several tocs was only written back to the last one. The key now includes the toc, and a changed chunk or bundle is written for every toc that lists it (`FindInTocs`). Dead Space has 447 such voice chunks (`FrostyModSupport/Actions/CasModExecutor.cs`)

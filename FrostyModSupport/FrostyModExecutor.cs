@@ -597,6 +597,7 @@ namespace Frosty.ModSupport
 
         // 0 off, 1 repair the copies the mod has, 2 also fill copies a creator emptied on purpose
         private static int DavDepthRepairMode => Config.Get<int>(Frosty.Core.Windows.VeilguardOptionsData.DepthRepairKey, 0, ConfigScope.Game);
+        private static bool DavFillListIdsOn => Config.Get<bool>(Frosty.Core.Windows.VeilguardOptionsData.FillListIdsKey, false, ConfigScope.Game);
 
         // [DAV fix] set when two or more mods change the root description file, so their bundle lists are combined
         private SwapLibraryActionHandler m_swapLibrary;
@@ -625,7 +626,7 @@ namespace Frosty.ModSupport
             return modsJson.Exists ? "mods.json " + modsJson.LastWriteTimeUtc.Ticks + " " + modsJson.Length : "";
         }
 
-        private string ModDataMarker => DataVersions.ModDataVersion.ToString() + ((IsDai && !DaiShadowRepairOn) ? " shadow repair off" : "") + ((IsDai && DaiHairLodFixOn) ? " hair lods" : "") + ((IsDai && !DaiBundleLists.Enabled) ? " bundle edits not combined" : "") + ((IsDav && !DavCombineSwapModsOn) ? " swap mods not combined" : "") + ((IsDav && DavDepthRepairMode > 0) ? " depth repair on" : "")
+        private string ModDataMarker => DataVersions.ModDataVersion.ToString() + ((IsDai && !DaiShadowRepairOn) ? " shadow repair off" : "") + ((IsDai && DaiHairLodFixOn) ? " hair lods" : "") + ((IsDai && !DaiBundleLists.Enabled) ? " bundle edits not combined" : "") + ((IsDav && !DavCombineSwapModsOn) ? " swap mods not combined" : "") + ((IsDav && DavDepthRepairMode > 0) ? " depth repair on" : "") + ((IsDav && DavFillListIdsOn) ? " list ids filled" : "")
             + ((ProfilesLibrary.IsLoaded(ProfileVersion.NeedForSpeedUnbound) && Config.Get<bool>("DisableShaderCacheSymLink", false)) ? " no shader cache" : "") // [NFSU fix]
             + (BattlefrontModelMemory.Enabled ? BattlefrontModelMemory.Marker(m_fs.BasePath) : "");
 
@@ -789,6 +790,7 @@ namespace Frosty.ModSupport
                             byte[] data = fmod.GetResourceData(resource);
                             var ebxEntry = m_am.GetEbxEntry(resource.Name);
                             NoteAreaFile(entry, data);
+                            NoteEbxMod(entry, data);
 
                             if (data == null)
                             {
@@ -1825,6 +1827,7 @@ namespace Frosty.ModSupport
 
             m_archiveData.Clear();
             m_modifiedEbx.Clear();
+            m_ebxMods.Clear();
             m_modifiedRes.Clear();
             m_modifiedChunks.Clear();
             m_modifiedFs.Clear();
@@ -2219,6 +2222,9 @@ namespace Frosty.ModSupport
                 // the Editor puts its own project right when it exports, so this is the Mod Manager's pass
                 if (IsDav && !App.IsEditor && DavDepthRepairMode > 0)
                     RepairDavDepthCopies();
+
+                if (IsDav && !App.IsEditor)
+                    FillMissingListIds();
 
 #if FROSTY_DEVELOPER
                 PrintLog(modPackName);
@@ -5584,6 +5590,19 @@ namespace Frosty.ModSupport
                 m_meshMods[entry.Name] = m_loadingMod;
         }
 
+        // [DAV fix] the mod each ebx came from, only for files a mod brings itself
+        private ConcurrentDictionary<string, string> m_ebxMods = new ConcurrentDictionary<string, string>();
+
+        private void NoteEbxMod(EbxAssetEntry entry, byte[] data)
+        {
+            if (!IsDav)
+                return;
+            if (data != null)
+                m_ebxMods[entry.Name] = m_loadingMod ?? "(unknown mod)";
+            else
+                m_ebxMods.TryRemove(entry.Name, out _);
+        }
+
         private sealed class AreaFile
         {
             public string Mod;
@@ -5933,6 +5952,73 @@ namespace Frosty.ModSupport
                 App.Logger.Log("{0} outfit mesh(es) could not be repaired{1}", failed, where);
             else if (untouched > 0)
                 DiagnosticLog.Log($"Outfit blur repair: {untouched} mesh(es) looked at, none needed repairing");
+        }
+
+        // [DAV fix] older mods have no ids on their lists, and the game can crash on that without DEX
+        private void FillMissingListIds()
+        {
+            bool fill = DavFillListIdsOn;
+            SortedSet<string> mods = new SortedSet<string>();
+            int filled = 0, left = 0, failed = 0;
+
+            foreach (EbxAssetEntry entry in m_modifiedEbx.Values.ToList())
+            {
+                // what a handler wrote already has them
+                if (entry.ExtraData != null || !m_ebxMods.TryGetValue(entry.Name, out string modName) || !m_archiveData.TryGetValue(entry.Sha1, out ArchiveInfo info))
+                    continue;
+
+                try
+                {
+                    byte[] data = DecompressArchiveData(info.Data);
+                    int missing = EbxReflectionIds.CountMissing(data, out int total);
+                    if (missing == 0)
+                        continue;
+
+                    if (!fill)
+                    {
+                        // the current version leaves an id empty too when the game has no clear one
+                        if (missing == total)
+                            mods.Add(modName);
+                        continue;
+                    }
+
+                    byte[] result = EbxReflectionIds.Fill(data, m_fs, out int count);
+                    if (count < missing)
+                    {
+                        left += missing - count;
+                        DiagnosticLog.Log($"Missing IDs: {entry.Name} from '{modName}' keeps {missing - count} of {missing} empty, the game's type list has no clear ID for them");
+                    }
+                    if (result == null)
+                        continue;
+
+                    byte[] compressed = Utils.CompressFile(result);
+                    ReleaseArchiveRef(entry.Sha1);
+                    entry.Sha1 = Utils.GenerateSha1(compressed);
+                    entry.Size = compressed.Length;
+                    AddArchiveRef(entry.Sha1, compressed);
+
+                    filled += count;
+                    mods.Add(modName);
+                    DiagnosticLog.Log($"Missing IDs: {count} filled in for {entry.Name} from '{modName}'");
+                }
+                catch (Exception e)
+                {
+                    failed++;
+                    DiagnosticLog.Log($"Missing IDs: {entry.Name} from '{modName}' is used as it is: {e.Message}");
+                }
+            }
+
+            string names = string.Join(", ", mods.Take(5)) + (mods.Count > 5 ? $" and {mods.Count - 5} more" : "");
+            if (mods.Count > 5)
+                DiagnosticLog.Log($"Missing IDs, all mods: {string.Join(", ", mods)}");
+            if (!fill && mods.Count > 0)
+                App.Logger.Log("{0} applied mod(s) were made with an older Frosty and have no IDs on their lists: {1}. If the game crashes with them, try Fill In Missing IDs (Options > Dragon Age The Veilguard)", mods.Count, names);
+            if (filled > 0)
+                App.Logger.Log("Filled in {0} missing ID(s) in {1} mod(s): {2}", filled, mods.Count, names);
+            if (left > 0)
+                App.Logger.Log("{0} missing ID(s) stay empty, because the game has no clear ID for them", left);
+            if (fill && failed > 0)
+                App.Logger.LogWarning("{0} mod file(s) could not be checked for missing IDs and are used as they are (Diagnostic Logging lists them)", failed);
         }
 
         // [DAI fix] most hair mods only replace LOD0, so the game's hair shows below Mesh Quality Ultra; their LOD0 is copied into every LOD

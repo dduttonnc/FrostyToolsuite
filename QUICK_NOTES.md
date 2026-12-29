@@ -12,6 +12,9 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 DAV, Dead Space and NFS Unbound: ModData is rebuilt once on the next launch.
 
+### DAV
+- New 'Fill In Missing IDs' option, off by default: some older mods, like music mods for Arlathan and Dock Town, no longer need DEX to keep the game from crashing
+
 ### Bug fixes
 - DAV and Dead Space: voice mods no longer make some voices go missing
 
