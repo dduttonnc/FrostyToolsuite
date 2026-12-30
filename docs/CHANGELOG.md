@@ -14,12 +14,20 @@ Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[
 
 ## 1.9 (not released yet)
 
+### QoL
+- New `GameDrive` and `GameFileStream`: game files are opened again and read on from the same place after a drive error (3 tries, after 2, 5 and 10 s), then `DriveNotAnsweringException` ends the load. Used by all loaders, the cat, toc and layout readers and `ResourceManager`. Applying mods has its own streams, which don't retry (`FrostySdk/IO/GameDrive.cs`, `FrostySdk/IO/GameFileStream.cs`)
+- The loading window catches it and asks with Try Again, which restarts Frosty on the same game, and Close Frosty (`FrostyModManager/Windows/SplashWindow.xaml.cs`)
+
 ### DAV
 - New 'Fill In Missing IDs' (`DavFillListIds`, `ConfigScope.Game`, off by default). Every list and boxed value in a RIFF ebx has an entry in the EBXX section with a reflection id, which Frosty writes since 1.0.7 2025.12.13.0. Mods exported before that have 0 there, and Veilguard can crash on it without DEX. `FrostyModExecutor.FillMissingListIds` runs after the outfit blur repair, only on ebx files a mod brings itself. `EbxReflectionIds.Fill` follows the fields to each list like `EbxWriterRiff` does, looks the id up in `SharedTypeDescriptors.ebx` and changes only the ids that are 0. An id the game's type list doesn't settle stays 0, and a file that can't be read is used as it is. The option is part of `ModDataMarker`. With it off, `CountMissing` finds the mods for the log line (`FrostySdk/IO/EbxReflectionIds.cs` (new), `FrostySdk/IO/EbxReaderRiff.cs`, `FrostySdk/IO/EbxWriterRiff.cs`, `FrostyModSupport/FrostyModExecutor.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyPlugin/SharedConfig.cs`)
 - New 'Swap Library Group at the Bottom' (global `RootDescriptionGroupLast`, off by default). `GroupComparer` ranks the group after Not Installed, UI Version 2 adds it last, and `GroupOf` returns the mod's own category, since that's the first row then (`FrostyModManager/Windows/MainWindow.ModList.cs`, `FrostyModManager/Windows/MainWindow.ListTools.cs`, `FrostyModManager/Windows/MainWindow.UIv2.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`)
 
 ### General
 - Launch Options hides `Origin`, unless it is saved with `PlatformLaunchingEnabled` on. `Origin` saved with launching off is the old default, so it is shown as EADesktop but stays `Origin` in the config, and `LaunchDefaults` still sees that nobody picked a platform (`Plugins/LaunchPlatformPlugin/Options/LaunchOptions.cs`)
+
+### Bug fixes
+- `File.Exists` says no when a drive doesn't answer, so its tocs were skipped and the cache was saved without them. `GameDrive.Exists` tells a missing file from a drive error (`FrostySdk/Managers/FileSystemManager.cs`, `FrostySdk/Managers/ResourceManager.cs`)
+- The .cache is written as `.cache.tmp` and renamed when it's complete, so a full drive leaves no half cache behind (`FrostySdk/Managers/AssetManager.cs`, `FrostyModManager/CacheTools.cs`)
 
 ## 1.8.3
 

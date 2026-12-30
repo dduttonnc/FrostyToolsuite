@@ -99,7 +99,7 @@ namespace FrostySdk.Managers
                 return null;
             }
 
-            using (NativeReader casReader = new NativeReader(new FileStream(m_casFiles[entry.ArchiveIndex], FileMode.Open, FileAccess.Read)))
+            using (NativeReader casReader = new NativeReader(new GameFileStream(m_casFiles[entry.ArchiveIndex])))
             {
                 using (CasReader reader = new CasReader(casReader.CreateViewStream(entry.Offset, entry.Size),
                            (entry.IsEncrypted) ? KeyManager.Instance.GetKey(entry.KeyId) : null, entry.EncryptedSize))
@@ -125,7 +125,7 @@ namespace FrostySdk.Managers
                 return null;
             }
 
-            using (NativeReader casReader = new NativeReader(new FileStream(m_casFiles[entry.ArchiveIndex], FileMode.Open, FileAccess.Read)))
+            using (NativeReader casReader = new NativeReader(new GameFileStream(m_casFiles[entry.ArchiveIndex])))
             {
                 using (NativeReader reader = new NativeReader(casReader.CreateViewStream(entry.Offset, entry.Size)))
                 {
@@ -148,9 +148,9 @@ namespace FrostySdk.Managers
             CatResourceEntry deltaEntry = m_resourceEntries[deltaSha1];
 
             byte[] buffer = null;
-            using (NativeReader baseReader = new NativeReader(new FileStream(m_casFiles[baseEntry.ArchiveIndex], FileMode.Open, FileAccess.Read)))
+            using (NativeReader baseReader = new NativeReader(new GameFileStream(m_casFiles[baseEntry.ArchiveIndex])))
             {
-                using (NativeReader deltaReader = (deltaEntry.ArchiveIndex == baseEntry.ArchiveIndex) ? baseReader : new NativeReader(new FileStream(m_casFiles[deltaEntry.ArchiveIndex], FileMode.Open, FileAccess.Read)))
+                using (NativeReader deltaReader = (deltaEntry.ArchiveIndex == baseEntry.ArchiveIndex) ? baseReader : new NativeReader(new GameFileStream(m_casFiles[deltaEntry.ArchiveIndex])))
                 {
                     byte[] baseKey = (baseEntry.IsEncrypted && KeyManager.Instance.HasKey(baseEntry.KeyId)) ? KeyManager.Instance.GetKey(baseEntry.KeyId) : null;
                     byte[] deltaKey = (deltaEntry.IsEncrypted && KeyManager.Instance.HasKey(deltaEntry.KeyId)) ? KeyManager.Instance.GetKey(deltaEntry.KeyId) : null;
@@ -178,7 +178,7 @@ namespace FrostySdk.Managers
         public Stream GetResourceData(string superBundleName, long offset, long size)
         {
             byte[] buffer = null;
-            using (NativeReader bufferReader = new NativeReader(new FileStream(m_fileSystem.ResolvePath(string.Format("{0}", superBundleName)), FileMode.Open, FileAccess.Read)))
+            using (NativeReader bufferReader = new NativeReader(new GameFileStream(m_fileSystem.ResolvePath(string.Format("{0}", superBundleName)))))
             {
                 using (CasReader reader = new CasReader(bufferReader.CreateViewStream(offset, size)))
                 {
@@ -191,7 +191,7 @@ namespace FrostySdk.Managers
         public Stream GetRawResourceData(string superBundleName, long offset, long size)
         {
             byte[] buffer = null;
-            using (NativeReader bufferReader = new NativeReader(new FileStream(m_fileSystem.ResolvePath(string.Format("{0}", superBundleName)), FileMode.Open, FileAccess.Read)))
+            using (NativeReader bufferReader = new NativeReader(new GameFileStream(m_fileSystem.ResolvePath(string.Format("{0}", superBundleName)))))
             {
                 using (NativeReader reader = new NativeReader(bufferReader.CreateViewStream(offset, size)))
                 {
@@ -282,12 +282,12 @@ namespace FrostySdk.Managers
         private void LoadCatalog(string filename)
         {
             string fullPath = m_fileSystem.ResolvePath(filename);
-            if (!File.Exists(fullPath))
+            if (!GameDrive.Exists(fullPath))
             {
                 return;
             }
 
-            using (CatReader reader = new CatReader(new FileStream(fullPath, FileMode.Open, FileAccess.Read), m_fileSystem.CreateDeobfuscator()))
+            using (CatReader reader = new CatReader(new GameFileStream(fullPath), m_fileSystem.CreateDeobfuscator()))
             {
                 for (int i = 0; i < reader.ResourceCount; i++)
                 {
@@ -327,7 +327,7 @@ namespace FrostySdk.Managers
             string dasDalPath = m_fileSystem.ResolvePath("das.dal");
             List<Tuple<string, int>> dasFiles = new List<Tuple<string, int>>();
 
-            using (NativeReader reader = new NativeReader(new FileStream(dasDalPath, FileMode.Open, FileAccess.Read)))
+            using (NativeReader reader = new NativeReader(new GameFileStream(dasDalPath)))
             {
                 int numFiles = reader.ReadByte();
                 for (int i = 0; i < numFiles; i++)
@@ -339,7 +339,7 @@ namespace FrostySdk.Managers
                     int hash = Fnv1.HashString(dasPath);
                     m_casFiles.Add(i, dasPath);
 
-                    using (NativeReader dasReader = new NativeReader(new FileStream(dasPath, FileMode.Open, FileAccess.Read)))
+                    using (NativeReader dasReader = new NativeReader(new GameFileStream(dasPath)))
                     {
                         long runningOffset = numEntries * 0x18;
                         for (int j = 0; j < numEntries; j++)

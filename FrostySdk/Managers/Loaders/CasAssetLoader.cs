@@ -162,7 +162,7 @@ namespace FrostySdk.Managers
 
                 if (!tocPath.Equals(string.Empty))
                 {
-                    using (NativeReader reader = new NativeReader(new FileStream(tocPath, FileMode.Open, FileAccess.Read), parent.m_fileSystem.CreateDeobfuscator()))
+                    using (NativeReader reader = new NativeReader(new GameFileStream(tocPath), parent.m_fileSystem.CreateDeobfuscator()))
                         ReadToc(parent, sbName, reader, bundles, isPatch, sb, sbIndex);
                 }
             }
@@ -192,7 +192,7 @@ namespace FrostySdk.Managers
                 if (flags.HasFlag(Flags.HasBaseBundles) || flags.HasFlag(Flags.HasBaseChunks))
                 {
                     string tocPath = parent.m_fileSystem.ResolvePath(string.Format("native_data/{0}.toc", sbName));
-                    using (NativeReader baseReader = new NativeReader(new FileStream(tocPath, FileMode.Open, FileAccess.Read), parent.m_fileSystem.CreateDeobfuscator()))
+                    using (NativeReader baseReader = new NativeReader(new GameFileStream(tocPath), parent.m_fileSystem.CreateDeobfuscator()))
                         ReadToc(parent, sbName, baseReader, bundles, false, sb, sbIndex);
                 }
 
@@ -400,7 +400,7 @@ namespace FrostySdk.Managers
             private static NativeReader OpenSbReader(AssetManager parent, string root, string sbName, byte flag)
             {
                 string ext = (flag == 1) ? ".toc" : ".sb";
-                return new NativeReader(new FileStream(parent.m_fileSystem.ResolvePath(string.Format("{0}{1}{2}", root, sbName, ext)), FileMode.Open, FileAccess.Read), parent.m_fileSystem.CreateDeobfuscator());
+                return new NativeReader(new GameFileStream(parent.m_fileSystem.ResolvePath(string.Format("{0}{1}{2}", root, sbName, ext))), parent.m_fileSystem.CreateDeobfuscator());
             }
 
             private static DbObject ParseBundle(AssetManager parent, byte[] data)
@@ -466,7 +466,7 @@ namespace FrostySdk.Managers
 
                         string path = parent.m_fileSystem.GetFilePath(catalogIndex, casIndex, isPatch);
 
-                        using (Stream casStream = new FileStream(parent.m_fileSystem.ResolvePath(path), FileMode.Open, FileAccess.Read))
+                        using (Stream casStream = new GameFileStream(parent.m_fileSystem.ResolvePath(path)))
                         {
                             byte[] buffer = new byte[size];
                             casStream.Position = offset;

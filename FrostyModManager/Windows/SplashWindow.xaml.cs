@@ -10,6 +10,7 @@ using FrostySdk.Managers;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -285,7 +286,20 @@ namespace FrostyModManager.Windows
 
             // load data from game or cache
             System.Diagnostics.Stopwatch loadWatch = System.Diagnostics.Stopwatch.StartNew();
-            await LoadData(logger, KeyManager.Instance.GetKey("Key1"), result);
+            GameDrive.Log = text =>
+            {
+                logger.Log(text);
+                App.Logger.Log(text);
+            };
+            try
+            {
+                await LoadData(logger, KeyManager.Instance.GetKey("Key1"), result);
+            }
+            catch (IOException error) when (error is DriveNotAnsweringException || GameDrive.IsDriveError(error))
+            {
+                await DriveNotAnswering(error);
+                return;
+            }
             App.Logger.Log($"Loading the game data took {loadWatch.Elapsed.TotalSeconds:0.0}s ({WorkerPool.MaxThreads} CPU threads){(LoadTimings.CacheBuilt ? ", cache built" : "")}");
             foreach (string line in LoadTimings.Report(WorkerPool.MaxThreads))
                 App.Logger.Log(line);
@@ -308,7 +322,15 @@ namespace FrostyModManager.Windows
                 if (ProfilesLibrary.EbxVersion > 4)
                 {
                     // initialze assetmanager anyways
-                    await FinishLoadingData(logger, result);
+                    try
+                    {
+                        await FinishLoadingData(logger, result);
+                    }
+                    catch (IOException error) when (error is DriveNotAnsweringException || GameDrive.IsDriveError(error))
+                    {
+                        await DriveNotAnswering(error);
+                        return;
+                    }
                 }
             }
 
@@ -325,7 +347,40 @@ namespace FrostyModManager.Windows
             // [Fork] the managers kept this window in memory through its logger
             Frosty.Core.App.AssetManager.ClearLogger();
             Frosty.Core.App.ResourceManager.ClearLogger();
+            GameDrive.Log = text => App.Logger.Log(text);
 
+            Close();
+        }
+
+        // [Fork] a clear message instead of the error window. Try Again restarts Frosty, since half of the game is loaded
+        private async Task DriveNotAnswering(IOException error)
+        {
+            App.Logger.Log("Loading stopped: {0} (0x{1:X8})", error.Message, error.HResult);
+
+            string what = (error is DriveNotAnsweringException drive)
+                ? $"Drive {drive.Drive} stopped responding while Frosty was reading this file:\r\n\r\n{drive.FilePath}\r\n\r\nFrosty tried again a few times, but the drive still didn't answer."
+                : $"A drive stopped responding while Frosty was loading {ProfilesLibrary.DisplayName}.";
+            string gamePath = Config.Get<string>("GamePath", null, ConfigScope.Game);
+            MessageBoxResult answer;
+            bool found;
+            do
+            {
+                answer = FrostyMessageBox.ShowYesNo($"{what} Your game files weren't changed.\r\n\r\nMake sure the drive is connected, then click Try Again. If it keeps happening, restart your PC and check the drive and its cable.",
+                    "Drive Not Responding", "Try Again", "Close Frosty", () => false);
+
+                // without the game folder a restart would offer to remove the game from the list
+                found = answer != MessageBoxResult.Yes || await Task.Run(() => Directory.Exists(gamePath));
+                what = $"Frosty still can't find the game folder:\r\n\r\n{gamePath}\r\n\r\nThe drive isn't answering yet.";
+            }
+            while (!found);
+
+            if (answer == MessageBoxResult.Yes)
+            {
+                string args = App.LaunchGameImmediately
+                    ? $"-launch \"{App.LaunchProfile}\" {App.LaunchArgs}"
+                    : $"-profile \"{ProfilesLibrary.ProfileName}\" {(App.LaunchAfterLoad ? "-loadandplay" : "")}";
+                Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location, args.Trim()) { WorkingDirectory = Environment.CurrentDirectory });
+            }
             Close();
         }
 

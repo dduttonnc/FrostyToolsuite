@@ -122,6 +122,8 @@
     <Compile Include="IO\EbxXmlWriter.cs" />
     <Compile Include="IO\CacheReadStream.cs" />
     <Compile Include="IO\FileWindowStream.cs" />
+    <Compile Include="IO\GameDrive.cs" />
+    <Compile Include="IO\GameFileStream.cs" />
     <Compile Include="IO\LegacyBinarySbReader.cs" />
     <Compile Include="IO\LegacyDeltaSbReader.cs" />
     <Compile Include="IO\NativeReader.cs" />

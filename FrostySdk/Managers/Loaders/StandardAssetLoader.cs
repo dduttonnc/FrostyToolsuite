@@ -75,7 +75,7 @@ namespace FrostySdk.Managers
                 SuperBundleToc sb = new SuperBundleToc { Name = superBundleName };
 
                 string path = parent.m_fileSystem.ResolvePath(string.Format("{0}.toc", superBundleName));
-                using (DbReader reader = new DbReader(new FileStream(path, FileMode.Open, FileAccess.Read), parent.m_fileSystem.CreateDeobfuscator()))
+                using (DbReader reader = new DbReader(new GameFileStream(path), parent.m_fileSystem.CreateDeobfuscator()))
                     sb.Toc = reader.ReadDbObject();
 
                 foreach (DbObject bundle in sb.Toc.GetValue<DbObject>("bundles"))
@@ -86,7 +86,7 @@ namespace FrostySdk.Managers
             private static DbObject[] ReadBundles(AssetManager parent, SuperBundleToc sb, int start, int count)
             {
                 DbObject[] parsed = new DbObject[count];
-                using (NativeReader sbReader = new NativeReader(new FileStream(parent.m_fileSystem.ResolvePath(string.Format("{0}.sb", sb.Name)), FileMode.Open, FileAccess.Read)))
+                using (NativeReader sbReader = new NativeReader(new GameFileStream(parent.m_fileSystem.ResolvePath(string.Format("{0}.sb", sb.Name)))))
                 {
                     for (int i = 0; i < count; i++)
                     {

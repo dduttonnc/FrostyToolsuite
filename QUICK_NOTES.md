@@ -10,12 +10,18 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 ## 1.9 (not released yet)
 
+### QoL
+- A game drive that stops answering for a moment no longer ends in an error: Frosty tries again by itself, then shows a clear message with a Try Again button
+
 ### DAV
 - New 'Fill In Missing IDs' option, off by default: some older mods, like music mods for Arlathan and Dock Town, no longer need DEX to keep the game from crashing
 - New option to show the Swap Mods group at the bottom of Available Mods (Options > Main Window > Mod Lists)
 
 ### General
 - Origin is gone from Launch Options, since the EA app replaced it
+
+### Bug fixes
+- A drive that drops out or is full can no longer leave an incomplete cache behind
 
 ## 1.8.3
 

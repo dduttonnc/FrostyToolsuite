@@ -8,7 +8,7 @@ namespace FrostySdk.IO
     {
         private const int BufferSize = 4096;
 
-        private readonly FileStream file;
+        private readonly GameFileStream file;
         private readonly long start;
         private readonly long length;
         private readonly byte[] buffer = new byte[BufferSize];
@@ -18,7 +18,7 @@ namespace FrostySdk.IO
 
         public FileWindowStream(string path, long offset, long size)
         {
-            file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1);
+            file = new GameFileStream(path, 1);
             start = offset;
             length = size;
         }
