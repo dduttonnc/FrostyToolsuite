@@ -2,7 +2,7 @@
 
 Notes for three Frosty programs, each with its own version numbers, newest first:
 
-1. [Frosty by Tall Bear](#1-frosty-by-tall-bear): v1.0.6.4-dai.1 to v1.8.2
+1. [Frosty by Tall Bear](#1-frosty-by-tall-bear): v1.0.6.4-dai.1 to v1.8.3
 2. [J-Lyt's Frosty](#2-j-lyts-frosty): v1.0.7 builds
 3. [Original Frosty Toolsuite](#3-original-frosty-toolsuite): v1.0.0 to v1.0.6.4
 
@@ -14,9 +14,9 @@ Frosty Editor changes have their own notes: [EDITOR_PATCH_NOTES.md](https://gith
 
 One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilguard (DAV) and Mass Effect: Andromeda (MEA), also tested with Dead Space (2023), Star Wars Battlefront (2015), Star Wars Battlefront II (SWBF2), Mirror's Edge Catalyst and Need for Speed Unbound (NFS Unbound). https://github.com/dduttonnc/FrostyToolsuite
 
-v1.9 (not released yet)
+v1.8.3 - 2026.12.30.2
 --------
-DAV, Dead Space and NFS Unbound: ModData is rebuilt once on the next launch.
+Hotfix for the freeze and crash while the mod list scrolls. DAV, Dead Space and NFS Unbound: ModData is rebuilt once on the next launch, other games keep theirs.
 
 Bug Fixes:
 - The Mod Manager no longer freezes or crashes when you apply or filter mods while Available Mods is still scrolling. This came with the faster mod lists in 1.8.2 (found by Persephone)

@@ -2,7 +2,7 @@
 
 The detail behind [PATCH_NOTES.md](../PATCH_NOTES.md): what changed in the code and which files. Same three sections, newest first:
 
-1. [Frosty by Tall Bear](#1-frosty-by-tall-bear): v1.0.6.4-dai.1 to v1.8.2
+1. [Frosty by Tall Bear](#1-frosty-by-tall-bear): v1.0.6.4-dai.1 to v1.8.3
 2. [J-Lyt's Frosty](#2-j-lyts-frosty): v1.0.7 builds
 3. [Original Frosty Toolsuite](#3-original-frosty-toolsuite): v1.0.0 to v1.0.6.4
 
@@ -12,9 +12,9 @@ Frosty Editor changes are in [EDITOR_CHANGELOG.md](EDITOR_CHANGELOG.md).
 
 Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[DS fix]`, `[SWBF2 fix]`, `[MEC fix]`, `[NFSU fix]` and `[SWBF fix]` for those games' own changes, `[Linux fix]` for Wine and Proton).
 
-## 1.9 (not released yet)
+## 1.8.3
 
-Data numbers: DAV, Dead Space and NFS Unbound ModData 4 -> 5.
+Tag `2026.12.30.2`. Data numbers: DAV, Dead Space and NFS Unbound ModData 4 -> 5.
 
 ### Bug fixes
 - `ModListView.Learn` took the row height from a category's total, which WPF counts as 16 a row until one is drawn. The heights then disagreed, and `OnAnchorOperation` threw or never ended. It now measures a drawn row (`FrostyModManager/Controls/ModListView.cs`)

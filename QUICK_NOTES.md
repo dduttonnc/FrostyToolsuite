@@ -8,9 +8,9 @@ Tested games: DAI, DAV, MEA, Dead Space (2023), Star Wars Battlefront (2015), SW
 
 Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
-## 1.9 (not released yet)
+## 1.8.3
 
-DAV, Dead Space and NFS Unbound: ModData is rebuilt once on the next launch.
+Hotfix for the freeze and crash while the mod list scrolls. DAV, Dead Space and NFS Unbound: ModData is rebuilt once on the next launch, other games keep theirs.
 
 ### Bug fixes
 - Applying or filtering mods while the list scrolls no longer freezes or crashes the Mod Manager (found by Persephone)
