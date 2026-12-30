@@ -17,6 +17,8 @@ One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilgu
 v1.9 (not released yet)
 --------
 DAV:
+- New 'Fill In Missing IDs' option (Options > Dragon Age The Veilguard), off by default. Some older mods, like music mods for Arlathan and Dock Town, crash the game unless DAVExtender (DEX) is installed. Their files have no IDs on their lists, because Frosty only writes those since J-Lyt's December 2025 version. With the option on, Frosty fills them in while it applies mods. Nothing else in the mod changes. Mods with a DEX script still need DEX
+- With the option off, the log says how many applied mods have no IDs and names the first five
 - New 'Swap Library Group at the Bottom' option (Options > Main Window > Mod Lists), off by default. It moves the Swap Mods or Needs Custom Swap Library group from the top of Available Mods to the very bottom. Your load order stays the same
 
 v1.8.3 - 2026.12.30.2

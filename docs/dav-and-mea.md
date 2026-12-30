@@ -28,6 +28,7 @@ DAV is a much newer Frostbite and shares little with DAI.
 - The EA app and Steam builds have different `head` numbers and slightly different types, so each has its own SDK (`DragonAgeTheVeilguardSDK` and `DragonAgeTheVeilguardSDK_EA`). The known heads are in `GameVersions` in `ProfilesLibrary.cs`, and need adding to when the game updates. A mod made on one platform that fails on the other gets a message naming the platform.
 - The cache is several times bigger than any other game's. `CasAssetLoader.Veilguard.cs` reads each bundle's asset lists straight from its bytes on the worker threads, and `CacheReadStream` reads the cache file in blocks.
 - Data numbers: cache revision 0, ModData version 5.
+- Lists and boxed values in an ebx have a reflection id in the EBXX section. It belongs to the path of fields that leads to the list, not to the asset, and `SharedTypeDescriptors.ebx` lists the ids per path. Mods from before Frosty wrote them have 0 there. Some of those crash the game without DEX (proven in game with two music mods), others work. 'Fill In Missing IDs' puts them in while applying (`EbxReflectionIds`).
 
 ### Meshes
 

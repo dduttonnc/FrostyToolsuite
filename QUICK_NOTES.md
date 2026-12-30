@@ -11,6 +11,7 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 ## 1.9 (not released yet)
 
 ### DAV
+- New 'Fill In Missing IDs' option, off by default: some older mods, like music mods for Arlathan and Dock Town, no longer need DEX to keep the game from crashing
 - New option to show the Swap Mods group at the bottom of Available Mods (Options > Main Window > Mod Lists)
 
 ## 1.8.3
