@@ -1,5 +1,7 @@
 # Frosty Toolsuite (Dragon Age: Inquisition, Dragon Age: The Veilguard, Mass Effect: Andromeda and more)
 
+Note: This is not the main repository for this project. It's only the public-facing "front" where people can access the source code and the releases. 
+
 This version runs Dragon Age: Inquisition, Dragon Age: The Veilguard and Mass Effect: Andromeda (in addition to the games listed below) from one Universal Frosty Mod Manager, with fixes for DAI `.daimod` mods and a much faster cache build and mod apply. 
 
 > **New in 1.8?** See [What's New](https://github.com/dduttonnc/FrostyToolsuite/blob/main/WHATSNEW.md) for how this version compares with the original Frosty and J-Lyt's.

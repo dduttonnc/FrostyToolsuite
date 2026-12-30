@@ -10,13 +10,17 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 ## 1.9 (not released yet)
 
-DAV, Dead Space and NFS Unbound: ModData is rebuilt once on the next launch.
-
 ### DAV
 - New 'Fill In Missing IDs' option, off by default: some older mods, like music mods for Arlathan and Dock Town, no longer need DEX to keep the game from crashing
 - New option to show the Swap Mods group at the bottom of Available Mods (Options > Main Window > Mod Lists)
 
+## 1.8.3
+
+Hotfix for the freeze and crash while the mod list scrolls. DAV, Dead Space and NFS Unbound: ModData is rebuilt once on the next launch, other games keep theirs.
+
 ### Bug fixes
+- Applying or filtering mods while the list scrolls no longer freezes or crashes the Mod Manager (found by Persephone)
+- Applied Mods scrolls smoothly again with hundreds of mods, and stays in place when you change it
 - DAV and Dead Space: voice mods no longer make some voices go missing
 
 ## 1.8.2
