@@ -12,6 +12,11 @@ Frosty Editor changes are in [EDITOR_CHANGELOG.md](EDITOR_CHANGELOG.md).
 
 Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[DS fix]`, `[SWBF2 fix]`, `[MEC fix]`, `[NFSU fix]` and `[SWBF fix]` for those games' own changes, `[Linux fix]` for Wine and Proton).
 
+## 1.9 (not released yet)
+
+### DAV
+- New 'Swap Library Group at the Bottom' (global `RootDescriptionGroupLast`, off by default). `GroupComparer` ranks the group after Not Installed, UI Version 2 adds it last, and `GroupOf` returns the mod's own category, since that's the first row then (`FrostyModManager/Windows/MainWindow.ModList.cs`, `FrostyModManager/Windows/MainWindow.ListTools.cs`, `FrostyModManager/Windows/MainWindow.UIv2.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`)
+
 ## 1.8.3
 
 Tag `2026.12.30.2`. Data numbers: DAV, Dead Space and NFS Unbound ModData 4 -> 5.

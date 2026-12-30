@@ -14,6 +14,11 @@ Frosty Editor changes have their own notes: [EDITOR_PATCH_NOTES.md](https://gith
 
 One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilguard (DAV) and Mass Effect: Andromeda (MEA), also tested with Dead Space (2023), Star Wars Battlefront (2015), Star Wars Battlefront II (SWBF2), Mirror's Edge Catalyst and Need for Speed Unbound (NFS Unbound). https://github.com/dduttonnc/FrostyToolsuite
 
+v1.9 (not released yet)
+--------
+DAV:
+- New 'Swap Library Group at the Bottom' option (Options > Main Window > Mod Lists), off by default. It moves the Swap Mods or Needs Custom Swap Library group from the top of Available Mods to the very bottom. Your load order stays the same
+
 v1.8.3 - 2026.12.30.2
 --------
 Hotfix for the freeze and crash while the mod list scrolls. DAV, Dead Space and NFS Unbound: ModData is rebuilt once on the next launch, other games keep theirs.
