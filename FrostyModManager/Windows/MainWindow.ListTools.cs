@@ -116,9 +116,11 @@ namespace FrostyModManager
         }
 
         private const string RootGroupKey = "RootDescriptionGroup";
+        private const string RootGroupLastKey = "RootDescriptionGroupLast";
         private const string RootGroupNameKey = "RootDescriptionGroupName";
         internal static string DefaultRootGroupName => SwapModsCombined ? "Swap Mods" : "Needs Custom Swap Library";
         private static bool RootDescriptionGroupOn => Config.Get<bool>(RootGroupKey, true);
+        private static bool RootGroupLast => Config.Get<bool>(RootGroupLastKey, false);
         private static bool IsRootDescriptionGroup(string name) => name == ModCategoryGrouping.RootDescriptionCategory;
 
         // [DAV fix] the player can rename the group; an empty name goes back to the default
@@ -137,7 +139,7 @@ namespace FrostyModManager
         internal static string SwapLibraryGroupTip => (SwapModsCombined
             ? "These mods change the root description file. When you apply two or more of them, Frosty combines their bundles (Combine Swap Mods, experimental).\nIf one doesn't show in game, turn that off in Options > Dragon Age The Veilguard and make a custom swap library."
             : "These mods change the root description file. Each works on its own.\nTwo or more together can make bodies invisible in game, unless you make a custom swap library for them.")
-            + "\n\nRight-click to rename this group. Turn it off in Options > Main Window > Mod Lists.";
+            + "\n\nRight-click to rename this group. Move it to the bottom or turn it off in Options > Main Window > Mod Lists.";
 
         // [DAV fix] Naerys's guide to making a custom swap library, shown in Frosty with a link to her online copy; null hides the links
         internal static readonly Guide SwapLibraryTutorial = Guide.VeilguardSwapLibrary;

@@ -2,7 +2,7 @@
 
 Notes for three Frosty programs, each with its own version numbers, newest first:
 
-1. [Frosty by Tall Bear](#1-frosty-by-tall-bear): v1.0.6.4-dai.1 to v1.8.1
+1. [Frosty by Tall Bear](#1-frosty-by-tall-bear): v1.0.6.4-dai.1 to v1.8.3
 2. [J-Lyt's Frosty](#2-j-lyts-frosty): v1.0.7 builds
 3. [Original Frosty Toolsuite](#3-original-frosty-toolsuite): v1.0.0 to v1.0.6.4
 
@@ -16,12 +16,49 @@ One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilgu
 
 v1.9 (not released yet)
 --------
+DAV:
+- New 'Fill In Missing IDs' option (Options > Dragon Age The Veilguard), off by default. Some older mods, like music mods for Arlathan and Dock Town, crash the game unless DAVExtender (DEX) is installed. Their files have no IDs on their lists, because Frosty only writes those since J-Lyt's December 2025 version. With the option on, Frosty fills them in while it applies mods. Nothing else in the mod changes. Mods with a DEX script still need DEX
+- With the option off, the log says how many applied mods have no IDs and names the first five
+- New 'Swap Library Group at the Bottom' option (Options > Main Window > Mod Lists), off by default. It moves the Swap Mods or Needs Custom Swap Library group from the top of Available Mods to the very bottom. Your load order stays the same
+
+General:
+- Launch Options no longer lists Origin, since EA shut it down in 2025 and replaced it with the EA app (EADesktop). If you still have Origin picked with Platform Launching on, it stays as it is and is marked as old
+
+v1.8.3 - 2026.12.30.2
+--------
+Hotfix for the freeze and crash while the mod list scrolls. DAV, Dead Space and NFS Unbound: ModData is rebuilt once on the next launch, other games keep theirs.
+
+Bug Fixes:
+- The Mod Manager no longer freezes or crashes when you apply or filter mods while Available Mods is still scrolling. This came with the faster mod lists in 1.8.2 (found by Persephone)
+- Dragging the scroll bar in Applied Mods no longer lags with hundreds of mods applied, and the list no longer jumps to other mods after you apply, move or remove one. Both came with 1.8.2
+- DAV and Dead Space: voice mods no longer make voices go missing. When mods changed voice files from more than one of the game's install folders, some of them were saved in the wrong folder and the game couldn't find them
+- Dead Space: a voice mod no longer drops other voice lines from the game's lists. A voice file that is in several lists is now changed in all of them
+
+v1.8.2 - 2026.12.28.2
+--------
+Mostly for Battlefront II, plus faster mod lists for every game. Battlefront II's ModData is rebuilt once on the next launch, other games keep theirs.
+
+Bug Fixes:
+- The Battlefront Expanded Instant Action Collection no longer crashes the game before the main menu. It now reaches the menu, and short matches on Tatooine, Endor and the Death Star worked with all three big Battlefront Expanded collections on. We couldn't test it further than that. It also needs the new More Model Memory option, see SWBF2 below
+- SWBF2: the cause of that crash was an accented letter in a mod's file names, and it could hit other mods too. It only happened when Windows uses UTF-8 or some Asian languages for all programs. Both big Battlefront Expanded collections had it, because of the é in Hero - Padme's file names
+- Launch Platform no longer stops the launch when the platform you picked isn't on your PC. The log says so and the game starts without it
+- The files DatapathFix leaves in the game folder (.orig.exe, .orig.par, .old and tmp) are now cleaned up at every launch, for Epic copies too. The game's own exe is put back first. If a store repair already made a new one, the old one is moved to Frosty's Backups folder (Steam/Epic untested)
+- Turning DatapathFix off in Options puts the game's own exe back right away. Before, that only happened the next time Frosty started, so the next launch could hang or start the game without mods (found by Persephone)
+- Launch Platform no longer waits forever at "Waiting for...". After 3 minutes without the launcher or the game, Frosty stops waiting and the log says why. Cancel also works while the game is starting (found by Persephone)
+- Linux: a ModData folder made by another Frosty version, like the Frosty Linux Patch, is now rebuilt. Before, Launch stopped with an error until you deleted the folder
+
 QoL:
+- Frosty now stops applying mods when the game's drive gets down to 10 GB free, and deletes the unfinished ModData so you get the space back. Before, a full drive ended in a crash. If the mods can't fit, it says so before it touches your ModData. Change the limit or turn it off with 'Keep Free Space on the Drive' (Options > Mods & ModData)
+- Installing a mod that doesn't fit on the drive with your Mods folder now says how much space it needs
+- A damaged or password protected archive gets a clear message instead of a technical error
+- If updating a mod fails part way, for example because its file is locked, the version you had stays installed
 - When you click Launch while the game is still running, you can now end it without launching it again (End Game Only). The question used to offer only end and launch
 - If a game is stuck while closing, Frosty now says so and what to do: wait a minute, try again, then restart the PC. Before, it said the game didn't close and could ask for admin rights that don't help. The Diagnostic Logging file shows the reason
 - If the EA app is stuck and the game doesn't start within a minute, Frosty now asks if it should restart the EA app and launch the game again. If the EA app is only updating or signing in, pick Keep Waiting. This works when Launch Options are set to EADesktop (Battlefront II copies from the EA app have that by default now)
 
 Performance:
+- Big mods in .7z, .rar and .zip files install much faster, because the archive is now unpacked once. Before, a .7z with many mods was unpacked again from the start for every file in it
+- SWBF2: big packs write much less data when you apply them. Files that many parts of the game share are now written once instead of once for each part, so ModData is smaller too. In our test, all three big Battlefront Expanded collections together took under a minute and 9 GB. Before, two of them took almost three minutes and 45 GB
 - Switching the layout or the theme is much faster, especially with many mods or big input folders
 - UI Version 2 with Categories turned off no longer slows the whole window down after you switch to it. It built every row of the mod list at once, now it only builds the ones you see
 - Sorting and filtering many mods no longer gets slower after leaving UI Version 2
@@ -36,23 +73,15 @@ General:
 - DatapathFix now turns itself off for copies that load mods without it: EA app copies, Steam copies of DAV and Dead Space, DAI and MEA Steam copies that launch through Steam, and Steam copies on Linux when Frosty is added to Steam as a non-Steam game. It happens once per game and the log says so. To use it anyway, turn it on again in Options > DatapathFix Options (Steam untested)
 - Epic copies and other Steam copies on Windows keep DatapathFix, since the EA app starts them without mods otherwise. The EA app can also install Epic copies, and those look like EA app copies. So if the Epic Games Launcher is on your PC, Frosty changes nothing and DatapathFix still asks its question
 - When DatapathFix is turned off by itself, Launch Platform is turned off with it if both were on. It was skipped before, and would start closing your launchers now
-- Launch Options no longer lists Origin, since EA shut it down in 2025 and replaced it with the EA app (EADesktop). If you still have Origin picked with Platform Launching on, it stays as it is and is marked as old
+
+SWBF2:
+- If Battlefront II freezes on its loading screen or characters are invisible with a very big collection, like the Battlefront Expanded ones, turn on the new More Model Memory option (Options > Star Wars Battlefront II). It's off by default, because only very big packs need more memory for models than the game sets aside. You don't need a separate memory mod or a changed initfs file. It only ever raises the limit, so a memory mod with a higher number keeps its own. ModData is rebuilt when you change it
+- EA app copies: mods now also load the first time the EA app starts the game. The EA app often starts Battlefront II twice, and the first start had no mods. Frosty turns on 'Platform Launching Enabled' and 'Keep Platform Launched' with EADesktop once for this. If you had changed those options yourself, they stay as they are. You can turn them off in Options > Launch Options, and they stay off
+- With these options on, Frosty restarts the EA app at every launch. Steam and Epic copies don't change. If the Epic Games Launcher is on your PC, Frosty can't tell the copies apart and changes nothing, so turn the options on yourself
 
 Dead Space:
 - The message about a slow first start comes back if you closed the game early that time, because the shaders may not be finished. It stops once the pack has run for three minutes. Before, it came only once per pack
 - If you click Launch while Dead Space is still in that slow start, the question says so, since a black screen is normal then
-
-SWBF2:
-- EA app copies: mods now also load the first time the EA app starts the game. The EA app often starts Battlefront II twice, and the first start had no mods. Frosty turns on 'Platform Launching Enabled' and 'Keep Platform Launched' with EADesktop once for this. If you had changed those options yourself, they stay as they are. You can turn them off in Options > Launch Options, and they stay off
-- With these options on, Frosty restarts the EA app at every launch. Steam and Epic copies don't change. If the Epic Games Launcher is on your PC, Frosty can't tell the copies apart and changes nothing, so turn the options on yourself
-- Mods whose files have an accented letter in their name no longer crash the game before the main menu. This only happened when Windows uses UTF-8 or some Asian languages for all programs. It hit both big Battlefront Expanded collections, because of the é in Hero - Padme's file names. ModData is rebuilt once
-
-Bug Fixes:
-- Launch Platform no longer stops the launch when the platform you picked isn't on your PC. The log says so and the game starts without it
-- The files DatapathFix leaves in the game folder (.orig.exe, .orig.par, .old and tmp) are now cleaned up at every launch, for Epic copies too. The game's own exe is put back first. If a store repair already made a new one, the old one is moved to Frosty's Backups folder (Steam/Epic untested)
-- Turning DatapathFix off in Options puts the game's own exe back right away. Before, that only happened the next time Frosty started, so the next launch could hang or start the game without mods (found by Persephone)
-- Launch Platform no longer waits forever at "Waiting for...". After 3 minutes without the launcher or the game, Frosty stops waiting and the log says why. Cancel also works while the game is starting (found by Persephone)
-- Linux: a ModData folder made by another Frosty version, like the Frosty Linux Patch, is now rebuilt. Before, Launch stopped with an error until you deleted the folder
 
 v1.8.1 - 2026.12.27.2
 --------
