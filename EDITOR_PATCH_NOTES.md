@@ -142,6 +142,7 @@ DAV:
 - Editor: voice files that closed the Editor when opened now open and play
 
 Bug Fixes:
+- Editor: an exported mod could have the values of some assets in the wrong places. It happened by chance and depended on what was open before. In Dragon Age: Inquisition, Skyhold lost most of its walls that way. A project saved with the fault is fine, but the mod has to be exported again
 - Editor: opening a file that isn't a Frosty project, or one that is badly damaged, froze the Editor. A message says so now, and what you had open stays
 - Editor: exported and played sounds no longer miss 24 thousandths of a second right after their start. Voice lines and music in Dragon Age: Inquisition and Veilguard had that gap
 - Editor: very loud effects no longer crackle in their loudest spots when played or exported

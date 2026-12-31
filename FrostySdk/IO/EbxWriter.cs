@@ -2,8 +2,10 @@
 using FrostySdk.Ebx;
 using System;
 using System.Collections;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 
 namespace FrostySdk.IO
@@ -54,6 +56,12 @@ namespace FrostySdk.IO
         protected NativeWriter m_boxedValueWriter = new NativeWriter(new MemoryStream());
 
         protected uint m_stringsLength = 0;
+
+        private static readonly ConcurrentDictionary<Type, PropertyInfo[]> s_properties = new ConcurrentDictionary<Type, PropertyInfo[]>();
+
+        // GetProperties can change its order while the program runs, the game needs the order of the type
+        internal static PropertyInfo[] PropertiesOf(Type type) => s_properties.GetOrAdd(type, t =>
+            t.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly).OrderBy(p => p.MetadataToken).ToArray());
 
         internal EbxBaseWriter(Stream inStream, EbxWriteFlags inFlags = EbxWriteFlags.None, bool leaveOpen = false)
             : base(inStream, leaveOpen)
@@ -186,7 +194,7 @@ namespace FrostySdk.IO
         {
             return s_fields.GetOrAdd(type, t =>
             {
-                PropertyInfo[] pis = t.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly);
+                PropertyInfo[] pis = PropertiesOf(t);
                 FieldDesc[] fields = new FieldDesc[pis.Length];
 
                 for (int i = 0; i < pis.Length; i++)
@@ -556,7 +564,7 @@ namespace FrostySdk.IO
                 return (ushort)index;
 
             EbxClassMetaAttribute cta = objType.GetCustomAttribute<EbxClassMetaAttribute>();
-            PropertyInfo[] allProps = objType.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
+            PropertyInfo[] allProps = PropertiesOf(objType);
             List<PropertyInfo> pis = new List<PropertyInfo>();
 
             foreach (PropertyInfo pi in allProps)
@@ -673,7 +681,7 @@ namespace FrostySdk.IO
             }
             else
             {
-                PropertyInfo[] allProps = type.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
+                PropertyInfo[] allProps = PropertiesOf(type);
                 List<PropertyInfo> pis = new List<PropertyInfo>();
 
                 foreach (PropertyInfo pi in allProps)
@@ -1373,7 +1381,7 @@ namespace FrostySdk.IO
                 objs.Add(obj);
             }
 
-            PropertyInfo[] pis = type.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly);
+            PropertyInfo[] pis = PropertiesOf(type);
             List<object> retObjects = new List<object>();
 
             foreach (PropertyInfo pi in pis)
@@ -1452,7 +1460,7 @@ namespace FrostySdk.IO
                 return (ushort)index;
 
             EbxClassMetaAttribute cta = objType.GetCustomAttribute<EbxClassMetaAttribute>();
-            PropertyInfo[] allProps = objType.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
+            PropertyInfo[] allProps = PropertiesOf(objType);
             List<PropertyInfo> pis = new List<PropertyInfo>();
 
             foreach (PropertyInfo pi in allProps)
@@ -1570,7 +1578,7 @@ namespace FrostySdk.IO
             }
             else
             {
-                PropertyInfo[] allProps = type.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
+                PropertyInfo[] allProps = PropertiesOf(type);
                 List<PropertyInfo> pis = new List<PropertyInfo>();
 
                 foreach (PropertyInfo pi in allProps)
@@ -1744,7 +1752,7 @@ namespace FrostySdk.IO
             if (objType.BaseType.Namespace == "FrostySdk.Ebx")
                 WriteClass(obj, objType.BaseType, writer);
 
-            PropertyInfo[] pis = objType.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
+            PropertyInfo[] pis = PropertiesOf(objType);
             EbxClass classType = classTypes[FindExistingClass(objType)];
 
             for (int i = 0; i < classType.FieldCount; i++)

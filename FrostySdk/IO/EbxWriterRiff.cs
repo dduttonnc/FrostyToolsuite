@@ -415,7 +415,7 @@ namespace FrostySdk.IO
                 m_objs.Add(obj);
             }
 
-            PropertyInfo[] pis = type.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly);
+            PropertyInfo[] pis = PropertiesOf(type);
             List<object> retObjects = new List<object>();
 
             foreach (PropertyInfo pi in pis)
@@ -592,7 +592,7 @@ namespace FrostySdk.IO
             }
 
             EbxClassMetaAttribute cta = objType.GetCustomAttribute<EbxClassMetaAttribute>();
-            PropertyInfo[] allProps = objType.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
+            PropertyInfo[] allProps = PropertiesOf(objType);
             List<PropertyInfo> pis = new List<PropertyInfo>();
 
             foreach (PropertyInfo pi in allProps)
@@ -724,7 +724,7 @@ namespace FrostySdk.IO
             }
             else
             {
-                PropertyInfo[] allProps = type.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
+                PropertyInfo[] allProps = PropertiesOf(type);
                 List<PropertyInfo> pis = new List<PropertyInfo>();
 
                 foreach (PropertyInfo pi in allProps)
@@ -1112,7 +1112,7 @@ namespace FrostySdk.IO
                 WriteClass(obj, objType.BaseType, startOffset, writer, false, reflectionClass, reflectionContext);
             }
 
-            PropertyInfo[] pis = objType.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
+            PropertyInfo[] pis = PropertiesOf(objType);
 
             // sort properties by field index for better accuracy
             IEnumerable<PropertyInfo> sortedPis = pis.OrderBy(p =>
@@ -1786,7 +1786,7 @@ namespace FrostySdk.IO
                 FixupClass(obj, objType.BaseType, startOffset, writer);
             }
 
-            PropertyInfo[] pis = objType.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
+            PropertyInfo[] pis = PropertiesOf(objType);
 
             // sort properties by field index for better accuracy
             IEnumerable<PropertyInfo> sortedPis = pis.OrderBy(p =>

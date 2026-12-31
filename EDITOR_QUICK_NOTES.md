@@ -97,6 +97,7 @@ The Editor has not been released yet. These changes will be in the first Editor 
 - Voice files that closed the Editor when opened now open and play
 
 ### Bug fixes
+- Exported mods no longer get values in the wrong places by chance (missing walls in DAI's Skyhold)
 - A file that isn't a project no longer freezes the Editor when you open it
 - Opening several textures or meshes quickly no longer closes the Editor
 - Highlight in the Mesh tab marks the right section
