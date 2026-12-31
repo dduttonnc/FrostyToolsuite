@@ -48,6 +48,7 @@ The Editor has not been released yet. These changes will be in the first Editor 
 
 ### UI (both layouts)
 - New Options window with groups on the left and a search, in the Original layout too. No one should be assaulted by that hot mess
+- The window at the start shows every step with its time, as in the Mod Manager. Options > Layout and Theme > Progress View has the short one
 
 ### QoL
 - Unreal layout: bookmark many assets at once and sort them into folders
@@ -63,6 +64,7 @@ The Editor has not been released yet. These changes will be in the first Editor 
 - Old plugins the Editor has replaced (Project Merger and EBX XML Import) are no longer loaded, and a message says what to use instead
 - Options > Editor: "Open .fbproject Files With This Editor" replaces "Set as Default Installation", and turning it off works now
 - The window opens where it was last time, on the same monitor, at the same size
+- Every start saves its log to the Logs folder, with the time of each step
 - Expand All and Collapse All buttons beside an asset's property filter, also in the right-click menu of a row
 - An × in the Data Explorer's two search boxes clears them
 - DAI: longbows, Bianca, Isabela's bow and the wide Orlesian dresses get the right skeleton by themselves, and batch export takes creatures and trees as shape only

@@ -47,6 +47,7 @@ UI:
 - Editor (Unreal layout): a box over the 3D view of a mesh lists the camera controls. Close it with the ×, and Show > Camera Controls brings it back
 - Editor (Unreal layout): Output Log has colors, a search and buttons for only the warnings or only the errors
 - Editor: Options has its groups on the left and a search. The Original layout gets the new Options window too. No one should be assaulted by that hot mess
+- Editor: the window at the start shows every step with its time, like the Mod Manager's, and what each CPU thread works on while the cache is built and the game is indexed. Simple under Options > Layout and Theme > Progress View brings the one line back
 - Editor (Unreal layout): it starts with a dark theme of its own and works with every other one. The Original layout keeps the theme you had
 
 QoL:
@@ -71,6 +72,7 @@ QoL:
 - Editor: old plugins the Editor has replaced with its own feature are no longer loaded, since they can slow it down or crash it. For now that's Project Merger (use File > Import Project...) and EBX XML Import (use right-click > Import, XML File). A message names each one the first time it's found and the Log window says it at every start. The files are left alone, so you can take them out of the Plugins folder yourself
 - Editor: the option 'Set as Default Installation' is now called 'Open .fbproject Files With This Editor' (Options > Editor). The box shows which program Windows really uses, so it is clear when another program or another copy of Frosty opens the files, and turning it off undoes it. Windows may ask once after you turn it on. Pick this Editor and Always
 - Editor: the window opens where it was last time, on the same monitor, at the same size and maximized or not. If that place is no longer on a screen it opens maximized on the main one, as before
+- Editor: the log is saved to the Logs folder at every start, like in the Mod Manager, and has the time of every step of the start, so it's easy to see what was slow
 - Editor: Expand All and Collapse All buttons beside the filter of an asset's properties. Right-click a row to do the same for that row and everything in it. One click opens up to 3000 rows so big assets don't freeze the Editor, and the next click opens more. Lists with more than 3000 entries stay closed until you open them yourself
 - Editor: a small × at the right edge of the Data Explorer's filter box and its "Name contains" box clears the box
 - Editor (DAI): the skeleton is also picked by itself for longbows, Bianca, Isabela's bow and the wide Orlesian dresses, in the export and import windows and in batch export

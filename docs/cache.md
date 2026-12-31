@@ -49,7 +49,7 @@ To make every player's cache for one game rebuild once, raise that game's `Cache
 4. Writes the .cache.
 5. The Editor (`additionalStartup`) then uses the index file, or makes it (`DoEbxIndexing`). The ebx are read on `WorkerPool` in the order they are on the drive, many with one read, and only their headers are looked at (`EbxHeader`). Patched ebx and anything unusual go through `EbxReader` one at a time. The results are put together in list order, since that decides which of two ebx with the same guid is kept. A .cache from an older Editor has the guids in it already and is used as it is.
 
-`LoadTimings` collects per-step times for the log. Veilguard has its own faster bundle reader (`CasAssetLoader.Veilguard.cs`). Every game's cache is read in blocks (`CacheReadStream`).
+`LoadTimings` collects per-step times for the log. The Editor adds a line for the whole start, with the type info and the strings too (`LoadDetailsPanel`). Veilguard has its own faster bundle reader (`CasAssetLoader.Veilguard.cs`). Every game's cache is read in blocks (`CacheReadStream`).
 
 ## The cache and applying mods
 

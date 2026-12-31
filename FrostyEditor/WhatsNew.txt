@@ -21,7 +21,7 @@ Editor
 - Veilguard strand hair: Export the strands to Blender, comb, cut or delete them there and import them back. The tiles show which hair is which
 - Bookmarks: Add many assets at once with Ctrl+B and sort them into folders
 - 3D view: Alt and left drag turn around a model, F puts all of it in view, and the camera flies at a speed that fits its size
-- First start: Building the cache and indexing a game is up to 6 times faster
+- First start: Building the cache and indexing a game is up to 6 times faster, and the window shows every step with its time
 - Shared cache folder: One folder for every Frosty version that has this option, so a new one doesn't build the cache again (Options > Performance)
 - Big folders: Folders with thousands of assets open without a freeze
 Scenery Editor

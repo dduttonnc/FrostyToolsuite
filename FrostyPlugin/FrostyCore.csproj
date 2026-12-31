@@ -309,6 +309,7 @@
     </Compile>
     <Compile Include="Controls\FrostyBaseEditor.cs" />
     <Compile Include="Controls\FrostyFileDialogs.cs" />
+    <Compile Include="Controls\LoadDetailsPanel.cs" />
     <Compile Include="Controls\FrostyHighlightTextblock.cs" />
     <Compile Include="Controls\FrostyImportExportBox.cs" />
     <Compile Include="Controls\FrostyPropertyGrid.cs" />

@@ -27,7 +27,7 @@ namespace FrostyEditor.Windows
     /// </summary>
     public partial class SplashWindow
     {
-        private class SplashWindowLogger : ILogger, INotifyPropertyChanged
+        private class SplashWindowLogger : ILogger, ILoadingListLogger, INotifyPropertyChanged
         {
             private SplashWindow parent;
 
@@ -111,8 +111,11 @@ namespace FrostyEditor.Windows
                 else
                 {
                     Status = fullText;
+                    parent.details.Log(fullText);
                 }
             }
+
+            public void LogLoadingList(string text) => parent.details.LogThreads(text);
 
             public void LogError(string text, params object[] vars)
             {
@@ -126,6 +129,13 @@ namespace FrostyEditor.Windows
         public SplashWindow()
         {
             InitializeComponent();
+
+            // [Fork] stay centered while the details make the window grow
+            SizeChanged += (s, e) =>
+            {
+                if (e.PreviousSize.Height > 0)
+                    Top -= (e.NewSize.Height - e.PreviousSize.Height) / 2;
+            };
 
             versionTextBlock.Text = Frosty.Core.App.Version;
             TaskbarProgress.For(this);
@@ -266,10 +276,12 @@ namespace FrostyEditor.Windows
             DiagnosticReport.LogProfile();
 
             // show the main editor window
+            details.Log("Opening the main window");
             MainWindow win = new MainWindow();
             Application.Current.MainWindow = win;
             win.Show();
 
+            App.Logger.Log(details.Finish());
             App.Logger.Log("Initialization complete");
             App.NotificationManager.Show("Initialization complete");
 

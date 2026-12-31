@@ -1,4 +1,5 @@
 using Frosty.Hash;
+using FrostySdk.Interfaces;
 using FrostySdk.IO;
 using FrostySdk.Managers.Entries;
 using System;
@@ -36,12 +37,17 @@ namespace FrostySdk.Managers
             private long lastUpdate = -1000;
             private int done;
 
+            // what each thread reads right now, for the Detailed progress view
+            private readonly ILoadingListLogger listLogger;
+            private readonly ConcurrentDictionary<int, string> reading = new ConcurrentDictionary<int, string>();
+
             private int oneByOne;
             public int OneByOne => oneByOne;
 
             public EbxIndexer(AssetManager inParent, EbxAssetEntry[] inEntries)
             {
                 parent = inParent;
+                listLogger = parent.m_logger as ILoadingListLogger;
                 entries = inEntries;
                 headers = new EbxHeader[entries.Length];
             }
@@ -90,6 +96,7 @@ namespace FrostySdk.Managers
                     int first = start;
                     jobs.Add(() =>
                     {
+                        Reading("patched files", Math.Min(BatchSize, others.Count - first));
                         for (int i = first; i < Math.Min(first + BatchSize, others.Count); i++)
                         {
                             headers[others[i]] = ReadAlone(entries[others[i]]);
@@ -99,11 +106,19 @@ namespace FrostySdk.Managers
                 }
 
                 WorkerPool.ForEach(jobs, job => job());
+                listLogger?.LogLoadingList("");
                 return headers;
+            }
+
+            private void Reading(string name, int count)
+            {
+                if (listLogger != null)
+                    reading[Thread.CurrentThread.ManagedThreadId] = name + "  (" + count + " ebx)";
             }
 
             private void ReadRun(Place[] places, int first, int last, int length)
             {
+                Reading(Path.GetFileName(Path.GetDirectoryName(places[first].Path)) + "/" + Path.GetFileName(places[first].Path), last - first);
                 if (!buffers.TryTake(out byte[] buffer) || buffer.Length < length)
                     buffer = new byte[Math.Max(RunSize, length)];
 
@@ -208,6 +223,7 @@ namespace FrostySdk.Managers
                     double percent = count / (double)entries.Length * 100.0;
                     parent.WriteToLog("Initial load - Indexing data ({0}%)", (int)percent);
                     parent.WriteToLog("progress:{0}", percent);
+                    listLogger?.LogLoadingList(string.Join("\n", reading.OrderBy(r => r.Key).Select(r => r.Value)));
                 }
                 finally
                 {

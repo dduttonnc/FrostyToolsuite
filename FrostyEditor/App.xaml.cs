@@ -275,6 +275,8 @@ namespace FrostyEditor
             EditorOptionsData.ApplyPerformanceSettings();
             EditorOptionsData.ApplyCacheFolder();
             EditorOptionsData.ApplyLogCleanup();
+            // [Fork] the log is always saved to the Logs folder, like in the Mod Manager
+            FrostySdk.DiagnosticLog.StartLogFile(FrostySdk.DiagnosticLog.LogsFolder, (Logger as FrostyCore.FrostyLogger)?.LogText);
             EditorOptionsData.ApplyDiagnosticSetting();
             EditorOptionsData.ApplyTheme();
             EditorOptionsData.ApplyColumnDividers();
