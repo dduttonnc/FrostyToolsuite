@@ -53,7 +53,7 @@ namespace Frosty.Core.Windows
             new[] { "System", "Performance", "Logging", "Updates", "Export to XML", "Discord RPC" },
         };
 
-        private static readonly Type[] gamePageTypes = { typeof(DaiPatchVersionOptionsData), typeof(VeilguardOptionsData), typeof(DeadSpaceOptionsData), typeof(MirrorsEdgeOptionsData) };
+        private static readonly Type[] gamePageTypes = { typeof(DaiPatchVersionOptionsData), typeof(VeilguardOptionsData), typeof(DeadSpaceOptionsData), typeof(MirrorsEdgeOptionsData), typeof(BattlefrontOptionsData) };
 
         private static readonly Dictionary<string, string> entryIcons = new Dictionary<string, string>
         {

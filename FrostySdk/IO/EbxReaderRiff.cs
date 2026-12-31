@@ -106,13 +106,14 @@ namespace FrostySdk.IO
 
     public class EbxReaderRiff : EbxReaderV2
     {
-        private List<uint> dataOffsets = new List<uint>();
+        internal List<uint> dataOffsets = new List<uint>();
         private List<uint> pointerOffsets = new List<uint>();
         private List<uint> resourceRefOffsets = new List<uint>();
         private List<uint> importOffsets = new List<uint>();
         private List<uint> typeInfoOffsets = new List<uint>();
 
-        private long dataStartOffset;
+        internal long dataStartOffset;
+        internal long ebxxEntriesOffset;
 
 
         public EbxReaderRiff(Stream InStream, FileSystemManager fs, bool inPatched)
@@ -260,6 +261,7 @@ namespace FrostySdk.IO
             uint ebxxSize = ReadUInt();
             arrayCount = ReadUInt();
             boxedValuesCount = ReadUInt();
+            ebxxEntriesOffset = Position;
 
             for (int i = 0; i < arrayCount; i++)
             {

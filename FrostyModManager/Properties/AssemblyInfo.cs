@@ -50,6 +50,6 @@ using System.Windows;
 // by using the '*' as shown below:
 // [assembly: AssemblyVersion("1.0.*")]
 [assembly: AssemblyVersion("1.0.7.0")]
-[assembly: AssemblyFileVersion("1.8.1.0")]
+[assembly: AssemblyFileVersion("1.8.3.0")]
 // [Fork] version shown to players; the two above stay 4-part
-[assembly: AssemblyInformationalVersion("1.8.1")]
+[assembly: AssemblyInformationalVersion("1.8.3")]

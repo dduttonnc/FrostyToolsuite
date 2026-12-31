@@ -199,6 +199,14 @@ Bug Fixes:
 - Editor: messages in the corner show all of a long text
 - Editor: the type picker reacts to the first click after a search
 
+v1.8.3 - 2026.12.30.2
+--------
+The Editor was not released in this version.
+
+v1.8.2 - 2026.12.28.2
+--------
+The Editor was not released in this version.
+
 v1.8.1 - 2026.12.27.2
 --------
 The Editor was not released in this version.

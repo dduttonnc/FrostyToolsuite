@@ -295,13 +295,13 @@ namespace Frosty.ModSupport
 
             private void Run()
             {
+                NativeWriter casWriter = null;
                 try
                 {
                     string tocPath = parent.m_fs.ResolvePath(SuperBundle + ".toc");
                     string newTocPath = tocPath.Replace("patch\\win32", parent.m_modDirName.ToLower() + "\\patch\\win32");
 
                     TocFile toc = new TocFile(parent.m_fs.ResolvePath(SuperBundle + ".toc"), parent);
-                    NativeWriter casWriter = null;
                     int casFileIndex = 0;
 
                     string sbPath = parent.m_fs.ResolvePath(SuperBundle + ".sb");
@@ -463,6 +463,7 @@ namespace Frosty.ModSupport
                 catch (Exception e)
                 {
                     Exception = e;
+                    CloseAfterError(casWriter);
                 }
             }
 

@@ -731,12 +731,11 @@ namespace FrostyModManager
             bool HasNew(string path) => newCategories.Any(category => ModCategoryGrouping.Nested ? ModCategoryGrouping.IsSameOrInside(category, path) : string.Equals(category, path, StringComparison.OrdinalIgnoreCase));
 
             List<V2Category> list = new List<V2Category> { new V2Category(null, "All Mods", availableMods.Count, 0) { IsNew = newCategories.Count > 0 } };
-            // [DAV fix] Needs Custom Swap Library, under All Mods
-            if (modCategories.RootGroup)
-            {
-                string root = ModCategoryGrouping.RootDescriptionCategory;
-                list.Add(new V2Category(root, RootGroupName, availableMods.Count(modCategories.InRootGroup), 0, tree, false, false) { IsNew = HasNew(root) });
-            }
+            // [DAV fix] Needs Custom Swap Library, under All Mods or at the bottom
+            string root = ModCategoryGrouping.RootDescriptionCategory;
+            V2Category rootGroup = modCategories.RootGroup ? new V2Category(root, RootGroupName, availableMods.Count(modCategories.InRootGroup), 0, tree, false, false) { IsNew = HasNew(root) } : null;
+            if (rootGroup != null && !modCategories.RootGroupLast)
+                list.Add(rootGroup);
             foreach (string path in paths)
             {
                 if (tree && paths.Any(parent => V2Folded(parent) && IsInside(path, parent)))
@@ -752,6 +751,8 @@ namespace FrostyModManager
             // [Fork] Input Mod Folders; not while the drawer shows them
             if (notInstalledMods.Count > 0 && !drawerOpen)
                 list.Add(new V2Category(InputMods.Category, InputMods.Category, notInstalledMods.Count(mod => !mod.IsPlaceholder), 0, tree, false, false));
+            if (rootGroup != null && modCategories.RootGroupLast)
+                list.Add(rootGroup);
 
             string signature = string.Join("|", list.Select(c => c.Path + ":" + c.Count + ":" + c.IsFolded + ":" + c.IsNew));
             if (signature == v2CategorySignature)

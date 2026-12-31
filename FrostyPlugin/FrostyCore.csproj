@@ -249,6 +249,7 @@
     <Compile Include="Commands\ItemDoubleClickCommand.cs" />
     <Compile Include="Config.cs" />
     <Compile Include="DaiPatchVersion.cs" />
+    <Compile Include="DatapathFixFiles.cs" />
     <Compile Include="DeadSpaceOtherFrosty.cs" />
     <Compile Include="InstanceMarks.cs" />
     <Compile Include="DiagnosticReport.cs" />

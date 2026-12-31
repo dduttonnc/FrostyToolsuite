@@ -53,7 +53,7 @@ namespace FrostySdk.IO
         private Dictionary<string, uint> m_riffStringOffsets = new Dictionary<string, uint>();
         private RiffEbxSection m_ebxSection = RiffEbxSection.EBX;
 
-        private sealed class ReflectionContext
+        internal sealed class ReflectionContext
         {
             private readonly EbxSharedTypeDescriptors descriptors;
             private readonly ulong[] fieldPath;
@@ -2136,7 +2136,7 @@ namespace FrostySdk.IO
             return hashes.Count == expectedCount ? hashes[index] : 0;
         }
 
-        private static EbxSharedTypeDescriptors GetSharedTypeDescriptors(EbxClass classType)
+        internal static EbxSharedTypeDescriptors GetSharedTypeDescriptors(EbxClass classType)
         {
             return classType.SecondSize == 1
                 ? EbxReaderV2.patchStd

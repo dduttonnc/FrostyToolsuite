@@ -79,6 +79,14 @@ namespace Frosty.Core.Windows
         [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
         public CustomComboData<string, string> MaxCasFileSize { get; set; }
 
+        // [Fork] Off gives the old behaviour: the build only stops once the drive is full
+        [Category("Mods & ModData")]
+        [DisplayName("Keep Free Space on the Drive")]
+        [Description("Applying mods stops when the game's drive would have less free space than this. The unfinished ModData is removed and your game files aren't changed. Big mods need several GB each. When off, Frosty only stops once the drive is full.")]
+        [EbxFieldMeta(EbxFieldType.Struct)]
+        [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
+        public CustomComboData<string, string> MinFreeSpace { get; set; }
+
         [Category("Launch")]
         [DisplayName("Disable Launch Process Check")]
         [Description("Disable the functionality to check if a process is already running when trying to launch")]
@@ -118,7 +126,7 @@ namespace Frosty.Core.Windows
         // [Fork] off gives the old behaviour: refuse to launch while the game is running
         [Category("Launch")]
         [DisplayName("Terminate Stuck Game")]
-        [Description("If the game is still running in the background when you launch, Frosty offers to end it and then launch. Anything not saved in the game is lost. When off, Frosty asks whether to turn this on and end the game. Not used while Disable Launch Process Check is on.")]
+        [Description("If the game is still running in the background when you launch, Frosty offers to end it and launch it again, or only end it. Anything not saved in the game is lost. When off, Frosty asks whether to turn this on and end the game. Not used while Disable Launch Process Check is on.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool TerminateStuckGame { get; set; } = true;
 
@@ -296,6 +304,10 @@ namespace Frosty.Core.Windows
             MaxCasFileSize = new CustomComboData<string, string>(sizes, sizes);
             MaxCasFileSize.SelectedIndex = sizes.IndexOf(Config.Get<string>("MaxCasFileSize", "1GB"));
 
+            List<string> spaceValues = new List<string>() { "20", "10", "5", "2", "1", "0" };
+            MinFreeSpace = new CustomComboData<string, string>(spaceValues, spaceValues.Select(v => v == "0" ? "Off" : v + " GB").ToList());
+            MinFreeSpace.SelectedIndex = Math.Max(0, spaceValues.IndexOf(Config.Get<string>("MinFreeSpaceGB", "10")));
+
             DisableLaunchProcessCheck = Config.Get<bool>("DisableLaunchProcessCheck", false);
             DisableShaderCacheSymLink = Config.Get<bool>("DisableShaderCacheSymLink", false);
             UseSteamProtocol = Config.Get<bool>("UseSteamProtocol", false);
@@ -351,6 +363,7 @@ namespace Frosty.Core.Windows
             // [Fork] applying mods uses the Performance options; drop the old separate setting
             Config.Remove("ApplyingThreadCount");
             Config.Add("MaxCasFileSize", MaxCasFileSize.SelectedName);
+            Config.Add("MinFreeSpaceGB", MinFreeSpace.SelectedValue);
 
             Config.Add("DisableLaunchProcessCheck", DisableLaunchProcessCheck);
             Config.Add("DisableShaderCacheSymLink", DisableShaderCacheSymLink);
@@ -394,7 +407,7 @@ namespace Frosty.Core.Windows
             new[] { "Export to XML", nameof(ExportTabSize), nameof(ExportWithOffsets) },
             new[] { "Discord RPC", nameof(DiscordEnabled), nameof(DiscordHideProject), nameof(DiscordHideAsset) },
             new[] { "Launch", nameof(UseSteamProtocol), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(CommandLineArgs) },
-            new[] { "Mods & ModData", nameof(MaxCasFileSize), nameof(UseAltSymLink) },
+            new[] { "Mods & ModData", nameof(MinFreeSpace), nameof(MaxCasFileSize), nameof(UseAltSymLink) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
             new[] { "Interface", nameof(Layout), nameof(StartWith), nameof(Snapping), nameof(TilePictures), nameof(PreviewTab), nameof(Theme), nameof(DragonAgeDayTheme), nameof(ColumnDividers), nameof(SmoothResize), nameof(ProgressView) },
             new[] { "Performance", nameof(WorkerPriority), nameof(WorkerThreads) },
@@ -942,13 +955,13 @@ namespace Frosty.Core.Windows
         private static readonly string[][] categoryLayout =
         {
             new[] { "Launch", nameof(UseSteamProtocol), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(PostLaunchBehavior), nameof(CommandLineArgs) },
-            new[] { "Mods & ModData", nameof(ConfirmStopApply), nameof(WarnModConflicts), nameof(ReportOtherGameVersions), nameof(ShowWarningsAgain), nameof(MaxCasFileSize), nameof(UseAltSymLink) },
+            new[] { "Mods & ModData", nameof(ConfirmStopApply), nameof(WarnModConflicts), nameof(ReportOtherGameVersions), nameof(ShowWarningsAgain), nameof(MinFreeSpace), nameof(MaxCasFileSize), nameof(UseAltSymLink) },
             new[] { "Mods & ModData/Mod Folders", nameof(UseCustomModsDirectory), nameof(CustomModsDirectory), nameof(InputModFolders), nameof(InputDuplicates), nameof(KeepDrawerOpen) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
             new[] { "Theme", nameof(Layout), nameof(Theme), nameof(IconSet), nameof(FontSize), nameof(ColumnDividers), nameof(CenterPaneArt) },
             new[] { "Dragon Age Day", nameof(DragonAgeDayTheme), nameof(DragonAgeDaySplash) },
             new[] { "Main Window", nameof(FloatingPanes), nameof(MovePanesTogether), nameof(ToolbarTools), nameof(ShortcutButton), nameof(LogWrap), nameof(SmoothResize) },
-            new[] { "Main Window/Mod Lists", nameof(ModTooltips), nameof(FollowSelection), nameof(HighlightNewMods), nameof(FilterAsYouType), nameof(RootDescriptionGroup), nameof(ManualCategories) },
+            new[] { "Main Window/Mod Lists", nameof(ModTooltips), nameof(FollowSelection), nameof(HighlightNewMods), nameof(FilterAsYouType), nameof(RootDescriptionGroup), nameof(RootDescriptionGroupLast), nameof(ManualCategories) },
             new[] { "Startup and Loading", nameof(RememberChoice), nameof(SingleInstance), nameof(ProfileView), nameof(ProgressView) },
             new[] { "Performance", nameof(WorkerPriority), nameof(WorkerThreads) },
             new[] { "Updates", nameof(UpdateCheck) },
@@ -1122,6 +1135,14 @@ namespace Frosty.Core.Windows
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool RootDescriptionGroup { get; set; } = true;
 
+        // [DAV fix] off keeps the group at the top
+        [Category("Interface")]
+        [DisplayName("Swap Library Group at the Bottom")]
+        [Description("Moves the group with your Veilguard swap mods (Swap Mods or Needs Custom Swap Library) from the top of Available Mods to the very bottom, below every other category. Your load order stays the same. Off by default.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        [DependsOn("RootDescriptionGroup")]
+        public bool RootDescriptionGroupLast { get; set; } = false;
+
         public static void ApplyModTooltips()
         {
             if (Application.Current != null)
@@ -1290,6 +1311,7 @@ namespace Frosty.Core.Windows
             HighlightNewMods = Config.Get<bool>("HighlightNewMods", true);
             FilterAsYouType = Config.Get<bool>("FilterAsYouType", true);
             RootDescriptionGroup = Config.Get<bool>("RootDescriptionGroup", true);
+            RootDescriptionGroupLast = Config.Get<bool>("RootDescriptionGroupLast", false);
             ToolbarTools = Config.Get<bool>("ToolbarTools", true);
             ShortcutButton = Config.Get<bool>("ShortcutButton", true);
             CenterPaneArt = Config.Get<bool>("CenterPaneArt", false);
@@ -1344,6 +1366,7 @@ namespace Frosty.Core.Windows
             Config.Add("HighlightNewMods", HighlightNewMods);
             Config.Add("FilterAsYouType", FilterAsYouType);
             Config.Add("RootDescriptionGroup", RootDescriptionGroup);
+            Config.Add("RootDescriptionGroupLast", RootDescriptionGroupLast);
             Config.Add("ToolbarTools", ToolbarTools);
             Config.Add("ShortcutButton", ShortcutButton);
             Config.Add("CenterPaneArt", CenterPaneArt);
@@ -1514,6 +1537,31 @@ namespace Frosty.Core.Windows
         }
     }
 
+    // [SWBF2 fix] room for big character packs
+    [DisplayName("Star Wars Battlefront II")]
+    public class BattlefrontOptionsData : OptionsExtension
+    {
+        public const string ModelMemoryKey = "BattlefrontMoreModelMemory";
+
+        [Category("Mods")]
+        [DisplayName("More Model Memory")]
+        [Description("Battlefront II only sets aside a fixed amount of graphics memory for models. Very big packs, like the Battlefront Expanded collections, need more. Without it the game can freeze on its loading screen, or characters can be invisible.\r\n\r\nWhen on, the game may use up to about 1 GB for models instead of about 300 MB. Leave it off if you don't have such packs, or if your graphics card has little memory.\r\n\r\nThis only ever raises the limit. If a mod or your own game file sets a higher one, that one stays. The game's own files aren't changed. Changing this rebuilds ModData on the next launch.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool MoreModelMemory { get; set; } = false;
+
+        public override void Load()
+        {
+            base.Load();
+            MoreModelMemory = Config.Get<bool>(ModelMemoryKey, false, ConfigScope.Game);
+        }
+
+        public override void Save()
+        {
+            base.Save();
+            Config.Add(ModelMemoryKey, MoreModelMemory, ConfigScope.Game);
+        }
+    }
+
     // [DS fix] Dead Space runs from ModData, so add-ons in the game folder are linked there
     [DisplayName("Dead Space")]
     public class DeadSpaceOptionsData : OptionsExtension
@@ -1539,7 +1587,7 @@ namespace Frosty.Core.Windows
 
         [Category("Launch")]
         [DisplayName("Show the First Start Message")]
-        [Description("The first start of a new pack takes longer, because Dead Space has to prepare its shaders again. The screen can stay black for a minute or longer. When on, Frosty tells you before that start, so it doesn't look like the game locked up.\r\n\r\nTicking \"Don't ask again\" on the message turns this off.")]
+        [Description("The first start of a new pack takes longer, because Dead Space has to prepare its shaders again. The screen can stay black for a minute or longer. When on, Frosty tells you before that start, so it doesn't look like the game locked up. The message comes back if that start was cut short.\r\n\r\nTicking \"Don't ask again\" on the message turns this off.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool FirstStartMessage { get; set; } = true;
 
@@ -1601,6 +1649,7 @@ namespace Frosty.Core.Windows
         public const string SteamNoRestartAskKey = "SteamNoRestartAsk";
         public const string CombineSwapModsKey = "DavCombineSwapMods";
         public const string DepthRepairKey = "DavDepthRepair";
+        public const string FillListIdsKey = "DavFillListIds";
 
         [Category("Launch")]
         [DisplayName("Early Mod Loader")]
@@ -1628,6 +1677,12 @@ namespace Frosty.Core.Windows
         public CustomComboData<string, string> DepthRepair { get; set; }
 
         [Category("Mods")]
+        [DisplayName("Fill In Missing IDs (Experimental)")]
+        [Description("Some older Veilguard mods crash the game unless DAVExtender (DEX) is installed, because their files have no IDs on their lists. When on, Frosty fills in the IDs from the game's own type list while applying mods. Nothing else in the mod is changed or removed, and the mod files stay as they are.\r\n\r\nMods that come with a DEX script still need DEX.\r\n\r\nChanging this rebuilds ModData on the next launch.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool FillListIds { get; set; } = false;
+
+        [Category("Mods")]
         [DisplayName("Combine Swap Mods (Experimental)")]
         [Description("Swap mods change the root description file to add the bundles they need (most often outfit, hair and character swaps, but also some animation and lighting mods), and normally only the bundles of the mod that wins the load order are used. When on, Frosty adds the bundles of every applied swap mod to the game's own list while applying mods, so you don't need to make a custom swap library. The mod files aren't changed.\r\n\r\nExperimental: may not work with all mods. Some setups need the bundles in a set order, and the winning mod's order is kept. If a mod still doesn't show, turn this off and make a custom swap library (Help > Guides). Changing this rebuilds ModData on the next launch.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
@@ -1640,6 +1695,7 @@ namespace Frosty.Core.Windows
             SteamNoRestart = Config.Get<bool>(SteamNoRestartKey, false);
             SteamNoRestartAsk = Config.Get<bool>(SteamNoRestartAskKey, true);
             CombineSwapMods = Config.Get<bool>(CombineSwapModsKey, true);
+            FillListIds = Config.Get<bool>(FillListIdsKey, false, ConfigScope.Game);
 
             // the same list as the dropdown on the Load Profile window
             DepthRepair = new CustomComboData<string, string>(new List<string> { "1", "0" },
@@ -1655,6 +1711,7 @@ namespace Frosty.Core.Windows
             Config.Add(SteamNoRestartAskKey, SteamNoRestartAsk);
             Config.Add(CombineSwapModsKey, CombineSwapMods);
             Config.Add(DepthRepairKey, int.Parse(DepthRepair.SelectedValue), ConfigScope.Game);
+            Config.Add(FillListIdsKey, FillListIds, ConfigScope.Game);
         }
     }
 
@@ -1832,6 +1889,8 @@ namespace Frosty.Core.Windows
                 optionDataList.Add(new MirrorsEdgeOptionsData());
             if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard))
                 optionDataList.Add(new VeilguardOptionsData());
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.StarWarsBattlefrontII))
+                optionDataList.Add(new BattlefrontOptionsData());
 
             // Add plugin settings
             foreach (var optionExtType in App.PluginManager.OptionsExtensions)
@@ -1900,6 +1959,7 @@ namespace Frosty.Core.Windows
             }
 
             Config.Save();
+            App.PluginManager.CleanUpTurnedOffDatapathFix();
 
             // the Editor's Share Settings With Mod Manager may have changed
             SharedConfig.Refresh(true);

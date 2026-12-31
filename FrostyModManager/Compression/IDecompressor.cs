@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.IO;
 
 namespace FrostyModManager.Compression
@@ -55,7 +56,7 @@ namespace FrostyModManager.Compression
 
         IEnumerable<CompressedFileInfo> EnumerateFiles();
         byte[] DecompressToMemory(CompressedFileInfo fileInfo);
-        byte[] DecompressStart(CompressedFileInfo fileInfo, int maxBytes);
+        void DecompressFiles(ICollection<CompressedFileInfo> files, string folder, Action<int> progress);
         void DecompressToFile(CompressedFileInfo fileInfo, string filename);
     }
 }

@@ -111,6 +111,7 @@
     <Compile Include="IO\DbWriter.cs" />
     <Compile Include="IO\EbxReader.cs" />
     <Compile Include="IO\EbxReaderRiff.cs" />
+    <Compile Include="IO\EbxReflectionIds.cs" />
     <Compile Include="IO\EbxReaderV2.cs" />
     <Compile Include="IO\EbxSharedTypeDescriptors.cs" />
     <Compile Include="IO\EbxWriterRiff.cs" />
