@@ -23,6 +23,7 @@ namespace Frosty.Controls
 
         public FrostyDockableWindow()
         {
+            FrostyThemeManager.UsePopupBar(this);
         }
 
         protected override double CaptionAreaHeight => 22;

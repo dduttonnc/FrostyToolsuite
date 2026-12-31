@@ -14,6 +14,27 @@ Frosty Editor changes have their own notes: [EDITOR_PATCH_NOTES.md](https://gith
 
 One Frosty Mod Manager for Dragon Age: Inquisition (DAI), Dragon Age: The Veilguard (DAV) and Mass Effect: Andromeda (MEA), also tested with Dead Space (2023), Star Wars Battlefront (2015), Star Wars Battlefront II (SWBF2), Mirror's Edge Catalyst and Need for Speed Unbound (NFS Unbound). https://github.com/dduttonnc/FrostyToolsuite
 
+3.0, not released yet
+--------
+UI:
+- New Original layout (Options > Appearance, or the Themes menu): the look Frosty had before the themes, with every newer feature in it. Themes are greyed out while it's on, and your theme comes back when you pick another layout. Options and Load Profile keep their usual look, in the Original grays
+- New Unreal layout (Options > Appearance, or the Themes menu): a dark working layout in the style of Unreal Engine 5. The load order is on top with columns for category, author and version. Your mods are below it as picture tiles or as a list, with a tab for the mods that are not installed yet. The details of the picked mod and the log stay open on the right. The panels can be resized, a button makes the load order or the mods use all the room, and another one puts the two lists side by side (idea from flowersforthemachines)
+- The tiles in the Unreal layout come in three sizes: Small, Medium and Large. Small is the default, with the name next to a small icon, so many more mods fit on the screen. The small arrow next to the tiles button changes the size (idea from flowersforthemachines)
+- New Unreal theme, dark greys with blue. The Unreal layout starts with it and remembers its own theme, so your other layouts keep theirs. It works with every other theme too
+- New Workbench layout (Options > Appearance, or the Themes menu): a plain working layout with two tables. Your mods are on the left with columns for author, version, In pack and link, the load order is on the right with a tick box per mod. The details of the picked mod, its files and Resources are under the load order. The lines between the panels and the columns can be dragged, and Frosty remembers the sizes
+- New Workbench theme, slate greys with a steel blue. The Workbench layout starts with it and remembers its own theme too
+- The layouts have names now: Original, Modern Frosty (was UI Version 1, still the default), Workbench, Unreal and Defunct (was UI Version 2)
+
+QoL:
+- Right-click one or more mods and pick Apply to add them to the current pack. It does the same as the Apply Mod(s) button and works in every layout
+- Right-click mods in Not Installed and pick Install and Apply to do both in one go. If one of them can't be installed, the others still are, and the Installation Report names the one that failed
+- The message about files that are gone from your input folders now names them
+
+Bug Fixes:
+- Floating Panes: the top bar and the other two windows no longer cover each other after switching to a layout with a taller bar
+- The text in the mod lists no longer turns bold after you switch tabs
+- A mod you turn off with its tick box turns grey right away in the layouts that show it that way. Before, it only did after the list was drawn again
+
 v1.9 (not released yet)
 --------
 DAV:

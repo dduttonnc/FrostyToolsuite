@@ -94,7 +94,7 @@ namespace Frosty.Controls
             lock (drawn)
             {
                 drawn.Clear();
-                GlyphTypeface font = (Current != Original) ? LoadFont(FontPath(Current)) : null;
+                GlyphTypeface font = (Current != Original && !FrostyThemeManager.HasLook) ? LoadFont(FontPath(Current)) : null;
                 if (font != null)
                 {
                     foreach (KeyValuePair<string, Picture> picture in pictures)

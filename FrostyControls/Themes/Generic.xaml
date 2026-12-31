@@ -10,6 +10,8 @@
         <ResourceDictionary Source="/FrostyControls;component/Themes/Colors/Dark.xaml" />
     </ResourceDictionary.MergedDictionaries>
 
+    <!-- [Fork] the accent line under the title bar -->
+    <sys:Double x:Key="TitlebarLineHeight">2</sys:Double>
     <FontFamily x:Key="IconFontFamily">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
     <!-- [Fork] the Icons option replaces both: the Lucide font has no pixel hints, so it is drawn smooth -->
     <TextRenderingMode x:Key="IconTextRenderingMode">Aliased</TextRenderingMode>
@@ -3127,7 +3129,9 @@
                                         </Canvas>
                                     </Viewbox>
                                     <!--<Image x:Name="windowIcon" Source="{Binding RelativeSource={RelativeSource Mode=FindAncestor, AncestorType={x:Type Window}}, Path=Icon}" Width="16" Height="16" HorizontalAlignment="Left" Margin="3,0,3,0" RenderOptions.BitmapScalingMode="HighQuality" />-->
-                                    <TextBlock Text="{Binding RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type Window}}, Path=Title}"
+                                    <TextBlock x:Name="titleText"
+                                               Visibility="Collapsed"
+                                               Text="{Binding RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type Window}}, Path=Title}"
                                                Foreground="{DynamicResource FontColor}"
                                                VerticalAlignment="Center"
                                                Margin="8,0,3,0"
@@ -3137,6 +3141,21 @@
                                 </StackPanel>
                                 <Label x:Name="dragLabel"
                                        Margin="0" />
+                                <DockPanel x:Name="titleBarPanel"
+                                           Margin="38,0,194,0">
+                                    <ContentPresenter DockPanel.Dock="Left"
+                                                      Content="{TemplateBinding TitleBarContent}"
+                                                      VerticalAlignment="Center"
+                                                      WindowChrome.IsHitTestVisibleInChrome="True" />
+                                    <TextBlock Text="{Binding RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type Window}}, Path=Title}"
+                                               Foreground="{DynamicResource SecondaryFontBrush}"
+                                               HorizontalAlignment="Right"
+                                               VerticalAlignment="Center"
+                                               Margin="24,0,0,0"
+                                               FontSize="12"
+                                               TextTrimming="CharacterEllipsis"
+                                               IsHitTestVisible="False" />
+                                </DockPanel>
                                 <StackPanel Orientation="Horizontal"
                                             HorizontalAlignment="Right"
                                             WindowChrome.IsHitTestVisibleInChrome="True">
@@ -3202,7 +3221,7 @@
                                         </Button.Content>
                                     </Button>
                                 </StackPanel>
-                                <Border Height="2"
+                                <Border Height="{DynamicResource TitlebarLineHeight}"
                                         VerticalAlignment="Bottom"
                                         Background="{DynamicResource AccentGradientBrush}"
                                         IsHitTestVisible="False" />
@@ -3214,6 +3233,15 @@
                         </Grid>
                     </Grid>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="TitleBarContent"
+                                 Value="{x:Null}">
+                            <Setter Property="Visibility"
+                                    TargetName="titleBarPanel"
+                                    Value="Collapsed" />
+                            <Setter Property="Visibility"
+                                    TargetName="titleText"
+                                    Value="Visible" />
+                        </Trigger>
                         <Trigger Property="WindowState"
                                  Value="Maximized">
                             <Setter Property="Visibility"
@@ -3340,7 +3368,7 @@
                                                         Width="0" />
                                             </StackPanel>
                                             <Border Grid.ColumnSpan="2"
-                                                    Height="2"
+                                                    Height="{DynamicResource TitlebarLineHeight}"
                                                     VerticalAlignment="Bottom"
                                                     Background="{DynamicResource AccentGradientBrush}"
                                                     IsHitTestVisible="False" />
@@ -3438,7 +3466,7 @@
                                                 VerticalAlignment="Center"
                                                 Margin="0,-1,3,0">
                                         <Button x:Name="closeButton"
-                                                Style="{StaticResource GhostButtonStyle}"
+                                                Style="{DynamicResource GhostButtonStyle}"
                                                 Width="16"
                                                 Height="16"
                                                 Padding="0"
@@ -3810,7 +3838,7 @@
                                                VerticalAlignment="Stretch"
                                                Grid.ColumnSpan="3" />
                                         <Button x:Name="PART_CloseButton"
-                                                Style="{StaticResource GhostButtonStyle}"
+                                                Style="{DynamicResource GhostButtonStyle}"
                                                 Background="Transparent"
                                                 Foreground="{TemplateBinding Foreground}"
                                                 Padding="0"
@@ -3943,7 +3971,7 @@
                                 BorderThickness="0,1,0,0">
                             <Grid>
                                 <Button x:Name="PART_MessageBoxOk"
-                                        Style="{StaticResource AccentButtonStyle}"
+                                        Style="{DynamicResource AccentButtonStyle}"
                                         Content="OK"
                                         Margin="8,7,8,8"
                                         HorizontalAlignment="Right"
@@ -3975,7 +4003,7 @@
                                 </StackPanel>
 
                                 <Button x:Name="PART_MessageBoxYes"
-                                        Style="{StaticResource AccentButtonStyle}"
+                                        Style="{DynamicResource AccentButtonStyle}"
                                         Content="{Binding YesText, RelativeSource={RelativeSource AncestorType={x:Type ctrl:FrostyMessageBox}}}"
                                         HorizontalAlignment="Right"
                                         Margin="8,7,8,8"

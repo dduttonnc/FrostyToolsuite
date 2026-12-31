@@ -193,6 +193,7 @@
     <Compile Include="ModDelete.cs" />
     <Compile Include="RecycleBin.cs" />
     <Compile Include="CacheTools.cs" />
+    <Compile Include="OriginalLook.cs" />
     <Compile Include="PackHelper.cs" />
     <Compile Include="DesktopShortcut.cs" />
     <Compile Include="PostLaunch.cs" />
@@ -276,6 +277,14 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
+    <Page Include="Windows\UnrealLayout.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Windows\WorkbenchLayout.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Include="Windows\MainWindow.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
@@ -300,6 +309,7 @@
     <Compile Include="Config.cs" />
     <Compile Include="Controls\AppliedRowsPanel.cs" />
     <Compile Include="Controls\ModListView.cs" />
+    <Compile Include="Controls\ModTilesPanel.cs" />
     <Compile Include="Controls\FrostyModDescription.cs" />
     <Compile Include="Controls\SplashHeader.xaml.cs">
       <DependentUpon>SplashHeader.xaml</DependentUpon>
@@ -344,6 +354,25 @@
     <Compile Include="Windows\MainWindow.UIv2.cs">
       <DependentUpon>MainWindow.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Windows\MainWindow.Unreal.cs">
+      <DependentUpon>MainWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Windows\UnrealLayout.xaml.cs">
+      <DependentUpon>UnrealLayout.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Windows\MainWindow.Workbench.cs">
+      <DependentUpon>MainWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Windows\WorkbenchLayout.xaml.cs">
+      <DependentUpon>WorkbenchLayout.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Windows\MainWindow.Original.cs">
+      <DependentUpon>MainWindow.xaml</DependentUpon>
+    </Compile>
+    <Page Include="Themes\OriginalControls.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Include="Themes\Generic.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>

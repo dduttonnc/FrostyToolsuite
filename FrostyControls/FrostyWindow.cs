@@ -367,6 +367,15 @@ namespace Frosty.Controls
 //#endif
 
         public event EventHandler FrostyLoaded;
+
+        // [Fork] shown in the title bar beside the icon, such as a menu; the title then moves to the right
+        public static readonly DependencyProperty TitleBarContentProperty = DependencyProperty.Register("TitleBarContent", typeof(object), typeof(FrostyWindow), new FrameworkPropertyMetadata(null));
+        public object TitleBarContent
+        {
+            get => GetValue(TitleBarContentProperty);
+            set => SetValue(TitleBarContentProperty, value);
+        }
+
         private DpiScale winDpiScale = new DpiScale(1, 1);
         private Grid windowBorder;
 
