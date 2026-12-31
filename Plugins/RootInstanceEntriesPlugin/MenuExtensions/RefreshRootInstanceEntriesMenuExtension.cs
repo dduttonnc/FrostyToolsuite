@@ -1,6 +1,7 @@
 ﻿using Frosty.Core;
 using Frosty.Core.Viewport;
 using Frosty.Core.Windows;
+using System.IO;
 using System.Windows.Media;
 
 namespace RootInstanceEntriesPlugin.MenuExtensions
@@ -19,7 +20,33 @@ namespace RootInstanceEntriesPlugin.MenuExtensions
         {
             FrostyTaskWindow.Show("Refreshing Root Instance Ebx Entries", "", (task) =>
             {
-                RootInstanceEbxEntryDb.LoadEbxRootInstanceEntries(task);
+                // [Editor fix] the old cache is moved away, or it would only be read again
+                string cache = $"{App.FileSystemManager.CacheName}_rootinstances.cache";
+                string oldCache = cache + ".old";
+                if (File.Exists(cache))
+                {
+                    File.Delete(oldCache);
+                    File.Move(cache, oldCache);
+                }
+
+                bool done = false;
+                try
+                {
+                    done = RootInstanceEbxEntryDb.LoadEbxRootInstanceEntries(task);
+                }
+                finally
+                {
+                    if (done)
+                    {
+                        File.Delete(oldCache);
+                    }
+                    else if (File.Exists(oldCache))
+                    {
+                        File.Delete(cache);
+                        File.Move(oldCache, cache);
+                        RootInstanceEbxEntryDb.LoadEbxRootInstanceEntries(task);
+                    }
+                }
             });
         });
     }

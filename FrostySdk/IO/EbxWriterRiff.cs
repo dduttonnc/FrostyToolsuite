@@ -1348,6 +1348,17 @@ namespace FrostySdk.IO
                 return;
             }
 
+            // a list of a plain type is a flag too, lists of classes have the item type's array GUID
+            if (typeRef.Guid == Guid.Empty && typeRef.Name != null && typeRef.Name.StartsWith("List<") && typeRef.Name.EndsWith(">")
+                && Enum.TryParse(typeRef.Name.Substring(5, typeRef.Name.Length - 6), out EbxFieldType itemType)
+                && (IsPrimitiveTypeRef(itemType) || itemType == EbxFieldType.Pointer))
+            {
+                uint flags = ((uint)itemType << 5) | ((uint)EbxFieldCategory.ArrayType << 1) | 1;
+                writer.Write(flags | 0x80000000);
+                writer.Write(-1);
+                return;
+            }
+
             WriteTypeRef(typeRef, false, writer);
         }
 
@@ -1458,7 +1469,7 @@ namespace FrostySdk.IO
         {
             if (typeRef == null || typeRef.Guid == Guid.Empty)
             {
-                WriteTypeRef(typeRef ?? new TypeRef(), false, writer);
+                WriteTypeRefValue(typeRef ?? new TypeRef(), writer);
                 return;
             }
 

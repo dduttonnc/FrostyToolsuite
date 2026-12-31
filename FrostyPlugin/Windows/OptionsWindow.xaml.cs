@@ -12,6 +12,7 @@ using System.Linq;
 using System.Globalization;
 using System.IO;
 using System.Reflection;
+using System.Text;
 using System.Windows;
 using System.Windows.Data;
 using FrostySdk;
@@ -78,6 +79,14 @@ namespace Frosty.Core.Windows
         [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
         public CustomComboData<string, string> MaxCasFileSize { get; set; }
 
+        // [Fork] Off gives the old behaviour: the build only stops once the drive is full
+        [Category("Mods & ModData")]
+        [DisplayName("Keep Free Space on the Drive")]
+        [Description("Applying mods stops when the game's drive would have less free space than this. The unfinished ModData is removed and your game files aren't changed. Big mods need several GB each. When off, Frosty only stops once the drive is full.")]
+        [EbxFieldMeta(EbxFieldType.Struct)]
+        [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
+        public CustomComboData<string, string> MinFreeSpace { get; set; }
+
         [Category("Launch")]
         [DisplayName("Disable Launch Process Check")]
         [Description("Disable the functionality to check if a process is already running when trying to launch")]
@@ -137,7 +146,7 @@ namespace Frosty.Core.Windows
         // [Fork] color theme for Frosty's windows, applied as soon as the options are saved
         [Category("Interface")]
         [DisplayName("Theme")]
-        [Description("Colors of Frosty's windows: Dark (the default), Light, Frosty, Dark Frosty, Original (the classic Frosty greys), Workbench (slate greys with a steel blue), Unreal (near-black greys with blue) or Dragon Age 1 to 4. The new theme shows as soon as the options are saved.")]
+        [Description("Only changes the colors of Frosty's windows. Where things are is picked under Layout. The themes are Dark (the default), Light, Frosty, Dark Frosty, Original (the classic Frosty greys), Workbench (slate greys with a steel blue), Unreal (near-black greys with blue) or Dragon Age 1 to 4. The new theme shows as soon as the options are saved.")]
         [EbxFieldMeta(EbxFieldType.Struct)]
         [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
         public CustomComboData<string, string> Theme { get; set; }
@@ -150,11 +159,16 @@ namespace Frosty.Core.Windows
         [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
         public CustomComboData<string, string> DragonAgeDayTheme { get; set; }
 
-        private const string DragonAgeDayOff = "Off";
+        protected const string DragonAgeDayOff = "Off";
+
+        // [Fork] the Editor's Unreal layout has a theme of its own, so the Original layout and the Mod Manager keep theirs
+        protected static string ThemeKey => App.PluginManager?.ManagerType == PluginManagerType.Editor && EditorOptionsData.GetLayout() == EditorOptionsData.UnrealLayout ? "EditorUnrealTheme" : "Theme";
+
+        protected static string GetTheme() => Config.Get<string>(ThemeKey, ThemeKey == "Theme" ? FrostyThemeManager.DefaultTheme : "Unreal");
 
         public static void ApplyTheme()
         {
-            string theme = Config.Get<string>("Theme", FrostyThemeManager.DefaultTheme);
+            string theme = GetTheme();
             string dayTheme = Config.Get<string>("DragonAgeDayTheme", FrostyThemeManager.DragonAgeDayDefaultTheme);
             if (FrostyThemeManager.IsDragonAgeDayEvent && Array.IndexOf(FrostyThemeManager.DragonAgeDayThemes, dayTheme) >= 0)
                 theme = dayTheme;
@@ -290,6 +304,10 @@ namespace Frosty.Core.Windows
             MaxCasFileSize = new CustomComboData<string, string>(sizes, sizes);
             MaxCasFileSize.SelectedIndex = sizes.IndexOf(Config.Get<string>("MaxCasFileSize", "1GB"));
 
+            List<string> spaceValues = new List<string>() { "20", "10", "5", "2", "1", "0" };
+            MinFreeSpace = new CustomComboData<string, string>(spaceValues, spaceValues.Select(v => v == "0" ? "Off" : v + " GB").ToList());
+            MinFreeSpace.SelectedIndex = Math.Max(0, spaceValues.IndexOf(Config.Get<string>("MinFreeSpaceGB", "10")));
+
             DisableLaunchProcessCheck = Config.Get<bool>("DisableLaunchProcessCheck", false);
             DisableShaderCacheSymLink = Config.Get<bool>("DisableShaderCacheSymLink", false);
             UseSteamProtocol = Config.Get<bool>("UseSteamProtocol", false);
@@ -321,7 +339,7 @@ namespace Frosty.Core.Windows
 
             List<string> themeNames = FrostyThemeManager.ThemeNames.ToList();
             Theme = new CustomComboData<string, string>(themeNames, themeNames.Select((t, i) => FrostyThemeManager.ThemeDisplayNames[i] + ((t == FrostyThemeManager.DefaultTheme) ? " (default)" : "")).ToList());
-            Theme.SelectedIndex = Math.Max(0, themeNames.IndexOf(Config.Get<string>("Theme", FrostyThemeManager.DefaultTheme)));
+            Theme.SelectedIndex = Math.Max(0, themeNames.IndexOf(GetTheme()));
 
             List<string> dayThemes = FrostyThemeManager.DragonAgeDayThemes.ToList();
             List<string> dayThemeNames = dayThemes.Select((t, i) => FrostyThemeManager.ThemeDisplayNames[themeNames.IndexOf(t)] + ((t == FrostyThemeManager.DragonAgeDayDefaultTheme) ? " (default)" : "")).ToList();
@@ -345,6 +363,7 @@ namespace Frosty.Core.Windows
             // [Fork] applying mods uses the Performance options; drop the old separate setting
             Config.Remove("ApplyingThreadCount");
             Config.Add("MaxCasFileSize", MaxCasFileSize.SelectedName);
+            Config.Add("MinFreeSpaceGB", MinFreeSpace.SelectedValue);
 
             Config.Add("DisableLaunchProcessCheck", DisableLaunchProcessCheck);
             Config.Add("DisableShaderCacheSymLink", DisableShaderCacheSymLink);
@@ -358,7 +377,7 @@ namespace Frosty.Core.Windows
             Config.Add("WorkerThreads", WorkerThreads.SelectedValue);
             Config.Add("WorkerPriority", WorkerPriority.SelectedValue);
             Config.Add("ProgressView", ProgressView.SelectedValue);
-            Config.Add("Theme", Theme.SelectedValue);
+            Config.Add(ThemeKey, Theme.SelectedValue);
             Config.Add("DragonAgeDayTheme", DragonAgeDayTheme.SelectedValue);
             Config.Add("ColumnDividers", ColumnDividers);
             Config.Add("SmoothResize", SmoothResize);
@@ -383,19 +402,124 @@ namespace Frosty.Core.Windows
         {
             new[] { "Editor", nameof(Language), nameof(AssetDisplayModuleInId), nameof(RememberChoice), nameof(DefaultInstallation), nameof(ShareSettings), nameof(AlwaysSaveNewestFormat), nameof(ImportFolderSubfolders), nameof(RotationsAsYawPitchRoll) },
             new[] { "Autosave", nameof(AutosaveEnabled), nameof(AutosavePeriod), nameof(AutosaveMaxSaves), nameof(CustomAutosaveDirectory) },
-            new[] { "Mod Settings", nameof(ModSettingsAuthor) },
+            new[] { "Mod Settings", nameof(ModSettingsAuthor), nameof(ExportModsNoImport) },
             new[] { "Text Editor", nameof(TextEditorTabSize), nameof(TextEditorIndentOnEnter) },
             new[] { "Export to XML", nameof(ExportTabSize), nameof(ExportWithOffsets) },
             new[] { "Discord RPC", nameof(DiscordEnabled), nameof(DiscordHideProject), nameof(DiscordHideAsset) },
             new[] { "Launch", nameof(UseSteamProtocol), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(CommandLineArgs) },
-            new[] { "Mods & ModData", nameof(MaxCasFileSize), nameof(UseAltSymLink) },
+            new[] { "Mods & ModData", nameof(MinFreeSpace), nameof(MaxCasFileSize), nameof(UseAltSymLink) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
-            new[] { "Interface", nameof(Theme), nameof(DragonAgeDayTheme), nameof(ColumnDividers), nameof(SmoothResize), nameof(ProgressView) },
+            new[] { "Interface", nameof(Layout), nameof(StartWith), nameof(Snapping), nameof(TilePictures), nameof(PreviewTab), nameof(Theme), nameof(DragonAgeDayTheme), nameof(ColumnDividers), nameof(SmoothResize), nameof(ProgressView) },
             new[] { "Performance", nameof(WorkerPriority), nameof(WorkerThreads) },
             new[] { "Updates", nameof(UpdateCheck) },
         };
 
         public string[][] GetCategoryLayout() => categoryLayout;
+
+        // [Fork] how the main window is laid out, changed as soon as the options are saved
+        [Category("Interface")]
+        [DisplayName("Layout")]
+        [Description("How the Editor's main window is laid out. Original (default) is the window as it always was. Unreal has a Content Browser along the bottom, a big view of the open asset and panels you can drag to any place, into tabs or out into windows of their own on other monitors. Each layout remembers its own theme. The change shows as soon as the options are saved, and open assets stay open.")]
+        [EbxFieldMeta(EbxFieldType.Struct)]
+        [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
+        public CustomComboData<string, string> Layout { get; set; }
+
+        [Category("Interface")]
+        [DisplayName("Start With")]
+        [Description("Where the panels of the Unreal layout are when the Editor starts. The way it was left (default) brings everything back where it was when you closed the Editor. Pick one of your saved layouts to start with that one every time, with all of its windows and monitors. You save them in the Layout menu at the bottom right. A layout that gets deleted counts as the way it was left.")]
+        [EbxFieldMeta(EbxFieldType.Struct)]
+        [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
+        public CustomComboData<string, string> StartWith { get; set; }
+
+        [Category("Interface")]
+        [DisplayName("Snap Floating Panels")]
+        [Description("How panels in windows of their own line up while you drag them. Snap (default) pulls them to the edges of other panels and of the monitor, and they keep their size. Snap and match the size also gives a panel the height of the one it lands beside, or the width of the one it lands above or below. A blue outline shows where it will land. Take a panel to the edge of the monitor or between two others and they make room for it. Panels side by side also share their border when you pull it. Hold Alt to place or resize a panel freely, or Shift to match the size just this once. With Off, Windows does its own snapping.")]
+        [EbxFieldMeta(EbxFieldType.Struct)]
+        [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
+        public CustomComboData<string, string> Snapping { get; set; }
+
+        public const string SnapOff = "Off";
+        public const string SnapOnly = "Snap";
+        public const string SnapAndMatch = "Match";
+        private const string SnappingKey = "EditorSnapping";
+        private static readonly List<string> snappingValues = new List<string>() { SnapOff, SnapOnly, SnapAndMatch };
+
+        public static string GetSnapping()
+        {
+            string snapping = Config.Get<string>(SnappingKey, SnapOnly);
+            return snappingValues.Contains(snapping) ? snapping : SnapOnly;
+        }
+
+        public static void SetSnapping(string snapping) => Config.Add(SnappingKey, snapping);
+
+        [Category("Interface")]
+        [DisplayName("Pictures on the Tiles")]
+        [Description("The tiles of the Content Browser show the textures themselves (default). They are read while you scroll, so turn it off when the game is on a slow drive. Only the Unreal layout has tiles.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool TilePictures { get; set; } = true;
+
+        private const string TilePicturesKey = "EditorTilePictures";
+
+        public static bool GetTilePictures() => Config.Get(TilePicturesKey, true);
+
+        [Category("Interface")]
+        [DisplayName("One Preview Tab")]
+        [Description("Assets you open to look around share one tab, with its name in italics, so the Editor doesn't fill up with tabs. Click the pin on the tab to keep it, or middle-click an asset to open it in a tab of its own. Assets your project changes always get a normal tab. Turn it off to open every asset in a tab of its own. The Unreal layout starts with it on, the Original layout with it off.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool PreviewTab { get; set; } = GetLayout() == UnrealLayout;
+
+        private const string PreviewTabKey = "EditorPreviewTab";
+
+        public static bool GetPreviewTab() => Config.Get(PreviewTabKey, GetLayout() == UnrealLayout);
+
+        // the saved arrangements of the panels. A field, since the options page would list a property as a setting
+        public static Func<IEnumerable<string>> SavedLayouts = () => new string[0];
+
+        private const string StartLayoutKey = "EditorStartLayout";
+
+        public static string GetStartLayout() => SavedLayouts().FirstOrDefault(name => name == Config.Get<string>(StartLayoutKey, "")) ?? "";
+
+        public static void SetStartLayout(string name)
+        {
+            if (string.IsNullOrEmpty(name))
+                Config.Remove(StartLayoutKey);
+            else
+                Config.Add(StartLayoutKey, name);
+        }
+
+        public const string OriginalLayout = "Original";
+        public const string UnrealLayout = "Unreal";
+        private const string LayoutKey = "EditorLayout";
+        private static readonly List<string> layoutValues = new List<string>() { OriginalLayout, UnrealLayout };
+
+        public static string GetLayout()
+        {
+            string layout = Config.Get<string>(LayoutKey, OriginalLayout);
+            return layoutValues.Contains(layout) ? layout : OriginalLayout;
+        }
+
+        public static void SetLayout(string layout) => Config.Add(LayoutKey, layout);
+
+        public static string GetThemeOf(string layout) => layout == UnrealLayout ? Config.Get<string>("EditorUnrealTheme", "Unreal") : Config.Get<string>("Theme", FrostyThemeManager.DefaultTheme);
+
+        // during Dragon Age Day the event theme would win at the next start, so a pick also sets the event's theme
+        public static void SetTheme(string theme)
+        {
+            Config.Add(ThemeKey, theme);
+            if (FrostyThemeManager.IsDragonAgeDayEvent)
+                Config.Add("DragonAgeDayTheme", Array.IndexOf(FrostyThemeManager.DragonAgeDayThemes, theme) >= 0 ? theme : DragonAgeDayOff);
+            FrostyThemeManager.Apply(theme);
+        }
+
+        public static bool OpensProjects() => CheckFileAssociation();
+
+        public static void SetOpensProjects(bool value)
+        {
+            if (value)
+                CreateFileAssociation();
+            else
+                RemoveFileAssociation();
+        }
 
         // [Fork] off gives the old behaviour: the Editor keeps its own copy of every setting
         [Category("Editor")]
@@ -508,6 +632,13 @@ namespace Frosty.Core.Windows
         [EbxFieldMeta(EbxFieldType.String)]
         public string ModSettingsAuthor { get; set; } = "";
 
+        // [Editor fix] off gives the old behaviour: exported mods can be imported again
+        [Category("Mod Settings")]
+        [DisplayName("Don't Let This Editor Import My Mods")]
+        [Description("Sets how the \"Don't let this Editor import this mod\" box starts each time you export a mod. Off (default): not ticked. On: ticked, and you can still untick it for a single mod.\r\n\r\nA mod exported with the box ticked can NEVER be imported or opened in this Editor again, by anyone, you included. That can't be undone, so keep your project files. The mod works as normal in the Mod Manager and in the game. It is a request that this Editor follows, not a lock: other programs can still open the mod.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool ExportModsNoImport { get; set; } = false;
+
         [Category("Editor")]
         [DisplayName("Display Module in Class Id")]
         [Description("Determines whether a class's default Id, when viewed in the property grid, is prepended with the module name of that class.\r\n\r\nTrue: Entity.MathEntityData\r\nFalse: MathEntityData")]
@@ -521,8 +652,8 @@ namespace Frosty.Core.Windows
         public bool RememberChoice { get; set; } = false;
 
         [Category("Editor")]
-        [DisplayName("Set as Default Installation")]
-        [Description("Use this installation for .fbproject files.")]
+        [DisplayName("Open .fbproject Files With This Editor")]
+        [Description("On: double-clicking a .fbproject file in Windows opens it in this Editor. Windows may ask once the first time: pick this Editor and Always. When you open Options, the box shows what Windows does right now, so it is clear if another program or another copy of Frosty took the files over. Turn off to let Windows ask which program to use.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool DefaultInstallation { get; set; } = false;
 
@@ -541,6 +672,18 @@ namespace Frosty.Core.Windows
                 Language = new CustomComboData<string, string>(emptyLangs, emptyLangs);
             }
 
+            Layout = new CustomComboData<string, string>(layoutValues, layoutValues.Select(name => name == OriginalLayout ? name + " (default)" : name).ToList());
+            Layout.SelectedIndex = layoutValues.IndexOf(GetLayout());
+
+            List<string> starts = new[] { "" }.Concat(SavedLayouts()).ToList();
+            StartWith = new CustomComboData<string, string>(starts, starts.Select(name => name == "" ? "The way it was left (default)" : name).ToList());
+            StartWith.SelectedIndex = starts.IndexOf(GetStartLayout());
+
+            Snapping = new CustomComboData<string, string>(snappingValues, new List<string>() { "Off", "Snap (default)", "Snap and match the size" });
+            Snapping.SelectedIndex = snappingValues.IndexOf(GetSnapping());
+            TilePictures = GetTilePictures();
+            PreviewTab = GetPreviewTab();
+
             AutosaveEnabled = Config.Get<bool>("AutosaveEnabled", true);
             AutosavePeriod = Config.Get<int>("AutosavePeriod", 5);
             AutosaveMaxSaves = Config.Get<int>("AutosaveMaxCount", 10);
@@ -553,6 +696,7 @@ namespace Frosty.Core.Windows
             DiscordHideProject = Config.Get<bool>("DiscordRPCHideProject", false);
             DiscordHideAsset = Config.Get<bool>("DiscordRPCHideAsset", false);
             ModSettingsAuthor = Config.Get<string>("ModAuthor", "");
+            ExportModsNoImport = Config.Get<bool>(FrostyModWriter.NoImportKey, false);
 
             ExportTabSize = Config.Get<int>("ExportTabSize", 2);
             ExportWithOffsets = Config.Get<bool>("ExportWithOffsets", false);
@@ -564,14 +708,32 @@ namespace Frosty.Core.Windows
             ImportFolderSubfolders = Config.Get<bool>("ImportFolderSubfolders", false);
             RotationsAsYawPitchRoll = Config.Get<bool>(RotationStyle.YawPitchRollKey, false);
 
-            //Checks the registry for the current association instead of loading from config
+            // asks Windows instead of loading from config
             DefaultInstallation = CheckFileAssociation();
+            wasDefaultInstallation = DefaultInstallation;
         }
 
         public override void Save()
         {
+            // only a pick is kept, else each layout goes on with its own default
+            if (PreviewTab != GetPreviewTab())
+                Config.Add(PreviewTabKey, PreviewTab);
+
+            // a theme picked together with the layout goes to the new layout, else each keeps its own
+            bool isOtherTheme = Theme.SelectedValue != GetTheme();
+            if (Layout.SelectedValue != GetLayout())
+            {
+                if (!isOtherTheme)
+                    Config.Add(ThemeKey, Theme.SelectedValue);
+                SetLayout(Layout.SelectedValue);
+                if (!isOtherTheme)
+                    Theme.SelectedIndex = Math.Max(0, Theme.Values.IndexOf(GetTheme()));
+            }
             base.Save();
             
+            SetStartLayout(StartWith.SelectedValue);
+            SetSnapping(Snapping.SelectedValue);
+            Config.Add(TilePicturesKey, TilePictures);
             Config.Add("AutosaveEnabled", AutosaveEnabled);
             Config.Add("AutosavePeriod", AutosavePeriod);
             Config.Add("AutosaveMaxCount", AutosaveMaxSaves);
@@ -584,6 +746,7 @@ namespace Frosty.Core.Windows
             Config.Add("DiscordRPCHideProject", DiscordHideProject);
             Config.Add("DiscordRPCHideAsset", DiscordHideAsset);
             Config.Add("ModAuthor", ModSettingsAuthor);
+            Config.Add(FrostyModWriter.NoImportKey, ExportModsNoImport);
 
             Config.Add("ExportTabSize", ExportTabSize);
             Config.Add("ExportWithOffsets", ExportWithOffsets);
@@ -606,25 +769,34 @@ namespace Frosty.Core.Windows
 
             LocalizedStringDatabase.Current.Initialize();
 
-            // [Editor fix] the association is only written when it is not there yet, as in Frosty 1.0.6.3
-            if (DefaultInstallation && !CheckFileAssociation())
-                CreateFileAssociation();
+            // [Editor fix] the association is only touched when the box was changed
+            if (DefaultInstallation != wasDefaultInstallation)
+            {
+                wasDefaultInstallation = DefaultInstallation;
+                if (DefaultInstallation)
+                    CreateFileAssociation();
+                else
+                    RemoveFileAssociation();
+            }
         }
+
+        private const string ProjectExtension = ".fbproject";
+        private const string ProjectProgId = "frostyproject";
+        private const string ClassesKey = "Software\\Classes\\";
+        private bool wasDefaultInstallation;
 
         private static void CreateFileAssociation()
         {
-            string Extension = ".fbproject";
-            string KeyName = "frostyproject";
             string OpenWith = Assembly.GetEntryAssembly().Location;
             string FileDescription = "Frosty Project";
             string FileIcon = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Resources", "Icons", "fbproject.ico");
 
             try
             {
-                using (RegistryKey BaseKey = Registry.CurrentUser.CreateSubKey("Software\\Classes\\" + Extension))
-                    BaseKey.SetValue("", KeyName);
+                using (RegistryKey BaseKey = Registry.CurrentUser.CreateSubKey(ClassesKey + ProjectExtension))
+                    BaseKey.SetValue("", ProjectProgId);
 
-                using (RegistryKey OpenMethod = Registry.CurrentUser.CreateSubKey("Software\\Classes\\" + KeyName))
+                using (RegistryKey OpenMethod = Registry.CurrentUser.CreateSubKey(ClassesKey + ProjectProgId))
                 {
                     OpenMethod.SetValue("", FileDescription);
                     OpenMethod.CreateSubKey("DefaultIcon").SetValue("", File.Exists(FileIcon) ? "\"" + FileIcon + "\"" : "\"" + OpenWith + "\",0");
@@ -635,27 +807,83 @@ namespace Frosty.Core.Windows
                     }
                 }
 
-                using (RegistryKey CurrentUser = Registry.CurrentUser.OpenSubKey("Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\" + Extension, true))
-                    CurrentUser?.DeleteSubKey("UserChoice", false);
-
-                // Tell explorer the file association has been changed
-                SHChangeNotify(0x08000000, 0x0000, IntPtr.Zero, IntPtr.Zero);
+                ClearExplorerChoice();
             }
             catch (Exception ex)
             {
                 App.Logger.LogError("Could not make this Editor the one that opens .fbproject files: {0}", ex.Message);
             }
+
+            if (CheckFileAssociation())
+                return;
+
+            if (WineSupport.IsWine)
+                App.Logger.LogWarning("Wine can't open .fbproject files with this Editor by itself. Set it as their program in your Linux desktop instead.");
+            else // shown after saving, since the pages can reload while a box is open
+                Application.Current.Dispatcher.BeginInvoke(new Action(() => FrostyMessageBox.Show("Windows didn't let this Editor take over .fbproject files, so that part is up to you.\n\nRight-click a .fbproject file, pick Open with > Choose another app, pick this Editor and then Always:\n\n" + OpenWith, "Universal Frosty Editor")));
         }
 
+        private static void RemoveFileAssociation()
+        {
+            try
+            {
+                bool opensHere = CheckFileAssociation();
+                using (RegistryKey BaseKey = Registry.CurrentUser.OpenSubKey(ClassesKey + ProjectExtension, true))
+                {
+                    // the second name is the one Windows makes when the Editor was picked with Open with
+                    foreach (string progId in new[] { ProjectProgId, "fbproject_auto_file" })
+                    {
+                        // another copy of Frosty may have set the same names to itself since
+                        if (!CommandIsThisEditor(ReadOpenCommand(progId)))
+                            continue;
+
+                        Registry.CurrentUser.DeleteSubKeyTree(ClassesKey + progId, false);
+                        if (BaseKey?.GetValue("") as string == progId)
+                            BaseKey.DeleteValue("", false);
+                    }
+                }
+
+                if (opensHere)
+                    ClearExplorerChoice();
+                if (CheckFileAssociation())
+                    App.Logger.LogWarning("Windows still opens .fbproject files with this Editor. To change it, right-click one and use Open with > Choose another app > Always.");
+            }
+            catch (Exception ex)
+            {
+                App.Logger.LogError("Could not stop this Editor from opening .fbproject files: {0}", ex.Message);
+            }
+        }
+
+        // the program picked in Windows itself (Open with > Always) and the last one used both win over the association
+        private static void ClearExplorerChoice()
+        {
+            using (RegistryKey Choices = Registry.CurrentUser.OpenSubKey("Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\" + ProjectExtension, true))
+            {
+                foreach (string name in new[] { "UserChoice", "UserChoiceLatest\\ProgId", "UserChoiceLatest", "OpenWithList" })
+                {
+                    try
+                    {
+                        Choices?.DeleteSubKey(name, false);
+                    }
+                    catch (Exception ex)
+                    {
+                        App.Logger.LogWarning("Windows kept its {0} setting for .fbproject files: {1}", name, ex.Message);
+                    }
+                }
+            }
+
+            // tell Explorer the association changed
+            SHChangeNotify(0x08000000, 0x1000, IntPtr.Zero, IntPtr.Zero);
+        }
+
+        // [Editor fix] asks Windows which program opens the files, so a program picked in Windows counts too
         private static bool CheckFileAssociation()
         {
             try
             {
-                using (RegistryKey command = Registry.CurrentUser.OpenSubKey("Software\\Classes\\frostyproject\\shell\\open\\command"))
-                {
-                    string openCommand = command?.GetValue("") as string;
-                    return openCommand != null && openCommand.Contains(Assembly.GetEntryAssembly().Location);
-                }
+                StringBuilder command = new StringBuilder(4096);
+                uint length = (uint)command.Capacity;
+                return AssocQueryString(0, 1, ProjectExtension, "open", command, ref length) == 0 && CommandIsThisEditor(command.ToString());
             }
             catch
             {
@@ -663,13 +891,30 @@ namespace Frosty.Core.Windows
             }
         }
 
+        private static string ReadOpenCommand(string progId)
+        {
+            using (RegistryKey command = Registry.CurrentUser.OpenSubKey(ClassesKey + progId + "\\shell\\open\\command"))
+                return command?.GetValue("") as string;
+        }
+
+        private static bool CommandIsThisEditor(string command)
+        {
+            return command != null && command.IndexOf(Assembly.GetEntryAssembly().Location, StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
         public override bool Validate()
         {
-            return true;
+            if (!ExportModsNoImport || Config.Get<bool>(FrostyModWriter.NoImportKey, false))
+                return true;
+
+            return FrostyMessageBox.Show("You are turning on \"Don't Let This Editor Import My Mods\".\r\n\r\nMods you export from now on can NEVER be imported or opened in the Universal Frosty Editor again, not even by you. If you lose your project file, you can't get it back from the mod.\r\n\r\nYou can still untick the box for a single mod in the Export Mod window. Turning this option off later doesn't change the mods you already exported.\r\n\r\nTurn it on? No takes you back to the options without saving.", "Universal Frosty Editor", MessageBoxButton.YesNo) == MessageBoxResult.Yes;
         }
         
         [DllImport("shell32.dll", CharSet = CharSet.Auto, SetLastError = true)]
         private static extern void SHChangeNotify(uint wEventId, uint uFlags, IntPtr dwItem1, IntPtr dwItem2);
+
+        [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)]
+        private static extern int AssocQueryString(uint flags, int str, string assoc, string extra, StringBuilder result, ref uint length);
 
         private List<string> GetLocalizedLanguages()
         {
@@ -736,14 +981,6 @@ namespace Frosty.Core.Windows
         [Description("Clicking the X (or pressing Esc) while mods are being applied asks before it stops, once ModData is being rewritten. Turn off to stop straight away.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool ConfirmStopApply { get; set; } = true;
-
-        // [Fork] Off gives the old behaviour: the build only stops once the drive is full
-        [Category("Mods & ModData")]
-        [DisplayName("Keep Free Space on the Drive")]
-        [Description("Applying mods stops when the game's drive would have less free space than this. The unfinished ModData is removed and your game files aren't changed. Big mods need several GB each. When off, Frosty only stops once the drive is full.")]
-        [EbxFieldMeta(EbxFieldType.Struct)]
-        [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
-        public CustomComboData<string, string> MinFreeSpace { get; set; }
 
         // [Fork] off gives the old behaviour: conflicts are only written to the log
         [Category("Mods & ModData")]
@@ -1080,9 +1317,6 @@ namespace Frosty.Core.Windows
             CenterPaneArt = Config.Get<bool>("CenterPaneArt", false);
             SingleInstance = Config.Get<bool>("SingleInstance", true);
             ConfirmStopApply = Config.Get<bool>("ConfirmStopApply", true);
-            List<string> spaceValues = new List<string>() { "20", "10", "5", "2", "1", "0" };
-            MinFreeSpace = new CustomComboData<string, string>(spaceValues, spaceValues.Select(v => v == "0" ? "Off" : v + " GB").ToList());
-            MinFreeSpace.SelectedIndex = Math.Max(0, spaceValues.IndexOf(Config.Get<string>("MinFreeSpaceGB", "10")));
             WarnModConflicts = Config.Get<bool>("WarnModConflicts", true);
             ReportOtherGameVersions = Config.Get<bool>("ReportOtherGameVersions", false);
             DragonAgeDaySplash = Config.Get<bool>("DragonAgeDaySplash", true);
@@ -1138,7 +1372,6 @@ namespace Frosty.Core.Windows
             Config.Add("CenterPaneArt", CenterPaneArt);
             Config.Add("SingleInstance", SingleInstance);
             Config.Add("ConfirmStopApply", ConfirmStopApply);
-            Config.Add("MinFreeSpaceGB", MinFreeSpace.SelectedValue);
             Config.Add("WarnModConflicts", WarnModConflicts);
             Config.Add("ReportOtherGameVersions", ReportOtherGameVersions);
             if (ShowWarningsAgain)
@@ -1606,30 +1839,28 @@ namespace Frosty.Core.Windows
         private void OptionsWindow_Loaded(object sender, RoutedEventArgs e)
         {
             LoadPages();
+            if (Start != null)
+            {
+                ReselectSidebar(Start.Page);
+                sidebarSearchBox.Text = Start.Name;
+            }
             SharedConfig.Changed += SharedConfig_Changed;
         }
 
         // [Fork] the other tool saved a shared setting while this window was open, so show the new values
         private void SharedConfig_Changed(object sender, EventArgs e)
         {
-            int selected = optionsTabControl.SelectedIndex;
             string selectedEntry = pickedEntry?.Name;
             Config.Add(FoldedGroupsKey, GetFoldedGroups());
             optionDataList.Clear();
             pages.Clear();
-            optionsTabControl.Items.Clear();
             ClearSidebar();
             LoadPages();
-            if (sidebar)
-                ReselectSidebar(selectedEntry);
-            else
-                optionsTabControl.SelectedIndex = Math.Max(0, Math.Min(selected, optionsTabControl.Items.Count - 1));
+            ReselectSidebar(selectedEntry);
         }
 
-        // [Fork] folded groups are remembered, as "page/group" entries; the sidebar page keeps its own
-        private string FoldedGroupsKey => sidebar ? "OptionsSidebarFoldedGroups" : "OptionsFoldedGroups";
-        // [Fork] once for everyone: every group starts folded except Launch, then the folds are remembered as before
-        private const string FoldedOnceKey = "OptionsFoldedOnce";
+        // [Fork] folded groups are remembered, as "page/group" entries
+        private const string FoldedGroupsKey = "OptionsSidebarFoldedGroups";
 
         private string GetFoldedGroups()
         {
@@ -1639,10 +1870,9 @@ namespace Frosty.Core.Windows
             return string.Join("|", folded);
         }
 
-        private void LoadPages()
+        private static List<OptionsExtension> CreateOptions()
         {
-            string[] foldedGroups = Config.Get<string>(FoldedGroupsKey, "").Split('|');
-            bool foldOnce = !sidebar && !Config.Get<bool>(FoldedOnceKey, false);
+            List<OptionsExtension> optionDataList = new List<OptionsExtension>();
 
             // Add default settings
             if (App.PluginManager.IsManagerType(PluginManagerType.Editor))
@@ -1665,42 +1895,33 @@ namespace Frosty.Core.Windows
             // Add plugin settings
             foreach (var optionExtType in App.PluginManager.OptionsExtensions)
                 optionDataList.Add((OptionsExtension)Activator.CreateInstance(optionExtType));
+            return optionDataList;
+        }
+
+        private void LoadPages()
+        {
+            string[] foldedGroups = Config.Get<string>(FoldedGroupsKey, "").Split('|');
+            optionDataList.AddRange(CreateOptions());
 
             foreach (var optionData in optionDataList)
             {
                 optionData.Load();
 
-                FrostyPropertyGrid pg = new FrostyPropertyGrid() { Object = optionData, DescriptionResizable = true, FilterDisplayText = true, FoldButtons = !sidebar, FilterBarVisible = !sidebar };
+                FrostyPropertyGrid pg = new FrostyPropertyGrid() { Object = optionData, DescriptionResizable = true, FilterDisplayText = true, FilterBarVisible = false };
                 pg.MarkSaved();
                 pg.SetBinding(FrostyPropertyGrid.DescriptionHeightProperty, new Binding(nameof(DescriptionHeight)) { Source = this, Mode = BindingMode.TwoWay });
 
-                string header = (string)new OptionsDisplayNameToStringConverter().Convert(optionData, null, null, null);
+                string header = HeaderOf(optionData);
                 string page = header + "/";
-                if (foldOnce)
-                    pg.SetCollapsedCategories(pg.GetCategoryNames().Where(group => group != "Launch").ToList());
-                else
-                    pg.SetCollapsedCategories(foldedGroups.Where(group => group.StartsWith(page)).Select(group => group.Substring(page.Length)).ToList());
+                pg.SetCollapsedCategories(foldedGroups.Where(group => group.StartsWith(page)).Select(group => group.Substring(page.Length)).ToList());
                 pages.Add(new KeyValuePair<string, FrostyPropertyGrid>(header, pg));
 
                 if (optionData is ModManagerOptionsData)
                     LockThemes(pg);
-                if (sidebar)
-                    AddSidebarPage(header, pg, optionData);
-                else
-                    optionsTabControl.Items.Add(new FrostyTabItem { Header = header, Content = pg });
+                AddSidebarPage(header, pg, optionData);
             }
 
-            if (foldOnce)
-            {
-                Config.Add(FoldedOnceKey, true);
-                Config.Add(FoldedGroupsKey, GetFoldedGroups());
-                Config.Save();
-            }
-
-            if (sidebar)
-                ReselectSidebar(Config.Get<string>(SidebarPageKey, ""));
-            else
-                optionsTabControl.SelectedIndex = 0;
+            ReselectSidebar(Config.Get<string>(SidebarPageKey, ""));
         }
 
         private void cancelButton_Click(object sender, RoutedEventArgs e)
@@ -1726,10 +1947,12 @@ namespace Frosty.Core.Windows
 
         private bool SaveOptions()
         {
-            if (!Validate())
+            // [Fork] the pages can reload while a page's question is open, and then the old ones aren't saved
+            List<OptionsExtension> options = optionDataList.ToList();
+            if (!options.All(o => o.Validate()) || !options.SequenceEqual(optionDataList))
                 return false;
 
-            foreach (var optionData in optionDataList)
+            foreach (var optionData in options)
             {
                 if (!IsUnchangedDatapathFixPage(optionData))
                     optionData.Save();
@@ -1753,16 +1976,6 @@ namespace Frosty.Core.Windows
             {
                 if (!(optionData.GetType().GetProperty(name)?.GetValue(optionData) is bool value)
                     || value != Config.Get(name, name == "DatapathFixFirstLaunch"))
-                    return false;
-            }
-            return true;
-        }
-
-        private bool Validate()
-        {
-            foreach (var optionData in optionDataList)
-            {
-                if (!optionData.Validate())
                     return false;
             }
             return true;

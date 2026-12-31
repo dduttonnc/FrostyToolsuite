@@ -13,6 +13,8 @@ namespace LuaPlugin
             return imageSource;
         }
 
+        public override string[] EditorImports => new[] { "lua" };
+
         public override FrostyAssetEditor GetEditor(ILogger logger)
         {
             return new FrostyCompiledLuaEditor(logger);

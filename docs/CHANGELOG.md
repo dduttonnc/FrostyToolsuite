@@ -41,6 +41,7 @@ Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[
 - Floating Panes: `FloatPanes` calls `MovePanesBelowBar` when the bar's height isn't the saved one, since it differs per layout and Font Size (`FrostyModManager/Windows/MainWindow.FloatingPanes.cs`)
 - The selected `FrostyTabItem` is SemiBold and its content inherited that after a tab change. The tab contents now set `FontWeight` Normal (`FrostyModManager/Windows/MainWindow.xaml`)
 - `FrostyAppliedMod.IsEnabled` raises `PropertyChanged`, so the grey row follows the tick box at once (`FrostyModManager/FrostyAppliedMod.cs`)
+- Maximized windows: the margin comes from the monitor's work area now. The old code only looked for the main taskbar, so other monitors got its height as an extra margin (`FrostyControls/FrostyWindow.cs`)
 
 ## 1.9 (not released yet)
 

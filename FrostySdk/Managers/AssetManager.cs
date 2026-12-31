@@ -574,6 +574,9 @@ namespace FrostySdk.Managers
             return modifiedEbx + modifiedRes + modifiedChunks + modifiedCustom;
         }
 
+        // [Editor fix] a revert by the user leaves nothing dirty, but the old change is still in the project file
+        public bool HasUnsavedRevert { get; set; }
+
         public uint GetDirtyCount()
         {
             uint dirtyEbx = (uint)m_ebxList.Values.Count((EbxAssetEntry entry) => entry.IsDirty);
@@ -633,6 +636,7 @@ namespace FrostySdk.Managers
 
             // [Editor fix] bundles a project added go away with it, as in Frosty 1.0.6.3. They stayed for the next project before
             m_bundles.RemoveAll(b => b.Added);
+            HasUnsavedRevert = false;
         }
 
         public void RevertBundle(BundleEntry entry)
@@ -643,12 +647,80 @@ namespace FrostySdk.Managers
             }
         }
 
+        // [Fork] for Undo. Files refer to bundles by their place, and the added ones come after the game's
+        public BundleEntry[] AddedBundles
+        {
+            get => m_bundles.Where(b => b.Added).ToArray();
+            set
+            {
+                m_bundles.RemoveAll(b => b.Added);
+                m_bundles.AddRange(value);
+            }
+        }
+
+        public SuperBundleEntry[] AddedSuperBundles
+        {
+            get => m_superBundles.Where(sb => sb.Added).ToArray();
+            set
+            {
+                m_superBundles.RemoveAll(sb => sb.Added);
+                m_superBundles.AddRange(value);
+            }
+        }
+
+        // [Fork] for Undo: whether an added file is in the lists
+        public bool IsListed(AssetEntry entry)
+        {
+            switch (entry)
+            {
+                case EbxAssetEntry ebx: return m_ebxGuidList.TryGetValue(ebx.Guid, out EbxAssetEntry listedEbx) && listedEbx == ebx;
+                case ResAssetEntry res: return m_resRidList.TryGetValue(res.ResRid, out ResAssetEntry listedRes) && listedRes == res;
+                case ChunkAssetEntry chunk: return m_chunkList.TryGetValue(chunk.Id, out ChunkAssetEntry listedChunk) && listedChunk == chunk;
+                default: return true;
+            }
+        }
+
+        public void SetListed(AssetEntry entry, bool isListed)
+        {
+            if (IsListed(entry) == isListed)
+                return;
+            switch (entry)
+            {
+                case EbxAssetEntry ebx when isListed:
+                    m_ebxList[ebx.Name.ToLower()] = ebx;
+                    m_ebxGuidList[ebx.Guid] = ebx;
+                    break;
+                case EbxAssetEntry ebx:
+                    m_ebxList.Remove(ebx.Name);
+                    m_ebxGuidList.Remove(ebx.Guid);
+                    break;
+                case ResAssetEntry res when isListed:
+                    m_resList[res.Name.ToLower()] = res;
+                    m_resRidList[res.ResRid] = res;
+                    break;
+                case ResAssetEntry res:
+                    m_resList.Remove(res.Name.ToLower());
+                    m_resRidList.Remove(res.ResRid);
+                    break;
+                case ChunkAssetEntry chunk when isListed:
+                    m_chunkList[chunk.Id] = chunk;
+                    break;
+                case ChunkAssetEntry chunk:
+                    m_chunkList.Remove(chunk.Id);
+                    break;
+            }
+        }
+
         public void RevertAsset(AssetEntry entry, bool dataOnly = false, bool suppressOnModify = true)
         {
             if (!entry.IsModified)
             {
                 return;
             }
+
+            entry.Touch();
+            if (!suppressOnModify)
+                HasUnsavedRevert = true;
 
             foreach (AssetEntry linkedEntry in entry.LinkedAssets)
             {
@@ -698,17 +770,20 @@ namespace FrostySdk.Managers
         public void AddChunk(ChunkAssetEntry entry)
         {
             entry.IsAdded = true;
+            entry.Touch();
             m_chunkList.Add(entry.Id, entry);
         }
         public void AddRes(ResAssetEntry entry)
         {
             entry.IsAdded = true;
+            entry.Touch();
             m_resList.Add(entry.Name.ToLower(), entry);
             m_resRidList.Add(entry.ResRid, entry);
         }
         public void AddEbx(EbxAssetEntry entry)
         {
             entry.IsAdded = true;
+            entry.Touch();
             m_ebxList.Add(entry.Name.ToLower(), entry);
             m_ebxGuidList.Add(entry.Guid, entry);
         }
@@ -957,6 +1032,11 @@ namespace FrostySdk.Managers
             }
 
             ResAssetEntry entry = m_resRidList[resRid];
+            if (RefuseLocked(entry))
+            {
+                return;
+            }
+
             CompressionType compressType = ProfilesLibrary.IsLoaded(ProfileVersion.Fifa18, ProfileVersion.Fifa20,
                 ProfileVersion.Fifa21, ProfileVersion.Madden22,
                 ProfileVersion.Fifa22, ProfileVersion.Madden23) ? CompressionType.Oodle : CompressionType.Default;
@@ -972,7 +1052,7 @@ namespace FrostySdk.Managers
 
             if (meta != null)
             {
-                entry.ModifiedEntry.ResMeta = meta;
+                entry.ModifiedEntry.ResMeta = (byte[])meta.Clone();
             }
 
             entry.IsDirty = true;
@@ -980,6 +1060,11 @@ namespace FrostySdk.Managers
         public void ModifyRes(ulong resRid, Resource resource)
         {
             if (!m_resRidList.ContainsKey(resRid))
+            {
+                return;
+            }
+
+            if (RefuseLocked(m_resRidList[resRid]))
             {
                 return;
             }
@@ -992,7 +1077,8 @@ namespace FrostySdk.Managers
                     entry.ModifiedEntry = new ModifiedAssetEntry();
 
                 entry.ModifiedEntry.DataObject = modifiedResource;
-                entry.ModifiedEntry.ResMeta = resource.ResourceMeta;
+                entry.ModifiedEntry.Changes++;
+                entry.ModifiedEntry.ResMeta = (byte[])resource.ResourceMeta?.Clone();
                 entry.IsDirty = true;
             }
             else
@@ -1012,6 +1098,11 @@ namespace FrostySdk.Managers
             }
 
             ResAssetEntry entry = m_resList[resName];
+            if (RefuseLocked(entry))
+            {
+                return;
+            }
+
             CompressionType compressType = ProfilesLibrary.IsLoaded(ProfileVersion.Fifa18, ProfileVersion.Fifa20,
                 ProfileVersion.Fifa21, ProfileVersion.Madden22,
                 ProfileVersion.Fifa22, ProfileVersion.Madden23) ? CompressionType.Oodle : CompressionType.Default;
@@ -1027,7 +1118,7 @@ namespace FrostySdk.Managers
 
             if (meta != null)
             {
-                entry.ModifiedEntry.ResMeta = meta;
+                entry.ModifiedEntry.ResMeta = (byte[])meta.Clone();
             }
 
             entry.IsDirty = true;
@@ -1035,6 +1126,11 @@ namespace FrostySdk.Managers
         public void ModifyRes(string resName, Resource resource)
         {
             if (!m_resList.ContainsKey(resName))
+            {
+                return;
+            }
+
+            if (RefuseLocked(m_resList[resName]))
             {
                 return;
             }
@@ -1047,7 +1143,8 @@ namespace FrostySdk.Managers
                     entry.ModifiedEntry = new ModifiedAssetEntry();
 
                 entry.ModifiedEntry.DataObject = modifiedResource;
-                entry.ModifiedEntry.ResMeta = resource.ResourceMeta;
+                entry.ModifiedEntry.Changes++;
+                entry.ModifiedEntry.ResMeta = (byte[])resource.ResourceMeta?.Clone();
                 entry.IsDirty = true;
             }
             else
@@ -1068,20 +1165,35 @@ namespace FrostySdk.Managers
             }
 
             EbxAssetEntry entry = m_ebxList[name];
+            if (RefuseLocked(entry))
+            {
+                return;
+            }
 
             if (entry.ModifiedEntry == null)
             {
                 entry.ModifiedEntry = new ModifiedAssetEntry();
             }
 
+            entry.Touch();
             object modifiedResource = asset.SaveModifiedResource();
             entry.ModifiedEntry.DataObject = modifiedResource ?? asset;
+            entry.ModifiedEntry.Changes++;
             entry.ModifiedEntry.OriginalSize = 0;
             entry.ModifiedEntry.Sha1 = Sha1.Zero;
             entry.ModifiedEntry.IsTransientModified = asset.TransientEdit;
             entry.ModifiedEntry.DependentAssets.Clear();
             entry.ModifiedEntry.DependentAssets.AddRange(asset.Dependencies);
             entry.IsDirty = true;
+        }
+
+        private bool RefuseLocked(AssetEntry entry)
+        {
+            if (!entry.IsLocked)
+                return false;
+
+            m_logger?.LogError("{0} was not changed: it is locked, as it holds a mod's edit this Editor can't read{1}", entry.Name, entry.IsAdded ? "" : ". Revert it first to edit the game's version");
+            return true;
         }
 
         /// <summary>
@@ -1349,11 +1461,36 @@ namespace FrostySdk.Managers
 
         public Stream GetCustomAsset(string type, AssetEntry entry) => !m_customAssetManagers.ContainsKey(type) ? null : m_customAssetManagers[type].GetAsset(entry);
 
+        // [Fork] while it's held, this thread reads every asset as the game has it. An added asset has only its one version
+        public IDisposable ReadOriginals() => new OriginalReads();
+        public bool IsReadingOriginals => s_originalReads > 0;
+
+        [ThreadStatic] private static int s_originalReads;
+
+        private sealed class OriginalReads : IDisposable
+        {
+            private bool m_ended;
+
+            public OriginalReads()
+            {
+                s_originalReads++;
+            }
+
+            public void Dispose()
+            {
+                if (!m_ended)
+                    s_originalReads--;
+                m_ended = true;
+            }
+        }
+
+        private static bool ReadsOriginal(AssetEntry entry) => s_originalReads > 0 && !entry.IsAdded;
+
         public T GetEbxAs<T>(EbxAssetEntry entry) where T : EbxAsset, new()
         {
             // return modified data as a data object
             ModifiedResource modifiedResource = null;
-            if (entry.ModifiedEntry?.DataObject != null)
+            if (entry.ModifiedEntry?.DataObject != null && !ReadsOriginal(entry))
                 modifiedResource = entry.ModifiedEntry.DataObject as ModifiedResource;
 
             Stream ebxStream = GetAsset(entry);
@@ -1378,12 +1515,16 @@ namespace FrostySdk.Managers
             }
         }
 
+        // [Fork] tells the Editor's Undo before someone gets the project's own copy of an asset, who may change it in place
+        public static Action<EbxAsset> EditedRead { get; set; }
+
         public EbxAsset GetEbx(EbxAssetEntry entry, bool getUnmodifiedData = false)
         {
             // return modified data as a data object
-            if ((entry.ModifiedEntry?.DataObject as EbxAsset) != null && !getUnmodifiedData)
+            if (entry.ModifiedEntry?.DataObject is EbxAsset edited && !getUnmodifiedData && !ReadsOriginal(entry))
             {
-                return entry.ModifiedEntry.DataObject as EbxAsset;
+                EditedRead?.Invoke(edited);
+                return edited;
             }
 
             Stream ebxStream = GetAsset(entry);
@@ -1414,11 +1555,11 @@ namespace FrostySdk.Managers
         /// </summary>
         public Stream GetEbxStream(EbxAssetEntry entry)
         {
-            if (entry.IsModified)
+            if (entry.ModifiedEntry?.DataObject is EbxAsset asset)
             {
                 using (EbxWriter writer = new EbxWriter(new MemoryStream(), EbxWriteFlags.None, true))
                 {
-                    writer.WriteAsset(entry.ModifiedEntry.DataObject as EbxAsset);
+                    writer.WriteAsset(asset);
                     writer.Position = 0;
 
                     return writer.BaseStream;
@@ -1442,7 +1583,7 @@ namespace FrostySdk.Managers
             {
                 if (modifiedData == null)
                 {
-                    if (entry.ModifiedEntry?.DataObject != null)
+                    if (entry.ModifiedEntry?.DataObject != null && !ReadsOriginal(entry))
                     {
                         modifiedData = entry.ModifiedEntry.DataObject as ModifiedResource;
                     }
@@ -1501,7 +1642,7 @@ namespace FrostySdk.Managers
         private Stream GetAssetData(AssetEntry entry, bool original = false)
         {
             // return modified data
-            if (!original && entry.ModifiedEntry != null && entry.ModifiedEntry.Data != null)
+            if (!original && !ReadsOriginal(entry) && entry.ModifiedEntry != null && entry.ModifiedEntry.Data != null)
                 return m_resourceManager.GetResourceData(entry.ModifiedEntry.Data);
 
             // otherwise, find and return original data

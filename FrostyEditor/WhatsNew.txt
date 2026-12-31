@@ -1,0 +1,32 @@
+Editor
+- The Unreal layout: Assets along the bottom, values on the right, and panels you can move to any place or onto another monitor. Turn it on under UI Layout in the Themes menu
+- Themes menu: Every theme and both UI layouts in one list
+- Guided tours: They show you around the Editor, the 3D viewer, the Bundle Editor and more. Start one under Help > Guided Tours
+- Load Profile: Your games in categories, with search and their recent projects, one click away
+- Your own arrangement: Save where your panels are and start with it every time, or pick one of five ready-made layouts at the bottom right
+- Pictures on the tiles: The Content Browser shows the textures and models themselves, in color
+- Texture view: Textures with one channel show in gray instead of red, and the Grayscale button does it for all of them
+- Compare: The game's version of a texture or model next to yours, with a line to drag between them
+- My Changes: Everything your project changes in one list, with Compare and Revert on each row
+- Find Anything: Ctrl+P finds assets, folders, menu entries, tools and options in one box
+- Drop to import: Drag a file from Windows onto an asset, or a project or mod onto the window
+- Undo and Redo: Ctrl+Z and Ctrl+Y work for every change, imports and reverts too, and the Undo History panel goes to any step
+- Tabs: Assets you only look at share one tab. Click its pin to keep it, or middle-click an asset for a tab of its own
+- Back and forward: The side buttons of your mouse bring back the files you looked at, and the folders and searches in the Content Browser
+- Dead Space models: The 3D view shows their real colors
+- Floating panels: Take one to the edge of a monitor or between two others and they make room for it. Drop one onto another to share a window
+- Sound player: A bar to drag, skip buttons, volume and the time
+- Batch export: Meshes, textures and sounds from Veilguard, sounds and EBX from Inquisition
+- Veilguard sounds: Replace music, effects and voice lines from the track's right-click menu
+- Veilguard strand hair: Export the strands to Blender, comb, cut or delete them there and import them back
+- Bookmarks: Add many assets at once with Ctrl+B and sort them into folders
+- 3D view: Alt and left drag turn around a model, F puts all of it in view, and the camera flies at a speed that fits its size
+- Big folders: Folders with thousands of assets open without a freeze
+Scenery Editor
+- Build in Skyhold: Put models into the rooms of Dragon Age: Inquisition's castle on a map with the game's textures (View > Scenery Editor, experimental)
+- Walls that fit: The walls you add have the clean stone and the soft light of the ones around them, and they are solid
+- Hide and move: Take away or move what the game put there
+- Story steps: Pick a step of the story, and your changes count from there on
+- Unreal controls: Fly and move things as in the Unreal Editor, or untick it for the basic controls
+- Saved views: Ctrl and a number keeps the view, the number brings you back
+- Check: Looks for mistakes in your changes, also before every export

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using FrostySdk.IO;
 using SharpDX;
 using D3D11 = SharpDX.Direct3D11;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.IO;
 using FrostySdk.Resources;
@@ -91,9 +92,9 @@ namespace Frosty.Core.Viewport
         }
 
         #region -- Singleton --
-        public static FrostyDeviceManager Current => current ?? (current = new FrostyDeviceManager());
+        // [Editor fix] made up front: the window and the draw thread could each make one, and the first 3D view stayed empty
+        public static FrostyDeviceManager Current { get; } = new FrostyDeviceManager();
 
-        private static FrostyDeviceManager current;
         private FrostyDeviceManager()
         {
         }
@@ -113,6 +114,7 @@ namespace Frosty.Core.Viewport
         /// <summary>
         /// Returns the global D3D11 device (creates it if necessary)
         /// </summary>
+        [MethodImpl(MethodImplOptions.Synchronized)]
         public D3D11.Device GetDevice()
         {
             if (device == null)
@@ -135,6 +137,10 @@ namespace Frosty.Core.Viewport
                 }
 
                 device = new D3D11.Device(adapter, flags, FeatureLevel.Level_11_0);
+
+                // [Editor fix] every preview draws from its own thread, and two of them at the same moment crashed the Editor
+                using (D3D11.Multithread threads = device.ImmediateContext.QueryInterfaceOrNull<D3D11.Multithread>())
+                    threads?.SetMultithreadProtected(true);
 #if DEBUG
                 debugDevice = new D3D11.DeviceDebug(device);
 #endif
@@ -148,6 +154,7 @@ namespace Frosty.Core.Viewport
             return device;
         }
 
+        [MethodImpl(MethodImplOptions.Synchronized)]
         public D3D11.SamplerState GetOrCreateSamplerState(D3D11.SamplerStateDescription desc)
         {
             uint hash = Hashing.Hash(desc);
@@ -156,6 +163,7 @@ namespace Frosty.Core.Viewport
             return samplerStates[hash];
         }
 
+        [MethodImpl(MethodImplOptions.Synchronized)]
         public D3D11.DepthStencilState GetOrCreateDepthStencilState(D3D11.DepthStencilStateDescription desc)
         {
             uint hash = Hashing.Hash(desc);
@@ -164,6 +172,7 @@ namespace Frosty.Core.Viewport
             return depthStencilStates[hash];
         }
 
+        [MethodImpl(MethodImplOptions.Synchronized)]
         public D3D11.BlendState GetOrCreateBlendState(D3D11.BlendStateDescription desc)
         {
             uint hash = Hashing.Hash(desc);
@@ -172,6 +181,7 @@ namespace Frosty.Core.Viewport
             return blendStates[hash];
         }
 
+        [MethodImpl(MethodImplOptions.Synchronized)]
         public D3D11.RasterizerState GetOrCreateRasterizerState(D3D11.RasterizerStateDescription desc)
         {
             uint hash = Hashing.Hash(desc);
@@ -650,6 +660,49 @@ namespace Frosty.Core.Viewport
             }
         }
 
+        // [Fork] for the texture view and the tiles, also the formats that can't be imported. Unknown for the ones a PC can't show
+        public static SharpDX.DXGI.Format ToViewFormat(string pixelFormat, bool bLegacySrgb = false)
+        {
+            SharpDX.DXGI.Format format = ToShaderFormat(pixelFormat, bLegacySrgb);
+            if (format != SharpDX.DXGI.Format.Unknown)
+                return format;
+
+            // whole numbers are shown as parts of 1
+            format = ToFileFormat(pixelFormat);
+            string name = format.ToString();
+            if (name.EndsWith("Int"))
+                Enum.TryParse(name.Replace("_UInt", "_UNorm").Replace("_SInt", "_SNorm"), out format);
+            return format;
+        }
+
+        // [Fork] the names are mostly the ones Direct3D has
+        public static SharpDX.DXGI.Format ToFileFormat(string pixelFormat)
+        {
+            SharpDX.DXGI.Format format = ToShaderFormat(pixelFormat);
+            if (format != SharpDX.DXGI.Format.Unknown || pixelFormat.StartsWith("D"))
+                return format;
+            if (pixelFormat == "BC6S_FLOAT")
+                return SharpDX.DXGI.Format.BC6H_Sf16;
+            return Enum.TryParse(pixelFormat.Replace("_SRGB", "_UNORM_SRGB"), true, out format) ? format : SharpDX.DXGI.Format.Unknown;
+        }
+
+        // [Fork] these only have red
+        public static bool IsOneChannel(string pixelFormat)
+        {
+            switch (ToViewFormat(pixelFormat))
+            {
+                case SharpDX.DXGI.Format.BC4_UNorm:
+                case SharpDX.DXGI.Format.R8_UNorm:
+                case SharpDX.DXGI.Format.R8_SNorm:
+                case SharpDX.DXGI.Format.R16_UNorm:
+                case SharpDX.DXGI.Format.R16_SNorm:
+                case SharpDX.DXGI.Format.R16_Float:
+                case SharpDX.DXGI.Format.R32_Float:
+                    return true;
+            }
+            return false;
+        }
+
         public static D3D11.Texture2D LoadTexture(D3D11.Device device, string filename, bool generateMips = false)
         {
             D3D11.Texture2D texture = null;
@@ -746,6 +799,8 @@ namespace Frosty.Core.Viewport
             ushort height = textureAsset.Height;
 
             SharpDX.DXGI.Format format = TextureUtils.ToTextureFormat(textureAsset.PixelFormat, (textureAsset.Flags & TextureFlags.SrgbGamma) != 0);
+            if (format == SharpDX.DXGI.Format.Unknown)
+                format = ToViewFormat(textureAsset.PixelFormat, (textureAsset.Flags & TextureFlags.SrgbGamma) != 0);
             D3D11.ResourceOptionFlags roFlags = D3D11.ResourceOptionFlags.None;
             D3D11.BindFlags bindFlags = D3D11.BindFlags.ShaderResource;
             int mipCount = textureAsset.MipCount;

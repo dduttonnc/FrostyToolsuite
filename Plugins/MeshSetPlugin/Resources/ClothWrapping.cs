@@ -389,6 +389,17 @@ namespace MeshSetPlugin.Resources
         // more old vertices than this on one UV point say nothing about which is which
         private const int MaxShared = 4096;
 
+        // [DAV fix] old vertices found one after the other that make a piece or a run, and the changed ones in between that end it
+        private const int MinPiece = 8;
+        private const int MinRun = 32;
+        private const int MaxGap = 8;
+
+        // copies of one old vertex that are compared: the first one and the nearest others
+        private const int MaxCopies = 16;
+
+        // pairs of vertices on one UV before the order is given up on, a second or two of work
+        private const long MaxSteps = 50000000;
+
         private class PointGrid
         {
             private readonly Dictionary<long, List<int>> m_cells = new Dictionary<long, List<int>>();
@@ -565,32 +576,9 @@ namespace MeshSetPlugin.Resources
             return was <= now * 4 + slack;
         }
 
-        // for every new vertex, the old vertex whose cloth entry it takes
-        public static int[] Match(ClothVertices source, ClothVertices target)
+        // for every new vertex the old vertices on its UV, null without one. New vertices on one UV point share one list
+        private static List<int>[] OnUv(ClothVertices source, ClothVertices target)
         {
-            int kept;
-            return Match(source, target, out kept);
-        }
-
-        // kept is how many were found again by their place on the texture
-        public static int[] Match(ClothVertices source, ClothVertices target, out int kept)
-        {
-            bool[] same;
-            return Match(source, target, out kept, out same);
-        }
-
-        // [DAV fix] same marks the new vertices that are a vertex of the old mesh, followed there from enough vertices with a place of their own on the texture
-        public static int[] Match(ClothVertices source, ClothVertices target, out int kept, out bool[] same)
-        {
-            kept = 0;
-            same = new bool[target.Count];
-            int[] map = new int[target.Count];
-            for (int i = 0; i < map.Length; i++) map[i] = -1;
-            if (source.Count == 0 || target.Count == 0)
-            {
-                return map;
-            }
-
             Dictionary<long, List<int>> uvCells = new Dictionary<long, List<int>>();
             for (int j = 0; j < source.Count; j++)
             {
@@ -605,16 +593,12 @@ namespace MeshSetPlugin.Resources
                 list.Add(j);
             }
 
-            // a UV only one old vertex has names that vertex, however far it moved; a shared UV leaves a choice
-            List<int>[] choices = new List<int>[target.Count];
+            List<int>[] onUv = new List<int>[target.Count];
             Dictionary<long, List<int>> sameUv = new Dictionary<long, List<int>>();
-            List<int> anchors = new List<int>();
-            int shared = 0;
             for (int i = 0; i < target.Count; i++)
             {
                 if (!target.HasUv[i]) continue;
 
-                // new vertices on one UV point share one list
                 long bits = ((long)BitConverter.ToInt32(BitConverter.GetBytes(target.Uv[i * 2]), 0) << 32) | (uint)BitConverter.ToInt32(BitConverter.GetBytes(target.Uv[i * 2 + 1]), 0);
                 List<int> found;
                 if (!sameUv.TryGetValue(bits, out found))
@@ -635,6 +619,46 @@ namespace MeshSetPlugin.Resources
                     }
                     sameUv[bits] = found;
                 }
+                onUv[i] = found;
+            }
+            return onUv;
+        }
+
+        // for every new vertex, the old vertex whose cloth entry it takes
+        public static int[] Match(ClothVertices source, ClothVertices target)
+        {
+            int kept;
+            return Match(source, target, out kept);
+        }
+
+        // kept is how many were found again by their place on the texture
+        public static int[] Match(ClothVertices source, ClothVertices target, out int kept)
+        {
+            bool[] same;
+            return Match(source, target, false, out kept, out same);
+        }
+
+        // [DAV fix] same marks the new vertices that are a vertex of the old mesh. byOrder also follows an old mesh with a lot joined to it, by its vertex order
+        public static int[] Match(ClothVertices source, ClothVertices target, bool byOrder, out int kept, out bool[] same)
+        {
+            kept = 0;
+            same = new bool[target.Count];
+            int[] map = new int[target.Count];
+            for (int i = 0; i < map.Length; i++) map[i] = -1;
+            if (source.Count == 0 || target.Count == 0)
+            {
+                return map;
+            }
+
+            // a UV only one old vertex has names that vertex, however far it moved; a shared UV leaves a choice
+            List<int>[] choices = new List<int>[target.Count];
+            List<int>[] onUv = OnUv(source, target);
+            List<int> anchors = new List<int>();
+            int shared = 0;
+            for (int i = 0; i < target.Count; i++)
+            {
+                List<int> found = onUv[i];
+                if (found == null) continue;
 
                 if (found.Count == 1)
                 {
@@ -703,6 +727,18 @@ namespace MeshSetPlugin.Resources
 
             // with too little of the old mesh left this is a new mesh: positions are compared as they are, and a UV only counts next to its old place
             bool follow = anchors.Count >= 8 && anchors.Count >= (target.Count - shared) * MinKept;
+            int[] order = byOrder ? Order(source, target) : null;
+            if (order != null && (!follow || Whole(source, order)))
+            {
+                follow = true;
+                Fill(source, target, order, map, anchors, slack);
+                map = order;
+                anchors.Clear();
+                for (int i = 0; i < map.Length; i++)
+                {
+                    if (map[i] >= 0) anchors.Add(i);
+                }
+            }
             if (!follow)
             {
                 foreach (int i in anchors)
@@ -759,7 +795,7 @@ namespace MeshSetPlugin.Resources
                             }
                         }
                         map[i] = best;
-                        same[i] = follow && bestDist * 4 <= second;
+                        same[i] = follow && map != order && bestDist * 4 <= second;
                         kept++;
                         continue;
                     }
@@ -785,6 +821,321 @@ namespace MeshSetPlugin.Resources
                 if (map[i] < 0) map[i] = Math.Min(i, source.Count - 1);
             }
             return map;
+        }
+
+        // a stretch of new vertices with old UVs in the old order, small gaps included
+        private class Stretch
+        {
+            public int Offset, Start, End, Found;
+        }
+
+        // the old vertices two copies share, how far each copy is from them and how many of its vertices didn't move at all
+        private class Overlap
+        {
+            public int Found, FirstStill, SecondStill;
+            public double First, Second;
+
+            // the copy with a good part that didn't move is the old piece, else the nearer one
+            public bool IsSecond
+            {
+                get
+                {
+                    if (Found >= MinRun && FirstStill == 0 && SecondStill * 10 >= Found) return true;
+                    if (Found >= MinRun && SecondStill == 0 && FirstStill * 10 >= Found) return false;
+                    return First > Second;
+                }
+            }
+        }
+
+        // [DAV fix] joining and cutting leaves the vertices in order, so long stretches of the old UVs name the old vertices (-1 for none). Null when less than half of them are there
+        private static int[] Order(ClothVertices source, ClothVertices target)
+        {
+            List<int>[] choices = OnUv(source, target);
+            int[] pairs = new int[source.Count + target.Count];
+            long steps = 0;
+            for (int i = 0; i < target.Count; i++)
+            {
+                if (choices[i] == null) continue;
+                steps += choices[i].Count;
+                if (steps > MaxSteps) return null;
+                foreach (int j in choices[i]) pairs[i - j + source.Count]++;
+            }
+
+            // most offsets only have a few pairs by chance
+            List<Stretch>[] stretches = new List<Stretch>[pairs.Length];
+            for (int i = 0; i < target.Count; i++)
+            {
+                if (choices[i] == null) continue;
+                foreach (int j in choices[i])
+                {
+                    int offset = i - j + source.Count;
+                    if (pairs[offset] < MinPiece) continue;
+                    List<Stretch> list = stretches[offset] ?? (stretches[offset] = new List<Stretch>());
+                    Stretch last = list.Count > 0 ? list[list.Count - 1] : null;
+                    if (last == null || i - last.End > MaxGap)
+                    {
+                        last = new Stretch { Offset = i - j, Start = i };
+                        list.Add(last);
+                    }
+                    last.End = i;
+                    last.Found++;
+                }
+            }
+
+            // pieces that look alike fit each other's place too: a vertex counts when every other stretch it fits lies within its longest one
+            Stretch[] own = new Stretch[target.Count];
+            int[] passed = new int[pairs.Length];
+            List<Stretch> fits = new List<Stretch>();
+            for (int i = 0; i < target.Count; i++)
+            {
+                if (choices[i] == null) continue;
+                fits.Clear();
+                foreach (int j in choices[i])
+                {
+                    int offset = i - j + source.Count;
+                    List<Stretch> list = stretches[offset];
+                    if (list == null) continue;
+                    while (list[passed[offset]].End < i) passed[offset]++;
+                    fits.Add(list[passed[offset]]);
+                }
+                Stretch most = null;
+                foreach (Stretch fit in fits)
+                {
+                    if (most == null || fit.Found > most.Found) most = fit;
+                }
+                if (most == null || most.Found < MinRun) continue;
+                if (fits.All(f => f == most || (f.Start >= most.Start && f.End <= most.End && f.End - f.Start < most.End - most.Start))
+                    && (Dense(source, target, i, most, 1) || Dense(source, target, i, most, -1)))
+                {
+                    own[i] = most;
+                }
+            }
+
+            // of several copies the first one is the old piece, or the one that as a whole still sits on the old place or nearer to it
+            List<int>[] copies = new List<int>[source.Count];
+            for (int i = 0; i < target.Count; i++)
+            {
+                if (own[i] == null) continue;
+                int j = i - own[i].Offset;
+                (copies[j] ?? (copies[j] = new List<int>(1))).Add(i);
+            }
+            Dictionary<Tuple<Stretch, Stretch>, Overlap> overlaps = new Dictionary<Tuple<Stretch, Stretch>, Overlap>();
+            for (int j = 0; j < copies.Length; j++)
+            {
+                if (copies[j] == null || copies[j].Count < 2) continue;
+                if (copies[j].Count > MaxCopies)
+                {
+                    copies[j] = copies[j].Take(1).Concat(copies[j].Skip(1).OrderBy(i => Distance2(target.Pos, i, source.Pos, j)).Take(MaxCopies - 1).OrderBy(i => i)).ToList();
+                }
+                double[] far = copies[j].Select(i => Math.Sqrt(Distance2(target.Pos, i, source.Pos, j))).ToArray();
+                for (int b = 1; b < far.Length; b++)
+                {
+                    for (int a = 0; a < b; a++)
+                    {
+                        Tuple<Stretch, Stretch> pair = Tuple.Create(own[copies[j][a]], own[copies[j][b]]);
+                        Overlap both;
+                        if (!overlaps.TryGetValue(pair, out both)) overlaps[pair] = both = new Overlap();
+                        if (double.IsNaN(far[a] + far[b])) continue;
+                        both.Found++;
+                        both.First += far[a];
+                        both.Second += far[b];
+                        if (far[a] < 1e-3) both.FirstStill++;
+                        if (far[b] < 1e-3) both.SecondStill++;
+                    }
+                }
+            }
+            int[] back = new int[source.Count];
+            for (int j = 0; j < back.Length; j++)
+            {
+                back[j] = copies[j] == null ? -1 : copies[j][0];
+                if (copies[j] == null || copies[j].Count < 2) continue;
+                int[] wins = new int[copies[j].Count];
+                for (int b = 1; b < wins.Length; b++)
+                {
+                    for (int a = 0; a < b; a++)
+                    {
+                        wins[overlaps[Tuple.Create(own[copies[j][a]], own[copies[j][b]])].IsSecond ? b : a]++;
+                    }
+                }
+                int best = Array.IndexOf(wins, wins.Max());
+                back[j] = copies[j][best];
+
+                // a later one that is only a little nearer and moved as well: there is no telling which is which
+                for (int a = 0; a < best; a++)
+                {
+                    Overlap both = overlaps[Tuple.Create(own[copies[j][a]], own[copies[j][best]])];
+                    if (both.Found >= MinRun && both.SecondStill == 0 && both.Second * 1.5 > both.First) return null;
+                }
+            }
+
+            int[] map = new int[target.Count];
+            for (int i = 0; i < map.Length; i++) map[i] = -1;
+            for (int j = 0; j < back.Length; j++)
+            {
+                if (back[j] >= 0) map[back[j]] = j;
+            }
+
+            // pieces that look alike can still slide along by one: then the last vertex in the list that didn't move at all says so,
+            // or several in a row are much nearer to the next piece's place
+            bool[] slid = new bool[target.Count];
+            int[] still = new int[target.Count];
+            for (int i = 0; i < still.Length; i++)
+            {
+                still[i] = -1;
+                if (map[i] < 0) continue;
+                foreach (int j in choices[i])
+                {
+                    if (still[i] != map[i] && Distance2(target.Pos, i, source.Pos, j) < 1e-6) still[i] = j;
+                }
+            }
+            foreach (int step in new[] { 1, -1 })
+            {
+                int last = -1;
+                for (int i = step > 0 ? 0 : map.Length - 1; i >= 0 && i < map.Length; i += step)
+                {
+                    if (still[i] >= 0) last = i;
+                    if (last < 0 || map[i] < 0 || still[i] == map[i]) continue;
+                    int j = i - last + still[last];
+                    if (j != map[i] && choices[i].Contains(j)) slid[i] = true;
+                }
+            }
+            Dictionary<Tuple<int, int>, Stretch> nearer = new Dictionary<Tuple<int, int>, Stretch>();
+            for (int i = 0; i < map.Length; i++)
+            {
+                if (map[i] < 0) continue;
+                double moved = Distance2(target.Pos, i, source.Pos, map[i]);
+                foreach (int j in choices[i])
+                {
+                    if (Distance2(target.Pos, i, source.Pos, j) * 4 >= moved) continue;
+                    Tuple<int, int> offsets = Tuple.Create(i - map[i], i - j);
+                    Stretch run;
+                    if (!nearer.TryGetValue(offsets, out run) || i - run.End > 2)
+                    {
+                        run = new Stretch { Start = i };
+                        nearer[offsets] = run;
+                    }
+                    run.End = i;
+                    run.Found++;
+                    if (run.Found == MinPiece)
+                    {
+                        for (int k = run.Start; k < i; k++) slid[k] = true;
+                    }
+                    if (run.Found >= MinPiece) slid[i] = true;
+                }
+            }
+
+            // or, on a mesh that moved as a whole, the nearest vertex with a UV of its own
+            List<int> sure = Enumerable.Range(0, map.Length).Where(i => map[i] >= 0 && choices[i].All(j => Distance2(source.Pos, j, source.Pos, map[i]) < 1e-8)).ToList();
+            if (sure.Count >= 8)
+            {
+                PointGrid sureGrid = new PointGrid(target.Pos, sure);
+                for (int i = 0; i < map.Length; i++)
+                {
+                    if (map[i] < 0 || choices[i].Count == 1) continue;
+                    float x = target.Pos[i * 3], y = target.Pos[i * 3 + 1], z = target.Pos[i * 3 + 2];
+                    int n = sureGrid.Nearest(x, y, z, -1);
+                    if (n < 0) continue;
+                    x += source.Pos[map[n] * 3] - target.Pos[n * 3];
+                    y += source.Pos[map[n] * 3 + 1] - target.Pos[n * 3 + 1];
+                    z += source.Pos[map[n] * 3 + 2] - target.Pos[n * 3 + 2];
+                    double off = Distance2(source.Pos, map[i], x, y, z);
+                    if (off > 1e-6 && off * 4 > Distance2(target.Pos, n, target.Pos, i) && choices[i].Any(j => Distance2(source.Pos, j, x, y, z) * 4 < off)) slid[i] = true;
+                }
+            }
+            for (int i = 0; i < map.Length; i++)
+            {
+                if (map[i] < 0 || !slid[i]) continue;
+                back[map[i]] = -1;
+                map[i] = -1;
+            }
+
+            // the ones out of step with their neighbour don't count, nor do sections without UVs
+            List<int> olds = new List<int>();
+            for (int j = 0; j < back.Length; j++)
+            {
+                if (back[j] >= 0) olds.Add(j);
+            }
+            int all = source.HasUv.Count(h => h);
+            if (olds.Count < 8 || olds.Count * 2 < all) return null;
+            PointGrid grid = new PointGrid(source.Pos, olds);
+            double slack = 0.02 * Extent(source.Pos, source.Count);
+            int kept = 0;
+            foreach (int j in olds)
+            {
+                int n = grid.Nearest(source.Pos[j * 3], source.Pos[j * 3 + 1], source.Pos[j * 3 + 2], j);
+                if (n >= 0 && InStep(source, target, j, back[j], n, back[n], slack)) kept++;
+                else map[back[j]] = -1;
+            }
+            if (kept * 2 < all) return null;
+
+            // and on the new mesh: a few vertices at the end of a piece can be taken for the end of another one
+            List<int> news = Enumerable.Range(0, map.Length).Where(i => map[i] >= 0).ToList();
+            PointGrid newGrid = new PointGrid(target.Pos, news);
+            List<int> strays = new List<int>();
+            foreach (int i in news)
+            {
+                int n = newGrid.Nearest(target.Pos[i * 3], target.Pos[i * 3 + 1], target.Pos[i * 3 + 2], i);
+                if (n >= 0 && !InStep(target, source, i, map[i], n, map[n], slack)) strays.Add(i);
+            }
+            foreach (int i in strays) map[i] = -1;
+            if ((kept - strays.Count) * 2 < all) return null;
+
+            // the import splits a vertex at a seam and puts the extra ones last, at the same place
+            Dictionary<Tuple<float, float, float>, int> places = new Dictionary<Tuple<float, float, float>, int>();
+            for (int i = 0; i < map.Length; i++)
+            {
+                if (map[i] >= 0) places[Tuple.Create(target.Pos[i * 3], target.Pos[i * 3 + 1], target.Pos[i * 3 + 2])] = map[i];
+            }
+            for (int i = 0; i < map.Length; i++)
+            {
+                int j;
+                if (map[i] < 0 && places.TryGetValue(Tuple.Create(target.Pos[i * 3], target.Pos[i * 3 + 1], target.Pos[i * 3 + 2]), out j)) map[i] = j;
+            }
+            return map;
+        }
+
+        // the ends of a stretch can run on into the next piece by a few UVs that match by chance
+        private static bool Dense(ClothVertices source, ClothVertices target, int i, Stretch stretch, int step)
+        {
+            int found = 0;
+            for (int k = 1; k < MinPiece; k++)
+            {
+                int at = i + k * step;
+                if (at >= stretch.Start && at <= stretch.End && target.HasUv[at] && source.HasUv[at - stretch.Offset] && UvClose(target, at, source, at - stretch.Offset)) found++;
+            }
+            return found >= MinPiece - 2;
+        }
+
+        // with nearly all of the old mesh there, the order tells more than the UVs do
+        private static bool Whole(ClothVertices source, int[] map)
+        {
+            return map.Where(j => j >= 0).Distinct().Count() >= source.HasUv.Count(h => h) * 0.9;
+        }
+
+        // small pieces don't make a stretch, but a UV of their own names them as well
+        private static void Fill(ClothVertices source, ClothVertices target, int[] order, int[] map, List<int> anchors, double slack)
+        {
+            HashSet<int> taken = new HashSet<int>(order);
+            List<int> known = Enumerable.Range(0, order.Length).Where(i => order[i] >= 0).ToList();
+            PointGrid grid = new PointGrid(target.Pos, known);
+            foreach (int i in anchors)
+            {
+                if (order[i] >= 0 || taken.Contains(map[i])) continue;
+                int n = grid.Nearest(target.Pos[i * 3], target.Pos[i * 3 + 1], target.Pos[i * 3 + 2], i);
+                if (n >= 0 && InStep(source, target, map[i], i, order[n], n, slack)) order[i] = map[i];
+            }
+        }
+
+        // j and n are neighbours on the old mesh, i and m the same two on the new one
+        private static bool InStep(ClothVertices source, ClothVertices target, int j, int i, int n, int m, double slack)
+        {
+            double sum = 0;
+            for (int axis = 0; axis < 3; axis++)
+            {
+                double apart = (target.Pos[i * 3 + axis] - source.Pos[j * 3 + axis]) - (target.Pos[m * 3 + axis] - source.Pos[n * 3 + axis]);
+                sum += apart * apart;
+            }
+            return Math.Sqrt(sum) <= slack + 3 * Math.Sqrt(Distance2(source.Pos, j, source.Pos, n));
         }
 
         // [DAV fix] null unless target is source vertex for vertex in the same order. Else marks the vertices that moved the way their neighbour did
@@ -816,13 +1167,7 @@ namespace MeshSetPlugin.Resources
                     same[i] = true;
                     continue;
                 }
-                double sum = 0;
-                for (int axis = 0; axis < 3; axis++)
-                {
-                    double apart = (target.Pos[i * 3 + axis] - source.Pos[i * 3 + axis]) - (target.Pos[n * 3 + axis] - source.Pos[n * 3 + axis]);
-                    sum += apart * apart;
-                }
-                same[i] = Math.Sqrt(sum) <= slack + 3 * Math.Sqrt(Distance2(source.Pos, i, source.Pos, n));
+                same[i] = InStep(source, target, i, i, n, n, slack);
             }
 
             // most vertices out of step means another order after all

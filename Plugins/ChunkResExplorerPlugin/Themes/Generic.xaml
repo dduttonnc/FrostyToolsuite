@@ -9,7 +9,128 @@
 
     <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="/FrostyControls;component/Themes/Generic.xaml"/>
+        <ResourceDictionary Source="/FrostyCore;component/Themes/ViewStyles.xaml"/>
     </ResourceDictionary.MergedDictionaries>
+
+    <!-- [Fork] the Unreal layout: two lists that look and work the same -->
+    <DataTemplate x:Key="DataRowTemplate">
+        <DockPanel Background="Transparent" ToolTip="{Binding FullName}" ToolTipService.InitialShowDelay="900">
+            <TextBlock x:Name="bundles" DockPanel.Dock="Right" Width="110" Text="{Binding BundlesText}" Style="{StaticResource ViewRowDimStyle}"/>
+            <TextBlock DockPanel.Dock="Right" Width="100" Margin="8,0,0,0" Text="{Binding BytesText}" VerticalAlignment="Center"/>
+            <TextBlock x:Name="type" DockPanel.Dock="Right" Width="180" Margin="8,0,0,0" Text="{Binding Type}" Style="{StaticResource ViewRowDimStyle}" Visibility="Collapsed"/>
+            <TextBlock x:Name="name" Margin="4,0,0,0" Text="{Binding Name}" Style="{StaticResource ViewNameStyle}"/>
+            <TextBlock Margin="10,0,0,0" Text="{Binding Folder}" Style="{StaticResource ViewRowDimStyle}"/>
+        </DockPanel>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding DataContext.HasTypes, RelativeSource={RelativeSource AncestorType={x:Type ListBox}}}" Value="True">
+                <Setter TargetName="type" Property="Visibility" Value="Visible"/>
+                <Setter TargetName="bundles" Property="Visibility" Value="Collapsed"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding DataContext.HasTypes, RelativeSource={RelativeSource AncestorType={x:Type ListBox}}}" Value="False">
+                <Setter TargetName="name" Property="FontFamily" Value="Consolas"/>
+            </DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+    <DataTemplate x:Key="DataBundleTemplate">
+        <DockPanel Background="Transparent" ToolTip="{Binding Tip}" ToolTipService.InitialShowDelay="900">
+            <ctrl:FrostyLineIcon Kind="package" Width="14" Height="14" Margin="4,0,8,0" Foreground="#B9905A"/>
+            <TextBlock DockPanel.Dock="Right" Margin="10,0,0,0" Text="{Binding Kind}" Style="{StaticResource ViewRowDimStyle}"/>
+            <TextBlock Text="{Binding Name}" Style="{StaticResource ViewNameStyle}"/>
+        </DockPanel>
+    </DataTemplate>
+    <DataTemplate x:Key="DataPaneTemplate" DataType="{x:Type local:DataPane}">
+        <DockPanel Background="{DynamicResource ListBackground}">
+            <Border Style="{StaticResource ViewBarStyle}">
+                <DockPanel>
+                    <TextBlock Text="{Binding Title}" Style="{StaticResource ViewTitleStyle}" Margin="0,0,12,0"/>
+                    <CheckBox Style="{DynamicResource UnrealCheckBoxStyle}" DockPanel.Dock="Right" Content="Show only modified" VerticalAlignment="Center" Margin="12,0,2,0" IsChecked="{Binding IsOnlyModified}"/>
+                    <ctrl:FrostyWatermarkTextBox Style="{DynamicResource UnrealSearchBoxStyle}" VerticalAlignment="Center" WatermarkText="Filter" ToolTip="{Binding FilterTip}" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged, Delay=200}"/>
+                </DockPanel>
+            </Border>
+            <Border Style="{StaticResource ViewHeadBarStyle}">
+                <DockPanel Margin="6,0,18,0">
+                    <core:SortHeader x:Name="bundles" DockPanel.Dock="Right" Style="{StaticResource ViewSortHeaderStyle}" Width="110" Column="In bundles" Sort="{Binding Sort}"/>
+                    <core:SortHeader DockPanel.Dock="Right" Style="{StaticResource ViewSortHeaderStyle}" Width="108" Padding="8,0,0,0" Column="Bytes" Sort="{Binding Sort}"/>
+                    <core:SortHeader x:Name="type" DockPanel.Dock="Right" Style="{StaticResource ViewSortHeaderStyle}" Width="188" Padding="8,0,0,0" Column="Type" Sort="{Binding Sort}" Visibility="Collapsed"/>
+                    <core:SortHeader x:Name="name" Style="{StaticResource ViewSortHeaderStyle}" Padding="4,0,0,0" Column="Id" Sort="{Binding Sort}"/>
+                </DockPanel>
+            </Border>
+            <Border Style="{StaticResource ViewButtonBarStyle}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" Style="{StaticResource ViewDimStyle}" Margin="10,0,8,0"/>
+                    <WrapPanel>
+                        <Button Style="{DynamicResource UnrealFilledButtonStyle}" ContentTemplate="{StaticResource ViewIconTextTemplate}" Tag="upload" Content="Export..." Margin="3" Command="{Binding ExportCommand}" ToolTip="Save the picked one to a file"/>
+                        <Button Style="{DynamicResource UnrealFilledButtonStyle}" ContentTemplate="{StaticResource ViewIconTextTemplate}" Tag="download" Content="Import..." Margin="3" Command="{Binding ImportCommand}" ToolTip="Replace the picked one with a file"/>
+                        <Button Style="{DynamicResource UnrealFilledButtonStyle}" ContentTemplate="{StaticResource ViewIconTextTemplate}" Tag="rotate-ccw" Content="Revert" Margin="3" Command="{Binding RevertCommand}" ToolTip="Back to the game's own data"/>
+                    </WrapPanel>
+                </DockPanel>
+            </Border>
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="3*" MinHeight="80"/>
+                    <RowDefinition Height="4"/>
+                    <RowDefinition Height="*" MinHeight="60"/>
+                </Grid.RowDefinitions>
+                <ListBox Style="{StaticResource ViewRowListStyle}" ItemTemplate="{StaticResource DataRowTemplate}" ItemsSource="{Binding Rows}" SelectedItem="{Binding Picked}" core:ViewList.ShowsPicked="True">
+                    <ListBox.InputBindings>
+                        <KeyBinding Modifiers="Control" Key="C" Command="{Binding CopyCommand}"/>
+                    </ListBox.InputBindings>
+                    <ListBox.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Header="Export..." Command="{Binding ExportCommand}"/>
+                            <MenuItem Header="Import..." Command="{Binding ImportCommand}"/>
+                            <MenuItem Header="Revert" Command="{Binding RevertCommand}"/>
+                            <Separator/>
+                            <MenuItem Header="{Binding CopyText}" Command="{Binding CopyCommand}"/>
+                        </ContextMenu>
+                    </ListBox.ContextMenu>
+                </ListBox>
+                <TextBlock Text="{Binding EmptyText}" Style="{StaticResource ViewEmptyStyle}"/>
+                <GridSplitter Grid.Row="1" Style="{DynamicResource DockSplitterStyle}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ResizeBehavior="PreviousAndNext"/>
+                <DockPanel Grid.Row="2">
+                    <Border Style="{StaticResource ViewHeadBarStyle}" BorderThickness="0,0,0,1">
+                        <DockPanel Margin="10,0,18,0">
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding BundlesCount}" Style="{StaticResource ViewDimStyle}"/>
+                            <TextBlock Text="{Binding BundlesTitle}" Style="{StaticResource ViewDimStyle}"/>
+                        </DockPanel>
+                    </Border>
+                    <Grid>
+                        <ListBox Style="{StaticResource ViewRowListStyle}" ItemTemplate="{StaticResource DataBundleTemplate}" ItemsSource="{Binding BundleRows}" SelectedItem="{Binding PickedBundle}" core:ViewList.OpenCommand="{Binding OpenBundleCommand}">
+                            <ListBox.InputBindings>
+                                <KeyBinding Modifiers="Control" Key="C" Command="{Binding CopyBundleCommand}"/>
+                            </ListBox.InputBindings>
+                            <ListBox.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="Open in the Bundle Editor" Command="{Binding OpenBundleCommand}"/>
+                                    <MenuItem Header="Copy Name" Command="{Binding CopyBundleCommand}"/>
+                                </ContextMenu>
+                            </ListBox.ContextMenu>
+                        </ListBox>
+                        <TextBlock Text="{Binding BundlesEmptyText}" Style="{StaticResource ViewEmptyStyle}"/>
+                    </Grid>
+                </DockPanel>
+            </Grid>
+        </DockPanel>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding HasTypes}" Value="True">
+                <Setter TargetName="type" Property="Visibility" Value="Visible"/>
+                <Setter TargetName="bundles" Property="Visibility" Value="Collapsed"/>
+                <Setter TargetName="name" Property="Column" Value="Name"/>
+            </DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+    <ControlTemplate x:Key="UnrealChunkResTemplate" TargetType="{x:Type local:FrostyChunkResEditor}">
+        <Grid Background="{DynamicResource WindowBackground}" DataContext="{Binding View, RelativeSource={RelativeSource TemplatedParent}}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="280"/>
+                <ColumnDefinition Width="4"/>
+                <ColumnDefinition Width="*" MinWidth="280"/>
+            </Grid.ColumnDefinitions>
+            <ContentControl Focusable="False" Content="{Binding Chunks}" ContentTemplate="{StaticResource DataPaneTemplate}"/>
+            <GridSplitter Grid.Column="1" Style="{DynamicResource DockSplitterStyle}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ResizeBehavior="PreviousAndNext"/>
+            <ContentControl Grid.Column="2" Focusable="False" Content="{Binding Resources}" ContentTemplate="{StaticResource DataPaneTemplate}"/>
+        </Grid>
+    </ControlTemplate>
 
     <!-- FrostyChunkResEditor -->
     <Style TargetType="{x:Type local:FrostyChunkResEditor}">
@@ -160,6 +281,11 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+        <Style.Triggers>
+            <Trigger Property="core:EditorLook.IsUnreal" Value="True">
+                <Setter Property="Template" Value="{StaticResource UnrealChunkResTemplate}"/>
+            </Trigger>
+        </Style.Triggers>
     </Style>
 
 </ResourceDictionary>

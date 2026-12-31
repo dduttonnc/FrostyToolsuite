@@ -12,13 +12,13 @@ namespace BiowareLocalizationPlugin.Controls
     {
 
         // this is the list box from the main edit window - we search and select directly on there!
-        private readonly ListBox m_mainWindowTextSelectionBox;
+        private readonly Func<ListBox> m_getTextList;
 
-        public SearchFindWindow(ListBox inStringSelectionBox)
+        public SearchFindWindow(Func<ListBox> inStringSelectionBox)
         {
             InitializeComponent();
             Owner = Application.Current.MainWindow;
-            m_mainWindowTextSelectionBox = inStringSelectionBox;
+            m_getTextList = inStringSelectionBox;
 
             searchTextField.Focus();
         }
@@ -60,19 +60,18 @@ namespace BiowareLocalizationPlugin.Controls
 
             StringComparison comparisonType = searchCaseSensitive ? StringComparison.InvariantCulture : StringComparison.InvariantCultureIgnoreCase;
 
-            int searchIndex = m_mainWindowTextSelectionBox.SelectedIndex;
+            ListBox textList = m_getTextList();
+            int searchIndex = textList.SelectedIndex;
             searchIndex = updFctn(searchIndex);
 
-            while(searchIndex >=0 && searchIndex < m_mainWindowTextSelectionBox.Items.Count)
+            while(searchIndex >=0 && searchIndex < textList.Items.Count)
             {
-                string queriedText = (string)m_mainWindowTextSelectionBox.Items[searchIndex];
+                string queriedText = ((TextRow)textList.Items[searchIndex]).Text;
 
-                // first 8 chars are the text Id, followed by 3 chars delimiter -> text starts at index 11
-                int searchTextPosition = queriedText.IndexOf(searchedFor, 10, comparisonType);
-                if(searchTextPosition > 0)
+                if (queriedText.IndexOf(searchedFor, comparisonType) >= 0)
                 {
-                    m_mainWindowTextSelectionBox.SelectedIndex = searchIndex;
-                    m_mainWindowTextSelectionBox.ScrollIntoView(m_mainWindowTextSelectionBox.SelectedItem);
+                    textList.SelectedIndex = searchIndex;
+                    textList.ScrollIntoView(textList.SelectedItem);
                     return;
                 }
 

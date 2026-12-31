@@ -1,6 +1,10 @@
 ﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls">
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/FrostyEditor;component/Themes/SceneryEditor.xaml"/>
+    </ResourceDictionary.MergedDictionaries>
+
     <!-- [Fork] pencil badge on the title-bar logo, so the Editor stands apart from the Mod Manager -->
     <CombinedGeometry x:Key="AppLogoClip" GeometryCombineMode="Exclude">
         <CombinedGeometry.Geometry1>

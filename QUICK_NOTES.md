@@ -22,6 +22,7 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 - Right-click mods and pick Apply, or Install and Apply for mods in Not Installed
 
 ### Bug fixes
+- A maximized window no longer leaves an empty strip above the taskbar on a second monitor
 - Floating Panes: the windows no longer cover each other after switching layouts
 - The text in the mod lists no longer turns bold after you switch tabs
 - A mod you turn off turns grey right away

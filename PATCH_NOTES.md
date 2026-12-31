@@ -31,6 +31,7 @@ QoL:
 - The message about files that are gone from your input folders now names them
 
 Bug Fixes:
+- Mod Manager and Editor: a maximized window left an empty strip as high as the taskbar on a second monitor with its own taskbar. It fills the screen now, like on the main monitor
 - Floating Panes: the top bar and the other two windows no longer cover each other after switching to a layout with a taller bar
 - The text in the mod lists no longer turns bold after you switch tabs
 - A mod you turn off with its tick box turns grey right away in the layouts that show it that way. Before, it only did after the list was drawn again

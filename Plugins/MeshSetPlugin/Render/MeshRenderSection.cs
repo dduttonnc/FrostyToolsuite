@@ -25,6 +25,7 @@ namespace MeshSetPlugin.Render
         public PrimitiveTopology PrimitiveType;
         public int VertexStride;
 
+        public float PaintTiling;
         public bool IsFallback;
         public bool IsSelected;
         public bool IsVisible = true;

@@ -9,7 +9,8 @@
         mc:Ignorable="d"
         Title="Select a class instance" Height="500" Width="600"
         WindowStartupLocation="CenterScreen" >
-    <Grid Background="{DynamicResource WindowBackground}">
+    <Grid>
+    <Grid x:Name="usualView" Background="{DynamicResource WindowBackground}">
         <Grid.RowDefinitions>
             <RowDefinition Height="26"/>
             <RowDefinition Height="26"/>
@@ -56,7 +57,7 @@
             </DockPanel>
         </Grid>
         
-        <ctrl:FrostyWatermarkTextBox x:Name="filterTextBox" Grid.Row="1" WatermarkText="Filter" Margin="1" BorderThickness="1" VerticalContentAlignment="Center" Padding="4,0,0,0" LostFocus="filterTextBox_LostFocus" KeyUp="filterTextBox_KeyUp"/>
+        <ctrl:FrostyWatermarkTextBox x:Name="filterTextBox" Grid.Row="1" WatermarkText="Filter" Margin="1" BorderThickness="1" VerticalContentAlignment="Center" Padding="4,0,0,0" TextChanged="Filter_TextChanged"/>
         <ListView Grid.Row="2" x:Name="instancesListView" SelectionChanged="instancesListView_SelectionChanged">
             <ListView.Resources>
                 <core:FrostyObjectTypeConverter x:Key="FrostyObjectTypeConverter"/>
@@ -159,5 +160,59 @@
 
         </Grid>
 
+    </Grid>
+
+    <!-- [Fork] the same window in the Unreal layout -->
+    <DockPanel x:Name="unrealView" Visibility="Collapsed" Background="{DynamicResource WindowBackground}">
+        <DockPanel.Resources>
+            <ResourceDictionary Source="/FrostyCore;component/Themes/ViewStyles.xaml"/>
+        </DockPanel.Resources>
+        <Border Style="{StaticResource ViewBarStyle}" Height="44" Padding="12,0">
+            <DockPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="createButton" Content="Create..." Tag="plus" ContentTemplate="{StaticResource ViewIconTextTemplate}" ToolTip="Pick a type and add an instance of it" Click="CreateInstanceButton_Click"/>
+                    <Button x:Name="deleteButton" Content="Delete" Tag="trash-2" ContentTemplate="{StaticResource ViewIconTextTemplate}" IsEnabled="False" Margin="6,0,0,0" Click="DeleteInstanceButton_Click"/>
+                    <Button x:Name="renameButton" Content="Rename..." Tag="pencil" ContentTemplate="{StaticResource ViewIconTextTemplate}" IsEnabled="False" Margin="6,0,0,0" Click="RenameInstanceButton_Click"/>
+                    <Button x:Name="duplicateButton" Content="Duplicate" Tag="copy" ContentTemplate="{StaticResource ViewIconTextTemplate}" IsEnabled="False" Margin="6,0,0,0" Click="DuplicateInstanceButton_Click"/>
+                </StackPanel>
+                <ctrl:FrostyWatermarkTextBox x:Name="searchBox" Margin="12,0,0,0" VerticalAlignment="Center" WatermarkText="Filter, type: and guid: work too" TextChanged="Filter_TextChanged"/>
+            </DockPanel>
+        </Border>
+        <Border DockPanel.Dock="Bottom" Height="44" Background="{DynamicResource SurfaceBrush}">
+            <StackPanel Orientation="Horizontal" Margin="12,0">
+                <Button x:Name="pickButton" Style="{DynamicResource UnrealMainButtonStyle}" Content="Select" MinWidth="84" Height="28" VerticalAlignment="Center" HorizontalContentAlignment="Center" ToolTip="Show this instance in Details" Click="selectButton_Click"/>
+                <Button Content="Close" MinWidth="84" Height="28" Margin="6,0,14,0" VerticalAlignment="Center" HorizontalContentAlignment="Center" IsCancel="True" Click="cancelButton_Click"/>
+                <TextBlock x:Name="countText" Style="{StaticResource ViewDimStyle}"/>
+            </StackPanel>
+        </Border>
+        <Border Style="{StaticResource ViewHeadBarStyle}">
+            <Grid Margin="12,0,8,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition/>
+                    <ColumnDefinition/>
+                    <ColumnDefinition Width="264"/>
+                </Grid.ColumnDefinitions>
+                <core:SortHeader Column="Id" Sort="{Binding Sort, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" Style="{StaticResource ViewSortHeaderStyle}"/>
+                <core:SortHeader Grid.Column="1" Column="Type" Sort="{Binding Sort, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" Style="{StaticResource ViewSortHeaderStyle}"/>
+                <core:SortHeader Grid.Column="2" Column="Guid" Sort="{Binding Sort, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" Style="{StaticResource ViewSortHeaderStyle}"/>
+            </Grid>
+        </Border>
+        <ListBox x:Name="rowList" Style="{StaticResource ViewRowListStyle}" SelectionChanged="instancesListView_SelectionChanged">
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <Grid Margin="6,0,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition/>
+                            <ColumnDefinition/>
+                            <ColumnDefinition Width="264"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding Id}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Type}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
+                        <TextBlock Grid.Column="2" Text="{Binding Guid}" Style="{StaticResource ViewRowDimStyle}" FontFamily="Consolas"/>
+                    </Grid>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+    </DockPanel>
     </Grid>
 </ctrl:FrostyDockableWindow>

@@ -119,14 +119,7 @@ namespace FrostySdk.IO
         public EbxReaderRiff(Stream InStream, FileSystemManager fs, bool inPatched)
             : base(InStream, true)
         {
-            if (std == null)
-            {
-                std = new EbxSharedTypeDescriptors(fs, "SharedTypeDescriptors.ebx");
-                if (fs.HasFileInMemoryFs("SharedTypeDescriptors_patch.ebx"))
-                {
-                    patchStd = new EbxSharedTypeDescriptors(fs, "SharedTypeDescriptors_patch.ebx");
-                }
-            }
+            LoadSharedTypeDescriptors(fs);
 
             Position = 0;
             patched = inPatched;
@@ -315,10 +308,11 @@ namespace FrostySdk.IO
 
         internal override void InternalReadObjects()
         {
-            EbxClass c = std.GetClass(classGuids[0]).Value;
             foreach (EbxInstance inst in instances)
             {
                 Type objType = TypeLibrary.GetType(classGuids[inst.ClassRef]);
+                if (objType == null && inst.Count > 0)
+                    throw new EbxMissingTypeException(classGuids[inst.ClassRef]);
                 for (int i = 0; i < inst.Count; i++)
                 {
                     objects.Add(TypeLibrary.CreateObject(objType));
@@ -359,7 +353,7 @@ namespace FrostySdk.IO
                     }
                     catch (Exception e)
                     {
-                        readErrors.Add(string.Format("object {0} ({1}): {2}", index - 1, classType.Name, e.Message));
+                        readErrors.Add(string.Format("object {0} ({1}): {2}", index - 1, objType.Name, e.Message));
                     }
 
                     Position = classPos + classType.Size;
@@ -424,9 +418,7 @@ namespace FrostySdk.IO
                 EbxField fieldType = GetField(classType, classType.FieldIndex + j);
                 PropertyInfo fieldProp = GetProperty(objType, fieldType);
 
-                IsReferenceAttribute attr = (fieldProp != null)
-                    ? fieldProp.GetCustomAttribute<IsReferenceAttribute>()
-                    : null;
+                bool isReference = IsReference(fieldProp);
 
                 if (fieldType.DebugType == EbxFieldType.Inherited)
                 {
@@ -472,14 +464,22 @@ namespace FrostySdk.IO
                             ? new List<object>()
                             : null;
 
+                        object list = null;
+                        MethodInfo add = null;
+                        if (fieldProp != null && count > 0)
+                        {
+                            try { add = (list = fieldProp.GetValue(obj)).GetType().GetMethod("Add"); }
+                            catch (Exception) { }
+                        }
+
                         for (int i = 0; i < count; i++)
                         {
                             if (fieldProp != null) { debugInformation.PushDebugOffset($"_{i}", Position); }
-                            object value = ReadField(classType, fieldType.DebugType, fieldType.ClassRef, (attr != null));
+                            object value = ReadField(classType, fieldType.DebugType, fieldType.ClassRef, isReference);
                             if (fieldProp != null) { debugInformation.PopDebugOffset(); }
-                            if (fieldProp != null)
+                            if (add != null)
                             {
-                                try { fieldProp.GetValue(obj).GetType().GetMethod("Add").Invoke(fieldProp.GetValue(obj), new object[] { value }); }
+                                try { add.Invoke(list, new object[] { value }); }
                                 catch (Exception) { }
                             }
                             unknownList?.Add(value);
@@ -498,7 +498,7 @@ namespace FrostySdk.IO
                     else
                     {
                         if (fieldProp != null) { debugInformation.PushDebugOffset($"_{fieldProp.Name}", Position); }
-                        object value = ReadField(classType, fieldType.DebugType, fieldType.ClassRef, (attr != null));
+                        object value = ReadField(classType, fieldType.DebugType, fieldType.ClassRef, isReference);
                         if (fieldProp != null) { debugInformation.PopDebugOffset(); }
                         if (fieldProp != null && fieldType.DebugType == EbxFieldType.Delegate && !(fieldProp.PropertyType == typeof(TypeRef)))
                         {
@@ -595,7 +595,8 @@ namespace FrostySdk.IO
 
         internal override string ReadString(uint offset)
         {
-            if (offset == uint.MaxValue)
+            // 0 is no text too, some mod tools write it
+            if (offset == uint.MaxValue || offset == 0)
             {
                 return string.Empty;
             }
@@ -623,7 +624,8 @@ namespace FrostySdk.IO
             {
                 type &= ~0x80000000;
                 EbxFieldType valuetype = (EbxFieldType)((type >> 5) & 0x1F);
-                return new TypeRef(valuetype.ToString());
+                bool isList = (EbxFieldCategory)((type >> 1) & 0xF) == EbxFieldCategory.ArrayType;
+                return new TypeRef(isList ? $"List<{valuetype}>" : valuetype.ToString());
             }
             else
             {

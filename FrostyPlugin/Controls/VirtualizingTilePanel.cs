@@ -1,6 +1,5 @@
 ﻿using System;
-using System.Collections.Specialized;
-using System.Diagnostics;
+using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -8,7 +7,7 @@ using System.Windows.Media;
 
 namespace Frosty.Core.Controls
 {
-    class VirtualizingTilePanel : VirtualizingPanel, IScrollInfo
+    public class VirtualizingTilePanel : VirtualizingPanel, IScrollInfo
     {
         public VirtualizingTilePanel()
         {
@@ -27,6 +26,36 @@ namespace Frosty.Core.Controls
         {
             get => (double)GetValue(ChildSizeProperty);
             set => SetValue(ChildSizeProperty, value);
+        }
+
+        // [Fork] room under the picture, and how far one step of the mouse wheel goes
+        public double ExtraHeight { get; set; } = 40;
+        public double WheelStep { get; set; } = 10;
+
+        // [Fork] for rows of text in one or more sets beside each other: how wide a set is at least
+        public double LeastWidth { get; set; }
+
+        public static readonly RoutedEvent FitChangedEvent = EventManager.RegisterRoutedEvent("FitChanged", RoutingStrategy.Bubble, typeof(RoutedEventHandler), typeof(VirtualizingTilePanel));
+        public int PerRow => childrenPerRow;
+        public double TileWidth => actualChildWidth;
+
+        // [Fork] an asset that is out of sight can be scrolled to
+        protected override void BringIndexIntoView(int index)
+        {
+            if (childrenPerRow == 0 || actualChildHeight <= 0)
+                return;
+            ShowRow(index / childrenPerRow);
+            UpdateLayout();
+        }
+
+        private void ShowRow(int row)
+        {
+            double top = row * actualChildHeight;
+            if (top < _offset.Y)
+                SetVerticalOffset(top);
+            else if (top + actualChildHeight > _offset.Y + _viewport.Height)
+                // the top of the tile where there's no room for all of it
+                SetVerticalOffset(Math.Min(top, top + actualChildHeight - _viewport.Height));
         }
 
         private double actualChildWidth;
@@ -49,46 +78,36 @@ namespace Frosty.Core.Controls
             UIElementCollection children = this.InternalChildren;
             IItemContainerGenerator generator = this.ItemContainerGenerator;
 
-            // Get the generator position of the first visible data item
-            GeneratorPosition startPos = generator.GeneratorPositionFromIndex(firstVisibleItemIndex);
+            // [Editor fix] tiles that go out of sight are used again for the ones that come in. Each was built from nothing before, which made scrolling lag
+            CleanUpItems(firstVisibleItemIndex, lastVisibleItemIndex);
 
-            // Get index where we'd insert the child for this position. If the item is realized
-            // (position.Offset == 0), it's just position.Index, otherwise we have to add one to
-            // insert after the corresponding child
-            int childIndex = (startPos.Offset == 0) ? startPos.Index : startPos.Index + 1;
-
-            using (generator.StartAt(startPos, GeneratorDirection.Forward, true))
+            if (lastVisibleItemIndex >= firstVisibleItemIndex)
             {
-                for (int itemIndex = firstVisibleItemIndex; itemIndex <= lastVisibleItemIndex; ++itemIndex, ++childIndex)
+                GeneratorPosition startPos = generator.GeneratorPositionFromIndex(firstVisibleItemIndex);
+                using (generator.StartAt(startPos, GeneratorDirection.Forward, true))
                 {
-                    // Get or create the child
-                    UIElement child = generator.GenerateNext(out bool newlyRealized) as UIElement;
-                    if (newlyRealized)
+                    for (int itemIndex = firstVisibleItemIndex; itemIndex <= lastVisibleItemIndex; ++itemIndex)
                     {
-                        // Figure out if we need to insert the child at the end or somewhere in the middle
-                        if (childIndex >= children.Count)
+                        if (!(generator.GenerateNext(out _) is UIElement child))
+                            break;
+                        // the generator doesn't call a tile new that it uses again
+                        if (!places.ContainsKey(child))
                         {
-                            base.AddInternalChild(child);
+                            if (VisualTreeHelper.GetParent(child) == null)
+                                AddInternalChild(child);
+                            generator.PrepareItemContainer(child);
+                            places[child] = itemIndex;
+                            child.Measure(GetChildSize());
                         }
-                        else
-                        {
-                            base.InsertInternalChild(childIndex, child);
-                        }
-                        generator.PrepareItemContainer(child);
                     }
-                    else
-                    {
-                        // The child has already been created, let's be sure it's in the right spot
-                        Debug.Assert(child == children[childIndex], "Wrong child was generated");
-                    }
-
-                    // Measurements will depend on layout algorithm
-                    child.Measure(GetChildSize());
                 }
             }
 
-            // Note: this could be deferred to idle time for efficiency
-            CleanUpItems(firstVisibleItemIndex, lastVisibleItemIndex);
+            for (int i = children.Count - 1; i >= 0; i--)
+            {
+                if (!places.ContainsKey(children[i]))
+                    RemoveInternalChildRange(i, 1);
+            }
 
             return availableSize;
         }
@@ -100,60 +119,52 @@ namespace Frosty.Core.Controls
         /// <returns>Size used</returns>
         protected override Size ArrangeOverride(Size finalSize)
         {
-            IItemContainerGenerator generator = this.ItemContainerGenerator;
-
             UpdateScrollInfo(finalSize);
 
-            for (int i = 0; i < this.Children.Count; i++)
+            foreach (UIElement child in InternalChildren)
             {
-                UIElement child = this.Children[i];
-
-                // Map the child offset to an item offset
-                int itemIndex = generator.IndexFromGeneratorPosition(new GeneratorPosition(i, 0));
-
-                ArrangeChild(itemIndex, child, finalSize);
+                if (places.TryGetValue(child, out int itemIndex))
+                    ArrangeChild(itemIndex, child, finalSize);
             }
 
             return finalSize;
         }
 
-        /// <summary>
-        /// Revirtualize items that are no longer visible
-        /// </summary>
-        /// <param name="minDesiredGenerated">first item index that should be visible</param>
-        /// <param name="maxDesiredGenerated">last item index that should be visible</param>
+        // the item each tile shows. The tiles themselves are in no order
+        private readonly Dictionary<UIElement, int> places = new Dictionary<UIElement, int>();
+
         private void CleanUpItems(int minDesiredGenerated, int maxDesiredGenerated)
         {
-            UIElementCollection children = this.InternalChildren;
             IItemContainerGenerator generator = this.ItemContainerGenerator;
+            ItemsControl owner = ItemsControl.GetItemsOwner(this);
+            IRecyclingItemContainerGenerator recycling = GetVirtualizationMode(owner) == VirtualizationMode.Recycling ? generator as IRecyclingItemContainerGenerator : null;
 
-            for (int i = children.Count - 1; i >= 0; i--)
+            places.Clear();
+            foreach (UIElement child in InternalChildren)
             {
-                GeneratorPosition childGeneratorPos = new GeneratorPosition(i, 0);
-                int itemIndex = generator.IndexFromGeneratorPosition(childGeneratorPos);
-                if (itemIndex < minDesiredGenerated || itemIndex > maxDesiredGenerated)
+                int itemIndex = owner.ItemContainerGenerator.IndexFromContainer(child);
+                if (itemIndex < 0)
+                    continue;
+                // the arrow keys go on from the tile with the focus, also when it is out of sight
+                if ((itemIndex >= minDesiredGenerated && itemIndex <= maxDesiredGenerated) || child.IsKeyboardFocusWithin)
                 {
-                    generator.Remove(childGeneratorPos, 1);
-                    RemoveInternalChildRange(i, 1);
+                    places[child] = itemIndex;
+                    child.Measure(GetChildSize());
+                    continue;
                 }
+                GeneratorPosition position = generator.GeneratorPositionFromIndex(itemIndex);
+                if (recycling != null)
+                    recycling.Recycle(position, 1);
+                else
+                    generator.Remove(position, 1);
             }
         }
 
-        /// <summary>
-        /// When items are removed, remove the corresponding UI if necessary
-        /// </summary>
-        /// <param name="sender"></param>
-        /// <param name="args"></param>
+        // a changed list measures again, and that takes out the tiles without an item
         protected override void OnItemsChanged(object sender, ItemsChangedEventArgs args)
         {
-            switch (args.Action)
-            {
-                case NotifyCollectionChangedAction.Remove:
-                case NotifyCollectionChangedAction.Replace:
-                case NotifyCollectionChangedAction.Move:
-                    RemoveInternalChildRange(args.Position.Index, args.ItemUICount);
-                    break;
-            }
+            places.Clear();
+            InvalidateMeasure();
         }
 
         #region Layout specific code
@@ -168,10 +179,15 @@ namespace Frosty.Core.Controls
         /// <returns></returns>
         private Size CalculateExtent(Size availableSize, int itemCount)
         {
+            int before = childrenPerRow;
+            double widthBefore = actualChildWidth, dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
             childrenPerRow = CalculateChildrenPerRow(availableSize);
 
-            actualChildWidth = availableSize.Width / childrenPerRow;
-            actualChildHeight = ChildSize + 40;
+            // whole pixels, or the text of some tiles is blurred
+            actualChildWidth = Math.Floor(availableSize.Width / childrenPerRow * dpi) / dpi;
+            actualChildHeight = Math.Round((ChildSize + ExtraHeight) * dpi) / dpi;
+            if (before != childrenPerRow || widthBefore != actualChildWidth)
+                RaiseEvent(new RoutedEventArgs(FitChangedEvent, this));
 
             // See how big we are
             return new Size(childrenPerRow * actualChildWidth,
@@ -230,7 +246,7 @@ namespace Frosty.Core.Controls
             if (availableSize.Width == Double.PositiveInfinity)
                 childrenPerRow = this.Children.Count;
             else
-                childrenPerRow = Math.Max(1, (int)Math.Floor(availableSize.Width / this.ChildSize));
+                childrenPerRow = Math.Max(1, (int)Math.Floor(availableSize.Width / (LeastWidth > 0 ? LeastWidth : ChildSize)));
             return childrenPerRow;
         }
 
@@ -258,6 +274,15 @@ namespace Frosty.Core.Controls
             if (availableSize != _viewport)
             {
                 _viewport = availableSize;
+                _owner?.InvalidateScrollInfo();
+            }
+
+            // [Editor fix] a shorter list kept the old place, which cut off its first tiles
+            double last = Math.Max(0, _extent.Height - _viewport.Height);
+            if (_offset.Y > last)
+            {
+                _offset.Y = last;
+                _trans.Y = -last;
                 _owner?.InvalidateScrollInfo();
             }
         }
@@ -293,21 +318,35 @@ namespace Frosty.Core.Controls
         public void PageUp()   => SetVerticalOffset(this.VerticalOffset - _viewport.Height);
         public void PageDown() => SetVerticalOffset(this.VerticalOffset + _viewport.Height);
 
-        public void MouseWheelUp()   => SetVerticalOffset(this.VerticalOffset - 10);
-        public void MouseWheelDown() => SetVerticalOffset(this.VerticalOffset + 10);
+        public void MouseWheelUp()   => SetVerticalOffset(this.VerticalOffset - WheelStep);
+        public void MouseWheelDown() => SetVerticalOffset(this.VerticalOffset + WheelStep);
 
-        public Rect MakeVisible(Visual visual, Rect rectangle) => new Rect();
+        public Rect MakeVisible(Visual visual, Rect rectangle)
+        {
+            foreach (UIElement child in InternalChildren)
+            {
+                if (child == visual || child.IsAncestorOf(visual))
+                {
+                    int itemIndex = ItemsControl.GetItemsOwner(this).ItemContainerGenerator.IndexFromContainer(child);
+                    if (itemIndex >= 0)
+                        ShowRow(itemIndex / Math.Max(1, childrenPerRow));
+                    return rectangle;
+                }
+            }
+            return new Rect();
+        }
 
-        public void LineLeft()  => throw new InvalidOperationException();
-        public void LineRight() => throw new InvalidOperationException();
+        // [Editor fix] scrolling sideways, or to the very end, showed an error for each step
+        public void LineLeft() { }
+        public void LineRight() { }
 
-        public void MouseWheelLeft()  => throw new InvalidOperationException();
-        public void MouseWheelRight() => throw new InvalidOperationException();
+        public void MouseWheelLeft() { }
+        public void MouseWheelRight() { }
 
-        public void PageLeft()  => throw new InvalidOperationException();
-        public void PageRight() => throw new InvalidOperationException();
+        public void PageLeft() { }
+        public void PageRight() { }
 
-        public void SetHorizontalOffset(double offset) => throw new InvalidOperationException();
+        public void SetHorizontalOffset(double offset) { }
         public void SetVerticalOffset(double offset)
         {
             if (offset < 0 || _viewport.Height >= _extent.Height)

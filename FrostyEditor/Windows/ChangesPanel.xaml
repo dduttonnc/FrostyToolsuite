@@ -1,0 +1,103 @@
+<UserControl x:Class="FrostyEditor.Windows.ChangesPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
+             xmlns:core="clr-namespace:Frosty.Core.Controls;assembly=FrostyCore"
+             xmlns:windows="clr-namespace:FrostyEditor.Windows">
+    <UserControl.Resources>
+        <ResourceDictionary Source="/FrostyEditor;component/Themes/UnrealStyle.xaml"/>
+    </UserControl.Resources>
+    <DockPanel Background="{DynamicResource ListBackground}">
+        <Border Style="{StaticResource ViewBarStyle}" Padding="8,0,6,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MaxWidth="420"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <ctrl:FrostyWatermarkTextBox x:Name="FilterBox" Style="{StaticResource UnrealSearchBoxStyle}" VerticalAlignment="Center" WatermarkText="Filter" TextChanged="FilterBox_TextChanged"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                    <ToggleButton x:Name="UnsavedChip" Style="{StaticResource UnrealChipStyle}" VerticalAlignment="Center" Visibility="Collapsed" ToolTip="Show only what isn't saved in the project yet" Click="UnsavedChip_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="6" Height="6" Margin="0,1,7,0" Fill="{DynamicResource WarningBrush}" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="UnsavedText" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </ToggleButton>
+                    <ComboBox x:Name="SortBox" Style="{StaticResource UnrealComboStyle}" Width="118" Height="26" Margin="0,0,4,0" VerticalAlignment="Center" ToolTip="The order of the list" SelectionChanged="SortBox_SelectionChanged"/>
+                    <Button Style="{StaticResource UnrealIconButtonStyle}" ToolTip="Show them in the folders of the Content Browser" Click="Browse_Click"><ctrl:FrostyLineIcon Kind="folder-tree"/></Button>
+                    <Button x:Name="RevertButton" Style="{StaticResource UnrealIconButtonStyle}" ToolTip="Revert the picked rows to the game's version" IsEnabled="False" Click="RevertPicked_Click"><ctrl:FrostyLineIcon Kind="rotate-ccw"/></Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+        <Grid>
+            <windows:ChangeList x:Name="List" Style="{StaticResource ViewRowListStyle}" SelectionMode="Extended" SelectionChanged="List_SelectionChanged" MouseDoubleClick="List_MouseDoubleClick" PreviewKeyDown="List_PreviewKeyDown" ContextMenuOpening="List_ContextMenuOpening">
+                <windows:ChangeList.ContextMenu>
+                    <ContextMenu/>
+                </windows:ChangeList.ContextMenu>
+                <!-- a wide panel has the rows in two or more columns -->
+                <windows:ChangeList.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <core:VirtualizingTilePanel ChildSize="50" ExtraHeight="0" WheelStep="100" LeastWidth="720"/>
+                    </ItemsPanelTemplate>
+                </windows:ChangeList.ItemsPanel>
+                <windows:ChangeList.ItemContainerStyle>
+                    <Style TargetType="{x:Type ListBoxItem}" BasedOn="{StaticResource ViewRowStyle}">
+                        <Setter Property="Height" Value="50"/>
+                        <Setter Property="ToolTip" Value="{Binding Tip}"/>
+                    </Style>
+                </windows:ChangeList.ItemContainerStyle>
+                <windows:ChangeList.ItemTemplate>
+                    <DataTemplate>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <core:AssetTile Entry="{Binding Shown}" Edit="{Binding Edit}" IsSmall="True" ToolTip="{x:Null}" IsHitTestVisible="False" Width="44" Height="44" Margin="0,0,10,0"/>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <DockPanel>
+                                    <Ellipse x:Name="dot" Width="6" Height="6" Margin="0,1,7,0" Fill="{DynamicResource WarningBrush}" VerticalAlignment="Center" Visibility="Collapsed"/>
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                </DockPanel>
+                                <TextBlock Style="{StaticResource ViewRowDimStyle}" Margin="0,2,0,0" Text="{Binding About}"/>
+                            </StackPanel>
+                            <StackPanel x:Name="place" Grid.Column="2" Margin="14,0,0,0" VerticalAlignment="Center" Width="{Binding PlaceWidth, RelativeSource={RelativeSource AncestorType={x:Type windows:ChangesPanel}}}">
+                                <TextBlock Style="{StaticResource ViewRowDimStyle}" Text="{Binding Kind}"/>
+                                <TextBlock Style="{StaticResource ViewRowDimStyle}" Margin="0,2,0,0" Text="{Binding Folder}"/>
+                            </StackPanel>
+                            <Button x:Name="compare" Grid.Column="3" Style="{StaticResource UnrealFilledButtonStyle}" Height="26" Margin="10,0,0,0" Focusable="False" ToolTip="Open it with the game's version next to yours" Click="Compare_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <ctrl:FrostyLineIcon Kind="columns-2" Width="13" Height="13" Margin="0,0,6,0"/>
+                                    <TextBlock Text="Compare" FontSize="12" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Grid.Column="4" Style="{StaticResource UnrealIconButtonStyle}" Margin="4,0,0,0" Focusable="False" ToolTip="Revert it to the game's version" Click="Revert_Click"><ctrl:FrostyLineIcon Kind="rotate-ccw"/></Button>
+                        </Grid>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsDirty}" Value="True">
+                                <Setter TargetName="dot" Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                            <!-- keeps its room where the rows have a second column -->
+                            <DataTrigger Binding="{Binding CanCompare}" Value="False">
+                                <Setter TargetName="compare" Property="Visibility" Value="Hidden"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding PlaceWidth, RelativeSource={RelativeSource AncestorType={x:Type windows:ChangesPanel}}}" Value="0">
+                                <Setter TargetName="place" Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding CanCompare}" Value="False"/>
+                                    <Condition Binding="{Binding PlaceWidth, RelativeSource={RelativeSource AncestorType={x:Type windows:ChangesPanel}}}" Value="0"/>
+                                </MultiDataTrigger.Conditions>
+                                <Setter TargetName="compare" Property="Visibility" Value="Collapsed"/>
+                            </MultiDataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </windows:ChangeList.ItemTemplate>
+            </windows:ChangeList>
+            <TextBlock x:Name="Nothing" Style="{StaticResource ViewEmptyStyle}"/>
+        </Grid>
+    </DockPanel>
+</UserControl>

@@ -38,6 +38,7 @@
     <SolidColorBrush x:Key="AccentHoverBrush" Color="#C29BFF" />
     <SolidColorBrush x:Key="AccentPressedBrush" Color="#8B54E8" />
     <SolidColorBrush x:Key="AccentForegroundBrush" Color="#12081F" />
+    <SolidColorBrush x:Key="MainButtonBrush" Color="#A974FF" />
     <SolidColorBrush x:Key="AccentSubtleBrush" Color="#2AA974FF" />
     <SolidColorBrush x:Key="Accent2Brush" Color="#3FE0C5" />
     <SolidColorBrush x:Key="SurfaceBrush" Color="#1A1330" />

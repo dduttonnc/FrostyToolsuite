@@ -2,6 +2,7 @@
 using FrostySdk.Managers;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using FrostySdk.Managers.Entries;
 
 namespace Frosty.Core.Legacy
@@ -57,13 +58,26 @@ namespace Frosty.Core.Legacy
 
         public override bool IsModified => CollectorInstances.Count != 0 && CollectorInstances[0].IsModified;
 
-        public override bool IsDirty => App.AssetManager.GetChunkEntry(ChunkId).IsDirty;
+        // [Editor fix] null when its chunk was reverted on its own
+        public override bool IsDirty => App.AssetManager.GetChunkEntry(ChunkId)?.IsDirty == true;
 
         public override void ClearModifications()
         {
             foreach (ChunkCollectorInstance inst in CollectorInstances)
                 inst.ModifiedEntry = null;
         }
+
+        // [Fork] for Undo
+        public override object GetMoreState() => IsModified ? CollectorInstances.Select(inst => inst.ModifiedEntry).ToArray() : null;
+
+        public override void SetMoreState(object state)
+        {
+            ChunkCollectorInstance[] edited = state as ChunkCollectorInstance[];
+            for (int i = 0; i < CollectorInstances.Count; i++)
+                CollectorInstances[i].ModifiedEntry = i < edited?.Length ? edited[i] : null;
+        }
+
+        public override bool IsSameMoreState(object a, object b) => a == b || a is ChunkCollectorInstance[] first && b is ChunkCollectorInstance[] second && first.SequenceEqual(second);
 
         public List<ChunkCollectorInstance> CollectorInstances = new List<ChunkCollectorInstance>();
     }

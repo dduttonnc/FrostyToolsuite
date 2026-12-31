@@ -298,7 +298,7 @@ namespace BiowareLocalizationPlugin
 
             AddEditWindow editWindow = new AddEditWindow(this, DefaultLanguage)
             {
-                Owner = Application.Current.MainWindow
+                Owner = App.WorkWindow
             };
             editWindow.Init(0);
             _ = editWindow.ShowDialog();
@@ -322,7 +322,7 @@ namespace BiowareLocalizationPlugin
 
             ReplaceWindow replaceWindow = new ReplaceWindow(this, DefaultLanguage, textsWithId)
             {
-                Owner = Application.Current.MainWindow
+                Owner = App.WorkWindow
             };
             replaceWindow.ShowDialog();
         }

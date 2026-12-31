@@ -9,7 +9,46 @@
 
     <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="/FrostyControls;component/Themes/Generic.xaml"/>
+        <ResourceDictionary Source="/FrostyCore;component/Themes/ViewStyles.xaml"/>
     </ResourceDictionary.MergedDictionaries>
+
+    <!-- [Fork] the Unreal layout -->
+    <DataTemplate x:Key="DelayRowTemplate">
+        <DockPanel Background="Transparent" ToolTip="{Binding Name}" ToolTipService.InitialShowDelay="900">
+            <TextBlock Width="124" Margin="4,0,0,0" FontFamily="Consolas" Text="{Binding Hash}" VerticalAlignment="Center"/>
+            <TextBlock Text="{Binding Name}" Style="{StaticResource ViewNameStyle}"/>
+        </DockPanel>
+    </DataTemplate>
+    <ControlTemplate x:Key="UnrealDelayTemplate" TargetType="{x:Type local:DAIDelayLoadBundleEditor}">
+        <DockPanel Background="{DynamicResource ListBackground}" DataContext="{Binding View, RelativeSource={RelativeSource TemplatedParent}}">
+            <Border Style="{StaticResource ViewBarStyle}">
+                <StackPanel Orientation="Horizontal">
+                    <ctrl:FrostyWatermarkTextBox Style="{DynamicResource UnrealSearchBoxStyle}" Width="420" VerticalAlignment="Center" Margin="0,0,8,0" WatermarkText="Filter by name or hash" ToolTip="A part of the bundle's name, or its hash" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged, Delay=200}"/>
+                    <Button Style="{DynamicResource UnrealFilledButtonStyle}" ContentTemplate="{StaticResource ViewIconTextTemplate}" Tag="copy" Content="Copy Hash" Height="26" Margin="0,0,6,0" Command="{Binding CopyCommand}" ToolTip="Copy the hash of the picked bundle, to paste it into an asset"/>
+                    <Button Style="{DynamicResource UnrealFilledButtonStyle}" ContentTemplate="{StaticResource ViewIconTextTemplate}" Tag="folder-search" Content="Show in Content Browser" Height="26" Command="{Binding FindCommand}" ToolTip="Pick the bundle's asset in the Content Browser"/>
+                    <TextBlock Text="{Binding CountText}" Style="{StaticResource ViewDimStyle}" Margin="14,0"/>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource ViewHeadBarStyle}">
+                <DockPanel Margin="6,0,18,0">
+                    <core:SortHeader Style="{StaticResource ViewSortHeaderStyle}" Width="128" Padding="4,0,0,0" Column="Hash" Sort="{Binding Sort}"/>
+                    <core:SortHeader Style="{StaticResource ViewSortHeaderStyle}" Column="Bundle" Sort="{Binding Sort}"/>
+                </DockPanel>
+            </Border>
+            <Grid>
+                <ListBox Style="{StaticResource ViewRowListStyle}" ItemTemplate="{StaticResource DelayRowTemplate}" ItemsSource="{Binding Rows}" SelectedItem="{Binding Picked}" core:ViewList.OpenCommand="{Binding FindCommand}" core:ViewList.ShowsPicked="True">
+                    <ListBox.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Header="Copy Hash" Command="{Binding CopyCommand}"/>
+                            <MenuItem Header="Copy Name" Command="{Binding CopyNameCommand}"/>
+                            <MenuItem Header="Show in Content Browser" Command="{Binding FindCommand}"/>
+                        </ContextMenu>
+                    </ListBox.ContextMenu>
+                </ListBox>
+                <TextBlock Text="{Binding EmptyText}" Style="{StaticResource ViewEmptyStyle}"/>
+            </Grid>
+        </DockPanel>
+    </ControlTemplate>
 
     <!-- DAIDelayLoadBundleEditor -->
     <Style TargetType="{x:Type local:DAIDelayLoadBundleEditor}">
@@ -48,12 +87,12 @@
                                     <ctrl:FrostyWatermarkTextBox x:Name="PART_FilterTextBox" WatermarkText="Filter" BorderThickness="1" Height="24" HorizontalAlignment="Stretch" VerticalContentAlignment="Center" Padding="4,0,0,0" Margin="1,0,1,0"/>
                                 </DockPanel>
 
-                                <ListView Grid.Row="1" x:Name="PART_ListView">
+                                <ListView Grid.Row="1" x:Name="PART_ListView" VirtualizingPanel.ScrollUnit="Pixel">
                                     <ListView.ContextMenu>
                                         <ContextMenu>
                                             <MenuItem x:Name="PART_CopyMenuItem" Header="Copy">
                                                 <MenuItem.Icon>
-                                                    <Image Source="/FrostyEditor;component/Images/Copy.png" Opacity="0.5"/>
+                                                    <Image Source="/FrostyCore;component/Images/Copy.png" Opacity="0.5"/>
                                                 </MenuItem.Icon>
                                             </MenuItem>
                                         </ContextMenu>
@@ -94,6 +133,11 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+        <Style.Triggers>
+            <Trigger Property="core:EditorLook.IsUnreal" Value="True">
+                <Setter Property="Template" Value="{StaticResource UnrealDelayTemplate}"/>
+            </Trigger>
+        </Style.Triggers>
     </Style>
     
 </ResourceDictionary>

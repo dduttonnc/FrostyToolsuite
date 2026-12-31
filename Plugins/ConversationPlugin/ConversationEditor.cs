@@ -7,6 +7,8 @@ using System.Windows;
 using System.Windows.Controls;
 using Frosty.Core.Controls;
 using Frosty.Core;
+using System.Windows.Input;
+using System.Windows.Threading;
 using FrostySdk.Managers.Entries;
 
 namespace ConversationPlugin
@@ -78,6 +80,11 @@ namespace ConversationPlugin
         private const string PART_ConvLinesTreeView = "PART_ConvLinesTreeView";
         private TreeView convListTreeView;
         private bool firstTimeLoad = true;
+        private ListBox linesList;
+
+        // [Fork] the lines as one list, for the Unreal layout
+        private ConversationView view;
+        public ConversationView View => view ?? (view = new ConversationView(() => asset.RootObject, ShowProperties));
 
         static ConversationEditor()
         {
@@ -96,6 +103,85 @@ namespace ConversationPlugin
             convListTreeView = GetTemplateChild(PART_ConvLinesTreeView) as TreeView;
             convListTreeView.SelectedItemChanged += ConvListTreeView_SelectedItemChanged;
             Loaded += DAIConversationEditor_Loaded;
+
+            linesList = GetTemplateChild("lines") as ListBox;
+            linesList.PreviewKeyDown += LinesList_PreviewKeyDown;
+            linesList.MouseDoubleClick += LinesList_MouseDoubleClick;
+            linesList.SelectionChanged += (o, e) => ScrollToPicked();
+            OnAssetModified += (o, e) => ShowLines();
+        }
+
+        private void ShowProperties(object data)
+        {
+            (GetTemplateChild("PART_AssetPropertyGrid") as FrostyPropertyGrid)?.SetClass(data);
+        }
+
+        protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
+        {
+            base.OnPropertyChanged(e);
+            if (e.Property != EditorLook.IsUnrealProperty)
+                return;
+            ShowLines();
+            if ((bool)e.NewValue || convListTreeView == null)
+                return;
+            object data = (convListTreeView.SelectedItem as ConversationLineInfo)?.Data ?? asset.RootObject;
+            View.PickedData = data;
+            ShowProperties(data);
+        }
+
+        private void ShowLines()
+        {
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+            {
+                if (IsLoaded && EditorLook.GetIsUnreal(this))
+                    View.Load();
+            }));
+        }
+
+        private void ScrollToPicked()
+        {
+            Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
+            {
+                if (linesList.SelectedItem != null)
+                    linesList.ScrollIntoView(linesList.SelectedItem);
+            }));
+        }
+
+        private void LinesList_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            ConversationRow row = linesList.SelectedItem as ConversationRow;
+            if (row == null || Keyboard.Modifiers != ModifierKeys.None)
+                return;
+
+            if (e.Key == Key.Right && row.HasChildren && !row.IsOpen)
+                View.SetOpen(row, true);
+            else if (e.Key == Key.Left && row.HasChildren && row.IsOpen)
+                View.SetOpen(row, false);
+            else if (e.Key == Key.Left)
+                View.GoToParent(row);
+            else if (e.Key != Key.Enter || !View.GoToTarget(row))
+                return;
+            e.Handled = true;
+            FocusPicked();
+        }
+
+        private void LinesList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+        {
+            if (e.ChangedButton != MouseButton.Left || !((e.OriginalSource as FrameworkElement)?.DataContext is ConversationRow row))
+                return;
+            if (!View.GoToTarget(row))
+                View.SetOpen(row, !row.IsOpen);
+            FocusPicked();
+        }
+
+        // the arrow keys go on from the picked line after the list changed
+        private void FocusPicked()
+        {
+            Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
+            {
+                linesList.UpdateLayout();
+                (linesList.ItemContainerGenerator.ContainerFromItem(linesList.SelectedItem) as ListBoxItem)?.Focus();
+            }));
         }
 
         private void ConvListTreeView_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
@@ -106,6 +192,7 @@ namespace ConversationPlugin
 
             FrostyPropertyGrid pg = GetTemplateChild("PART_AssetPropertyGrid") as FrostyPropertyGrid;
             pg.SetClass(info.Data);
+            View.PickedData = info.Data;
         }
 
         private void DAIConversationEditor_Loaded(object sender, RoutedEventArgs e)
@@ -117,6 +204,7 @@ namespace ConversationPlugin
 
                 firstTimeLoad = false;
             }
+            ShowLines();
         }
     }
 }

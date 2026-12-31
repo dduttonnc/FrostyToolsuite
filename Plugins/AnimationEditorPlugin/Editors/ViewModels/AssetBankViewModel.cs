@@ -26,6 +26,9 @@ namespace AnimationEditorPlugin.Editors.ViewModels
             }
         }
         
+        // [Fork] the list of the Unreal layout, where a click is enough to show the type
+        public ViewPane<AssetBankFileEntry> Banks { get; }
+
         public RelayCommand OnDoubleClickedCommand => new RelayCommand(AssetExplorerDoubleClicked);
         
         private object m_data;
@@ -43,17 +46,22 @@ namespace AnimationEditorPlugin.Editors.ViewModels
             {
                 m_entries.Add(entry);
             }
+
+            Banks = new ViewPane<AssetBankFileEntry>("animation bank", text => bank => bank.Name.IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0) { NoneText = "The Animation Editor can't read the banks of this game yet." };
+            Banks.Column("Name", bank => bank.Name).SetAll(m_entries);
+            Banks.PickedChanged += () => ShowType(Banks.Picked);
         }
 
         private void AssetExplorerDoubleClicked(object args)
         {
-            AssetBankFileEntry asset = ((AssetDoubleClickedEventArgs)args).SelectedAsset as AssetBankFileEntry;
+            ShowType(((AssetDoubleClickedEventArgs)args).SelectedAsset as AssetBankFileEntry);
+        }
 
+        private void ShowType(AssetBankFileEntry asset)
+        {
             // all temp just to show type properties
-            Type assetBankType = AssetBankTypeLibrary.GetType(asset.Bank.Name);
-            object assetBankObject = Activator.CreateInstance(assetBankType);
-
-            Data = assetBankObject;
+            Type assetBankType = asset?.Bank != null ? AssetBankTypeLibrary.GetType(asset.Bank.Name) : null;
+            Data = assetBankType != null ? Activator.CreateInstance(assetBankType) : null;
         }
         
         #region -- INotifyPropertyChanged --

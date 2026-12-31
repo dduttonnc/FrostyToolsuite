@@ -13,6 +13,7 @@ using System.Text.RegularExpressions;
 using System.Xml;
 using Frosty.Core.Controls;
 using Frosty.Core;
+using Frosty.Core.Managers;
 using Frosty.Core.Windows;
 using FrostySdk.Managers.Entries;
 using Vector2 = SharpDX.Vector2;
@@ -53,6 +54,13 @@ namespace SvgImagePlugin
 
             canvas = GetTemplateChild(PART_Canvas) as Viewbox;
             Loaded += FrostySvgImageEditor_Loaded;
+        }
+
+        protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
+        {
+            base.OnPropertyChanged(e);
+            if (e.Property == EditorLook.IsUnrealProperty)
+                GridVisible = !(bool)e.NewValue;
         }
 
         public override List<ToolbarItem> RegisterToolbarItems()
@@ -138,6 +146,7 @@ namespace SvgImagePlugin
                         IterateNodesAndCreatePaths(xmlDoc["svg"], ref warningCount);
 
                         ResAssetEntry resEntry = App.AssetManager.GetResEntry(resRid);
+                        ProjectHistory.Name("Import into {0}");
                         App.AssetManager.ModifyRes(resRid, image);
 
                         assetEntry.LinkAsset(resEntry);
