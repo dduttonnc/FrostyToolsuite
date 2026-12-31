@@ -23,7 +23,7 @@ namespace RefreshMeshVariationsPlugin
             FrostyTaskWindow.Show("Refreshing Variations", "", (task) =>
             {
                 // [Editor fix] the old cache is moved away, or it would only be read again
-                string cache = AppDomain.CurrentDomain.BaseDirectory + @"\Caches\" + ProfilesLibrary.CacheName + "_mvdb.cache";
+                string cache = MeshVariationDb.CachePath;
                 string oldCache = cache + ".old";
                 if (File.Exists(cache))
                 {

@@ -45,6 +45,14 @@ Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[
 
 ## 1.9 (not released yet)
 
+### QoL
+- Option `SharedCacheFolder` (`CacheFolder`): one folder for the cache files of every Frosty that has it, off by default. See [cache.md](cache.md) (`FrostySdk/CacheFolder.cs`, `FrostyModManager/CacheTools.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`)
+- A cache is written next to the old one and then swapped, and a failed save no longer stops the loading. The log says so
+
+### Performance
+- `CacheReadStream` for every game, not only Veilguard
+- `Sha1` compares without making objects (`IEquatable<Sha1>`), and `NativeReader.ReadGuid` no longer makes an array
+
 ### DAV
 - New 'Fill In Missing IDs' (`DavFillListIds`, `ConfigScope.Game`, off by default). Every list and boxed value in a RIFF ebx has an entry in the EBXX section with a reflection id, which Frosty writes since 1.0.7 2025.12.13.0. Mods exported before that have 0 there, and Veilguard can crash on it without DEX. `FrostyModExecutor.FillMissingListIds` runs after the outfit blur repair, only on ebx files a mod brings itself. `EbxReflectionIds.Fill` follows the fields to each list like `EbxWriterRiff` does, looks the id up in `SharedTypeDescriptors.ebx` and changes only the ids that are 0. An id the game's type list doesn't settle stays 0, and a file that can't be read is used as it is. The option is part of `ModDataMarker`. With it off, `CountMissing` finds the mods for the log line (`FrostySdk/IO/EbxReflectionIds.cs` (new), `FrostySdk/IO/EbxReaderRiff.cs`, `FrostySdk/IO/EbxWriterRiff.cs`, `FrostyModSupport/FrostyModExecutor.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyPlugin/SharedConfig.cs`)
 - New 'Swap Library Group at the Bottom' (global `RootDescriptionGroupLast`, off by default). `GroupComparer` ranks the group after Not Installed, UI Version 2 adds it last, and `GroupOf` returns the mod's own category, since that's the first row then (`FrostyModManager/Windows/MainWindow.ModList.cs`, `FrostyModManager/Windows/MainWindow.ListTools.cs`, `FrostyModManager/Windows/MainWindow.UIv2.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`)

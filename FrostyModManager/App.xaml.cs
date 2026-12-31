@@ -183,6 +183,7 @@ namespace FrostyModManager
             Config.Load();
             // [Fork] CPU Threads and CPU Priority options
             Frosty.Core.Windows.ModManagerOptionsData.ApplyPerformanceSettings();
+            Frosty.Core.Windows.ModManagerOptionsData.ApplyCacheFolder();
             Frosty.Core.Windows.ModManagerOptionsData.ApplyLogCleanup();
             // [Fork] the log is always saved to the Logs folder
             DiagnosticLog.StartLogFile(DiagnosticLog.LogsFolder, (Logger as FrostyLogger)?.LogText);

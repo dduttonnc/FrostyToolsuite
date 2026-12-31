@@ -38,6 +38,12 @@ Bug Fixes:
 
 v1.9 (not released yet)
 --------
+QoL:
+- New 'Shared Cache Folder' option (Options > Performance), off by default. Every Mod Manager and Editor that has it then uses one folder for the cache files, so a new version in a folder of its own doesn't have to build them again. It counts from the next start
+
+Performance:
+- The cache of every game is read and written in bigger pieces now, as Veilguard's already was, so games load faster
+
 DAV:
 - New 'Fill In Missing IDs' option (Options > Dragon Age The Veilguard), off by default. Some older mods, like music mods for Arlathan and Dock Town, crash the game unless DAVExtender (DEX) is installed. Their files have no IDs on their lists, because Frosty only writes those since J-Lyt's December 2025 version. With the option on, Frosty fills them in while it applies mods. Nothing else in the mod changes. Mods with a DEX script still need DEX
 - With the option off, the log says how many applied mods have no IDs and names the first five

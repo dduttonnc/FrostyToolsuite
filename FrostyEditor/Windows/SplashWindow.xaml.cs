@@ -225,7 +225,11 @@ namespace FrostyEditor.Windows
             AssetManagerImportResult result = new AssetManagerImportResult();
 
             // load data from game or cache
+            System.Diagnostics.Stopwatch loadWatch = System.Diagnostics.Stopwatch.StartNew();
             await LoadData(logger, KeyManager.Instance.GetKey("Key1"), result);
+            App.Logger.Log($"Loading the game data took {loadWatch.Elapsed.TotalSeconds:0.0}s ({WorkerPool.MaxThreads} CPU threads){(LoadTimings.CacheBuilt ? ", cache built" : "")}");
+            foreach (string line in LoadTimings.Report(WorkerPool.MaxThreads))
+                App.Logger.Log(line);
 
             // check to make sure SDK is up to date
             if (TypeLibrary.GetSdkVersion() != App.FileSystem.Head)
@@ -310,22 +314,29 @@ namespace FrostyEditor.Windows
             {
                 string basePath = Config.Get<string>("GamePath", null, ConfigScope.Game);
 
+                LoadTimings.Reset();
+                long stepStart = LoadTimings.Now;
                 App.FileSystem = new FileSystemManager(basePath);
                 foreach (FileSystemSource source in ProfilesLibrary.Sources)
                 {
                     App.FileSystem.AddSource(source.Path, source.SubDirs);
                 }
                 App.FileSystem.Initialize(key);
+                LoadTimings.Add(LoadTimings.Step.FileSystem, stepStart);
 
+                stepStart = LoadTimings.Now;
                 App.ResourceManager = new ResourceManager(App.FileSystem);
                 App.ResourceManager.SetLogger(logger);
                 App.ResourceManager.Initialize();
+                LoadTimings.Add(LoadTimings.Step.Catalogs, stepStart);
 
                 App.AssetManager = new AssetManager(App.FileSystem, App.ResourceManager);
 
                 // Initialize plugin extensions
+                stepStart = LoadTimings.Now;
                 TypeLibrary.Initialize();
                 App.PluginManager.Initialize();
+                LoadTimings.Add(LoadTimings.Step.TypesAndPlugins, stepStart);
 
                 // load legacy asset manager if profile uses legacy system
                 if (ProfilesLibrary.IsLoaded(ProfileVersion.Fifa17,

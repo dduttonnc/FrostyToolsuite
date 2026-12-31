@@ -1,3 +1,5 @@
+using Frosty.Core;
+using FrostySdk;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -13,7 +15,7 @@ namespace FrostyModManager
     {
         private const string MainEnding = ".cache";
         private const string DataEnding = "_sbdata.cas";
-        private static readonly string[] gameCacheEndings = { MainEnding, DataEnding, "_typeinfo.cache", "_mvdb.cache", "_rootinstances.cache" };
+        private static readonly string[] gameCacheEndings = { MainEnding, DataEnding, "_ebxindex.cache", "_typeinfo.cache", "_mvdb.cache", "_rootinstances.cache" };
         private static readonly string[] allCacheEndings = { MainEnding, DataEnding, ".sbdata" };
 
         // the cache is read from the working folder, the Editor's mesh cache from the exe folder
@@ -26,21 +28,34 @@ namespace FrostyModManager
             return folders;
         }
 
-        public static string MainCacheFile(string cacheName) => Path.Combine(Path.GetFullPath("Caches"), cacheName + MainEnding);
+        // where the loaded game's cache is, which can be the shared folder
+        private static string CurrentName => Path.GetFullPath(CacheFolder.NameFor(Config.Get<string>("GamePath", null, ConfigScope.Game)));
+
+        public static string MainCacheFile() => CurrentName + MainEnding;
 
         // the main file goes first: a DAI cache left without its _sbdata.cas breaks mod building
         public static List<string> DeleteGameCache(string cacheName)
         {
             List<string> failed = new List<string>();
-            foreach (string folder in CacheFolders())
-            {
-                foreach (string ending in gameCacheEndings)
-                {
-                    if (!TryDelete(Path.Combine(folder, cacheName + ending), failed) && ending == MainEnding)
-                        break;
-                }
-            }
+            foreach (string folder in CacheFolders().Append(Path.GetDirectoryName(CurrentName)).Distinct(StringComparer.OrdinalIgnoreCase))
+                DeleteFiles(folder, cacheName, failed);
             return failed;
+        }
+
+        private static void DeleteFiles(string folder, string cacheName, List<string> failed)
+        {
+            foreach (string ending in gameCacheEndings)
+            {
+                if (!TryDelete(Path.Combine(folder, cacheName + ending), failed) && ending == MainEnding)
+                    return;
+            }
+
+            // a shared folder has one for each SDK
+            if (Directory.Exists(folder))
+            {
+                foreach (string path in Directory.GetFiles(folder, cacheName + "_typeinfo_*.cache"))
+                    TryDelete(path, failed);
+            }
         }
 
         public static List<string> DeleteAllCaches()
@@ -60,6 +75,8 @@ namespace FrostyModManager
                         TryDelete(path, failed);
                 }
             }
+            foreach (KeyValuePair<string, string> game in CacheFolder.GameFolders())
+                DeleteFiles(game.Key, game.Value, failed);
             return failed;
         }
 
@@ -89,7 +106,7 @@ namespace FrostyModManager
             if (!string.IsNullOrEmpty(own))
                 folders.Add(Path.Combine(Path.GetDirectoryName(own), "Caches"));
 
-            sameFolder = true;
+            sameFolder = CacheFolder.Shared == null;
             string unreadable = null;
             int self = Process.GetCurrentProcess().Id;
             foreach (string name in new[] { "FrostyEditor", "FrostyModManager" })
@@ -101,6 +118,8 @@ namespace FrostyModManager
                     {
                         if (process.Id == self)
                             continue;
+                        if (CacheFolder.Shared != null)
+                            return shown;
 
                         string resolved = ExePath(process.Id);
                         string started = null;

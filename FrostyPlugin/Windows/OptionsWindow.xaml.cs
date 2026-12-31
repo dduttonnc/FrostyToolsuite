@@ -255,7 +255,7 @@ namespace Frosty.Core.Windows
         // [Fork] limits for Frosty's worker threads (cache build and applying mods)
         [Category("Performance")]
         [DisplayName("CPU Threads")]
-        [Description("How many CPU threads (logical processors in Task Manager) Frosty uses when it builds its cache, applies mods and batch exports in the Editor.\r\n\r\nThe default uses all of them. Lower it if your PC gets slow or unstable while Frosty works.")]
+        [Description("How many CPU threads (logical processors in Task Manager) Frosty uses when it builds its cache and index, applies mods and batch exports in the Editor.\r\n\r\nThe default uses all of them. Lower it if your PC gets slow or unstable while Frosty works.")]
         [EbxFieldMeta(EbxFieldType.Struct)]
         [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
         public CustomComboData<string, string> WorkerThreads { get; set; }
@@ -266,6 +266,25 @@ namespace Frosty.Core.Windows
         [EbxFieldMeta(EbxFieldType.Struct)]
         [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
         public CustomComboData<string, string> WorkerPriority { get; set; }
+
+        [Category("Performance")]
+        [DisplayName("Shared Cache Folder")]
+        [Description("One folder for the caches of every Frosty you have: the Editor, the Mod Manager and other versions of them that have this option. A game's cache and index are then only made once, and a new version you install finds them right away.\r\n\r\nEmpty (default): each Frosty keeps them in the Caches folder next to its exe. Pick a folder on a fast drive with several GB free. The first start of each game after that makes them there once. Takes effect the next time Frosty starts.")]
+        [Editor(typeof(FrostyCustomPathEditor))]
+        public string SharedCacheFolder { get; set; } = "";
+
+        // not while a game is loaded: its cache would be looked for in the new folder
+        public static void ApplyCacheFolder()
+        {
+            if (ProfilesLibrary.HasLoadedProfile)
+                return;
+
+            string folder = Config.Get<string>("SharedCacheFolder", "");
+            if (!CacheFolder.Use(folder, out string problem))
+                App.Logger?.LogWarning("The Shared Cache Folder {0} can't be used ({1}), so the caches are kept next to the exe this time.", folder, problem);
+            else if (CacheFolder.Shared != null)
+                App.Logger?.Log("Caches are kept in {0}", CacheFolder.Shared);
+        }
 
         private static readonly List<string> priorityNames = new List<string>() { "Low", "Below Normal", "Normal", "Above Normal", "High" };
         private static readonly System.Threading.ThreadPriority[] priorityValues =
@@ -333,6 +352,7 @@ namespace Frosty.Core.Windows
 
             WorkerPriority = new CustomComboData<string, string>(priorityNames, priorityNames);
             WorkerPriority.SelectedIndex = Math.Max(0, priorityNames.IndexOf(Config.Get<string>("WorkerPriority", "Low")));
+            SharedCacheFolder = Config.Get<string>("SharedCacheFolder", "");
 
             ProgressView = new CustomComboData<string, string>(progressViewNames, progressViewNames);
             ProgressView.SelectedIndex = IsDetailedProgressView() ? 0 : 1;
@@ -376,6 +396,7 @@ namespace Frosty.Core.Windows
             Config.Add("TerminateStuckGame", TerminateStuckGame);
             Config.Add("WorkerThreads", WorkerThreads.SelectedValue);
             Config.Add("WorkerPriority", WorkerPriority.SelectedValue);
+            Config.Add("SharedCacheFolder", (SharedCacheFolder ?? "").Trim());
             Config.Add("ProgressView", ProgressView.SelectedValue);
             Config.Add(ThemeKey, Theme.SelectedValue);
             Config.Add("DragonAgeDayTheme", DragonAgeDayTheme.SelectedValue);
@@ -410,7 +431,7 @@ namespace Frosty.Core.Windows
             new[] { "Mods & ModData", nameof(MinFreeSpace), nameof(MaxCasFileSize), nameof(UseAltSymLink) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
             new[] { "Interface", nameof(Layout), nameof(StartWith), nameof(Snapping), nameof(TilePictures), nameof(PreviewTab), nameof(Theme), nameof(DragonAgeDayTheme), nameof(ColumnDividers), nameof(SmoothResize), nameof(ProgressView) },
-            new[] { "Performance", nameof(WorkerPriority), nameof(WorkerThreads) },
+            new[] { "Performance", nameof(WorkerPriority), nameof(WorkerThreads), nameof(SharedCacheFolder) },
             new[] { "Updates", nameof(UpdateCheck) },
         };
 
@@ -963,7 +984,7 @@ namespace Frosty.Core.Windows
             new[] { "Main Window", nameof(FloatingPanes), nameof(MovePanesTogether), nameof(ToolbarTools), nameof(ShortcutButton), nameof(LogWrap), nameof(SmoothResize) },
             new[] { "Main Window/Mod Lists", nameof(ModTooltips), nameof(FollowSelection), nameof(HighlightNewMods), nameof(FilterAsYouType), nameof(RootDescriptionGroup), nameof(RootDescriptionGroupLast), nameof(ManualCategories) },
             new[] { "Startup and Loading", nameof(RememberChoice), nameof(SingleInstance), nameof(ProfileView), nameof(ProgressView) },
-            new[] { "Performance", nameof(WorkerPriority), nameof(WorkerThreads) },
+            new[] { "Performance", nameof(WorkerPriority), nameof(WorkerThreads), nameof(SharedCacheFolder) },
             new[] { "Updates", nameof(UpdateCheck) },
         };
 

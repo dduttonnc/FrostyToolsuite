@@ -171,7 +171,7 @@ namespace Frosty.Core.Viewport
             }
         }
 
-        private static string CachePath => System.AppDomain.CurrentDomain.BaseDirectory + @"\Caches\" + ProfilesLibrary.CacheName + "_mvdb.cache";
+        public static string CachePath => Path.Combine(System.AppDomain.CurrentDomain.BaseDirectory, App.FileSystemManager.CacheName + "_mvdb.cache");
 
         // no task when nothing shows the progress
         public static void LoadVariations(FrostyTaskWindow task)

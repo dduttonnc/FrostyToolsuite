@@ -30,7 +30,7 @@ namespace Frosty.Core
             "MaxCasFileSize", "UseAltSymLink", "MinFreeSpaceGB",
             "PrintLog", "DiagnosticLogging", "AutoLogCleanup", "LogCleanupDays",
             "Theme", "DragonAgeDayTheme", "ColumnDividers", "SmoothResize", "ProgressView",
-            "WorkerThreads", "WorkerPriority",
+            "WorkerThreads", "WorkerPriority", "SharedCacheFolder",
             "ProfileCategories", "ProfileCategoryAssignments", "ProfileManualOrder",
             "UpdateCheck",
         };

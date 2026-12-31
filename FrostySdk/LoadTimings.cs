@@ -14,12 +14,16 @@ namespace FrostySdk
             FileSystem, Catalogs, TypesAndPlugins, ReadCache, Load, SavePatchedData, Cleanup, WriteCache,
             WaitTocs, TocChunks, ReadBundles, WaitWorkers, AddPatched, AddEbx, AddRes, AddChunks,
             WorkTocs, WorkRead, WorkParse, WorkMatch, WorkCompress,
+            Index, WriteIndex,
             Count
         }
 
         private static readonly long[] ticks = new long[(int)Step.Count];
         private static readonly List<KeyValuePair<string, double>> superBundles = new List<KeyValuePair<string, double>>();
+        private static readonly List<string> problems = new List<string>();
         private static int fullCleanups;
+        private static int indexed;
+        private static int indexedAlone;
         private static string superBundle;
         private static long superBundleStart;
 
@@ -51,8 +55,18 @@ namespace FrostySdk
 
         public static void CountCleanups(int before) => fullCleanups = GC.CollectionCount(2) - before;
 
+        public static void AddProblem(string text) => problems.Add("  " + text);
+
+        public static void CountIndexed(int count, int alone)
+        {
+            indexed = count;
+            indexedAlone = alone;
+        }
+
         public static void Reset()
         {
+            indexed = indexedAlone = 0;
+            problems.Clear();
             Array.Clear(ticks, 0, ticks.Length);
             superBundles.Clear();
             superBundle = null;
@@ -65,9 +79,16 @@ namespace FrostySdk
 
         private static string Part(string name, Step step) => $"{name} {Seconds(step):0.0}s";
 
+        // only the Editor indexes
+        private static void AddIndexLine(List<string> lines)
+        {
+            if (indexed > 0)
+                lines.Add($"  Indexing ({indexed} ebx, {indexedAlone} read one by one): " + string.Join(", ", Part("reading", Step.Index), Part("saving the index", Step.WriteIndex)));
+        }
+
         public static List<string> Report(int threads)
         {
-            List<string> lines = new List<string>
+            List<string> lines = new List<string>(problems)
             {
                 "  Before loading: " + string.Join(", ", Part("file system", Step.FileSystem), Part("catalogs", Step.Catalogs), Part("types and plugins", Step.TypesAndPlugins))
             };
@@ -75,6 +96,7 @@ namespace FrostySdk
             if (!CacheBuilt)
             {
                 lines.Add("  " + Part("Reading the cache", Step.ReadCache));
+                AddIndexLine(lines);
                 return lines;
             }
 
@@ -111,6 +133,7 @@ namespace FrostySdk
             if (MemoryLine != null)
                 lines.Add(MemoryLine);
 
+            AddIndexLine(lines);
             if (superBundles.Count > 0)
             {
                 lines.Add("  Slowest superbundles on the loading thread: " + string.Join(", ",

@@ -45,6 +45,7 @@ New:
 - Editor: warnings against asset and mod theft, in the same red on every theme. The box on the Home Page and the Import window say we don't condone it, and a message before your first import (Import Project, Import Folder or opening a mod) asks you to only use your own work or work you have permission to use. The message is shown once
 - Editor: a message at every start says this Editor is only for testing and to never work with an original project, only a copy. "Don't show this again" turns it off for every game. A note about a plugin that wasn't loaded goes in the same message, so you don't get two
 - Editor: mod creators can keep a mod they export from being imported again. Tick "Don't let this Editor import this mod" in the Export Mod window, and this Editor never imports or opens that mod, not even for you, so keep your project file. Import Project shows such a mod greyed out, with a red note that its creator turned off importing. The box is off by default. "Don't Let This Editor Import My Mods" (Options > Mod Settings) starts it ticked for every export. The mod works as before in the Mod Manager, older versions included. It is a request this Editor follows, not a lock, and other programs can still open the mod. It only counts for mods exported with the box ticked, so a mod you already published has to be exported and uploaded again
+- Editor and Mod Manager: a shared folder for the cache files (Options > Performance > Shared Cache Folder), off by default. Pick a folder once, and every Editor and Mod Manager that has this option uses the same files, also a new version you put in a folder of its own. It counts from the next start. When two of them start at the same time, the second one waits until the first is done with the cache
 
 UI:
 - Editor (Unreal layout): every viewer and tool got a look of its own there: meshes, textures, sounds, conversations, scripts, both string editors, the Bundle Editor, Chunk/Res Editor, InitFS Viewer, Type Explorer and Animation Editor. The small windows (Options, Import, Export and questions) match them
@@ -87,6 +88,9 @@ QoL:
 - Editor (DAI): batch export no longer skips skinned meshes with no known skeleton (creatures, trees, the combat heads of the followers and a few others). They come out as shape only, with no skeleton or weights, and the log lists them
 
 Performance:
+- Editor: the first start with a game is faster. It builds the cache like the Mod Manager does now, and the indexing after it uses the whole processor
+- Editor: later starts are faster too, since the cache is read in bigger pieces
+- Editor: its cache file is the same as the Mod Manager's now, so with the shared folder only one of them has to build it. The Editor then only adds its index. The cache of an older Editor still works
 - Editor: folders with thousands of assets no longer freeze the Editor when you click them, leave them or edit an asset in them. The Data Explorer only draws the rows you can see now, and so do the lists on the References tab
 - Editor (DAI): the tab with the delay loaded bundles opens quickly, since it only draws the rows you can see
 - Editor (Unreal layout): the Content Browser can show all assets of a game at once, also the 834,654 of Veilguard

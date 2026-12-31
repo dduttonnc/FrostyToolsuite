@@ -4,7 +4,7 @@ using System.IO;
 
 namespace FrostySdk.IO
 {
-    // [DAV fix] the cache file read in large blocks, with whole strings handed out at once
+    // the cache file read in large blocks, with whole strings handed out at once
     internal class CacheReadStream : Stream
     {
         private readonly FileStream file;
@@ -16,9 +16,11 @@ namespace FrostySdk.IO
         private int pos;
         private int end;
 
-        public CacheReadStream(string path)
+        public CacheReadStream(string path, long start = 0)
         {
             file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.SequentialScan);
+            file.Position = start;
+            bufferStart = start;
         }
 
         public override bool CanRead => true;
@@ -87,6 +89,13 @@ namespace FrostySdk.IO
 
             lastShared = known;
             return known;
+        }
+
+        // the text itself, only good until the next read
+        public char[] ReadChars(out int length)
+        {
+            length = ReadChars();
+            return chars;
         }
 
         private int ReadChars()

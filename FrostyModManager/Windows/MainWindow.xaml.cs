@@ -1547,7 +1547,9 @@ namespace FrostyModManager
             string other = CacheTools.OtherFrostyRunning(out bool sameFolder);
             if (other != null)
             {
-                FrostyMessageBox.Show(sameFolder
+                FrostyMessageBox.Show(CacheFolder.Shared != null
+                    ? $"Close {other} first. The caches are in a shared folder, so it may be using them."
+                    : sameFolder
                     ? $"Close {other} first. It runs from the same folder, so it may be using this cache."
                     : $"Close {other} first. Frosty couldn't check which folder it runs from (it may belong to another Windows user), so it may be using this cache.", title);
                 return;
@@ -1562,7 +1564,7 @@ namespace FrostyModManager
             List<string> failed = allGames ? CacheTools.DeleteAllCaches() : CacheTools.DeleteGameCache(ProfilesLibrary.CacheName);
             if (failed.Count > 0)
             {
-                bool restart = !File.Exists(CacheTools.MainCacheFile(ProfilesLibrary.CacheName));
+                bool restart = !File.Exists(CacheTools.MainCacheFile());
                 string files = string.Join("\r\n", failed.Take(5)) + ((failed.Count > 5) ? $"\r\n...and {failed.Count - 5} more" : "");
                 FrostyMessageBox.Show(restart
                     ? $"Some cache files couldn't be deleted. Frosty will restart now and build a new cache. If that fails, close anything using these files and start Frosty again.\r\n\r\n{files}"

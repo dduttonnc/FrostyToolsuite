@@ -273,6 +273,7 @@ namespace FrostyEditor
 
             // [Fork] the settings the Editor shares with the Mod Manager
             EditorOptionsData.ApplyPerformanceSettings();
+            EditorOptionsData.ApplyCacheFolder();
             EditorOptionsData.ApplyLogCleanup();
             EditorOptionsData.ApplyDiagnosticSetting();
             EditorOptionsData.ApplyTheme();

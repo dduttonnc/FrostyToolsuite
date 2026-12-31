@@ -170,7 +170,7 @@ namespace Frosty.Core.Controls
             if (isOpen)
                 return;
             isOpen = true;
-            string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Caches", ProfilesLibrary.CacheName + "_pictures.dat");
+            string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, App.FileSystemManager.CacheName + "_pictures.dat");
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(path));

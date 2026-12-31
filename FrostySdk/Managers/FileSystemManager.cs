@@ -113,7 +113,7 @@ namespace FrostySdk
             if (!BasePath.EndsWith("\\") || !BasePath.EndsWith("/"))
                 BasePath += "\\";
 
-            CacheName = "Caches/" + ProfilesLibrary.CacheName;
+            CacheName = CacheFolder.NameFor(inBasePath);
             deobfuscatorType = ProfilesLibrary.Deobfuscator;
         }
 

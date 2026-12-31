@@ -122,6 +122,7 @@
     <Compile Include="IO\EbxXmlReader.cs" />
     <Compile Include="IO\EbxXmlWriter.cs" />
     <Compile Include="IO\CacheReadStream.cs" />
+    <Compile Include="IO\EbxHeader.cs" />
     <Compile Include="IO\FileWindowStream.cs" />
     <Compile Include="IO\LegacyBinarySbReader.cs" />
     <Compile Include="IO\LegacyDeltaSbReader.cs" />
@@ -135,6 +136,9 @@
     <Compile Include="DbObject.cs" />
     <Compile Include="IO\NativeWriter.cs" />
     <Compile Include="Managers\AssetManager.cs" />
+    <Compile Include="Managers\AssetManager.Indexing.cs" />
+    <Compile Include="Managers\EbxIndex.cs" />
+    <Compile Include="Managers\EbxIndexReader.cs" />
     <Compile Include="Managers\Entries\AssetEntry.cs" />
     <Compile Include="Managers\Entries\BundleEntry.cs" />
     <Compile Include="Managers\Entries\ChunkAssetEntry.cs" />
@@ -169,6 +173,7 @@
     <Compile Include="LoadTimings.cs" />
     <Compile Include="MemoryPeak.cs" />
     <Compile Include="WorkerPool.cs" />
+    <Compile Include="CacheFolder.cs" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Profiles.bin" />

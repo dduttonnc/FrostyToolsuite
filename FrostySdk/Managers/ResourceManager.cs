@@ -110,6 +110,20 @@ namespace FrostySdk.Managers
 
             return (buffer != null) ? new MemoryStream(buffer) : null;
         }
+        // where it lies in the cas files; false when it's patched, encrypted or missing
+        public bool TryLocate(Sha1 sha1, out string path, out long offset, out long size)
+        {
+            path = null;
+            offset = size = 0;
+            if (m_patchEntries.ContainsKey(sha1) || !m_resourceEntries.TryGetValue(sha1, out CatResourceEntry entry) || entry.IsEncrypted)
+                return false;
+
+            path = m_casFiles[entry.ArchiveIndex];
+            offset = entry.Offset;
+            size = entry.Size;
+            return path != "";
+        }
+
         public Stream GetRawResourceData(Sha1 sha1)
         {
             if (!m_resourceEntries.ContainsKey(sha1))

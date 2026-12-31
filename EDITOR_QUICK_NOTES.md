@@ -31,6 +31,7 @@ The Editor has not been released yet. These changes will be in the first Editor 
 - Red warnings against asset and mod theft: on the Home Page, in the Import window, and once in a message before your first import
 - A message at every start says the Editor is only for testing and to work on a copy of your project. Tick "Don't show this again" to turn it off
 - Mod creators: tick "Don't let this Editor import this mod" when you export, and this Editor never imports or opens that mod, not even for you. It shows greyed out with a red note. Off by default, and Options > Mod Settings can start it ticked. The mod works as before in the Mod Manager
+- One cache folder for every Editor and Mod Manager you have (Options > Performance > Shared Cache Folder), so a new version doesn't have to build the cache again. Off by default
 
 ### UI (Unreal layout)
 - Content Browser with tiles or a list, back and forward, and buttons for the most common types. A wide list has two or three sets of columns
@@ -67,6 +68,7 @@ The Editor has not been released yet. These changes will be in the first Editor 
 - DAI: longbows, Bianca, Isabela's bow and the wide Orlesian dresses get the right skeleton by themselves, and batch export takes creatures and trees as shape only
 
 ### Performance
+- The first start with a game (building the cache and indexing) is faster, and so are the starts after it
 - Data Explorer: folders with thousands of assets no longer freeze the Editor
 - Veilguard and Dead Space: assets are read faster
 - No bright blue area while you resize a window with a model or a texture open

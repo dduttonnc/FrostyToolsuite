@@ -39,7 +39,7 @@ namespace Frosty.Core
             if (!DiagnosticLog.Enabled || !ProfilesLibrary.HasLoadedProfile)
                 return;
 
-            string path = "Caches/" + ProfilesLibrary.CacheName + ".cache";
+            string path = CacheFolder.NameFor(Config.Get<string>("GamePath", null, ConfigScope.Game)) + ".cache";
             string builtFor = "";
             if (File.Exists(path))
             {
@@ -346,7 +346,7 @@ namespace Frosty.Core
 
         private static void LogSettings()
         {
-            string[] global = { "WorkerThreads", "WorkerPriority", "MaxCasFileSize", "MinFreeSpaceGB", "UseSteamProtocol", "DatapathFixEnabled", "DisableLaunchProcessCheck", "TerminateStuckGame", "SteamNoRestart",
+            string[] global = { "WorkerThreads", "WorkerPriority", "SharedCacheFolder", "MaxCasFileSize", "MinFreeSpaceGB", "UseSteamProtocol", "DatapathFixEnabled", "DisableLaunchProcessCheck", "TerminateStuckGame", "SteamNoRestart",
                 "EarlyModLoader", "DisableShaderCacheSymLink", "UseAltSymLink", "PrintLog", "UseCustomModsDirectory", "CustomModsDirectory", "ApplyModOrder", "ProgressView" };
             string[] game = { "CommandLineArgs", "PlatformLaunchingEnabled", "Platform", "ShouldRelaunchPlatform", "BattlefrontMoreModelMemory" };
 

@@ -2,7 +2,7 @@
 
 namespace FrostySdk
 {
-    public struct Sha1
+    public struct Sha1 : IEquatable<Sha1>
     {
         public static readonly Sha1 Zero = new Sha1();
         private uint a, b, c, d, e;
@@ -35,7 +35,7 @@ namespace FrostySdk
             e = (uint)(bytes[(4 * 4) + 0] | bytes[(4 * 4) + 1] << 8 | bytes[(4 * 4) + 2] << 16 | bytes[(4 * 4) + 3] << 24);
         }
 
-        public static bool operator ==(Sha1 A, Sha1 B) => ReferenceEquals(A, B) || (!ReferenceEquals(A, B) && A.Equals(B));
+        public static bool operator ==(Sha1 A, Sha1 B) => A.Equals(B);
         public static bool operator !=(Sha1 A, Sha1 B) => !(A == B);
 
         public byte[] ToByteArray()
@@ -49,20 +49,9 @@ namespace FrostySdk
             return bytes;
         }
 
-        public override bool Equals(object obj)
-        {
-            if (obj == null || obj.GetType() != typeof(Sha1))
-                return false;
+        public override bool Equals(object obj) => obj is Sha1 other && Equals(other);
 
-            Sha1 otherSha1 = (Sha1)obj;
-            if (a != otherSha1.a) return false;
-            if (b != otherSha1.b) return false;
-            if (c != otherSha1.c) return false;
-            if (d != otherSha1.d) return false;
-            if (e != otherSha1.e) return false;
-
-            return true;
-        }
+        public bool Equals(Sha1 other) => a == other.a && b == other.b && c == other.c && d == other.d && e == other.e;
 
         public override int GetHashCode()
         {

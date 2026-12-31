@@ -82,11 +82,16 @@ namespace FrostySdk.Managers
                 if (totalCount == 0)
                     return;
 
-                FileInfo fi = new FileInfo(am.m_fileSystem.CacheName + "_sbdata.cas");
-                if (!Directory.Exists(fi.DirectoryName))
-                    Directory.CreateDirectory(fi.DirectoryName);
+                CacheFolder.Write(am.m_fileSystem.CacheName + "_sbdata.cas", stream => WriteData(am, stream));
 
-                using (NativeWriter writer = new NativeWriter(new FileStream(fi.FullName, FileMode.Create)))
+                ebxDataFiles.Clear();
+                resDataFiles.Clear();
+                chunkDataFiles.Clear();
+            }
+
+            private void WriteData(AssetManager am, Stream stream)
+            {
+                using (NativeWriter writer = new NativeWriter(stream))
                 {
                     foreach (KeyValuePair<string, byte[]> kvp in ebxDataFiles)
                     {
@@ -111,10 +116,6 @@ namespace FrostySdk.Managers
                         writer.Write(kvp.Value);
                     }
                 }
-
-                ebxDataFiles.Clear();
-                resDataFiles.Clear();
-                chunkDataFiles.Clear();
             }
 
             private static List<PreparedEntry> PrepareList(DbObject baseList, DbObject deltaList, string listName)
@@ -223,6 +224,8 @@ namespace FrostySdk.Managers
         */
         private const uint CacheVersion = 4;
 
+        internal static uint CacheFormat => CacheVersion + DataVersions.CacheRevision;
+
         private FileSystemManager m_fileSystem;
         private ResourceManager m_resourceManager;
         private ILogger m_logger;
@@ -254,55 +257,41 @@ namespace FrostySdk.Managers
         public void Initialize(bool additionalStartup = true, AssetManagerImportResult result = null)
         {
             DateTime startTime = DateTime.Now;
-            List<EbxAssetEntry> prePatchCache = new List<EbxAssetEntry>();
+            List<EbxAssetEntry> prePatchCache;
 
-            long stepStart = LoadTimings.Now;
-            bool cached = ReadFromCache(out prePatchCache);
-            LoadTimings.Add(LoadTimings.Step.ReadCache, stepStart);
-
-            if (!cached)
+            using (new CacheFolder.Lock(m_fileSystem.CacheName, () => WriteToLog("Waiting for another Frosty to finish the cache")))
             {
-                LoadTimings.CacheBuilt = true;
-                int cleanups = GC.CollectionCount(2);
-                using (MemoryPeak memory = new MemoryPeak())
+                long stepStart = LoadTimings.Now;
+                EbxIndexReader index = additionalStartup ? EbxIndexReader.Open(EbxIndex.PathFor(m_fileSystem)) : null;
+                bool canUse = index != null && index.Head == m_fileSystem.Head;
+                bool cached = ReadFromCache(canUse ? index : null, out prePatchCache, out bool indexed);
+                // the index belongs to another cache
+                if (canUse && cached && !indexed)
                 {
-                    BinarySbDataHelper helper = new BinarySbDataHelper(this);
+                    ClearLists();
+                    cached = ReadFromCache(null, out prePatchCache, out indexed);
+                }
+                LoadTimings.Add(LoadTimings.Step.ReadCache, stepStart);
 
-                    // load in assets from specified loader
-                    IAssetLoader loader = (IAssetLoader)Activator.CreateInstance(ProfilesLibrary.AssetLoader);
-                    stepStart = LoadTimings.Now;
-                    LoadAssets(loader, helper);
-                    LoadTimings.Add(LoadTimings.Step.Load, stepStart);
+                if (!cached)
+                    BuildCache();
 
-                    // write any patched sb data to cache
-                    WriteToLog("Saving cache");
-                    stepStart = LoadTimings.Now;
-                    helper.WriteToCache(this);
-                    LoadTimings.Add(LoadTimings.Step.SavePatchedData, stepStart);
+                TimeSpan elapsedTime = DateTime.Now - startTime;
+                WriteToLog("Loading complete", elapsedTime.ToString());
 
-                    stepStart = LoadTimings.Now;
-                    GC.Collect();
-                    LoadTimings.Add(LoadTimings.Step.Cleanup, stepStart);
-
-                    if (!additionalStartup)
-                    {
-                        stepStart = LoadTimings.Now;
-                        WriteToCache();
-                        LoadTimings.Add(LoadTimings.Step.WriteCache, stepStart);
-                    }
-                    LoadTimings.CountCleanups(cleanups);
-                    LoadTimings.MemoryLine = memory.Finish(false);
+                if (additionalStartup && !indexed)
+                {
+                    // only a cache made by an older Editor has the guids in it
+                    if (prePatchCache != null && !prePatchCache.Exists(e => e.Guid != Guid.Empty))
+                        prePatchCache = null;
+                    if (prePatchCache == null && m_ebxGuidList.Count == 0 && index != null && !canUse)
+                        prePatchCache = index.ReadEntries();
+                    DoEbxIndexing();
                 }
             }
 
-            TimeSpan elapsedTime = DateTime.Now - startTime;
-            WriteToLog("Loading complete", elapsedTime.ToString());
-
             if (additionalStartup)
             {
-                // index those ebx
-                DoEbxIndexing();
-
                 // determine if bundle is a blueprint bundle or a shared bundle
                 foreach (BundleEntry bundle in m_bundles)
                 {
@@ -411,6 +400,47 @@ namespace FrostySdk.Managers
             }
         }
 
+        private void BuildCache()
+        {
+            LoadTimings.CacheBuilt = true;
+            int cleanups = GC.CollectionCount(2);
+            using (MemoryPeak memory = new MemoryPeak())
+            {
+                BinarySbDataHelper helper = new BinarySbDataHelper(this);
+
+                // load in assets from specified loader
+                IAssetLoader loader = (IAssetLoader)Activator.CreateInstance(ProfilesLibrary.AssetLoader);
+                long stepStart = LoadTimings.Now;
+                LoadAssets(loader, helper);
+                LoadTimings.Add(LoadTimings.Step.Load, stepStart);
+
+                // write any patched sb data to cache
+                WriteToLog("Saving cache");
+                stepStart = LoadTimings.Now;
+                helper.WriteToCache(this);
+                LoadTimings.Add(LoadTimings.Step.SavePatchedData, stepStart);
+
+                stepStart = LoadTimings.Now;
+                GC.Collect();
+                LoadTimings.Add(LoadTimings.Step.Cleanup, stepStart);
+
+                stepStart = LoadTimings.Now;
+                try
+                {
+                    WriteToCache();
+                }
+                // everything is loaded, so it's only built again next time
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    LoadTimings.AddProblem("The cache could not be saved: " + e.Message);
+                }
+                LoadTimings.Add(LoadTimings.Step.WriteCache, stepStart);
+
+                LoadTimings.CountCleanups(cleanups);
+                LoadTimings.MemoryLine = memory.Finish(false);
+            }
+        }
+
         // [Fork] every loader runs at the CPU priority option and can list what it loads on the splash screen
         private void LoadAssets(IAssetLoader loader, BinarySbDataHelper helper)
         {
@@ -436,129 +466,6 @@ namespace FrostySdk.Managers
         public void SetLogger(ILogger inLogger) => m_logger = inLogger;
 
         public void ClearLogger() => m_logger = null;
-
-        public void DoEbxIndexing()
-        {
-            if (m_ebxGuidList.Count > 0)
-            {
-                return;
-            }
-
-            List<EbxAssetEntry> ebxToRemove = new List<EbxAssetEntry>();
-            int assetCount = m_ebxList.Count;
-            int count = 0;
-
-            DateTime startTime = DateTime.Now;
-            foreach (EbxAssetEntry entry in m_ebxList.Values)
-            {
-#if ENABLE_LCU
-                if (ProfilesLibrary.IsLoaded(ProfileVersion.Madden20) && entry.ExtraData.CasPath.StartsWith("LCU/"))
-                    Console.WriteLine(entry.Name);
-#endif
-
-                bool patched = false;
-                if (ProfilesLibrary.DataVersion == (int)ProfileVersion.Anthem)
-                {
-                    if (entry.ExtraData.CasPath.StartsWith("native_patch"))
-                    {
-                        patched = true;
-                    }
-                }
-
-                Stream stream = GetEbxStream(entry);
-                int nameHash = Fnv1.HashString(entry.Name.ToLower());
-
-                if (stream != null)
-                {
-                    using (EbxReader reader = EbxReader.CreateReader(stream, m_fileSystem, patched))
-                    {
-                        entry.Type = reader.RootType;
-                        entry.Guid = reader.FileGuid;
-
-                        // now grab the actual asset name
-                        reader.Position = reader.stringsOffset;
-                        string name = reader.ReadNullTerminatedString();
-                        int newNameHash = Fnv1.HashString(name.ToLower());
-
-                        // only if the lower case one matches
-                        if (newNameHash == nameHash)
-                        {
-                            entry.Name = name;
-                        }
-
-                        foreach (EbxImportReference import in reader.imports)
-                        {
-                            if (!entry.ContainsDependency(import.FileGuid))
-                            {
-                                entry.DependentAssets.Add(import.FileGuid);
-                            }
-                        }
-
-                        if (m_ebxGuidList.ContainsKey(entry.Guid))
-                        {
-                            //logger.Log("Existing asset found with same guid '{0}'", entry.Guid);
-                            continue;
-                        }
-                        m_ebxGuidList.Add(entry.Guid, entry);
-                    }
-                }
-                else
-                {
-                    // Mark as encrypted or remove (Both are unloadable types)
-                    if (m_resourceManager.IsEncrypted(entry.Sha1))
-                    {
-                        entry.Type = "EncryptedAsset";
-                    }
-                    else
-                    {
-                        ebxToRemove.Add(entry);
-                    }
-                }
-
-                // SWBF2/BFV/SWS
-                if (ProfilesLibrary.IsLoaded(ProfileVersion.StarWarsBattlefrontII, ProfileVersion.Battlefield5, ProfileVersion.StarWarsSquadrons))
-                {
-                    // need to work out bundle here (as bundles are hashed names only)
-                    if (TypeLibrary.IsSubClassOf(entry.Type, "BlueprintBundle") || TypeLibrary.IsSubClassOf(entry.Type, "SubWorldData"))
-                    {
-                        BundleEntry be = m_bundles[entry.Bundles[0]];
-
-                        be.Name = entry.Name;
-                        if (!be.Name.StartsWith("win32/", StringComparison.OrdinalIgnoreCase))
-                        {
-                            be.Name = "win32/" + be.Name;
-                        }
-                        be.Blueprint = entry;
-                    }
-                    else if ((ProfilesLibrary.IsLoaded(ProfileVersion.Battlefield5) && TypeLibrary.IsSubClassOf(entry.Type, "UIItemDescriptionAsset")) ||
-                        ProfilesLibrary.IsLoaded(ProfileVersion.StarWarsBattlefrontII) && TypeLibrary.IsSubClassOf(entry.Type, "UIMetaDataAsset") ||
-                        ProfilesLibrary.IsLoaded(ProfileVersion.StarWarsSquadrons) && TypeLibrary.IsSubClassOf(entry.Type, "UIMetaDataAsset"))
-                    {
-                        string bundleName = "win32/" + entry.Name.ToLower() + "_bundle";
-                        int h = Fnv1.HashString(bundleName);
-                        BundleEntry be = m_bundles.Find((BundleEntry a) => a.Name.Equals(h.ToString("x8")));
-
-                        if (be != null)
-                        {
-                            be.Name = bundleName;
-                        }
-                    }
-                }
-
-                count++;
-                WriteToLog("Initial load - Indexing data ({0}%)", (int)((count / (double)assetCount) * 100.0));
-                WriteToLog("progress:{0}", ((count / (double)assetCount) * 100.0d));
-            }
-
-            foreach (EbxAssetEntry entry in ebxToRemove)
-            {
-                m_ebxList.Remove(entry.Name);
-            }
-            ebxToRemove.Clear();
-
-            WriteToCache();
-            WriteToLog("Initial load - Indexing complete");
-        }
 
         public uint GetModifiedCount()
         {
@@ -2081,22 +1988,33 @@ namespace FrostySdk.Managers
                 m_customAssetManagers[type].OnCommand(command, value);
         }
 
-        private bool ReadFromCache(out List<EbxAssetEntry> prePatchCache)
+        private void ClearLists()
+        {
+            m_superBundles.Clear();
+            m_bundles.Clear();
+            m_ebxList.Clear();
+            m_ebxGuidList.Clear();
+            m_resList.Clear();
+            m_resRidList.Clear();
+            m_chunkList.Clear();
+        }
+
+        // with an index, its entries are filled in here; indexed is false when it doesn't fit the cache, and the lists are not complete then
+        private bool ReadFromCache(EbxIndexReader index, out List<EbxAssetEntry> prePatchCache, out bool indexed)
         {
             prePatchCache = null;
+            indexed = false;
             if (!File.Exists(m_fileSystem.CacheName + ".cache"))
                 return false;
 
-            WriteToLog("Loading data (" + m_fileSystem.CacheName + ".cache)");
+            WriteToLog("Loading data ({0}.cache)", m_fileSystem.CacheName);
             bool isPatched = false;
 
-            // [DAV fix] Veilguard's cache is several times the size of any other game's and is read in blocks
-            CacheReadStream blocks = ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard) ? new CacheReadStream(m_fileSystem.CacheName + ".cache") : null;
-
-            using (NativeReader reader = new NativeReader(blocks ?? (Stream)new FileStream(m_fileSystem.CacheName + ".cache", FileMode.Open, FileAccess.Read)))
+            CacheReadStream blocks = new CacheReadStream(m_fileSystem.CacheName + ".cache");
+            using (NativeReader reader = new NativeReader(blocks))
             {
-                string ReadString() => (blocks != null) ? blocks.ReadNullTerminatedString() : reader.ReadNullTerminatedString();
-                string ReadCasPath() => (blocks != null) ? blocks.ReadSharedString() : reader.ReadNullTerminatedString();
+                string ReadString() => blocks.ReadNullTerminatedString();
+                string ReadCasPath() => blocks.ReadSharedString();
 
                 ulong magic = reader.ReadULong();
                 if (magic != CacheMagic)
@@ -2104,7 +2022,7 @@ namespace FrostySdk.Managers
 
                 uint version = reader.ReadUInt();
                 // [Fork] per-game revision, so a release that changes one game's cache rebuilds only that game
-                if (version != CacheVersion + DataVersions.CacheRevision)
+                if (version != CacheFormat)
                     return false;
 
                 int profileNameHash = reader.ReadInt();
@@ -2116,6 +2034,7 @@ namespace FrostySdk.Managers
                 {
                     isPatched = true;
                     prePatchCache = new List<EbxAssetEntry>();
+                    index = null;
                 }
 
                 int count = reader.ReadInt();
@@ -2162,22 +2081,35 @@ namespace FrostySdk.Managers
                 }
 
                 // ebx
+                BundleNamer namer = (index != null) ? new BundleNamer(this) : null;
                 count = reader.ReadInt();
+                if (index != null && index.Count != count)
+                    return true;
                 for (int i = 0; i < count; i++)
                 {
-                    EbxAssetEntry entry = new EbxAssetEntry
-                    {
-                        Name = ReadString(),
-                        Sha1 = reader.ReadSha1()
-                    };
+                    EbxAssetEntry entry = (index != null) ? index.Next(blocks) : new EbxAssetEntry { Name = ReadString() };
+                    if (entry == null)
+                        return true;
+                    entry.Sha1 = reader.ReadSha1();
                     entry.BaseSha1 = m_resourceManager.GetBaseSha1(entry.Sha1);
                     entry.Size = reader.ReadLong();
                     entry.OriginalSize = reader.ReadLong();
                     entry.Location = (AssetDataLocation)reader.ReadInt();
                     entry.IsInline = reader.ReadBoolean();
 
-                    entry.Type = ReadString();
+                    string ebxType = ReadString();
                     Guid ebxGuid = reader.ReadGuid();
+                    if (index == null)
+                    {
+                        entry.Type = ebxType;
+                    }
+                    else
+                    {
+                        // a guid in the cache itself comes from an older Editor
+                        if (ebxGuid != Guid.Empty || !index.Add(entry.Sha1))
+                            return true;
+                        ebxGuid = entry.Guid;
+                    }
 
                     bool hasExtraData = reader.ReadBoolean();
                     if (hasExtraData)
@@ -2194,7 +2126,7 @@ namespace FrostySdk.Managers
                     }
 
                     int subCount = reader.ReadInt();
-                    if (blocks != null && subCount > 0)
+                    if (subCount > 0)
                         entry.Bundles.Capacity = subCount;
                     for (int j = 0; j < subCount; j++)
                         entry.Bundles.Add(reader.ReadInt());
@@ -2202,6 +2134,9 @@ namespace FrostySdk.Managers
                     subCount = reader.ReadInt();
                     for (int j = 0; j < subCount; j++)
                         entry.DependentAssets.Add(reader.ReadGuid());
+
+                    if (index != null && index.State == EbxIndex.State.Unreadable)
+                        continue;
 
                     if (isPatched)
                     {
@@ -2218,7 +2153,16 @@ namespace FrostySdk.Managers
                             m_ebxGuidList.Add(ebxGuid, entry);
                         }
                         m_ebxList.Add(entry.Name, entry);
+                        if (index != null)
+                            namer.Name(entry);
                     }
+                }
+                if (index != null)
+                {
+                    if (!index.Fits)
+                        return true;
+                    FixBundleNames();
+                    indexed = true;
                 }
 
                 // res
@@ -2256,7 +2200,7 @@ namespace FrostySdk.Managers
                     }
 
                     int subCount = reader.ReadInt();
-                    if (blocks != null && subCount > 0)
+                    if (subCount > 0)
                         entry.Bundles.Capacity = subCount;
                     for (int j = 0; j < subCount; j++)
                         entry.Bundles.Add(reader.ReadInt());
@@ -2325,7 +2269,7 @@ namespace FrostySdk.Managers
                     }
 
                     int subCount = reader.ReadInt();
-                    if (blocks != null && subCount > 0)
+                    if (subCount > 0)
                         entry.Bundles.Capacity = subCount;
                     for (int j = 0; j < subCount; j++)
                         entry.Bundles.Add(reader.ReadInt());
@@ -2338,20 +2282,18 @@ namespace FrostySdk.Managers
             return !isPatched;
         }
 
-        private void WriteToCache()
+        private void WriteToCache() => CacheFolder.Write(m_fileSystem.CacheName + ".cache", WriteCache);
+
+        private void WriteCache(Stream stream)
         {
-            FileInfo fi = new FileInfo(m_fileSystem.CacheName + ".cache");
-            if (!Directory.Exists(fi.DirectoryName))
-                Directory.CreateDirectory(fi.DirectoryName);
+            // a string at a time instead of a letter at a time
+            byte[] text = new byte[1024];
 
-            // [DAV fix] Veilguard's cache is written in blocks, a string at a time instead of a letter at a time
-            byte[] text = ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard) ? new byte[1024] : null;
-
-            using (NativeWriter writer = new NativeWriter((text != null) ? new FileStream(fi.FullName, FileMode.Create, FileAccess.ReadWrite, FileShare.Read, 1 << 20) : new FileStream(fi.FullName, FileMode.Create)))
+            using (NativeWriter writer = new NativeWriter(stream))
             {
                 void WriteString(string str)
                 {
-                    if (text != null && str.Length < text.Length)
+                    if (str.Length < text.Length)
                     {
                         int length = 0;
                         while (length < str.Length && str[length] < 0x80)
@@ -2372,7 +2314,7 @@ namespace FrostySdk.Managers
                 }
 
                 writer.Write(CacheMagic);
-                writer.Write(CacheVersion + DataVersions.CacheRevision);
+                writer.Write(CacheFormat);
                 writer.Write(Fnv1.HashString(ProfilesLibrary.ProfileName));
                 writer.Write(m_fileSystem.Head);
 

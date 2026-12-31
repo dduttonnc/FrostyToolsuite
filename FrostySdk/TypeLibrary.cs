@@ -522,12 +522,19 @@ namespace FrostySdk
 
             private static bool bInitialized = false;
 
-            public static bool ReadCache()
+            // in a shared folder each SDK has its own
+            private static string CachePath(AssetManager am)
             {
-                if (!File.Exists($"Caches/{ProfilesLibrary.CacheName}_typeinfo.cache"))
+                string sdk = (CacheFolder.Shared != null) ? "_" + m_existingAssembly?.ManifestModule.ModuleVersionId.ToString("N").Substring(0, 8) : "";
+                return am.FileSystem.CacheName + "_typeinfo" + sdk + ".cache";
+            }
+
+            private static bool ReadCache(string path)
+            {
+                if (!File.Exists(path))
                     return false;
 
-                using (NativeReader reader = new NativeReader(new FileStream($"Caches/{ProfilesLibrary.CacheName}_typeinfo.cache", FileMode.Open, FileAccess.Read)))
+                using (NativeReader reader = new NativeReader(new FileStream(path, FileMode.Open, FileAccess.Read)))
                 {
                     uint version = reader.ReadUInt();
                     if (version != cacheVersion)
@@ -550,13 +557,9 @@ namespace FrostySdk
                 return true;
             }
 
-            public static void WriteToCache()
+            private static void WriteToCache(Stream stream)
             {
-                FileInfo fi = new FileInfo($"Caches/{ProfilesLibrary.CacheName}_typeinfo.cache");
-                if (!Directory.Exists(fi.DirectoryName))
-                    Directory.CreateDirectory(fi.DirectoryName);
-
-                using (NativeWriter writer = new NativeWriter(new FileStream(fi.FullName, FileMode.Create)))
+                using (NativeWriter writer = new NativeWriter(stream))
                 {
                     writer.Write(cacheVersion);
                     writer.Write(Fnv1.HashString(ProfilesLibrary.ProfileName));
@@ -572,7 +575,8 @@ namespace FrostySdk
 
             public static void LoadClassInfoAssets(AssetManager am)
             {
-                if (!ReadCache())
+                string path = CachePath(am);
+                if (!ReadCache(path))
                 {
                     foreach (EbxAssetEntry entry in am.EnumerateEbx(type: "TypeInfoAsset"))
                     {
@@ -606,7 +610,14 @@ namespace FrostySdk
                             typeInfos.Add(arrayAttr.Guid, $"List<{name}>");
                         }
                     }
-                    WriteToCache();
+                    try
+                    {
+                        CacheFolder.Write(path, WriteToCache);
+                    }
+                    catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                    {
+                        LoadTimings.AddProblem("The type info could not be saved: " + e.Message);
+                    }
                 }
 
                 bInitialized = true;
