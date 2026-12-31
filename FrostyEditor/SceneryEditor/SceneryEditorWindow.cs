@@ -81,10 +81,13 @@ namespace FrostyEditor.Scenery
         // false when something was found that the user wants to look at first, then the window shows it
         public static bool MayExport()
         {
-            if (SceneryEditor.MayExport())
+            if (SceneryEditor.MayExport(out List<SceneryCheck.Finding> findings))
+            {
+                opened?.editor.CloseFindings();
                 return true;
+            }
             Open();
-            opened.editor.OpenCheck();
+            opened.editor.ShowFindings(findings);
             return false;
         }
 

@@ -1,0 +1,17 @@
+﻿<ctrl:FrostyDockableWindow x:Class="FrostyEditor.Scenery.CheckWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
+        Title="What the Check Found" Height="520" Width="440" MinHeight="260" MinWidth="360"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <DockPanel Background="{DynamicResource ListBackground}">
+        <TextBlock DockPanel.Dock="Top" Margin="10,10,10,6" TextWrapping="Wrap" Foreground="{DynamicResource FontColor}" Text="Click a line to go there. When you're done, press Export to Mod again."/>
+        <DockPanel DockPanel.Dock="Bottom" Margin="10" LastChildFill="False">
+            <Button Content="Close" DockPanel.Dock="Left" Width="70" Height="24" IsCancel="True" Click="CloseButton_Click"/>
+            <Button Content="Check Again" DockPanel.Dock="Right" Width="90" Height="24" Click="AgainButton_Click"/>
+        </DockPanel>
+        <ScrollViewer x:Name="scroller" VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="rows"/>
+        </ScrollViewer>
+    </DockPanel>
+</ctrl:FrostyDockableWindow>

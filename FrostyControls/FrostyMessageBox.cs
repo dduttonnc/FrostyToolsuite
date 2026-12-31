@@ -162,7 +162,14 @@ namespace Frosty.Controls
             return ShowInternal(text, title, MessageBoxButton.YesNoCancel, false, ref rememberAction, yesText, noText);
         }
 
-        // [Fork] Yes and No with other texts, closes itself with None once closeWhen is true
+        // [Fork] Yes and No with other texts
+        public static MessageBoxResult ShowYesNo(string text, string title, string yesText, string noText)
+        {
+            bool rememberAction = false;
+            return ShowInternal(text, title, MessageBoxButton.YesNo, false, ref rememberAction, yesText, noText);
+        }
+
+        // [Fork] closes itself with None once closeWhen is true
         public static MessageBoxResult ShowYesNo(string text, string title, string yesText, string noText, Func<bool> closeWhen)
         {
             return Application.Current.Dispatcher.Invoke(() =>

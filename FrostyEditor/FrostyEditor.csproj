@@ -141,6 +141,9 @@
     <Compile Include="SceneryEditor\CameraSpots.cs" />
     <Compile Include="SceneryEditor\MapCamera.cs" />
     <Compile Include="SceneryEditor\MapPlacing.cs" />
+    <Compile Include="SceneryEditor\CheckWindow.xaml.cs">
+      <DependentUpon>CheckWindow.xaml</DependentUpon>
+    </Compile>
     <Compile Include="SceneryEditor\SpotWindow.xaml.cs">
       <DependentUpon>SpotWindow.xaml</DependentUpon>
     </Compile>
@@ -268,6 +271,10 @@
       <DependentUpon>MainWindow.xaml</DependentUpon>
     </Compile>
     <Page Include="SceneryEditor\ModelWindow.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="SceneryEditor\CheckWindow.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

@@ -379,6 +379,7 @@ namespace FrostyEditor.Scenery
 
         public void ShowNewProject()
         {
+            CloseFindings();
             if (scene == null)
                 return;
             isRoomLetGo = false;

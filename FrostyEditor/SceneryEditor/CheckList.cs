@@ -9,6 +9,7 @@ using System.Windows.Threading;
 using Frosty.Controls;
 using Frosty.Core;
 using Frosty.Core.Windows;
+using FrostyEditor.Docking;
 using FrostySdk;
 
 namespace FrostyEditor.Scenery
@@ -18,6 +19,7 @@ namespace FrostyEditor.Scenery
     {
         // the last one that was clicked
         private SceneryCheck.Finding visited;
+        private CheckWindow checkWindow;
 
         private void ConnectCheck()
         {
@@ -25,24 +27,44 @@ namespace FrostyEditor.Scenery
             Part<Popup>("CheckList").Opened += (s, e) =>
             {
                 CommitTyped();
-                Try(() => ListFindings(Check(level)));
+                Try(() => ListFindings(Check(level), Part<Panel>("CheckRows"), Part<ScrollViewer>("CheckScroller")));
             };
         }
 
-        public void OpenCheck()
+        // in a window of its own, so that it can't be missed
+        public void ShowFindings(List<SceneryCheck.Finding> findings)
         {
             Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() =>
             {
-                // a new window reads the level first, and the list would end up behind it
-                if (Window.GetWindow(this)?.OwnedWindows.OfType<FrostyTaskWindow>().FirstOrDefault() is FrostyTaskWindow reading)
+                Window window = Window.GetWindow(this);
+                if (window == null)
+                    return;
+                // a new window reads the level first, and nothing can be clicked until then
+                if (window.OwnedWindows.OfType<FrostyTaskWindow>().FirstOrDefault() is FrostyTaskWindow reading)
                 {
-                    reading.Closed += (s, e) => OpenCheck();
+                    reading.Closed += (s, e) => ShowFindings(findings);
                     return;
                 }
-                Part<ToggleButton>("Check").IsChecked = true;
-                Part<Popup>("CheckList").IsOpen = true;
+                CloseFindings();
+                CheckWindow list = checkWindow = new CheckWindow(() =>
+                {
+                    if (CommitTyped())
+                        Try(() => ListFindings(Check(level), checkWindow.Rows, checkWindow.Scroller));
+                }) { Owner = window };
+                list.Closed += (s, e) => checkWindow = checkWindow == list ? null : checkWindow;
+                ListFindings(findings, list.Rows, list.Scroller);
+                list.Show();
+                // beside what a click goes to, which is in the middle of the map
+                if (PresentationSource.FromVisual(map) != null)
+                {
+                    Point corner = map.PointToScreen(new Point(map.ActualWidth, 0));
+                    DockScreen.MoveTo(list, (int)corner.X - DockScreen.GetBounds(list).Width - 12, (int)corner.Y + 48);
+                }
+                SceneryEditorWindow.BringToFront(list);
             }));
         }
+
+        public void CloseFindings() => checkWindow?.Close();
 
         private static List<SceneryCheck.Finding> Check(Level level)
         {
@@ -59,21 +81,22 @@ namespace FrostyEditor.Scenery
         }
 
         // false when the user wants to look at them first. The check itself never stops an export
-        public static bool MayExport()
+        public static bool MayExport(out List<SceneryCheck.Finding> findings)
         {
+            findings = new List<SceneryCheck.Finding>();
             try
             {
                 if (!ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition) || Room.Changed(Level.Skyhold.Rooms()).Count == 0)
                     return true;
-                List<SceneryCheck.Finding> findings = Check(Level.Skyhold);
+                findings = Check(Level.Skyhold);
                 if (findings.Count == 0)
                     return true;
-                string text = string.Join("\n", findings.GroupBy(f => f.Kind).Select(k => k.Key.Name + ": " + k.Count()));
-                App.Logger.Log("Scenery Editor: the check found {0}", text.Replace("\n", ", "));
-                if (findings.All(f => Done.Seen.Any(f.IsSame)))
+                bool isKnown = findings.All(f => Done.Seen.Any(f.IsSame));
+                Log(findings, !isKnown);
+                if (isKnown)
                     return true;
                 Done.Seen.AddRange(findings);
-                return Ask("The check of your changes in Skyhold found this:\n\n" + text + "\n\nDo you want to export the mod anyway? Press No to see the list in the Scenery Editor first.");
+                return AskAbout(findings);
             }
             catch (Exception e)
             {
@@ -82,12 +105,39 @@ namespace FrostyEditor.Scenery
             }
         }
 
-        private void ListFindings(List<SceneryCheck.Finding> findings)
+        private static void Log(List<SceneryCheck.Finding> findings, bool isWhole)
+        {
+            const int Most = 200;
+            List<string> lines = new List<string> { string.Join(", ", findings.GroupBy(f => f.Kind).Select(k => k.Key.Name + ": " + k.Count())) };
+            if (isWhole)
+            {
+                lines.AddRange(findings.Take(Most).Select(f => "  " + f.Kind.Name + ": " + f.Name + (f.Name == f.Room.Filename ? "" : " in " + f.Room.Filename)));
+                if (findings.Count > Most)
+                    lines.Add("  and " + (findings.Count - Most) + " more");
+                lines.Add("  The Check button in the Scenery Editor shows them too, and a click there goes to each one");
+            }
+            App.Logger.Log("Scenery Editor: the check found {0}", string.Join("\n", lines));
+        }
+
+        // most findings do no harm, and then it has to sound like that
+        private static bool AskAbout(List<SceneryCheck.Finding> findings)
+        {
+            List<string> Say(bool isHarmless) => findings.Where(f => f.Kind.IsHarmless == isHarmless).GroupBy(f => f.Kind).Select(k => k.Key.Say(k.Count())).ToList();
+            List<string> problems = Say(false), harmless = Say(true);
+            if (problems.Count == 0)
+            {
+                string fine = "Your mod is ready to export.\n\n" + string.Join("\n\n", harmless) + "\n\n" + (harmless.Count == 1 ? "This does" : "These do") + " no harm.";
+                return FrostyMessageBox.ShowYesNo(fine, MessageTitle, "Export", "Show the List") == MessageBoxResult.Yes;
+            }
+            string text = "Some of your changes in Skyhold may not work in the game.\n\n" + string.Join("\n\n", problems) + (harmless.Count == 0 ? "" : "\n\nThis does no harm:\n\n" + string.Join("\n\n", harmless));
+            return FrostyMessageBox.ShowYesNo(text, MessageTitle, "Show the List", "Export Anyway") == MessageBoxResult.No;
+        }
+
+        private void ListFindings(List<SceneryCheck.Finding> findings, Panel list, ScrollViewer scroller)
         {
             Done.Seen.AddRange(findings);
-            Panel list = Part<Panel>("CheckRows");
             list.Children.Clear();
-            Part<ScrollViewer>("CheckScroller").ScrollToTop();
+            scroller.ScrollToTop();
             void AddText(string text, string style, double top)
             {
                 TextBlock line = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(10, top, 16, 4) };

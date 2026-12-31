@@ -16,11 +16,23 @@ namespace FrostyEditor.Scenery
             public string Name { get; }
             public string Reason { get; }
 
-            public Kind(string name, string reason)
+            // the mod works in the game all the same
+            public bool IsHarmless { get; }
+
+            // how the box before an export says it, for one and for more
+            private readonly string one;
+            private readonly string more;
+
+            public Kind(string name, string reason, string inOne, string inMore, bool isHarmless = false)
             {
                 Name = name;
                 Reason = reason;
+                one = inOne;
+                more = inMore;
+                IsHarmless = isHarmless;
             }
+
+            public string Say(int count) => count == 1 ? one : string.Format(more, count);
         }
 
         public class Finding
@@ -36,16 +48,23 @@ namespace FrostyEditor.Scenery
             public bool IsSame(Finding other) => Kind == other.Kind && Room == other.Room && Piece == other.Piece;
         }
 
-        private static readonly Kind Half = new Kind("Parts of a room are missing", "Your project has some of the room's files, but not others that belong to them, maybe after an import. What you hid there or set to a story step may not work.");
-        private static readonly Kind Unread = new Kind("Can't be read", "The log says why.");
-        private static readonly Kind Unhidden = new Kind("Not hidden anymore", "They lost the switch your project hides them with. Hide them again or press Put It Back.");
-        private static readonly Kind Unseen = new Kind("Won't show in the game", "The game doesn't have their room loaded where they stand. Moving them once more puts them into a room that is, if one there has the model.");
-        private static readonly Kind NoModel = new Kind("Model not in the room", "The game doesn't have these models ready in their room. Choose another model for them.");
-        private static readonly Kind Double = new Kind("Twice in the same spot", "The same model stands there more than once, so you only see one. Move or remove the others.");
-        private static readonly Kind Draft = new Kind("No model yet", "New pieces that go into your project once you choose a model for them.");
+        private static readonly Kind Half = new Kind("Parts of a room are missing", "Your project has some of the room's files, but not others that belong to them, maybe after an import. What you hid there or set to a story step may not work.",
+            "Your project doesn't have all the files of one room. What you hid there or set to a story step may not work.", "Your project doesn't have all the files of {0} rooms. What you hid there or set to a story step may not work.");
+        private static readonly Kind Unread = new Kind("Can't be read", "The log says why.",
+            "One room can't be read, so it wasn't checked. The log says why.", "{0} rooms can't be read, so they weren't checked. The log says why.");
+        private static readonly Kind Unhidden = new Kind("Not hidden anymore", "They lost the switch your project hides them with. Hide them again or press Put It Back.",
+            "One thing you hid shows again, because it lost the switch that hides it.", "{0} things you hid show again, because they lost the switch that hides them.");
+        private static readonly Kind NoModel = new Kind("Model not in the room", "The game doesn't have these models ready in their room. Choose another model for them.",
+            "One thing may be missing, because the game doesn't have its model ready in that room.", "{0} things may be missing, because the game doesn't have their models ready in their room.");
+        private static readonly Kind Unseen = new Kind("Not seen by players", "This does no harm. The game doesn't load their room at the spot where they stand. Moving them once more puts them into a room that is loaded there, if one has the model.",
+            "One thing stands where the game doesn't load its room,\nso players won't see it.", "{0} things stand where the game doesn't load their room,\nso players won't see them.", true);
+        private static readonly Kind Double = new Kind("Twice in the same spot", "This does no harm. The same model stands there more than once, so you only see one. Move or remove the others.",
+            "In one spot the same model stands more than once, so players only see one.", "In {0} spots the same model stands more than once, so players only see one.", true);
+        private static readonly Kind Draft = new Kind("No model yet", "New pieces that go into your project once you choose a model for them.",
+            "One new piece isn't in your mod yet, because it has no model.", "{0} new pieces aren't in your mod yet, because they have no model.", true);
 
         // most important first
-        public static readonly IReadOnlyList<Kind> Kinds = new[] { Half, Unread, Unhidden, Unseen, NoModel, Double, Draft };
+        public static readonly IReadOnlyList<Kind> Kinds = new[] { Half, Unread, Unhidden, NoModel, Unseen, Double, Draft };
 
         private readonly Level level;
         private readonly Dictionary<string, HashSet<KeyValuePair<Guid, uint>>> materials = new Dictionary<string, HashSet<KeyValuePair<Guid, uint>>>(StringComparer.OrdinalIgnoreCase);
