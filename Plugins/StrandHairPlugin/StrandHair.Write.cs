@@ -16,7 +16,13 @@ namespace StrandHairPlugin
         // how much longer the longest guide piece of a strand group got
         public Dictionary<int, double> SegmentScales { get; } = new Dictionary<int, double>();
 
-        // the groups among them that follow a braid or ponytail that stays
+        // the longest guide of each group of loose hair, in meters
+        public Dictionary<int, double> LooseLengths { get; internal set; }
+
+        // deleted groups of loose hair, and the groups they lie on
+        public Dictionary<int, int[]> Covers { get; } = new Dictionary<int, int[]>();
+
+        // the groups that follow a braid or ponytail that stays
         public HashSet<int> Rods { get; } = new HashSet<int>();
 
         // removed ones, and the one with as many points that each of them lies in
@@ -44,7 +50,7 @@ namespace StrandHairPlugin
             points = (Vec[])points.Clone();
             byte[] hair = (byte[])m_hair.Clone();
             byte[] set = (byte[])m_set.Clone();
-            StrandHairChange change = new StrandHairChange { HairData = hair, SetData = set };
+            StrandHairChange change = new StrandHairChange { HairData = hair, SetData = set, LooseLengths = GetLooseLengths() };
 
             int[] twins = GetTwins(points, removed);
             change.ShadeFrom = PlaceRemoved(points, removed, twins);
@@ -346,6 +352,29 @@ namespace StrandHairPlugin
                 if (m_typeIsRod[i] && !change.LostGuidePoints.Contains(m_typeFirst[i]))
                     change.Rods.Add(i);
             }
+            change.LooseLengths = GetLooseLengths(guides);
+        }
+
+        public bool IsRod(int type) => m_typeIsRod != null && type < m_typeIsRod.Length && m_typeIsRod[type];
+
+        public Dictionary<int, double> GetLooseLengths() => GetLooseLengths(m_guides ?? new Vec[0]);
+
+        private Dictionary<int, double> GetLooseLengths(Vec[] guides)
+        {
+            Dictionary<int, double> longest = new Dictionary<int, double>();
+            if (guides.Length == 0)
+                return longest;
+            foreach ((int start, int end) in GetGuideRanges())
+            {
+                int type = GetTypeOf(start);
+                if (m_typeIsRod[type])
+                    continue;
+                double length = 0;
+                for (int i = start + 1; i < end; i++)
+                    length += (guides[i] - guides[i - 1]).Length;
+                longest[type] = Math.Max(length, longest.TryGetValue(type, out double other) ? other : 0);
+            }
+            return longest;
         }
 
         private int GetTypeOf(int guideStart)

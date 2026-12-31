@@ -36,9 +36,6 @@ namespace StrandHairPlugin
     {
         private const string UsdDescription = "USD Curves";
 
-        // the most that the game's own hair uses
-        private const int MaxSteps = 30;
-
         private static readonly ImageSource s_icon = new ImageSourceConverter().ConvertFromString("pack://application:,,,/FrostyCore;component/Images/Assets/BlankFileType.png") as ImageSource;
 
         public override ImageSource GetIcon()
@@ -229,8 +226,11 @@ namespace StrandHairPlugin
             byte[][] binds = bindRes.Select(r => StrandHairBind.Change(ReadRes(r.ResRid, true), hair, change)).ToArray();
 
             // each import starts from the game's hair, so what the last one set goes back first
-            CopyShape((App.AssetManager.GetEbx(entry, true) ?? throw new InvalidDataException("its data wasn't found")).RootObject, root);
-            SetShape(root, change);
+            object game = (App.AssetManager.GetEbx(entry, true) ?? throw new InvalidDataException("its data wasn't found")).RootObject;
+            StrandHairMovement movement = new StrandHairMovement(game, hair, change);
+            CopyShape(game, root);
+            SetShape(root, change, movement);
+            movement.SetLongValues(root, out bool isLong, out bool hasOwn);
 
             App.AssetManager.ModifyRes(hairRes.Name, change.HairData, hairRes.ResMeta);
             App.AssetManager.ModifyRes(setRes.Name, change.SetData, setRes.ResMeta);
@@ -244,10 +244,14 @@ namespace StrandHairPlugin
                 App.AssetManager.ModifyRes(bindRes[i].Name, binds[i], bindRes[i].ResMeta);
                 entry.LinkAsset(bindRes[i]);
             }
-            UpdateCopies(entry, root);
+            UpdateCopies(entry, root, movement);
             if (import.RemovedCount > 0 && binds.Length == 0)
                 App.Logger.LogWarning("{0}: nothing in the game puts this hair on a head yet, so the strands that aren't in the file may still show", entry.Filename);
             Report(entry, import);
+            if (isLong)
+                App.Logger.Log("{0}: mass, friction and damping went up with the length, as in the game's own long hair", entry.Filename);
+            if (hasOwn)
+                App.Logger.Log("{0}: physics values that you changed yourself stayed", entry.Filename);
             foreach (dynamic attachment in root.Attachments)
             {
                 if (attachment.Internal == null || !change.LostGuidePoints.Contains((int)attachment.Internal.StrandRefPointIndex))
@@ -291,7 +295,7 @@ namespace StrandHairPlugin
         }
 
         // a duplicate, or an asset that another one was imported into, shows the same strands and needs what goes with them
-        private static void UpdateCopies(EbxAssetEntry source, dynamic root)
+        private static void UpdateCopies(EbxAssetEntry source, dynamic root, StrandHairMovement movement)
         {
             foreach (EbxAssetEntry entry in App.AssetManager.EnumerateEbx("StrandHairAsset").Where(e => e != source && (e.IsAdded || e.HasModifiedData) && !e.IsLocked).ToArray())
             {
@@ -299,8 +303,9 @@ namespace StrandHairPlugin
                 if (asset == null || !HasStrandsOf(asset.RootObject, root))
                     continue;
                 CopyShape(root, asset.RootObject);
+                movement.SetLongValues(asset.RootObject, out bool _, out bool hasOwn);
                 App.AssetManager.ModifyEbx(entry.Name, asset);
-                App.Logger.Log("{0} uses the same strands as {1} and got the same settings", entry.Filename, source.Filename);
+                App.Logger.Log("{0} uses the same strands as {1} and got the same settings{2}", entry.Filename, source.Filename, hasOwn ? ", apart from physics values that you changed yourself" : "");
             }
         }
 
@@ -326,22 +331,16 @@ namespace StrandHairPlugin
                 if (from.StrandGroups[i].Internal == null || to.StrandGroups[i].Internal == null)
                     continue;
                 to.StrandGroups[i].Internal.MaxSegmentLength = from.StrandGroups[i].Internal.MaxSegmentLength;
-                if (GetSimulation(from.StrandGroups[i].Internal) is object game && GetSimulation(to.StrandGroups[i].Internal) is object own)
+                if (StrandHairMovement.GetSimulation(from, i) is object game && StrandHairMovement.GetSimulation(to, i) is object own)
                     ((dynamic)own).DefaultIterationCount = ((dynamic)game).DefaultIterationCount;
             }
-        }
-
-        private static object GetSimulation(dynamic group)
-        {
-            object data = group?.MetaData.Internal;
-            return data?.GetType().GetProperty("SimParams")?.GetValue(data);
         }
 
         private static string[] GetSwings(dynamic root)
         {
             string[] result = new string[root.StrandGroups.Count];
             for (int i = 0; i < result.Length; i++)
-                result[i] = GetSimulation(root.StrandGroups[i].Internal) is object simulation ? Describe(simulation) : "";
+                result[i] = StrandHairMovement.GetSimulation(root, i) is object simulation ? Describe(simulation) : "";
             return result;
         }
 
@@ -353,33 +352,23 @@ namespace StrandHairPlugin
                 : string.Join(" ", type.GetProperties().Where(p => p.Name != "DefaultIterationCount").Select(p => Describe(p.GetValue(value))));
         }
 
-        private static void SetShape(dynamic root, StrandHairChange change)
+        private static void SetShape(dynamic root, StrandHairChange change, StrandHairMovement movement)
         {
             if (change.HasFixedStrands)
             {
                 SetVec(root.SkinOnlyGridCenter, change.GridCenter);
                 SetVec(root.SkinOnlyGridSize, change.GridSize);
             }
-            // several braids can share their settings, and the longest one decides
-            List<object> raised = new List<object>();
-            foreach (KeyValuePair<int, double> scale in change.SegmentScales.OrderByDescending(s => s.Value))
+            foreach (KeyValuePair<int, double> scale in change.SegmentScales)
             {
                 dynamic group = scale.Key < root.StrandGroups.Count ? root.StrandGroups[scale.Key].Internal : null;
-                if (group == null)
-                    continue;
-                group.MaxSegmentLength *= (float)scale.Value;
-                // a braid with longer pieces jumps around unless it's calculated in more steps
-                object settings = group.MetaData.Internal;
-                if (scale.Value > 1.01 && change.Rods.Contains(scale.Key) && GetSimulation(group) is object simulation && !raised.Any(r => ReferenceEquals(r, settings)))
-                {
-                    raised.Add(settings);
-                    uint steps = ((dynamic)simulation).DefaultIterationCount;
-                    ((dynamic)simulation).DefaultIterationCount = Math.Max(steps, (uint)Math.Min(MaxSteps, Math.Ceiling(steps * scale.Value * scale.Value)));
-                }
+                if (group != null)
+                    group.MaxSegmentLength *= (float)scale.Value;
             }
+            movement.SetSteps(root);
             foreach (KeyValuePair<int, int> rod in change.SameRods.Where(r => Math.Max(r.Key, r.Value) < root.StrandGroups.Count))
             {
-                if (GetSimulation(root.StrandGroups[rod.Key].Internal) is object own && GetSimulation(root.StrandGroups[rod.Value].Internal) is object other)
+                if (StrandHairMovement.GetSimulation(root, rod.Key) is object own && StrandHairMovement.GetSimulation(root, rod.Value) is object other)
                     ((dynamic)own).DefaultIterationCount = Math.Max(((dynamic)own).DefaultIterationCount, ((dynamic)other).DefaultIterationCount);
             }
             if (change.HasMovingStrands)

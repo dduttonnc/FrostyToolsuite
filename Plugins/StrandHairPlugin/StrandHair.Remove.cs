@@ -404,6 +404,8 @@ namespace StrandHairPlugin
                     if (isShared || parent >= 0)
                         typeCovers.Add(type, result.Covers[0]);
                     MoveType(type, result, places[type], guides, guideMoved, p => GetNearestRoot(p).Root, change);
+                    if (!m_typeIsRod[type])
+                        change.Covers[type] = result.Covers.Where(c => c.Strand >= 0 && IsMoving[c.Strand]).SelectMany(c => GetTypes(Groups[c.Strand])).Distinct().ToArray();
                 }
                 lost.Add(group, result);
             }
