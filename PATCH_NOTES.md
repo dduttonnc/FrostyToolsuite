@@ -38,6 +38,13 @@ Bug Fixes:
 
 v1.9 (not released yet)
 --------
+DAI:
+- New 'Combine Hair Mods' option, experimental and on by default (Options > Dragon Age Inquisition). Mods that add a new hair to the character creator all change the same game files, so only the top mod's hair showed up. Frosty now puts the new hairs of all applied mods on the Hair slider together
+- Every new hair keeps its spot on the slider when you add or remove other hair mods, because saves remember the spot. If you turn off one hair mod, its spot can show one of the game's own hairs instead. A mod with its own slider, like Enhanced Character Creation, can move the new hairs while it is applied, and the log says so
+- Every race can get up to 100 new hairs, men and women each. Frosty leaves out what goes over that, and the log says so. Hairs you already had go first, then the mods that win the load order. Once 100 spots are taken, a new hair gets the spot of a hair that isn't applied, also one from another pack
+- Mods that replace one of the game's hairs still follow the load order
+- DAI's ModData is rebuilt once on the next launch
+
 DAV:
 - New 'Fill In Missing IDs' option (Options > Dragon Age The Veilguard), off by default. Some older mods, like music mods for Arlathan and Dock Town, crash the game unless DAVExtender (DEX) is installed. Their files have no IDs on their lists, because Frosty only writes those since J-Lyt's December 2025 version. With the option on, Frosty fills them in while it applies mods. Nothing else in the mod changes. Mods with a DEX script still need DEX
 - With the option off, the log says how many applied mods have no IDs and names the first five

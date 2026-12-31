@@ -1458,6 +1458,7 @@ namespace Frosty.Core.Windows
         public const string ShadowRepairKey = "DaiShadowRepair";
         public const string HairLodKey = "DaiHairLodFix";
         public const string CombineBundleEditsKey = "DaiCombineBundleEdits";
+        public const string CombineHairModsKey = "DaiCombineHairMods";
 
         [Category("Saves")]
         [DisplayName("Patch Version Reported to the Game")]
@@ -1490,6 +1491,12 @@ namespace Frosty.Core.Windows
         [EbxFieldMeta(EbxFieldType.Boolean)]
         public bool CombineBundleEdits { get; set; } = true;
 
+        [Category("Mods")]
+        [DisplayName("Combine Hair Mods (Experimental)")]
+        [Description("Mods that add a new hair to the character creator all change the same game files. When on, Frosty puts the hairs of all applied mods together on the Hair slider. When off, only the hairs of the mod that wins the load order show up.\r\n\r\nSaves remember a hair by its spot on the slider, so Frosty keeps every new hair in its spot when other hair mods come and go. If you turn off one hair mod, its spot can show one of the game's own hairs so the others don't move.\r\n\r\nEvery race can get up to 100 new hairs, men and women each. What goes over that is left out. Once 100 spots are taken, a new hair gets the spot of a hair that isn't applied, also one from another pack. The log says so in both cases.\r\n\r\nThis only works for mods that add hairs. Mods that replace one of the game's hairs still follow the load order. The mod files aren't changed. Changing this rebuilds ModData on the next launch.\r\n\r\nExperimental: keep a copy of your save before you try new hair mods.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool CombineHairMods { get; set; } = true;
+
         private int gamePatch;
         private int loadedVersion;
 
@@ -1511,6 +1518,7 @@ namespace Frosty.Core.Windows
             ShadowRepair = Config.Get<bool>(ShadowRepairKey, true, ConfigScope.Game);
             HairLodFix = Config.Get<bool>(HairLodKey, false, ConfigScope.Game);
             CombineBundleEdits = Config.Get<bool>(CombineBundleEditsKey, true, ConfigScope.Game);
+            CombineHairMods = Config.Get<bool>(CombineHairModsKey, true, ConfigScope.Game);
         }
 
         public override bool Validate()
@@ -1531,6 +1539,7 @@ namespace Frosty.Core.Windows
             Config.Add(ShadowRepairKey, ShadowRepair, ConfigScope.Game);
             Config.Add(HairLodKey, HairLodFix, ConfigScope.Game);
             Config.Add(CombineBundleEditsKey, CombineBundleEdits, ConfigScope.Game);
+            Config.Add(CombineHairModsKey, CombineHairMods, ConfigScope.Game);
 
             // after Apply the window stays open, so the next check compares with this save
             loadedVersion = DaiPatchVersion.GetChosenVersion(gamePatch);

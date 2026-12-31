@@ -118,12 +118,43 @@ Every area has a `LevelDescriptionAsset` ebx whose name ends in `/description_wi
 
 An ebx is replaced as a whole, so of two mods that change the same area only the last one's lists were used. `CombineDaiBundleLists` in `FrostyModExecutor` fixes that after all mods are loaded:
 
-- `NoteAreaFile` keeps each mod's copy while mods load, for the new format and for legacy mods.
+- `NoteCombinedFile` keeps each mod's copy while mods load, for the new format and for legacy mods.
 - The file that won the load order stays the base, with its own order, removals and other fields. The entries other mods have and the game's file doesn't are added at the end, the mod closest to the winner first. Names are compared without case. Empty names and names already in the list are skipped, and a misspelled one is copied like any other.
 - When nothing is missing, the winning file is used byte for byte. A copy that is damaged (its sha1 doesn't match, or it can't be read) is left out with a warning in the log. A damaged winner is used as it is, without combining.
 - What a mod further down removes is ignored, as before.
 
 The 11 different bundle edits we compared (from 34 mods) only add names at the end. The most bundles seen working in one area is 48, in the Winter Palace ballroom. Where the game's limit is, is **unverified**. Option 'Combine Bundle Edits' (`DaiCombineBundleEdits`, on by default). It only combines the bundle edits that applied mods bring, so mods still need the bundle edit files they come with. It doesn't find or add bundles that no mod asks for.
+
+## New hairs in the character creator
+
+A hair on the creator's Hair slider is an entry in several files. A mod that adds one carries each of them whole:
+
+| File | What a new hair adds |
+| --- | --- |
+| `systems/charactercreation/charactercreationlogicprefab` | a spot (`RuntimeStyleChooser`) whose `_Hair` preset holds the hair's number |
+| `da3/actors/morphtargets/<race><sex>targets` | the mesh in `HairMeshAssets`, a list that repeats for every head |
+| `da3/actors/party/.../gen_partymember_...` (inquisitor and chargen_npc files of that race and sex) | the hair's bundle in `HairMeshBundles` of every head, at the same number |
+| `meshvariationdb_win32` of the creator bundles | the mesh's entry, sorted by the bytes of its guid |
+
+Tested in game with 100 new hairs for human men (numbers 16 to 115, spots 29 to 128). A save remembers the spot on the slider: with another hair in that spot, the save shows that hair, whatever its number is. When the spot is gone, the save still loads and shows one of the game's hairs.
+
+No limit is known. Every hair takes a `BlueprintBundleReference` per head in the player file: 465 in the game's files for human men (11 heads), 231 or less for the others, 496 for human men with the hair patch of Enhanced Character Creation. Human men with 100 new hairs (1565 references, 116 hairs per head, 128 spots) work in game, so `MaxNewHairs` stops at 100 for every race and sex. Only human men are tested, and not 100 hairs together with that patch (1596 references).
+
+A new hair whose mesh has the wrong size in its `resMeta` makes every save and new game load forever, picked or not. The first three numbers of `resMeta` have to add up to the size of the res. Our Editor got that wrong before December 30, 2026 when a project had two or more duplicates of the same mesh.
+
+`CombineDaiHairMods` in `FrostyModExecutor` runs after all mods are loaded and puts the entries of every applied mod together (`DaiHairLists`):
+
+- `NoteCombinedFile` keeps each mod's copy while mods load, for the new format and for legacy mods.
+- Per file, the last mod that changes more than its new hairs stays the base (a reordered slider, a changed specialization), otherwise the game's file does. The new hairs of all mods are added to that, and so are spots a mod adds at the end of the slider. What two mods change in the same file apart from that still follows the load order. A new hair that its mod put on one of the game's own spots gets a spot of its own, with a warning, when another mod changes that spot too.
+- Hairs are told apart by their bundle name and mesh. When two mods use the same names for different hairs, only the files of the one that wins the load order are in the game, so the other hair is left out with a warning.
+- Numbers are given out on every build, the mod that wins the load order first. When a race has more than `MaxNewHairs`, the rest is left out with a warning. Hairs that already have a remembered spot go first.
+- Every new hair keeps its spot. The spots are stored per game in the config (`DaiHairSpots`), after ModData is built and only by the Mod Manager. Text that can't be read is kept as `DaiHairSpotsUnreadable`. When a mod is turned off, its spot shows the game's unused hair H (number 3) as long as there are new hairs after it. A hair with the same bundle name but another mesh takes over that spot, since it is most likely a new version of the mod. Once the slider has 100 more spots than the game's or the base mod's, a new hair takes a free one, or else the lowest one whose hair isn't applied, with a warning. All packs share the spots.
+- A mod that makes the slider longer or shorter gets its own set of spots, like Enhanced Character Creation, which has 17 for human men instead of 28. The new hairs that have to move sit right after that mod's spots, with a warning, and are back in their old ones once it is gone.
+- A mod can come in parts: a slider without its own hair list goes by the list of a mod without a slider, or else by the mod right below it. A hair list without player files goes by the player files of a mod without a hair list, the one whose bundle has the hair's mesh in its MeshVariationDb. A bundle without its own MeshVariationDb is taken from the nearest mod.
+- The game's slider for qunari women has a spot with number 5, which is one past the end of its list. It is set to -1 (no hair) when qunari women get new hairs, otherwise it would show the first of them. **Unverified** in game.
+- A hair list or player file that is damaged or doesn't fit stops the combining for that race only. A damaged slider or model list stops all of it. Both give a warning, and the last mod's files are used as before.
+
+Option 'Combine Hair Mods' (`DaiCombineHairMods`, on by default). Mods that replace one of the game's hairs aren't touched by this.
 
 ## .daimod
 

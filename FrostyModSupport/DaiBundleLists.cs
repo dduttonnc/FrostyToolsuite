@@ -20,15 +20,15 @@ namespace Frosty.ModSupport
 
         public static bool IsAreaFile(string name) => name.EndsWith(AreaFileEnd, StringComparison.OrdinalIgnoreCase);
 
-        internal static EbxAsset Read(byte[] ebx, FileSystemManager fs)
+        internal static EbxAsset Read(byte[] ebx, FileSystemManager fs, string type)
         {
             using (EbxReader reader = EbxReader.CreateReader(new AreaStream(ebx), fs))
             {
                 EbxAsset asset = reader.ReadAsset<EbxAsset>();
                 if (asset.HasReadErrors)
                     throw new InvalidDataException(asset.ReadErrors[0].TrimEnd('.'));
-                if (!asset.IsValid || asset.RootObject.GetType().Name != "LevelDescriptionAsset")
-                    throw new InvalidDataException("the file is damaged or isn't an area description");
+                if (!asset.IsValid || (type != null && asset.RootObject.GetType().Name != type))
+                    throw new InvalidDataException("the file is damaged or isn't a " + (type ?? "readable file"));
                 return asset;
             }
         }

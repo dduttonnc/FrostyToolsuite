@@ -626,7 +626,7 @@ namespace Frosty.ModSupport
             return modsJson.Exists ? "mods.json " + modsJson.LastWriteTimeUtc.Ticks + " " + modsJson.Length : "";
         }
 
-        private string ModDataMarker => DataVersions.ModDataVersion.ToString() + ((IsDai && !DaiShadowRepairOn) ? " shadow repair off" : "") + ((IsDai && DaiHairLodFixOn) ? " hair lods" : "") + ((IsDai && !DaiBundleLists.Enabled) ? " bundle edits not combined" : "") + ((IsDav && !DavCombineSwapModsOn) ? " swap mods not combined" : "") + ((IsDav && DavDepthRepairMode > 0) ? " depth repair on" : "") + ((IsDav && DavFillListIdsOn) ? " list ids filled" : "")
+        private string ModDataMarker => DataVersions.ModDataVersion.ToString() + ((IsDai && !DaiShadowRepairOn) ? " shadow repair off" : "") + ((IsDai && DaiHairLodFixOn) ? " hair lods" : "") + ((IsDai && !DaiBundleLists.Enabled) ? " bundle edits not combined" : "") + ((IsDai && !DaiHairLists.Enabled) ? " hair mods not combined" : "") + ((IsDav && !DavCombineSwapModsOn) ? " swap mods not combined" : "") + ((IsDav && DavDepthRepairMode > 0) ? " depth repair on" : "") + ((IsDav && DavFillListIdsOn) ? " list ids filled" : "")
             + ((ProfilesLibrary.IsLoaded(ProfileVersion.NeedForSpeedUnbound) && Config.Get<bool>("DisableShaderCacheSymLink", false)) ? " no shader cache" : "") // [NFSU fix]
             + (BattlefrontModelMemory.Enabled ? BattlefrontModelMemory.Marker(m_fs.BasePath) : "");
 
@@ -767,6 +767,9 @@ namespace Frosty.ModSupport
                         }
                         else
                         {
+                            if (resource.IsModified)
+                                NoteCombinedFile(resource.Name, resource.Sha1, () => fmod.GetResourceData(resource));
+
                             if (m_modifiedEbx.TryGetValue(resource.Name, out EbxAssetEntry existingEntry))
                             {
                                 if (existingEntry.ExtraData != null)
@@ -789,7 +792,6 @@ namespace Frosty.ModSupport
 
                             byte[] data = fmod.GetResourceData(resource);
                             var ebxEntry = m_am.GetEbxEntry(resource.Name);
-                            NoteAreaFile(entry, data);
                             NoteEbxMod(entry, data);
 
                             if (data == null)
@@ -1420,6 +1422,7 @@ namespace Frosty.ModSupport
                 else if (resourceType == "ebx")
                 {
                     string name = resource.GetValue<string>("name");
+                    NoteCombinedFile(name, resourceData[resourceIndex].Sha1, () => resourceData[resourceIndex].Buffer);
 
                     if (m_modifiedEbx.ContainsKey(name))
                     {
@@ -1453,7 +1456,6 @@ namespace Frosty.ModSupport
                         entry.IsInline = resource.GetValue<bool>("shouldInline");
 
                     entry.Sha1 = resourceData[resourceIndex].Sha1;
-                    NoteAreaFile(entry, buffer);
 
                     m_modifiedEbx.TryAdd(entry.Name, entry);
                     if (!m_archiveData.ContainsKey(entry.Sha1))
@@ -2110,6 +2112,7 @@ namespace Frosty.ModSupport
                 {
                     Logger.Log($"Loading Mods ({mod.ModDetails?.Title ?? mod.Filename.Replace(".fbmod", "")})");
                     m_loadingMod = mod.ModDetails?.Title ?? mod.Filename.Replace(".fbmod", "");
+                    m_loadingModIndex = currentMod;
                     progress.Show($"{currentMod + 1} of {modList.Count}", new[] { mod.ModDetails?.Title ?? mod.Filename.Replace(".fbmod", "") });
                     foreach (string warning in mod.Warnings)
                         App.Logger.LogWarning("{0}: {1}", mod.Filename, warning);
@@ -2166,6 +2169,7 @@ namespace Frosty.ModSupport
                 }
                 m_loadingMod = null;
                 CombineDaiBundleLists();
+                CombineDaiHairMods();
 
                 logStepTime("Loading mods");
                 DiagnosticLog.Log($"All mods together change {m_modifiedEbx.Count} ebx, {m_modifiedRes.Count} res and {m_modifiedChunks.Count} chunks in {m_modifiedBundles.Count} bundles; "
@@ -3111,6 +3115,13 @@ namespace Frosty.ModSupport
                 File.WriteAllText(dataVersionPath, ModDataMarker + Environment.NewLine + ModsJsonStamp(modDataPath));
                 ModDataChanging = false;
                 ModDataBuilt = true;
+
+                // [DAI fix] a modder's test launches don't give out spots for good
+                if (m_newHairSpots != null && !App.IsEditor)
+                {
+                    Config.Add(DaiHairLists.SpotsKey, m_newHairSpots, ConfigScope.Game);
+                    Config.Save();
+                }
                 logStepTime("Writing manifest");
                 if (DiagnosticLog.Enabled)
                     LogDiagnostics(() => LogModDataContents(modDataPath));
@@ -5603,43 +5614,150 @@ namespace Frosty.ModSupport
                 m_ebxMods.TryRemove(entry.Name, out _);
         }
 
-        private sealed class AreaFile
-        {
-            public string Mod;
-            public Sha1 Sha1;
-            public byte[] Data;
-        }
+        // [DAI fix] every mod's copy of the files that get combined (area descriptions, hair files), in load order
+        private ConcurrentDictionary<string, List<ModFileCopy>> m_areaFiles = new ConcurrentDictionary<string, List<ModFileCopy>>();
+        private ConcurrentDictionary<string, List<ModFileCopy>> m_hairFiles = new ConcurrentDictionary<string, List<ModFileCopy>>();
+        private int m_loadingModIndex;
+        private string m_newHairSpots;
 
-        // [DAI fix] every mod's copy of an area's description file, in load order
-        private ConcurrentDictionary<string, List<AreaFile>> m_areaFiles = new ConcurrentDictionary<string, List<AreaFile>>();
-
-        private void NoteAreaFile(EbxAssetEntry entry, byte[] data)
+        private void NoteCombinedFile(string name, Sha1 sha1, Func<byte[]> getData)
         {
+            if (!IsDai || m_loadingMod == null)
+                return;
+            ConcurrentDictionary<string, List<ModFileCopy>> files = DaiBundleLists.IsAreaFile(name) ? (DaiBundleLists.Enabled ? m_areaFiles : null) : (DaiHairLists.IsHairFile(name) && DaiHairLists.Enabled) ? m_hairFiles : null;
+            byte[] data = (files != null) ? getData() : null;
             // a mod loads each of its files once and mods load one after another, so a list is never used by two threads
-            if (data != null && m_loadingMod != null && DaiBundleLists.IsAreaFile(entry.Name) && DaiBundleLists.Enabled)
-                m_areaFiles.GetOrAdd(entry.Name, name => new List<AreaFile>()).Add(new AreaFile() { Mod = m_loadingMod, Sha1 = entry.Sha1, Data = data });
+            if (data != null)
+                files.GetOrAdd(name, key => new List<ModFileCopy>()).Add(new ModFileCopy() { Mod = m_loadingMod, ModIndex = m_loadingModIndex, Sha1 = sha1, Data = data });
         }
 
-        private EbxAsset ReadAreaFile(AreaFile file)
+        private EbxAsset ReadCombinedFile(ModFileCopy file, string type)
         {
             if (Utils.GenerateSha1(file.Data) != file.Sha1)
                 throw new InvalidDataException("the file is damaged");
-            return DaiBundleLists.Read(DecompressArchiveData(file.Data), m_fs);
+            return DaiBundleLists.Read(DecompressArchiveData(file.Data), m_fs, type);
+        }
+
+        private Guid EbxFileGuid(EbxAssetEntry entry)
+        {
+            if (!m_archiveData.TryGetValue(entry.Sha1, out ArchiveInfo info))
+                return Guid.Empty;
+            using (EbxReader reader = EbxReader.CreateReader(new MemoryStream(DecompressArchiveData(info.Data)), m_fs))
+                return reader.FileGuid;
+        }
+
+        private EbxAsset ReadHairFile(ModFileCopy file)
+        {
+            m_cancelToken.ThrowIfCancellationRequested();
+            try
+            {
+                return ReadCombinedFile(file, null);
+            }
+            catch (InvalidDataException e)
+            {
+                throw new InvalidDataException(file.Mod + ": " + e.Message);
+            }
+        }
+
+        private EbxAsset ReadAreaFile(ModFileCopy file) => ReadCombinedFile(file, "LevelDescriptionAsset");
+
+        private void ReplaceEbx(EbxAssetEntry entry, byte[] ebx)
+        {
+            byte[] data = Utils.CompressFile(ebx);
+
+            ReleaseArchiveRef(entry.Sha1);
+            entry.Sha1 = Utils.GenerateSha1(data);
+            entry.Size = data.Length;
+            entry.OriginalSize = ebx.Length;
+            AddArchiveRef(entry.Sha1, data);
+        }
+
+        private static DaiHairSpots ReadDaiHairSpots(out string text)
+        {
+            text = Config.Get(DaiHairLists.SpotsKey, "", ConfigScope.Game);
+            DaiHairSpots spots = null;
+            try
+            {
+                spots = JsonConvert.DeserializeObject<DaiHairSpots>(text);
+            }
+            catch (JsonException)
+            {
+            }
+            if (spots?.Spots != null)
+                return spots;
+            if (text != "")
+            {
+                App.Logger.LogWarning("Hair mods: the remembered slider spots couldn't be read, so the hairs get new ones");
+                Config.Add(DaiHairLists.SpotsKey + "Unreadable", text, ConfigScope.Game);
+            }
+            return new DaiHairSpots();
+        }
+
+        // [DAI fix] puts the new hairs of all applied mods into the creator's slider and the game's hair lists
+        private void CombineDaiHairMods()
+        {
+            Dictionary<string, List<ModFileCopy>> files = m_hairFiles.ToDictionary(pair => pair.Key, pair => pair.Value);
+            m_hairFiles.Clear();
+            m_newHairSpots = null;
+            if (files.Count == 0)
+                return;
+
+            try
+            {
+                DaiHairSpots spots = ReadDaiHairSpots(out string before);
+                Lazy<HashSet<Guid>> newFiles = new Lazy<HashSet<Guid>>(() => new HashSet<Guid>(m_modifiedEbx.Values.Where(ebx => ebx.ExtraData == null && m_am.GetEbxEntry(ebx.Name) == null).Select(EbxFileGuid)));
+                DaiHairLists hairs = new DaiHairLists(name =>
+                {
+                    EbxAssetEntry gameEntry = m_am.GetEbxEntry(name);
+                    if (gameEntry == null)
+                        return null;
+                    EbxAsset game = m_am.GetEbx(gameEntry, getUnmodifiedData: true);
+                    if (game == null || !game.IsValid || game.HasReadErrors)
+                        throw new InvalidDataException("the game's own " + name + " couldn't be read");
+                    return game;
+                }, ReadHairFile, id => m_am.GetEbxEntry(id) != null || newFiles.Value.Contains(id), spots);
+
+                Dictionary<EbxAssetEntry, byte[]> combined = new Dictionary<EbxAssetEntry, byte[]>();
+                foreach (KeyValuePair<string, EbxAsset> file in hairs.Combine(files))
+                {
+                    if (!m_modifiedEbx.TryGetValue(file.Key, out EbxAssetEntry entry) || entry.ExtraData != null)
+                        throw new InvalidDataException(file.Key + " is changed in a way that can't be combined");
+                    combined.Add(entry, DaiBundleLists.Write(file.Value));
+                }
+                m_cancelToken.ThrowIfCancellationRequested();
+                foreach (KeyValuePair<EbxAssetEntry, byte[]> file in combined)
+                    ReplaceEbx(file.Key, file.Value);
+
+                string after = JsonConvert.SerializeObject(spots);
+                m_newHairSpots = (after != before) ? after : null;
+
+                foreach (string warning in hairs.Warnings)
+                    App.Logger.LogWarning("Hair mods: {0}", warning);
+                if (combined.Count == 0)
+                    return;
+                App.Logger.Log("Hair mods: putting the hairs of all applied mods together, {0} file(s) (experimental, Options > Dragon Age Inquisition)", combined.Count);
+                foreach (string line in hairs.Log)
+                    App.Logger.Log("Hair mods: {0}", line);
+            }
+            catch (Exception e) when (!(e is OperationCanceledException))
+            {
+                App.Logger.LogWarning("Hair mods: couldn't combine them, so the last mod's hair files are used ({0})", e.Message);
+            }
         }
 
         private void CombineDaiBundleLists()
         {
             Dictionary<string, int[]> added = new Dictionary<string, int[]>();
             List<string> areas = new List<string>();
-            foreach (KeyValuePair<string, List<AreaFile>> pair in m_areaFiles.OrderBy(pair => pair.Key))
+            foreach (KeyValuePair<string, List<ModFileCopy>> pair in m_areaFiles.OrderBy(pair => pair.Key))
             {
                 m_cancelToken.ThrowIfCancellationRequested();
 
                 // the file that won the load order stays the base
                 if (!m_modifiedEbx.TryGetValue(pair.Key, out EbxAssetEntry entry) || entry.ExtraData != null)
                     continue;
-                AreaFile winner = pair.Value.FindLast(file => file.Sha1 == entry.Sha1);
-                List<AreaFile> others = pair.Value.AsEnumerable().Reverse().Where(file => file.Sha1 != entry.Sha1).GroupBy(file => file.Sha1).Select(files => files.First()).ToList();
+                ModFileCopy winner = pair.Value.FindLast(file => file.Sha1 == entry.Sha1);
+                List<ModFileCopy> others = pair.Value.AsEnumerable().Reverse().Where(file => file.Sha1 != entry.Sha1).GroupBy(file => file.Sha1).Select(files => files.First()).ToList();
                 EbxAssetEntry gameEntry = m_am.GetEbxEntry(pair.Key);
                 if (winner == null || others.Count == 0 || gameEntry == null)
                     continue;
@@ -5652,7 +5770,7 @@ namespace Frosty.ModSupport
                         throw new InvalidDataException("the game's own file couldn't be read");
 
                     List<KeyValuePair<string, int[]>> addedHere = new List<KeyValuePair<string, int[]>>();
-                    foreach (AreaFile other in others)
+                    foreach (ModFileCopy other in others)
                     {
                         try
                         {
@@ -5668,14 +5786,7 @@ namespace Frosty.ModSupport
                     if (addedHere.Count == 0)
                         continue;
 
-                    byte[] ebx = DaiBundleLists.Write(combined);
-                    byte[] data = Utils.CompressFile(ebx);
-
-                    ReleaseArchiveRef(entry.Sha1);
-                    entry.Sha1 = Utils.GenerateSha1(data);
-                    entry.Size = data.Length;
-                    entry.OriginalSize = ebx.Length;
-                    AddArchiveRef(entry.Sha1, data);
+                    ReplaceEbx(entry, DaiBundleLists.Write(combined));
 
                     foreach (KeyValuePair<string, int[]> mod in addedHere)
                     {

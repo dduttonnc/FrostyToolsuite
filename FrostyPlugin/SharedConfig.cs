@@ -40,7 +40,7 @@ namespace Frosty.Core
             "CommandLineArgs",
             "DatapathFixEnabled", "DatapathFixFirstLaunch", "DatapathFixLinuxChecked", "DatapathFixTurnedOffFor",
             "PlatformLaunchingEnabled", "Platform", "ShouldRelaunchPlatform", "PlatformLaunchingChecked",
-            DaiPatchVersion.VersionKey, DaiPatchVersion.AskKey, Windows.DaiPatchVersionOptionsData.ShadowRepairKey, Windows.DaiPatchVersionOptionsData.HairLodKey, Windows.DaiPatchVersionOptionsData.CombineBundleEditsKey,
+            DaiPatchVersion.VersionKey, DaiPatchVersion.AskKey, Windows.DaiPatchVersionOptionsData.ShadowRepairKey, Windows.DaiPatchVersionOptionsData.HairLodKey, Windows.DaiPatchVersionOptionsData.CombineBundleEditsKey, Windows.DaiPatchVersionOptionsData.CombineHairModsKey, "DaiHairSpots",
             Windows.VeilguardOptionsData.DepthRepairKey, Windows.VeilguardOptionsData.FillListIdsKey,
             Windows.BattlefrontOptionsData.ModelMemoryKey,
             Windows.DeadSpaceOptionsData.AddOnsKey, Windows.DeadSpaceOptionsData.SaveFilesKey, Windows.DeadSpaceOptionsData.FirstStartMessageKey, Windows.DeadSpaceOptionsData.SteamFirstKey, Windows.DeadSpaceOptionsData.SteamWaitKey,
