@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using FrostySdk;
 
 namespace StrandHairPlugin
 {
@@ -15,6 +16,11 @@ namespace StrandHairPlugin
         // 0 is what a strand drawn in a 3D program gets, so the numbers start at 1
         public const string NumberAttribute = "primvars:strand";
         private const string GroupAttribute = "primvars:group";
+
+        // the same for every strand of a hair, to tell two hairs in one scene apart
+        public const string HairAttribute = "primvars:hair";
+
+        public static int GetHairNumber(string name) => Utils.HashString(name.ToLowerInvariant());
 
         public static void WriteUsd(StrandHair hair, string name, bool straight, Stream stream)
         {
@@ -30,10 +36,20 @@ namespace StrandHairPlugin
                 writer.WriteLine();
                 writer.WriteLine("def Xform \"" + root + "\"");
                 writer.WriteLine("{");
-                WriteCurves(writer, hair, GetStrands(hair, false), FixedName, straight);
-                WriteCurves(writer, hair, GetStrands(hair, true), MovingName, straight);
+                WriteCurves(writer, hair, GetStrands(hair, false), FixedName, GetHairNumber(name), straight);
+                WriteCurves(writer, hair, GetStrands(hair, true), MovingName, GetHairNumber(name), straight);
                 writer.WriteLine("}");
             }
+        }
+
+        // many hairs have only one kind, and the missing one looks like an error in Blender
+        public static string Describe(StrandHair hair)
+        {
+            int moving = GetStrands(hair, true).Length;
+            int still = GetStrands(hair, false).Length;
+            if (moving > 0 && still > 0)
+                return moving + " " + MovingName + " and " + still + " " + FixedName + " strands exported";
+            return moving + still + " " + (moving > 0 ? MovingName : FixedName) + " strands exported, there are no " + (moving > 0 ? FixedName : MovingName) + " ones in it";
         }
 
         private static int[] GetStrands(StrandHair hair, bool moving)
@@ -41,7 +57,7 @@ namespace StrandHairPlugin
             return Enumerable.Range(0, hair.StrandCount).Where(i => hair.IsMoving[i] == moving && !hair.IsRemoved[i] && hair.Counts[i] > 1).ToArray();
         }
 
-        private static void WriteCurves(TextWriter writer, StrandHair hair, int[] strands, string name, bool straight)
+        private static void WriteCurves(TextWriter writer, StrandHair hair, int[] strands, string name, int hairNumber, bool straight)
         {
             if (strands.Length == 0)
                 return;
@@ -71,6 +87,7 @@ namespace StrandHairPlugin
             writer.WriteLine("        float[] widths = [0.0001] (interpolation = \"constant\")");
             WriteList(writer, "int[] " + NumberAttribute, strands.Select(i => (i + 1).ToString()), " (interpolation = \"uniform\")");
             WriteList(writer, "int[] " + GroupAttribute, strands.Select(i => hair.Groups[i].ToString()), " (interpolation = \"uniform\")");
+            WriteList(writer, "int[] " + HairAttribute, strands.Select(i => hairNumber.ToString()), " (interpolation = \"uniform\")");
             writer.WriteLine("    }");
         }
 

@@ -81,6 +81,7 @@ namespace StrandHairPlugin
                     else
                         StrandHairFile.WriteUsd(hair, entry.Filename, settings.Shape == StrandShape.Straight, stream);
                 }
+                App.Logger.Log("{0}: {1}", entry.Filename, StrandHairFile.Describe(hair));
             });
             return !FrostyTaskWindow.LastTaskFailed;
         }
@@ -146,7 +147,7 @@ namespace StrandHairPlugin
             if (entry.IsAdded || hairRes.IsAdded || setRes.IsAdded)
                 throw new InvalidDataException("it's a duplicate, and only the game's own hairs can take strands. Import into the hair it was made from instead");
 
-            StrandHairImport import = StrandHairImport.Read(path, hair, () => Load(entry, false, out _));
+            StrandHairImport import = StrandHairImport.Read(path, hair, entry.Filename, () => Load(entry, false, out _));
             StrandHairChange change = hair.Rebuild(import.Points, import.Removed);
             byte[][] binds = bindRes.Select(r => StrandHairBind.Change(ReadRes(r.ResRid, true), hair, change)).ToArray();
 

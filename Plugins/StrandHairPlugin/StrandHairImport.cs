@@ -17,7 +17,15 @@ namespace StrandHairPlugin
         private class Curve
         {
             public int Number;
+            public int Hair;
             public Vec[] Points;
+        }
+
+        private class CurveObject
+        {
+            public string Name;
+            public List<Curve> Curves;
+            public HashSet<int> Numbers;
         }
 
         public Vec[] Points { get; private set; }
@@ -29,18 +37,29 @@ namespace StrandHairPlugin
         public List<string> Notes { get; } = new List<string>();
 
         // hair is the game's own, getCurrent gives it as it is in the project
-        public static StrandHairImport Read(string path, StrandHair hair, Func<StrandHair> getCurrent) => new StrandHairImport(UsdFile.Read(path), hair, getCurrent);
+        public static StrandHairImport Read(string path, StrandHair hair, string name, Func<StrandHair> getCurrent) => new StrandHairImport(UsdFile.Read(path), hair, StrandHairFile.GetHairNumber(name), getCurrent);
 
-        private StrandHairImport(UsdFile file, StrandHair hair, Func<StrandHair> getCurrent)
+        private StrandHairImport(UsdFile file, StrandHair hair, int hairNumber, Func<StrandHair> getCurrent)
         {
             if (file.Root.All().Any(p => p.Type == "NurbsCurves" && IsActive(p)))
                 throw new InvalidDataException("it has NURBS curves. Change them to Catmull Rom or poly curves first");
-            List<Curve> curves = file.Root.All().Where(p => p.Type == "BasisCurves" && IsActive(p)).SelectMany(p => GetCurves(file, p)).ToList();
-            if (curves.Count == 0)
+            List<CurveObject> objects = file.Root.All().Where(p => p.Type == "BasisCurves" && IsActive(p)).Select(p => GetObject(file, p)).Where(o => o.Curves.Count > 0).ToList();
+            if (objects.Count == 0)
                 throw new InvalidDataException("there are no curves in it. In Blender, export the curves themselves, not a mesh made from them");
 
+            bool hasNumbers = objects.Any(o => o.Numbers.Count > 0);
+            bool isOther = objects.Any(o => o.Curves.Any(c => c.Hair != 0));
+            if (objects.Any(o => o.Curves.Any(c => c.Hair == hairNumber)))
+            {
+                isOther = false;
+                LeaveOutHairs(objects, hairNumber);
+            }
+            if (!isOther)
+                LeaveOutCopies(objects, hair);
+
+            List<Curve> curves = objects.SelectMany(o => o.Curves).ToList();
             Curve[] found = new Curve[hair.StrandCount];
-            if (curves.Any(c => c.Number > 0))
+            if (hasNumbers)
                 MatchNumbers(curves, hair, found);
             else
                 MatchRoots(curves, hair, found);
@@ -49,7 +68,7 @@ namespace StrandHairPlugin
             if (found.All(c => c == null))
                 throw new InvalidDataException("none of its curves belong to this hair");
 
-            CheckHair(hair, found);
+            CheckHair(hair, found, isOther ? RootDistance : 0.05);
             Place(hair, getCurrent, found);
         }
 
@@ -63,6 +82,59 @@ namespace StrandHairPlugin
             return true;
         }
 
+        private static CurveObject GetObject(UsdFile file, UsdPrim prim)
+        {
+            // Blender puts the curves alone under the object they belong to
+            string name = prim.Parent.Type == "Xform" && prim.Parent.Children.Count == 1 ? prim.Parent.Name : prim.Name;
+            CurveObject item = new CurveObject { Name = name, Curves = GetCurves(file, prim).ToList() };
+            item.Numbers = GetNumbers(item);
+            return item;
+        }
+
+        private static HashSet<int> GetNumbers(CurveObject item) => new HashSet<int>(item.Curves.Select(c => c.Number).Where(n => n > 0));
+
+        // Blender exports what is only hidden in its viewport too, so there can be other hairs in the file
+        private void LeaveOutHairs(List<CurveObject> objects, int hairNumber)
+        {
+            foreach (CurveObject item in objects)
+            {
+                if (item.Curves.RemoveAll(c => c.Number > 0 && c.Hair != 0 && c.Hair != hairNumber) == 0)
+                    continue;
+                item.Numbers = GetNumbers(item);
+                Notes.Add("\"" + item.Name + "\" has strands of another hair. They were left out.");
+            }
+            objects.RemoveAll(o => o.Curves.Count == 0);
+        }
+
+        // a copy of the hair next to the changed one would bring deleted strands back
+        private void LeaveOutCopies(List<CurveObject> objects, StrandHair hair)
+        {
+            foreach (CurveObject copy in objects.Where(o => !IsInPlace(o, hair)).ToArray())
+            {
+                CurveObject original = objects.FirstOrDefault(o => GetShared(o, copy) * 2 > copy.Numbers.Count && IsInPlace(o, hair));
+                if (original == null)
+                    continue;
+                objects.Remove(copy);
+                Notes.Add("\"" + copy.Name + "\" was left out. It has the same strands as \"" + original.Name + "\", but in another place.");
+            }
+
+            for (int i = 0; i < objects.Count; i++)
+            {
+                CurveObject twin = objects.Skip(i + 1).FirstOrDefault(o => GetShared(objects[i], o) * 2 > Math.Min(o.Numbers.Count, objects[i].Numbers.Count));
+                if (twin != null)
+                    throw new InvalidDataException("\"" + objects[i].Name + "\" and \"" + twin.Name + "\" have the same strands. In Blender, delete the one you don't need, or leave it out with Selection Only");
+            }
+        }
+
+        private static int GetShared(CurveObject a, CurveObject b) => a.Numbers.Count(b.Numbers.Contains);
+
+        private static bool IsInPlace(CurveObject item, StrandHair hair)
+        {
+            double[] distances = item.Curves.Where(c => c.Number > 0 && c.Number <= hair.StrandCount).GroupBy(c => c.Number)
+                .Select(g => g.Min(c => (c.Points[0] - hair.Points[hair.Starts[g.Key - 1]]).Length)).OrderBy(d => d).ToArray();
+            return distances.Length > 0 && distances[distances.Length / 2] <= RootDistance;
+        }
+
         private static IEnumerable<Curve> GetCurves(UsdFile file, UsdPrim prim)
         {
             double[] counts = prim.GetNumbers("curveVertexCounts");
@@ -73,16 +145,9 @@ namespace StrandHairPlugin
                 throw new InvalidDataException("the curves of \"" + prim.Name + "\" have the wrong number of points");
 
             Func<Vec, Vec> transform = file.GetTransform(prim);
-            double[] numbers = prim.GetNumbers(StrandHairFile.NumberAttribute);
-            if (numbers != null && prim.Attributes.TryGetValue(StrandHairFile.NumberAttribute + ":indices", out UsdValue indices))
-            {
-                if (indices.Numbers.Any(i => i < 0 || i >= numbers.Length))
-                    throw new InvalidDataException("the strand numbers of \"" + prim.Name + "\" are damaged");
-                numbers = indices.Numbers.Select(i => numbers[(int)i]).ToArray();
-            }
-            bool isPerPoint = numbers != null && numbers.Length != counts.Length && numbers.Length == points.Length / 3;
-            if (numbers != null && numbers.Length != counts.Length && !isPerPoint)
-                throw new InvalidDataException("\"" + prim.Name + "\" has " + counts.Length + " curves but " + numbers.Length + " strand numbers");
+            int total = points.Length / 3;
+            Func<int, int, int> getNumber = GetReader(prim, StrandHairFile.NumberAttribute, counts.Length, total);
+            Func<int, int, int> getHair = GetReader(prim, StrandHairFile.HairAttribute, counts.Length, total);
 
             string basis = prim.GetText("type") == "linear" ? "linear" : prim.GetText("basis") ?? "bezier";
             if (prim.GetText("wrap") == "periodic" || basis != "linear" && basis != "bezier" && basis != "catmullRom")
@@ -91,7 +156,8 @@ namespace StrandHairPlugin
             for (int i = 0; i < counts.Length; i++)
             {
                 Vec[] curve = new Vec[(int)counts[i]];
-                int number = numbers == null ? 0 : (int)numbers[isPerPoint ? next : i];
+                int number = getNumber(i, next);
+                int hair = getHair(i, next);
                 for (int k = 0; k < curve.Length; k++, next++)
                 {
                     curve[k] = transform(new Vec(points[next * 3], points[next * 3 + 1], points[next * 3 + 2]));
@@ -100,8 +166,29 @@ namespace StrandHairPlugin
                 }
                 if (basis == "bezier" && curve.Length > 3)
                     curve = FlattenBezier(curve);
-                yield return new Curve { Points = curve, Number = number };
+                yield return new Curve { Points = curve, Number = number, Hair = hair };
             }
+        }
+
+        // from the index of a curve and its first point, since either can have the number. 0 without one
+        private static Func<int, int, int> GetReader(UsdPrim prim, string name, int curves, int points)
+        {
+            double[] numbers = prim.GetNumbers(name);
+            if (numbers == null)
+                return (curve, point) => 0;
+            if (prim.Attributes.TryGetValue(name + ":indices", out UsdValue indices))
+            {
+                if (indices.Numbers.Any(i => i < 0 || i >= numbers.Length))
+                    throw new InvalidDataException("the strand numbers of \"" + prim.Name + "\" are damaged");
+                numbers = indices.Numbers.Select(i => numbers[(int)i]).ToArray();
+            }
+            if (numbers.Length == 1 && name == StrandHairFile.HairAttribute)
+                return (curve, point) => (int)numbers[0];
+            if (numbers.Length == curves)
+                return (curve, point) => (int)numbers[curve];
+            if (numbers.Length == points)
+                return (curve, point) => (int)numbers[point];
+            throw new InvalidDataException("\"" + prim.Name + "\" has " + curves + " curves but " + numbers.Length + " strand numbers");
         }
 
         private static Vec[] FlattenBezier(Vec[] points)
@@ -184,11 +271,11 @@ namespace StrandHairPlugin
             }
         }
 
-        private static void CheckHair(StrandHair hair, Curve[] found)
+        private static void CheckHair(StrandHair hair, Curve[] found, double maxDistance)
         {
             double[] distances = Enumerable.Range(0, found.Length).Where(i => found[i] != null)
                 .Select(i => (found[i].Points[0] - hair.Points[hair.Starts[i]]).Length).OrderBy(d => d).ToArray();
-            if (distances[distances.Length / 2] > 0.05)
+            if (distances[distances.Length / 2] > maxDistance)
                 throw new InvalidDataException("its strands don't start where the strands of this hair do. It was made from another hair, or the whole hair was moved, turned or scaled");
         }
 
@@ -201,7 +288,7 @@ namespace StrandHairPlugin
                 int[] strands = Enumerable.Range(0, hair.StrandCount).Where(i => hair.IsMoving[i] == moving && !hair.IsRemoved[i]).ToArray();
                 if (strands.Length > 0 && strands.All(i => found[i] == null))
                 {
-                    Notes.Add("The file has none of the " + (moving ? StrandHairFile.MovingName : StrandHairFile.FixedName) + " strands, so those stay as they are.");
+                    Notes.Add("The file has no " + (moving ? StrandHairFile.MovingName : StrandHairFile.FixedName) + " strands of this hair, so those stay as they are.");
                     StrandHair current = getCurrent();
                     foreach (int strand in strands)
                     {
