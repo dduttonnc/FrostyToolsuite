@@ -362,6 +362,7 @@ namespace FrostyEditor.Windows
 
                 App.AssetManager.SetLogger(logger);
                 App.AssetManager.Initialize(true, result);
+                App.AssetManager.SetLogger(App.Logger);
             });
 
             return 0;
@@ -416,6 +417,7 @@ namespace FrostyEditor.Windows
             {
                 App.AssetManager.SetLogger(logger);
                 App.AssetManager.Initialize(true, result);
+                App.AssetManager.SetLogger(App.Logger);
             });
 
             return 0;

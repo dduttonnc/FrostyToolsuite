@@ -29,13 +29,32 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="26"/>
                     <RowDefinition Height="26"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
-                <CheckBox x:Name="meshesCheckBox" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}" Click="Option_Changed"/>
+                <CheckBox x:Name="meshesCheckBox" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}" Click="Kind_Changed"/>
                 <TextBlock Grid.Column="1" Text="Format" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource FontColor}"/>
                 <ComboBox x:Name="meshFormatComboBox" Grid.Column="2" Height="22" SelectionChanged="Option_Changed"/>
-                <CheckBox x:Name="texturesCheckBox" Grid.Row="1" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}" Click="Option_Changed"/>
+                <CheckBox x:Name="texturesCheckBox" Grid.Row="1" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}" Click="Kind_Changed"/>
                 <TextBlock Grid.Row="1" Grid.Column="1" Text="Format" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource FontColor}"/>
                 <ComboBox x:Name="textureFormatComboBox" Grid.Row="1" Grid.Column="2" Height="22" SelectionChanged="Option_Changed"/>
+                <Grid x:Name="soundsPanel" Grid.Row="2" Grid.ColumnSpan="3" Height="26">
+                    <CheckBox x:Name="soundsCheckBox" VerticalAlignment="Center" HorizontalAlignment="Left" Foreground="{DynamicResource FontColor}" Click="Kind_Changed"
+                              ToolTip="One WAV file per track, numbered like the tracks in the sound editor"/>
+                    <TextBlock Text="WAV" Width="84" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}"/>
+                </Grid>
+                <Grid x:Name="ebxPanel" Grid.Row="3" Grid.ColumnSpan="3" Height="26">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="90"/>
+                    </Grid.ColumnDefinitions>
+                    <CheckBox x:Name="ebxCheckBox" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}" Click="Kind_Changed"
+                              ToolTip="The data of every asset, whatever its type, the meshes, textures and sounds included. Use the Data Explorer's search and type filter to narrow it down"/>
+                    <TextBlock Grid.Column="1" Text="Format" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource FontColor}"/>
+                    <ComboBox x:Name="ebxFormatComboBox" Grid.Column="2" Height="22" SelectionChanged="Option_Changed"
+                              ToolTip="BIN is the game's own format. BIN and XML can be imported back, YAML is only for reading"/>
+                </Grid>
             </Grid>
             <CheckBox x:Name="meshTexturesCheckBox" Margin="0,4,0,0" Foreground="{DynamicResource FontColor}" Click="Option_Changed"
                       ToolTip="Adds the textures listed for these meshes in the game's variation data, also when they live in other folders (BaseNudes, BaseHeads ...)"/>
@@ -43,6 +62,9 @@
                       ToolTip="The tiling Pattern textures that many outfits share. The game tints them itself, so most mods don't need them"/>
             <CheckBox x:Name="alphaCheckBox" Margin="0,4,0,0" Content="Save textures that use alpha as TGA" Foreground="{DynamicResource FontColor}" Click="Option_Changed"
                       ToolTip="A 2D texture whose pixels use the alpha channel (tint maps and the like) is saved as TGA, the rest in the format above. Only for PNG and HDR; cube and array textures keep the format above"/>
+
+            <CheckBox x:Name="allVoicesCheckBox" Margin="0,4,0,0" Foreground="{DynamicResource FontColor}" Click="Kind_Changed"
+                      ToolTip="Unticked, only voice lines in the language picked in the Editor's options are exported, or English when its voices aren't installed. Languages that aren't installed are skipped"/>
 
             <StackPanel x:Name="whichPanel">
                 <TextBlock Text="Which" Margin="0,10,0,2" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryFontBrush}"/>
@@ -73,7 +95,7 @@
             <CheckBox x:Name="fasterMeshesCheckBox" Margin="0,6,0,0" Content="Faster mesh export (bigger FBX files)" Foreground="{DynamicResource FontColor}" Click="Option_Changed"
                       ToolTip="Skips the compression inside each FBX file. Meshes export noticeably faster, and the FBX files come out about 3 times bigger"/>
             <TextBlock x:Name="skeletonText" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryFontBrush}"
-                       Text="Skeletons are picked from each mesh name (hm_, ef_, qm_ ...). Skinned meshes with no race code in the name, like creatures, bows and Bianca, are skipped and listed in the log."/>
+                       Text="Skeletons are picked from each mesh name (hm_, ef_, qm_ ..., longbows, Bianca). Other skinned meshes, like creatures and trees, export as shape only, with no skeleton or weights, and are listed in the log."/>
 
             <TextBlock Text="Where" Margin="0,10,0,2" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryFontBrush}"/>
             <Grid>
@@ -115,6 +137,7 @@
                     <Style TargetType="{x:Type TreeViewItem}" BasedOn="{StaticResource baseTreeViewItemStyle}">
                         <Setter Property="IsExpanded" Value="{Binding Path=IsExpanded, Mode=TwoWay}"/>
                         <Setter Property="IsSelected" Value="{Binding Path=IsSelected, Mode=TwoWay}"/>
+                        <Setter Property="Visibility" Value="{Binding Path=Visibility}"/>
                         <EventSetter Event="Selected" Handler="FolderItem_Selected"/>
                     </Style>
                 </TreeView.ItemContainerStyle>

@@ -1,0 +1,32 @@
+<UserControl x:Class="FrostyEditor.Windows.BookmarksPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
+             xmlns:windows="clr-namespace:FrostyEditor.Windows">
+    <UserControl.Resources>
+        <ResourceDictionary Source="/FrostyEditor;component/Themes/UnrealStyle.xaml"/>
+    </UserControl.Resources>
+    <DockPanel Background="{DynamicResource ListBackground}">
+        <Border Style="{StaticResource ViewBarStyle}" Padding="8,0,6,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*" MaxWidth="420"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <ComboBox x:Name="Lists" Style="{StaticResource UnrealComboStyle}" Width="150" Height="26" Margin="0,0,8,0" VerticalAlignment="Center" DisplayMemberPath="Name" ToolTip="Which bookmarks to show" SelectionChanged="Lists_SelectionChanged"/>
+                <ctrl:FrostyWatermarkTextBox x:Name="FilterBox" Grid.Column="1" Style="{StaticResource UnrealSearchBoxStyle}" VerticalAlignment="Center" WatermarkText="Filter" TextChanged="FilterBox_TextChanged"/>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,0,0">
+                    <Button Style="{StaticResource UnrealIconButtonStyle}" ToolTip="Bookmark the picked assets (Ctrl+B)" Click="Add_Click"><ctrl:FrostyLineIcon Kind="bookmark-plus"/></Button>
+                    <Button Style="{StaticResource UnrealIconButtonStyle}" ToolTip="New folder" Click="AddFolder_Click"><ctrl:FrostyLineIcon Kind="folder-plus"/></Button>
+                    <Button x:Name="RenameButton" Style="{StaticResource UnrealIconButtonStyle}" ToolTip="Rename the picked row (F2)" IsEnabled="False" Click="Rename_Click"><ctrl:FrostyLineIcon Kind="pencil"/></Button>
+                    <Button x:Name="RemoveButton" Style="{StaticResource UnrealIconButtonStyle}" ToolTip="Remove the picked row (Del)" IsEnabled="False" Click="Remove_Click"><ctrl:FrostyLineIcon Kind="trash-2"/></Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+        <Grid>
+            <windows:BookmarkTree x:Name="Tree" Style="{StaticResource UnrealBookmarkTreeStyle}" SelectedItemChanged="Tree_SelectedItemChanged"/>
+            <TextBlock x:Name="Nothing" Style="{StaticResource ViewEmptyStyle}" IsHitTestVisible="False"/>
+        </Grid>
+    </DockPanel>
+</UserControl>

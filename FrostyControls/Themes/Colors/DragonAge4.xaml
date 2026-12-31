@@ -38,6 +38,7 @@
     <SolidColorBrush x:Key="AccentHoverBrush" Color="#F2C96E" />
     <SolidColorBrush x:Key="AccentPressedBrush" Color="#C08F2E" />
     <SolidColorBrush x:Key="AccentForegroundBrush" Color="#1B1204" />
+    <SolidColorBrush x:Key="MainButtonBrush" Color="#E3B04B" />
     <SolidColorBrush x:Key="AccentSubtleBrush" Color="#2AE3B04B" />
     <SolidColorBrush x:Key="Accent2Brush" Color="#3FE0C5" />
     <SolidColorBrush x:Key="SurfaceBrush" Color="#1B141F" />
@@ -48,6 +49,9 @@
     <SolidColorBrush x:Key="DividerBrush" Color="#33253A" />
     <SolidColorBrush x:Key="FocusBrush" Color="#E3B04B" />
     <SolidColorBrush x:Key="SecondaryFontBrush" Color="#B3A3B5" />
+    <!-- small text and links in the selected row -->
+    <SolidColorBrush x:Key="SelectedSecondaryFontBrush" Color="#B3A3B5" />
+    <SolidColorBrush x:Key="SelectedLinkBrush" Color="#E3B04B" />
     <SolidColorBrush x:Key="DisabledFontBrush" Color="#655868" />
     <SolidColorBrush x:Key="IconBrush" Color="#DCCDE0" />
     <SolidColorBrush x:Key="PopupBackgroundBrush" Color="#1D1522" />

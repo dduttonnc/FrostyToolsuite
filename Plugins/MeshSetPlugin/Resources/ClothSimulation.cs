@@ -30,6 +30,16 @@ namespace MeshSetPlugin.Resources
         // share of its area a triangle has to keep, below that the game's matrices for it get out of hand
         private const double MinArea = 0.01;
 
+        // [DAV fix] share of the triangles and of the links that may go wrong before the shape counts as a different one
+        private const double MaxFaults = 0.1;
+
+        // metres, and share of the farthest move, a point may end up away from where the mesh went
+        private const double MaxOff = 0.05;
+        private const double MaxOffShare = 1.0 / 3;
+
+        // rounds of evening out, each one reaches one point further
+        private const int MaxRounds = 50;
+
         public byte[] Data;
         public int Count;
         public int Slots;
@@ -491,6 +501,34 @@ namespace MeshSetPlugin.Resources
             }
         }
 
+        // a blend of 0 is a vertex that follows the bones only. The larger entries' own blend isn't confirmed, so the mesh's is asked there
+        private bool Rides(ClothWrappingData.Lod lod, ClothVertices vertices, int i)
+        {
+            int blend = lod.WeightSize == 4 ? lod.Weights[i * 4 + 3] : vertices.HasBlend[i] ? (int)(vertices.Blend[i] * 255) : 1;
+            for (int k = 0; k < lod.IndexSize / 2 && blend != 0; k++)
+            {
+                if (IsTriangle(BitConverter.ToUInt16(lod.Indices, i * lod.IndexSize + 2 * k)))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // how many vertices of a mesh ride on the cloth
+        public int Riding(ClothWrappingData.Lod lod, ClothVertices vertices)
+        {
+            int count = 0;
+            for (int i = 0; i < vertices.Count; i++)
+            {
+                if (Rides(lod, vertices, i))
+                {
+                    count++;
+                }
+            }
+            return count;
+        }
+
         // the vertices that say how far the cloth moved: the ones the game's mesh had and that still ride on the cloth. Returns how many vertices are cloth
         public int Samples(ClothWrappingData.Lod lod, ClothVertices source, ClothVertices target, int[] map, bool[] same, out float[] from, out float[] move)
         {
@@ -499,14 +537,7 @@ namespace MeshSetPlugin.Resources
             int cloth = 0;
             for (int i = 0; i < target.Count; i++)
             {
-                // a blend of 0 is a vertex that follows the bones only. The larger entries' own blend isn't confirmed, so the mesh's is asked there
-                int blend = lod.WeightSize == 4 ? lod.Weights[i * 4 + 3] : target.HasBlend[i] ? (int)(target.Blend[i] * 255) : 1;
-                bool rides = false;
-                for (int k = 0; k < lod.IndexSize / 2 && !rides; k++)
-                {
-                    rides = IsTriangle(BitConverter.ToUInt16(lod.Indices, i * lod.IndexSize + 2 * k));
-                }
-                if (blend == 0 || !rides)
+                if (!Rides(lod, target, i))
                 {
                     continue;
                 }
@@ -641,6 +672,211 @@ namespace MeshSetPlugin.Resources
             return pos;
         }
 
+        // [DAV fix] evens out the few spots where triangles turn over or links stretch too far. Gives pos back as it came when nothing is wrong or it can't be put right
+        public float[] Ease(float[] pos, int[] rigid, out int eased, out double off)
+        {
+            eased = 0;
+            off = 0;
+            float[] old = Positions();
+            bool[] wrong = new bool[Count];
+            int triangles, links;
+            if (!Faults(old, pos, wrong, out triangles, out links))
+            {
+                return pos;
+            }
+            int allTriangles = 0, allLinks = 0;
+            for (int k = 0; k < Slots; k++)
+            {
+                allTriangles += IsTriangle(k) ? 1 : 0;
+            }
+            foreach (Lengths lengths in m_lengths)
+            {
+                allLinks += lengths.A.Length;
+            }
+            if (triangles > allTriangles * MaxFaults || links > allLinks * MaxFaults)
+            {
+                return pos;
+            }
+
+            HashSet<int>[] next = Neighbours();
+            bool[] stays = new bool[Count];
+            for (int i = 0; i < Pinned; i++)
+            {
+                stays[i] = true;
+            }
+            foreach (int slot in rigid)
+            {
+                for (int corner = 0; corner < 3 && IsTriangle(slot); corner++)
+                {
+                    stays[m_triangles[slot * 4 + corner]] = true;
+                }
+            }
+
+            double[] move = new double[Count * 3];
+            for (int i = 0; i < move.Length; i++)
+            {
+                move[i] = (double)pos[i] - old[i];
+            }
+            for (int round = 0; round < MaxRounds; round++)
+            {
+                double[] now = (double[])move.Clone();
+                float[] result = (float[])pos.Clone();
+                for (int i = 0; i < Count; i++)
+                {
+                    bool near = wrong[i];
+                    foreach (int n in next[i])
+                    {
+                        near |= wrong[n];
+                    }
+                    if (near && !stays[i] && next[i].Count > 0)
+                    {
+                        for (int axis = 0; axis < 3; axis++)
+                        {
+                            double sum = 0;
+                            foreach (int n in next[i])
+                            {
+                                sum += move[n * 3 + axis];
+                            }
+                            now[i * 3 + axis] = (move[i * 3 + axis] + sum / next[i].Count) / 2;
+                        }
+                    }
+                    for (int axis = 0; axis < 3; axis++)
+                    {
+                        if (now[i * 3 + axis] != (double)pos[i * 3 + axis] - old[i * 3 + axis])
+                        {
+                            result[i * 3 + axis] = (float)(old[i * 3 + axis] + now[i * 3 + axis]);
+                        }
+                    }
+                }
+                move = now;
+
+                wrong = new bool[Count];
+                if (!Faults(old, result, wrong, out triangles, out links))
+                {
+                    for (int i = 0; i < Count; i++)
+                    {
+                        double x = (double)result[i * 3] - pos[i * 3], y = (double)result[i * 3 + 1] - pos[i * 3 + 1], z = (double)result[i * 3 + 2] - pos[i * 3 + 2];
+                        double length = Math.Sqrt(x * x + y * y + z * z);
+                        if (length >= MinMove)
+                        {
+                            eased++;
+                            off = Math.Max(off, length);
+                        }
+                    }
+                    double farthest;
+                    MovedPoints(pos, out farthest);
+                    if (off > Math.Max(MaxOff, farthest * MaxOffShare))
+                    {
+                        eased = 0;
+                        off = 0;
+                        return pos;
+                    }
+                    return result;
+                }
+            }
+            return pos;
+        }
+
+        private HashSet<int>[] Neighbours()
+        {
+            HashSet<int>[] next = new HashSet<int>[Count];
+            for (int i = 0; i < Count; i++)
+            {
+                next[i] = new HashSet<int>();
+            }
+            Action<int, int> join = (a, b) =>
+            {
+                if (a != b)
+                {
+                    next[a].Add(b);
+                    next[b].Add(a);
+                }
+            };
+            for (int i = 0; i < m_lengths[0].A.Length; i++)
+            {
+                join(m_lengths[0].A[i], m_lengths[0].B[i]);
+            }
+            for (int k = 0; k < Slots; k++)
+            {
+                if (IsTriangle(k))
+                {
+                    join(m_triangles[k * 4], m_triangles[k * 4 + 1]);
+                    join(m_triangles[k * 4 + 1], m_triangles[k * 4 + 2]);
+                    join(m_triangles[k * 4 + 2], m_triangles[k * 4]);
+                }
+            }
+            return next;
+        }
+
+        // marks the points of the triangles and links a reshape would be refused for
+        private bool Faults(float[] old, float[] pos, bool[] wrong, out int triangles, out int links)
+        {
+            triangles = 0;
+            links = 0;
+            for (int k = 0; k < Slots; k++)
+            {
+                if (!IsTriangle(k))
+                {
+                    continue;
+                }
+                int a = m_triangles[k * 4], b = m_triangles[k * 4 + 1], c = m_triangles[k * 4 + 2];
+                double[] was = Cross(old, a, b, c), now = Cross(pos, a, b, c);
+                if (Flipped(was, now) || Collapsed(was, now))
+                {
+                    triangles++;
+                    wrong[a] = wrong[b] = wrong[c] = true;
+                }
+            }
+            foreach (Lengths lengths in m_lengths)
+            {
+                for (int i = 0; i < lengths.A.Length; i++)
+                {
+                    if (Overstretched(old, pos, lengths.A[i], lengths.B[i]))
+                    {
+                        links++;
+                        wrong[lengths.A[i]] = wrong[lengths.B[i]] = true;
+                    }
+                }
+            }
+            return triangles + links > 0;
+        }
+
+        private static bool Flipped(double[] was, double[] now)
+        {
+            return Norm(was) > 1e-10 && was[0] * now[0] + was[1] * now[1] + was[2] * now[2] < 0;
+        }
+
+        private static bool Collapsed(double[] was, double[] now)
+        {
+            double area = Norm(was);
+            return area > 1e-10 && !(Norm(now) >= MinArea * area);
+        }
+
+        private static bool Overstretched(float[] old, float[] pos, int a, int b)
+        {
+            double was = Distance(old, a, b), now = Distance(pos, a, b);
+            return was > 1e-4 && !(now <= was * MaxStretch && now * MaxStretch >= was);
+        }
+
+        // how many points pos has elsewhere than the game, and how far the farthest went
+        public int MovedPoints(float[] pos, out double farthest)
+        {
+            float[] old = Positions();
+            int count = 0;
+            farthest = 0;
+            for (int i = 0; i < Count; i++)
+            {
+                double x = (double)pos[i * 3] - old[i * 3], y = (double)pos[i * 3 + 1] - old[i * 3 + 1], z = (double)pos[i * 3 + 2] - old[i * 3 + 2];
+                double length = Math.Sqrt(x * x + y * y + z * z);
+                if (length > 0)
+                {
+                    count++;
+                    farthest = Math.Max(farthest, length);
+                }
+            }
+            return count;
+        }
+
         // [DAV fix] links that would get more than MaxStretch times longer or shorter
         public int Overstretched(float[] pos)
         {
@@ -650,9 +886,7 @@ namespace MeshSetPlugin.Resources
             {
                 for (int i = 0; i < lengths.A.Length; i++)
                 {
-                    int a = lengths.A[i], b = lengths.B[i];
-                    double was = Distance(old, a, b), now = Distance(pos, a, b);
-                    if (was > 1e-4 && !(now <= was * MaxStretch && now * MaxStretch >= was))
+                    if (Overstretched(old, pos, lengths.A[i], lengths.B[i]))
                     {
                         count++;
                     }
@@ -712,12 +946,11 @@ namespace MeshSetPlugin.Resources
                     after[b * 3 + axis] += now[axis];
                     after[c * 3 + axis] += now[axis];
                 }
-                double area = Norm(was);
-                if (area > 1e-10 && was[0] * now[0] + was[1] * now[1] + was[2] * now[2] < 0)
+                if (Flipped(was, now))
                 {
                     flipped++;
                 }
-                else if (area > 1e-10 && !(Norm(now) >= MinArea * area))
+                else if (Collapsed(was, now))
                 {
                     collapsed++;
                 }

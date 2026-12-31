@@ -1,0 +1,67 @@
+<UserControl x:Class="FrostyEditor.Windows.LogPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls">
+    <UserControl.Resources>
+        <ResourceDictionary Source="/FrostyEditor;component/Themes/UnrealStyle.xaml"/>
+    </UserControl.Resources>
+    <DockPanel Background="{DynamicResource ListBackground}">
+        <Border Style="{StaticResource ViewBarStyle}" Padding="8,0,6,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MaxWidth="420"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <ctrl:FrostyWatermarkTextBox x:Name="SearchBox" Style="{StaticResource UnrealSearchBoxStyle}" VerticalAlignment="Center" WatermarkText="Search the log" TextChanged="SearchBox_TextChanged"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                    <ToggleButton x:Name="WarningsChip" Style="{StaticResource UnrealChipStyle}" ToolTip="Show the warnings" Click="Chip_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <ctrl:FrostyLineIcon Kind="triangle-alert" Width="13" Height="13" Margin="0,0,6,0" Foreground="{DynamicResource WarningBrush}"/>
+                            <TextBlock x:Name="WarningsText" Text="Warnings" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </ToggleButton>
+                    <ToggleButton x:Name="ErrorsChip" Style="{StaticResource UnrealChipStyle}" ToolTip="Show the errors" Click="Chip_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <ctrl:FrostyLineIcon Kind="circle-x" Width="13" Height="13" Margin="0,0,6,0" Foreground="{DynamicResource ErrorBrush}"/>
+                            <TextBlock x:Name="ErrorsText" Text="Errors" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </ToggleButton>
+                    <Button Style="{StaticResource UnrealIconButtonStyle}" ToolTip="Clear this list. The log files in the Logs folder stay as they are" Click="Clear_Click"><ctrl:FrostyLineIcon Kind="trash-2"/></Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+        <Grid>
+            <ListBox x:Name="LineList" Style="{StaticResource ViewRowListStyle}" SelectionMode="Extended" Padding="0,5" FontFamily="Consolas" FontSize="12.5" VirtualizingPanel.ScrollUnit="Pixel" VirtualizingPanel.CacheLength="0" ScrollViewer.ScrollChanged="LineList_ScrollChanged" ContextMenuOpening="LineList_ContextMenuOpening">
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="{x:Type ListBoxItem}" BasedOn="{StaticResource ViewRowStyle}">
+                        <Setter Property="Height" Value="Auto"/>
+                        <Setter Property="MinHeight" Value="20"/>
+                    </Style>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <DockPanel Margin="5,2,0,2">
+                            <TextBlock Text="{Binding Time}" Margin="0,0,10,0" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                            <TextBlock x:Name="text" Text="{Binding Text}" TextWrapping="Wrap"/>
+                        </DockPanel>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsWarning}" Value="True">
+                                <Setter TargetName="text" Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsError}" Value="True">
+                                <Setter TargetName="text" Property="Foreground" Value="{DynamicResource ErrorBrush}"/>
+                            </DataTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+                <ListBox.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem x:Name="CopyItem" Header="Copy" InputGestureText="Ctrl+C" Click="Copy_Click"><MenuItem.Icon><ctrl:FrostyLineIcon Kind="copy"/></MenuItem.Icon></MenuItem>
+                        <MenuItem Header="Copy Everything" Click="CopyAll_Click"><MenuItem.Icon><ctrl:FrostyLineIcon Kind="clipboard"/></MenuItem.Icon></MenuItem>
+                    </ContextMenu>
+                </ListBox.ContextMenu>
+            </ListBox>
+            <TextBlock x:Name="Nothing" Style="{StaticResource ViewEmptyStyle}" Visibility="Collapsed" IsHitTestVisible="False"/>
+        </Grid>
+    </DockPanel>
+</UserControl>

@@ -14,6 +14,8 @@ namespace Frosty.Core.Windows
         {
             InitializeComponent();
             instanceNameTextBox.Text = currentName;
+            instanceNameTextBox.Focus();
+            instanceNameTextBox.SelectAll();
         }
 
         private void InstanceNameTextBox_TextChanged(object sender, TextChangedEventArgs e)

@@ -66,9 +66,8 @@ namespace TestPlugin.Handlers
             int numItems = reader.ReadInt();
             for (int i = 0; i < numItems; i++)
             {
-                DbObject fileStub = null;
-                using (DbReader dbReader = new DbReader(reader.BaseStream, null))
-                    fileStub = dbReader.ReadDbObject();
+                // [Editor fix] closing this reader closed the project file too, so a project with InitFS edits didn't open
+                DbObject fileStub = new DbReader(reader.BaseStream, null).ReadDbObject();
 
                 DbObject file = fileStub.GetValue<DbObject>("$file");
                 string name = file.GetValue<string>("name");

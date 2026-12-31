@@ -75,7 +75,7 @@ namespace Frosty.Core
             get => requiresNewProfile;
             set => requiresNewProfile = value;
         }
-        public bool IsDirty => App.AssetManager != null ? App.AssetManager.GetDirtyCount() != 0 || modSettings.IsDirty : false;
+        public bool IsDirty => App.AssetManager != null ? App.AssetManager.GetDirtyCount() != 0 || modSettings.IsDirty || (App.AssetManager.HasUnsavedRevert && filename != "") : false;
 
         public ModSettings ModSettings => modSettings;
 
@@ -110,6 +110,11 @@ namespace Frosty.Core
                 binary = ProjectFile.IsBinaryProject(stream);
                 if (binary && !InternalLoad(stream))
                     return false;
+                if (!binary && !IsEarlyProject(stream))
+                {
+                    LoadError = "it is not a Frosty project, or it is damaged";
+                    return false;
+                }
             }
             if (!binary && !LegacyLoad(inFilename))
                 return false;
@@ -119,6 +124,14 @@ namespace Frosty.Core
             if (moved > 0)
                 App.Logger.Log("Moved {0} textures from older Editors onto the game's own chunks so they work on Low and Very Low. Save the project to keep this.", moved);
             return true;
+        }
+
+        // [Editor fix] any other file could be read forever: an early project starts with an unnamed object whose size fits the file
+        private static bool IsEarlyProject(Stream stream)
+        {
+            stream.Position = 0;
+            NativeReader check = new NativeReader(stream);
+            return stream.Length >= 16 && check.ReadByte() == 0x82 && check.Read7BitEncodedLong() <= stream.Length;
         }
 
         // [Fork] set when a project could not be read
@@ -207,7 +220,7 @@ namespace Frosty.Core
                     file.BeginList();
                     foreach (EbxAssetEntry entry in App.AssetManager.EnumerateEbx(modifiedOnly: true))
                     {
-                        if (entry.IsAdded)
+                        if (entry.IsAdded && !entry.IsLocked)
                             file.WriteAddedEbx(entry.Name, entry.Guid);
                     }
                     file.EndList();
@@ -216,7 +229,7 @@ namespace Frosty.Core
                     file.BeginList();
                     foreach (ResAssetEntry entry in App.AssetManager.EnumerateRes(modifiedOnly: true))
                     {
-                        if (entry.IsAdded)
+                        if (entry.IsAdded && !entry.IsLocked)
                             file.WriteAddedRes(entry.Name, entry.ResRid, entry.ResType, entry.ResMeta);
                     }
                     file.EndList();
@@ -234,10 +247,20 @@ namespace Frosty.Core
                     // modified data
                     // -----------------------------------------------------------------------------
 
+                    // [Fork] saved at the end of the file, where other Editors don't look
+                    List<EbxAssetEntry> lockedEbx = new List<EbxAssetEntry>();
+                    List<ResAssetEntry> lockedRes = new List<ResAssetEntry>();
+
                     // ebx
                     file.BeginList();
                     foreach (EbxAssetEntry entry in App.AssetManager.EnumerateEbx(modifiedOnly: true, includeLinked: true))
                     {
+                        if (entry.IsLocked)
+                        {
+                            lockedEbx.Add(entry);
+                            continue;
+                        }
+
                         current = entry.Name;
                         ProjectFile.EbxRecord record = new ProjectFile.EbxRecord
                         {
@@ -305,6 +328,12 @@ namespace Frosty.Core
                     file.BeginList();
                     foreach (ResAssetEntry entry in App.AssetManager.EnumerateRes(modifiedOnly: true))
                     {
+                        if (entry.IsLocked)
+                        {
+                            lockedRes.Add(entry);
+                            continue;
+                        }
+
                         current = entry.Name;
                         ProjectFile.ResRecord record = new ProjectFile.ResRecord
                         {
@@ -417,6 +446,16 @@ namespace Frosty.Core
                             current = null;
                         }
                     }
+
+                    if (lockedEbx.Count + lockedRes.Count > 0)
+                    {
+                        WriteLockedAssets(file, lockedEbx, lockedRes);
+                        if (updateDirtyState)
+                        {
+                            saved.AddRange(lockedEbx);
+                            saved.AddRange(lockedRes);
+                        }
+                    }
                 }
 
                 if (new FileInfo(tempFilename).Length == 0)
@@ -471,7 +510,50 @@ namespace Frosty.Core
             foreach (AssetEntry entry in saved)
                 entry.IsDirty = false;
             if (updateDirtyState)
+            {
                 modSettings.ClearDirtyFlag();
+                App.AssetManager.HasUnsavedRevert = false;
+            }
+        }
+
+        private static void WriteLockedAssets(ProjectFileWriter file, List<EbxAssetEntry> lockedEbx, List<ResAssetEntry> lockedRes)
+        {
+            file.BeginKept();
+
+            file.BeginList();
+            foreach (EbxAssetEntry entry in lockedEbx)
+            {
+                file.WriteKeptEbx(new ProjectFile.EbxRecord
+                {
+                    Name = entry.Name,
+                    Linked = GetLinkedAssets(entry),
+                    Bundles = GetBundleNames(entry.AddedBundles),
+                    UserData = entry.ModifiedEntry.UserData,
+                    Kept = entry.ModifiedEntry.Kept
+                }, entry.IsAdded, entry.Guid);
+            }
+            file.EndList();
+
+            file.BeginList();
+            foreach (ResAssetEntry entry in lockedRes)
+            {
+                ProjectFile.AddedRes added = null;
+                if (entry.IsAdded)
+                    added = new ProjectFile.AddedRes { ResRid = entry.ResRid, ResType = entry.ResType, ResMeta = entry.ResMeta };
+
+                file.WriteKeptRes(new ProjectFile.ResRecord
+                {
+                    Name = entry.Name,
+                    Linked = GetLinkedAssets(entry),
+                    Bundles = GetBundleNames(entry.AddedBundles),
+                    ResMeta = entry.ModifiedEntry.ResMeta,
+                    UserData = entry.ModifiedEntry.UserData,
+                    Kept = entry.ModifiedEntry.Kept
+                }, added);
+            }
+            file.EndList();
+
+            file.EndKept();
         }
 
         private static void TryDelete(string path)
@@ -635,6 +717,12 @@ namespace Frosty.Core
             }
         }
 
+        private static string ListNames(List<string> names)
+        {
+            string text = string.Join(", ", names.Take(10));
+            return names.Count > 10 ? string.Format("{0} and {1} more", text, names.Count - 10) : text;
+        }
+
         private bool InternalLoad(Stream stream)
         {
             // [Editor fix] the whole file is checked first, so a project that can't be read leaves the open one alone
@@ -752,6 +840,7 @@ namespace Frosty.Core
                 // -----------------------------------------------------------------------------
 
                 List<string> missing = new List<string>();
+                List<string> locked = new List<string>();
 
                 // ebx
                 foreach (ProjectFile.EbxRecord record in file.Ebx)
@@ -775,10 +864,16 @@ namespace Frosty.Core
                                 UserData = record.UserData
                             };
 
-                            if (record.IsCustomHandler)
+                            if (record.Kept != null)
+                            {
+                                record.Kept.Data = data;
+                                entry.Lock(record.Kept);
+                                locked.Add(entry.Name);
+                            }
+                            else if (record.IsCustomHandler)
                             {
                                 // store as modified resource data object
-                                entry.ModifiedEntry.DataObject = ModifiedResource.Read(data);
+                                entry.ModifiedEntry.DataObject = ReadPluginEdits(record.Name, data);
                             }
                             else
                             {
@@ -846,10 +941,16 @@ namespace Frosty.Core
                                 UserData = record.UserData
                             };
 
-                            if (record.Sha1 == Sha1.Zero)
+                            if (record.Kept != null)
+                            {
+                                record.Kept.Data = data;
+                                entry.Lock(record.Kept);
+                                locked.Add(entry.Name);
+                            }
+                            else if (record.Sha1 == Sha1.Zero)
                             {
                                 // store as modified resource data object
-                                entry.ModifiedEntry.DataObject = ModifiedResource.Read(data);
+                                entry.ModifiedEntry.DataObject = ReadPluginEdits(record.Name, data);
                             }
                             else
                             {
@@ -940,12 +1041,11 @@ namespace Frosty.Core
                 }
 
                 if (missing.Count > 0)
-                {
-                    string names = string.Join(", ", missing.GetRange(0, Math.Min(10, missing.Count)));
-                    if (missing.Count > 10)
-                        names += string.Format(" and {0} more", missing.Count - 10);
-                    App.Logger.LogWarning("{0} has edits to assets that {1} does not have. They were left out: {2}", DisplayName, ProfilesLibrary.DisplayName, names);
-                }
+                    App.Logger.LogWarning("{0} has edits to assets that {1} does not have. They were left out: {2}", DisplayName, ProfilesLibrary.DisplayName, ListNames(missing));
+                if (locked.Count > 0)
+                    App.Logger.Log("{0} has locked assets this Editor can't read. They go into your mod unchanged: {1}", DisplayName, ListNames(locked));
+                if (file.HasNewerKept)
+                    App.Logger.LogWarning("{0} has locked assets saved by a newer Editor. They were left out, and saving the project drops them.", DisplayName);
 
                 // custom actions
                 assetsLoaded = true;
@@ -1010,6 +1110,18 @@ namespace Frosty.Core
             return true;
         }
 
+        private static ModifiedResource ReadPluginEdits(string name, byte[] data)
+        {
+            try
+            {
+                return ModifiedResource.Read(data);
+            }
+            catch (Exception e)
+            {
+                throw new InvalidDataException(string.Format("the edits to {0} could not be read: {1}", name, e.Message), e);
+            }
+        }
+
         // false when the list had to be left early
         private bool LoadCustomActions(NativeReader reader, uint version)
         {
@@ -1027,6 +1139,9 @@ namespace Frosty.Core
                     actionHandler = App.PluginManager.GetCustomAssetHandler(test);
                     actionHandler.LoadFromProject(version, reader, typeString);
                 }
+                // [Editor fix] a project that was only opened said it had changes to save
+                foreach (AssetEntry entry in App.AssetManager.EnumerateCustomAssets(typeString, true))
+                    entry.IsDirty = false;
 
                 // @hack: fixes an issue where v11 projects incorrectly wrote a null custom handler
                 if (version < 12)
@@ -1232,7 +1347,7 @@ namespace Frosty.Core
                                 data = reader.Read();
                         }
 
-                        using (EbxReader reader = EbxReader.CreateReader(new MemoryStream(data)))
+                        using (EbxReader reader = EbxReader.CreateReader(new MemoryStream(data), App.FileSystemManager))
                         {
                             EbxAsset asset = reader.ReadAsset<EbxAsset>();
                             entry.ModifiedEntry.DataObject = asset;

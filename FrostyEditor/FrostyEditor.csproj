@@ -105,6 +105,7 @@
     <PackageReference Include="Microsoft.CSharp" Version="4.7.0" />
     <Reference Include="System.Core" />
     <Reference Include="System.Xml.Linq" />
+    <PackageReference Include="gong-wpf-dragdrop" Version="4.0.0" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageReference Include="System.Data.DataSetExtensions" Version="4.5.0" />
     <PackageReference Include="System.Net.Http" Version="4.3.4" />
@@ -122,10 +123,171 @@
     <Compile Include="Extensions\TextExtension.cs" />
     <Compile Include="DiscordRPC.cs" />
     <Compile Include="FileUnblocker.cs" />
+    <Compile Include="Notices.cs" />
+    <Compile Include="ReplacedPlugins.cs" />
+    <Compile Include="SceneryEditor\CardFrame.cs" />
+    <Compile Include="SceneryEditor\CardGround.cs" />
+    <Compile Include="SceneryEditor\CardSkins.cs" />
+    <Compile Include="SceneryEditor\CardWindow.cs" />
+    <Compile Include="SceneryEditor\Catalog.cs" />
+    <Compile Include="SceneryEditor\DrawSpeed.cs" />
+    <Compile Include="SceneryEditor\EditorBar.cs" />
+    <Compile Include="SceneryEditor\History.cs" />
+    <Compile Include="SceneryEditor\Level.cs" />
+    <Compile Include="SceneryEditor\LightFiles.cs" />
+    <Compile Include="SceneryEditor\LightFinder.cs" />
+    <Compile Include="SceneryEditor\LoadAreas.cs" />
+    <Compile Include="SceneryEditor\MapAim.cs" />
+    <Compile Include="SceneryEditor\CameraSpots.cs" />
+    <Compile Include="SceneryEditor\MapCamera.cs" />
+    <Compile Include="SceneryEditor\MapPlacing.cs" />
+    <Compile Include="SceneryEditor\SpotWindow.xaml.cs">
+      <DependentUpon>SpotWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="SceneryEditor\UndoList.cs" />
+    <Compile Include="SceneryEditor\MapCard.cs" />
+    <Compile Include="SceneryEditor\MapHandles.cs" />
+    <Compile Include="SceneryEditor\MapPicture.cs" />
+    <Compile Include="SceneryEditor\ModelShape.cs" />
+    <Compile Include="SceneryEditor\ModelSkin.cs" />
+    <Compile Include="SceneryEditor\ModLight.cs" />
+    <Compile Include="SceneryEditor\ModelWindow.xaml.cs">
+      <DependentUpon>ModelWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="SceneryEditor\ModelGroups.cs" />
+    <Compile Include="SceneryEditor\Models.cs" />
+    <Compile Include="SceneryEditor\HideRepair.cs" />
+    <Compile Include="SceneryEditor\PhysicsParts.cs" />
+    <Compile Include="SceneryEditor\Piece.cs" />
+    <Compile Include="SceneryEditor\PieceTransform.cs" />
+    <Compile Include="SceneryEditor\Room.cs" />
+    <Compile Include="SceneryEditor\RoomArea.cs" />
+    <Compile Include="SceneryEditor\RoomFile.cs" />
+    <Compile Include="SceneryEditor\RoomMap.cs" />
+    <Compile Include="SceneryEditor\SceneIcon.cs" />
+    <Compile Include="SceneryEditor\SceneRow.cs" />
+    <Compile Include="SceneryEditor\SceneryEditor.cs" />
+    <Compile Include="SceneryEditor\SceneryEditorMenuExtension.cs" />
+    <Compile Include="SceneryEditor\SceneryEditorWindow.cs" />
+    <Compile Include="SceneryEditor\SceneryPanes.cs" />
+    <Compile Include="SceneryEditor\SceneryCheck.cs" />
+    <Compile Include="SceneryEditor\SceneryReport.cs" />
+    <Compile Include="SceneryEditor\SceneTree.cs" />
+    <Compile Include="SceneryEditor\StoredLight.cs" />
+    <Compile Include="SceneryEditor\StoredLightEdges.cs" />
+    <Compile Include="SceneryEditor\StoryStep.cs" />
+    <Compile Include="SceneryEditor\StoryTimes.cs" />
+    <Compile Include="SceneryEditor\Surroundings.cs" />
+    <Compile Include="SceneryEditor\Terrain.cs" />
+    <Compile Include="SceneryEditor\TerrainCover.cs" />
+    <Compile Include="SceneryEditor\Twins.cs" />
+    <Compile Include="SceneryEditor\CheckList.cs" />
+    <Compile Include="SceneryEditor\Finishes.cs" />
+    <Compile Include="SceneryEditor\LookRepair.cs" />
+    <Compile Include="SceneryEditor\ValueSlider.cs" />
+    <Compile Include="SceneryEditor\Wiring.cs" />
+    <Compile Include="Docking\DockDrag.cs" />
+    <Compile Include="Docking\DockManager.Apart.cs" />
+    <Compile Include="Docking\DockManager.cs" />
+    <Compile Include="Docking\DockPiece.cs" />
+    <Compile Include="Docking\DockScreen.cs" />
+    <Compile Include="Docking\DockSnap.cs" />
+    <Compile Include="Docking\DockSite.cs" />
+    <Compile Include="Docking\DockTabsView.cs" />
+    <Compile Include="Docking\DockTiles.cs" />
+    <Compile Include="Docking\DockTree.cs" />
+    <Compile Include="Docking\DockWindow.cs" />
+    <Compile Include="Windows\BrowserConverters.cs" />
+    <Compile Include="Windows\DetailsConverters.cs" />
+    <Compile Include="Windows\ControlMover.cs" />
+    <Compile Include="Windows\EditorPanels.cs" />
+    <Compile Include="Windows\LayoutStore.cs" />
+    <Compile Include="Windows\WindowLook.cs" />
+    <Compile Include="Windows\ProjectChange.cs" />
+    <Compile Include="Windows\ChangesPanel.xaml.cs">
+      <DependentUpon>ChangesPanel.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Windows\HistoryPanel.xaml.cs">
+      <DependentUpon>HistoryPanel.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Windows\AssetFinder.cs" />
+    <Compile Include="Windows\DropHint.cs" />
+    <Compile Include="Windows\FindRow.cs" />
+    <Compile Include="Windows\FindWindow.xaml.cs">
+      <DependentUpon>FindWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Windows\MainWindow.Drop.cs">
+      <DependentUpon>MainWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Windows\MainWindow.Find.cs">
+      <DependentUpon>MainWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Windows\MainWindow.History.cs">
+      <DependentUpon>MainWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Windows\MainWindow.Changes.cs">
+      <DependentUpon>MainWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Windows\MainWindow.Tabs.cs">
+      <DependentUpon>MainWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Windows\MainWindow.Unreal.cs">
+      <DependentUpon>MainWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Windows\BookmarkTree.cs" />
+    <Compile Include="Windows\WhatsNewPanel.xaml.cs">
+      <DependentUpon>WhatsNewPanel.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Windows\BookmarksPanel.xaml.cs">
+      <DependentUpon>BookmarksPanel.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Windows\LogPanel.xaml.cs">
+      <DependentUpon>LogPanel.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Windows\BrowserSide.xaml.cs">
+      <DependentUpon>BrowserSide.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Windows\LayoutPicture.cs" />
+    <Compile Include="Tours\Tour.cs" />
+    <Compile Include="Tours\TourGuide.cs" />
+    <Compile Include="Tours\TourShade.cs" />
+    <Compile Include="Tours\TourWindow.xaml.cs">
+      <DependentUpon>TourWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Windows\MainWindow.Tours.cs" />
+    <Compile Include="Windows\SetupWindow.xaml.cs">
+      <DependentUpon>SetupWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Windows\NameWindow.xaml.cs">
+      <DependentUpon>NameWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Windows\UnrealLayout.xaml.cs">
+      <DependentUpon>UnrealLayout.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Windows\MainWindow.xaml.cs">
       <DependentUpon>MainWindow.xaml</DependentUpon>
     </Compile>
+    <Page Include="SceneryEditor\ModelWindow.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="SceneryEditor\SpotWindow.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Include="Themes\Generic.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Themes\SceneryEditor.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Themes\SceneryStyle.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Windows\ImportNoticeWindow.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
@@ -141,6 +303,10 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
+    <Page Include="Windows\LoadProfileWindow.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
     <Page Include="Windows\PrelaunchWindow2.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
@@ -153,6 +319,9 @@
       <DependentUpon>App.xaml</DependentUpon>
       <SubType>Code</SubType>
     </Compile>
+    <Compile Include="Windows\ImportNoticeWindow.xaml.cs">
+      <DependentUpon>ImportNoticeWindow.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Windows\ImportProjectWindow.xaml.cs">
       <DependentUpon>ImportProjectWindow.xaml</DependentUpon>
     </Compile>
@@ -162,12 +331,82 @@
     <Compile Include="Windows\PatchSummaryWindow.xaml.cs">
       <DependentUpon>PatchSummaryWindow.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Windows\GameFinder.cs" />
+    <Compile Include="Windows\LoadProfileWindow.xaml.cs">
+      <DependentUpon>LoadProfileWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Windows\LoadProfileWindow.Categories.cs">
+      <DependentUpon>LoadProfileWindow.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Windows\LoadProfileWindow.Layouts.cs">
+      <DependentUpon>LoadProfileWindow.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Windows\PrelaunchWindow2.xaml.cs">
       <DependentUpon>PrelaunchWindow2.xaml</DependentUpon>
     </Compile>
     <Compile Include="Windows\SplashWindow.xaml.cs">
       <DependentUpon>SplashWindow.xaml</DependentUpon>
     </Compile>
+    <Page Include="Themes\UnrealDetailsStyle.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Themes\UnrealBrowserStyle.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Windows\WhatsNewPanel.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Windows\FindWindow.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Windows\HistoryPanel.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Windows\ChangesPanel.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Windows\BookmarksPanel.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Windows\LogPanel.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Windows\BrowserSide.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Themes\UnrealWindowStyle.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Themes\UnrealStyle.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Tours\TourWindow.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Windows\SetupWindow.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Windows\NameWindow.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Windows\UnrealLayout.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Include="Windows\MainWindow.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
@@ -244,6 +483,11 @@
       <Project>{51d3305b-48d0-4d4c-9d64-727185420eac}</Project>
       <Name>FrostyControls</Name>
     </ProjectReference>
+    <ProjectReference Include="..\Plugins\MeshSetPlugin\MeshSetPlugin.csproj">
+      <Project>{31fb80cc-d822-4fbf-98cf-9e987ac71817}</Project>
+      <Name>MeshSetPlugin</Name>
+      <Private>False</Private>
+    </ProjectReference>
   </ItemGroup>
   <ItemGroup>
     <Resource Include="AppIcon.ico" />
@@ -296,6 +540,7 @@
     <Resource Include="Images\Noise.png" />
     <Resource Include="BuildDate.txt" />
     <Resource Include="EditorChangeLog.txt" />
+    <Resource Include="WhatsNew.txt" />
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Images\Recent.png" />
@@ -479,6 +724,7 @@
     <ItemGroup>
       <FilesToMove Include="$(OutputPath)\Newtonsoft.Json.dll"/>
       <FilesToMove Include="$(OutputPath)\Ookii.Dialogs.Wpf.dll"/>
+      <FilesToMove Include="$(OutputPath)\GongSolutions.WPF.DragDrop.dll"/>
       <FilesToMove Include="$(OutputPath)\Mono.Cecil.dll"/>
     </ItemGroup>
     <Move SourceFiles="@(FilesToMove)" DestinationFolder="$(OutputPath)\ThirdParty" />

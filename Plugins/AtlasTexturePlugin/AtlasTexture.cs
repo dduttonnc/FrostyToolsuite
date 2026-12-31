@@ -1,4 +1,5 @@
-﻿using FrostySdk;
+﻿using Frosty.Core.Viewport;
+using FrostySdk;
 using FrostySdk.IO;
 using FrostySdk.Managers;
 using FrostySdk.Managers.Entries;
@@ -40,6 +41,10 @@ namespace AtlasTexturePlugin
         }
         public int Version => m_version;
         public AtlasFlags AtlasType => m_atlasFlags;
+        // light cookies are HDR in Dead Space
+        public SharpDX.DXGI.Format Format => ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace) && (m_atlasFlags & AtlasFlags.LightCookie) != 0
+            ? SharpDX.DXGI.Format.BC6H_Uf16
+            : SharpDX.DXGI.Format.BC3_UNorm;
         public uint NameHash => m_nameHash;
         public ushort Unknown => m_unknown;
         public float BorderWidth => m_borderWidth;
@@ -54,6 +59,7 @@ namespace AtlasTexturePlugin
         private ushort m_unknown;
         private float m_borderWidth;
         private float m_borderHeight;
+        private float[] m_extra;
         private Guid m_chunkId;
         private Stream m_data;
         private uint[] m_mipSizes = new uint[15];
@@ -75,6 +81,11 @@ namespace AtlasTexturePlugin
             m_unknown = reader.ReadUShort();
             m_borderWidth = reader.ReadFloat();
             m_borderHeight = reader.ReadFloat();
+
+            // Dead Space has two more values before the chunk id
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace))
+                m_extra = new[] { reader.ReadFloat(), reader.ReadFloat() };
+
             m_chunkId = reader.ReadGuid();
 
             if (m_version >= 3)
@@ -94,6 +105,7 @@ namespace AtlasTexturePlugin
             m_unknown = other.m_unknown;
             m_borderWidth = other.m_borderWidth;
             m_borderHeight = other.m_borderHeight;
+            m_extra = other.m_extra;
             m_chunkId = other.m_chunkId;
             m_data = other.m_data;
             resMeta = other.resMeta;
@@ -129,6 +141,29 @@ namespace AtlasTexturePlugin
             }
         }
 
+        public TextureUtils.DDSHeader CreateDDSHeader()
+        {
+            TextureUtils.DDSHeader header = new TextureUtils.DDSHeader
+            {
+                dwHeight = m_height,
+                dwWidth = m_width,
+                dwMipMapCount = MipCount,
+                dwPitchOrLinearSize = (int)m_data.Length,
+                ddspf = { dwFourCC = 0x35545844 }
+            };
+
+            if (Format != SharpDX.DXGI.Format.BC3_UNorm)
+            {
+                header.ddspf.dwFourCC = 0x30315844;
+                header.HasExtendedHeader = true;
+                header.ExtendedHeader.dxgiFormat = Format;
+                header.ExtendedHeader.resourceDimension = SharpDX.Direct3D11.ResourceDimension.Texture2D;
+                header.ExtendedHeader.arraySize = 1;
+            }
+
+            return header;
+        }
+
         public void SetNameHash(uint nameHash)
         {
             m_nameHash = nameHash;
@@ -144,6 +179,13 @@ namespace AtlasTexturePlugin
                 writer.Write(m_unknown);
                 writer.Write(m_borderWidth);
                 writer.Write(m_borderHeight);
+
+                if (m_extra != null)
+                {
+                    foreach (float value in m_extra)
+                        writer.Write(value);
+                }
+
                 writer.Write(m_chunkId);
 
                 if (m_version >= 3)

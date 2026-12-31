@@ -191,6 +191,7 @@ namespace FrostyModManager
             // [MEC fix] older builds shipped the offline fix dll, which antivirus flags
             MirrorsEdgeOfflineFix.RemoveOldShippedCopy();
             Frosty.Core.Windows.ModManagerOptionsData.ApplyTheme();
+            OriginalLook.Apply();
             // [Fork] Icons and Font Size options
             Frosty.Core.Windows.ModManagerOptionsData.ApplyIconSet();
             Frosty.Core.Windows.ModManagerOptionsData.ApplyFontSize();

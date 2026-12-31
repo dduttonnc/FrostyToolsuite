@@ -120,7 +120,8 @@ namespace Frosty.Controls
         private static ImageSource GetTint(ImageSource original, Color color)
         {
             BitmapSource bitmap = original as BitmapSource;
-            if (bitmap == null || bitmap.IsDownloading)
+            // plugin icons are made on another thread, where only frozen ones can be used
+            if (bitmap == null || (!bitmap.IsFrozen && bitmap.IsDownloading))
                 return null;
 
             if (tints.TryGetValue(original, out Tint tint) && tint.Color == color)
@@ -142,7 +143,8 @@ namespace Frosty.Controls
             if (width == 0 || height == 0 || width > MaxIconSize || height > MaxIconSize)
                 return null;
 
-            BitmapSource source = (bitmap.Format == PixelFormats.Bgra32) ? bitmap : new FormatConvertedBitmap(bitmap, PixelFormats.Bgra32, null, 0);
+            // converted even when the format is right, because CopyPixels fails on an icon made on another thread
+            BitmapSource source = new FormatConvertedBitmap(bitmap, PixelFormats.Bgra32, null, 0);
             int stride = width * 4;
             byte[] pixels = new byte[stride * height];
             source.CopyPixels(pixels, stride, 0);

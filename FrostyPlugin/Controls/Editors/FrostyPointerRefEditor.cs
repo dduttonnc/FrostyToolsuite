@@ -178,6 +178,7 @@ namespace Frosty.Core.Controls.Editors
             moreOptionsButton.Click += OptionsButton_Click;
             popup.SelectionChanged += Popup_SelectionChanged;
             popup.DropDownOpened += Popup_DropDownOpened;
+            popup.DropDownClosed += Popup_DropDownClosed;
 
             if (baseType == null)
             {
@@ -259,6 +260,22 @@ namespace Frosty.Core.Controls.Editors
             RefreshName();
         }
 
+        private Window menuWindow;
+
+        private void Popup_DropDownClosed(object sender, EventArgs e)
+        {
+            if (menuWindow != null)
+                menuWindow.PreviewKeyDown -= CloseOnEscape;
+        }
+
+        private void CloseOnEscape(object sender, KeyEventArgs e)
+        {
+            if (e.Key != Key.Escape)
+                return;
+            popup.IsDropDownOpen = false;
+            e.Handled = true;
+        }
+
         /// <summary>
         /// Updates the popup UI
         /// </summary>
@@ -266,6 +283,10 @@ namespace Frosty.Core.Controls.Editors
         /// <param name="e"></param>
         private void Popup_DropDownOpened(object sender, EventArgs e)
         {
+            menuWindow = Window.GetWindow(this);
+            if (menuWindow != null)
+                menuWindow.PreviewKeyDown += CloseOnEscape;
+
             Popup popupMenu = (popup.Template.FindName("PART_PopupMenu", popup) as Popup);
             Button clearButton = (popupMenu.FindName("PART_ClearButton") as Button);
             Button openButton = (popupMenu.FindName("PART_OpenButton") as Button);
@@ -491,6 +512,11 @@ namespace Frosty.Core.Controls.Editors
                 return;
 
             EbxAsset asset = App.AssetManager.GetEbx(selectedAsset);
+            if (asset == null)
+            {
+                FrostyMessageBox.Show(selectedAsset.Filename + " can't be assigned, this Editor can't read it.", "Universal Frosty Editor");
+                return;
+            }
             assignFileGuid = asset.FileGuid;
 
             int count = 0;
@@ -674,22 +700,7 @@ namespace Frosty.Core.Controls.Editors
         /// Returns the editor that owns the property grid that this editor is a part of
         /// </summary>
         /// <returns></returns>
-        private FrostyAssetEditor GetParentEditor()
-        {
-            DependencyObject parent = VisualTreeHelper.GetParent(this);
-            while (!(parent.GetType().IsSubclassOf(typeof(FrostyAssetEditor)) || parent is FrostyAssetEditor))
-            {
-                if (parent is FrostyDockableWindow)
-                {
-                    parent = (parent as FrostyDockableWindow).WindowParent;
-                }
-                else
-                {
-                    parent = VisualTreeHelper.GetParent(parent);
-                }
-            }
-            return (parent as FrostyAssetEditor);
-        }
+        private FrostyAssetEditor GetParentEditor() => FrostyAssetEditor.Of(this);
 
         /// <summary>
         /// Returns the property grid item that this editor belongs to

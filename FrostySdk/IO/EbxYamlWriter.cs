@@ -55,14 +55,14 @@ namespace FrostySdk.IO
         {
             if (!isDebugInformationEnabled) return;
 
-            asset.DebugInformation.PopDebugOffset();
+            asset.DebugInformation?.PopDebugOffset();
         }
 
         public void WriteObjects()
         {
             objs.Clear();
             objs.AddRange(asset.Objects);
-            asset.DebugInformation.ResetWorkingVariables();
+            asset.DebugInformation?.ResetWorkingVariables();
 
             StringBuilder sb = new StringBuilder();
             sb.Append("File <" + asset.FileGuid.ToString() + "> :");

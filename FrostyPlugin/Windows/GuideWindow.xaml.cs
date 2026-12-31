@@ -56,9 +56,14 @@ namespace Frosty.Core.Windows
             new Guide { Title = "Replacing Sounds and Voice Lines", File = "ReplacingSounds.txt", When = HasImportableSounds }
         };
 
-        // the sound import takes SoundWaveAsset sounds; games newer than 1.0.6.3's list wait until their audio is looked at
+        // the sound import takes SoundWaveAsset sounds and Veilguard's; the other games newer than 1.0.6.3's list wait until their audio is looked at
         private static bool HasImportableSounds()
         {
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard))
+            {
+                return true;
+            }
+
             if (ProfilesLibrary.DataVersion >= (int)ProfileVersion.Fifa21 || App.AssetManager == null)
             {
                 return false;
@@ -83,7 +88,7 @@ namespace Frosty.Core.Windows
         {
             InitializeComponent();
 
-            Window mainWin = Application.Current.MainWindow;
+            Window mainWin = App.WorkWindow;
             if (mainWin != null && mainWin != this)
             {
                 Icon = mainWin.Icon;
@@ -155,6 +160,7 @@ namespace Frosty.Core.Windows
             GuideWindow window;
             if (s_open.TryGetValue(guide, out window))
             {
+                window.Owner = App.WorkWindow;
                 if (window.WindowState == WindowState.Minimized)
                 {
                     window.WindowState = WindowState.Normal;
@@ -280,7 +286,7 @@ namespace Frosty.Core.Windows
 
         private static void ShowFullSize(BitmapSource bitmap, string tip)
         {
-            Window owner = Application.Current.Windows.OfType<GuideWindow>().FirstOrDefault(w => w.IsActive) ?? Application.Current.MainWindow;
+            Window owner = Application.Current.Windows.OfType<GuideWindow>().FirstOrDefault(w => w.IsActive) ?? App.WorkWindow;
             Window window = new global::Frosty.Controls.FrostyDockableWindow
             {
                 Title = tip.Length > 0 ? tip : "Picture",

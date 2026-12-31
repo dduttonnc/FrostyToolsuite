@@ -12,6 +12,37 @@ Frosty Editor changes are in [EDITOR_CHANGELOG.md](EDITOR_CHANGELOG.md).
 
 Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[DS fix]`, `[SWBF2 fix]`, `[MEC fix]`, `[NFSU fix]` and `[SWBF fix]` for those games' own changes, `[Linux fix]` for Wine and Proton).
 
+## 3.0, not released yet
+
+### UI
+- `UILayout` has a third value, `Original`. `ModManagerOptionsData.GetLayout`, `LayoutValues` and `LayoutNames` are the one list for Options and the Themes menu. UIv1 is shown as Modern Frosty and UIv2 as Defunct, saved values unchanged (`FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyModManager/Windows/MainWindow.UIv2.cs`)
+- `FrostyThemeManager.SetLook` adds a control dictionary on top of a fixed theme and locks `Apply`. `KeepUsualControls` gives Options, Load Profile and the splash the usual controls back. The old PNG icons are used while a look is on (`FrostyControls/FrostyThemeManager.cs`, `FrostyControls/FrostyIconSet.cs`, `FrostyControls/Themes/Generic.xaml`, `FrostyModManager/Windows/PrelaunchWindow2.xaml.cs`, `FrostyModManager/Windows/SplashWindow.xaml.cs`)
+- `OriginalControls.xaml` holds the control styles from before the themes. `EnterOriginal` and `LeaveOriginal` change the main window's own values and put them back, like UIv2 does (`FrostyModManager/OriginalLook.cs` (new), `FrostyModManager/Themes/OriginalControls.xaml` (new), `FrostyModManager/Windows/MainWindow.Original.cs` (new), `FrostyModManager/Windows/MainWindow.xaml`, `FrostyModManager/Themes/Generic.xaml`, `FrostyModManager/App.xaml.cs`, `FrostyModManager/FrostyModManager.csproj`)
+- `UsePopupBar` gives every pop-up of the Original layout the dark button strip of the old message boxes, so the gray buttons stand out (`FrostyControls/FrostyThemeManager.cs`, `FrostyControls/FrostyDockableWindow.cs`)
+- `LockThemes` greys out Theme and Dragon Age Day Theme while Original is picked (`FrostyPlugin/Windows/OptionsWindow.Sidebar.cs`)
+- `UILayout` value `Unreal`. `EnterUnreal` moves the main window's own controls into the hosts of `UnrealLayout`, `LeaveUnreal` puts them back, so all layouts share one set of controls (`FrostyModManager/Windows/UnrealLayout.xaml` (new), `FrostyModManager/Windows/MainWindow.Unreal.cs` (new), `FrostyModManager/Windows/MainWindow.UIv2.cs`, `FrostyModManager/Windows/MainWindow.xaml`)
+- In Unreal the Not Installed tab borrows the drawer's own controls while it is open (`BorrowDrawer`). `UnrealMaximizedPanel` keeps which half fills the height. `ShowNexusTab` shows or hides the Nexus Catalogue placeholder tab, which only holds a line of text (`FrostyModManager/Windows/MainWindow.Unreal.cs`, `FrostyModManager/Windows/UnrealLayout.xaml`, `FrostyModManager/Windows/MainWindow.InputMods.cs`)
+- `UnrealSideBySide` puts the Mod Collection in a column of its own left of the load order, `UnrealCollectionShare` keeps the split. It only applies while both lists are docked and `RoomForBeside` says the window is wide enough, otherwise they are stacked (`FrostyModManager/Windows/MainWindow.Unreal.cs`, `FrostyModManager/Windows/UnrealLayout.xaml`)
+- `ModTilesPanel` draws the tiles and only builds the rows in view (`FrostyModManager/Controls/ModTilesPanel.cs` (new))
+- `UnrealTileSize` is `Small`, `Medium` or `Large`. Each size has its own panel and item style, Medium and Large share `TileTemplate` and only differ in `TilePictureHeight` (`FrostyModManager/Windows/UnrealLayout.xaml`, `FrostyModManager/Windows/MainWindow.Unreal.cs`)
+- `SwapLayoutTheme` keeps one theme for Unreal and one for the other layouts. `Theme` stays the one in use, also in the shared settings (`FrostyModManager/Windows/MainWindow.Unreal.cs`)
+- `FrostyWindow.TitleBarContent` puts the menus into the title bar (`FrostyControls/FrostyWindow.cs`, `FrostyControls/Themes/Generic.xaml`)
+- `UILayout` value `Workbench`. `EnterWorkbench` and `LeaveWorkbench` move the main window's own controls into the hosts of `WorkbenchLayout` and back, like Unreal does. `HasPages` is true for the layouts with their own Plugins, Dex Mods and Log pages, `HasCategoryList` still only for Defunct and Unreal (`FrostyModManager/Windows/WorkbenchLayout.xaml` (new), `FrostyModManager/Windows/MainWindow.Workbench.cs` (new), `FrostyModManager/Windows/MainWindow.UIv2.cs`, `FrostyModManager/Windows/MainWindow.FloatingPanes.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`)
+- The Mod Collection in Workbench is the usual `ModListView` with a `GridView` of its own. Its Name column fills the list until it is sized by hand, narrow lists leave out Author and Link, and Flags only shows with a mod that has one. `ModColumnSort` knows `Author` too and maps the other column names with `KeyOf`. `ModListView.ForgetHeights` drops the measured row heights when the rows of another layout take over (`FrostyModManager/Windows/WorkbenchLayout.xaml.cs` (new), `FrostyModManager/Windows/MainWindow.ListTools.cs`, `FrostyModManager/Controls/ModListView.cs`)
+- The load order and Resources are both in view in Workbench, so `QueueConflicts` waits a second and updates Resources once for several changes in a row. `ShowLoadOrder` replaces the places that picked the Applied Mods tab, which is Details in Workbench (`FrostyModManager/Windows/MainWindow.Workbench.cs`, `FrostyModManager/Windows/MainWindow.xaml.cs`)
+- `SwapLayoutTheme` has one key per layout with a theme of its own, now also `WorkbenchLayoutTheme` (`FrostyModManager/Windows/MainWindow.Unreal.cs`)
+- Theme `Workbench` (`FrostyControls/Themes/Colors/Workbench.xaml` (new), `FrostyControls/FrostyThemeManager.cs`)
+- Theme `Unreal`, and two new brushes in every theme, `SelectedSecondaryFontBrush` and `SelectedLinkBrush`. They only differ from the usual ones in Unreal, where the selected row is blue (`FrostyControls/Themes/Colors/Unreal.xaml` (new), `FrostyControls/FrostyThemeManager.cs`)
+
+### QoL
+- `ApplyMods` is the code of the Apply Mod(s) button, now shared with the right-click entries. `InstallAndApply` installs the picked files, then applies every mod that is new in `availableMods` after it, plus the installed mods that were selected with them (`FrostyModManager/Windows/MainWindow.xaml`, `FrostyModManager/Windows/MainWindow.xaml.cs`, `FrostyModManager/Windows/MainWindow.InputMods.cs`)
+
+### Bug fixes
+- Floating Panes: `FloatPanes` calls `MovePanesBelowBar` when the bar's height isn't the saved one, since it differs per layout and Font Size (`FrostyModManager/Windows/MainWindow.FloatingPanes.cs`)
+- The selected `FrostyTabItem` is SemiBold and its content inherited that after a tab change. The tab contents now set `FontWeight` Normal (`FrostyModManager/Windows/MainWindow.xaml`)
+- `FrostyAppliedMod.IsEnabled` raises `PropertyChanged`, so the grey row follows the tick box at once (`FrostyModManager/FrostyAppliedMod.cs`)
+- Maximized windows: the margin comes from the monitor's work area now. The old code only looked for the main taskbar, so other monitors got its height as an extra margin (`FrostyControls/FrostyWindow.cs`)
+
 ## 1.9 (not released yet)
 
 ### DAV

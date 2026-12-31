@@ -1,0 +1,46 @@
+<UserControl x:Class="FrostyEditor.Windows.BrowserSide"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:core="clr-namespace:Frosty.Core.Controls;assembly=FrostyCore"
+             xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
+             xmlns:windows="clr-namespace:FrostyEditor.Windows">
+    <UserControl.Resources>
+        <ResourceDictionary Source="/FrostyEditor;component/Themes/UnrealStyle.xaml"/>
+    </UserControl.Resources>
+    <StackPanel>
+        <Border Style="{StaticResource UnrealSectionStyle}" Padding="0,0,4,0">
+            <DockPanel>
+                <ToggleButton x:Name="BookmarksToggle" Template="{StaticResource UnrealTwistyTemplate}" Focusable="False" Margin="4,0,2,0" ToolTip="Show or hide the bookmarks here" Click="BookmarksToggle_Click"/>
+                <Button x:Name="AddButton" DockPanel.Dock="Right" Style="{StaticResource UnrealTinyButtonStyle}" Width="22" Height="22" ToolTip="Bookmark the picked asset (Ctrl+B)" Click="AddButton_Click">
+                    <ctrl:FrostyLineIcon Kind="bookmark-plus" Width="13" Height="13"/>
+                </Button>
+                <TextBlock Text="Bookmarks" Style="{StaticResource UnrealSectionTextStyle}"/>
+            </DockPanel>
+        </Border>
+        <Grid x:Name="BookmarksArea" Background="{DynamicResource ListBackground}">
+            <windows:BookmarkTree x:Name="Tree" Style="{StaticResource UnrealBookmarkTreeStyle}" MaxHeight="172" SelectedItemChanged="Tree_SelectedItemChanged"/>
+            <TextBlock x:Name="NoBookmarks" Margin="24,6,8,7" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource SecondaryFontBrush}" Text="Ctrl+B bookmarks the picked asset."/>
+        </Grid>
+        <ToggleButton x:Name="ChangedToggle" Focusable="False" ToolTip="Show only what your project changes">
+            <ToggleButton.Template>
+                <ControlTemplate TargetType="{x:Type ToggleButton}">
+                    <Border x:Name="back" Style="{StaticResource UnrealSectionStyle}" Padding="8,0,8,0">
+                        <DockPanel>
+                            <ctrl:FrostyLineIcon Kind="list-checks" Width="14" Height="14" Margin="0,0,8,0"/>
+                            <TextBlock DockPanel.Dock="Right" Text="{TemplateBinding Tag}" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}"/>
+                            <TextBlock Text="Changed by your project" Style="{StaticResource UnrealSectionTextStyle}"/>
+                        </DockPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="back" Property="Background" Value="{DynamicResource ControlHighlight}"/>
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="back" Property="Background" Value="{DynamicResource SubItemPressed}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </ToggleButton.Template>
+        </ToggleButton>
+    </StackPanel>
+</UserControl>

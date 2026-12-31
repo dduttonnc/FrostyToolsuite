@@ -14,6 +14,10 @@ using FrostyCore;
 using FrostySdk.Managers.Entries;
 using Frosty.Core.Windows;
 using System.Media;
+using System.Runtime.ExceptionServices;
+using System.Security;
+using System.Threading;
+using System.Windows.Threading;
 
 namespace FrostyEditor
 {
@@ -42,9 +46,21 @@ namespace FrostyEditor
 
         public static string LaunchArgs { get; private set; }
 
+        // the Editor opens with this project
+        internal static void StartWith(string project)
+        {
+            OpenProject = true;
+            LaunchArgs = project;
+        }
+
         private static bool m_openProject;
 
         private FrostyConfiguration m_defaultConfig;
+
+        // [Editor fix] for the crash copy, since Application.MainWindow can only be read on the main thread
+        internal static MainWindow EditorWindow;
+
+        private bool m_crashShown;
 
         public App()
         {
@@ -63,7 +79,7 @@ namespace FrostyEditor
             AppDomain.CurrentDomain.AssemblyResolve += CurrentDomain_AssemblyResolve;
 
             TypeLibrary.Initialize();
-            PluginManager = new PluginManager(Logger, PluginManagerType.Editor);
+            PluginManager = new PluginManager(Logger, PluginManagerType.Editor, ReplacedPlugins.Skip);
             ProfilesLibrary.Initialize(PluginManager.Profiles);
 
             NotificationManager = new NotificationManager();
@@ -71,6 +87,8 @@ namespace FrostyEditor
 #if !FROSTY_DEVELOPER
             // for displaying exception box on all unhandled exceptions
             DispatcherUnhandledException += App_DispatcherUnhandledException;
+            // [Editor fix] errors on other threads closed the Editor with no message, crash copy or crash log
+            AppDomain.CurrentDomain.UnhandledException += CurrentDomain_UnhandledException;
 #endif
             Exit += Application_Exit;
 
@@ -85,19 +103,81 @@ namespace FrostyEditor
 
         private void App_DispatcherUnhandledException(object sender, System.Windows.Threading.DispatcherUnhandledExceptionEventArgs e)
         {
+            if (Scenery.SceneryEditorWindow.Catches(e.Exception))
+            {
+                e.Handled = true;
+                return;
+            }
+            ShowCrash(e.Exception);
+        }
+
+        private void ShowCrash(Exception exp)
+        {
+            m_crashShown = true;
+
             if (MainWindow is MainWindow win)
                 win.SaveCrashCopy();
 
-            Exception exp = e.Exception;
-
-            FrostyExceptionBox.Show(exp, "Universal Frosty Editor");
+            try
+            {
+                FrostyExceptionBox.Show(exp, "Universal Frosty Editor");
+            }
+            catch (Exception)
+            {
+                ShowCrashWithoutWindow(exp);
+            }
             Environment.Exit(0);
+        }
+
+        [HandleProcessCorruptedStateExceptions, SecurityCritical]
+        private void CurrentDomain_UnhandledException(object sender, UnhandledExceptionEventArgs e)
+        {
+            Exception exp = e.ExceptionObject as Exception ?? new Exception("Unknown error");
+
+            try
+            {
+                // [Editor fix] 5 seconds for a stuck main thread to answer, not for the crash window
+                Dispatcher.Invoke(() =>
+                {
+                    if (!m_crashShown)
+                        ShowCrash(exp);
+                }, DispatcherPriority.Send, CancellationToken.None, TimeSpan.FromSeconds(5));
+
+                // [Editor fix] returning here would close the crash window of an earlier error
+                if (!Dispatcher.CheckAccess())
+                    Thread.Sleep(Timeout.Infinite);
+            }
+            catch (Exception)
+            {
+                // [Editor fix] the Editor was already closing, so only the log is written
+                if (Dispatcher.HasShutdownStarted)
+                {
+                    FrostyExceptionBox.WriteCrashLog(exp);
+                    return;
+                }
+
+                EditorWindow?.SaveCrashCopy();
+                ShowCrashWithoutWindow(exp);
+            }
+        }
+
+        private static void ShowCrashWithoutWindow(Exception exp)
+        {
+            try
+            {
+                FrostyExceptionBox.WriteCrashLog(exp);
+            }
+            catch
+            {
+            }
+            MessageBox.Show("The Editor ran into an error and has to close.\n\n" + exp.Message + "\n\nThe newest file in the CrashLogs folder has the details. If you had unsaved work, it also says where the copy was saved.",
+                "Universal Frosty Editor", MessageBoxButton.OK, MessageBoxImage.Error);
         }
 
         private static Assembly CurrentDomain_AssemblyResolve(object sender, ResolveEventArgs args)
         {
             string dllName = args.Name.Contains(",") ? args.Name.Substring(0, args.Name.IndexOf(',')) : args.Name;
-            if (dllName.StartsWith("SharpDX") || dllName.StartsWith("Newtonsoft") || dllName.StartsWith("Ookii") || dllName == "Mono.Cecil")
+            if (dllName.StartsWith("SharpDX") || dllName.StartsWith("Newtonsoft") || dllName.StartsWith("Ookii") || dllName == "GongSolutions.WPF.DragDrop" || dllName == "Mono.Cecil")
             {
                 FileInfo fi = new FileInfo(Assembly.GetExecutingAssembly().FullName);
                 return Assembly.LoadFile(fi.DirectoryName + "/ThirdParty/" + dllName + ".dll");
@@ -185,6 +265,7 @@ namespace FrostyEditor
         {
             if (!File.Exists($"{Frosty.Core.App.GlobalSettingsPath}/editor_config.json"))
             {
+                FrostyEditor.Windows.SetupWindow.IsNewUser = !File.Exists("config.json");
                 Config.UpgradeConfigs();
             }
 
@@ -197,6 +278,11 @@ namespace FrostyEditor
             EditorOptionsData.ApplyTheme();
             EditorOptionsData.ApplyColumnDividers();
             EditorOptionsData.ApplySmoothResize();
+            FrostyWindow.HasWideEdges = true;
+            FrostyWindow.SmoothAllEdges = true;
+            ToolTipSwitch.Start();
+            if (LoadProfileWindow.ReadLayout() == LoadProfileWindow.OriginalLayout)
+                StartupUri = new Uri("/FrostyEditor;component/Windows/PrelaunchWindow2.xaml", UriKind.Relative);
 
             //check args to see if it is loading a project
             if (e.Args.Length > 0) {

@@ -9,7 +9,79 @@
 
     <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="/FrostyControls;component/Themes/Generic.xaml"/>
+        <ResourceDictionary Source="/FrostyCore;component/Themes/ViewStyles.xaml"/>
     </ResourceDictionary.MergedDictionaries>
+
+    <!-- [Fork] the Unreal layout -->
+    <DataTemplate x:Key="StringRowTemplate">
+        <DockPanel Background="Transparent" ToolTip="{Binding Text}" ToolTipService.InitialShowDelay="900">
+            <TextBlock Width="96" Margin="4,0,0,0" FontFamily="Consolas" Text="{Binding IdText}" Style="{StaticResource ViewRowDimStyle}"/>
+            <TextBlock Text="{Binding OneLine}" Style="{StaticResource ViewNameStyle}"/>
+        </DockPanel>
+    </DataTemplate>
+    <ControlTemplate x:Key="UnrealStringsTemplate" TargetType="{x:Type local:FrostyLocalizedStringViewer}">
+        <Grid Background="{DynamicResource WindowBackground}" DataContext="{Binding View, RelativeSource={RelativeSource TemplatedParent}}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1.7*" MinWidth="300"/>
+                <ColumnDefinition Width="4"/>
+                <ColumnDefinition Width="*" MinWidth="220"/>
+            </Grid.ColumnDefinitions>
+            <DockPanel Background="{DynamicResource ListBackground}">
+                <Border Style="{StaticResource ViewBarStyle}">
+                    <DockPanel>
+                        <ComboBox Width="190" Height="26" Padding="8,3,5,3" Margin="0,0,8,0" VerticalAlignment="Center" ItemsSource="{Binding Kinds}" SelectedIndex="{Binding KindIndex}" ToolTip="Show only strings of one kind. The exported lists have the same strings"/>
+                        <Button x:Name="PART_Refresh" DockPanel.Dock="Right" Style="{DynamicResource UnrealIconButtonStyle}" ToolTip="Load the strings again"><ctrl:FrostyLineIcon Kind="refresh-cw"/></Button>
+                        <ctrl:FrostyWatermarkTextBox Style="{DynamicResource UnrealSearchBoxStyle}" VerticalAlignment="Center" WatermarkText="Search the text or an ID" ToolTip="A part of the text or of the ID" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged, Delay=200}"/>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource ViewHeadBarStyle}">
+                    <DockPanel Margin="6,0,18,0">
+                        <core:SortHeader Style="{StaticResource ViewSortHeaderStyle}" Width="100" Padding="4,0,0,0" Column="ID" Sort="{Binding Sort}"/>
+                        <core:SortHeader Style="{StaticResource ViewSortHeaderStyle}" Column="Text" Sort="{Binding Sort}"/>
+                    </DockPanel>
+                </Border>
+                <Border Style="{StaticResource ViewButtonBarStyle}">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" Style="{StaticResource ViewDimStyle}" Margin="10,0,8,0"/>
+                        <WrapPanel>
+                            <Button x:Name="PART_AddStringButton" Style="{DynamicResource UnrealFilledButtonStyle}" ContentTemplate="{StaticResource ViewIconTextTemplate}" Tag="plus" Content="Add String..." Margin="3" ToolTip="Add a new string"/>
+                            <Button x:Name="PART_BulkReplaceButton" Style="{DynamicResource UnrealFilledButtonStyle}" ContentTemplate="{StaticResource ViewIconTextTemplate}" Tag="replace" Content="Replace Multiple Strings..." Margin="3" ToolTip="Replace words in many strings at once"/>
+                            <Border Style="{DynamicResource UnrealSeparatorStyle}"/>
+                            <Button x:Name="PART_ImportButton" Style="{DynamicResource UnrealFilledButtonStyle}" ContentTemplate="{StaticResource ViewIconTextTemplate}" Tag="download" Content="Import String List..." Margin="3" ToolTip="Read strings from a .csv file"/>
+                            <Button x:Name="PART_ExportButton" Style="{DynamicResource UnrealFilledButtonStyle}" ContentTemplate="{StaticResource ViewIconTextTemplate}" Tag="upload" Content="Export String List..." Margin="3" ToolTip="Write the strings to a .csv file"/>
+                            <Button x:Name="PART_ExportLogButton" Style="{DynamicResource UnrealFilledButtonStyle}" ContentTemplate="{StaticResource ViewIconTextTemplate}" Tag="file-text" Content="Export Usage List..." Margin="3" ToolTip="Write a .txt file with the strings and the assets that use them. This takes a while"/>
+                        </WrapPanel>
+                    </DockPanel>
+                </Border>
+                <Grid>
+                    <ListBox Style="{StaticResource ViewRowListStyle}" ItemTemplate="{StaticResource StringRowTemplate}" ItemsSource="{Binding Rows}" SelectedItem="{Binding Picked}" core:ViewList.ShowsPicked="True">
+                        <ListBox.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Copy Text" Command="{Binding CopyCommand}"/>
+                                <MenuItem Header="Paste Text" Command="{Binding PasteCommand}"/>
+                                <MenuItem Header="Copy ID" Command="{Binding CopyIdCommand}"/>
+                                <Separator/>
+                                <MenuItem Header="Revert" Command="{Binding RevertCommand}"/>
+                            </ContextMenu>
+                        </ListBox.ContextMenu>
+                    </ListBox>
+                    <TextBlock Text="{Binding EmptyText}" Style="{StaticResource ViewEmptyStyle}"/>
+                </Grid>
+            </DockPanel>
+            <GridSplitter Grid.Column="1" Style="{DynamicResource DockSplitterStyle}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ResizeBehavior="PreviousAndNext"/>
+            <DockPanel Grid.Column="2" Background="{DynamicResource ListBackground}">
+                <Border Style="{StaticResource ViewBarStyle}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{DynamicResource UnrealFilledButtonStyle}" ContentTemplate="{StaticResource ViewIconTextTemplate}" Tag="rotate-ccw" Content="Revert" Height="26" Margin="6,0,0,0" Command="{Binding RevertCommand}" ToolTip="Back to the game's text"/>
+                        <Button DockPanel.Dock="Right" Style="{DynamicResource UnrealIconButtonStyle}" Command="{Binding PasteCommand}" ToolTip="Put the copied text in place of this one"><ctrl:FrostyLineIcon Kind="clipboard-paste"/></Button>
+                        <Button DockPanel.Dock="Right" Style="{DynamicResource UnrealIconButtonStyle}" Command="{Binding CopyCommand}" ToolTip="Copy this text, to paste it into another string"><ctrl:FrostyLineIcon Kind="copy"/></Button>
+                        <TextBlock Text="{Binding Title}" Style="{StaticResource ViewTitleStyle}"/>
+                    </DockPanel>
+                </Border>
+                <TextBox x:Name="PART_LocalizedString" Text="{Binding Typed, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding HasPicked}" AcceptsReturn="True" BorderThickness="0" Padding="12,10" FontSize="14" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" ToolTipService.InitialShowDelay="900" ToolTip="Type to change the text. It counts as soon as you click somewhere else or save"/>
+            </DockPanel>
+        </Grid>
+    </ControlTemplate>
 
     <!-- FrostyLocalizedStringViewer -->
     <Style TargetType="{x:Type local:FrostyLocalizedStringViewer}">
@@ -148,7 +220,7 @@
                                                                     <ColumnDefinition Width="22"/>
                                                                     <ColumnDefinition Width="*"/>
                                                                 </Grid.ColumnDefinitions>
-                                                                <Image Grid.Column="0" Width="14" Source="/FrostyEditor;component/Images/Copy.png"/>
+                                                                <Image Grid.Column="0" Width="14" Source="/FrostyCore;component/Images/Copy.png"/>
                                                                 <TextBlock Grid.Column="1" Text="Copy" Margin="0,0,4,0"/>
                                                             </Grid>
                                                         </Button.Content>
@@ -160,7 +232,7 @@
                                                                     <ColumnDefinition Width="22"/>
                                                                     <ColumnDefinition Width="*"/>
                                                                 </Grid.ColumnDefinitions>
-                                                                <Image Grid.Column="0" Width="14" Source="/FrostyEditor;component/Images/Paste.png"/>
+                                                                <Image Grid.Column="0" Width="14" Source="/FrostyCore;component/Images/Paste.png"/>
                                                                 <TextBlock Grid.Column="1" Text="Paste" Margin="0,0,4,0"/>
                                                             </Grid>
                                                         </Button.Content>
@@ -190,6 +262,11 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+        <Style.Triggers>
+            <Trigger Property="core:EditorLook.IsUnreal" Value="True">
+                <Setter Property="Template" Value="{StaticResource UnrealStringsTemplate}"/>
+            </Trigger>
+        </Style.Triggers>
     </Style>
 
 </ResourceDictionary>

@@ -57,7 +57,7 @@ namespace FrostyModManager
                 if (!V2FlatList)
                     view.GroupDescriptions.Add(groups);
                 v2Sort.Grouping = V2FlatList ? null : modCategories;
-                view.CustomSort = AvailableModsSort(v2 ? (IComparer)v2Sort : modCategories);
+                view.CustomSort = AvailableModsSort(HasCategoryList ? (IComparer)v2Sort : modCategories);
             }
 
             GongSolutions.Wpf.DragDrop.DragDrop.SetIsDragSource(availableModsList, modCategories.Manual);
@@ -573,7 +573,11 @@ namespace FrostyModManager
         {
             ICollectionView view = CollectionViewSource.GetDefaultView(availableModsList.ItemsSource);
             if (view?.Groups == null)
+            {
+                if (V2FlatList)
+                    SetAllV2CategoriesFolded(!expanded);
                 return;
+            }
 
             if (!listSearched && foldedModGroups != null)
             {
@@ -645,6 +649,7 @@ namespace FrostyModManager
 
         private void SaveColumnWidths()
         {
+            SaveWorkbenchColumns();
             List<string> widths = new List<string>();
             foreach (GridViewColumn column in availableGridView.Columns)
             {
@@ -658,6 +663,12 @@ namespace FrostyModManager
 
         private void resetColumnsMenuItem_Click(object sender, RoutedEventArgs e)
         {
+            if (workbench)
+            {
+                wb.ResetColumns();
+                return;
+            }
+
             foreach (GridViewColumn column in availableGridView.Columns)
             {
                 if (column.Header is string header && defaultColumnWidths.TryGetValue(header, out double width))
@@ -906,7 +917,10 @@ namespace FrostyModManager
             string path = value as string;
             bool nested = ModCategoryGrouping.Nested && path != null;
             if (parameter as string == "margin")
-                return new Thickness(6 + (nested ? 18 * (ModCategoryGrouping.Depth(path) - 1) : 0), 5, 0, 3);
+            {
+                double left = nested ? 18 * (ModCategoryGrouping.Depth(path) - 1) : 0;
+                return OriginalLook.IsOn ? new Thickness(left + 1, 1, 1, 1) : new Thickness(left + 6, 5, 0, 3);
+            }
             if (parameter as string == "tip")
                 return path == ModCategoryGrouping.RootDescriptionCategory ? MainWindow.SwapLibraryGroupTip : null;
             if (parameter as string == "swapLink")

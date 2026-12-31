@@ -43,7 +43,7 @@ namespace FrostySdk.Ebx
             if (offsetKeyStack.Count > 0)
             {
                 string suffix = offsetKeyStack.Pop();
-                if (offsetKey.EndsWith(suffix))
+                if (offsetKey.EndsWith(suffix, System.StringComparison.Ordinal))
                 {
                     offsetKey = offsetKey.Substring(0, offsetKey.Length - suffix.Length);
                 }

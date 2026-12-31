@@ -8,6 +8,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using Frosty.Controls;
 using Frosty.Core.Bookmarks;
 using System.Linq;
 using Frosty.Hash;
@@ -114,6 +115,7 @@ namespace Frosty.Core.Controls
             AssetPath path = (AssetPath)MemberwiseClone();
             path.Children = new List<AssetPath>();
             path.Entries = new List<AssetEntry>();
+            path.count = -1;
 
             if (keepVisualState && Clone != null)
             {
@@ -180,6 +182,10 @@ namespace Frosty.Core.Controls
             }
         }
 
+        // with all folders below, counted once
+        public int Count => count < 0 ? count = GetEntryCount() : count;
+        private int count = -1;
+
         public int GetEntryCount()
         {
             return Entries.Count + Children.Aggregate(0, (acc, i) => acc + i.GetEntryCount());
@@ -209,11 +215,14 @@ namespace Frosty.Core.Controls
     [TemplatePart(Name = PART_TypeChips, Type = typeof(ItemsControl))]
     [TemplatePart(Name = PART_FilterHelpButton, Type = typeof(Button))]
     [TemplatePart(Name = PART_FilterHelpPopup, Type = typeof(Popup))]
-    public class FrostyDataExplorer : Control
+    public partial class FrostyDataExplorer : Control
     {
         public string FilteredText { get => m_filterTextBox.Text; }
 
         public Func<AssetEntry, bool> EntryFilterFunction { get; set; } = null;
+
+        // [Fork] narrows the list like a search does, so open folders stay open. Call RefreshAll after a change
+        public Func<AssetEntry, bool> SearchFunction { get; set; } = null;
 
         private const string PART_ShowOnlyModifiedCheckBox = "PART_ShowOnlyModifiedCheckBox";
         private const string PART_FilterTextBox = "PART_FilterTextBox";
@@ -265,6 +274,8 @@ namespace Frosty.Core.Controls
         {
             public string Name { get; }
             public int Count { get; }
+            // [Fork] has a button of its own in the Content Browser
+            public bool IsQuick { get; set; }
             public string Label => Name + "  (" + Count + ")";
 
             public bool IsChecked
@@ -318,6 +329,9 @@ namespace Frosty.Core.Controls
                 ctrl.m_assetListView.SelectedItem = null;
             ctrl.CreateAssetPathMapping();
             ctrl.UpdateTreeView();
+            // the new tree is closed
+            if (ctrl.IsBrowser && ctrl.ItemsSource != null && ctrl.browsed != null)
+                ctrl.ShowInTree(ctrl.browsed);
         }
         #endregion
 
@@ -504,7 +518,7 @@ namespace Frosty.Core.Controls
         #endregion
 
         #region -- TileZoom --
-        public static readonly DependencyProperty TileZoomProperty = DependencyProperty.Register(nameof(TileZoom), typeof(double), typeof(FrostyDataExplorer), new FrameworkPropertyMetadata(50.0));
+        public static readonly DependencyProperty TileZoomProperty = DependencyProperty.Register(nameof(TileZoom), typeof(double), typeof(FrostyDataExplorer), new FrameworkPropertyMetadata(50.0, (o, e) => ((FrostyDataExplorer)o).KeepTileOptions()));
         public double TileZoom
         {
             get => (double)GetValue(TileZoomProperty);
@@ -522,7 +536,10 @@ namespace Frosty.Core.Controls
         private static void OnGridViewChanged(DependencyObject o, DependencyPropertyChangedEventArgs e)
         {
             FrostyDataExplorer ctrl = o as FrostyDataExplorer;
-            ctrl.UpdateViewType();
+            ctrl.setCount = 0;
+            if (ctrl.m_assetListView != null)
+                ctrl.UpdateViewType();
+            ctrl.KeepTileOptions();
         }
         #endregion
 
@@ -585,6 +602,7 @@ namespace Frosty.Core.Controls
         private string m_prevKeywordText = "";
         private string m_lastExpandSignature = "";
         private readonly HashSet<string> m_autoExpandedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> m_matchedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         private BookmarkContext m_bookmarkContext;
 
@@ -605,6 +623,10 @@ namespace Frosty.Core.Controls
         {
             base.OnApplyTemplate();
 
+            // [Fork] the other layout of the Editor brings a new template, and the search stays
+            string filterText = m_filterTextBox?.Text ?? "", keywordText = m_keywordTextBox?.Text ?? "";
+            IsVisibleChanged -= FrostyDataExplorer_IsVisibleChanged;
+
             m_filterTextBox = GetTemplateChild(PART_FilterTextBox) as TextBox;
             m_assetTreeView = GetTemplateChild(PART_AssetTreeView) as TreeView;
             m_assetListView = GetTemplateChild(PART_AssetListView) as ListView;
@@ -613,8 +635,11 @@ namespace Frosty.Core.Controls
             m_assetTreeView.PreviewMouseRightButtonDown += assetTreeView_PreviewMouseRightButtonDown;
             m_filterTextBox.KeyUp += FilterTextBox_KeyUp;
             m_filterTextBox.LostFocus += FilterTextBox_LostFocus;
+            m_filterTextBox.TextChanged += FilterTextBox_TextChanged;
             m_assetListView.SelectionChanged += assetListView_SelectionChanged;
             m_assetListView.PreviewMouseWheel += AssetList_MouseWheel;
+            m_assetListView.KeyDown += AssetList_KeyDown;
+            ViewList.OnMiddleClick(m_assetListView, item => AssetMiddleClick?.Invoke((AssetEntry)item));
             IsVisibleChanged += FrostyDataExplorer_IsVisibleChanged;
 
             m_keywordTextBox = GetTemplateChild(PART_KeywordTextBox) as TextBox;
@@ -622,6 +647,16 @@ namespace Frosty.Core.Controls
             {
                 m_keywordTextBox.KeyUp += FilterTextBox_KeyUp;
                 m_keywordTextBox.LostFocus += FilterTextBox_LostFocus;
+                m_keywordTextBox.TextChanged += FilterTextBox_TextChanged;
+            }
+            // the Content Browser has one box for both
+            m_filterTextBox.Text = m_keywordTextBox == null ? (filterText + " " + keywordText).Trim() : filterText;
+            if (m_keywordTextBox != null)
+                m_keywordTextBox.Text = keywordText;
+            foreach (TextBox box in new[] { m_filterTextBox, m_keywordTextBox })
+            {
+                if (box is FrostyWatermarkTextBox clearable)
+                    clearable.Cleared += (s, e) => ApplyFilterIfChanged();
             }
 
             m_typePickerButton = GetTemplateChild(PART_TypePickerButton) as Button;
@@ -670,8 +705,11 @@ namespace Frosty.Core.Controls
             BindingOperations.SetBinding(m_tileView, PlainView.ItemWidthProperty, b);
             BindingOperations.SetBinding(m_tileView, PlainView.ItemHeightProperty, b);
 
+            if (GetTemplateChild("gridHelper3") != null)
+                m_detailView.Columns.Add(new GridViewColumn() { Header = new GridViewColumnHeader() { Content = "Folder", Tag = "Path" }, CellTemplate = FindResource("PathCellTemplate") as DataTemplate });
+
             int i = 0;
-            foreach (GridViewColumn column in (m_assetListView.View as GridView).Columns)
+            foreach (GridViewColumn column in m_detailView.Columns)
             {
                 b = new Binding("ActualWidth") { ElementName = "gridHelper" + (i + 1) };
                 BindingOperations.SetBinding(column, GridViewColumn.WidthProperty, b);
@@ -684,20 +722,31 @@ namespace Frosty.Core.Controls
                     column.HeaderTemplate = FindResource("assetListViewAscendingSorting") as DataTemplate;
                     m_lastSortHeader = header;
                     m_lastSortDirection = ListSortDirection.Ascending;
-                    i++;
                 }
+                i++;
             }
 
-            // default listView sort to name
-            m_assetListView.Items.SortDescriptions.Add(new SortDescription("DisplayName", m_lastSortDirection));
+            // default listView sort to name. The Content Browser sorts by itself, this way takes half a minute for all assets of Veilguard
+            if (!IsBrowser)
+                m_assetListView.Items.SortDescriptions.Add(new SortDescription("DisplayName", m_lastSortDirection));
             if (MultiSelect)
                 m_assetListView.SelectionMode = SelectionMode.Extended;
 
+            m_assetTreeView.Items.SortDescriptions.Add(new SortDescription("PathName", ListSortDirection.Ascending));
+            isSettingUp = true;
             if (m_assetPathMapping.Count == 0 && ItemsSource != null)
             {
                 CreateAssetPathMapping();
                 UpdateTreeView();
             }
+            else if (m_assetPathMapping.Count > 0)
+            {
+                ApplyFilterIfChanged();
+                UpdateTreeView();
+            }
+            isSettingUp = false;
+            if (IsBrowser)
+                SetUpBrowser();
 
             if (IsVisible && m_bookmarkContext != null)
             {
@@ -734,8 +783,14 @@ namespace Frosty.Core.Controls
             }
         }
 
+        // [Fork] the Unreal layout brings a closed list to the front
+        public event EventHandler<AssetEntry> AssetSought;
+
         public void SelectAsset(AssetEntry entry)
         {
+            if (entry != null)
+                AssetSought?.Invoke(this, entry);
+
             if (m_assetTreeView == null)
             {
                 SelectedAsset = entry;
@@ -750,6 +805,15 @@ namespace Frosty.Core.Controls
             }
 
             SetValue(ShowOnlyModifiedProperty, false);
+            if (IsBrowser)
+            {
+                AsOneStop(() =>
+                {
+                    ClearFilter();
+                    BrowseTo(entry);
+                });
+                return;
+            }
             ClearFilter();
 
             AssetPath selectedPath = m_assetPathMapping["/" + entry.Path];
@@ -799,6 +863,15 @@ namespace Frosty.Core.Controls
             SelectedAsset = entry;
         }
 
+        // [Fork] Enter opens the picked asset like a double-click
+        private void AssetList_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key != Key.Enter || e.IsRepeat || Keyboard.Modifiers != ModifierKeys.None || SelectedAsset == null)
+                return;
+            e.Handled = true;
+            DoubleClickSelectedAsset();
+        }
+
         public void DoubleClickSelectedAsset()
         {
             if (SelectedAsset == null)
@@ -829,7 +902,7 @@ namespace Frosty.Core.Controls
 
         public void FocusFilter()
         {
-            m_filterTextBox.Focus();
+            m_filterTextBox?.Focus();
         }
 
         private void assetTreeView_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
@@ -852,9 +925,19 @@ namespace Frosty.Core.Controls
 
         public bool IsShownBySearch(AssetEntry entry) => ShouldDisplayAsset(entry);
 
+        // the tree picks its first row when the picked one goes
+        private bool isFillingTree;
+
         private void assetTreeView_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
         {
             m_selectedPath = m_assetTreeView.SelectedItem as AssetPath;
+            if (IsBrowser)
+            {
+                AssetPath folder = BaseOf(m_selectedPath);
+                if (folder != null && folder != browsed && !isFillingTree)
+                    OpenFolder(folder, true);
+                return;
+            }
             SelectedPath = string.IsNullOrEmpty(m_selectedPath?.FullPath) ? "" : m_selectedPath.FullPath.Remove(0, 1);
 
             UpdateListView(m_selectedPath);
@@ -887,11 +970,15 @@ namespace Frosty.Core.Controls
             }
 
             if (changed)
+            {
                 UpdateTreeView();
+                AddStop();
+            }
         }
 
         private void ApplyFilterIfChanged()
         {
+            typingTimer?.Stop();
             bool changed = false;
             if (m_filterTextBox.Text != m_prevFilterText)
             {
@@ -918,9 +1005,12 @@ namespace Frosty.Core.Controls
             if (changed)
             {
                 Mouse.OverrideCursor = Cursors.Wait;
+                System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
                 try
                 {
                     UpdateTreeView();
+                    searchTime = watch.ElapsedMilliseconds;
+                    AddStop();
                 }
                 finally
                 {
@@ -932,6 +1022,8 @@ namespace Frosty.Core.Controls
         private void FilterTextBox_LostFocus(object sender, RoutedEventArgs e)
         {
             ApplyFilterIfChanged();
+            if (IsBrowser)
+                LastSearches.Keep(SearchPlace, m_filterTextBox.Text);
         }
 
         private void FilterTextBox_KeyUp(object sender, KeyEventArgs e)
@@ -939,6 +1031,8 @@ namespace Frosty.Core.Controls
             if (e.Key == Key.Enter)
             {
                 ApplyFilterIfChanged();
+                if (IsBrowser)
+                    LastSearches.Keep(SearchPlace, m_filterTextBox.Text);
             }
         }
 
@@ -1031,6 +1125,9 @@ namespace Frosty.Core.Controls
                 m_pickedTypes.Remove(choice);
             }
             UpdateTypePickerLabel();
+            // the type buttons of the Content Browser work at once
+            if (IsBrowser && m_typePickerPopup?.IsOpen != true)
+                ApplyFilterIfChanged();
         }
 
         private void BuildTypeChoices(Dictionary<string, int> typeCounts)
@@ -1058,6 +1155,7 @@ namespace Frosty.Core.Controls
 
             CollectionViewSource.GetDefaultView(m_typeChoices)?.Refresh();
             UpdateTypePickerLabel();
+            UpdateQuickTypes();
         }
 
         private void UpdateTypePickerLabel()
@@ -1086,8 +1184,15 @@ namespace Frosty.Core.Controls
             if (column == m_lastSortHeader)
                 sortDir = 1 - m_lastSortDirection;
 
-            m_assetListView.Items.SortDescriptions.Clear();
-            m_assetListView.Items.SortDescriptions.Add(new SortDescription(sortBy, sortDir));
+            if (IsBrowser)
+            {
+                SortBrowser(sortBy, sortDir == ListSortDirection.Descending);
+            }
+            else
+            {
+                m_assetListView.Items.SortDescriptions.Clear();
+                m_assetListView.Items.SortDescriptions.Add(new SortDescription(sortBy, sortDir));
+            }
 
             if (m_lastSortHeader != null)
                 m_lastSortHeader.Column.HeaderTemplate = FindResource("assetListViewNoSorting") as DataTemplate;
@@ -1113,6 +1218,8 @@ namespace Frosty.Core.Controls
             m_assetPathMapping.Add("__root__", parent);
             m_assetPathMapping.Add("/", root);
             Dictionary<string, int> typeCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            // [Editor fix] the path is taken apart once per folder, not for each of its assets
+            Dictionary<string, AssetPath> folders = new Dictionary<string, AssetPath>();
 
             foreach (AssetEntry entry in ItemsSource)
             {
@@ -1124,7 +1231,14 @@ namespace Frosty.Core.Controls
                     typeCounts[entry.Type] = typeCount + 1;
                 }
 
-                string[] arr = entry.Path.Split(new char[] { '/' }, StringSplitOptions.RemoveEmptyEntries);
+                string entryPath = entry.Path;
+                if (folders.TryGetValue(entryPath, out AssetPath folder))
+                {
+                    folder.Entries.Add(entry);
+                    continue;
+                }
+
+                string[] arr = entryPath.Split(new char[] { '/' }, StringSplitOptions.RemoveEmptyEntries);
                 AssetPath next = arr.Length > 0 ? parent : root;
 
                 foreach (string path in arr)
@@ -1150,17 +1264,15 @@ namespace Frosty.Core.Controls
                 }
 
                 next.Entries.Add(entry);
+                folders.Add(entryPath, next);
             }
-
-            m_assetTreeView.ItemsSource = parent.Children;
-            m_assetTreeView.Items.SortDescriptions.Add(new SortDescription("PathName", ListSortDirection.Ascending));
 
             BuildTypeChoices(typeCounts);
         }
 
         private bool ShouldDisplayAsset(AssetEntry entry)
         {
-            return entry != null &&
+            return entry != null && (SearchFunction == null || SearchFunction(entry)) &&
                 (!ShowOnlyModified || entry.IsModified) && (m_appliedTypes.Count == 0 || m_appliedTypes.Contains(entry.Type ?? "")) && FilterKeywords(entry.Name) && FilterText(entry.Name, entry);
         }
 
@@ -1194,8 +1306,10 @@ namespace Frosty.Core.Controls
                 ExpandLimitHit = false;
 
             m_assetTreeView.SelectedValuePath = String.Empty;
+            isFillingTree = true;
             m_assetTreeView.ItemsSource = newRoot?.Children;
-            m_assetTreeView.Items.Refresh();
+            isFillingTree = false;
+            RefreshBrowser();
         }
 
         private static string PathKey(AssetPath path) => path.IsRoot ? "/" : path.FullPath;
@@ -1203,10 +1317,15 @@ namespace Frosty.Core.Controls
         // [Fork] opens the tree to the matches of a new search, and closes what the last search opened
         private void UpdateMatchExpansion(AssetPath newRoot)
         {
-            string signature = (m_filter.Count == 0 ? "" : m_prevFilterText.Trim()) + "\n" + string.Join(" ", m_keywords) + "\n" + string.Join(" ", m_appliedTypes.OrderBy(t => t, StringComparer.OrdinalIgnoreCase));
+            string signature = (m_filter.Count == 0 ? "" : m_prevFilterText.Trim()) + "\n" + string.Join(" ", m_keywords) + "\n" + string.Join(" ", m_appliedTypes.OrderBy(t => t, StringComparer.OrdinalIgnoreCase)) + "\n" + ShowOnlyModified;
             if (signature == m_lastExpandSignature)
+            {
+                if (ExpandMatches && ShowOnlyModified)
+                    ExpandNewMatches(newRoot);
                 return;
+            }
             m_lastExpandSignature = signature;
+            m_matchedPaths.Clear();
 
             if (m_autoExpandedPaths.Count > 0)
             {
@@ -1222,11 +1341,33 @@ namespace Frosty.Core.Controls
             }
 
             ExpandLimitHit = false;
-            if (!ExpandMatches || signature == "\n\n")
+            if (!ExpandMatches || !HasActiveSearch)
                 return;
 
             ExpandLimitHit = ExpandBreadthFirst(newRoot.Children, ExpandMatchesRowBudget, m_autoExpandedPaths);
+            if (ShowOnlyModified)
+                m_matchedPaths.UnionWith(Below(newRoot).Select(PathKey));
         }
+
+        // one more asset changed while only the changed ones show: opens the way to it and leaves the other folders alone
+        private void ExpandNewMatches(AssetPath newRoot)
+        {
+            List<AssetPath> added = Below(newRoot).Where(path => m_matchedPaths.Add(PathKey(path))).ToList();
+            if (added.Count > ExpandMatchesRowBudget)
+                return;
+            foreach (AssetPath path in added)
+            {
+                for (AssetPath above = path.Parent; above?.Clone != null; above = above.Parent)
+                {
+                    if (above.Clone.IsExpanded)
+                        continue;
+                    above.Clone.IsExpanded = true;
+                    m_autoExpandedPaths.Add(PathKey(above));
+                }
+            }
+        }
+
+        private static IEnumerable<AssetPath> Below(AssetPath path) => path.Children.SelectMany(child => new[] { child }.Concat(Below(child)));
 
         // opens folders top down until the next one would pass the row budget; true when some stayed closed
         private bool ExpandBreadthFirst(IEnumerable<AssetPath> top, int rowBudget, HashSet<string> opened)
@@ -1345,11 +1486,17 @@ namespace Frosty.Core.Controls
 
             SelectedAsset = selectedItem as AssetEntry;
             SelectionChanged?.Invoke(this, new RoutedEventArgs());
+            UpdateCountText();
         }
 
         private void AssetList_MouseWheel(object sender, MouseWheelEventArgs e)
         {
-            if (Keyboard.IsKeyDown(Key.LeftCtrl))
+            if (IsBrowser && Keyboard.Modifiers == ModifierKeys.Control)
+            {
+                ZoomTiles(e.Delta);
+                e.Handled = true;
+            }
+            else if (Keyboard.IsKeyDown(Key.LeftCtrl))
             {
                 double newZoom = TileZoom + (e.Delta / 10.0);
                 if (TileZoom == 50.0 && newZoom > TileZoom && GridView)
