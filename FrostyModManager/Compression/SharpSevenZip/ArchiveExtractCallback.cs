@@ -261,7 +261,7 @@ namespace SharpSevenZip
 
                         try
                         {
-                            fileName = Path.Combine(RemoveIllegalCharacters(_directory, true), RemoveIllegalCharacters(_directoryStructure ? entryName : Path.GetFileName(entryName)));
+                            fileName = Path.Combine(RemoveIllegalCharacters(_directory, true), RemoveIllegalCharacters(_directoryStructure ? entryName : entryName.Substring(entryName.LastIndexOfAny(new[] { '\\', '/' }) + 1)));
 
                             if (string.IsNullOrEmpty(fileName))
                             {
@@ -440,19 +440,11 @@ namespace SharpSevenZip
                         AddException(new ExtractionFailedException($"Unexpected operation result: {operationResult}"));
                         break;
                 }
+                CloseFileStream();
             }
             else
             {
-                if (_fileStream != null && !_fileIndex.HasValue)
-                {
-                    try
-                    {
-                        _fileStream.BytesWritten -= IntEventArgsHandler;
-                        _fileStream.Dispose();
-                    }
-                    catch (ObjectDisposedException) { }
-                    _fileStream = null;
-                }
+                CloseFileStream();
 
                 var iea = new FileInfoEventArgs(_extractor.ArchiveFileData[_currentIndex], PercentDoneEventArgs.ProducePercentDone(_doneRate));
                 FileExtractionFinished?.Invoke(this, iea);
@@ -465,6 +457,21 @@ namespace SharpSevenZip
         }
 
         #endregion
+
+        // [Fork] a damaged file stayed open
+        private void CloseFileStream()
+        {
+            if (_fileStream != null && !_fileIndex.HasValue)
+            {
+                try
+                {
+                    _fileStream.BytesWritten -= IntEventArgsHandler;
+                    _fileStream.Dispose();
+                }
+                catch (ObjectDisposedException) { }
+                _fileStream = null;
+            }
+        }
 
         /// <inheritdoc />
         public int CryptoGetTextPassword(out string password)

@@ -67,6 +67,8 @@ namespace FrostyEditor.Windows
 
             dexResource = ModSettings.DEXResource;
 
+            noImportCheckBox.IsChecked = ModSettings.BlocksImport;
+
             if (dexResource != null || ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard))
             {
                 dockPanelDex.Visibility = System.Windows.Visibility.Visible;
@@ -291,6 +293,10 @@ namespace FrostyEditor.Windows
             ModSettings.Link = modPageLinkTextBox.Text;
             ModSettings.DexResourceName = modDEXResourceNameTextBox.Text;
             ModSettings.DEXResource = dexResource;
+            // only a choice that differs from the setting in Options is kept, in case the export is cancelled
+            ModSettings.NoEditorImport = null;
+            if (noImportCheckBox.IsChecked != ModSettings.BlocksImport)
+                ModSettings.NoEditorImport = noImportCheckBox.IsChecked;
             ModSettings.Icon = iconImageButton.GetImage();
             ModSettings.SetScreenshot(0, ssImageButton1.GetImage());
             ModSettings.SetScreenshot(1, ssImageButton2.GetImage());
@@ -299,6 +305,11 @@ namespace FrostyEditor.Windows
 
             DialogResult = true;
             Close();
+        }
+
+        private void noImportCheckBox_Changed(object sender, System.Windows.RoutedEventArgs e)
+        {
+            noImportText.Visibility = noImportCheckBox.IsChecked == true ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
         }
 
         private bool FrostyImageButton_OnValidate(object sender, FileInfo fi, BitmapImage bimage)

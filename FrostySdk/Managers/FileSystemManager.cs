@@ -351,7 +351,7 @@ namespace FrostySdk
             }
         }
 
-        public void WriteInitFs(string source, string dest, ConcurrentDictionary<string, DbObject> modifiedFsFiles)
+        public void WriteInitFs(string source, string dest, ConcurrentDictionary<string, DbObject> modifiedFsFiles, Action<string, DbObject> edit = null)
         {
             FileInfo baseFi = new FileInfo(source);
             if (baseFi.Exists)
@@ -425,6 +425,17 @@ namespace FrostySdk
                         fsFiles[kv.Key] = kv.Value;
                     }
                 }
+
+                if (edit != null)
+                {
+                    foreach (KeyValuePair<string, DbObject> kv in fsFiles)
+                        edit(kv.Key, kv.Value);
+                }
+
+                // an earlier copy of a write protected file is write protected too
+                FileInfo destFi = new FileInfo(dest);
+                if (destFi.Exists)
+                    destFi.IsReadOnly = false;
 
                 using (DbWriter writer = new DbWriter(new FileStream(dest, FileMode.Create, FileAccess.Write)))
                 {

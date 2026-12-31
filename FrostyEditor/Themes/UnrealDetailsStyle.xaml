@@ -1,0 +1,847 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
+                    xmlns:core="clr-namespace:Frosty.Core.Controls;assembly=FrostyCore"
+                    xmlns:editors="clr-namespace:Frosty.Core.Controls.Editors;assembly=FrostyCore"
+                    xmlns:windows="clr-namespace:FrostyEditor.Windows">
+
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/FrostyEditor;component/Themes/UnrealBrowserStyle.xaml"/>
+    </ResourceDictionary.MergedDictionaries>
+
+    <!-- [Fork] the property rows of the Unreal layout. The names that start with PART_ are the ones of the Original rows -->
+
+    <Style x:Key="UnrealRowButtonStyle" TargetType="{x:Type Button}">
+        <Setter Property="OverridesDefaultStyle" Value="True"/>
+        <Setter Property="Foreground" Value="{DynamicResource SecondaryFontBrush}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Width" Value="22"/>
+        <Setter Property="Height" Value="22"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource UnrealFocusStyle}"/>
+        <Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type Button}">
+                    <Border x:Name="back" Background="{TemplateBinding Background}" CornerRadius="3" SnapsToDevicePixels="True">
+                        <ContentPresenter x:Name="content" Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="back" Property="Background" Value="{DynamicResource ControlHighlight}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource FontColor}"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="back" Property="Background" Value="{DynamicResource ControlPressed}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="content" Property="Opacity" Value="0.35"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="UnrealRowTextButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource UnrealRowButtonStyle}">
+        <Setter Property="Foreground" Value="{DynamicResource FontColor}"/>
+        <Setter Property="Background" Value="{DynamicResource ControlBackground}"/>
+        <Setter Property="Width" Value="Auto"/>
+        <Setter Property="Padding" Value="9,0,9,0"/>
+    </Style>
+    <!-- an entry in the menu of a link -->
+    <Style x:Key="UnrealRowMenuButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource UnrealRowButtonStyle}">
+        <Setter Property="Foreground" Value="{DynamicResource FontColor}"/>
+        <Setter Property="Width" Value="Auto"/>
+        <Setter Property="Height" Value="26"/>
+        <Setter Property="HorizontalContentAlignment" Value="Left"/>
+        <Setter Property="Padding" Value="8,0,8,0"/>
+    </Style>
+
+    <ContextMenu x:Key="UnrealRowTextMenu">
+        <MenuItem Header="Cut" InputGestureText="Ctrl+X" Command="ApplicationCommands.Cut"/>
+        <MenuItem Header="Copy" InputGestureText="Ctrl+C" Command="ApplicationCommands.Copy"/>
+        <MenuItem Header="Paste" InputGestureText="Ctrl+V" Command="ApplicationCommands.Paste"/>
+    </ContextMenu>
+
+    <!-- text that can be picked and copied, without a box around it -->
+    <Style x:Key="UnrealRowPlainTextStyle" TargetType="{x:Type TextBox}">
+        <Setter Property="OverridesDefaultStyle" Value="True"/>
+        <Setter Property="Foreground" Value="{DynamicResource FontColor}"/>
+        <Setter Property="CaretBrush" Value="{DynamicResource FontColor}"/>
+        <Setter Property="SelectionBrush" Value="{DynamicResource SelectionBrush}"/>
+        <Setter Property="SelectionOpacity" Value="1"/>
+        <Setter Property="VerticalAlignment" Value="Stretch"/>
+        <Setter Property="ContextMenu" Value="{StaticResource UnrealRowTextMenu}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type TextBox}">
+                    <Grid Background="Transparent">
+                        <ScrollViewer x:Name="PART_ContentHost" Focusable="True" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden" VerticalAlignment="Center" Visibility="Hidden"/>
+                        <TextBlock x:Name="PART_EllipsedText" Margin="2,0,0,0" VerticalAlignment="Center" Foreground="{TemplateBinding Foreground}" Text="{Binding Path=Text, RelativeSource={RelativeSource AncestorType={x:Type TextBox}}}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="PART_ContentHost" Property="Visibility" Value="Visible"/>
+                            <Setter TargetName="PART_EllipsedText" Property="Visibility" Value="Hidden"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="PART_EllipsedText" Property="Foreground" Value="{DynamicResource SecondaryFontBrush}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- a value in a box -->
+    <Style x:Key="UnrealRowBoxStyle" TargetType="{x:Type TextBoxBase}">
+        <Setter Property="OverridesDefaultStyle" Value="True"/>
+        <Setter Property="Height" Value="22"/>
+        <Setter Property="Foreground" Value="{DynamicResource FontColor}"/>
+        <Setter Property="CaretBrush" Value="{DynamicResource FontColor}"/>
+        <Setter Property="SelectionBrush" Value="{DynamicResource SelectionBrush}"/>
+        <Setter Property="SelectionOpacity" Value="1"/>
+        <Setter Property="ContextMenu" Value="{StaticResource UnrealRowTextMenu}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type TextBox}">
+                    <Border x:Name="border" CornerRadius="3" BorderThickness="1" BorderBrush="{DynamicResource ControlBorderBrush}" Background="{DynamicResource InputBackgroundBrush}" SnapsToDevicePixels="True">
+                        <Grid Margin="5,0,4,0">
+                            <ScrollViewer x:Name="PART_ContentHost" Focusable="True" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden" VerticalAlignment="Center" Visibility="Hidden"/>
+                            <TextBlock x:Name="PART_EllipsedText" Margin="2,0,0,0" VerticalAlignment="Center" Text="{Binding Path=Text, RelativeSource={RelativeSource AncestorType={x:Type TextBox}}}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <!-- the Original rows move their boxes to the left -->
+                        <Trigger Property="Margin" Value="-2,0,0,0">
+                            <Setter TargetName="border" Property="Margin" Value="2,0,0,0"/>
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource ControlBorderHoverBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsReadOnly" Value="True">
+                            <Setter TargetName="PART_EllipsedText" Property="Foreground" Value="{DynamicResource SecondaryFontBrush}"/>
+                            <Setter TargetName="border" Property="BorderBrush" Value="Transparent"/>
+                            <Setter TargetName="border" Property="Background" Value="Transparent"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="PART_ContentHost" Property="Visibility" Value="Visible"/>
+                            <Setter TargetName="PART_EllipsedText" Property="Visibility" Value="Hidden"/>
+                            <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource FocusBrush}"/>
+                        </Trigger>
+                        <Trigger Property="Validation.HasError" Value="True">
+                            <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource ErrorBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="border" Property="BorderBrush" Value="Transparent"/>
+                            <Setter TargetName="border" Property="Background" Value="Transparent"/>
+                            <Setter TargetName="PART_EllipsedText" Property="Foreground" Value="{DynamicResource SecondaryFontBrush}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- one of the numbers of a vector, with the color of its axis in front -->
+    <Style x:Key="UnrealAxisBoxStyle" TargetType="{x:Type TextBox}" BasedOn="{StaticResource UnrealRowBoxStyle}">
+        <Setter Property="BorderBrush" Value="{DynamicResource SecondaryFontBrush}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type TextBox}">
+                    <Border x:Name="border" CornerRadius="3" BorderThickness="1" BorderBrush="{DynamicResource ControlBorderBrush}" Background="{DynamicResource InputBackgroundBrush}" SnapsToDevicePixels="True">
+                        <Grid>
+                            <Border Width="3" Margin="-1,-1,0,-1" HorizontalAlignment="Left" CornerRadius="3,0,0,3" Background="{TemplateBinding BorderBrush}"/>
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="6,0,2,0" Focusable="True" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden" VerticalAlignment="Center" Visibility="Hidden"/>
+                            <TextBlock x:Name="PART_EllipsedText" Margin="8,0,2,0" VerticalAlignment="Center" Text="{Binding Path=Text, RelativeSource={RelativeSource AncestorType={x:Type TextBox}}}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="PART_ContentHost" Property="Visibility" Value="Visible"/>
+                            <Setter TargetName="PART_EllipsedText" Property="Visibility" Value="Hidden"/>
+                            <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource FocusBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="border" Property="Background" Value="Transparent"/>
+                            <Setter TargetName="PART_EllipsedText" Property="Foreground" Value="{DynamicResource SecondaryFontBrush}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="UnrealCheckBoxStyle" TargetType="{x:Type CheckBox}">
+        <Setter Property="OverridesDefaultStyle" Value="True"/>
+        <Setter Property="Foreground" Value="{DynamicResource FontColor}"/>
+        <Setter Property="Padding" Value="7,0,0,0"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource UnrealBoxFocusStyle}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type CheckBox}">
+                    <StackPanel Orientation="Horizontal" Background="Transparent" SnapsToDevicePixels="True">
+                        <Border x:Name="box" Width="16" Height="16" CornerRadius="3" VerticalAlignment="Center" BorderThickness="1" Background="{DynamicResource InputBackgroundBrush}" BorderBrush="{DynamicResource ControlBorderBrush}">
+                            <Grid>
+                                <Path x:Name="mark" Data="M3,7.3 L5.9,10 L11,4.2" Stroke="{DynamicResource AccentTextBrush}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Opacity="0"/>
+                                <Rectangle x:Name="between" Fill="{DynamicResource AccentTextBrush}" Margin="3" RadiusX="1" RadiusY="1" Opacity="0"/>
+                            </Grid>
+                        </Border>
+                        <ContentPresenter x:Name="content" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="HasContent" Value="False">
+                            <Setter TargetName="content" Property="Visibility" Value="Collapsed"/>
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="box" Property="BorderBrush" Value="{DynamicResource ControlBorderHoverBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="mark" Property="Opacity" Value="1"/>
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="{x:Null}">
+                            <Setter TargetName="between" Property="Opacity" Value="1"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="box" Property="Opacity" Value="0.5"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="UnrealComboStyle" TargetType="{x:Type ComboBox}">
+        <Setter Property="OverridesDefaultStyle" Value="True"/>
+        <Setter Property="Height" Value="22"/>
+        <Setter Property="Foreground" Value="{DynamicResource FontColor}"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="ScrollViewer.CanContentScroll" Value="True"/>
+        <Setter Property="ItemsPanel">
+            <Setter.Value>
+                <ItemsPanelTemplate>
+                    <VirtualizingStackPanel/>
+                </ItemsPanelTemplate>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ComboBox}">
+                    <Border x:Name="border" CornerRadius="3" BorderThickness="1" BorderBrush="{DynamicResource ControlBorderBrush}" Background="{DynamicResource InputBackgroundBrush}" SnapsToDevicePixels="True">
+                        <Grid>
+                            <Popup x:Name="PART_Popup" AllowsTransparency="True" IsOpen="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" Placement="Bottom" HorizontalOffset="-7" PopupAnimation="None">
+                                <Grid Margin="6,2,6,10">
+                                    <Border CornerRadius="5" Background="{DynamicResource PopupBackgroundBrush}">
+                                        <Border.Effect>
+                                            <DropShadowEffect Color="Black" BlurRadius="14" ShadowDepth="3" Direction="270" Opacity="0.35"/>
+                                        </Border.Effect>
+                                    </Border>
+                                    <Border MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="{TemplateBinding MaxDropDownHeight}" CornerRadius="5" Padding="3" Background="{DynamicResource PopupBackgroundBrush}" BorderBrush="{DynamicResource PopupBorderBrush}" BorderThickness="1">
+                                        <ScrollViewer x:Name="DropDownScrollViewer" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" CanContentScroll="True">
+                                            <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/>
+                                        </ScrollViewer>
+                                    </Border>
+                                </Grid>
+                            </Popup>
+                            <ToggleButton IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" ClickMode="Press" Focusable="False">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="{x:Type ToggleButton}">
+                                        <Border Background="Transparent"/>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <ContentPresenter x:Name="contentPresenter" Margin="7,0,22,0" VerticalAlignment="Center" HorizontalAlignment="Left" IsHitTestVisible="False" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}" ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}"/>
+                            <Path x:Name="arrow" Data="M0,0 L4,4 L8,0" Stroke="{DynamicResource ButtonImage}" StrokeThickness="1.3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,1,8,0" IsHitTestVisible="False"/>
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource ControlBorderHoverBrush}"/>
+                            <Setter TargetName="arrow" Property="Stroke" Value="{DynamicResource FontColor}"/>
+                        </Trigger>
+                        <Trigger Property="IsDropDownOpen" Value="True">
+                            <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource FocusBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="border" Property="Opacity" Value="0.5"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- a link to another asset or object -->
+    <Style x:Key="UnrealLinkRowStyle" TargetType="{x:Type editors:FrostyPointerRefControl}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type editors:FrostyPointerRefControl}">
+                    <ControlTemplate.Resources>
+                        <editors:ClassTypeToStringConverter x:Key="classTypeToStringConverter"/>
+                    </ControlTemplate.Resources>
+                    <Grid Height="22">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="24"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="PART_AssignButton" Style="{StaticResource UnrealRowButtonStyle}" HorizontalAlignment="Left" Margin="-4,0,0,0" ToolTip="Link the asset that is picked in the Content Browser" IsEnabled="{Binding Path=IsEnabled, RelativeSource={RelativeSource TemplatedParent}}">
+                            <ctrl:FrostyLineIcon Kind="arrow-left-to-line" Width="14" Height="14"/>
+                        </Button>
+                        <Border x:Name="box" Grid.Column="1" CornerRadius="3" BorderThickness="1" BorderBrush="{DynamicResource ControlBorderBrush}" Background="{DynamicResource InputBackgroundBrush}" SnapsToDevicePixels="True">
+                            <DockPanel Margin="7,0,0,0">
+                                <Button x:Name="PART_MoreOptionsButton" DockPanel.Dock="Right" Style="{StaticResource UnrealRowButtonStyle}" Width="24" Height="20" ToolTip="Open, find, clear or pick another link" IsEnabled="{Binding Path=IsEnabled, RelativeSource={RelativeSource TemplatedParent}}">
+                                    <ctrl:FrostyLineIcon Kind="ellipsis" Width="14" Height="14"/>
+                                </Button>
+                                <Image x:Name="PART_TypeImage" Visibility="Collapsed" Source="{Binding Path=Tag, RelativeSource={RelativeSource Self}}"/>
+                                <core:AssetTypeIcon x:Name="icon" TypeName="{Binding Path=RefType, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static windows:LinkTypeConverter.Instance}}" IconSize="13" Margin="0,0,7,0"/>
+                                <ctrl:FrostyLineIcon x:Name="noneIcon" Kind="circle-slash" Width="13" Height="13" Margin="0,0,7,0" Foreground="{DynamicResource SecondaryFontBrush}" Visibility="Collapsed"/>
+                                <TextBlock x:Name="noneText" Text="nothing linked" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource SecondaryFontBrush}" Visibility="Collapsed"/>
+                                <Grid x:Name="names">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="PART_RefName" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding Path=RefValueName, RelativeSource={RelativeSource TemplatedParent}}" ToolTip="{Binding Path=RefTooltip, RelativeSource={RelativeSource TemplatedParent}}" MaxWidth="{Binding ActualWidth, ElementName=names}"/>
+                                    <TextBlock x:Name="path" Grid.Column="1" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="8,0,0,0" Foreground="{DynamicResource SecondaryFontBrush}" Text="{Binding Path=RefValuePath, RelativeSource={RelativeSource TemplatedParent}}"/>
+                                </Grid>
+                            </DockPanel>
+                        </Border>
+
+                        <ComboBox x:Name="PART_Popup" Grid.Column="1" IsHitTestVisible="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                            <ComboBox.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <VirtualizingStackPanel/>
+                                </ItemsPanelTemplate>
+                            </ComboBox.ItemsPanel>
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Height="20">
+                                        <TextBlock DockPanel.Dock="Right" Margin="12,0,0,0" FontFamily="Consolas" FontSize="11.5" Foreground="{DynamicResource SecondaryFontBrush}" VerticalAlignment="Center" Text="{Binding Path=., Converter={StaticResource classTypeToStringConverter}, ConverterParameter=Guid}"/>
+                                        <TextBlock Foreground="{DynamicResource FontColor}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding Path=., Converter={StaticResource classTypeToStringConverter}, ConverterParameter=Name}"/>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                            <ComboBox.ItemContainerStyle>
+                                <Style TargetType="{x:Type ComboBoxItem}" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                </Style>
+                            </ComboBox.ItemContainerStyle>
+                            <ComboBox.Template>
+                                <ControlTemplate TargetType="{x:Type ComboBox}">
+                                    <Grid>
+                                        <Popup x:Name="PART_PopupMenu" AllowsTransparency="True" IsOpen="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" HorizontalOffset="-6" PopupAnimation="None" Placement="Bottom">
+                                            <Grid Margin="6,2,6,10">
+                                                <Border CornerRadius="5" Background="{DynamicResource PopupBackgroundBrush}">
+                                                    <Border.Effect>
+                                                        <DropShadowEffect Color="Black" BlurRadius="14" ShadowDepth="3" Direction="270" Opacity="0.35"/>
+                                                    </Border.Effect>
+                                                </Border>
+                                                <Border MinWidth="320" Width="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" CornerRadius="5" Padding="4" Background="{DynamicResource PopupBackgroundBrush}" BorderBrush="{DynamicResource PopupBorderBrush}" BorderThickness="1">
+                                                    <StackPanel>
+                                                        <Button x:Name="PART_OpenButton" Style="{StaticResource UnrealRowMenuButtonStyle}">
+                                                            <StackPanel Orientation="Horizontal"><ctrl:FrostyLineIcon Kind="external-link" Width="14" Height="14"/><TextBlock Text="Open asset" Margin="9,0,0,0"/></StackPanel>
+                                                        </Button>
+                                                        <Button x:Name="PART_FindButton" Style="{StaticResource UnrealRowMenuButtonStyle}">
+                                                            <StackPanel Orientation="Horizontal"><ctrl:FrostyLineIcon Kind="locate" Width="14" Height="14"/><TextBlock Text="Find in the Content Browser" Margin="9,0,0,0"/></StackPanel>
+                                                        </Button>
+                                                        <Button x:Name="PART_CreateButton" Style="{StaticResource UnrealRowMenuButtonStyle}">
+                                                            <StackPanel Orientation="Horizontal"><ctrl:FrostyLineIcon Kind="plus" Width="14" Height="14"/><TextBlock Text="Create new ..." Margin="9,0,0,0"/></StackPanel>
+                                                        </Button>
+                                                        <Button x:Name="PART_ClearButton" Style="{StaticResource UnrealRowMenuButtonStyle}">
+                                                            <StackPanel Orientation="Horizontal"><ctrl:FrostyLineIcon Kind="x" Width="14" Height="14"/><TextBlock Text="Clear assigned object" Margin="9,0,0,0"/></StackPanel>
+                                                        </Button>
+                                                        <Border x:Name="PART_Separator" Height="9">
+                                                            <Rectangle Height="1" Fill="{DynamicResource DividerBrush}"/>
+                                                        </Border>
+                                                        <ctrl:FrostyWatermarkTextBox x:Name="PART_FilterTextBox" Style="{StaticResource UnrealSearchBoxStyle}" Margin="2,2,2,3" WatermarkText="Filter by name, id or guid"/>
+                                                        <Border x:Name="PART_TBBorder" Height="22">
+                                                            <TextBlock x:Name="PART_TextBlock" VerticalAlignment="Center" Margin="8,0,4,0" FontSize="12" Foreground="{DynamicResource SecondaryFontBrush}" TextTrimming="CharacterEllipsis"/>
+                                                        </Border>
+                                                        <ScrollViewer x:Name="DropDownScrollViewer" MaxHeight="260" VerticalScrollBarVisibility="Auto" CanContentScroll="True">
+                                                            <ItemsPresenter x:Name="ItemsPresenter" KeyboardNavigation.DirectionalNavigation="Contained"/>
+                                                        </ScrollViewer>
+                                                    </StackPanel>
+                                                </Border>
+                                            </Grid>
+                                        </Popup>
+                                    </Grid>
+                                </ControlTemplate>
+                            </ComboBox.Template>
+                        </ComboBox>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="RefValuePath" Value="">
+                            <Setter TargetName="path" Property="Visibility" Value="Collapsed"/>
+                        </Trigger>
+                        <Trigger Property="RefValueName" Value="(null)">
+                            <Setter TargetName="names" Property="Visibility" Value="Collapsed"/>
+                            <Setter TargetName="icon" Property="Visibility" Value="Collapsed"/>
+                            <Setter TargetName="noneIcon" Property="Visibility" Value="Visible"/>
+                            <Setter TargetName="noneText" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                        <Trigger SourceName="box" Property="IsMouseOver" Value="True">
+                            <Setter TargetName="box" Property="BorderBrush" Value="{DynamicResource ControlBorderHoverBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="icon" Property="Opacity" Value="0.6"/>
+                            <Setter TargetName="names" Property="Opacity" Value="0.7"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="UnrealListRowStyle" TargetType="{x:Type editors:FrostyArrayControl}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type editors:FrostyArrayControl}">
+                    <DockPanel Height="22" LastChildFill="True">
+                        <ctrl:FrostyLineIcon x:Name="icon" DockPanel.Dock="Left" Kind="list" Width="14" Height="14" Margin="6,0,8,0" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                        <TextBlock x:Name="count" DockPanel.Dock="Left" MinWidth="50" Margin="0,0,6,0" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}" Text="{Binding Path=Value, RelativeSource={RelativeSource TemplatedParent}, StringFormat={}{0} items}"/>
+                        <Button x:Name="PART_AddButton" DockPanel.Dock="Left" Style="{StaticResource UnrealRowButtonStyle}" Margin="0,0,3,0" ToolTip="Add an item">
+                            <ctrl:FrostyLineIcon Kind="plus" Width="15" Height="15"/>
+                        </Button>
+                        <Button x:Name="PART_RemoveButton" HorizontalAlignment="Left" Style="{StaticResource UnrealRowButtonStyle}" ToolTip="Remove all items">
+                            <ctrl:FrostyLineIcon Kind="trash-2" Width="14" Height="14"/>
+                        </Button>
+                    </DockPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Value" Value="1">
+                            <Setter TargetName="count" Property="Text" Value="1 item"/>
+                        </Trigger>
+                        <Trigger Property="Value" Value="0">
+                            <Setter TargetName="PART_RemoveButton" Property="IsEnabled" Value="False"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="icon" Property="Opacity" Value="0.5"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="UnrealStructRowStyle" TargetType="{x:Type editors:FrostyStructControl}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type editors:FrostyStructControl}">
+                    <TextBox Height="22" Margin="6,0,0,0" Style="{StaticResource UnrealRowPlainTextStyle}" Foreground="{DynamicResource SecondaryFontBrush}" Text="{Binding Path=Value, RelativeSource={RelativeSource TemplatedParent}, Mode=OneWay}" IsReadOnly="True"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="UnrealVectorRowStyle" TargetType="{x:Type editors:FrostyVectorControl}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type editors:FrostyVectorControl}">
+                    <Grid Height="22">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*" x:Name="gridZ"/>
+                            <ColumnDefinition Width="*" x:Name="gridW"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="PART_X" Style="{StaticResource UnrealAxisBoxStyle}" BorderBrush="#C8443E" ToolTip="{TemplateBinding XLabel}" Text="{Binding Path=X, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"/>
+                        <TextBox x:Name="PART_Y" Grid.Column="1" Margin="5,0,0,0" Style="{StaticResource UnrealAxisBoxStyle}" BorderBrush="#5F9E3A" ToolTip="{TemplateBinding YLabel}" Text="{Binding Path=Y, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"/>
+                        <TextBox x:Name="PART_Z" Grid.Column="2" Margin="5,0,0,0" Style="{StaticResource UnrealAxisBoxStyle}" BorderBrush="#3568D4" ToolTip="{TemplateBinding ZLabel}" Text="{Binding Path=Z, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"/>
+                        <TextBox x:Name="PART_W" Grid.Column="3" Margin="5,0,0,0" Style="{StaticResource UnrealAxisBoxStyle}" ToolTip="{TemplateBinding WLabel}" Text="{Binding Path=W, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="ControlType" Value="Vec2">
+                            <Setter TargetName="PART_Z" Property="Visibility" Value="Collapsed"/>
+                            <Setter TargetName="PART_W" Property="Visibility" Value="Collapsed"/>
+                            <Setter TargetName="gridZ" Property="Width" Value="0"/>
+                            <Setter TargetName="gridW" Property="Width" Value="0"/>
+                        </Trigger>
+                        <Trigger Property="ControlType" Value="Vec3">
+                            <Setter TargetName="PART_W" Property="Visibility" Value="Collapsed"/>
+                            <Setter TargetName="gridW" Property="Width" Value="0"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="UnrealBytesRowStyle" TargetType="{x:Type editors:FrostyBlobControl}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type editors:FrostyBlobControl}">
+                    <DockPanel Height="22">
+                        <Button x:Name="PART_ExportButton" DockPanel.Dock="Right" Style="{StaticResource UnrealRowTextButtonStyle}" Content="Export"/>
+                        <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}" Text="{Binding Path=Value.Count, StringFormat={}{0} bytes}"/>
+                    </DockPanel>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="UnrealImagePathRowStyle" TargetType="{x:Type editors:FrostyImagePathControl}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type editors:FrostyImagePathControl}">
+                    <DockPanel Height="22">
+                        <Button x:Name="PART_BrowseButton" DockPanel.Dock="Right" Style="{StaticResource UnrealRowButtonStyle}" ToolTip="Pick a picture"><ctrl:FrostyLineIcon Kind="ellipsis" Width="14" Height="14"/></Button>
+                        <TextBlock VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding Path=Text, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"/>
+                    </DockPanel>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="UnrealFolderPathRowStyle" TargetType="{x:Type editors:FrostyFolderPathControl}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type editors:FrostyFolderPathControl}">
+                    <DockPanel Height="22">
+                        <Button x:Name="PART_ClearButton" DockPanel.Dock="Right" Style="{StaticResource UnrealRowButtonStyle}" ToolTip="Clear Path"><ctrl:FrostyLineIcon Kind="x" Width="13" Height="13"/></Button>
+                        <Button x:Name="PART_OpenButton" DockPanel.Dock="Right" Style="{StaticResource UnrealRowButtonStyle}" ToolTip="Open Folder"><ctrl:FrostyLineIcon Kind="folder-open" Width="14" Height="14"/></Button>
+                        <Button x:Name="PART_BrowseButton" DockPanel.Dock="Right" Style="{StaticResource UnrealRowButtonStyle}" ToolTip="Select Folder"><ctrl:FrostyLineIcon Kind="ellipsis" Width="14" Height="14"/></Button>
+                        <TextBox Style="{StaticResource UnrealRowPlainTextStyle}" Margin="-2,0,0,0" IsReadOnly="True" Text="{Binding Path=Text, RelativeSource={RelativeSource TemplatedParent}, Mode=OneWay}" ToolTip="{Binding Path=Text, RelativeSource={RelativeSource TemplatedParent}}"/>
+                    </DockPanel>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="UnrealSliderRowStyle" TargetType="{x:Type editors:FrostySliderControl}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type editors:FrostySliderControl}">
+                    <Grid Height="22">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="64"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBox Style="{StaticResource UnrealRowBoxStyle}" Text="{Binding Path=Value, ElementName=slider}"/>
+                        <Slider x:Name="slider" Grid.Column="1" Margin="8,0,2,0" VerticalAlignment="Center" Minimum="{Binding Path=Minimum, RelativeSource={RelativeSource TemplatedParent}}" Maximum="{Binding Path=Maximum, RelativeSource={RelativeSource TemplatedParent}}" SmallChange="{Binding Path=SmallChange, RelativeSource={RelativeSource TemplatedParent}}" LargeChange="{Binding Path=LargeChange, RelativeSource={RelativeSource TemplatedParent}}" IsSnapToTickEnabled="{Binding Path=IsSnapToTickEnabled, RelativeSource={RelativeSource TemplatedParent}}" Value="{Binding Path=Value, RelativeSource={RelativeSource TemplatedParent}}"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- a row -->
+    <Style x:Key="UnrealPropertyRowStyle" TargetType="{x:Type core:FrostyPropertyGridItem}">
+        <Style.Resources>
+            <Style TargetType="{x:Type TextBlock}">
+                <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                <Setter Property="Foreground" Value="{DynamicResource FontColor}"/>
+                <Setter Property="VerticalAlignment" Value="Center"/>
+            </Style>
+            <Style TargetType="{x:Type CheckBox}" BasedOn="{StaticResource UnrealCheckBoxStyle}"/>
+            <Style TargetType="{x:Type TextBox}" BasedOn="{StaticResource UnrealRowBoxStyle}"/>
+            <Style TargetType="{x:Type ctrl:FrostyEllipsedTextBox}" BasedOn="{StaticResource UnrealRowBoxStyle}"/>
+            <Style TargetType="{x:Type editors:FrostyCStringControl}" BasedOn="{StaticResource UnrealRowBoxStyle}"/>
+            <Style TargetType="{x:Type editors:FrostyLocalizedStringReferenceControl}" BasedOn="{StaticResource UnrealRowBoxStyle}"/>
+            <Style TargetType="{x:Type editors:FrostyLocalizedStringHashControl}" BasedOn="{StaticResource UnrealRowBoxStyle}"/>
+            <Style TargetType="{x:Type ComboBox}" BasedOn="{StaticResource UnrealComboStyle}"/>
+            <Style TargetType="{x:Type Button}" BasedOn="{StaticResource UnrealRowTextButtonStyle}"/>
+            <Style TargetType="{x:Type ToolTip}" BasedOn="{StaticResource {x:Type ToolTip}}">
+                <Style.Triggers>
+                    <Trigger Property="Content" Value="">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
+            <Style TargetType="{x:Type editors:FrostyPointerRefControl}" BasedOn="{StaticResource UnrealLinkRowStyle}"/>
+            <Style TargetType="{x:Type editors:FrostyArrayControl}" BasedOn="{StaticResource UnrealListRowStyle}"/>
+            <Style TargetType="{x:Type editors:FrostyStructControl}" BasedOn="{StaticResource UnrealStructRowStyle}"/>
+            <Style TargetType="{x:Type editors:FrostyBlobControl}" BasedOn="{StaticResource UnrealBytesRowStyle}"/>
+            <Style TargetType="{x:Type editors:FrostyImagePathControl}" BasedOn="{StaticResource UnrealImagePathRowStyle}"/>
+            <Style TargetType="{x:Type editors:FrostyFolderPathControl}" BasedOn="{StaticResource UnrealFolderPathRowStyle}"/>
+            <Style TargetType="{x:Type editors:FrostySliderControl}" BasedOn="{StaticResource UnrealSliderRowStyle}"/>
+            <Style TargetType="{x:Type editors:FrostyVec2Control}" BasedOn="{StaticResource UnrealVectorRowStyle}">
+                <Setter Property="ControlType" Value="Vec2"/>
+            </Style>
+            <Style TargetType="{x:Type editors:FrostyVec3Control}" BasedOn="{StaticResource UnrealVectorRowStyle}">
+                <Setter Property="ControlType" Value="Vec3"/>
+            </Style>
+            <Style TargetType="{x:Type editors:FrostyVec4Control}" BasedOn="{StaticResource UnrealVectorRowStyle}">
+                <Setter Property="ControlType" Value="Vec4"/>
+            </Style>
+            <Style TargetType="{x:Type editors:FrostyRotationControl}" BasedOn="{StaticResource UnrealVectorRowStyle}">
+                <Setter Property="ControlType" Value="Vec3"/>
+            </Style>
+        </Style.Resources>
+        <Setter Property="IsExpanded" Value="{Binding Path=IsExpanded, Mode=TwoWay}"/>
+        <Setter Property="ItemsSource" Value="{Binding Path=Children}"/>
+        <Setter Property="IsTabStop" Value="True"/>
+        <Setter Property="Focusable" Value="True"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="KeyboardNavigation.IsTabStop" Value="True"/>
+        <Setter Property="KeyboardNavigation.TabNavigation" Value="Continue"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type core:FrostyPropertyGridItem}">
+                    <ControlTemplate.Resources>
+                        <core:FrostyItemValuePaddingIncreaser x:Key="paddingIncreaser"/>
+                        <core:FrostyArrayToVisibilityConverter x:Key="whenTrue"/>
+                    </ControlTemplate.Resources>
+                    <Grid x:Name="mainGrid" MinHeight="28" Background="Transparent" SnapsToDevicePixels="True">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="28"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+
+                        <Grid x:Name="g1" Background="Transparent">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="{Binding ActualWidth, ElementName=NameBorder}"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="{Binding Path=Padding.Left, RelativeSource={RelativeSource AncestorType={x:Type ContentControl}}}"/>
+                                    <ColumnDefinition Width="22"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <ToggleButton Grid.Column="1" x:Name="PART_Expander" ClickMode="Press" Focusable="False" Margin="3,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" Template="{StaticResource UnrealTwistyTemplate}" IsChecked="{Binding Path=IsExpanded, RelativeSource={RelativeSource TemplatedParent}}" Visibility="{Binding Path=HasItems, Converter={StaticResource whenTrue}}"/>
+                                <ContentControl Grid.Column="2" x:Name="PART_Name" Margin="2,0,4,0" VerticalAlignment="Center" HorizontalAlignment="Stretch" Focusable="False" Padding="{Binding Path=Padding, RelativeSource={RelativeSource AncestorType={x:Type ContentControl}}}">
+                                    <core:FrostyHightlightTextBlock x:Name="nameText" TextTrimming="CharacterEllipsis" Text="{Binding Path=DisplayName}" HighlightText="{Binding Path=FilterText, RelativeSource={RelativeSource AncestorType={x:Type core:FrostyPropertyGrid}}}" Foreground="{DynamicResource FontColor}"/>
+                                </ContentControl>
+                            </Grid>
+
+                            <Grid Grid.Column="1">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" MaxWidth="860"/>
+                                    <ColumnDefinition x:Name="arrayColumn" Width="0"/>
+                                </Grid.ColumnDefinitions>
+                                <ContentControl x:Name="PART_Value" Margin="8,0,6,0" VerticalAlignment="Center" Focusable="False" Foreground="{DynamicResource FontColor}"/>
+                                <Button x:Name="PART_ArrayRemoveButton" Grid.Column="1" Style="{StaticResource UnrealRowButtonStyle}" HorizontalAlignment="Left" Visibility="Collapsed" ToolTip="Remove item">
+                                    <ctrl:FrostyLineIcon Kind="x" Width="13" Height="13"/>
+                                </Button>
+                            </Grid>
+                            <Border Grid.Column="1" Width="1" HorizontalAlignment="Left" Background="{DynamicResource WindowBackground}" IsHitTestVisible="False"/>
+                        </Grid>
+
+                        <Grid x:Name="g2" Visibility="Collapsed" Background="{DynamicResource SurfaceAltBrush}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="{Binding Path=Padding.Left, RelativeSource={RelativeSource AncestorType={x:Type ContentControl}}}"/>
+                                <ColumnDefinition Width="22"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <ToggleButton Grid.Column="1" ClickMode="Press" Focusable="False" Margin="3,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" Template="{StaticResource UnrealTwistyTemplate}" IsChecked="{Binding Path=IsExpanded, RelativeSource={RelativeSource TemplatedParent}}" Visibility="{Binding Path=HasItems, Converter={StaticResource whenTrue}}"/>
+                            <ContentControl Grid.Column="2" Margin="2,0,2,0" VerticalAlignment="Center" HorizontalAlignment="Stretch" Focusable="False" Padding="{Binding Path=Padding, RelativeSource={RelativeSource AncestorType={x:Type ContentControl}}}">
+                                <TextBlock Text="{Binding Path=DisplayName}" Foreground="{DynamicResource HeaderFontBrush}" FontWeight="SemiBold"/>
+                            </ContentControl>
+                        </Grid>
+
+                        <Border Height="1" VerticalAlignment="Bottom" Background="{DynamicResource WindowBackground}" IsHitTestVisible="False"/>
+
+                        <ContentControl Grid.Row="1" Focusable="False">
+                            <ContentControl.Padding>
+                                <MultiBinding Converter="{StaticResource paddingIncreaser}">
+                                    <Binding Path="Padding" RelativeSource="{RelativeSource AncestorType={x:Type ContentControl}}"/>
+                                    <Binding Path="KeepsChildPadding"/>
+                                </MultiBinding>
+                            </ContentControl.Padding>
+                            <ItemsPresenter x:Name="ItemsHost" UseLayoutRounding="True" Visibility="Collapsed" KeyboardNavigation.IsTabStop="False"/>
+                        </ContentControl>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <DataTrigger Binding="{Binding Path=IsHidden}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                        </DataTrigger>
+                        <Trigger Property="IsExpanded" Value="True">
+                            <Setter TargetName="ItemsHost" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                        <DataTrigger Binding="{Binding Path=IsModified}" Value="True">
+                            <Setter TargetName="nameText" Property="FontWeight" Value="SemiBold"/>
+                            <Setter TargetName="nameText" Property="Foreground" Value="{DynamicResource HeaderFontBrush}"/>
+                        </DataTrigger>
+                        <Trigger SourceName="g1" Property="IsMouseOver" Value="True">
+                            <Setter TargetName="g1" Property="Background" Value="{DynamicResource SubItemHighlight}"/>
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="g1" Property="Background" Value="{DynamicResource AccentSubtleBrush}"/>
+                        </Trigger>
+                        <DataTrigger Binding="{Binding Path=IsCategory}" Value="True">
+                            <Setter TargetName="g1" Property="Visibility" Value="Collapsed"/>
+                            <Setter TargetName="PART_Value" Property="Visibility" Value="Collapsed"/>
+                            <Setter TargetName="g2" Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Path=IsSubCategory}" Value="True">
+                            <Setter TargetName="g2" Property="Margin" Value="14,0,0,0"/>
+                        </DataTrigger>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding Path=IsArrayChild}" Value="True"/>
+                                <Condition Binding="{Binding Path=Parent.IsEnabled}" Value="True"/>
+                            </MultiDataTrigger.Conditions>
+                            <Setter TargetName="arrayColumn" Property="Width" Value="28"/>
+                            <Setter TargetName="PART_ArrayRemoveButton" Property="Visibility" Value="Visible"/>
+                        </MultiDataTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="UnrealRowSplitterStyle" TargetType="{x:Type GridSplitter}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type GridSplitter}">
+                    <Border Background="Transparent"><Border x:Name="line" Height="2" Background="Transparent"/></Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="line" Property="Background" Value="{DynamicResource AccentBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsDragging" Value="True">
+                            <Setter TargetName="line" Property="Background" Value="{DynamicResource AccentBrush}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <ControlTemplate x:Key="UnrealPlainTextTemplate" TargetType="{x:Type TextBox}">
+        <ScrollViewer x:Name="PART_ContentHost" Focusable="False" Background="Transparent" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"/>
+    </ControlTemplate>
+
+    <Style x:Key="UnrealPropertyGridStyle" TargetType="{x:Type core:FrostyPropertyGrid}">
+        <Setter Property="OverridesDefaultStyle" Value="True"/>
+        <Setter Property="Foreground" Value="{DynamicResource FontColor}"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="InitialWidth" Value="0.72*"/>
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto"/>
+        <Setter Property="ScrollViewer.CanContentScroll" Value="True"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type core:FrostyPropertyGrid}">
+                    <ControlTemplate.Resources>
+                        <core:FrostyObjectTypeConverter x:Key="objectText"/>
+                    </ControlTemplate.Resources>
+                    <Grid Background="{DynamicResource ListBackground}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition x:Name="filterRow" Height="38"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition x:Name="propertiesRow"/>
+                            <RowDefinition x:Name="classViewRow" Height="78"/>
+                        </Grid.RowDefinitions>
+
+                        <Border x:Name="filterBar" Background="{DynamicResource SurfaceBrush}" Padding="8,0,6,0">
+                            <Grid VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" MaxWidth="900"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Button x:Name="PART_CollapseAllButton" Grid.Column="2" Style="{StaticResource UnrealRowButtonStyle}" Width="27" Height="26" Margin="2,0,0,0" ToolTip="Collapse all groups" Visibility="Collapsed"><ctrl:FrostyLineIcon Kind="fold-vertical" Width="15" Height="15"/></Button>
+                                <Button x:Name="PART_ExpandAllButton" Style="{StaticResource UnrealRowButtonStyle}" Width="27" Height="26" Margin="6,0,0,0" Grid.Column="1" ToolTip="Expand all groups" Visibility="Collapsed"><ctrl:FrostyLineIcon Kind="unfold-vertical" Width="15" Height="15"/></Button>
+                                <ctrl:FrostyWatermarkTextBox x:Name="PART_FilterTextBox" Style="{StaticResource UnrealSearchBoxStyle}" ShowClearButton="False" WatermarkText="Filter by name, or guid: and a guid" ToolTip="Type a part of a property's name and press Enter. guid: finds a link or an object by its guid"/>
+                            </Grid>
+                        </Border>
+                        <ProgressBar x:Name="PART_FilterProgressBar" Grid.Row="1" Height="3" IsIndeterminate="True" Visibility="Collapsed"/>
+
+                        <Grid Grid.Row="2">
+                            <core:FrostyPropertyGridTreeView x:Name="tv" VirtualizingPanel.IsVirtualizing="True" VirtualizingStackPanel.VirtualizationMode="Standard" ScrollViewer.IsDeferredScrollingEnabled="False" Background="Transparent" Padding="0" VerticalAlignment="Top" ItemContainerStyle="{StaticResource UnrealPropertyRowStyle}" IsTabStop="True" Focusable="True" KeyboardNavigation.TabNavigation="Continue" ScrollViewer.VerticalScrollBarVisibility="Auto">
+                                <core:FrostyPropertyGridTreeView.Template>
+                                    <ControlTemplate TargetType="{x:Type TreeView}">
+                                        <Grid SnapsToDevicePixels="True">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="{Binding Path=InitialWidth, RelativeSource={RelativeSource AncestorType={x:Type core:FrostyPropertyGrid}}}" MaxWidth="700"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Border x:Name="NameBorder" Background="{DynamicResource ListBackground}"/>
+                                            <Border Grid.Column="1" Background="{DynamicResource ListBackground}"/>
+                                            <ScrollViewer x:Name="_tv_scrollviewer_" Grid.ColumnSpan="2" Background="{TemplateBinding Background}" CanContentScroll="False" Focusable="False" HorizontalScrollBarVisibility="Disabled" Padding="{TemplateBinding Padding}" VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}">
+                                                <ItemsPresenter/>
+                                            </ScrollViewer>
+                                            <GridSplitter Grid.Column="1" HorizontalAlignment="Left" VerticalAlignment="Stretch" Width="5" Margin="-2,0,0,0" Focusable="False">
+                                                <GridSplitter.Template>
+                                                    <ControlTemplate TargetType="{x:Type GridSplitter}">
+                                                        <Border Background="Transparent"><Border x:Name="line" Width="1" HorizontalAlignment="Center" Background="Transparent"/></Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="line" Property="Background" Value="{DynamicResource AccentBrush}"/>
+                                                            </Trigger>
+                                                            <Trigger Property="IsDragging" Value="True">
+                                                                <Setter TargetName="line" Property="Background" Value="{DynamicResource AccentBrush}"/>
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </GridSplitter.Template>
+                                            </GridSplitter>
+                                        </Grid>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="VirtualizingPanel.IsVirtualizing" Value="True">
+                                                <Setter TargetName="_tv_scrollviewer_" Property="CanContentScroll" Value="True"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </core:FrostyPropertyGridTreeView.Template>
+                            </core:FrostyPropertyGridTreeView>
+                            <Border x:Name="PART_FilterInProgresBorder" Background="{DynamicResource ListBackground}" Opacity="0.7" Visibility="Collapsed">
+                                <TextBlock Text="Filtering ..." FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                            </Border>
+                        </Grid>
+
+                        <Border x:Name="classViewGrid" Grid.Row="3" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource WindowBackground}" BorderThickness="0,3,0,0" Padding="11,6,6,4">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal">
+                                    <TextBlock FontWeight="SemiBold" Foreground="{DynamicResource HeaderFontBrush}">
+                                        <TextBlock.Text>
+                                            <MultiBinding Converter="{StaticResource objectText}" ConverterParameter="Name">
+                                                <Binding Path="Object" RelativeSource="{RelativeSource TemplatedParent}"/>
+                                                <Binding Path="SelectedItem" ElementName="tv"/>
+                                            </MultiBinding>
+                                        </TextBlock.Text>
+                                    </TextBlock>
+                                    <TextBlock Margin="8,0,0,0" Foreground="{DynamicResource SecondaryFontBrush}" Text="{Binding Path=SelectedItem, ElementName=tv, Converter={x:Static windows:RowTypeConverter.Instance}}"/>
+                                </StackPanel>
+                                <Grid Margin="0,2,0,0">
+                                    <TextBox x:Name="description" Margin="-2,0,0,0" Padding="0" Template="{StaticResource UnrealPlainTextTemplate}" IsReadOnly="True" VerticalScrollBarVisibility="Auto" TextWrapping="Wrap" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource SecondaryFontBrush}">
+                                        <TextBox.Text>
+                                            <MultiBinding Converter="{StaticResource objectText}" ConverterParameter="Description" Mode="OneWay">
+                                                <Binding Path="Object" RelativeSource="{RelativeSource TemplatedParent}" Mode="OneWay"/>
+                                                <Binding Path="SelectedItem" ElementName="tv" Mode="OneWay"/>
+                                                <Binding Path="SelectedItem.Value" ElementName="tv" Mode="OneWay"/>
+                                            </MultiBinding>
+                                        </TextBox.Text>
+                                    </TextBox>
+                                    <TextBlock x:Name="noDescription" Visibility="Collapsed" Foreground="{DynamicResource SecondaryFontBrush}" Text="This property has no description."/>
+                                </Grid>
+                            </DockPanel>
+                        </Border>
+                        <GridSplitter x:Name="PART_DescriptionSplitter" Grid.Row="3" Height="4" VerticalAlignment="Top" HorizontalAlignment="Stretch" ResizeDirection="Rows" ResizeBehavior="PreviousAndCurrent" Focusable="False" Style="{StaticResource UnrealRowSplitterStyle}"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding Text, ElementName=description}" Value=""/>
+                                <Condition Binding="{Binding SelectedItem, ElementName=tv, Converter={x:Static windows:IsNullConverter.Instance}}" Value="False"/>
+                            </MultiDataTrigger.Conditions>
+                            <Setter TargetName="noDescription" Property="Visibility" Value="Visible"/>
+                        </MultiDataTrigger>
+                        <Trigger Property="core:EditorLook.IsShort" Value="True">
+                            <Setter TargetName="filterRow" Property="Height" Value="0"/>
+                            <Setter TargetName="filterBar" Property="Visibility" Value="Collapsed"/>
+                            <Setter TargetName="classViewRow" Property="Height" Value="0"/>
+                            <Setter TargetName="classViewGrid" Property="Visibility" Value="Collapsed"/>
+                            <Setter TargetName="PART_DescriptionSplitter" Property="Visibility" Value="Collapsed"/>
+                        </Trigger>
+                        <Trigger Property="ClassViewVisible" Value="False">
+                            <Setter TargetName="classViewRow" Property="Height" Value="0"/>
+                            <Setter TargetName="classViewGrid" Property="Visibility" Value="Collapsed"/>
+                            <Setter TargetName="PART_DescriptionSplitter" Property="Visibility" Value="Collapsed"/>
+                        </Trigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="ClassViewVisible" Value="True"/>
+                                <Condition Property="core:EditorLook.IsShort" Value="False"/>
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="propertiesRow" Property="MinHeight" Value="60"/>
+                            <Setter TargetName="classViewRow" Property="MinHeight" Value="34"/>
+                        </MultiTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style TargetType="{x:Type core:FrostyPropertyGrid}" BasedOn="{StaticResource UnrealPropertyGridStyle}"/>
+</ResourceDictionary>

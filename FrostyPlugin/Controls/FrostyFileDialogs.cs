@@ -1,6 +1,8 @@
 ﻿using Microsoft.Win32;
 using Ookii.Dialogs.Wpf;
+using System;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 
 namespace Frosty.Core.Controls
@@ -13,6 +15,9 @@ namespace Frosty.Core.Controls
 
         public bool Multiselect { get => ofd.Multiselect; set => ofd.Multiselect = value; }
         public string Title { get => ofd.Title; set => ofd.Title = value; }
+
+        // [Fork] a file dropped on an asset, taken by the dialog of its import instead of asking
+        private static string given;
 
         private string key;
         private OpenFileDialog ofd;
@@ -33,13 +38,44 @@ namespace Frosty.Core.Controls
 
         public bool ShowDialog()
         {
-            if (ofd.ShowDialog() == true)
+            if (TakeGiven() || ofd.ShowDialog() == true)
             {
                 Config.Add(key, Path.GetDirectoryName(ofd.FileName));
                 Config.Save();
                 return true;
             }
 
+            return false;
+        }
+
+        public static void Give(string file, Action import)
+        {
+            given = file;
+            try
+            {
+                import();
+            }
+            finally
+            {
+                given = null;
+            }
+        }
+
+        private bool TakeGiven()
+        {
+            string file = given;
+            given = null;
+            if (file == null)
+                return false;
+            string[] filter = ofd.Filter.Split('|');
+            for (int i = 1; i < filter.Length; i += 2)
+            {
+                if (!filter[i].Split(';').Any(kind => file.EndsWith(kind.Trim().TrimStart('*'), StringComparison.OrdinalIgnoreCase)))
+                    continue;
+                ofd.FilterIndex = (i + 1) / 2;
+                ofd.FileName = file;
+                return true;
+            }
             return false;
         }
     }

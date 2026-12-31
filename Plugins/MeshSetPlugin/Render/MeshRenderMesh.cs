@@ -44,6 +44,17 @@ namespace MeshSetPlugin.Render
             return lods[idx];
         }
 
+        public void UnloadTextures(RenderCreateState state)
+        {
+            foreach (MeshRenderLod lod in lods)
+            {
+                foreach (MeshRenderSection section in lod.Sections)
+                {
+                    state.TextureLibrary.UnloadTextures(section.PixelTextures.ToArray());
+                }
+            }
+        }
+
         public void Dispose()
         {
             foreach (MeshRenderLod lod in lods)

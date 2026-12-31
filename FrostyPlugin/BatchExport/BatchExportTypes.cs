@@ -3,12 +3,26 @@ using System.Collections.Generic;
 
 namespace Frosty.Core
 {
+    // [Fork] what a batch export makes of an asset; one asset can go out both as its own kind and as EBX
+    public enum BatchExportKind
+    {
+        Texture,
+        Mesh,
+        Sound,
+        Ebx
+    }
+
     // [Fork] one set of choices for a whole batch export
     public class BatchExportSettings
     {
         public string MeshFormat { get; set; } = "fbx";
         public string TextureFormat { get; set; } = "png";
         public bool AlphaTexturesAsTga { get; set; } = true;
+        public string EbxFormat { get; set; } = "bin";
+        // [Fork] the voice language to export, like "English"; null exports every language
+        public string VoiceLanguage { get; set; }
+        // [Fork] sounds make a file per track, so they check for existing files themselves
+        public bool SkipExisting { get; set; }
 
         public string FbxVersion { get; set; } = "FBX_2012";
         public string Scale { get; set; } = "Meters";
@@ -19,6 +33,9 @@ namespace Frosty.Core
 
         // set by the batch exporter: hands a finished file to its writer thread; null writes straight away
         public Action<string, byte[]> WriteFile { get; set; }
+
+        // [Fork] set by the batch exporter: true once it was cancelled or the drive is full, for assets that take a while
+        public Func<bool> ShouldStop { get; set; } = () => false;
 
         public BatchExportSettings Copy() => (BatchExportSettings)MemberwiseClone();
 
@@ -117,6 +134,7 @@ namespace Frosty.Core
         public long DdsBytes { get; set; }
         public long FirstLodBytes { get; set; }
         public long AllLodBytes { get; set; }
+        public long WavBytes { get; set; }
     }
 
     public enum BatchExportStatus
@@ -133,6 +151,8 @@ namespace Frosty.Core
         public string Message { get; private set; }
         public List<string> Files { get; } = new List<string>();
         public bool SavedAsFallback { get; private set; }
+        public bool ShapeOnly { get; private set; }
+        public bool OtherBones { get; private set; }
 
         private BatchExportItemResult(BatchExportStatus status, string message)
         {
@@ -156,6 +176,22 @@ namespace Frosty.Core
         {
             BatchExportItemResult result = Exported(files, note);
             result.SavedAsFallback = true;
+            return result;
+        }
+
+        // a skinned mesh exported without skeleton and weights
+        public static BatchExportItemResult ExportedShapeOnly(IEnumerable<string> files, string note)
+        {
+            BatchExportItemResult result = Exported(files, note);
+            result.ShapeOnly = true;
+            return result;
+        }
+
+        // exported with a skeleton whose bone names aren't all the ones the mesh was made for
+        public static BatchExportItemResult ExportedOtherBones(IEnumerable<string> files, string note)
+        {
+            BatchExportItemResult result = Exported(files, note);
+            result.OtherBones = true;
             return result;
         }
     }

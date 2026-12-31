@@ -29,6 +29,12 @@ namespace Frosty.Core.Viewport
             [DllImport("User32.dll", EntryPoint = "GetCursorPos")]
             protected static extern void GetCursorPos(ref Point point);
 
+            [DllImport("User32.dll")]
+            private static extern short GetAsyncKeyState(int key);
+
+            // WPF can take Alt for held long after it went up in another window
+            public static bool IsAltHeld => GetAsyncKeyState(0x12) < 0;
+
             protected const int KEY_WAS_DOWN_MASK = 0x80;
             protected const int KEY_IS_DOWN_MASK = 0x01;
 
@@ -272,6 +278,7 @@ namespace Frosty.Core.Viewport
                     case System.Windows.Input.Key.E: return D3DUtil_CameraKeys.CAM_MOVE_UP;
 
                     case System.Windows.Input.Key.LeftShift: return D3DUtil_CameraKeys.CAM_SPEED;
+                    case System.Windows.Input.Key.RightShift: return D3DUtil_CameraKeys.CAM_SPEED;
                     case System.Windows.Input.Key.Home: return D3DUtil_CameraKeys.CAM_RESET;
                 }
 
@@ -297,12 +304,14 @@ namespace Frosty.Core.Viewport
                     Y = curMousePt.Y - lastMousePosition.Y
                 };
 
+                Point mouseMoveDelta = new Point(Math.Max(-200, Math.Min(200, curMouseDelta.X)), Math.Max(-200, Math.Min(200, curMouseDelta.Y)));
                 if (curMouseDelta.X > 10) curMouseDelta.X = 10;
                 else if (curMouseDelta.X < -10) curMouseDelta.X = -10;
                 if (curMouseDelta.Y > 10) curMouseDelta.Y = 10;
                 else if (curMouseDelta.Y < -10) curMouseDelta.Y = -10;
 
-                Point mouseMoveDelta = curMouseDelta;
+                if (!bWholeMouseMove)
+                    mouseMoveDelta = curMouseDelta;
 
                 if (bResetCursorAfterMove)
                 {
@@ -329,7 +338,7 @@ namespace Frosty.Core.Viewport
 
                 float multiplier = 1.0f;
                 if (IsKeyDown(keyStates[(int)D3DUtil_CameraKeys.CAM_SPEED]))
-                    multiplier = 4.0f;
+                    multiplier = shiftScaler;
 
                 acceleration.Normalize();
                 acceleration *= moveScaler * multiplier;
@@ -402,6 +411,9 @@ namespace Frosty.Core.Viewport
             protected Point initialMousePosition;
             protected int currentButtonMask;
             protected int mouseWheelDelta;
+            // [Fork] drags count every pixel, only looking around keeps that limit
+            protected bool bWholeMouseMove;
+            protected float shiftScaler = 4.0f;
             protected float framesToSmoothMouseData;
             protected Vector2 mouseDelta;
             protected Vector3 defaultEye;
@@ -450,6 +462,103 @@ namespace Frosty.Core.Viewport
                 bResetCursorAfterMove = true;
             }
 
+            // [Fork] the box around the model. Alt + left drag turns around its middle, and its size sets how fast the camera moves
+            public Func<BoundingBox> ModelBounds
+            {
+                get => modelBounds;
+                set
+                {
+                    modelBounds = value;
+                    bWholeMouseMove = true;
+                    shiftScaler = 3;
+                }
+            }
+
+            // [Fork] the wheel with the right button held asks for one speed step up or down, as in the Unreal Editor
+            public Action<int> SpeedAsked { get; set; }
+
+            public override void MouseWheel(int delta)
+            {
+                if (SpeedAsked != null && currentButtonMask == MOUSE_RIGHT_BUTTON)
+                    SpeedAsked(Math.Sign(delta));
+                else
+                    base.MouseWheel(delta);
+            }
+
+            public override void MouseButtonDown(int x, int y, MouseButton button)
+            {
+                if (button == MouseButton.Left && currentButtonMask == 0 && ModelBounds != null && IsAltHeld)
+                {
+                    // the way the mouse came since the last drag doesn't count
+                    GetCursorPos(ref lastMousePosition);
+                    orbitDistance = 0;
+                    isOrbiting = true;
+                }
+                base.MouseButtonDown(x, y, button);
+            }
+
+            public override void MouseButtonUp(MouseButton button)
+            {
+                if (button == MouseButton.Left)
+                    isOrbiting = false;
+                base.MouseButtonUp(button);
+            }
+
+            private Vector3 Ahead => Vector3.TransformCoordinate(Vector3.UnitZ, Matrix.RotationYawPitchRoll(cameraYawAngle, cameraPitchAngle, 0));
+
+            private float ModelDistance()
+            {
+                Vector3 away = ModelBounds().Center - currentEye;
+                float depth = Vector3.Dot(away, Ahead);
+                return Math.Max(depth > nearPlane ? depth : away.Length(), nearPlane);
+            }
+
+            // units a second at 1x. A ring takes as long as a wardrobe, buildings a bit longer, and it gets faster on the way back from farther away
+            private float ModelSpeed()
+            {
+                BoundingBox box = ModelBounds();
+                float size = Vector3.Distance(box.Minimum, box.Maximum);
+                float reach = Math.Max(size, Math.Min(Vector3.Distance(box.Center, currentEye), Math.Max(size * 2, 1)));
+                // an empty mesh can have an endless box
+                if (!(reach < 1000))
+                    reach = 1000;
+                return 0.35f * (reach > 10 ? 10 * (float)Math.Pow(reach / 10, 0.6) : reach);
+            }
+
+            // around the spot in the middle of the view that is as far away as the model
+            private void Orbit(Point mouse)
+            {
+                if (orbitDistance == 0)
+                {
+                    orbitDistance = ModelDistance();
+                    orbitPoint = currentEye + Ahead * orbitDistance;
+                }
+
+                mouseDelta = Vector2.Zero;
+                // a quarter of a degree for each pixel, and not over the top
+                cameraYawAngle += mouse.X * 0.0044f;
+                float pitch = cameraPitchAngle + mouse.Y * 0.0044f;
+                if (Math.Abs(pitch) < 1.55f || Math.Abs(pitch) < Math.Abs(cameraPitchAngle))
+                    cameraPitchAngle = pitch;
+                currentEye = orbitPoint - Ahead * orbitDistance;
+            }
+
+            // [Fork] goes back or closer until the box fills the view, and keeps looking the same way
+            public void Fit(BoundingBox box)
+            {
+                Matrix turn = Matrix.RotationYawPitchRoll(cameraYawAngle, cameraPitchAngle, 0);
+                turn.Invert();
+                float tall = (float)Math.Tan(fov / 2), wide = tall * aspectRatio, away = nearPlane;
+                foreach (Vector3 corner in box.GetCorners())
+                {
+                    Vector3 at = Vector3.TransformCoordinate(corner - box.Center, turn);
+                    away = Math.Max(away, Math.Max(Math.Abs(at.X) / wide, Math.Abs(at.Y) / tall) - at.Z);
+                }
+                velocity = Vector3.Zero;
+                dragTimer = 0;
+                currentEye = box.Center - Ahead * away * 1.08f;
+            }
+
             public override void FrameMove(float elapsedTime)
             {
                 base.FrameMove(elapsedTime);
@@ -460,16 +569,30 @@ namespace Frosty.Core.Viewport
                 GetInput(currentButtonMask != 0, ((activeButtonMask & currentButtonMask) != 0) || bRotateWithoutButtonDown, out Point mouseMoveDelta);
                 UpdateVelocity(elapsedTime);
 
-                Vector3 posDelta = velocity/* * elapsedTime*/;
+                // [Fork] it was 5 units a second for every model, and a drag depended on the frame rate
+                float speed = 1, pixel = elapsedTime;
+                if (ModelBounds != null)
+                {
+                    speed = ModelSpeed();
+                    pixel = speed * moveScaler / 400;
+                    // starts slowly, so that a tap is only a small step
+                    flownTime = velocity == Vector3.Zero ? 0 : flownTime + elapsedTime;
+                    speed *= Math.Min(1, 0.25f + flownTime / 0.4f);
+                    // no jump after a frame that took long
+                    speed *= Math.Min(1, 0.05f / elapsedTime);
+                }
+
+                Vector3 posDelta = velocity * speed * elapsedTime;
                 Vector3 axisDelta = Vector3.Zero;
 
                 // middle mouse pan around (or both left and right mouse)
                 if ((currentButtonMask & 0x02) != 0 || (currentButtonMask & 0x05) == 0x05)
                 {
-                    if (mouseMoveDelta.X != 0)
-                        posDelta.X += mouseMoveDelta.X / 1.0f;
-                    if (mouseMoveDelta.Y != 0)
-                        axisDelta.Y += -mouseMoveDelta.Y / 1.0f;
+                    posDelta.X += mouseMoveDelta.X * pixel;
+                    axisDelta.Y += -mouseMoveDelta.Y * pixel;
+                    // or the next look around starts with a jerk
+                    if (ModelBounds != null)
+                        mouseDelta = Vector2.Zero;
                 }
 
                 if ((currentButtonMask & 0x01) != 0)
@@ -477,8 +600,7 @@ namespace Frosty.Core.Viewport
                     if ((currentButtonMask & 0x04) == 0)
                     {
                         // left mouse move forward/back
-                        if (mouseMoveDelta.Y != 0)
-                            axisDelta.Z += -mouseMoveDelta.Y / 1.0f;
+                        axisDelta.Z += -mouseMoveDelta.Y * (ModelBounds != null ? pixel * 2 : pixel);
                     }
                 }
 
@@ -486,15 +608,25 @@ namespace Frosty.Core.Viewport
                 axisDelta.Y += posDelta.Y;
                 posDelta.Y = 0;
 
+                // [Fork] each notch goes a part of the way to the model, it was 2 meters and more with a slow graphics card
+                if (ModelBounds != null && mouseWheelDelta != 0)
+                {
+                    currentEye += Ahead * ModelDistance() * (1 - (float)Math.Pow(0.87, mouseWheelDelta / 120.0));
+                    orbitDistance = 0;
+                }
                 // add mousewheel to forward motion
-                posDelta.Z += mouseWheelDelta;
+                else
+                    posDelta.Z += mouseWheelDelta * elapsedTime;
                 mouseWheelDelta = 0;
 
-                posDelta *= elapsedTime;
-                axisDelta *= elapsedTime;
+                if (isOrbiting)
+                {
+                    posDelta = axisDelta = Vector3.Zero;
+                    Orbit(mouseMoveDelta);
+                }
 
                 // right mouse, look
-                if ((currentButtonMask & 0x04) != 0)
+                else if ((currentButtonMask & 0x04) != 0)
                 {
                     if ((currentButtonMask & 0x01) == 0)
                     {
@@ -566,6 +698,12 @@ namespace Frosty.Core.Viewport
             public Vector3 GetWorldUp() { return cameraWorldMatrix.Up; }
             public Vector3 GetWorldAhead() { return cameraWorldMatrix.Forward; }
             public override Vector3 GetEyePt() { return cameraWorldMatrix.TranslationVector; }
+
+            private Func<BoundingBox> modelBounds;
+            private Vector3 orbitPoint;
+            private float orbitDistance;
+            private float flownTime;
+            private volatile bool isOrbiting;
 
             protected Matrix cameraWorldMatrix;
             protected int activeButtonMask;

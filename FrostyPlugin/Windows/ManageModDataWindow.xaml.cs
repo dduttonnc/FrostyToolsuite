@@ -30,7 +30,7 @@ namespace Frosty.Core.Windows
             InitializeComponent();
 
             // Draws the window in the center of the screen
-            Window mainWin = Application.Current.MainWindow;
+            Window mainWin = App.WorkWindow;
             if (mainWin != null)
             {
                 double x = mainWin.Left + (mainWin.Width / 2.0);

@@ -346,9 +346,9 @@ namespace Frosty.Core
 
         private static void LogSettings()
         {
-            string[] global = { "WorkerThreads", "WorkerPriority", "MaxCasFileSize", "UseSteamProtocol", "DatapathFixEnabled", "DisableLaunchProcessCheck", "TerminateStuckGame", "SteamNoRestart",
+            string[] global = { "WorkerThreads", "WorkerPriority", "MaxCasFileSize", "MinFreeSpaceGB", "UseSteamProtocol", "DatapathFixEnabled", "DisableLaunchProcessCheck", "TerminateStuckGame", "SteamNoRestart",
                 "EarlyModLoader", "DisableShaderCacheSymLink", "UseAltSymLink", "PrintLog", "UseCustomModsDirectory", "CustomModsDirectory", "ApplyModOrder", "ProgressView" };
-            string[] game = { "CommandLineArgs", "PlatformLaunchingEnabled", "Platform", "ShouldRelaunchPlatform" };
+            string[] game = { "CommandLineArgs", "PlatformLaunchingEnabled", "Platform", "ShouldRelaunchPlatform", "BattlefrontMoreModelMemory" };
 
             IEnumerable<string> values = global.Select(k => $"{k}={Config.Get<object>(k, null) ?? "(default)"}")
                 .Concat(game.Select(k => $"{k}={Config.Get<object>(k, null, ConfigScope.Game) ?? "(default)"}"));

@@ -354,7 +354,10 @@ namespace Frosty.Core.Viewport
                 context.PixelShader.SetSamplers(1, pixelSamplers.ToArray());
 
                 if (IsTwoSided)
-                    context.Rasterizer.State = D3DUtils.CreateRasterizerState(CullMode.None);
+                {
+                    using (D3D11.RasterizerState state = context.Rasterizer.State)
+                        context.Rasterizer.State = D3DUtils.CreateRasterizerState(CullMode.None, scissor: state != null && state.Description.IsScissorEnabled);
+                }
             }
             else
             {
@@ -533,7 +536,7 @@ namespace Frosty.Core.Viewport
             List<Vector4> AdditionalParams = new List<Vector4>();
             List<ShaderResourceView> AdditionalTextures = new List<ShaderResourceView>();
 
-            if (ProfilesLibrary.DataVersion == (int)ProfileVersion.StarWarsBattlefrontII || ProfilesLibrary.DataVersion == (int)ProfileVersion.StarWarsSquadrons || ProfilesLibrary.DataVersion == (int)ProfileVersion.DragonAgeTheVeilguard)
+            if (ProfilesLibrary.DataVersion == (int)ProfileVersion.StarWarsBattlefrontII || ProfilesLibrary.DataVersion == (int)ProfileVersion.StarWarsSquadrons || ProfilesLibrary.DataVersion == (int)ProfileVersion.DragonAgeTheVeilguard || ProfilesLibrary.DataVersion == (int)ProfileVersion.DeadSpace)
             {
                 for (int i = 0; i < 4; i++)
                     AdditionalParams.Add(Vector4.Zero);
@@ -868,11 +871,15 @@ namespace Frosty.Core.Viewport
                     }
                 }
 
+                // [Fork] Dead Space, all textures at once below
+                else if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace))
+                    break;
+
                 // Fifa
                 else if (ProfilesLibrary.IsLoaded(ProfileVersion.Fifa17, ProfileVersion.Fifa18,
                     ProfileVersion.Fifa19, ProfileVersion.Fifa20,
                     ProfileVersion.NeedForSpeedHeat, ProfileVersion.Fifa21,
-                    ProfileVersion.Fifa22, ProfileVersion.NeedForSpeedUnbound, ProfileVersion.DeadSpace))
+                    ProfileVersion.Fifa22, ProfileVersion.NeedForSpeedUnbound))
                 {
                     paramName = paramName.ToLower();
                     if (paramName.StartsWith("colortexture") || paramName.StartsWith("diffuse") || paramName.Contains("basecolor"))
@@ -1136,6 +1143,30 @@ namespace Frosty.Core.Viewport
                     else if (paramName.Contains("Normal")) { NormTexture = state.TextureLibrary.LoadTextureAsset(value.External.FileGuid); }
                     else if (paramName.Contains("Specular")) { MaskTexture = state.TextureLibrary.LoadTextureAsset(value.External.FileGuid); }
                 }
+            }
+
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace))
+            {
+                DeadSpaceMaterial found = DeadSpaceMaterials.Get(material);
+                // the viewer shows the result without converting it back to sRGB, so colors stay as they are stored
+                DiffuseTexture = state.TextureLibrary.LoadTextureAsStored(found.Color)
+                    ?? state.TextureLibrary.LoadTextureAsStored(App.AssetManager.GetEbxEntry("Game/_Shared/Textures/T_Default_Color_Gray50_BC")?.Guid ?? Guid.Empty);
+
+                if (found.Palette != Guid.Empty)
+                {
+                    // the vertices have the palette's coordinates in TexCoord0 and the surface's in TexCoord1
+                    CustomParam3 = 1.0f;
+                    TintColorA = new Vector4(1.0f, 0.0f, 1.0f, 0.0f);
+                    TintColorB = new Vector4(DeadSpaceMaterials.PaletteGain, DeadSpaceMaterials.PaletteGain, DeadSpaceMaterials.PaletteGain, 0.0f);
+                    AdditionalTextures[0] = state.TextureLibrary.LoadTextureAsset(App.AssetManager.GetEbxEntry(ProfilesLibrary.DefaultDiffuse)?.Guid ?? Guid.Empty);
+                    AdditionalTextures[2] = state.TextureLibrary.LoadTextureAsStored(found.Palette);
+                }
+                else
+                    NormTexture = state.TextureLibrary.LoadTextureAsset(found.Normal);
+
+                // smoothness is in the color's alpha for characters, for the others that is something else
+                if (NormTexture == null || NormTexture.Description.Format != SharpDX.DXGI.Format.BC7_UNorm)
+                    AdditionalParams[3] = new Vector4(1.0f, 0.0f, 0.0f, 0.0f);
             }
 
             if (DiffuseTexture == null)
@@ -1936,6 +1967,14 @@ namespace Frosty.Core.Viewport
             MeshVariationDbEntry entry = MeshVariationDb.GetVariations(meshAsset.FileGuid);
             materials = new List<MeshMaterial>();
 
+            // [Fork] a variation can be reverted while a mesh shows it. In the game's version the mesh has its own look when the variation was added to it
+            if (inOptVariation.Type == PointerRefType.External)
+            {
+                EbxAssetEntry variation = App.AssetManager.GetEbxEntry(inOptVariation.External.FileGuid);
+                if (variation == null || (App.AssetManager.IsReadingOriginals && (variation.IsAdded || (entry != null && !entry.ContainsVariation((uint)Fnv1.HashString(variation.Name.ToLower()))))))
+                    inOptVariation = new PointerRef();
+            }
+
             MeshVariation mv = null;
             if (entry != null)
             {
@@ -1972,8 +2011,8 @@ namespace Frosty.Core.Viewport
                     if (mv != null && mv.Materials.Count > 0)
                     {
                         // use the mesh variation db entry variation (this may differ to the actual ObjectVariation defined)
-                        if (mv.Materials[0].MaterialVariationAssetGuid != Guid.Empty && mv.Materials[0].MaterialVariationAssetGuid != ebx.Guid)
-                            varAsset = App.AssetManager.GetEbx(App.AssetManager.GetEbxEntry(mv.Materials[0].MaterialVariationAssetGuid));
+                        if (mv.Materials[0].MaterialVariationAssetGuid != Guid.Empty && mv.Materials[0].MaterialVariationAssetGuid != ebx.Guid && App.AssetManager.GetEbxEntry(mv.Materials[0].MaterialVariationAssetGuid) is EbxAssetEntry other)
+                            varAsset = App.AssetManager.GetEbx(other);
                     }
                 }
 
@@ -2032,6 +2071,12 @@ namespace Frosty.Core.Viewport
                     PopulateMaterialFromShaderInstance(baseMaterial, mat.Shader, out baseMaterial.Shader);
                     PopulateMaterialFromMeshVariation(baseMaterial, mv);
                 }
+            }
+
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace))
+            {
+                EbxAssetEntry variation = inOptVariation.Type == PointerRefType.External ? App.AssetManager.GetEbxEntry(inOptVariation.External.FileGuid) : null;
+                DeadSpaceMaterials.AddParameters(App.AssetManager.GetEbxEntry(meshAsset.FileGuid), materials, variation == null ? 0 : (uint)Fnv1.HashString(variation.Name.ToLower()));
             }
         }
 

@@ -54,7 +54,7 @@ namespace Frosty.Core
         }
 
         // [Fork] Steam and Epic copies of EA games can have __Installer too, so they're checked first
-        private static string FindPlatform(string gamePath)
+        public static string FindPlatform(string gamePath)
         {
             try
             {

@@ -9,6 +9,7 @@
 
     <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="/FrostyControls;component/Themes/Generic.xaml"/>
+        <ResourceDictionary Source="/FrostyCore;component/Themes/ViewStyles.xaml"/>
     </ResourceDictionary.MergedDictionaries>
 
     <DrawingBrush x:Key="gridBackground" Viewport="0,0,64,64" ViewportUnits="Absolute" TileMode="Tile">
@@ -38,7 +39,7 @@
                         <ctrl:FrostyDockablePanel Grid.Column="0" Title="" TitleBarVisible="False">
                             <Grid>
                                 <Grid.RowDefinitions>
-                                    <RowDefinition Height="26"/>
+                                    <RowDefinition x:Name="toolRow" Height="26"/>
                                     <RowDefinition Height="*"/>
                                 </Grid.RowDefinitions>
                                 <Border Margin="1">
@@ -55,12 +56,27 @@
                                     </DockPanel>
                                 </Border>
                                 <Grid Grid.Row="1" x:Name="bkgnd" Background="{StaticResource gridBackground}">
-                                    <Viewbox>
-                                        <Grid>
-                                            <core:FrostyViewport x:Name="PART_Renderer"/>
-                                        </Grid>
-                                    </Viewbox>
+                                    <core:PictureView x:Name="picture" ShowCheckerboard="{Binding GridVisible, RelativeSource={RelativeSource TemplatedParent}}">
+                                        <Viewbox x:Name="fitBox">
+                                            <Grid>
+                                                <core:FrostyViewport x:Name="PART_Renderer"/>
+                                            </Grid>
+                                        </Viewbox>
+                                    </core:PictureView>
                                 </Grid>
+
+                                <!-- [Fork] the same buttons over the picture, for the Unreal layout -->
+                                <StackPanel x:Name="viewPills" Grid.Row="1" Visibility="Collapsed" VerticalAlignment="Top">
+                                    <WrapPanel Margin="10,10,4,0">
+                                        <ToggleButton Style="{StaticResource ViewPillStyle}" ToolTip="Show a checkerboard behind the picture" IsChecked="{Binding GridVisible, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                                            <StackPanel Orientation="Horizontal"><ctrl:FrostyLineIcon Kind="grid-2x2" Margin="0,0,7,0"/><TextBlock Text="Checkerboard"/></StackPanel>
+                                        </ToggleButton>
+                                        <Button Style="{StaticResource ViewPillStyle}" ToolTip="Show the whole picture (double-click does the same). The mouse wheel zooms, a drag moves it" Command="{Binding FitCommand, ElementName=picture}">
+                                            <StackPanel Orientation="Horizontal"><ctrl:FrostyLineIcon Kind="maximize" Margin="0,0,7,0"/><TextBlock Text="Fit"/></StackPanel>
+                                        </Button>
+                                    </WrapPanel>
+                                    <ContentControl Style="{StaticResource ViewStatsStyle}" Content="{Binding StatsText, ElementName=picture}"/>
+                                </StackPanel>
                             </Grid>
                         </ctrl:FrostyDockablePanel>
                         <GridSplitter Grid.Column="1" Width="3" VerticalAlignment="Stretch" Background="Transparent" HorizontalAlignment="Left"/>
@@ -71,6 +87,13 @@
                     <ControlTemplate.Triggers>
                         <Trigger Property="GridVisible" Value="False">
                             <Setter Property="Background" TargetName="bkgnd" Value="Black"/>
+                        </Trigger>
+                        <Trigger Property="core:EditorLook.IsUnreal" Value="True">
+                            <Setter TargetName="toolRow" Property="Height" Value="0"/>
+                            <Setter TargetName="PART_Renderer" Property="FocusVisualStyle" Value="{x:Null}"/>
+                            <Setter TargetName="viewPills" Property="Visibility" Value="Visible"/>
+                            <Setter TargetName="bkgnd" Property="Background" Value="#1B1B1C"/>
+                            <Setter TargetName="fitBox" Property="Margin" Value="46"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

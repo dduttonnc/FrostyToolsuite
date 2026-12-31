@@ -37,6 +37,8 @@ namespace SoundEditorPlugin
             List<SoundDataTrack> retVal = new List<SoundDataTrack>();
             dynamic soundWave = RootObject;
 
+            SoundWaveDecoder decoder = new SoundWaveDecoder(soundWave);
+
             int index = 0;
             int totalCount = soundWave.RuntimeVariations.Count;
 
@@ -56,177 +58,13 @@ namespace SoundEditorPlugin
 
                 using (NativeReader reader = new NativeReader(App.AssetManager.GetChunk(chunkEntry)))
                 {
-                    List<short> decodedSoundBuf = new List<short>();
-                    double startLoopingTime = 0.0;
-                    double loopingDuration = 0.0;
-
-                    for (int i = 0; i < runtimeVariation.SegmentCount; i++)
+                    int badSegment = decoder.Decode(track, reader, true);
+                    if (badSegment >= 0)
                     {
-                        var segment = soundWave.Segments[runtimeVariation.FirstSegmentIndex + i];
-                        reader.Position = segment.SamplesOffset;
-
-                        if (reader.ReadUShort() != 0x48)
-                        {
-                            logger.LogError("Wrong Sample Offset at Variation {0}, Segment {1}", index, i);
-                            return retVal;
-                        }
-
-                        ushort headersize = reader.ReadUShort(Endian.Big);
-                        byte codec = (byte)(reader.ReadByte() & 0xF);
-                        // [Editor fix] the sample rate is 18 bits, its top 2 bits share a byte with the channels
-                        byte channelByte = reader.ReadByte();
-                        int channels = (channelByte >> 2) + 1;
-                        int sampleRate = ((channelByte & 3) << 16) | reader.ReadUShort(Endian.Big);
-                        uint sampleCount = reader.ReadUInt(Endian.Big) & 0xFFFFFFF;
-                        //reader.Position += headersize - 0x0C;
-                        switch (codec)
-                        {
-                            case 0x1: track.Codec = "Unknown"; break;
-                            case 0x2: track.Codec = "PCM 16 Big"; break;
-                            case 0x3: track.Codec = "EA-XMA"; break;
-                            case 0x4: track.Codec = "XAS Interleaved v1"; break;
-                            case 0x5: track.Codec = "EALayer3 Interleaved v1"; break;
-                            case 0x6: track.Codec = "EALayer3 Interleaved v2 PCM"; break;
-                            case 0x7: track.Codec = "EALayer3 Interleaved v2 Spike"; break;
-                            case 0x9: track.Codec = "EASpeex"; break;
-                            case 0xA: track.Codec = "Unknown"; break;
-                            case 0xB: track.Codec = "EA-MP3"; break;
-                            case 0xC: track.Codec = "EAOpus"; break;
-                            case 0xD: track.Codec = "EAAtrac9"; break;
-                            case 0xE: track.Codec = "MultiStream Opus"; break;
-                            case 0xF: track.Codec = "MultiStream Opus (Uncoupled)"; break;
-                        }
-
-                        if (i == runtimeVariation.FirstLoopSegmentIndex && runtimeVariation.SegmentCount > 1)
-                        {
-                            startLoopingTime = (decodedSoundBuf.Count / channels) / (double)sampleRate;
-                            track.LoopStart = (uint)decodedSoundBuf.Count;
-                        }
-
-                        reader.Position = segment.SamplesOffset;
-                        // [Editor fix] a segment ends at the next segment of the same chunk; segments no variation uses are skipped
-                        long segmentStart = (long)segment.SamplesOffset;
-                        long segmentEnd = reader.Length;
-                        foreach (dynamic other in soundWave.RuntimeVariations)
-                        {
-                            if ((int)other.ChunkIndex != (int)runtimeVariation.ChunkIndex)
-                                continue;
-
-                            int otherFirst = (int)other.FirstSegmentIndex;
-                            for (int seg = otherFirst; seg < otherFirst + (int)other.SegmentCount && seg < soundWave.Segments.Count; seg++)
-                            {
-                                long offset = (long)soundWave.Segments[seg].SamplesOffset;
-                                if (offset > segmentStart && offset < segmentEnd)
-                                    segmentEnd = offset;
-                            }
-                        }
-                        byte[] soundBuf = reader.ReadBytes((int)Math.Max(0, segmentEnd - segmentStart));
-
-                        if (codec == 0x2)
-                        {
-                            short[] data = Pcm16b.Decode(soundBuf);
-                            decodedSoundBuf.AddRange(data);
-                            sampleCount = (uint)data.Length;
-                        }
-                        else if (codec == 0x4)
-                        {
-                            short[] data = XAS.Decode(soundBuf);
-                            decodedSoundBuf.AddRange(data);
-                            sampleCount = (uint)data.Length;
-                        }
-                        else if (codec == 0x5 || codec == 0x6)
-                        {
-                            sampleCount = 0;
-                            EALayer3.Decode(soundBuf, soundBuf.Length, (short[] data, int count, EALayer3.StreamInfo info) =>
-                            {
-                                if (info.streamIndex == -1)
-                                    return;
-                                sampleCount += (uint)data.Length;
-                                decodedSoundBuf.AddRange(data);
-                            });
-                        }
-
-                        if (i == runtimeVariation.LastLoopSegmentIndex && runtimeVariation.SegmentCount > 1)
-                        {
-                            loopingDuration = ((decodedSoundBuf.Count / channels) / (double)sampleRate) - startLoopingTime;
-                            track.LoopEnd = (uint)decodedSoundBuf.Count;
-                        }
-
-                        track.SampleRate = sampleRate;
-                        track.ChannelCount = channels;
-                        if (segment.SegmentLength == 0)
-                            segment.SegmentLength = (decodedSoundBuf.Count / track.ChannelCount) / (float)sampleRate;
+                        logger.LogError("Wrong Sample Offset at Variation {0}, Segment {1}", index, badSegment);
+                        return retVal;
                     }
-                    track.Duration = (decodedSoundBuf.Count / track.ChannelCount) / (double)track.SampleRate;
-                    //track.LoopEnd += track.LoopStart;
-                    track.Samples = decodedSoundBuf.ToArray();
-
-                    var maxPeakProvider = new MaxPeakProvider();
-                    var rmsPeakProvider = new RmsPeakProvider(200); // e.g. 200
-                    var samplingPeakProvider = new SamplingPeakProvider(200); // e.g. 200
-                    var averagePeakProvider = new AveragePeakProvider(4); // e.g. 4
-
-                    var topSpacerColor = System.Drawing.Color.FromArgb(64, 83, 22, 3);
-                    var soundCloudOrangeTransparentBlocks = new SoundCloudBlockWaveFormSettings(System.Drawing.Color.FromArgb(255, 218, 218, 218), topSpacerColor, System.Drawing.Color.FromArgb(255, 109, 109, 109),
-                                                                                                System.Drawing.Color.FromArgb(64, 79, 79, 79))
-                    {
-                        Name = "SoundCloud Orange Transparent Blocks",
-                        PixelsPerPeak = 2,
-                        SpacerPixels = 1,
-                        TopSpacerGradientStartColor = topSpacerColor,
-                        BackgroundColor = System.Drawing.Color.FromArgb(128, 0, 0, 0),
-                        Width = 800,
-                        TopHeight = 49,
-                        BottomHeight = 29,
-                    };
-
-                    try
-                    {
-                        var renderer = new WaveFormRenderer();
-                        var image = renderer.Render(track.Samples, maxPeakProvider, soundCloudOrangeTransparentBlocks);
-
-                        using (var ms = new MemoryStream())
-                        {
-                            image.Save(ms, ImageFormat.Png);
-                            ms.Seek(0, SeekOrigin.Begin);
-
-                            var bitmapImage = new BitmapImage();
-                            bitmapImage.BeginInit();
-                            bitmapImage.CacheOption = BitmapCacheOption.OnLoad;
-                            bitmapImage.StreamSource = ms;
-                            bitmapImage.EndInit();
-
-                            var target = new RenderTargetBitmap(bitmapImage.PixelWidth, bitmapImage.PixelHeight, bitmapImage.DpiX, bitmapImage.DpiY, PixelFormats.Pbgra32);
-                            var visual = new DrawingVisual();
-
-                            using (var r = visual.RenderOpen())
-                            {
-                                visual.SetValue(RenderOptions.EdgeModeProperty, EdgeMode.Aliased);
-                                r.DrawImage(bitmapImage, new Rect(0, 0, bitmapImage.Width, bitmapImage.Height));
-
-                                if (loopingDuration > 0)
-                                {
-                                    r.DrawLine(new Pen(Brushes.White, 1.0),
-                                        new Point((int)((startLoopingTime / track.Duration) * soundCloudOrangeTransparentBlocks.Width), soundCloudOrangeTransparentBlocks.TopHeight),
-                                        new Point((int)((startLoopingTime / track.Duration) * soundCloudOrangeTransparentBlocks.Width), (int)bitmapImage.Height));
-                                    r.DrawLine(new Pen(Brushes.White, 1.0),
-                                        new Point((int)(((startLoopingTime + loopingDuration) / track.Duration) * soundCloudOrangeTransparentBlocks.Width), soundCloudOrangeTransparentBlocks.TopHeight),
-                                        new Point((int)(((startLoopingTime + loopingDuration) / track.Duration) * soundCloudOrangeTransparentBlocks.Width), (int)bitmapImage.Height));
-                                    r.DrawLine(new Pen(Brushes.White, 1.0),
-                                        new Point((int)((startLoopingTime / track.Duration) * soundCloudOrangeTransparentBlocks.Width), (int)bitmapImage.Height),
-                                        new Point((int)(((startLoopingTime + loopingDuration) / track.Duration) * soundCloudOrangeTransparentBlocks.Width), (int)bitmapImage.Height));
-                                }
-                            }
-
-                            target.Render(visual);
-                            target.Freeze();
-                            track.WaveForm = target;
-                        }
-                    }
-                    catch (Exception e)
-                    {
-                    }
-
+                    DrawWaveForm(track);
                     track.SegmentCount = runtimeVariation.SegmentCount;
                 }
 
@@ -253,217 +91,77 @@ namespace SoundEditorPlugin
 
             return retVal;
         }
-    }
 
-    public class FrostyNewWaveEditor : FrostySoundDataEditor
-    {
-        public FrostyNewWaveEditor()
-            : base(null)
+        internal static void DrawWaveForm(SoundDataTrack track)
         {
-        }
+            double startLoopingTime = track.LoopStart == 0 ? 0.0 : track.LoopStart / (double)track.ChannelCount / track.SampleRate;
+            double loopingDuration = track.LoopEnd == 0 ? 0.0 : track.LoopEnd / (double)track.ChannelCount / track.SampleRate - startLoopingTime;
 
-        public FrostyNewWaveEditor(ILogger inLogger)
-            : base(inLogger)
-        {
-        }
+            var maxPeakProvider = new MaxPeakProvider();
+            var rmsPeakProvider = new RmsPeakProvider(200); // e.g. 200
+            var samplingPeakProvider = new SamplingPeakProvider(200); // e.g. 200
+            var averagePeakProvider = new AveragePeakProvider(4); // e.g. 4
 
-        protected override List<SoundDataTrack> InitialLoad(FrostyTaskWindow task)
-        {
-            List<SoundDataTrack> retVal = new List<SoundDataTrack>();
-            dynamic root = RootObject;
-            NewWaveResource newWave = App.AssetManager.GetResAs<NewWaveResource>(App.AssetManager.GetResEntry(((string)(root.Name)).ToLower()));
-
-            int index = 0;
-            int totalCount = newWave.Variations.Count;
-
-            foreach (dynamic runtimeVariation in newWave.Variations)
+            var topSpacerColor = System.Drawing.Color.FromArgb(64, 83, 22, 3);
+            var soundCloudOrangeTransparentBlocks = new SoundCloudBlockWaveFormSettings(System.Drawing.Color.FromArgb(255, 218, 218, 218), topSpacerColor, System.Drawing.Color.FromArgb(255, 109, 109, 109),
+                                                                                        System.Drawing.Color.FromArgb(64, 79, 79, 79))
             {
-                task.Update(status: "Loading track #" + (index + 1), progress: ((index + 1) / (double)totalCount) * 100.0d);
-                SoundDataTrack track = new SoundDataTrack { Name = "Track #" + (index + 1), VariationIndex = index };
-                index++;
+                Name = "SoundCloud Orange Transparent Blocks",
+                PixelsPerPeak = 2,
+                SpacerPixels = 1,
+                TopSpacerGradientStartColor = topSpacerColor,
+                BackgroundColor = System.Drawing.Color.FromArgb(128, 0, 0, 0),
+                Width = 800,
+                TopHeight = 49,
+                BottomHeight = 29,
+            };
 
-                int chunkIndex = newWave.Segments[(int)runtimeVariation.FirstSegmentIndex].SamplesOffsetFlag == 1 ? (int)runtimeVariation.MemoryChunkIndex : (int)runtimeVariation.StreamChunkIndex;
-                dynamic soundDataChunk = newWave.Chunks[chunkIndex];
-                ChunkAssetEntry chunkEntry = App.AssetManager.GetChunkEntry(soundDataChunk.ChunkId);
-                if (chunkEntry == null)
+            try
+            {
+                var renderer = new WaveFormRenderer();
+                var image = renderer.Render(track.Samples, maxPeakProvider, soundCloudOrangeTransparentBlocks);
+
+                using (var ms = new MemoryStream())
                 {
-                    continue;
+                    image.Save(ms, ImageFormat.Png);
+                    ms.Seek(0, SeekOrigin.Begin);
+
+                    var bitmapImage = new BitmapImage();
+                    bitmapImage.BeginInit();
+                    bitmapImage.CacheOption = BitmapCacheOption.OnLoad;
+                    bitmapImage.StreamSource = ms;
+                    bitmapImage.EndInit();
+
+                    var target = new RenderTargetBitmap(bitmapImage.PixelWidth, bitmapImage.PixelHeight, bitmapImage.DpiX, bitmapImage.DpiY, PixelFormats.Pbgra32);
+                    var visual = new DrawingVisual();
+
+                    using (var r = visual.RenderOpen())
+                    {
+                        visual.SetValue(RenderOptions.EdgeModeProperty, EdgeMode.Aliased);
+                        r.DrawImage(bitmapImage, new Rect(0, 0, bitmapImage.Width, bitmapImage.Height));
+
+                        if (loopingDuration > 0)
+                        {
+                            r.DrawLine(new Pen(Brushes.White, 1.0),
+                                new Point((int)((startLoopingTime / track.Duration) * soundCloudOrangeTransparentBlocks.Width), soundCloudOrangeTransparentBlocks.TopHeight),
+                                new Point((int)((startLoopingTime / track.Duration) * soundCloudOrangeTransparentBlocks.Width), (int)bitmapImage.Height));
+                            r.DrawLine(new Pen(Brushes.White, 1.0),
+                                new Point((int)(((startLoopingTime + loopingDuration) / track.Duration) * soundCloudOrangeTransparentBlocks.Width), soundCloudOrangeTransparentBlocks.TopHeight),
+                                new Point((int)(((startLoopingTime + loopingDuration) / track.Duration) * soundCloudOrangeTransparentBlocks.Width), (int)bitmapImage.Height));
+                            r.DrawLine(new Pen(Brushes.White, 1.0),
+                                new Point((int)((startLoopingTime / track.Duration) * soundCloudOrangeTransparentBlocks.Width), (int)bitmapImage.Height),
+                                new Point((int)(((startLoopingTime + loopingDuration) / track.Duration) * soundCloudOrangeTransparentBlocks.Width), (int)bitmapImage.Height));
+                        }
+                    }
+
+                    target.Render(visual);
+                    target.Freeze();
+                    track.WaveForm = target;
                 }
-                using (NativeReader reader = new NativeReader(App.AssetManager.GetChunk(chunkEntry)))
-                {
-                    List<short> decodedSoundBuf = new List<short>();
-                    double startLoopingTime = 0.0;
-                    double loopingDuration = 0.0;
-
-                    for (int i = 0; i < runtimeVariation.SegmentCount; i++)
-                    {
-                        var segment = newWave.Segments[(int)runtimeVariation.FirstSegmentIndex + i];
-                        reader.Position = segment.SamplesOffset;
-
-                        if (reader.ReadUShort() != 0x48)
-                        {
-                            logger.LogError("Wrong Sample Offset at Variation {0}, Segment {1}", index, i);
-                            return retVal;
-                        }
-
-                        ushort headersize = reader.ReadUShort(Endian.Big);
-                        byte codec = (byte)(reader.ReadByte() & 0xF);
-                        // [Editor fix] the sample rate is 18 bits, its top 2 bits share a byte with the channels
-                        byte channelByte = reader.ReadByte();
-                        int channels = (channelByte >> 2) + 1;
-                        int sampleRate = ((channelByte & 3) << 16) | reader.ReadUShort(Endian.Big);
-                        uint sampleCount = reader.ReadUInt(Endian.Big) & 0xFFFFFFF;
-                        //reader.Position += headersize - 0x0C;
-                        switch (codec)
-                        {
-                            case 0x1: track.Codec = "Unknown"; break;
-                            case 0x2: track.Codec = "PCM 16 Big"; break;
-                            case 0x3: track.Codec = "EA-XMA"; break;
-                            case 0x4: track.Codec = "XAS Interleaved v1"; break;
-                            case 0x5: track.Codec = "EALayer3 Interleaved v1"; break;
-                            case 0x6: track.Codec = "EALayer3 Interleaved v2 PCM"; break;
-                            case 0x7: track.Codec = "EALayer3 Interleaved v2 Spike"; break;
-                            case 0x9: track.Codec = "EASpeex"; break;
-                            case 0xA: track.Codec = "Unknown"; break;
-                            case 0xB: track.Codec = "EA-MP3"; break;
-                            case 0xC: track.Codec = "EAOpus"; break;
-                            case 0xD: track.Codec = "EAAtrac9"; break;
-                            case 0xE: track.Codec = "MultiStream Opus"; break;
-                            case 0xF: track.Codec = "MultiStream Opus (Uncoupled)"; break;
-                        }
-
-                        if (i == runtimeVariation.FirstLoopSegmentIndex && runtimeVariation.SegmentCount > 1)
-                        {
-                            startLoopingTime = (decodedSoundBuf.Count / channels) / (double)sampleRate;
-                            track.LoopStart = (uint)decodedSoundBuf.Count;
-                        }
-
-                        reader.Position = segment.SamplesOffset;
-                        byte[] soundBuf = reader.ReadToEnd();
-                        double duration = 0.0;
-
-                        if (codec == 0x2)
-                        {
-                            short[] data = Pcm16b.Decode(soundBuf);
-                            decodedSoundBuf.AddRange(data);
-                            duration += (data.Length / channels) / (double)sampleRate;
-                            sampleCount = (uint)data.Length;
-                        }
-                        else if (codec == 0x4)
-                        {
-                            short[] data = XAS.Decode(soundBuf);
-                            decodedSoundBuf.AddRange(data);
-                            duration += (data.Length / channels) / (double)sampleRate;
-                            sampleCount = (uint)data.Length;
-                        }
-                        else if (codec == 0x5 || codec == 0x6 || codec == 0xC)
-                        {
-                            sampleCount = 0;
-                            EALayer3.Decode(soundBuf, soundBuf.Length, (short[] data, int count, EALayer3.StreamInfo info) =>
-                            {
-                                if (info.streamIndex == -1)
-                                    return;
-                                sampleCount += (uint)data.Length;
-                                decodedSoundBuf.AddRange(data);
-                            });
-                            duration += (sampleCount / channels) / (double)sampleRate;
-                        }
-
-                        if (runtimeVariation.SegmentCount > 1)
-                        {
-                            if (i < runtimeVariation.FirstLoopSegmentIndex)
-                            {
-                                startLoopingTime += duration;
-                                track.LoopStart += sampleCount;
-                            }
-                            if (i >= runtimeVariation.FirstLoopSegmentIndex && i <= runtimeVariation.LastLoopSegmentIndex)
-                            {
-                                loopingDuration += duration;
-                                track.LoopEnd += sampleCount;
-                            }
-                        }
-
-                        track.SampleRate = sampleRate;
-                        track.ChannelCount = channels;
-                        track.Duration += duration;
-                    }
-
-                    track.LoopEnd += track.LoopStart;
-                    track.Samples = decodedSoundBuf.ToArray();
-
-                    var maxPeakProvider = new MaxPeakProvider();
-                    var rmsPeakProvider = new RmsPeakProvider(200); // e.g. 200
-                    var samplingPeakProvider = new SamplingPeakProvider(200); // e.g. 200
-                    var averagePeakProvider = new AveragePeakProvider(4); // e.g. 4
-
-                    var topSpacerColor = System.Drawing.Color.FromArgb(64, 83, 22, 3);
-                    var soundCloudOrangeTransparentBlocks = new SoundCloudBlockWaveFormSettings(System.Drawing.Color.FromArgb(255, 218, 218, 218), topSpacerColor, System.Drawing.Color.FromArgb(255, 109, 109, 109),
-                                                                                                System.Drawing.Color.FromArgb(64, 79, 79, 79))
-                    {
-                        Name = "SoundCloud Orange Transparent Blocks",
-                        PixelsPerPeak = 2,
-                        SpacerPixels = 1,
-                        TopSpacerGradientStartColor = topSpacerColor,
-                        BackgroundColor = System.Drawing.Color.FromArgb(128, 0, 0, 0),
-                        Width = 800,
-                        TopHeight = 49,
-                        BottomHeight = 29,
-                    };
-
-                    try
-                    {
-                        var renderer = new WaveFormRenderer();
-                        var image = renderer.Render(track.Samples, maxPeakProvider, soundCloudOrangeTransparentBlocks);
-
-                        using (var ms = new MemoryStream())
-                        {
-                            image.Save(ms, ImageFormat.Png);
-                            ms.Seek(0, SeekOrigin.Begin);
-
-                            var bitmapImage = new BitmapImage();
-                            bitmapImage.BeginInit();
-                            bitmapImage.CacheOption = BitmapCacheOption.OnLoad;
-                            bitmapImage.StreamSource = ms;
-                            bitmapImage.EndInit();
-
-                            var target = new RenderTargetBitmap(bitmapImage.PixelWidth, bitmapImage.PixelHeight, bitmapImage.DpiX, bitmapImage.DpiY, PixelFormats.Pbgra32);
-                            var visual = new DrawingVisual();
-
-                            using (var r = visual.RenderOpen())
-                            {
-                                visual.SetValue(RenderOptions.EdgeModeProperty, EdgeMode.Aliased);
-                                r.DrawImage(bitmapImage, new Rect(0, 0, bitmapImage.Width, bitmapImage.Height));
-
-                                if (loopingDuration > 0)
-                                {
-                                    r.DrawLine(new Pen(Brushes.White, 1.0),
-                                        new Point((int)((startLoopingTime / track.Duration) * soundCloudOrangeTransparentBlocks.Width), soundCloudOrangeTransparentBlocks.TopHeight),
-                                        new Point((int)((startLoopingTime / track.Duration) * soundCloudOrangeTransparentBlocks.Width), (int)bitmapImage.Height));
-                                    r.DrawLine(new Pen(Brushes.White, 1.0),
-                                        new Point((int)(((startLoopingTime + loopingDuration) / track.Duration) * soundCloudOrangeTransparentBlocks.Width), soundCloudOrangeTransparentBlocks.TopHeight),
-                                        new Point((int)(((startLoopingTime + loopingDuration) / track.Duration) * soundCloudOrangeTransparentBlocks.Width), (int)bitmapImage.Height));
-                                    r.DrawLine(new Pen(Brushes.White, 1.0),
-                                        new Point((int)((startLoopingTime / track.Duration) * soundCloudOrangeTransparentBlocks.Width), (int)bitmapImage.Height),
-                                        new Point((int)(((startLoopingTime + loopingDuration) / track.Duration) * soundCloudOrangeTransparentBlocks.Width), (int)bitmapImage.Height));
-                                }
-                            }
-
-                            target.Render(visual);
-                            target.Freeze();
-                            track.WaveForm = target;
-                        }
-                    }
-                    catch (Exception e)
-                    {
-                    }
-
-                    track.SegmentCount = (int)runtimeVariation.SegmentCount;
-                }
-
-                retVal.Add(track);
             }
-
-            return retVal;
+            catch (Exception e)
+            {
+            }
         }
     }
 

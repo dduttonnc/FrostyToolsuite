@@ -2,7 +2,7 @@
 
 The detail behind [PATCH_NOTES.md](../PATCH_NOTES.md): what changed in the code and which files. Same three sections, newest first:
 
-1. [Frosty by Tall Bear](#1-frosty-by-tall-bear): v1.0.6.4-dai.1 to v1.8.1
+1. [Frosty by Tall Bear](#1-frosty-by-tall-bear): v1.0.6.4-dai.1 to v1.8.3
 2. [J-Lyt's Frosty](#2-j-lyts-frosty): v1.0.7 builds
 3. [Original Frosty Toolsuite](#3-original-frosty-toolsuite): v1.0.0 to v1.0.6.4
 
@@ -41,10 +41,46 @@ Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[
 - Floating Panes: `FloatPanes` calls `MovePanesBelowBar` when the bar's height isn't the saved one, since it differs per layout and Font Size (`FrostyModManager/Windows/MainWindow.FloatingPanes.cs`)
 - The selected `FrostyTabItem` is SemiBold and its content inherited that after a tab change. The tab contents now set `FontWeight` Normal (`FrostyModManager/Windows/MainWindow.xaml`)
 - `FrostyAppliedMod.IsEnabled` raises `PropertyChanged`, so the grey row follows the tick box at once (`FrostyModManager/FrostyAppliedMod.cs`)
+- Maximized windows: the margin comes from the monitor's work area now. The old code only looked for the main taskbar, so other monitors got its height as an extra margin (`FrostyControls/FrostyWindow.cs`)
 
 ## 1.9 (not released yet)
 
+### DAV
+- New 'Fill In Missing IDs' (`DavFillListIds`, `ConfigScope.Game`, off by default). Every list and boxed value in a RIFF ebx has an entry in the EBXX section with a reflection id, which Frosty writes since 1.0.7 2025.12.13.0. Mods exported before that have 0 there, and Veilguard can crash on it without DEX. `FrostyModExecutor.FillMissingListIds` runs after the outfit blur repair, only on ebx files a mod brings itself. `EbxReflectionIds.Fill` follows the fields to each list like `EbxWriterRiff` does, looks the id up in `SharedTypeDescriptors.ebx` and changes only the ids that are 0. An id the game's type list doesn't settle stays 0, and a file that can't be read is used as it is. The option is part of `ModDataMarker`. With it off, `CountMissing` finds the mods for the log line (`FrostySdk/IO/EbxReflectionIds.cs` (new), `FrostySdk/IO/EbxReaderRiff.cs`, `FrostySdk/IO/EbxWriterRiff.cs`, `FrostyModSupport/FrostyModExecutor.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyPlugin/SharedConfig.cs`)
+- New 'Swap Library Group at the Bottom' (global `RootDescriptionGroupLast`, off by default). `GroupComparer` ranks the group after Not Installed, UI Version 2 adds it last, and `GroupOf` returns the mod's own category, since that's the first row then (`FrostyModManager/Windows/MainWindow.ModList.cs`, `FrostyModManager/Windows/MainWindow.ListTools.cs`, `FrostyModManager/Windows/MainWindow.UIv2.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`)
+
+## 1.8.3
+
+Tag `2026.12.30.2`. Data numbers: DAV, Dead Space and NFS Unbound ModData 4 -> 5.
+
+### Bug fixes
+- `ModListView.Learn` took the row height from a category's total, which WPF counts as 16 a row until one is drawn. The heights then disagreed, and `OnAnchorOperation` threw or never ended. It now measures a drawn row (`FrostyModManager/Controls/ModListView.cs`)
+- `AppliedRowsPanel` took the contents of rows away once they were off the screen, so a scroll bar drag built them again at every step. Built rows now stay, and the others are built while idle with the mouse over the list. Row heights are kept per mod, so `Items.Refresh` no longer moves the list (`FrostyModManager/Controls/AppliedRowsPanel.cs`, `FrostyModManager/FrostyAppliedMod.cs`)
+- `CasBundleAction` kept one open cas file per superbundle. A split superbundle (`splitSuperBundles` in layout.toc, like `win32/loc/en`) has a toc in each install folder, so data for the second folder went into the first folder's cas while its toc entry named a cas that was never written. `GetCasWriter` now keeps one open cas per catalog (`FrostyModSupport/Actions/CasModExecutor.cs`, `FrostySdk/DataVersions.cs`)
+- The same class read the chunks and bundles of all those tocs into one table each, so one listed in several tocs was only written back to the last one. The key now includes the toc, and a changed chunk or bundle is written for every toc that lists it (`FindInTocs`). Dead Space has 447 such voice chunks (`FrostyModSupport/Actions/CasModExecutor.cs`)
+
+## 1.8.2
+
+Tag `2026.12.28.2`. Data numbers: SWBF2 ModData 2 -> 3.
+
+### Bug fixes
+- `NativeWriter` wrote names with `Encoding.Default`, which makes two bytes of an é when the Windows code page is UTF-8 (or 936). The bundle's name offsets counted one per letter, so every later name was read from the wrong place. `GetStringBytes` writes letters up to 0xFF as one byte, the way `NativeReader` reads them, and lengths and offsets now count the written bytes. Output on code page 1252 stays the same. SWBF2's ModData version goes from 2 to 3 (`FrostySdk/IO/NativeWriter.cs`, `FrostySdk/BaseProfile/BaseBinarySbWriter.cs`, `FrostyModSupport/Actions/StandardModExecutor.cs`, `FrostySdk/DataVersions.cs`)
+- Launch Platform: a launcher exe that isn't there is skipped with a warning in the log (`Plugins/LaunchPlatformPlugin/Actions/LaunchExecutionAction.cs`)
+- `DatapathFixFiles.CleanUp` runs before the launch plugins, before DatapathFix loads and after Options is saved with it off. It puts `.orig.exe` back with one `MoveFileEx`, then removes `.old`, `.orig.par` and `tmp`, only files the plugin made (`FrostyPlugin/DatapathFixFiles.cs`, `FrostyPlugin/Managers/PluginManager.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`)
+- An `.orig.exe` next to a full-size exe made every DatapathFix launch fail at its `File.Move`. It now goes to `Backups\DatapathFix\<date>` (`FrostyPlugin/DatapathFixFiles.cs`)
+- Launch Platform: `WaitForProcess` has a limit (180 s for the launcher and for the game, 30 s for `WaitForInputIdle`) and sleeps between looks. If the game shows up within 15 minutes after that, its launchers are still closed when it ends. Every launch now stops the watcher of the one before (`Plugins/LaunchPlatformPlugin/Actions/LaunchExecutionAction.cs`)
+- `ReadModsJson`: a mods.json that isn't our list (the Frosty Linux Patch writes an object) means a rebuild instead of a `JsonSerializationException` (`FrostyModSupport/FrostyModExecutor.cs`)
+
+### QoL
+- New `DiskSpace` and option `MinFreeSpaceGB` (default 10, 0 is off). `CheckRoomForBuild` compares the mods' data with the free space and the old ModData before anything is deleted, `CheckFreeSpace` looks again while bundles and archive data are written, and a "disk full" error takes the same way out. `StopForDiskSpace` waits for the bundle tasks, deletes the unfinished ModData and shows the message (`FrostyModSupport/DiskSpace.cs`, `FrostyModSupport/FrostyModExecutor.cs`, `FrostyModSupport/Actions/CasModExecutor.cs`, `FifaModExecutor.cs`, `HeatModExecutor.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyPlugin/SharedConfig.cs`, `FrostyPlugin/DiagnosticReport.cs`)
+- `InstallMods` moves new files into the Mods folder only once they're all unpacked. The replaced ones are kept aside until then and put back when a move fails. Damaged archives and archives with a password have their own message (`FrostyModManager/Windows/MainWindow.xaml.cs`)
+- `EndRunningGame`: Launch asks with End and Launch, End Game Only and Cancel (`FrostyMessageBox.ShowYesNoCancel`, new `YesText` and `NoText`, the buttons are now told apart by name). End Game Only returns false after the game is gone, so nothing is launched, and the Editor no longer runs the plugins' wait for the game then (`FrostyModSupport/FrostyModExecutor.cs`, `FrostyEditor/Windows/MainWindow.xaml.cs`, `FrostyModManager/Windows/MainWindow.xaml.cs`, `FrostyControls/FrostyMessageBox.cs`, `FrostyControls/Themes/Generic.xaml`)
+- `EndRunningGame`: "access denied" only leads to the admin prompt when `OpenProcess` refuses the right to end the process. Windows gives the same error for one that is already closing, which now counts as stuck and has its own message. The log has that reason and the exit code of `taskkill` (`FrostyModSupport/FrostyModExecutor.cs`)
+- Launch Platform: with `EADesktop`, `AskRestartEaApp` asks after 60 s without the game, ends the EA app, starts it again with `GAME_DATA_DIR` and repeats the launch (`FrostyModExecutor.LaunchGameAgain`). It never does while the game runs, because closing the EA app closes the game too. `FrostyMessageBox.ShowYesNo` can close itself, here once the game shows up. Not under Wine. `KillPlatformProcess` ends every process of that name in the player's own Windows session, waits up to 5 s for each and warns when one stays (`Plugins/LaunchPlatformPlugin/Actions/LaunchExecutionAction.cs`, `FrostyModSupport/FrostyModExecutor.cs`, `FrostyControls/FrostyMessageBox.cs`)
+
 ### Performance
+- Archives are unpacked once into `FrostyInstalling` in the Mods folder with the new `IDecompressor.DecompressFiles`, then checked and moved. Each file used to be extracted twice, and in a solid 7z that starts over from the first file every time (`FrostyModManager/Compression/IDecompressor.cs`, `LZMA.cs`, `SharpSevenZip/ArchiveExtractCallback.cs`, `SharpSevenZip/StreamWrappers.cs`, `FrostyModManager/Windows/MainWindow.xaml.cs`)
+- SWBF2: data used by bundles in several catalogs is written once, in the catalog that is always installed, instead of once per catalog. The manifest entries point there (`FrostyModSupport/FrostyModExecutor.cs`, `FrostyModSupport/Actions/ManifestModExecutor.cs`)
 - A `GridView` list built every row for one layout pass each time its template was applied, and kept them all in UI Version 2 with Categories off and after leaving Version 2, because the template sets `CanContentScroll` to False and `BuildOnlyVisibleRows` only turned it on afterwards. The template now follows the attached property `FrostyListRows.OnlyVisible`, off by default so other lists stay as they are, on for Available Mods and Resources. `BuildOnlyVisibleRows` is gone (`FrostyControls/FrostyListRows.cs` (new), `FrostyControls/Themes/Generic.xaml`, `FrostyModManager/Windows/MainWindow.xaml`, `FrostyModManager/Windows/MainWindow.ListTools.cs`, `FrostyModManager/Windows/MainWindow.UIv2.cs`)
 - `AppliedRowsPanel` replaces the `DockPanel` of the Applied Mods list. It keeps every row in its place, but takes the template away from rows far off the screen, so they have no contents to build or restyle. Each row remembers its own height, rows that were never built count with the usual height of their kind (`FrostyModManager/Controls/AppliedRowsPanel.cs` (new))
 - The tick boxes in Applied Mods use `Click` instead of `Checked` and `Unchecked`. Those were also raised for each ticked row that was built, and every one ran `FrostyPack.Refresh`, which saves the config. `ReplaceMod` and picking a pack relied on that, so they save themselves now. Picking the same pack again no longer adds a second `AppliedModsUpdated` handler (`FrostyModManager/Windows/MainWindow.xaml`, `FrostyModManager/Windows/MainWindow.xaml.cs`, `FrostyModManager/FrostyPack.cs`)
@@ -53,6 +89,20 @@ Code changes are marked with a `[DAI fix]` comment (`[DAV fix]`, `[MEA fix]`, `[
 - Folded groups and hidden subcategories get their state from a binding before the first layout instead of in `Loaded`, so their rows are no longer built and thrown away. Expand All and Collapse All refresh the list instead of toggling each header (`FrostyModManager/Windows/MainWindow.ModList.cs`)
 - A row only builds the nested list of a collection if it is one (`CollectionModsTemplate`), the tooltip's text is built when it opens (`ModTooltip`), and one row beyond the visible ones is kept ready instead of a page on each side (`FrostyModManager/Windows/MainWindow.xaml`, `FrostyModManager/Windows/MainWindow.xaml.cs`)
 - The Not Installed drawer starts to slide after the refreshed list is laid out (`FrostyModManager/Windows/MainWindow.InputMods.cs`)
+
+### General
+- `PluginManager.TurnOffUnneededDatapathFix` replaces `TurnOffDatapathFixForLinuxSteamCopy` and `SkipDatapathFixQuestionForSteamCopy`. `DatapathFixFiles.FindCopyWithoutNeed` names the copy: Steam (Dead Space, DAV, DAI and MEA with `steam_appid.txt`, on Linux what `LaunchGame` starts through Steam) or EA app (`__Installer` and no Epic Games Launcher on the PC). The store it was turned off for is kept in `DatapathFixTurnedOffFor` per game, so a player's own choice stays (`FrostyPlugin/DatapathFixFiles.cs` (new), `FrostyPlugin/Managers/PluginManager.cs`, `FrostyPlugin/SharedConfig.cs`)
+- DAI and MEA: the DatapathFix note in the log no longer calls a copy without store files an EA app copy when the Epic Games Launcher is installed (`FrostyPlugin/Managers/PluginManager.cs`)
+
+### SWBF2
+- `BattlefrontModelMemory` raises `MeshStreaming.PoolSize` to 999999 in `Scripts/Game.cfg` and `Scripts/UserOptions/Options/Graphics.lua` inside `initfs_Win32`, after the mods' own files are in, and never lowers a higher number. Option `BattlefrontMoreModelMemory` per game, off by default. With it on, ModData's marker has the size and date of the game's initfs, so a replaced one is noticed (`FrostyModSupport/BattlefrontModelMemory.cs` (new), `FrostyModSupport/FrostyModExecutor.cs`, `FrostySdk/Managers/FileSystemManager.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`, `FrostyPlugin/Windows/OptionsWindow.Sidebar.cs`, `FrostyPlugin/SharedConfig.cs`, `FrostyPlugin/DiagnosticReport.cs`)
+- A write protected `initfs_Win32` in ModData no longer stops a build (`FrostyModSupport/FrostyModExecutor.cs`, `FrostySdk/Managers/FileSystemManager.cs`)
+- `LaunchDefaults.Apply` turns Launch Platform on once for EA app copies (`PlatformLaunchingEnabled`, `EADesktop`, `ShouldRelaunchPlatform`), because `-dataPath` only reaches the first exe and the EA app then starts the game itself. `GAME_DATA_DIR` in the EA app's environment covers those starts. The key `PlatformLaunchingChecked` keeps a later change by the player. Skipped with DatapathFix on, under Wine and with the Epic Games Launcher installed (`Plugins/LaunchPlatformPlugin/LaunchDefaults.cs`, `Plugins/LaunchPlatformPlugin/Actions/LaunchExecutionAction.cs`, `FrostyPlugin/FrostyConfiguration.cs`, `FrostyPlugin/SharedConfig.cs`)
+- `TurnOffUnneededDatapathFix` leaves Launch Platform on for these copies (`FrostyPlugin/Managers/PluginManager.cs`)
+- `KillPlatformProcesses` no longer closes Steam for these copies (`Plugins/LaunchPlatformPlugin/Actions/LaunchExecutionAction.cs`)
+
+### Dead Space
+- `FrostyLastLaunch.txt` gets a third field, `ready`, once a start lasted 180 seconds or its close time isn't known. After a start of 20 to 180 seconds the field is `short` until then, and the slow start message is shown again. `EndRunningGame` writes the close time itself, and `SlowStartNote` adds a line to its question during the first 180 seconds (`FrostyModSupport/FrostyModExecutor.cs`, `FrostyPlugin/Windows/OptionsWindow.xaml.cs`)
 
 ## 1.8.1
 

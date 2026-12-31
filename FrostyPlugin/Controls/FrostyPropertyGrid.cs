@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
@@ -11,6 +12,7 @@ using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using FrostySdk.IO;
 using System.Collections;
 using Frosty.Controls;
@@ -19,6 +21,7 @@ using System.ComponentModel;
 using FrostySdk.Ebx;
 using Frosty.Core.Controls.Editors;
 using Frosty.Core.Converters;
+using Frosty.Core.Managers;
 using Frosty.Core.Misc;
 using FrostySdk;
 
@@ -517,6 +520,8 @@ namespace Frosty.Core.Controls
                 return _children;
             }
         }
+        // reading Children makes them, and objects that link to each other would never end
+        public IEnumerable<FrostyPropertyGridItemData> MadeChildren => (IEnumerable<FrostyPropertyGridItemData>)_children ?? EmptyList;
         public FrostyPropertyGridItemData Parent { get; set; }
         public string DependsOn { get; set; }
         public Type TypeEditor { get; set; }
@@ -825,22 +830,31 @@ namespace Frosty.Core.Controls
             if (args.Ignore)
                 return;
 
-            list.Remove(item.Value);
-
-            int index = -1;
-            if (_children != null)
+            // [Editor fix] the same list can be open in two places, and a change in one leaves old rows in the other
+            int index = _children.IndexOf(item);
+            if (index == -1 || _children.Count != list.Count || !Equals(list[index], oldItem))
             {
-                index = _children.IndexOf(item);
-                _children.RemoveAt(index);
+                _children.Clear();
+                ProcessChildren();
 
-                // recalculate all value bindings for remaining children
-                for (int i = index; i < _children.Count; i++)
-                {
-                    FrostyPropertyGridItemData child = _children[i];
+                NotifyPropertyChanged("Children");
+                NotifyPropertyChanged("Value");
+                NotifyPropertyChanged("HasItems");
 
-                    child.Name = child.DisplayName = "[" + i + "]";
-                    child.Binding = new ArrayItemValueBinding(list, i);
-                }
+                FrostyMessageBox.Show("Nothing was removed, because this list was changed in another place. Its rows are up to date now, so please try again.", "Universal Frosty Editor");
+                return;
+            }
+
+            list.RemoveAt(index);
+            _children.RemoveAt(index);
+
+            // recalculate all value bindings for remaining children
+            for (int i = index; i < _children.Count; i++)
+            {
+                FrostyPropertyGridItemData child = _children[i];
+
+                child.Name = child.DisplayName = "[" + i + "]";
+                child.Binding = new ArrayItemValueBinding(list, i);
             }
 
             NotifyPropertyChanged("Children");
@@ -1269,6 +1283,9 @@ namespace Frosty.Core.Controls
                     elem = (UIElement)editorType.GetMethod("CreateEditor").Invoke(editor, new object[] { item });
                 }
 
+                // gray text is enough there, half of it can't be read
+                if (EditorLook.GetIsUnreal(this) && (elem is TextBox || elem is FrostyStructControl))
+                    elem.Opacity = 1;
                 value.IsEnabled = !isReadOnly;
                 value.Content = elem;
             }
@@ -1277,10 +1294,7 @@ namespace Frosty.Core.Controls
             MenuItem mi = new MenuItem
             {
                 Header = "Copy",
-                Icon = new Image
-                {
-                    Source = StringToBitmapSourceConverter.CopySource
-                }
+                Icon = RowMenuIcon("copy", StringToBitmapSourceConverter.CopySource)
             };
             mi.Click += CopyMenuItem_Click;
             cm.Items.Add(mi);
@@ -1288,10 +1302,7 @@ namespace Frosty.Core.Controls
             mi = new MenuItem
             {
                 Header = "Paste",
-                Icon = new Image
-                {
-                    Source = StringToBitmapSourceConverter.PasteSource
-                },
+                Icon = RowMenuIcon("clipboard-paste", StringToBitmapSourceConverter.PasteSource),
                 IsEnabled = false
             };
             if (!isReadOnly) { BindingOperations.SetBinding(mi, IsEnabledProperty, new Binding("HasData") { Source = FrostyClipboard.Current }); }
@@ -1305,10 +1316,7 @@ namespace Frosty.Core.Controls
                 mi = new MenuItem
                 {
                     Header = "Copy Guid",
-                    Icon = new Image
-                    {
-                        Source = StringToBitmapSourceConverter.CopySource
-                    }
+                    Icon = RowMenuIcon("hash", StringToBitmapSourceConverter.CopySource)
                 };
                 mi.Click += CopyGuidMenuItem_Click;
                 cm.Items.Add(mi);
@@ -1318,16 +1326,39 @@ namespace Frosty.Core.Controls
             {
                 cm.Items.Add(new Separator());
 
-                mi = new MenuItem { Header = "Insert Before", IsEnabled = !isReadOnly };
+                mi = new MenuItem { Header = "Insert Before", Icon = RowMenuIcon("arrow-up-to-line"), IsEnabled = !isReadOnly };
                 mi.Click += ArrayInsertBeforeMenuItem_Click;
                 cm.Items.Add(mi);
 
-                mi = new MenuItem { Header = "Insert After", IsEnabled = !isReadOnly };
+                mi = new MenuItem { Header = "Insert After", Icon = RowMenuIcon("arrow-down-to-line"), IsEnabled = !isReadOnly };
                 mi.Click += ArrayInsertAfterMenuItem_Click;
                 cm.Items.Add(mi);
             }
 
+            if ((item.HasItems || item.IsPointerRef || item.Value is IList) && GetPropertyGrid().Asset != null)
+            {
+                cm.Items.Add(new Separator());
+
+                mi = new MenuItem { Header = "Expand All", Icon = RowMenuIcon("unfold-vertical") };
+                BindingOperations.SetBinding(mi, IsEnabledProperty, new Binding("HasItems") { Source = item });
+                mi.Click += (s, e) => FrostyPropertyGrid.ExpandRows(new[] { item });
+                cm.Items.Add(mi);
+
+                mi = new MenuItem { Header = "Collapse All", Icon = RowMenuIcon("fold-vertical") };
+                BindingOperations.SetBinding(mi, IsEnabledProperty, new Binding("HasItems") { Source = item });
+                mi.Click += (s, e) => FrostyPropertyGrid.CollapseRow(item);
+                cm.Items.Add(mi);
+            }
+
             ContextMenu = cm;
+        }
+
+        // [Fork] line icons in the Unreal layout, the pictures from before in the usual one
+        private object RowMenuIcon(string line, ImageSource usual = null)
+        {
+            if (EditorLook.GetIsUnreal(this))
+                return new FrostyLineIcon { Kind = line };
+            return usual == null ? null : new Image { Source = usual };
         }
 
         /// <summary>
@@ -1399,13 +1430,7 @@ namespace Frosty.Core.Controls
             return (parent as FrostyPropertyGrid);
         }
 
-        private FrostyAssetEditor GetAssetEditor()
-        {
-            DependencyObject parent = VisualTreeHelper.GetParent(this);
-            while (parent != null && !(parent.GetType().IsSubclassOf(typeof(FrostyAssetEditor)) || parent is FrostyAssetEditor))
-                parent = VisualTreeHelper.GetParent(parent);
-            return (parent as FrostyAssetEditor);
-        }
+        private FrostyAssetEditor GetAssetEditor() => FrostyAssetEditor.Of(this);
 
         /// <summary>
         /// Inserts a new array element before the selected item
@@ -1546,6 +1571,10 @@ namespace Frosty.Core.Controls
             FrostyPropertyGrid pg = sender as FrostyPropertyGrid;
             EbxAsset asset = args.NewValue as EbxAsset;
             pg.asset = asset;
+            pg.UpdateFoldButtons();
+            s_assetGrids.RemoveAll(grid => !grid.TryGetTarget(out FrostyPropertyGrid other) || other == pg);
+            if (asset != null)
+                s_assetGrids.Add(new WeakReference<FrostyPropertyGrid>(pg));
         }
         #endregion
 
@@ -1634,6 +1663,106 @@ namespace Frosty.Core.Controls
 
         #endregion
 
+        private static readonly List<WeakReference<FrostyPropertyGrid>> s_assetGrids = new List<WeakReference<FrostyPropertyGrid>>();
+
+        // [Fork] shows the values as they are after an undo, in every grid with this asset
+        public static void RefreshAll(EbxAsset asset)
+        {
+            foreach (WeakReference<FrostyPropertyGrid> grid in s_assetGrids.ToList())
+            {
+                if (grid.TryGetTarget(out FrostyPropertyGrid pg) && pg.asset == asset)
+                    pg.Refresh();
+            }
+        }
+
+        // [Fork] makes the rows again, with the same ones open and at the same place
+        public void Refresh()
+        {
+            if (items == null || Object == null)
+                return;
+            if (asset != null && !asset.Objects.Contains(Object))
+            {
+                Object = asset.RootObject;
+                return;
+            }
+
+            Dictionary<string, bool> open = new Dictionary<string, bool>();
+            ReadOpenRows(items, tv, "", open);
+            ScrollViewer scroller = FindScroller(tv);
+            double top = scroller?.VerticalOffset ?? 0;
+            // a box that goes away with its row would leave the keyboard nowhere
+            if (IsKeyboardFocusWithin && !(Keyboard.FocusedElement is FrostyWatermarkTextBox))
+                Window.GetWindow(this)?.Focus();
+
+            SetItems(ProcessClassWithCategories(Object));
+            OpenRows(items, "", open);
+            string filter = FilterText;
+            if (!string.IsNullOrEmpty(filter) && filterBox != null)
+            {
+                FilterText = "";
+                filterRun = RunFilter(filter, false);
+            }
+            if (scroller != null)
+                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() => scroller.ScrollToVerticalOffset(top)));
+        }
+
+        private static void ReadOpenRows(IEnumerable<FrostyPropertyGridItemData> rows, ItemsControl parent, string path, Dictionary<string, bool> open)
+        {
+            foreach (FrostyPropertyGridItemData item in rows)
+            {
+                string name = path + "/" + (item.Name.Length > 0 ? item.Name : item.DisplayName);
+                TreeViewItem row = parent?.ItemContainerGenerator.ContainerFromItem(item) as TreeViewItem;
+                open[name] = row?.IsExpanded ?? item.IsExpanded;
+                ReadOpenRows(item.MadeChildren, row, name, open);
+            }
+        }
+
+        private static void OpenRows(IEnumerable<FrostyPropertyGridItemData> rows, string path, Dictionary<string, bool> open)
+        {
+            foreach (FrostyPropertyGridItemData item in rows)
+            {
+                string name = path + "/" + (item.Name.Length > 0 ? item.Name : item.DisplayName);
+                if (!open.TryGetValue(name, out bool isOpen))
+                    continue;
+                if (item.IsExpanded != isOpen)
+                    item.IsExpanded = isOpen;
+                if (isOpen)
+                    OpenRows(item.Children, name, open);
+            }
+        }
+
+        private static ScrollViewer FindScroller(DependencyObject element)
+        {
+            for (int i = 0; element != null && i < VisualTreeHelper.GetChildrenCount(element); i++)
+            {
+                DependencyObject child = VisualTreeHelper.GetChild(element, i);
+                if ((child as ScrollViewer ?? FindScroller(child)) is ScrollViewer found)
+                    return found;
+            }
+            return null;
+        }
+
+        // [Fork] what Undo calls the change, {0} is the asset
+        private static string NameOfChange(ItemModifiedEventArgs e)
+        {
+            string name = NameOf(e.Item);
+            // a Name, an Id or the X of a position says little alone
+            string owner = name.Length < 6 && e.Item.Parent != null ? NameOf(e.Item.Parent) : "";
+            if (owner.Length > 0)
+                name = owner + " " + (name.Length == 1 ? name.ToUpper() : name);
+
+            switch (e.ModifiedArgs.Type)
+            {
+                case ItemModifiedTypes.Add: return "Add to " + name + " in {0}";
+                case ItemModifiedTypes.Insert: return "Insert into " + name + " in {0}";
+                case ItemModifiedTypes.Remove: return "Remove " + name + "[" + e.ModifiedArgs.Index + "] in {0}";
+                case ItemModifiedTypes.Clear: return "Clear " + name + " in {0}";
+                default: return "Change " + name + " in {0}";
+            }
+        }
+
+        private static string NameOf(FrostyPropertyGridItemData item) => (item.IsArrayChild ? NameOf(item.Parent) : "") + item.DisplayName;
+
         public object SelectedClass => Object;
 
         public event EventHandler<ItemModifiedEventArgs> OnModified;
@@ -1705,6 +1834,18 @@ namespace Frosty.Core.Controls
             }
         }
 
+        // [Fork] Enter takes over a typed value in the Unreal layout
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            base.OnKeyDown(e);
+            if (e.Handled || e.Key != Key.Enter || !EditorLook.GetIsUnreal(this) || !(e.OriginalSource is TextBox box) || box is FrostyWatermarkTextBox || box.AcceptsReturn)
+                return;
+            CommitPendingEdit(this);
+            if (box.IsVisible)
+                box.SelectAll();
+            e.Handled = true;
+        }
+
         public override void OnApplyTemplate()
         {
             base.OnApplyTemplate();
@@ -1720,9 +1861,9 @@ namespace Frosty.Core.Controls
             expandAllButton = GetTemplateChild("PART_ExpandAllButton") as Button;
             collapseAllButton = GetTemplateChild("PART_CollapseAllButton") as Button;
             if (expandAllButton != null)
-                expandAllButton.Click += (s, e) => SetAllCategoriesExpanded(true);
+                expandAllButton.Click += async (s, e) => { await filterRun; if (asset != null) ExpandRows(items); else SetAllCategoriesExpanded(true); };
             if (collapseAllButton != null)
-                collapseAllButton.Click += (s, e) => SetAllCategoriesExpanded(false);
+                collapseAllButton.Click += async (s, e) => { await filterRun; if (asset != null) CollapseRows(); else SetAllCategoriesExpanded(false); };
             UpdateFoldButtons();
             filterBox.KeyUp += FilterBox_KeyUp;
             filterBox.LostFocus += FilterBox_LostFocus;
@@ -1736,11 +1877,20 @@ namespace Frosty.Core.Controls
                 descriptionSplitter.DragCompleted += DescriptionSplitter_DragCompleted;
             ApplyDescriptionHeight();
 
+            // [Editor fix] another theme or layout went back to the asset's first object
+            if (isTemplated && Object != null)
+                return;
+            isTemplated = true;
             if (asset != null)
-                SetClass(asset.RootObject);
+            {
+                if (asset.IsValid)
+                    SetClass(asset.RootObject);
+            }
             else if (classes != null)
                 SetClass(classes.Cast<object>().First());
         }
+
+        private bool isTemplated;
 
         private void ApplyDescriptionHeight()
         {
@@ -1754,9 +1904,13 @@ namespace Frosty.Core.Controls
                 SetCurrentValue(DescriptionHeightProperty, Math.Round(descriptionRow.ActualHeight));
         }
 
+        // clicking a button beside the filter starts the filter, so the button waits for it
+        private Task filterRun = Task.CompletedTask;
+
         private async void FilterBox_LostFocus(object sender, RoutedEventArgs e)
         {
-            await RunFilter(filterBox.Text);
+            filterRun = RunFilter(filterBox.Text);
+            await filterRun;
         }
 
         // [Fork] lets the Options window's sidebar search filter every page
@@ -1767,10 +1921,12 @@ namespace Frosty.Core.Controls
             if (filterBox == null)
                 return Task.CompletedTask;
             filterBox.Text = filterText;
-            return RunFilter(filterText);
+            filterRun = RunFilter(filterText, false);
+            return filterRun;
         }
 
-        private async Task RunFilter(string filterText)
+        // cleaning up memory takes long in the Editor, too long for each page of the Options window
+        private async Task RunFilter(string filterText, bool cleanUp = true)
         {
             if (filterText == FilterText)
                 return;
@@ -1817,7 +1973,8 @@ namespace Frosty.Core.Controls
             filterProgressBar.Visibility = Visibility.Collapsed;
             filterInProgressBorder.Visibility = Visibility.Collapsed;
 
-            GC.Collect();
+            if (cleanUp)
+                GC.Collect();
         }
 
         private void FilterBox_KeyUp(object sender, KeyEventArgs e)
@@ -1833,6 +1990,24 @@ namespace Frosty.Core.Controls
             Object = obj;
         }
 
+        // [Fork] a viewer's own button for one of these values goes through its row, so both show the same. False when the rows aren't made yet
+        public bool SetItemValue(string name, object value)
+        {
+            Stack<FrostyPropertyGridItemData> left = new Stack<FrostyPropertyGridItemData>(items ?? Enumerable.Empty<FrostyPropertyGridItemData>());
+            while (left.Count > 0)
+            {
+                FrostyPropertyGridItemData item = left.Pop();
+                if (item.Name == name)
+                {
+                    item.Value = value;
+                    return true;
+                }
+                foreach (FrostyPropertyGridItemData child in item.MadeChildren)
+                    left.Push(child);
+            }
+            return false;
+        }
+
         // [Fork] used by the Options window when it opens and after each save
         public void MarkSaved()
         {
@@ -1846,7 +2021,7 @@ namespace Frosty.Core.Controls
         // [Fork] set by the Options window: the filter also searches shown names and descriptions
         public bool FilterDisplayText { get; set; }
 
-        // [Fork] set by the Options window: Expand All and Collapse All buttons beside the filter
+        // [Fork] Expand All and Collapse All buttons beside the filter, always there for an asset
         public bool FoldButtons
         {
             get => foldButtons;
@@ -1859,11 +2034,116 @@ namespace Frosty.Core.Controls
 
         private void UpdateFoldButtons()
         {
-            Visibility visibility = foldButtons ? Visibility.Visible : Visibility.Collapsed;
+            Visibility visibility = foldButtons || asset != null ? Visibility.Visible : Visibility.Collapsed;
             if (expandAllButton != null)
+            {
                 expandAllButton.Visibility = visibility;
+                if (asset != null)
+                    expandAllButton.ToolTip = "Expand all rows (up to " + ExpandAllRowBudget + " more with each click)";
+            }
             if (collapseAllButton != null)
+            {
                 collapseAllButton.Visibility = visibility;
+                if (asset != null)
+                    collapseAllButton.ToolTip = "Collapse all rows";
+            }
+        }
+
+        private const int ExpandAllRowBudget = 3000;
+        private const int ExpandAllMilliseconds = 2000;
+
+        // [Fork] opens rows level by level until the budget or the time is used up
+        public static void ExpandRows(IEnumerable<FrostyPropertyGridItemData> top)
+        {
+            if (top == null)
+                return;
+
+            Mouse.OverrideCursor = Cursors.Wait;
+            try
+            {
+                Stopwatch clock = Stopwatch.StartNew();
+                int opened = 0;
+                int longLists = 0;
+                bool stopped = false;
+                List<string> failed = new List<string>();
+                HashSet<object> shownObjects = new HashSet<object>();
+                Queue<FrostyPropertyGridItemData> queue = new Queue<FrostyPropertyGridItemData>(top);
+                int clickedRows = queue.Count;
+                while (queue.Count > 0)
+                {
+                    FrostyPropertyGridItemData item = queue.Dequeue();
+                    bool clicked = clickedRows-- > 0;
+                    if (item.IsHidden || !item.HasItems)
+                        continue;
+
+                    // objects can link back to each other, so each one opens once
+                    if (item.Value is PointerRef pr && pr.Type == PointerRefType.Internal && !shownObjects.Add(pr.Internal))
+                        continue;
+
+                    try
+                    {
+                        if (!item.IsExpanded)
+                        {
+                            bool late = opened > 0 && clock.ElapsedMilliseconds > ExpandAllMilliseconds;
+                            int count = late ? 0 : CountRowsInside(item);
+                            if (!clicked && count > ExpandAllRowBudget)
+                            {
+                                longLists++;
+                                continue;
+                            }
+                            if (!clicked && (late || opened + count > ExpandAllRowBudget))
+                            {
+                                stopped = true;
+                                continue;
+                            }
+                            opened += count;
+                        }
+
+                        foreach (FrostyPropertyGridItemData child in item.Children)
+                            queue.Enqueue(child);
+                        item.IsExpanded = true;
+                    }
+                    catch (Exception e)
+                    {
+                        // a type override can fail while it makes the rows, which stays quiet when the row is opened by hand
+                        failed.Add(item.Path + " (" + e.GetBaseException().Message + ")");
+                    }
+                }
+
+                if (stopped)
+                    App.Logger.Log("Expand All opened {0} rows and stopped there to stay fast. Click it again for more.", opened);
+                else if (longLists > 0)
+                    App.Logger.Log("Expand All left lists with more than {0} entries closed. Open them with their own arrow.", ExpandAllRowBudget);
+                if (failed.Count > 0)
+                    App.Logger.LogWarning("Expand All could not read what is in {0} row(s). The first one: {1}", failed.Count, failed[0]);
+            }
+            finally
+            {
+                Application.Current.Dispatcher.BeginInvoke(new Action(() => Mouse.OverrideCursor = null), System.Windows.Threading.DispatcherPriority.ContextIdle);
+            }
+        }
+
+        // a list is counted before its rows are made, since that is the slow part
+        private static int CountRowsInside(FrostyPropertyGridItemData item)
+        {
+            if (item.Value is IList list && !item.MadeChildren.Any())
+                return list.Count;
+            return item.Children.Count(child => !child.IsHidden);
+        }
+
+        // the groups themselves stay open
+        private void CollapseRows()
+        {
+            foreach (FrostyPropertyGridItemData item in items.SelectMany(group => group.MadeChildren))
+                CollapseRow(item);
+        }
+
+        public static void CollapseRow(FrostyPropertyGridItemData item)
+        {
+            foreach (FrostyPropertyGridItemData child in item.MadeChildren)
+                CollapseRow(child);
+            if (item.IsExpanded)
+                item.IsExpanded = false;
         }
 
         public void SetAllCategoriesExpanded(bool expanded)
@@ -1991,8 +2271,12 @@ namespace Frosty.Core.Controls
 
         private void UpdateFilterBar()
         {
-            if (filterRow != null)
-                filterRow.Height = new GridLength(filterBarVisible ? 32 : 0);
+            if (filterRow == null)
+                return;
+            if (filterBarVisible)
+                filterRow.ClearValue(RowDefinition.HeightProperty);
+            else
+                filterRow.Height = new GridLength(0);
         }
 
         // the top level groups, with IsHidden set by the last filter
@@ -2236,6 +2520,9 @@ namespace Frosty.Core.Controls
                 //        bloating their mods with unintentional edits.
 
                 asset.TransientEdit = e.Item.GetCustomAttribute<IsTransientAttribute>() != null && e.Item.Name.Equals("__Id");
+                if (asset.TransientEdit)
+                    asset.Renames++;
+                ProjectHistory.Name(NameOfChange(e));
             }
 
             Modified = true;

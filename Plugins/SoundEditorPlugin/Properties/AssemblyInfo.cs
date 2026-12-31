@@ -33,6 +33,7 @@ using System.Windows;
 
 [assembly: RegisterAssetDefinition("SoundWaveAsset", typeof(SoundWaveAssetDefinition))]
 [assembly: RegisterAssetDefinition("NewWaveAsset", typeof(NewWaveAssetDefinition))]
+[assembly: RegisterAssetDefinition("LocalizedWaveAsset", typeof(NewWaveAssetDefinition))]
 [assembly: RegisterAssetDefinition("HarmonySampleBankAsset", typeof(HarmonySampleBankAssetDefinition))]
 [assembly: RegisterAssetDefinition("OctaneAsset", typeof(OctaneAssetDefinition))]
 [assembly: RegisterAssetDefinition("ImpulseResponseAsset", typeof(ImpulseResponseAssetDefinition))]

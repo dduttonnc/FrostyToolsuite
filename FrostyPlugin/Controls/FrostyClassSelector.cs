@@ -2,6 +2,7 @@
 using FrostySdk.Attributes;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
@@ -108,6 +109,8 @@ namespace Frosty.Core.Controls
                 moduleClassView.PreviewMouseLeftButtonDown += ModuleClassView_PreviewMouseLeftButtonDown;
             filterTextBox.LostFocus += filterTextBox_LostFocus;
             filterTextBox.KeyUp += filterTextBox_KeyUp;
+            // [Editor fix] the list only changed as the box lost the focus, and the first click on it got lost
+            filterTextBox.TextChanged += filterTextBox_LostFocus;
 
             UpdateTreeView();
         }
@@ -181,6 +184,12 @@ namespace Frosty.Core.Controls
 
                 ClassSelectorModuleItem module = modules[index];
                 module.Classes.Add(new ClassSelectorClassItem() { Type = type });
+            }
+
+            if (filterText != "" && modules.Sum((ClassSelectorModuleItem item) => item.Classes.Count) <= 200)
+            {
+                foreach (ClassSelectorModuleItem module in modules)
+                    module.IsExpanded = true;
             }
 
             moduleClassView.ItemsSource = modules;

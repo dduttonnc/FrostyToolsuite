@@ -77,6 +77,12 @@ namespace FrostyEditor.Windows
                 }
             }
 
+            if (LoadProfileWindow.IsLayoutSwitch)
+            {
+                LoadProfileWindow.LayoutSwitched();
+                return;
+            }
+
             // [Editor fix] a project opened from Explorer loads its own game, as in Frosty 1.0.6.3
             if (App.OpenProject)
             {
@@ -296,7 +302,7 @@ namespace FrostyEditor.Windows
                     }
                     catch (FileNotFoundException)
                     {
-                        string displayName = ProfilesLibrary.GetProfileDisplayName(profile);
+                        string displayName = ProfilesLibrary.FindDisplayName(profile);
                         
                         MessageBoxResult result = FrostyMessageBox.Show($"{displayName} could not be found\n\nDo you want to remove this profile?\n\nSelecting 'No' will allow you to choose another location.", "Missing Profile", MessageBoxButton.YesNoCancel);
 
@@ -387,6 +393,13 @@ namespace FrostyEditor.Windows
             }));
 
             ScanButton.IsEnabled = true;
+        }
+
+        private void LayoutComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            // the drop-down is still closing
+            if (IsLoaded && LayoutComboBox.SelectedIndex > LoadProfileWindow.OriginalLayout)
+                Dispatcher.BeginInvoke(new Action(() => LoadProfileWindow.SwitchLayout(this, LayoutComboBox.SelectedIndex)));
         }
 
         private void CancelButton_OnClick(object sender, RoutedEventArgs e)

@@ -24,7 +24,11 @@ namespace Frosty.Controls
         public FrostyDockableWindow()
         {
             FrostyThemeManager.UsePopupBar(this);
+            Created?.Invoke(this);
         }
+
+        // [Fork] lets the Editor's Unreal layout give a window its look before anything in it is made
+        public static Action<FrostyDockableWindow> Created { get; set; }
 
         protected override double CaptionAreaHeight => 22;
 

@@ -494,9 +494,10 @@ namespace BiowareLocalizationPlugin.LocalizedResources
         {
             if (m_modifiedResource != null)
             {
+                bool wasEdited = m_modifiedResource.AlteredTexts.ContainsKey(textId);
                 m_modifiedResource.RemoveText(textId);
 
-                ModifyResourceAfterDelete();
+                ModifyResourceAfterDelete(wasEdited);
             }
         }
 
@@ -520,8 +521,9 @@ namespace BiowareLocalizationPlugin.LocalizedResources
         {
             if (m_modifiedResource != null)
             {
+                bool wasEdited = m_modifiedResource.AlteredDeclinatedCraftingAdjectives.ContainsKey(adjectiveId);
                 m_modifiedResource.RemoveDeclinatedCraftingAdjective(adjectiveId);
-                ModifyResourceAfterDelete();
+                ModifyResourceAfterDelete(wasEdited);
             }
         }
 
@@ -1362,8 +1364,23 @@ namespace BiowareLocalizationPlugin.LocalizedResources
             m_modifiedResource.SetText(textId, text);
         }
 
+        // [Editor fix] saving or opening a project clears the unsaved mark, so every later edit has to set it again
+        private void MarkUnsaved()
+        {
+            if (App.AssetManager.GetResEntry(resRid) is ResAssetEntry entry)
+            {
+                entry.IsDirty = true;
+            }
+        }
+
         private void ModifyResourceBeforeInsert()
         {
+            if (m_modifiedResource != null)
+            {
+                MarkUnsaved();
+            }
+
+            // [Editor fix] not an else, because marking lets go of edits that were reverted in the meantime
             if (m_modifiedResource == null)
             {
                 m_modifiedResource = new ModifiedLocalizationResource();
@@ -1374,7 +1391,7 @@ namespace BiowareLocalizationPlugin.LocalizedResources
             }
         }
 
-        private void ModifyResourceAfterDelete()
+        private void ModifyResourceAfterDelete(bool wasEdited)
         {
 
             if (m_modifiedResource != null
@@ -1389,6 +1406,11 @@ namespace BiowareLocalizationPlugin.LocalizedResources
                 AssetManager assetManager = App.AssetManager;
                 ResAssetEntry entry = assetManager.GetResEntry(resRid);
                 App.AssetManager.RevertAsset(entry);
+                App.AssetManager.HasUnsavedRevert = true;
+            }
+            else if (wasEdited)
+            {
+                MarkUnsaved();
             }
         }
 

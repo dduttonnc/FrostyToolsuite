@@ -53,7 +53,7 @@ namespace FrostySdk.IO
         private Dictionary<string, uint> m_riffStringOffsets = new Dictionary<string, uint>();
         private RiffEbxSection m_ebxSection = RiffEbxSection.EBX;
 
-        private sealed class ReflectionContext
+        internal sealed class ReflectionContext
         {
             private readonly EbxSharedTypeDescriptors descriptors;
             private readonly ulong[] fieldPath;
@@ -1348,6 +1348,17 @@ namespace FrostySdk.IO
                 return;
             }
 
+            // a list of a plain type is a flag too, lists of classes have the item type's array GUID
+            if (typeRef.Guid == Guid.Empty && typeRef.Name != null && typeRef.Name.StartsWith("List<") && typeRef.Name.EndsWith(">")
+                && Enum.TryParse(typeRef.Name.Substring(5, typeRef.Name.Length - 6), out EbxFieldType itemType)
+                && (IsPrimitiveTypeRef(itemType) || itemType == EbxFieldType.Pointer))
+            {
+                uint flags = ((uint)itemType << 5) | ((uint)EbxFieldCategory.ArrayType << 1) | 1;
+                writer.Write(flags | 0x80000000);
+                writer.Write(-1);
+                return;
+            }
+
             WriteTypeRef(typeRef, false, writer);
         }
 
@@ -1458,7 +1469,7 @@ namespace FrostySdk.IO
         {
             if (typeRef == null || typeRef.Guid == Guid.Empty)
             {
-                WriteTypeRef(typeRef ?? new TypeRef(), false, writer);
+                WriteTypeRefValue(typeRef ?? new TypeRef(), writer);
                 return;
             }
 
@@ -2125,7 +2136,7 @@ namespace FrostySdk.IO
             return hashes.Count == expectedCount ? hashes[index] : 0;
         }
 
-        private static EbxSharedTypeDescriptors GetSharedTypeDescriptors(EbxClass classType)
+        internal static EbxSharedTypeDescriptors GetSharedTypeDescriptors(EbxClass classType)
         {
             return classType.SecondSize == 1
                 ? EbxReaderV2.patchStd

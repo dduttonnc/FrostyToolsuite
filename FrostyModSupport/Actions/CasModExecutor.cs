@@ -64,6 +64,12 @@ namespace Frosty.ModSupport
                 public int SplitIndex;
             }
 
+            private class CasOutput
+            {
+                public NativeWriter Writer;
+                public int Index;
+            }
+
             private static readonly object locker = new object();
 
             public SuperBundleInfo SuperBundleInfo;
@@ -86,6 +92,7 @@ namespace Frosty.ModSupport
             private FrostyModExecutor parent;
             private string m_catalog;
             private readonly List<string> m_casWritten = new List<string>();
+            private readonly Dictionary<string, CasOutput> m_casOutputs = new Dictionary<string, CasOutput>();
 
             public static Dictionary<string, int> CasFiles = new Dictionary<string, int>();
             //private static Dictionary<string, NativeWriter> CasWriters = new Dictionary<string, NativeWriter>();
@@ -103,11 +110,11 @@ namespace Frosty.ModSupport
             {
                 try
                 {
-                    NativeWriter casWriter = null;
-                    int casFileIndex = 0;
+                    NativeWriter casWriter;
+                    int casFileIndex;
 
-                    Dictionary<int, BundleInfo> bundles = new Dictionary<int, BundleInfo>();
-                    Dictionary<Guid, ChunkInfo> chunks = new Dictionary<Guid, ChunkInfo>();
+                    Dictionary<(int, int), BundleInfo> bundles = new Dictionary<(int, int), BundleInfo>();
+                    Dictionary<(int, Guid), ChunkInfo> chunks = new Dictionary<(int, Guid), ChunkInfo>();
                     InternalFlags tocFlags = 0;
 
                     bool isDefaultTocModified = false;
@@ -185,11 +192,9 @@ namespace Frosty.ModSupport
                         // check for modified bundles
                         foreach (int bundleHash in parent.m_modifiedBundles.Keys)
                         {
-                            if (bundles.ContainsKey(bundleHash))
+                            parent.m_cancelToken.ThrowIfCancellationRequested();
+                            foreach (BundleInfo bundleInfo in FindInTocs(bundles, bundleHash))
                             {
-                                // modify
-                                BundleInfo bundleInfo = bundles[bundleHash];
-
                                 tocFlags &= ~InternalFlags.HasInlineBundle;
                                 tocFlags &= ~InternalFlags.HasInlineSb;
                                 if ((bundleInfo.Size & 0xC0000000) == 0x40000000)
@@ -270,11 +275,7 @@ namespace Frosty.ModSupport
                                         EbxAssetEntry entry = parent.m_modifiedEbx[name];
 
                                         // get next cas (if one hasnt been obtained or the current one will exceed 1gb)
-                                        if (casWriter == null || casWriter.Length + parent.m_archiveData[entry.Sha1].Data.Length > 1073741824)
-                                        {
-                                            casWriter?.Close();
-                                            casWriter = GetNextCas(catalog, out casFileIndex);
-                                        }
+                                        casWriter = GetCasWriter(catalog, parent.m_archiveData[entry.Sha1].Data.Length, out casFileIndex);
 
                                         ebx.SetValue("sha1", entry.Sha1);
                                         ebx.SetValue("originalSize", entry.OriginalSize);
@@ -295,11 +296,7 @@ namespace Frosty.ModSupport
                                     EbxAssetEntry entry = parent.m_modifiedEbx[name];
 
                                     // get next cas (if one hasnt been obtained or the current one will exceed 1gb)
-                                    if (casWriter == null || casWriter.Length + parent.m_archiveData[entry.Sha1].Data.Length > 1073741824)
-                                    {
-                                        casWriter?.Close();
-                                        casWriter = GetNextCas(catalog, out casFileIndex);
-                                    }
+                                    casWriter = GetCasWriter(catalog, parent.m_archiveData[entry.Sha1].Data.Length, out casFileIndex);
 
                                     DbObject ebx = new DbObject();
                                     ebx.SetValue("name", entry.Name);
@@ -326,11 +323,7 @@ namespace Frosty.ModSupport
                                         ResAssetEntry entry = parent.m_modifiedRes[name];
 
                                         // get next cas (if one hasnt been obtained or the current one will exceed 1gb)
-                                        if (casWriter == null || casWriter.Length + parent.m_archiveData[entry.Sha1].Data.Length > 1073741824)
-                                        {
-                                            casWriter?.Close();
-                                            casWriter = GetNextCas(catalog, out casFileIndex);
-                                        }
+                                        casWriter = GetCasWriter(catalog, parent.m_archiveData[entry.Sha1].Data.Length, out casFileIndex);
 
                                         res.SetValue("sha1", entry.Sha1);
                                         res.SetValue("originalSize", entry.OriginalSize);
@@ -354,11 +347,7 @@ namespace Frosty.ModSupport
                                     ResAssetEntry entry = parent.m_modifiedRes[name];
 
                                     // get next cas (if one hasnt been obtained or the current one will exceed 1gb)
-                                    if (casWriter == null || casWriter.Length + parent.m_archiveData[entry.Sha1].Data.Length > 1073741824)
-                                    {
-                                        casWriter?.Close();
-                                        casWriter = GetNextCas(catalog, out casFileIndex);
-                                    }
+                                    casWriter = GetCasWriter(catalog, parent.m_archiveData[entry.Sha1].Data.Length, out casFileIndex);
 
                                     DbObject res = new DbObject();
                                     res.SetValue("name", entry.Name);
@@ -400,11 +389,7 @@ namespace Frosty.ModSupport
                                             ChunkAssetEntry entry = parent.m_modifiedChunks[id];
 
                                             // get next cas (if one hasnt been obtained or the current one will exceed 1gb)
-                                            if (casWriter == null || casWriter.Length + parent.m_archiveData[entry.Sha1].Data.Length > 1073741824)
-                                            {
-                                                casWriter?.Close();
-                                                casWriter = GetNextCas(catalog, out casFileIndex);
-                                            }
+                                            casWriter = GetCasWriter(catalog, parent.m_archiveData[entry.Sha1].Data.Length, out casFileIndex);
 
                                             DbObject meta = chunkMeta.Find<DbObject>((object a) => { return (a as DbObject).GetValue<int>("h32") == entry.H32; });
 
@@ -456,11 +441,7 @@ namespace Frosty.ModSupport
                                     byte[] fullData = parent.m_archiveData[entry.Sha1].Data;
 
                                     // get next cas (if one hasnt been obtained or the current one will exceed 1gb)
-                                    if (casWriter == null || casWriter.Length + fullData.Length > 1073741824)
-                                    {
-                                        casWriter?.Close();
-                                        casWriter = GetNextCas(catalog, out casFileIndex);
-                                    }
+                                    casWriter = GetCasWriter(catalog, fullData.Length, out casFileIndex);
 
                                     byte[] data = fullData;
                                     if (entry.LogicalOffset != 0)
@@ -499,17 +480,13 @@ namespace Frosty.ModSupport
                                     bundleObj.GetValue<DbObject>("chunks").Add(chunk);
 
                                     // Added chunks must have a full-data entry in the superbundle TOC
-                                    if (!chunks.ContainsKey(name))
+                                    if (!chunks.ContainsKey((bundleInfo.SplitIndex, name)))
                                     {
-                                        if (casWriter == null || casWriter.Length + fullData.Length > 1073741824)
-                                        {
-                                            casWriter?.Close();
-                                            casWriter = GetNextCas(catalog, out casFileIndex);
-                                        }
+                                        casWriter = GetCasWriter(catalog, fullData.Length, out casFileIndex);
 
                                         uint fullChunkOffset = (uint)casWriter.Position;
 
-                                        chunks.Add(name, new ChunkInfo
+                                        chunks.Add((bundleInfo.SplitIndex, name), new ChunkInfo
                                         {
                                             Guid = name,
                                             SplitIndex = bundleInfo.SplitIndex,
@@ -583,11 +560,7 @@ namespace Frosty.ModSupport
                                     ms.Dispose();
 
                                     // get next cas (if one hasnt been obtained or the current one will exceed 1gb)
-                                    if (casWriter == null || casWriter.Length + bundleBuffer.Length > 1073741824)
-                                    {
-                                        casWriter?.Close();
-                                        casWriter = GetNextCas(catalog, out casFileIndex);
-                                    }
+                                    casWriter = GetCasWriter(catalog, bundleBuffer.Length, out casFileIndex);
 
                                     flags[z] = 1;
 
@@ -690,10 +663,9 @@ namespace Frosty.ModSupport
 
                             foreach (Guid chunkId in bundleInfo.Modify.Chunks)
                             {
-                                if (chunks.ContainsKey(chunkId))
+                                List<ChunkInfo> found = FindInTocs(chunks, chunkId);
+                                foreach (ChunkInfo chunkInfo in found)
                                 {
-                                    ChunkInfo chunkInfo = chunks[chunkId];
-
                                     ChunkAssetEntry entry = parent.m_modifiedChunks[chunkId];
 
                                     string catalog;
@@ -709,11 +681,7 @@ namespace Frosty.ModSupport
                                     }
 
                                     // get next cas (if one hasnt been obtained or the current one will exceed 1gb)
-                                    if (casWriter == null || casWriter.Length + parent.m_archiveData[entry.Sha1].Data.Length > 1073741824)
-                                    {
-                                        casWriter?.Close();
-                                        casWriter = GetNextCas(catalog, out casFileIndex);
-                                    }
+                                    casWriter = GetCasWriter(catalog, parent.m_archiveData[entry.Sha1].Data.Length, out casFileIndex);
 
                                     chunkInfo.IsPatch = true;
                                     chunkInfo.CasFileInfo.IsPatch = parent.m_hasPatchFolder;
@@ -724,7 +692,7 @@ namespace Frosty.ModSupport
 
                                     casWriter.Write(parent.m_archiveData[entry.Sha1].Data);
                                 }
-                                else
+                                if (found.Count == 0)
                                 {
                                     //bundleInfo.Add.AddChunk(chunkId);
                                     throw new Exception($"tried to modify chunk {chunkId} in {SuperBundleInfo.Name}, but chunk is not in there");
@@ -733,7 +701,7 @@ namespace Frosty.ModSupport
                             foreach (Guid chunkId in bundleInfo.Add.Chunks)
                             {
                                 // Skip chunks that already have a full-data TOC entry
-                                if (chunks.ContainsKey(chunkId))
+                                if (FindInTocs(chunks, chunkId).Count > 0)
                                 {
                                     continue;
                                 }
@@ -745,7 +713,7 @@ namespace Frosty.ModSupport
                                     SbName = SuperBundleInfo.Name
                                 };
 
-                                chunks.Add(chunkId, chunkInfo);
+                                chunks.Add((chunkInfo.SplitIndex, chunkId), chunkInfo);
 
                                 ChunkAssetEntry entry = parent.m_modifiedChunks[chunkId];
 
@@ -762,11 +730,7 @@ namespace Frosty.ModSupport
                                 }
 
                                 // get next cas (if one hasnt been obtained or the current one will exceed 1gb)
-                                if (casWriter == null || casWriter.Length + parent.m_archiveData[entry.Sha1].Data.Length > 1073741824)
-                                {
-                                    casWriter?.Close();
-                                    casWriter = GetNextCas(catalog, out casFileIndex);
-                                }
+                                casWriter = GetCasWriter(catalog, parent.m_archiveData[entry.Sha1].Data.Length, out casFileIndex);
 
                                 chunkInfo.IsPatch = true;
                                 chunkInfo.CasFileInfo.IsPatch = parent.m_hasPatchFolder;
@@ -885,6 +849,7 @@ namespace Frosty.ModSupport
                             string modSbPath = string.Format("{0}\\{1}.sb", modPath, SuperBundleInfo.Name);
                             sbWriter = new NativeWriter(new FileStream(modSbPath, FileMode.Create, FileAccess.Write));
                         }
+                        using (sbWriter)
                         using (DbWriter writer = new DbWriter(new FileStream(fi.FullName, FileMode.Create, FileAccess.Write)))
                         {
                             writer.Write(0x01CED100);
@@ -1137,7 +1102,6 @@ namespace Frosty.ModSupport
                                     sbWriter.Write(modDefaultWriter.ToByteArray());
                                 }
                             }
-                            sbWriter?.Close();
                         }
                     }
                     modDefaultWriter.Close();
@@ -1156,6 +1120,7 @@ namespace Frosty.ModSupport
                                 string modSbPath = string.Format("{0}\\{1}.sb", modPath, sbName);
                                 sbWriter = new NativeWriter(new FileStream(modSbPath, FileMode.Create, FileAccess.Write));
                             }
+                            using (sbWriter)
                             using (DbWriter writer = new DbWriter(new FileStream(fi.FullName, FileMode.Create, FileAccess.Write)))
                             {
                                 writer.Write(0x01CED100);
@@ -1409,13 +1374,13 @@ namespace Frosty.ModSupport
                                         sbWriter.Write(modSplitWriters[splitIndex].ToByteArray());
                                     }
                                 }
-                                sbWriter?.Close();
                             }
                         }
                         modSplitWriters[splitIndex].Close();
                     }
 
-                    casWriter?.Close();
+                    foreach (CasOutput output in m_casOutputs.Values)
+                        output.Writer.Close();
 
                     // [Fork] Diagnostic Logging: where this superbundle's changes went
                     if (DiagnosticLog.Enabled && (isDefaultTocModified || isSplitTocModified.Any(b => b) || m_casWritten.Count > 0))
@@ -1432,7 +1397,7 @@ namespace Frosty.ModSupport
                         }
                         written.AddRange(m_casWritten);
 
-                        List<string> changedBundles = bundles.Values.Where(b => b.IsModified).Select(b => b.Name).ToList();
+                        List<string> changedBundles = bundles.Values.Where(b => b.IsModified).Select(b => b.Name).Distinct().ToList();
                         DiagnosticLog.Log($"Superbundle {SuperBundleInfo.Name}: {changedBundles.Count} bundles changed; wrote {string.Join(", ", written)} in {modPath}");
                         foreach (string bundle in changedBundles)
                             DiagnosticLog.Detail($"  {SuperBundleInfo.Name}: changed bundle {bundle}");
@@ -1446,6 +1411,8 @@ namespace Frosty.ModSupport
                 {
                     Exception = e;
                     DiagnosticLog.Log($"Superbundle {SuperBundleInfo.Name} failed: {e}");
+                    foreach (CasOutput output in m_casOutputs.Values)
+                        CloseAfterError(output.Writer);
                 }
             }
 
@@ -1476,7 +1443,7 @@ namespace Frosty.ModSupport
                 return catalogs.First().Name;
             }
 
-            private void ReadToc(NativeReader reader, ref Dictionary<int, BundleInfo> bundles, ref Dictionary<Guid, ChunkInfo> chunks, ref InternalFlags tocFlags, bool patch, int splitIndex = -1)
+            private void ReadToc(NativeReader reader, ref Dictionary<(int, int), BundleInfo> bundles, ref Dictionary<(int, Guid), ChunkInfo> chunks, ref InternalFlags tocFlags, bool patch, int splitIndex = -1)
             {
                 uint startPos = (uint)reader.Position;
 
@@ -1567,9 +1534,9 @@ namespace Frosty.ModSupport
                         }
 
                         int hash = Fnv1.HashString(name.ToLower());
-                        if (bundles.ContainsKey(hash))
+                        if (bundles.ContainsKey((splitIndex, hash)))
                         {
-                            bundles.Remove(hash);
+                            bundles.Remove((splitIndex, hash));
                         }
 
                         BundleInfo bi = new BundleInfo()
@@ -1584,7 +1551,7 @@ namespace Frosty.ModSupport
 
                         if (bundleSize != uint.MaxValue && bundleOffset != -1)
                         {
-                            bundles.Add(hash, bi);
+                            bundles.Add((splitIndex, hash), bi);
                         }
                     }
                     huffmanDecoder?.Dispose();
@@ -1645,12 +1612,7 @@ namespace Frosty.ModSupport
                             SplitIndex = splitIndex
                         };
 
-                        if (chunks.ContainsKey(ci.Guid))
-                        {
-                            chunks.Remove(ci.Guid);
-                        }
-
-                        chunks.Add(ci.Guid, ci);
+                        chunks[(splitIndex, ci.Guid)] = ci;
                     }
                 }
             }
@@ -1799,6 +1761,31 @@ namespace Frosty.ModSupport
                 }
 
                 return bundle;
+            }
+
+            // [Fork] a split superbundle has several tocs, and the same bundle or chunk can be listed in more than one
+            private List<T> FindInTocs<TId, T>(Dictionary<(int, TId), T> entries, TId id)
+            {
+                List<T> found = new List<T>();
+                for (int splitIndex = -1; splitIndex < SuperBundleInfo.SplitSuperBundles.Count; splitIndex++)
+                {
+                    if (entries.TryGetValue((splitIndex, id), out T entry))
+                        found.Add(entry);
+                }
+                return found;
+            }
+
+            // [Fork] one open cas per catalog: a toc entry names the catalog's own folder
+            private NativeWriter GetCasWriter(string catalog, int size, out int casFileIndex)
+            {
+                if (!m_casOutputs.TryGetValue(catalog, out CasOutput output) || output.Writer.Length + size > 1073741824)
+                {
+                    output?.Writer.Close();
+                    NativeWriter writer = GetNextCas(catalog, out int index);
+                    m_casOutputs[catalog] = output = new CasOutput { Writer = writer, Index = index };
+                }
+                casFileIndex = output.Index;
+                return output.Writer;
             }
 
             private NativeWriter GetNextCas(string catName, out int casFileIndex)

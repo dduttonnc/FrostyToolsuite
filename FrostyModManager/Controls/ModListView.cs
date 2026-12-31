@@ -85,9 +85,10 @@ namespace FrostyModManager.Controls
                 return;
 
             double rows = stored.State == GroupState.Open ? info.ItemDesiredSizes.PixelSize.Height : 0;
-            // an opened collection is taller than the other rows
-            if (rows > 0 && stored.Count > 0 && (double.IsNaN(rowHeight) || !group.Items.OfType<FrostyModCollection>().Any()))
-                rowHeight = rows / stored.Count;
+            // from a drawn row, because WPF only guesses the others; collections can be open and taller
+            ListViewItem row = info.ItemsHost?.Children.OfType<ListViewItem>().FirstOrDefault(item => item.DesiredSize.Height > 0 && !(item.Content is FrostyModCollection));
+            if (row != null)
+                rowHeight = row.DesiredSize.Height;
             if (size.Height > rows && (rows > 0 || stored.State == GroupState.Folded))
                 headerHeight = size.Height - rows;
         }

@@ -105,7 +105,7 @@ namespace LuaPlugin
                 );
         }
 
-        public void CompileSource(string[] source, ILogger logger = null)
+        public bool CompileSource(string[] source, ILogger logger = null)
         {
             string totalSource = "";
             foreach (string line in source)
@@ -115,13 +115,14 @@ namespace LuaPlugin
             {
                 logger?.Log("Lua compilation error:");
                 logger?.Log(errors);
-                return;
+                return false;
             }
             
             logger?.Log("Lua compilation successful");
 
             Bytecode = data;
             BytecodeLength = (uint)bytecount;
+            return true;
         }
         #endregion
     }

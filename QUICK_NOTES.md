@@ -22,17 +22,62 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 - Right-click mods and pick Apply, or Install and Apply for mods in Not Installed
 
 ### Bug fixes
+- A maximized window no longer leaves an empty strip above the taskbar on a second monitor
 - Floating Panes: the windows no longer cover each other after switching layouts
 - The text in the mod lists no longer turns bold after you switch tabs
 - A mod you turn off turns grey right away
 
 ## 1.9 (not released yet)
 
+### DAV
+- New 'Fill In Missing IDs' option, off by default: some older mods, like music mods for Arlathan and Dock Town, no longer need DEX to keep the game from crashing
+- New option to show the Swap Mods group at the bottom of Available Mods (Options > Main Window > Mod Lists)
+
+## 1.8.3
+
+Hotfix for the freeze and crash while the mod list scrolls. DAV, Dead Space and NFS Unbound: ModData is rebuilt once on the next launch, other games keep theirs.
+
+### Bug fixes
+- Applying or filtering mods while the list scrolls no longer freezes or crashes the Mod Manager (found by Persephone)
+- Applied Mods scrolls smoothly again with hundreds of mods, and stays in place when you change it
+- DAV and Dead Space: voice mods no longer make some voices go missing
+
+## 1.8.2
+
+Mostly for Battlefront II, plus faster mod lists for every game. Battlefront II's ModData is rebuilt once on the next launch, other games keep theirs.
+
+### Bug fixes
+- SWBF2: the Battlefront Expanded Instant Action Collection no longer crashes before the main menu. Short matches worked, but we couldn't test it further
+- SWBF2: mods with an accented letter in their file names no longer crash the game on some PCs (the cause of that crash)
+- DatapathFix's leftover files are cleaned up at every launch, and the game's own exe comes back first (Steam/Epic untested)
+- Turning DatapathFix off puts the game's own exe back right away (found by Persephone)
+- Launch no longer hangs forever at "Waiting for..." with Launch Platform on (found by Persephone)
+- Linux: ModData made by another Frosty version no longer stops the launch
+
+### QoL
+- Frosty stops applying mods when the drive gets below 10 GB free, instead of crashing on a full drive (Options > Mods & ModData)
+- If updating a mod fails, the version you had stays installed
+- Launch can now end a game that is still running without launching it again
+- A game that is stuck while closing gets a clear message with what to do
+- When the EA app is stuck and the game doesn't start, Frosty can restart the EA app and launch the game again
+
 ### Performance
+- Big mods in .7z, .rar and .zip files install much faster
+- SWBF2: big packs apply with much less data to write, and ModData is smaller
 - Switching the layout or the theme is much faster, especially with many mods or big input folders
 - UI Version 2 with Categories turned off no longer slows the whole window down
 - Scrolling a long mod list is much smoother, and the scroll bar no longer jumps around
 - Expand All and Collapse All no longer stall with many mods
+
+### General
+- DatapathFix turns itself off for game copies that don't need it. Epic copies and most Steam copies on Windows keep it (Steam/Epic untested)
+
+### SWBF2
+- If the game freezes on its loading screen with a very big collection, turn on the new More Model Memory option (Options > Star Wars Battlefront II, off by default)
+- EA app copies: mods now also load the first time the EA app starts the game (turn it off in Options > Launch Options)
+
+### Dead Space
+- The slow first start message comes back if the last start of the pack was cut short
 
 ## 1.8.1
 

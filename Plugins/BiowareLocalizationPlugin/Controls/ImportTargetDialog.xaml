@@ -6,16 +6,8 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d"
     xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
-    Title="Import Target" Height="Auto" Width="Auto"
+    Title="Import Target" Height="500" Width="1000"
     WindowStartupLocation="CenterOwner">
-
-    <Window.Resources>
-        <ResourceDictionary>
-            <ResourceDictionary.MergedDictionaries>
-                <ResourceDictionary Source="/FrostyControls;component/Themes/Generic.xaml"/>
-            </ResourceDictionary.MergedDictionaries>
-        </ResourceDictionary>
-    </Window.Resources>
 
     <Grid Background="{DynamicResource WindowBackground}">
         <Grid.RowDefinitions>

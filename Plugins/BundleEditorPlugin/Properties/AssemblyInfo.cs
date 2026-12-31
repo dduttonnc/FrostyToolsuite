@@ -28,3 +28,4 @@ using System.Windows;
 
 [assembly: RegisterMenuExtension(typeof(BundleEditorMenuExtension))]
 [assembly: RegisterTabExtension(typeof(BundlesTabExtension))]
+[assembly: RegisterStartupAction(typeof(BundleLinkAction))]

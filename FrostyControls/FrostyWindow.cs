@@ -1,9 +1,9 @@
 ﻿using System;
 using System.Globalization;
 using System.Runtime.InteropServices;
-using System.Text;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -54,17 +54,6 @@ namespace Frosty.Controls
             public IntPtr lppos;
         }
 
-        [StructLayout(LayoutKind.Sequential)]
-        public struct APPBARDATA
-        {
-            public int cbSize;
-            public IntPtr hWnd;
-            public int uCallbackMessage;
-            public int uEdge;
-            public RECT rc;
-            public bool lParam;
-        }
-
         [Flags]
         public enum SetWindowPosFlags : uint
         {
@@ -85,26 +74,14 @@ namespace Frosty.Controls
             SWP_SHOWWINDOW = 0x0040,
         }
 
-        public enum ABMsg
-        {
-            ABM_NEW = 0,
-            ABM_REMOVE = 1,
-            ABM_QUERYPOS = 2,
-            ABM_SETPOS = 3,
-            ABM_GETSTATE = 4,
-            ABM_GETTASKBARPOS = 5,
-            ABM_ACTIVATE = 6,
-            ABM_GETAUTOHIDEBAR = 7,
-            ABM_SETAUTOHIDEBAR = 8,
-            ABM_WINDOWPOSCHANGED = 9,
-            ABM_SETSTATE = 10
-        }
-
         [DllImport("user32", EntryPoint = "GetWindowRect")]
         public static extern bool GetWindowRect(IntPtr hWnd, ref RECT lpRect);
 
         [DllImport("dwmapi.dll", EntryPoint = "DwmFlush")]
         public static extern int DwmFlush();
+
+        [DllImport("dwmapi.dll", EntryPoint = "DwmSetWindowAttribute")]
+        public static extern int DwmSetWindowAttribute(IntPtr hWnd, int attribute, ref int value, int size);
 
         [DllImport("user32.dll", EntryPoint = "SetWindowPos", SetLastError = true)]
         public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, SetWindowPosFlags uFlags);
@@ -118,78 +95,11 @@ namespace Frosty.Controls
         [DllImport("user32.dll", EntryPoint = "GetMonitorInfo")]
         public static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
 
-        [DllImport("shell32", CallingConvention = CallingConvention.StdCall, EntryPoint = "SHAppBarMessage")]
-        public static extern int SHAppBarMessage(int dwMessage, ref APPBARDATA pData);
-
         [DllImport("user32", SetLastError = true, EntryPoint = "FindWindow")]
         static extern IntPtr FindWindow(string lpClassName, string lpWindowName);
 
         [DllImport("user32.dll", EntryPoint = "ShowWindow")]
         private static extern int ShowWindow(IntPtr hwnd, int command);
-
-        [DllImport("user32.dll", EntryPoint = "EnumWindows")]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
-        private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
-
-        [DllImport("user32.dll", EntryPoint = "GetClassName", SetLastError = true, CharSet = CharSet.Auto)]
-        static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
-
-        public static void GetAppBarData(out RECT rc, out int edge, out bool autoHide, IntPtr monitor)
-        {
-            MONITORINFO mi = MONITORINFO.Default;
-            APPBARDATA abd = new APPBARDATA();
-
-            GetMonitorInfo(monitor, ref mi);
-            Rect monitorRect = new Rect(mi.Monitor.left, mi.Monitor.top, mi.Monitor.right - mi.Monitor.left, mi.Monitor.bottom - mi.Monitor.top);
-
-            IntPtr hwnd = IntPtr.Zero;
-            EnumWindows((IntPtr hWnd, IntPtr lParam) =>
-            {
-                if (hWnd == IntPtr.Zero)
-                    return false;
-                StringBuilder sb = new StringBuilder(1024);
-                GetClassName(hWnd, sb, 1024);
-
-                // find all taskbar windows
-                if (sb.ToString().Equals("Shell_TrayWnd", StringComparison.OrdinalIgnoreCase))
-                {
-                    abd.cbSize = Marshal.SizeOf(abd);
-                    abd.hWnd = hwnd;
-
-                    // see if its overlapping the same monitor as the source window
-                    SHAppBarMessage((int)ABMsg.ABM_GETTASKBARPOS, ref abd);
-                    Rect tbRect = new Rect(abd.rc.left, abd.rc.top, abd.rc.right - abd.rc.left, abd.rc.bottom - abd.rc.top);
-
-                    if (tbRect.IntersectsWith(monitorRect))
-                    {
-                        hwnd = hWnd;
-                        return false;
-                    }
-                }
-                return true;
-
-            }, IntPtr.Zero);
-
-            rc.left = rc.right = rc.top = rc.bottom = 0;
-            edge = -1;
-            autoHide = false;
-
-            if (hwnd != IntPtr.Zero)
-            {
-                rc = abd.rc;
-                autoHide = Convert.ToBoolean(SHAppBarMessage((int)ABMsg.ABM_GETSTATE, ref abd));
-
-                if (rc.top == rc.left && rc.bottom > rc.right)
-                    edge = 0;
-                else if (rc.top == rc.left && rc.bottom < rc.right)
-                    edge = 1;
-                else if (rc.top > rc.left)
-                    edge = 3;
-                else
-                    edge = 2;
-            }
-        }
     }
     #endregion
 
@@ -279,34 +189,13 @@ namespace Frosty.Controls
                     IntPtr monitor = Native.MonitorFromWindow(handle, Native.MONITOR_DEFAULTTONEAREST);
                     Native.GetMonitorInfo(monitor, ref monitorInfo);
 
-                    // try to find a taskbar on the same monitor as the window
-                    Native.GetAppBarData(out Native.RECT rc, out int edge, out bool autoHide, monitor);
+                    // a maximized window hangs a few pixels over the work area on each side, and that part must stay empty
+                    double insetLX = Math.Max(0, monitorInfo.WorkArea.left - rect.left);
+                    double insetTY = Math.Max(0, monitorInfo.WorkArea.top - rect.top);
+                    double insetRX = Math.Max(0, rect.right - monitorInfo.WorkArea.right);
+                    double insetBY = Math.Max(0, rect.bottom - monitorInfo.WorkArea.bottom);
 
-                    // adjust for monitor
-                    double insetLX = (rect.left - monitorInfo.Monitor.left);
-                    double insetTY = (rect.top - monitorInfo.Monitor.top);
-                    double insetRX = (monitorInfo.Monitor.right - rect.right);
-                    double insetBY = (monitorInfo.Monitor.bottom - rect.bottom);
-
-                    // adjust for taskbar
-                    double width = rc.right - rc.left;
-                    double height = rc.bottom - rc.top;
-
-                    if (autoHide)
-                    {
-                        width = 0;
-                        height = 0;
-                    }
-
-                    switch (edge)
-                    {
-                        case 0: insetLX -= width; break;
-                        case 1: insetTY -= height; break;
-                        case 2: insetRX -= width; break;
-                        case 3: insetBY -= height; break;
-                    }
-
-                    return new Thickness(Math.Abs(insetLX) * dpiX, Math.Abs(insetTY) * dpiY, Math.Abs(insetRX) * dpiX, Math.Abs(insetBY) * dpiY);
+                    return new Thickness(insetLX * dpiX, insetTY * dpiY, insetRX * dpiX, insetBY * dpiY);
                 }
 
                 return new Thickness(0);
@@ -400,6 +289,7 @@ namespace Frosty.Controls
             ContentRendered += (sender, e) => FrostyLoaded?.Invoke(sender, e);
             SizeChanged += (sender, e) => RefreshMaximizedMargin();
             LocationChanged += (sender, e) => RefreshMaximizedMargin();
+            ContentRendered += (sender, e) => RefreshMaximizedMargin();
         }
 
         // [Fork] a window maximized before it shows got its margin from the normal size, so the content sat small in one corner
@@ -415,27 +305,45 @@ namespace Frosty.Controls
         // [Fork] dragging the left or top edge showed the old frame at the new place (ghosting), and the X covered the top right corner
         public static bool SmoothResize { get; set; } = true;
 
+        // [Fork] all edges are as easy to grab as those of other Windows programs. The Editor turns it on
+        public static bool HasWideEdges { get; set; }
+
+        // [Fork] SmoothResize for all edges, and what isn't drawn yet has the color of the window. The Editor turns it on
+        public static bool SmoothAllEdges { get; set; }
+
         private const int WM_GETOBJECT = 0x003D;
         private const int WM_NCCALCSIZE = 0x0083;
         private const int WM_NCHITTEST = 0x0084;
         private const int WM_SIZING = 0x0214;
+        private const int WM_ENTERSIZEMOVE = 0x0231;
         private const int WM_EXITSIZEMOVE = 0x0232;
+        private const int DWMWA_CAPTION_COLOR = 35;
         private const int WVR_VALIDRECTS = 0x0400;
         private const int WVR_REDRAW = 0x0300;
+        private const int HTLEFT = 10;
         private const int HTRIGHT = 11;
         private const int HTTOP = 12;
         private const int HTTOPLEFT = 13;
         private const int HTTOPRIGHT = 14;
+        private const int HTBOTTOM = 15;
+        private const int HTBOTTOMLEFT = 16;
+        private const int HTBOTTOMRIGHT = 17;
 
         // test switches: -resizetest1 only changes the client area, -resizetest2 only waits for the screen refresh
         private static readonly int resizeTest = Array.IndexOf(Environment.GetCommandLineArgs(), "-resizetest1") >= 0 ? 1 : (Array.IndexOf(Environment.GetCommandLineArgs(), "-resizetest2") >= 0 ? 2 : 0);
-        private bool sizingLeftOrTop;
+        private bool isSmoothEdge;
+
+        // [Fork] the border of the window beside it is pulled, and this one gives way
+        public bool IsSizedAlong { get; set; }
 
         protected override void OnSourceInitialized(EventArgs e)
         {
             base.OnSourceInitialized(e);
             // added after the window chrome's own hook, so this one gets each message first
-            (PresentationSource.FromVisual(this) as HwndSource)?.AddHook(ResizeWndProc);
+            HwndSource source = PresentationSource.FromVisual(this) as HwndSource;
+            source?.AddHook(ResizeWndProc);
+            if (source != null && SmoothAllEdges)
+                SetFrameColor(source.Handle);
         }
 
         private IntPtr ResizeWndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -451,18 +359,27 @@ namespace Frosty.Controls
             {
                 // WMSZ_LEFT, WMSZ_TOP, WMSZ_TOPLEFT, WMSZ_TOPRIGHT and WMSZ_BOTTOMLEFT move the window's top left corner
                 int edge = wParam.ToInt32();
-                sizingLeftOrTop = edge == 1 || edge == 3 || edge == 4 || edge == 5 || edge == 7;
+                isSmoothEdge = SmoothAllEdges || edge == 1 || edge == 3 || edge == 4 || edge == 5 || edge == 7;
+            }
+            else if (msg == WM_ENTERSIZEMOVE)
+            {
+                if (SmoothAllEdges)
+                    SetFrameColor(hwnd);
             }
             else if (msg == WM_EXITSIZEMOVE)
             {
-                sizingLeftOrTop = false;
+                bool wasSmoothEdge = isSmoothEdge;
+                isSmoothEdge = false;
+                // the inside is still one pixel taller than the window, see below
+                if (wasSmoothEdge && SmoothAllEdges)
+                    Native.SetWindowPos(hwnd, IntPtr.Zero, 0, 0, 0, 0, Native.SetWindowPosFlags.SWP_FRAMECHANGED | Native.SetWindowPosFlags.SWP_NOMOVE | Native.SetWindowPosFlags.SWP_NOSIZE | Native.SetWindowPosFlags.SWP_NOZORDER | Native.SetWindowPosFlags.SWP_NOACTIVATE);
             }
             else if (msg == WM_NCCALCSIZE)
             {
-                if (SmoothResize && sizingLeftOrTop && wParam != IntPtr.Zero && WindowState == WindowState.Normal)
+                if (SmoothResize && (isSmoothEdge || IsSizedAlong) && wParam != IntPtr.Zero && WindowState == WindowState.Normal)
                 {
                     // the new size starts right after a screen refresh, so the new frame has the most time to be ready
-                    if (resizeTest != 1)
+                    if (resizeTest != 1 && !IsSizedAlong)
                         Native.DwmFlush();
                     if (resizeTest == 2)
                         return IntPtr.Zero;
@@ -477,7 +394,7 @@ namespace Frosty.Controls
             }
             else if (msg == WM_NCHITTEST)
             {
-                int hit = TopRightHitTest(hwnd, lParam);
+                int hit = EdgeHitTest(hwnd, lParam);
                 if (hit != 0)
                 {
                     handled = true;
@@ -487,8 +404,17 @@ namespace Frosty.Controls
             return IntPtr.Zero;
         }
 
+        // Windows 11 fills a part that isn't drawn yet with the color of its title bars, which can be bright blue
+        private void SetFrameColor(IntPtr hwnd)
+        {
+            Brush brush = TryFindResource("WindowBackground") as Brush ?? Background;
+            Color color = brush is SolidColorBrush solid ? solid.Color : brush is GradientBrush gradient && gradient.GradientStops.Count > 0 ? gradient.GradientStops[0].Color : Colors.Black;
+            int value = color.R | color.G << 8 | color.B << 16;
+            Native.DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, ref value, sizeof(int));
+        }
+
         // the top edge and the top right corner also resize where the caption buttons cover them
-        private int TopRightHitTest(IntPtr hwnd, IntPtr lParam)
+        private int EdgeHitTest(IntPtr hwnd, IntPtr lParam)
         {
             if (WindowState != WindowState.Normal || (ResizeMode != ResizeMode.CanResize && ResizeMode != ResizeMode.CanResizeWithGrip))
                 return 0;
@@ -504,11 +430,40 @@ namespace Frosty.Controls
             if (x < rect.left || x >= rect.right || y < rect.top || y >= rect.bottom)
                 return 0;
 
+            if (HasWideEdges)
+            {
+                int left = x - rect.left, right = rect.right - 1 - x, top = y - rect.top, bottom = rect.bottom - 1 - y;
+                int nearest = Math.Min(Math.Min(left, right), Math.Min(top, bottom));
+                // a scroll bar or a button at the edge keeps most of its size
+                bool isGrip = nearest < (int)Math.Round(3 * winDpiScale.DpiScaleX) || nearest < (int)Math.Round(7 * winDpiScale.DpiScaleX) && !IsOnControl(new Point(x, y));
+                if (isGrip)
+                {
+                    int reach = (int)Math.Round(16 * winDpiScale.DpiScaleX);
+                    if (top < reach && nearest != bottom)
+                        return left < reach ? HTTOPLEFT : right < reach ? HTTOPRIGHT : HTTOP;
+                    if (bottom < reach)
+                        return left < reach ? HTBOTTOMLEFT : right < reach ? HTBOTTOMRIGHT : HTBOTTOM;
+                    return left == nearest ? HTLEFT : HTRIGHT;
+                }
+            }
+
             if (y < rect.top + grip)
                 return (x >= rect.right - corner) ? HTTOPRIGHT : ((x < rect.left + corner) ? HTTOPLEFT : HTTOP);
             if (x >= rect.right - grip && y < rect.top + (int)Math.Round(CaptionAreaHeight * FrostyFontScale.Scale * winDpiScale.DpiScaleY))
                 return (y < rect.top + corner) ? HTTOPRIGHT : HTRIGHT;
             return 0;
+        }
+
+        private bool IsOnControl(Point screen)
+        {
+            DependencyObject at = InputHitTest(PointFromScreen(screen)) as DependencyObject;
+            while (at != null && at != this)
+            {
+                if (at is ScrollBar || at is ButtonBase || at is MenuItem || at is TextBoxBase || at is ComboBox || at is Slider)
+                    return true;
+                at = at is Visual ? VisualTreeHelper.GetParent(at) : LogicalTreeHelper.GetParent(at);
+            }
+            return false;
         }
 
         public override void OnApplyTemplate()
@@ -557,19 +512,13 @@ namespace Frosty.Controls
 
         private void FrostyWindow_Initialized(object sender, EventArgs e)
         {
-            if (ResizeMode == ResizeMode.NoResize)
-            {
-                Button minimizeButton = FindChild<Button>(this, "minimizeButton");
-                Button maximizeButton = FindChild<Button>(this, "maximizeButton");
-
+            // [Fork] a window with a title bar of its own may not have these buttons
+            Button minimizeButton = FindChild<Button>(this, "minimizeButton");
+            Button maximizeButton = FindChild<Button>(this, "maximizeButton");
+            if (minimizeButton != null && ResizeMode == ResizeMode.NoResize)
                 minimizeButton.Visibility = Visibility.Collapsed;
+            if (maximizeButton != null && (ResizeMode == ResizeMode.NoResize || ResizeMode == ResizeMode.CanMinimize))
                 maximizeButton.Visibility = Visibility.Collapsed;
-            }
-            else if (ResizeMode == ResizeMode.CanMinimize)
-            {
-                Button maximizeButton = FindChild<Button>(this, "maximizeButton");
-                maximizeButton.Visibility = Visibility.Collapsed;
-            }
 
             if (WindowState == WindowState.Maximized)
                 OnStateChanged(new EventArgs());
