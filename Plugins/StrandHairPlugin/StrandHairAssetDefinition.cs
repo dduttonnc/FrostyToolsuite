@@ -148,13 +148,14 @@ namespace StrandHairPlugin
 
             FrostyTaskWindow.Show("Exporting Strand Hair", "", task =>
             {
-                StrandHair hair = Load(entry, false, out _);
+                StrandHair hair = Load(entry, false, out EbxAsset asset);
+                string name = (GetOwner(entry, asset.RootObject) ?? entry).Filename;
                 using (FileStream stream = new FileStream(path, FileMode.Create))
                 {
                     if (filterType == "obj")
                         StrandHairFile.WriteObj(hair, stream);
                     else
-                        StrandHairFile.WriteUsd(hair, entry.Filename, settings.Shape == StrandShape.Straight, stream);
+                        StrandHairFile.WriteUsd(hair, name, settings.Shape == StrandShape.Straight, stream);
                 }
                 App.Logger.Log("{0}: {1}", entry.Filename, StrandHairFile.Describe(hair));
             });
@@ -221,6 +222,7 @@ namespace StrandHairPlugin
                 throw new InvalidDataException("its strand data comes from an imported mod and is locked");
             if (entry.IsAdded || hairRes.IsAdded || setRes.IsAdded)
                 throw new InvalidDataException("it's a duplicate, and only the game's own hairs can take strands. Import into the hair it was made from instead");
+            CheckOwner(entry, root);
 
             StrandHairImport import = StrandHairImport.Read(path, hair, entry.Filename, () => Load(entry, false, out _));
             StrandHairChange change = hair.Rebuild(import.Points, import.Removed);
@@ -242,7 +244,7 @@ namespace StrandHairPlugin
                 App.AssetManager.ModifyRes(bindRes[i].Name, binds[i], bindRes[i].ResMeta);
                 entry.LinkAsset(bindRes[i]);
             }
-            UpdateDuplicates(root);
+            UpdateCopies(entry, root);
             if (import.RemovedCount > 0 && binds.Length == 0)
                 App.Logger.LogWarning("{0}: nothing in the game puts this hair on a head yet, so the strands that aren't in the file may still show", entry.Filename);
             Report(entry, import);
@@ -255,16 +257,50 @@ namespace StrandHairPlugin
             }
         }
 
-        // a duplicate shows the same strands, so it needs what goes with them
-        private static void UpdateDuplicates(dynamic root)
+        private static bool HasStrandsOf(dynamic root, dynamic other)
         {
-            foreach (EbxAssetEntry entry in App.AssetManager.EnumerateEbx().Where(e => e.IsAdded && !e.IsLocked && e.Type == "StrandHairAsset").ToArray())
+            // a .bin of any type can be imported into a hair
+            if (root == null || other == null || root.GetType() != other.GetType())
+                return false;
+            return (ulong)root.StrandHairAssetResource == (ulong)other.StrandHairAssetResource && (ulong)root.StrandHairSetResource == (ulong)other.StrandHairSetResource;
+        }
+
+        // the game's hair that the strands belong to. A duplicate or an asset that another hair was imported into has none of its own
+        private static EbxAssetEntry GetOwner(EbxAssetEntry entry, dynamic root)
+        {
+            foreach (EbxAssetEntry hair in new[] { entry }.Concat(App.AssetManager.EnumerateEbx("StrandHairAsset")).Where(e => !e.IsAdded))
+            {
+                if (HasStrandsOf(root, App.AssetManager.GetEbx(hair, true)?.RootObject))
+                    return hair;
+            }
+            return null;
+        }
+
+        private static void CheckOwner(EbxAssetEntry entry, dynamic root)
+        {
+            EbxAssetEntry owner = GetOwner(entry, root);
+            if (owner == entry)
+                return;
+            string name = "\"" + entry.Filename + "\"";
+            if (owner == null)
+                throw new InvalidDataException(name + " doesn't use its own strands now. Revert it first");
+            string other = "\"" + owner.Filename + "\"";
+            if (GetOwner(owner, App.AssetManager.GetEbx(owner)?.RootObject) != owner)
+                throw new InvalidDataException(name + " holds a copy of " + other + " now, and " + other + " one of another hair. Revert " + other + " and import into that one");
+            throw new InvalidDataException(name + " holds a copy of " + other + " now. Import into that one, and the copy changes with it. Or revert " + name + " to change the strands of its own");
+        }
+
+        // a duplicate, or an asset that another one was imported into, shows the same strands and needs what goes with them
+        private static void UpdateCopies(EbxAssetEntry source, dynamic root)
+        {
+            foreach (EbxAssetEntry entry in App.AssetManager.EnumerateEbx("StrandHairAsset").Where(e => e != source && (e.IsAdded || e.HasModifiedData) && !e.IsLocked).ToArray())
             {
                 EbxAsset asset = App.AssetManager.GetEbx(entry);
-                if (asset == null || (ulong)((dynamic)asset.RootObject).StrandHairSetResource != (ulong)root.StrandHairSetResource)
+                if (asset == null || !HasStrandsOf(asset.RootObject, root))
                     continue;
                 CopyShape(root, asset.RootObject);
                 App.AssetManager.ModifyEbx(entry.Name, asset);
+                App.Logger.Log("{0} uses the same strands as {1} and got the same settings", entry.Filename, source.Filename);
             }
         }
 
