@@ -1549,6 +1549,22 @@ namespace FrostyEditor.Windows
                 return;
             }
 
+            // [Editor fix] a missing model or texture closed the Editor
+            string notShown = null;
+            try
+            {
+                editor.LoadData();
+            }
+            catch (Exception ex)
+            {
+                notShown = ex.Message.Split('\n')[0].TrimEnd('\r', '.');
+                App.Logger.LogWarning("{0} opened with only its values: {1}", asset.Name, notShown);
+                FrostySdk.DiagnosticLog.Detail("Open " + asset.Name + ": " + ex);
+                FrostyAssetEditor valuesOnly = new FrostyBaseAssetEditor(App.Logger);
+                valuesOnly.ShareAsset(editor);
+                editor = valuesOnly;
+            }
+
             editor.OnAssetModified += (s, o) =>
             {
                 // update UI
@@ -1587,6 +1603,8 @@ namespace FrostyEditor.Windows
 
             if (isLocked)
                 ShowLocked(asset, "\n\nThe tab shows the game's own version, read-only. Revert the asset if you want to edit that one instead.");
+            if (notShown != null)
+                FrostyMessageBox.Show(string.Format("{0} opened with only its values.\n\nThe rest can't be shown: {1}.", asset.Filename, notShown), "Universal Frosty Editor");
         }
 
         private static void ShowLocked(AssetEntry asset, string more)

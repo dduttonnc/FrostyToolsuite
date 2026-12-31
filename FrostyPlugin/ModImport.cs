@@ -218,6 +218,27 @@ namespace Frosty.Core
 
             Func<byte[]> Loader(BaseModResource resource) => () => reader.GetResourceData(resource);
 
+            Dictionary<string, bool> ebxAdded = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+            foreach (EbxResource ebx in resources.OfType<EbxResource>())
+                ebxAdded[ebx.Name] = ebx.IsAdded;
+
+            // [Editor fix] Frosty 1.0.6 mods, ours for its games too, don't say which res are new (FrostyModWriter)
+            bool IsNewRes(ResResource res)
+            {
+                if (res.IsAdded || !res.IsModified || res.HasHandler)
+                    return res.IsAdded;
+                // its ebx has the same name, or the start of it
+                string owner = res.Name;
+                while (owner != "" && !ebxAdded.ContainsKey(owner))
+                    owner = owner.Substring(0, Math.Max(owner.LastIndexOfAny(new[] { '_', '/' }), 0));
+                if (owner != "" && ebxAdded[owner])
+                    return true;
+                // an edit to a DLC that isn't installed
+                if (mod.Version > 5 || (owner != "" && App.AssetManager.GetEbxEntry(owner) == null))
+                    return false;
+                return res.AddedBundles.Any(bundleNames.ContainsKey);
+            }
+
             foreach (BaseModResource resource in resources)
             {
                 switch (resource)
@@ -283,7 +304,7 @@ namespace Frosty.Core
                                 record.Sha1 = res.Sha1;
                             }
                         }
-                        if (res.IsAdded && App.AssetManager.GetResEntry(name) == null)
+                        if (IsNewRes(res) && App.AssetManager.GetResEntry(name) == null)
                             mod.File.AddedResAssets.Add(new ProjectFile.AddedRes { Name = name, ResRid = entry.ResRid, ResType = entry.ResType, ResMeta = entry.ResMeta });
                         mod.File.Res.Add(record);
                         mod.Bundles[record] = Bundles(res);

@@ -48,11 +48,26 @@ namespace ObjectVariationPlugin
             {
                 for (int i = 0; i < meshVariations.Count; i++)
                 {
-                    EbxAsset meshEbx = App.AssetManager.GetEbx(App.AssetManager.GetEbxEntry(meshVariations[i].MeshGuid));
+                    // [Editor fix] a mesh or shader blocks that aren't in the game closed the Editor
+                    EbxAssetEntry meshEntry = App.AssetManager.GetEbxEntry(meshVariations[i].MeshGuid);
+                    if (shaderBlockDepots[i] == null)
+                    {
+                        App.Logger.LogWarning("The shader blocks of {0} are missing, so they don't get this change", meshEntry?.Name ?? meshVariations[i].MeshGuid.ToString());
+                        continue;
+                    }
+
+                    EbxAsset meshEbx = App.AssetManager.GetEbx(meshEntry);
                     dynamic meshObj = meshEbx.RootObject;
 
                     // load mesh asset associated with this variation
-                    MeshSet meshAsset = App.AssetManager.GetResAs<MeshSet>(App.AssetManager.GetResEntry(meshObj.MeshSetResource));
+                    ulong resRid = meshObj.MeshSetResource;
+                    ResAssetEntry meshRes = App.AssetManager.GetResEntry(resRid);
+                    if (meshRes == null)
+                    {
+                        App.Logger.LogWarning("The model of {0} is missing, so its shader blocks don't get this change", meshEntry.Name);
+                        continue;
+                    }
+                    MeshSet meshAsset = App.AssetManager.GetResAs<MeshSet>(meshRes);
 
                     // iterate mesh lods
                     for (int j = 0; j < meshAsset.Lods.Count; j++)
@@ -156,7 +171,7 @@ namespace ObjectVariationPlugin
                             // use the first mesh variation to populate the texture parameters
                             // of this object variation
 
-                            if (obj.Shader.TextureParameters.Count == 0)
+                            if (obj.Shader.TextureParameters.Count == 0 && meshVariations.Count > 0)
                             {
                                 AssetClassGuid guid = obj.GetInstanceGuid();
                                 MeshVariationMaterial mm = null;
@@ -186,11 +201,9 @@ namespace ObjectVariationPlugin
                     {
                         // using the mesh variation mesh, obtain the relevant ShaderBlockDepot
                         EbxAssetEntry ebxEntry = App.AssetManager.GetEbxEntry(mv.MeshGuid);
-                        ResAssetEntry resEntry = App.AssetManager.GetResEntry(path + "/" + ebxEntry.Filename + "_" + (uint)Fnv1.HashString(ebxEntry.Name.ToLower()) + "/shaderblocks_variation/blocks");
-                        if (resEntry != null)
-                        {
-                            shaderBlockDepots.Add(App.AssetManager.GetResAs<ShaderBlockDepot>(resEntry));
-                        }
+                        ResAssetEntry resEntry = ebxEntry == null ? null : App.AssetManager.GetResEntry(path + "/" + ebxEntry.Filename + "_" + (uint)Fnv1.HashString(ebxEntry.Name.ToLower()) + "/shaderblocks_variation/blocks");
+                        // one for each variation, null when it's missing
+                        shaderBlockDepots.Add(resEntry == null ? null : App.AssetManager.GetResAs<ShaderBlockDepot>(resEntry));
                     }
                 }
 

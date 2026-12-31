@@ -1641,6 +1641,9 @@ namespace FrostySdk.Managers
 
         private Stream GetAssetData(AssetEntry entry, bool original = false)
         {
+            if (entry == null)
+                throw new InvalidDataException("a file it uses is missing");
+
             // return modified data
             if (!original && !ReadsOriginal(entry) && entry.ModifiedEntry != null && entry.ModifiedEntry.Data != null)
                 return m_resourceManager.GetResourceData(entry.ModifiedEntry.Data);

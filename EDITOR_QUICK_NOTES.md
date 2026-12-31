@@ -125,6 +125,8 @@ The Editor has not been released yet. These changes will be in the first Editor 
 - A DDS in a format the game doesn't have is refused, and the Log lists what works
 - Opening an asset that is already open goes to its tab, and Revert closes all its tabs
 - An error in a mesh or texture preview no longer closes the Editor, only that preview stops
+- A model or texture whose data is missing opens with only its values and a message, it used to close the Editor
+- DAI, MEA: importing a mod brings in its new models and textures whole. If your project has a mod like that already, import the mod again with "Replace my edits" ticked
 - A failed sound import no longer undoes your earlier changes to that sound
 - The 3D view of a model is no longer white on the light themes
 - A model shows the textures you imported when you go back to its tab, not only after you open it again

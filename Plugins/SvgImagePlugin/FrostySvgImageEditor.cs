@@ -526,12 +526,18 @@ namespace SvgImagePlugin
             }
         }
 
+        public override void LoadData()
+        {
+            ulong resRid = ((dynamic)RootObject).Resource;
+            image = LoadRes<SvgImage>(resRid);
+        }
+
         private void FrostySvgImageEditor_Loaded(object sender, RoutedEventArgs e)
         {
             if (firstTimeLoad)
             {
-                ulong resRid = ((dynamic)RootObject).Resource;
-                image = App.AssetManager.GetResAs<SvgImage>(App.AssetManager.GetResEntry(resRid));
+                if (image == null)
+                    LoadData();
                 UpdateCanvas();
 
                 firstTimeLoad = false;

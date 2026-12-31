@@ -292,13 +292,18 @@ namespace IesResourcePlugin
             Loaded += FrostyAtlasTextureEditor_Loaded;
         }
 
+        public override void LoadData()
+        {
+            ulong resRid = ((dynamic)RootObject).SourceResource;
+            resource = LoadRes<IesResource>(resRid);
+        }
+
         private void FrostyAtlasTextureEditor_Loaded(object sender, RoutedEventArgs e)
         {
             if (firstTimeLoad)
             {
-                ulong resRid = ((dynamic)RootObject).SourceResource;
-
-                resource = App.AssetManager.GetResAs<IesResource>(App.AssetManager.GetResEntry(resRid));
+                if (resource == null)
+                    LoadData();
                 screen = new IesResourceScreen(resource);
 
                 firstTimeLoad = false;

@@ -103,6 +103,8 @@ While a panel is dragged by its title bar it has no maximize button (`DockScreen
 
 When an asset is open, `EditorPanels` takes the properties (`PART_AssetPropertyGrid`) and the tabs Properties, Variations, Mesh and Scene from beside its viewer and shows them as panels. It works for any `FrostyAssetEditor` whose template has a `Grid` with the viewer and the properties in two columns, so older plugins need no change. A side tab with another name stays where it is. The panels stand under a `FrostyAssetPanel`, so use `FrostyAssetEditor.Of` to find the asset's editor from a control.
 
+A viewer reads its data in `LoadData`, with `LoadRes<T>` for a res. That runs before the tab opens, and when it throws, the asset opens with only its values and a message.
+
 A viewer or tool can have a second look for this layout:
 
 - `EditorLook.IsUnreal` is inherited and true everywhere in the Unreal layout. A trigger on `core:EditorLook.IsUnreal` in the style picks the other template, see `Plugins/TypeExplorerPlugin/Themes/Generic.xaml`.

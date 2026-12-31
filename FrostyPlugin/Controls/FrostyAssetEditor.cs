@@ -4,8 +4,10 @@ using Frosty.Core.Windows;
 using FrostySdk;
 using FrostySdk.Interfaces;
 using FrostySdk.IO;
+using FrostySdk.Resources;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Runtime.ExceptionServices;
 using System.Windows;
@@ -141,7 +143,7 @@ namespace Frosty.Core.Controls
             return null;
         }
 
-        protected void ShareAsset(FrostyAssetEditor owner)
+        public void ShareAsset(FrostyAssetEditor owner)
         {
             asset = owner.asset;
             dependentObjects = owner.dependentObjects;
@@ -261,6 +263,16 @@ namespace Frosty.Core.Controls
         protected virtual EbxAsset LoadAsset(EbxAssetEntry entry) 
         {
             return App.AssetManager.GetEbx(entry);
+        }
+
+        // [Editor fix] reads what the view shows, before its tab opens. If it throws, the asset opens with only its values
+        public virtual void LoadData()
+        {
+        }
+
+        protected static T LoadRes<T>(ulong resRid) where T : Resource, new()
+        {
+            return App.AssetManager.GetResAs<T>(App.AssetManager.GetResEntry(resRid)) ?? throw new InvalidDataException("its data was not found");
         }
 
         protected virtual void InvokeOnAssetModified()

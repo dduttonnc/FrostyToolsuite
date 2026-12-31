@@ -463,22 +463,18 @@ namespace AtlasTexturePlugin
             }
         }
 
+        public override void LoadData()
+        {
+            ulong resRid = ((dynamic)RootObject).Resource;
+            texture = LoadRes<AtlasTexture>(resRid);
+        }
+
         private void FrostyAtlasTextureEditor_Loaded(object sender, RoutedEventArgs e)
         {
             if (firstTimeLoad)
             {
-                ulong resRid = ((dynamic)RootObject).Resource;
-
-                // [Editor fix] a texture that can't be read closed the Editor
-                try
-                {
-                    texture = App.AssetManager.GetResAs<AtlasTexture>(App.AssetManager.GetResEntry(resRid)) ?? throw new InvalidDataException("Its data was not found");
-                }
-                catch (Exception ex)
-                {
-                    logger.LogError("Unable to show {0}: {1}", AssetEntry.Name, ex.Message.TrimEnd('.'));
-                    return;
-                }
+                if (texture == null)
+                    LoadData();
                 screen = new AtlasTextureScreen(texture);
 
                 firstTimeLoad = false;

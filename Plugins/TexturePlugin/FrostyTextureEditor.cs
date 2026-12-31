@@ -187,6 +187,7 @@ namespace TexturePlugin
         private ComboBox m_sliceComboBox;
         private Border m_sliceToolBarItem;
         private bool m_textureIsSrgb;
+        private bool m_isDataRead;
 
         static FrostyTextureEditor()
         {
@@ -210,6 +211,13 @@ namespace TexturePlugin
             m_renderer?.Shutdown();
         }
 
+        public override void LoadData()
+        {
+            ulong resRid = ((dynamic)RootObject).Resource;
+            m_textureAsset = LoadRes<Texture>(resRid);
+            m_isDataRead = true;
+        }
+
         public override void OnApplyTemplate()
         {
             base.OnApplyTemplate();
@@ -217,8 +225,10 @@ namespace TexturePlugin
             m_renderer = GetTemplateChild(PART_Renderer) as FrostyViewport;
             if (m_renderer != null)
             {
-                ulong resRid = ((dynamic)RootObject).Resource;
-                m_textureAsset = App.AssetManager.GetResAs<Texture>(App.AssetManager.GetResEntry(resRid));
+                // another layout has its own template, and a new view needs the texture again
+                if (!m_isDataRead)
+                    LoadData();
+                m_isDataRead = false;
                 m_textureIsSrgb = m_textureAsset.PixelFormat.Contains("SRGB") || ((m_textureAsset.Flags & TextureFlags.SrgbGamma) != 0);
 
                 TextureScreen screen = new TextureScreen(m_textureAsset) { Grayscale = Grayscale };

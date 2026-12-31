@@ -185,6 +185,10 @@ Bug Fixes:
 - Editor: reverting a change in a saved project counts as unsaved, so closing the Editor asks to save. The same for localized texts
 - Editor: importing a Binary File checks the file first. A damaged file or one that isn't an asset is refused, and a file of another type asks before it goes in
 - Editor: an asset, resource, chunk or sound that can't be read shows a message instead of closing the Editor
+- Editor: opening a model or texture whose data is missing no longer closes the Editor. It opens with only its values, and a message says so
+- Editor: a model with variations that your project adds no longer closes the Editor when you had another project open before
+- Editor (Battlefront II): an object variation whose model or shader blocks are missing no longer closes the Editor
+- Editor: importing a mod in the format of Frosty 1.0.6, which all Inquisition and Andromeda mods have, brings in its new models and textures whole. Only their values came in, and opening one closed the Editor. If your project has a mod like that already, import the mod again with "Replace my edits with the imported ones" ticked
 - Editor: Manage ModData no longer closes the program when a file can't be deleted
 - Editor: typing "guid" or "type" in the View Instances filter no longer closes the Editor
 - Editor: Refresh MeshVariations and Refresh Root Instance Entries really rebuild their cache, so they take longer now

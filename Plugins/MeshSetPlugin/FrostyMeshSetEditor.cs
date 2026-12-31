@@ -730,9 +730,9 @@ namespace MeshSetPlugin
 #endif
 
         private bool m_firstTimeLoad = true;
-        private static readonly Dictionary<uint, EbxAssetEntry> ObjectVariationMapping = new Dictionary<uint, EbxAssetEntry>();
         private readonly MeshSetPreviewSettings m_previewSettings = new MeshSetPreviewSettings();
         private MeshSetMeshSettings m_meshSettings = new MeshSetMeshSettings();
+        private List<List<MeshSetSection>> m_shownSections;
         private List<MeshSetVariationDetails> m_variations;
 
         private int m_selectedPreviewIndex = 0;
@@ -1097,7 +1097,16 @@ namespace MeshSetPlugin
                     // load new mesh if specified
                     if (meshData.Mesh.Type != PointerRefType.Null)
                     {
-                        AddPreviewMesh(meshData);
+                        // [Editor fix] a mesh without its data closed the Editor
+                        try
+                        {
+                            AddPreviewMesh(meshData);
+                        }
+                        catch (Exception ex)
+                        {
+                            logger.LogWarning("{0} can't be shown: {1}", GetPreviewMeshName(meshData), ex.Message.TrimEnd('.'));
+                            App.NotificationManager.Show("That mesh can't be shown, the log says why");
+                        }
                     }
                 }
                 else if (e.Item.Name == "Variation")
@@ -1126,7 +1135,7 @@ namespace MeshSetPlugin
             meshData.Asset = App.AssetManager.GetEbx(ebxEntry);
 
             ulong resRid = ((dynamic)meshData.Asset.RootObject).MeshSetResource;
-            MeshSet previewMeshSet = App.AssetManager.GetResAs<MeshSet>(App.AssetManager.GetResEntry(resRid));
+            MeshSet previewMeshSet = LoadRes<MeshSet>(resRid);
             Matrix transform = SharpDXUtils.FromLinearTransform(meshData.Transform);
 
             // add to renderer
@@ -1263,9 +1272,7 @@ namespace MeshSetPlugin
         private static MeshSet LoadMeshSet(dynamic root)
         {
             ulong resRid = root.MeshSetResource;
-            ResAssetEntry rEntry = App.AssetManager.GetResEntry(resRid);
-
-            MeshSet meshSet = App.AssetManager.GetResAs<MeshSet>(rEntry);
+            MeshSet meshSet = LoadRes<MeshSet>(resRid);
             // not needed?
             if (ProfilesLibrary.IsLoaded(ProfileVersion.Madden19, ProfileVersion.Madden20))
             {
@@ -1274,31 +1281,37 @@ namespace MeshSetPlugin
             return meshSet;
         }
 
+        public override void LoadData()
+        {
+            m_meshSet = LoadMeshSet(RootObject);
+            m_meshGuid = (App.AssetManager.GetEbxEntry(m_meshSet.FullName) ?? (EbxAssetEntry)AssetEntry).Guid;
+
+            if (!MeshVariationDb.IsLoaded)
+            {
+                FrostyTaskWindow.Show("Loading Variations", "", MeshVariationDb.LoadVariations);
+            }
+            MeshVariationDb.LoadModifiedVariations();
+            m_variations = LoadVariations();
+            m_variations.Sort((MeshSetVariationDetails a, MeshSetVariationDetails b) =>
+            {
+                if (a.Name.Equals("Default"))
+                {
+                    return -1;
+                }
+
+                return b.Name.Equals("Default") ? 1 : a.Name.CompareTo(b.Name);
+            });
+
+            ReadMeshSettings();
+        }
+
         private void FrostyMeshSetEditor_Loaded(object sender, RoutedEventArgs e)
         {
             if (m_firstTimeLoad)
             {
-                m_meshSet = LoadMeshSet(RootObject);
-
-                m_meshGuid = App.AssetManager.GetEbxEntry(m_meshSet.FullName).Guid;
-
-                if (!MeshVariationDb.IsLoaded)
-                {
-                    FrostyTaskWindow.Show("Loading Variations", "", MeshVariationDb.LoadVariations);
-                }
-                MeshVariationDb.LoadModifiedVariations();
-                m_variations = LoadVariations();
-                m_variations.Sort((MeshSetVariationDetails a, MeshSetVariationDetails b) =>
-                {
-                    if (a.Name.Equals("Default"))
-                    {
-                        return -1;
-                    }
-
-                    return b.Name.Equals("Default") ? 1 : a.Name.CompareTo(b.Name);
-                });
-
-                UpdateMeshSettings();
+                if (m_shownSections == null)
+                    LoadData();
+                ShowMeshSettings();
 
                 m_pgPreviewSettings.SetClass(m_previewSettings);
                 m_screen.AddMesh(m_meshSet, GetVariation(m_selectedPreviewIndex), Matrix.Identity /*Matrix.Scaling(1,1,-1)*/, LoadPose(AssetEntry.Filename, asset));
@@ -1372,8 +1385,14 @@ namespace MeshSetPlugin
 
         private void UpdateMeshSettings()
         {
+            ReadMeshSettings();
+            ShowMeshSettings();
+        }
+
+        private void ReadMeshSettings()
+        {
             NameMaterials();
-            m_meshSettings = new MeshSetMeshSettings();
+            MeshSetMeshSettings meshSettings = new MeshSetMeshSettings();
             dynamic materials = ((dynamic)RootObject).Materials;
             List<List<MeshSetSection>> shownSections = new List<List<MeshSetSection>>();
 
@@ -1427,11 +1446,17 @@ namespace MeshSetPlugin
                         }
                     }
                 }
-                m_meshSettings.Lods.Add(lodData);
+                meshSettings.Lods.Add(lodData);
             }
 
+            m_meshSettings = meshSettings;
+            m_shownSections = shownSections;
+        }
+
+        private void ShowMeshSettings()
+        {
             m_pgMeshSettings.SetClass(m_meshSettings);
-            FillParts(shownSections);
+            FillParts(m_shownSections);
         }
 
         private MeshRenderAnim LoadAnim(string name)
@@ -1798,12 +1823,11 @@ namespace MeshSetPlugin
 
             if (mvEntry != null)
             {
-                if (ObjectVariationMapping.Count == 0)
+                // [Editor fix] this was kept for the next project, where a variation of the last one closed the Editor
+                Dictionary<uint, EbxAssetEntry> objectVariations = new Dictionary<uint, EbxAssetEntry>();
+                foreach (EbxAssetEntry varEntry in App.AssetManager.EnumerateEbx(type: "ObjectVariation"))
                 {
-                    foreach (EbxAssetEntry varEntry in App.AssetManager.EnumerateEbx(type: "ObjectVariation"))
-                    {
-                        ObjectVariationMapping.Add((uint)Fnv1.HashString(varEntry.Name.ToLower()), varEntry);
-                    }
+                    objectVariations[(uint)Fnv1.HashString(varEntry.Name.ToLower())] = varEntry;
                 }
 
                 List<MeshSetVariationDetails> detailsList = new List<MeshSetVariationDetails>();
@@ -1815,15 +1839,28 @@ namespace MeshSetPlugin
                 {
                     MeshSetVariationDetails variationDetails = new MeshSetVariationDetails { Name = "Default" };
 
-                    if (ObjectVariationMapping.ContainsKey(mv.AssetNameHash))
+                    if (objectVariations.TryGetValue(mv.AssetNameHash, out EbxAssetEntry objectVariation))
                     {
-                        EbxAsset asset = App.AssetManager.GetEbx(ObjectVariationMapping[mv.AssetNameHash]);
+                        EbxAsset asset = null;
+                        try
+                        {
+                            asset = App.AssetManager.GetEbx(objectVariation);
+                        }
+                        catch (Exception ex)
+                        {
+                            FrostySdk.DiagnosticLog.Detail("Read " + objectVariation.Name + ": " + ex);
+                        }
+                        if (asset?.IsValid != true)
+                        {
+                            logger.LogWarning("{0} can't be read, so it's left out of the variations", objectVariation.Name);
+                            continue;
+                        }
                         AssetClassGuid guid = ((dynamic)asset.RootObject).GetInstanceGuid();
 
-                        variationDetails.Name = ObjectVariationMapping[mv.AssetNameHash].Filename;
+                        variationDetails.Name = objectVariation.Filename;
                         variationDetails.Variation = new PointerRef(new EbxImportReference()
                         {
-                            FileGuid = ObjectVariationMapping[mv.AssetNameHash].Guid,
+                            FileGuid = objectVariation.Guid,
                             ClassGuid = guid.ExportedGuid
                         });
                     }
@@ -1837,9 +1874,10 @@ namespace MeshSetPlugin
                         dynamic material = ebxData.Materials[i].Internal;
                         AssetClassGuid guid = material.GetInstanceGuid();
 
+                        // null when the variation list doesn't have this material
                         MeshVariationMaterial varMaterial = mv.GetMaterial(guid.ExportedGuid);
                         MeshSetMaterialDetails details = new MeshSetMaterialDetails();
-                        variationDetails.MaterialCollection = new MeshMaterialCollection.Container(new MeshMaterialCollection(asset, new PointerRef(varMaterial.MaterialVariationAssetGuid)));
+                        variationDetails.MaterialCollection = new MeshMaterialCollection.Container(new MeshMaterialCollection(asset, varMaterial == null ? new PointerRef() : new PointerRef(varMaterial.MaterialVariationAssetGuid)));
                     }
 
                     foreach (Tuple<EbxImportReference, int> dbEntries in mv.DbLocations)
@@ -1858,30 +1896,25 @@ namespace MeshSetPlugin
                     }
                 }
 
-                return detailsList;
+                if (detailsList.Count > 0)
+                    return detailsList;
             }
-            else
+
+            MeshSetVariationDetails defaultDetails = new MeshSetVariationDetails { Name = "Default", Preview = true };
+
+            for (int i = 0; i < ebxData.Materials.Count; i++)
             {
-                List<MeshSetVariationDetails> detailsList = new List<MeshSetVariationDetails>();
-                MeshSetVariationDetails variationDetails = new MeshSetVariationDetails { Name = "Default" };
-
-                for (int i = 0; i < ebxData.Materials.Count; i++)
+                dynamic material = ebxData.Materials[i].Internal;
+                if (material == null)
                 {
-                    dynamic material = ebxData.Materials[i].Internal;
-                    if (material == null)
-                    {
-                        continue;
-                    }
-
-                    MeshSetMaterialDetails details = new MeshSetMaterialDetails();
-                    variationDetails.MaterialCollection = new MeshMaterialCollection.Container(new MeshMaterialCollection(asset, new PointerRef()));
+                    continue;
                 }
 
-                detailsList.Add(variationDetails);
-                variationDetails.Preview = true;
-
-                return detailsList;
+                MeshSetMaterialDetails details = new MeshSetMaterialDetails();
+                defaultDetails.MaterialCollection = new MeshMaterialCollection.Container(new MeshMaterialCollection(asset, new PointerRef()));
             }
+
+            return new List<MeshSetVariationDetails> { defaultDetails };
         }
 
         private void ExportButton_Click(object sender, RoutedEventArgs e)

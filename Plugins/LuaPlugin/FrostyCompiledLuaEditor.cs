@@ -44,13 +44,19 @@ namespace LuaPlugin
 
         }
 
+        public override void LoadData()
+        {
+            ulong resID = ((dynamic)RootObject).CompiledLuaResource;
+            ResEntry = App.AssetManager.GetResEntry(resID);
+            Resource = LoadRes<CompiledLuaResource>(resID);
+        }
+
         public override void OnApplyTemplate()
         {
             base.OnApplyTemplate();
 
-            ulong resID = ((dynamic)RootObject).CompiledLuaResource;
-            ResEntry = App.AssetManager.GetResEntry(resID);
-            Resource = App.AssetManager.GetResAs<CompiledLuaResource>(ResEntry);
+            if (Resource == null)
+                LoadData();
 
             TextEditor = GetTemplateChild(PART_TextEditor) as CodeEditor.CodeEditor;
             TextEditor.HasUndo = true;
