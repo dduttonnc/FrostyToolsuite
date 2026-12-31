@@ -8,6 +8,7 @@ namespace FrostySdk.Managers.Entries
         public Sha1 Sha1;
         public byte[] Data;
         public object DataObject;
+        public KeptAssetData Kept;
         public long OriginalSize;
 
         public byte[] ResMeta;
@@ -23,6 +24,9 @@ namespace FrostySdk.Managers.Entries
         public bool AddToChunkBundle = true;
         public bool IsTransientModified = false;
         public int H32;
+
+        // [Fork] counts the edits, since DataObject can stay the same object
+        public int Changes;
 
         public List<Guid> DependentAssets = new List<Guid>();
         public string UserData = "";

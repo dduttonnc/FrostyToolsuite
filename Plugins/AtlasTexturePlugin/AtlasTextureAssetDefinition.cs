@@ -38,14 +38,7 @@ namespace AtlasTexturePlugin
                     ResAssetEntry resEntry = App.AssetManager.GetResEntry(textureAsset.Resource);
                     AtlasTexture texture = App.AssetManager.GetResAs<AtlasTexture>(resEntry);
 
-                    TextureUtils.DDSHeader header = new TextureUtils.DDSHeader
-                    {
-                        dwHeight = texture.Height,
-                        dwWidth = texture.Width,
-                        dwMipMapCount = texture.MipCount,
-                        dwPitchOrLinearSize = (int)texture.Data.Length,
-                        ddspf = { dwFourCC = 0x35545844 }
-                    };
+                    TextureUtils.DDSHeader header = texture.CreateDDSHeader();
 
                     texture.Data.Position = 0;
                     using (NativeWriter writer = new NativeWriter(new FileStream(path, FileMode.Create)))
@@ -63,6 +56,8 @@ namespace AtlasTexturePlugin
 
             return false;
         }
+
+        public override string[] EditorImports => new[] { "dds" };
 
         public override FrostyAssetEditor GetEditor(ILogger logger)
         {

@@ -58,9 +58,10 @@ namespace EbxToXmlPlugin
 
                     FrostyTaskWindow.Show("Exporting EBX", "", (task) =>
                     {
+                        // [Editor fix] at least one, or the export stops with an error on a PC with 1 or 2 threads
                         int parallelismReadCount = isGameOnSSD
-                            ? Math.Min(Environment.ProcessorCount - 2, 16)
-                            : Math.Min(Environment.ProcessorCount - 2, 2);
+                            ? Math.Max(1, Math.Min(Environment.ProcessorCount - 2, 16))
+                            : Math.Max(1, Math.Min(Environment.ProcessorCount - 2, 2));
                         int parallelismWriteCount = isGameOnSSD // we can't know if we're writing to a ssd, so to be safe.
                             ? 2
                             : 1;

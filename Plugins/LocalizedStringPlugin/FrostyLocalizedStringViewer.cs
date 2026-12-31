@@ -16,6 +16,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using FrostySdk.Managers.Entries;
 using FrostySdk;
 using System.Collections;
@@ -78,6 +79,15 @@ namespace LocalizedStringPlugin
         private ILogger logger;
         private Random rand = new Random();
 
+        // [Fork] the Unreal layout has a template with none of the lists and boxes above
+        private StringView view;
+        public StringView View => view ?? (view = new StringView());
+        private bool isHooked;
+        private bool isUnreal;
+        private bool isLoading, isOld;
+        private string pickedBefore, typedBefore;
+        private List<uint> ListedIds => isUnreal ? View.Ids : stringIds;
+
         static FrostyLocalizedStringViewer()
         {
             DefaultStyleKeyProperty.OverrideMetadata(typeof(FrostyLocalizedStringViewer), new FrameworkPropertyMetadata(typeof(FrostyLocalizedStringViewer)));
@@ -91,6 +101,25 @@ namespace LocalizedStringPlugin
         public override void OnApplyTemplate()
         {
             base.OnApplyTemplate();
+            if (!isHooked)
+            {
+                Loaded += FrostyLocalizedStringViewer_Loaded;
+                isHooked = true;
+            }
+
+            bool wasUnreal = isUnreal;
+            isUnreal = GetTemplateChild(PART_StringIdList) == null;
+            if (isUnreal)
+            {
+                if (!wasUnreal && stringIdListBox != null)
+                {
+                    isOld = true;
+                    pickedBefore = stringIdListBox.SelectedItem as string;
+                    typedBefore = btnUpdateCurrentString.IsEnabled ? tbLocalizedString.Text : null;
+                }
+                ConnectView();
+                return;
+            }
 
             stringIdListBox = GetTemplateChild(PART_StringIdList) as ListBox;
             stringIDListUnfiltered = new List<string>();
@@ -142,11 +171,82 @@ namespace LocalizedStringPlugin
             tbLocalizedString.KeyDown += TbLocalizedString_KeyDown;
             tbLocalizedString.TextChanged += TbLocalizedString_TextChanged;
 
-            Loaded += FrostyLocalizedStringViewer_Loaded;
+            if (wasUnreal)
+            {
+                View.Commit();
+                ListBoxSelectedString = View.Picked == null ? null : View.Picked.IdText + " - " + db.GetString(View.Picked.Id);
+            }
+            if (wasUnreal && IsLoaded)
+            {
+                // the window that shows the progress can't open while the template is being built
+                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+                {
+                    if (isUnreal)
+                        return;
+                    FrostyLocalizedStringViewer_Loaded(this, null);
+                    stringIdListBox.ScrollIntoView(stringIdListBox.SelectedItem);
+                }));
+            }
+        }
+
+        private void ConnectView()
+        {
+            ((Button)GetTemplateChild(PART_AddStringButton)).Click += BtnAddString_Click;
+            ((Button)GetTemplateChild(PART_BulkReplaceButton)).Click += PART_BulkReplaceButton_Click;
+            ((Button)GetTemplateChild(PART_ExportButton)).Click += PART_ExportButton_Click;
+            ((Button)GetTemplateChild(PART_ImportButton)).Click += BtnImport_Click;
+            ((Button)GetTemplateChild(PART_ExportLogButton)).Click += PART_ExportLogButton_Click;
+            ((Button)GetTemplateChild(PART_Refresh)).Click += Refresh_Click;
+            ((TextBox)GetTemplateChild(PART_LocalizedString)).LostFocus += (o, e) => View.Commit();
+            if (IsLoaded)
+                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(LoadView));
+        }
+
+        private void LoadView()
+        {
+            if (!isUnreal || isLoading)
+                return;
+
+            isLoading = true;
+            if (View.All.Count == 0 || isOld)
+                View.Load();
+            else
+                View.Refresh();
+            isLoading = isOld = false;
+
+            if (pickedBefore == null)
+                return;
+            string picked = pickedBefore;
+            pickedBefore = null;
+            View.Show(row => picked.StartsWith(row.IdText));
+            if (typedBefore != null && View.HasPicked)
+                View.Typed = typedBefore;
+        }
+
+        public override void Closed()
+        {
+            view?.Commit();
+            base.Closed();
+        }
+
+        // the strings are values of an asset in most games
+        public override bool ShowsValues => true;
+
+        // a tab that comes to the front reads them anyway
+        public override void Reload()
+        {
+            if (IsLoaded && (isUnreal ? View.All.Count > 0 : !firstTimeLoad))
+                FrostyLocalizedStringViewer_Loaded(this, null);
         }
 
         private void Refresh_Click(object sender, RoutedEventArgs e)
         {
+            if (isUnreal)
+            {
+                View.Load();
+                return;
+            }
+
             FrostyTaskWindow.Show("Loading strings", "", (task) =>
             {
                 stringIds = db.EnumerateStrings().Distinct().ToList();
@@ -268,6 +368,12 @@ namespace LocalizedStringPlugin
         private void PART_BulkReplaceButton_Click(object sender, RoutedEventArgs e)
         {
             db.BulkReplaceWindow();
+            if (isUnreal)
+            {
+                View.Load();
+                return;
+            }
+
             FillStringIDs(stringIds);
             RemakeList();
         }
@@ -275,16 +381,23 @@ namespace LocalizedStringPlugin
         private void BtnAddString_Click(object sender, RoutedEventArgs e)
         {
             db.AddStringWindow();
-            foreach (uint stringid in db.EnumerateStrings())
+            if (isUnreal)
             {
-                if (!stringIds.Contains(stringid))
-                {
-                    stringIds.Add(stringid);
-                    stringIds.Sort();
-                }
+                View.Load();
             }
-            FillStringIDs(stringIds);
-            RemakeList();
+            else
+            {
+                foreach (uint stringid in db.EnumerateStrings())
+                {
+                    if (!stringIds.Contains(stringid))
+                    {
+                        stringIds.Add(stringid);
+                        stringIds.Sort();
+                    }
+                }
+                FillStringIDs(stringIds);
+                RemakeList();
+            }
             if (rand.Next(0, 99) == 23)
             {
                 FrostyMessageBox.Show(Encoding.ASCII.GetString(new byte[] { 0x42, 0x61, 0x6c, 0x64, 0x75, 0x72, 0x20, 0x69, 0x73, 0x20, 0x62, 0x6c, 0x65, 0x73, 0x73, 0x65, 0x64, 0x20, 0x77, 0x69, 0x74, 0x68, 0x20, 0x69, 0x6e, 0x76, 0x75, 0x6c, 0x6e, 0x65, 0x72, 0x61, 0x62, 0x69, 0x6c, 0x69, 0x74, 0x79, 0x20, 0x74, 0x6f, 0x20, 0x61, 0x6c, 0x6c, 0x20, 0x74, 0x68, 0x72, 0x65, 0x61, 0x74, 0x73, 0x2c, 0x20, 0x70, 0x68, 0x79, 0x73, 0x69, 0x63, 0x61, 0x6c, 0x20, 0x6f, 0x72, 0x20, 0x6d, 0x61, 0x67, 0x69, 0x63, 0x61, 0x6c, 0x2e }), Encoding.ASCII.GetString(new byte[] { 0x48, 0x65, 0x61, 0x64 }));
@@ -293,6 +406,12 @@ namespace LocalizedStringPlugin
 
         private void FrostyLocalizedStringViewer_Loaded(object sender, RoutedEventArgs e)
         {
+            if (isUnreal)
+            {
+                LoadView();
+                return;
+            }
+
             if (firstTimeLoad)
             {
                 FrostyTaskWindow.Show("Loading strings", "", (task) =>
@@ -309,8 +428,13 @@ namespace LocalizedStringPlugin
                 return;
             }
 
+            // [Editor fix] a text without Update was lost on the way to another tab and back
+            object picked = stringIdListBox.SelectedItem;
+            string typed = btnUpdateCurrentString.IsEnabled ? tbLocalizedString.Text : null;
             FillStringIDs(stringIds);
             RemakeList();
+            if (typed != null && Equals(stringIdListBox.SelectedItem, picked))
+                tbLocalizedString.Text = typed;
         }
 
         private void FillStringIDs(List<uint> stringIDs)
@@ -481,6 +605,7 @@ namespace LocalizedStringPlugin
 
         private void PART_ExportButton_Click(object sender, RoutedEventArgs e)
         {
+            List<uint> stringIds = ListedIds;
             FrostySaveFileDialog sfd = new FrostySaveFileDialog("Save Localized Strings", CsvFilter, "LocalizedStrings");
             if (sfd.ShowDialog())
             {
@@ -536,7 +661,7 @@ namespace LocalizedStringPlugin
                 int modified = 0;
                 int added = 0;
                 int unchanged = 0;
-                HashSet<uint> known = new HashSet<uint>(stringIds);
+                HashSet<uint> known = new HashSet<uint>(isUnreal ? View.All.Select(row => row.Id) : stringIds);
                 FrostyTaskWindow.Show("Importing Localized Strings", "", (task) =>
                 {
                     using (StreamReader reader = OpenCsv(ofd.FileName))
@@ -582,7 +707,7 @@ namespace LocalizedStringPlugin
 
         private void PART_ExportLogButton_Click(object sender, RoutedEventArgs e)
         {
-
+            List<uint> stringIds = ListedIds;
             FrostySaveFileDialog sfd = new FrostySaveFileDialog("Save Localized Strings Usage List", "*.txt (Text File)|*.txt", "LocalizedStringsUsage");
             if (sfd.ShowDialog())
             {

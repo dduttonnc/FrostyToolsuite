@@ -10,49 +10,40 @@ namespace Frosty.Core.Controls
         {
         }
 
+        // [Editor fix] marking the found letters cut the text off from its value, so the rows of a list kept their old numbers after Insert or Remove
+        public static new readonly DependencyProperty TextProperty = DependencyProperty.Register("Text", typeof(string), typeof(FrostyHightlightTextBlock), new FrameworkPropertyMetadata("", OnDataChanged));
+        public new string Text
+        {
+            get => (string)GetValue(TextProperty);
+            set => SetValue(TextProperty, value);
+        }
+
         public string HighlightText
         {
             get => (string)GetValue(HighlightTextProperty);
             set => SetValue(HighlightTextProperty, value);
         }
 
-        private static void OnDataChanged(DependencyObject source,
-                                          DependencyPropertyChangedEventArgs e)
+        private static void OnDataChanged(DependencyObject source, DependencyPropertyChangedEventArgs e)
         {
-            TextBlock tb = (TextBlock)source;
+            FrostyHightlightTextBlock block = (FrostyHightlightTextBlock)source;
+            string text = block.Text ?? "";
+            string toFind = block.HighlightText ?? "";
+            int start = toFind == "" ? -1 : text.ToUpper().IndexOf(toFind.ToUpper());
 
-            if (tb.Text.Length == 0)
+            block.Inlines.Clear();
+            if (start == -1)
+            {
+                block.Inlines.Add(new Run(text));
                 return;
-
-            string textUpper = tb.Text.ToUpper();
-            string toFind = ((string)e.NewValue).ToUpper();
-            int firstIndex = textUpper.IndexOf(toFind);
-
-            if (firstIndex != -1)
-            {
-                string firstStr = tb.Text.Substring(0, firstIndex);
-                string foundStr = tb.Text.Substring(firstIndex, toFind.Length);
-                string endStr = tb.Text.Substring(firstIndex + toFind.Length,
-                                                 tb.Text.Length - (firstIndex + toFind.Length));
-
-                tb.Inlines.Clear();
-                var run = new Run {Text = firstStr};
-                tb.Inlines.Add(run);
-                run = new Run {Text = foundStr};
-                run.SetResourceReference(TextElement.BackgroundProperty, "SelectionBrush");
-                run.SetResourceReference(TextElement.ForegroundProperty, "HeaderFontBrush");
-                tb.Inlines.Add(run);
-                run = new Run {Text = endStr};
-                tb.Inlines.Add(run);
             }
-            else
-            {
-                string tbText = tb.Text;
 
-                tb.Inlines.Clear();
-                var run = new Run {Text = tbText};
-                tb.Inlines.Add(run);
-            }
+            Run found = new Run(text.Substring(start, toFind.Length));
+            found.SetResourceReference(TextElement.BackgroundProperty, "SelectionBrush");
+            found.SetResourceReference(TextElement.ForegroundProperty, "HeaderFontBrush");
+            block.Inlines.Add(new Run(text.Substring(0, start)));
+            block.Inlines.Add(found);
+            block.Inlines.Add(new Run(text.Substring(start + toFind.Length)));
         }
 
         public static readonly DependencyProperty HighlightTextProperty =

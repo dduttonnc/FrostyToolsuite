@@ -8,6 +8,25 @@ Tested games: DAI, DAV, MEA, Dead Space (2023), Star Wars Battlefront (2015), SW
 
 Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
+## 3.0, not released yet
+
+### UI
+- New Original layout: the look Frosty had before the themes, with every newer feature (Options > Appearance)
+- New Unreal layout: load order on top, your mods as picture tiles or a list, details and log on the right. The two lists can also be side by side, and the tiles come in three sizes (Options > Appearance)
+- New Unreal theme. The Unreal layout remembers its own theme
+- New Workbench layout: two plain tables, your mods on the left and the load order on the right, with the details below it (Options > Appearance)
+- New Workbench theme. The Workbench layout remembers its own theme too
+- Layouts have names: Original, Modern Frosty (was UI Version 1), Workbench, Unreal and Defunct (was UI Version 2)
+
+### QoL
+- Right-click mods and pick Apply, or Install and Apply for mods in Not Installed
+
+### Bug fixes
+- A maximized window no longer leaves an empty strip above the taskbar on a second monitor
+- Floating Panes: the windows no longer cover each other after switching layouts
+- The text in the mod lists no longer turns bold after you switch tabs
+- A mod you turn off turns grey right away
+
 ## 1.9 (not released yet)
 
 ### QoL

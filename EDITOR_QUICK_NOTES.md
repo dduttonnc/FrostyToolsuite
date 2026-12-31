@@ -6,6 +6,138 @@ DAI = Dragon Age: Inquisition, DAV = Dragon Age: The Veilguard, MEA = Mass Effec
 
 Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
+## Not released yet
+
+The Editor has not been released yet. These changes will be in the first Editor release.
+
+### New
+- A second layout, Unreal (Themes > UI Layout). It works like the Unreal Editor, with assets along the bottom, values on the right and panels you can move anywhere, also to other monitors. Original stays the default and works as before
+- Save your own arrangements of the panels and start with one every time, or pick one of five ready-made ones
+- Floating panels snap to each other, make room for one you put between them, and can share a window
+- My Changes: everything your project changes in one list, with Compare and Revert on each row
+- Find Anything (Ctrl+P): one box for assets, folders, menu entries, tools and options
+- Drag a file from Windows onto an asset to import it, or a project or mod onto the window to open it
+- Undo and Redo for every change to your project (Ctrl+Z, Ctrl+Y), also imports and reverts, with a list of the steps in the Unreal layout
+- A Themes menu with every theme and both UI layouts, as in the Mod Manager
+- What's New for the Editor and the Scenery Editor on the Home page, with the change log behind All Changes
+- A few questions at the first start help you pick a layout. Skip them with one tick, or open them again with Help > First Start Setup
+- Guided tours of the Editor, the 3D viewer, the Bundle Editor, the Scenery Editor and the windows of the Unreal layout (Help > Guided Tours)
+- New Load Profile window with the Mod Manager's Split View and Shelves: search, sorting, your own categories, and recent projects you open with one click. The old one is still there as Original
+- A sound player with a bar to drag, skip back and forward, volume and the time, in both layouts
+- DAI batch export also does sounds (WAV, one file per track, voice lines in your language or all of them) and EBX (BIN, XML or YAML)
+- DAV batch export: meshes, textures and sounds, a folder or the whole game, without having to pick skeletons
+- DAV sounds: replace or export music, effects, ambient sounds and voice lines from the track's right-click menu. No DEX needed
+- DAV strand hair: export a hair's strands to Blender as USD curves, comb, cut or delete them, and import them back. No new strands yet
+- Red warnings against asset and mod theft: on the Home Page, in the Import window, and once in a message before your first import
+- A message at every start says the Editor is only for testing and to work on a copy of your project. Tick "Don't show this again" to turn it off
+- Mod creators: tick "Don't let this Editor import this mod" when you export, and this Editor never imports or opens that mod, not even for you. It shows greyed out with a red note. Off by default, and Options > Mod Settings can start it ticked. The mod works as before in the Mod Manager
+
+### UI (Unreal layout)
+- Content Browser with tiles or a list, back and forward, and buttons for the most common types. A wide list has two or three sets of columns
+- The tiles show the textures and the models themselves, the models in color
+- Textures with one channel show in gray and not in red. A Grayscale button does it for all of them
+- Compare shows the game's version of an edited texture or model next to yours, with a line to drag between them
+- Every viewer, tool and small window matches the layout
+- Bundle Editor with its three steps side by side
+- String editors where you type right into the text
+- Conversations as one list with a search
+- Textures zoom with the mouse wheel
+- A box over the 3D view of a mesh lists the camera controls
+- Output Log with colors and a search
+
+### UI (both layouts)
+- New Options window with groups on the left and a search, in the Original layout too. No one should be assaulted by that hot mess
+
+### QoL
+- Unreal layout: bookmark many assets at once and sort them into folders
+- Assets you only look at share one tab (Unreal layout, an option in the Original one). Click its pin to keep it, or middle-click an asset for a tab of its own
+- The back and forward buttons of your mouse go to the files you looked at before, and through folders and searches in the Content Browser
+- The Content Browser and Find Anything remember your last searches until you close the Editor
+- Right-click a tab to close the others, the unchanged ones or all, or to reopen the last closed one
+- Enter opens the picked asset
+- View Instances, the type picker and the skeleton picker filter while you type
+- 3D view of a model: Alt + left drag turns around it, F puts all of it in view, and the mouse wheel no longer flies past it
+- 3D view of a model: the camera's speed fits the size of the model, and the mouse wheel changes it while you hold the right button
+- Mesh import: a message lists the warnings when it's done, so they no longer sit unseen in the Log. For DAV hair it also says when Strand Hair has to be off to see your edit in game (thanks to flowersforthemachines)
+- Old plugins the Editor has replaced (Project Merger and EBX XML Import) are no longer loaded, and a message says what to use instead
+- Options > Editor: "Open .fbproject Files With This Editor" replaces "Set as Default Installation", and turning it off works now
+- The window opens where it was last time, on the same monitor, at the same size
+- Expand All and Collapse All buttons beside an asset's property filter, also in the right-click menu of a row
+- An × in the Data Explorer's two search boxes clears them
+- DAI: longbows, Bianca, Isabela's bow and the wide Orlesian dresses get the right skeleton by themselves, and batch export takes creatures and trees as shape only
+
+### Performance
+- Data Explorer: folders with thousands of assets no longer freeze the Editor
+- Veilguard and Dead Space: assets are read faster
+- No bright blue area while you resize a window with a model or a texture open
+
+### Scenery Editor (SE Build 28.2)
+- A new window for Skyhold in DAI (View > Scenery Editor) that puts models into its rooms (experimental)
+- A search through all rooms, a catalog of the models, and undo with a list of the steps
+- A map with the game's textures that you can fly through and drag things on, with the ground, the mountains and the frozen lake. The mountains and textures load faster now
+- Pick a step of the story, and what you change there counts from that step on
+- The game's own things can be hidden or moved. What you hid with a build before 28.1 and still saw in the game is fixed when you open the project. Save it and export your mod again
+- Walls you add match the game's own ones around them: the same clean stone, still solid, and soft light that fits. Opening an older project offers to fix the ones in it
+- Things you drag no longer slip through floors and walls, and small ones land on tables
+- New pieces follow the mouse until you click, Shift+F brings the picked thing to you, Home and End take it up or down a floor
+- The map opens with perspective and the controls of the Unreal editor. To get the basic controls back, click Perspective on top of the map and untick Unreal Controls
+- Ctrl and a number saves the view you have, the number brings you back
+- Check looks for mistakes in your changes, also before every export
+- The map is about a third faster than in build 28.1
+- Resizing its window is smoother, and the map is easier on the graphics card
+- A report you can send when something doesn't look right in the game. It also checks the exported mod
+
+### DAV
+- Reshape Cloth Simulation in the mesh import window: small folds are evened out, and a mesh joined with another one usually works too
+- Mesh export and import warn in a message when you picked the wrong skeleton and name the right one (thanks to flowersforthemachines)
+- Voice files that closed the Editor when opened now open and play
+
+### Bug fixes
+- A file that isn't a project no longer freezes the Editor when you open it
+- Opening several textures or meshes quickly no longer closes the Editor
+- Highlight in the Mesh tab marks the right section
+- Removing assets from a bundle asks to save when you close the project
+- InitFS Viewer: accents are kept, and a project with InitFS changes opens again
+- Ctrl+Z in the BioWare string editor and the InitFS Viewer no longer brings back another line's text
+- A string you typed without Update, or a value you were still typing when you closed the tab, is no longer lost
+- List rows show the right numbers after Insert or Remove
+- A bookmark folder with | or $ in its name no longer empties your bookmarks
+- Exported and played sounds no longer miss 24 thousandths of a second right after their start (voice lines and music in DAI and DAV)
+- Very loud effects no longer crackle in their loudest spots when played or exported
+- 24-bit .wav files can be imported as sounds
+- Importing a mod keeps assets this Editor can't read: locked, and back in your mod unchanged (Dead Space RE-ENGINEERED)
+- DAV, Dead Space, NFS Unbound: importing a mod right after starting the Editor works
+- DAV, Dead Space, NFS Unbound: assets from some other mod tools are read completely (23 in Dead Space RE-ENGINEERED)
+- DAV, Dead Space, NFS Unbound: a "list of numbers" type is kept when saving
+- Saving a mod no longer fails on an edit that needs a plugin this game doesn't load. It's left out with a warning
+- Dead Space: atlas textures (flames, flares, light cookies) open, export and import (import untested in game)
+- Textures without any alpha no longer look empty, and 13 Dead Space ones no longer fail to open
+- Dead Space: models show their real colors in the 3D view, no more light and dark patches
+- Autosave settings changed in Options apply right away instead of after a restart
+- Autosave no longer fails for projects with { or } in their name or folder
+- A maximized window no longer leaves an empty strip above the taskbar on a second monitor
+- BioWare games: text you change after saving counts as unsaved again, so closing the Editor asks first
+- A project that needs a missing plugin says which one, instead of "Value cannot be null"
+- Removing an entry from a list no longer removes another entry with the same value
+- Deleting an instance that is still in use shows a message instead of closing the Editor
+- Duplicate no longer takes a name that is already in use, and a failed one leaves nothing behind
+- Duplicate with Change Type can turn a texture, mesh, SVG image or sound into another kind of asset
+- A DDS in a format the game doesn't have is refused, and the Log lists what works
+- Opening an asset that is already open goes to its tab, and Revert closes all its tabs
+- An error in a mesh or texture preview no longer closes the Editor, only that preview stops
+- A failed sound import no longer undoes your earlier changes to that sound
+- The 3D view of a model is no longer white on the light themes
+- A model shows the textures you imported when you go back to its tab, not only after you open it again
+- Switching quickly between tabs with a model no longer crashes the Editor
+- The first model opened after a start no longer shows an empty 3D view now and then
+- Reverting a change in a saved project counts as unsaved, so closing the Editor asks to save. The same for localized texts
+- Importing a Binary File checks the file first. A damaged file or one that isn't an asset is refused, and a file of another type asks before it goes in
+- An asset, resource, chunk or sound that can't be read shows a message instead of closing the Editor
+- Manage ModData no longer closes the program when a file can't be deleted
+- Typing "guid" or "type" in the View Instances filter no longer closes the Editor
+- A bookmark's right-click menu works, and Ctrl+D closes all documents
+- Plugin windows and icons follow the light themes
+
 ## 1.8
 
 The Editor was not released in this version. These changes will be in the first Editor release.
@@ -40,7 +172,7 @@ The Editor was not released in this version. These changes will be in the first 
 - Exporting a mod no longer crashes on weapon difficulty tables and other plugin-saved assets from early projects or imported mods
 - .daimod files are only mentioned when Dragon Age: Inquisition is loaded
 - Replacing a sound with a longer one no longer crashes
-- An imported sound matches the channels and sample rate of the track it replaces. The changed sound data is stored uncompressed like the game's own, which stops a replaced voice line from silencing the rest of its conversation (tested in DAI so far; import a sound again if it was imported with an older build)
+- An imported sound matches the channels and sample rate of the track it replaces. The changed sound data is stored uncompressed like the game's own, which stops a replaced voice line from silencing the rest of its conversation (tested in DAI and MEA; import a sound again if it was imported with an older build)
 - DAV: a mesh imports straight back from the FBX the Editor exported, without the "at least one UV channel" error
 - Mesh export keeps the tangents of meshes that store them with the binormal sign (some DAV outfits came back black in the Editor and sparkling in game)
 - DAV: cloth meshes (capes, skirts, hair with physics) no longer explode in game after a mesh import that adds or removes vertices (found by flowersforthemachines and ɱετλτίκί)

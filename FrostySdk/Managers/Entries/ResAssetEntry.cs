@@ -140,5 +140,8 @@ namespace FrostySdk.Managers.Entries
         public ulong ResRid;
         public uint ResType;
         public byte[] ResMeta;
+
+        // [Fork] the one that goes with the data as it is in the project
+        public byte[] CurrentMeta => ModifiedEntry?.Data != null ? ModifiedEntry.ResMeta ?? ResMeta : ResMeta;
     }
 }

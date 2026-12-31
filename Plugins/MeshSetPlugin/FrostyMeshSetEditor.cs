@@ -15,6 +15,7 @@ using FrostySdk.Attributes;
 using Frosty.Hash;
 using Frosty.Core.Controls;
 using Frosty.Core;
+using Frosty.Core.Managers;
 using Frosty.Core.Controls.Editors;
 using Frosty.Core.Windows;
 using SharpDX;
@@ -220,7 +221,7 @@ namespace MeshSetPlugin
         [Category("Camera")]
         [DisplayName("Speed Multiplier")]
         [Editor(typeof(FrostySliderEditor))]
-        [SliderMinMax(1.0f, 8.0f, 1.0f, 1.0f, true)]
+        [SliderMinMax(0.25f, 4.0f, 0.25f, 0.25f, true)]
         [EbxFieldMeta(EbxFieldType.Float32)]
         public float CameraSpeedMultiplier { get; set; } = 1.0f;
 
@@ -316,6 +317,192 @@ namespace MeshSetPlugin
         }
     }
 
+    // [DAV fix] every section of a Veilguard mesh lists its whole skeleton, so the length of that list tells which skeleton the mesh is on
+    public static class DavSkeletonCheck
+    {
+        private static readonly Dictionary<string, int> s_boneCounts = new Dictionary<string, int>();
+
+        // bones in the skeleton the game has this mesh on, 0 when that isn't known
+        public static int GameBones(ResAssetEntry meshRes, MeshSet current)
+        {
+            // a mesh the project added has no game original to ask
+            if (!ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard) || meshRes == null || meshRes.IsAdded)
+            {
+                return 0;
+            }
+
+            MeshSet mesh = current;
+            try
+            {
+                // an import with another skeleton leaves that one's bones in the project's mesh
+                if (meshRes.HasModifiedData)
+                {
+                    using (NativeReader reader = new NativeReader(App.AssetManager.GetOriginalAsset(meshRes)))
+                    {
+                        mesh = new MeshSet();
+                        mesh.Read(reader, App.AssetManager, meshRes, null);
+                    }
+                }
+                return mesh.Lods.SelectMany(l => l.Sections).Select(s => s.BoneList.Count).DefaultIfEmpty(0).Max();
+            }
+            catch (Exception)
+            {
+                return 0;
+            }
+        }
+
+        public static int BoneCount(string skeletonName)
+        {
+            int count;
+            if (!s_boneCounts.TryGetValue(skeletonName, out count))
+            {
+                count = 0;
+                try
+                {
+                    EbxAssetEntry entry = App.AssetManager.GetEbxEntry(skeletonName);
+                    count = entry == null ? 0 : ((dynamic)App.AssetManager.GetEbx(entry).RootObject).BoneNames.Count;
+                }
+                catch (Exception)
+                {
+                    // a skeleton that can't be read fits nothing
+                }
+                s_boneCounts[skeletonName] = count;
+            }
+            return count;
+        }
+
+        // names of the skeletons with that many bones when the picked one isn't among them, else null
+        private static string Fitting(string picked, int bones)
+        {
+            if (string.IsNullOrEmpty(picked) || bones == 0 || BoneCount(picked) == 0 || BoneCount(picked) == bones)
+            {
+                return null;
+            }
+
+            List<string> names = App.AssetManager.EnumerateEbx("SkeletonAsset").Where(e => !e.IsAdded && BoneCount(e.Name) == bones).Select(e => e.Filename).ToList();
+            return names.Count == 0 || names.Count > 5 ? null : string.Join(" or ", names);
+        }
+
+        public static void WarnExport(ILogger logger, string picked, int bones, bool changed)
+        {
+            try
+            {
+                string fitting = Fitting(picked, bones);
+                if (fitting != null)
+                {
+                    MeshImportReport report = new MeshImportReport(logger);
+                    report.LogWarning("Skeleton: the game has this mesh on {0} ({1} bones), but it was exported with {2} ({3} bones), so the bones in the FBX can have the wrong names. {4} with {0}, above all before joining it with another mesh.", fitting, bones, Path.GetFileName(picked), BoneCount(picked), changed ? "Revert the mesh (keep your FBX), then export it" : "Export it again");
+                    report.ShowExport();
+                }
+            }
+            catch (Exception)
+            {
+                // only the hint is lost
+            }
+        }
+
+        public static void WarnImport(ILogger logger, string picked, int bones, bool stray)
+        {
+            try
+            {
+                string fitting = Fitting(picked, bones);
+                if (fitting == null)
+                {
+                    if (stray)
+                    {
+                        logger.LogWarning("Skeleton: parts of the FBX follow bones the game doesn't have for this mesh and can stretch into long spikes in game. The game's skeleton for it has {0} bones, and {1} has {2}.", bones, Path.GetFileName(picked), BoneCount(picked));
+                    }
+                    return;
+                }
+                if (stray)
+                {
+                    logger.LogWarning("Skeleton: parts of the FBX follow bones the game doesn't have for this mesh and can stretch into long spikes in game. The game has it on {0} ({1} bones) and it was imported with {2} ({3} bones). Revert the mesh (keep your FBX), export it with {0}, move the parts from other meshes onto its bones in Blender and import with {0}.", fitting, bones, Path.GetFileName(picked), BoneCount(picked));
+                }
+                else
+                {
+                    logger.LogWarning("Skeleton: the game has this mesh on {0} ({1} bones), but it was imported with {2} ({3} bones). That only works when every part of the FBX was exported from a mesh on {0} with {2} picked. A part from any other mesh follows the wrong bones in game.", fitting, bones, Path.GetFileName(picked), BoneCount(picked));
+                }
+            }
+            catch (Exception)
+            {
+                // only the hint is lost
+            }
+        }
+    }
+
+    // [DAV fix] for batch export: the skeleton a Veilguard mesh is on, from the length of its bone lists and its name
+    public static class DavSkeletonPicker
+    {
+        // a smaller rig the game doesn't have a skeleton for can match another one's count by chance
+        private const int TellingBones = 50;
+
+        private static readonly object s_lock = new object();
+        private static Dictionary<int, List<string>> s_byBones;
+
+        // "" when no skeleton fits for sure, and why. The doubt is about meshes the project changed
+        public static string Pick(string meshName, ResAssetEntry meshRes, MeshSet meshSet, out string why, out string doubt)
+        {
+            int bones = meshSet.Lods.SelectMany(l => l.Sections).Select(s => s.BoneList.Count).DefaultIfEmpty(0).Max();
+            int gameBones = meshRes.HasModifiedData ? DavSkeletonCheck.GameBones(meshRes, meshSet) : bones;
+            doubt = "";
+            if (gameBones == 0)
+            {
+                doubt = meshRes.HasModifiedData ? "but the game has no original of it to check that with" : "";
+                gameBones = bones;
+            }
+            else if (gameBones != bones)
+            {
+                // an import writes the bones of the skeleton it was done with, the game still uses its own
+                doubt = "but your project has it imported with a skeleton of " + bones + " bones, so its bones can have the wrong names";
+            }
+            return Pick(meshName, gameBones, out why);
+        }
+
+        private static string Pick(string meshName, int bones, out string why)
+        {
+            why = "";
+            List<string> fitting;
+            lock (s_lock)
+            {
+                if (s_byBones == null)
+                {
+                    s_byBones = App.AssetManager.EnumerateEbx("SkeletonAsset").Where(e => !e.IsAdded)
+                        .GroupBy(e => DavSkeletonCheck.BoneCount(e.Name)).ToDictionary(g => g.Key, g => g.Select(e => e.Name).ToList());
+                }
+                if (bones == 0 || !s_byBones.TryGetValue(bones, out fitting))
+                {
+                    why = "the game has no skeleton with its " + bones + " bones";
+                    return "";
+                }
+            }
+
+            string fileName = meshName.Substring(meshName.LastIndexOf('/') + 1).ToLower();
+            List<string> named = fitting.Where(s => IsNamed(fileName, s)).ToList();
+            if (named.Count == 1)
+            {
+                return named[0];
+            }
+            if (fitting.Count == 1 && bones >= TellingBones)
+            {
+                return fitting[0];
+            }
+            why = "its name doesn't say if it's on " + string.Join(" or ", (named.Count > 1 ? named : fitting).Take(3).Select(Path.GetFileName)) + " (" + bones + " bones)";
+            return "";
+        }
+
+        // x_model.rgz_mesh and x_modelbls_mesh name the RGZ and BLS rigs, a tree is named like its own skeleton
+        private static bool IsNamed(string meshName, string skeleton)
+        {
+            string rig = Path.GetFileName(skeleton).ToLower();
+            foreach (string end in new[] { "_skeleton", "_skel", "_wind" })
+            {
+                rig = rig.EndsWith(end, StringComparison.Ordinal) ? rig.Substring(0, rig.Length - end.Length) : rig;
+            }
+            string[] words = meshName.Split('.', '_');
+            return words.Contains(rig) || words.Contains("model" + rig) || meshName.StartsWith(rig + "_", StringComparison.Ordinal);
+        }
+    }
+
     // [DAI fix] DAI mesh names carry their race code (hm_, bdy_em_, uni_hf_, mh_qf_), which names the skeleton
     public static class DaiSkeletonPicker
     {
@@ -329,7 +516,18 @@ namespace MeshSetPlugin
             { "df", "DA3/Animation/Humanoid/Dwarf/AdultFemale/df_skeleton" },
             { "qm", "DA3/Animation/Humanoid/Qunari/AdultMale/qm_skeleton" },
             { "qf", "DA3/Animation/Humanoid/Qunari/AdultFemale/qf_skeleton" },
-            { "cm", "DA3/Animation/Humanoid/Human/Child/ChildMale/cm_skeleton" }
+            { "cm", "DA3/Animation/Humanoid/Human/Child/ChildMale/cm_skeleton" },
+            // the wide Orlesian dresses
+            { "hfd", "DA3/Animation/Humanoid/Human/AdultFemale/hfd_skeleton" }
+        };
+
+        // animated weapons, by how the file name starts
+        private static readonly Dictionary<string, string> weaponSkeletons = new Dictionary<string, string>
+        {
+            { "w_lbw_", "DA3/Animation/Weapon/LongBow/weplbw_skeleton" },
+            { "w_dragon_", "DA3/Animation/Weapon/LongBow/weplbw_skeleton" },
+            { "bianca_", "DA3/Animation/Weapon/Bianca/bianca_skeleton" },
+            { "dbx_", "DA3/Animation/Weapon/w_DXBOW/wepdxb_skeleton" }
         };
 
         public static string Pick(string meshName, string lastUsed)
@@ -339,23 +537,23 @@ namespace MeshSetPlugin
                 return lastUsed;
             }
 
-            string code = RaceCode(meshName);
-            if (code == null)
+            string path = SkeletonPath(meshName);
+            if (path == null)
             {
                 return lastUsed;
             }
 
-            EbxAssetEntry entry = App.AssetManager.GetEbxEntry(skeletons[code]);
+            EbxAssetEntry entry = App.AssetManager.GetEbxEntry(path);
             if (entry == null)
             {
-                App.Logger.LogWarning("No skeleton found for '{0}' in the mesh name, using the last one", code);
+                App.Logger.LogWarning("The skeleton for this mesh name wasn't found ({0}), using the last one", path);
                 return lastUsed;
             }
             App.Logger.Log("Skeleton picked from the mesh name: {0}", entry.Filename);
             return entry.Name;
         }
 
-        // [DAI fix] for batch export: the skeleton from the name alone, null when the name has no race code
+        // [DAI fix] for batch export: the skeleton from the name alone, null when the name doesn't tell
         public static string FromName(string meshName)
         {
             if (!ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeInquisition))
@@ -363,15 +561,24 @@ namespace MeshSetPlugin
                 return null;
             }
 
-            string code = RaceCode(meshName);
-            return code == null ? null : App.AssetManager.GetEbxEntry(skeletons[code])?.Name;
+            string path = SkeletonPath(meshName);
+            return path == null ? null : App.AssetManager.GetEbxEntry(path)?.Name;
         }
 
-        public static bool HasRaceCode(string meshName) => RaceCode(meshName) != null;
+        public static bool HasRule(string meshName) => SkeletonPath(meshName) != null;
 
-        private static string RaceCode(string meshName)
+        private static string SkeletonPath(string meshName)
         {
-            string[] parts = meshName.Substring(meshName.LastIndexOf('/') + 1).ToLower().Split('_');
+            string fileName = meshName.Substring(meshName.LastIndexOf('/') + 1).ToLower();
+            foreach (KeyValuePair<string, string> weapon in weaponSkeletons)
+            {
+                if (fileName.StartsWith(weapon.Key, StringComparison.Ordinal))
+                {
+                    return weapon.Value;
+                }
+            }
+
+            string[] parts = fileName.Split('_');
 
             // creatures (c_hm_hurlock, c_qm_hurlockalpha) can have their own skeleton
             if (parts[0] == "c")
@@ -381,9 +588,9 @@ namespace MeshSetPlugin
 
             for (int i = 0; i < parts.Length && i < 3; i++)
             {
-                if (skeletons.ContainsKey(parts[i]))
+                if (skeletons.TryGetValue(parts[i], out string path))
                 {
-                    return parts[i];
+                    return path;
                 }
             }
             return null;
@@ -475,7 +682,7 @@ namespace MeshSetPlugin
 #if FROSTY_DEVELOPER
     [TemplatePart(Name = PART_RenderDocButton, Type = typeof(Button))]
 #endif
-    public class FrostyMeshSetEditor : FrostyAssetEditor
+    public partial class FrostyMeshSetEditor : FrostyAssetEditor
     {
         public struct MeshSetElementItem
         {
@@ -541,11 +748,13 @@ namespace MeshSetPlugin
         public FrostyMeshSetEditor()
             : base(null)
         {
+            InitView();
         }
 
         public FrostyMeshSetEditor(ILogger inLogger)
             : base(inLogger)
         {
+            InitView();
         }
 
         public override void OnApplyTemplate()
@@ -581,6 +790,7 @@ namespace MeshSetPlugin
 
             m_variationsComboBox = GetTemplateChild(PART_VariationComboBox) as ComboBox;
             m_variationsComboBox.SelectionChanged += VariationsComboBox_SelectionChanged;
+            ((UIElement)GetTemplateChild("PART_VariationTiles")).PreviewMouseLeftButtonUp += Tiles_PreviewMouseLeftButtonUp;
 
             m_meshTabContent = GetTemplateChild(PART_MeshTabContent) as FrostyDetachedTabControl;
             m_meshTabControl = GetTemplateChild(PART_MeshTabControl) as FrostyTabControl;
@@ -602,13 +812,17 @@ namespace MeshSetPlugin
                 int lodIdx = GetArrayIndexFromPath("Lods", e.Item.Path);
                 int sectionIdx = GetArrayIndexFromPath("Sections", e.Item.Path);
 
-                if (e.Item.Name == "Highlight")
+                // [Editor fix] by the section itself, the preview counts them in its own way
+                MeshSectionRow row = FindSection(lodIdx, sectionIdx);
+                if (row != null && e.Item.Name == "Highlight")
                 {
-                    m_screen.SetMeshSectionSelected(0, lodIdx, sectionIdx, (bool)e.NewValue);
+                    m_screen.SetMeshSectionSelected(0, lodIdx, row.Section, (bool)e.NewValue);
+                    row.Refresh();
                 }
-                else if (e.Item.Name == "Visible")
+                else if (row != null && e.Item.Name == "Visible")
                 {
-                    m_screen.SetMeshSectionVisible(0, lodIdx, sectionIdx, (bool)e.NewValue);
+                    m_screen.SetMeshSectionVisible(0, lodIdx, row.Section, (bool)e.NewValue);
+                    row.Refresh();
                 }
             }
         }
@@ -773,7 +987,9 @@ namespace MeshSetPlugin
 #endif
             else if (e.Item.Name.Contains("CameraSpeedMultiplier"))
             {
-                m_screen.camera.SetMoveScaler((float)Math.Pow(m_previewSettings.CameraSpeedMultiplier, 5));
+                m_screen.CameraSpeed = m_previewSettings.CameraSpeedMultiplier;
+                ShowCameraSpeed();
+                KeepCameraSpeed();
             }
             else if (e.Item.Name.Contains("ColorLookupTable"))
             {
@@ -875,20 +1091,13 @@ namespace MeshSetPlugin
                     {
                         // remove old mesh
                         m_screen.RemoveMesh(meshData.MeshId);
+                        meshData.MeshId = -1;
                     }
 
                     // load new mesh if specified
                     if (meshData.Mesh.Type != PointerRefType.Null)
                     {
-                        EbxAssetEntry ebxEntry = App.AssetManager.GetEbxEntry(meshData.Mesh.External.FileGuid);
-                        meshData.Asset = App.AssetManager.GetEbx(ebxEntry);
-
-                        ulong resRid = ((dynamic)meshData.Asset.RootObject).MeshSetResource;
-                        MeshSet previewMeshSet = App.AssetManager.GetResAs<MeshSet>(App.AssetManager.GetResEntry(resRid));
-                        Matrix transform = SharpDXUtils.FromLinearTransform(meshData.Transform);
-
-                        // add to renderer
-                        meshData.MeshId = m_screen.AddMesh(previewMeshSet, new MeshMaterialCollection(meshData.Asset, meshData.Variation), /*Matrix.Scaling(1, 1, -1) **/ transform, LoadPose(ebxEntry.Filename, meshData.Asset));
+                        AddPreviewMesh(meshData);
                     }
                 }
                 else if (e.Item.Name == "Variation")
@@ -911,11 +1120,30 @@ namespace MeshSetPlugin
             }
         }
 
+        private void AddPreviewMesh(PreviewMeshData meshData)
+        {
+            EbxAssetEntry ebxEntry = App.AssetManager.GetEbxEntry(meshData.Mesh.External.FileGuid);
+            meshData.Asset = App.AssetManager.GetEbx(ebxEntry);
+
+            ulong resRid = ((dynamic)meshData.Asset.RootObject).MeshSetResource;
+            MeshSet previewMeshSet = App.AssetManager.GetResAs<MeshSet>(App.AssetManager.GetResEntry(resRid));
+            Matrix transform = SharpDXUtils.FromLinearTransform(meshData.Transform);
+
+            // add to renderer
+            meshData.MeshId = m_screen.AddMesh(previewMeshSet, new MeshMaterialCollection(meshData.Asset, meshData.Variation), /*Matrix.Scaling(1, 1, -1) **/ transform, LoadPose(ebxEntry.Filename, meshData.Asset));
+        }
+
+        private string GetPreviewMeshName(PreviewMeshData meshData)
+        {
+            return App.AssetManager.GetEbxEntry(meshData.Mesh.External.FileGuid)?.Name ?? "An additional mesh";
+        }
+
         private void VariationsComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             m_selectedVariationsIndex = m_variationsComboBox.SelectedIndex;
             MeshSetVariationDetails variation = m_variations[m_selectedVariationsIndex];
             m_pgDetails.SetClass(variation);
+            ShowPickedVariation();
         }
 
         private void ExtractButton_Click(object sender, RoutedEventArgs e)
@@ -928,10 +1156,13 @@ namespace MeshSetPlugin
                 {
                     using (NativeWriter writer = new NativeWriter(new FileStream(sfd.FileName, FileMode.Create)))
                     {
-                        int index = 0;
+                        // [Editor fix] one root around all shaders and matching tags, or no program can read the file
+                        writer.WriteLine("<shaders>");
+                        int index = -1;
                         foreach (MeshMaterial material in materials)
                         {
-                            MeshSetSection section = m_meshSet.Lods[0].Sections.Find((MeshSetSection a) => a.MaterialId == index);
+                            index++;
+                            MeshSetSection section = m_meshSet.Lods.SelectMany((MeshSetLod l) => l.Sections).FirstOrDefault((MeshSetSection a) => a.MaterialId == index);
                             if (section == null)
                             {
                                 continue;
@@ -984,14 +1215,15 @@ namespace MeshSetPlugin
                             foreach (dynamic texParam in material.TextureParameters)
                             {
                                 string paramName = texParam.ParameterName;
-                                writer.WriteLine("\t\t\t\t\t<texture name=\"" + paramName + "\" type=\"<Replace>\"/>");
+                                writer.WriteLine("\t\t\t\t\t<texture name=\"" + paramName + "\" type=\"Replace\"/>");
                             }
                             writer.WriteLine("\t\t\t\t</textures>");
                             writer.WriteLine("\t\t\t</pixelshader>");
                             writer.WriteLine("\t\t</permutation>");
-                            writer.WriteLine("\t</permutation>");
+                            writer.WriteLine("\t</permutations>");
                             writer.WriteLine("</shader>");
                         }
+                        writer.WriteLine("</shaders>");
                     }
                 });
             }
@@ -1001,16 +1233,20 @@ namespace MeshSetPlugin
         {
             if (m_pgDetails.SelectedClass is MeshSetVariationDetails variation && variation.Preview)
             {
-                m_screen.LoadMaterials(0, GetVariation(variation));
+                ShowVariation(variation);
             }
         }
 
         protected override void InvokeOnAssetModified()
         {
             base.InvokeOnAssetModified();
-            if (m_selectedPreviewIndex != -1)
+            if (m_selectedPreviewIndex != -1 && m_selectedPreviewIndex < m_variations.Count)
             {
-                m_screen.LoadMaterials(0, GetVariation(m_selectedPreviewIndex));
+                ShowVariation(m_variations[m_selectedPreviewIndex]);
+            }
+            else
+            {
+                UpdateCompare();
             }
         }
 
@@ -1024,16 +1260,16 @@ namespace MeshSetPlugin
             m_screen.RenderMode = (DebugRenderMode)m_renderModeComboBox.SelectedIndex;
         }
 
-        private MeshSet LoadMeshSet()
+        private static MeshSet LoadMeshSet(dynamic root)
         {
-            ulong resRid = ((dynamic)RootObject).MeshSetResource;
+            ulong resRid = root.MeshSetResource;
             ResAssetEntry rEntry = App.AssetManager.GetResEntry(resRid);
 
             MeshSet meshSet = App.AssetManager.GetResAs<MeshSet>(rEntry);
             // not needed?
             if (ProfilesLibrary.IsLoaded(ProfileVersion.Madden19, ProfileVersion.Madden20))
             {
-                meshSet.TangentSpaceCompressionType = (TangentSpaceCompressionType)((dynamic)RootObject).TangentSpaceCompressionType;
+                meshSet.TangentSpaceCompressionType = (TangentSpaceCompressionType)root.TangentSpaceCompressionType;
             }
             return meshSet;
         }
@@ -1042,7 +1278,7 @@ namespace MeshSetPlugin
         {
             if (m_firstTimeLoad)
             {
-                m_meshSet = LoadMeshSet();
+                m_meshSet = LoadMeshSet(RootObject);
 
                 m_meshGuid = App.AssetManager.GetEbxEntry(m_meshSet.FullName).Guid;
 
@@ -1078,6 +1314,7 @@ namespace MeshSetPlugin
                         }
                     }
 
+                    MeshVariationDb.KeepOriginal(m_meshGuid);
                     MeshSetVariationDetails variation = m_variations[0];
                     int index = 0;
 
@@ -1097,28 +1334,63 @@ namespace MeshSetPlugin
                 }
 
                 m_firstTimeLoad = false;
+                UpdateCompare();
+            }
+            else
+            {
+                RefreshLook();
             }
 
             UpdateControls();
         }
 
+        private void NameMaterials()
+        {
+            dynamic materials = ((dynamic)RootObject).Materials;
+            foreach (MeshSetLod lod in m_meshSet.Lods)
+            {
+                foreach (MeshSetSection section in lod.Sections.Where(s => lod.IsSectionRenderable(s) && s.PrimitiveCount > 0))
+                {
+                    if (section.MaterialId < materials.Count && materials[section.MaterialId].Internal != null)
+                        materials[section.MaterialId].Internal.__Id = section.Name;
+                }
+            }
+        }
+
+        // [Fork] after an undo of values, which also takes the names back
+        public override bool ShowRestored()
+        {
+            // there the tab adds the textures to the materials as it opens
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.StarWarsBattlefrontII))
+                return false;
+            if (m_firstTimeLoad)
+                return true;
+            NameMaterials();
+            RefreshValues();
+            return true;
+        }
+
         private void UpdateMeshSettings()
         {
+            NameMaterials();
             m_meshSettings = new MeshSetMeshSettings();
             dynamic materials = ((dynamic)RootObject).Materials;
+            List<List<MeshSetSection>> shownSections = new List<List<MeshSetSection>>();
 
             foreach (MeshSetLod lod in m_meshSet.Lods)
             {
                 PreviewMeshLodData lodData = new PreviewMeshLodData() { Name = lod.ShortName };
+                shownSections.Add(new List<MeshSetSection>());
                 foreach (MeshSetSection section in lod.Sections)
                 {
                     if (lod.IsSectionRenderable(section) && section.PrimitiveCount > 0)
                     {
                         dynamic material = materials[section.MaterialId].Internal;
-                        material.__Id = section.Name;
 
-                        PreviewMeshSectionData sectionData = new PreviewMeshSectionData() { Visible = true, MaterialId = materials[section.MaterialId], MaxBonesPerVertex = section.BonesPerVertex };
+                        EbxAssetEntry shader = App.AssetManager.GetEbxEntry(((PointerRef)material.Shader.Shader).External.FileGuid);
+                        PreviewMeshSectionData sectionData = new PreviewMeshSectionData() { Visible = !DeadSpaceMaterials.IsHiddenAtFirst(shader), MaterialId = materials[section.MaterialId], MaxBonesPerVertex = section.BonesPerVertex };
                         lodData.Sections.Add(sectionData);
+                        shownSections[shownSections.Count - 1].Add(section);
 
                         foreach (var elem in section.GeometryDeclDesc[0].Elements)
                         {
@@ -1159,6 +1431,7 @@ namespace MeshSetPlugin
             }
 
             m_pgMeshSettings.SetClass(m_meshSettings);
+            FillParts(shownSections);
         }
 
         private MeshRenderAnim LoadAnim(string name)
@@ -1479,6 +1752,7 @@ namespace MeshSetPlugin
 
             m_variationsComboBox.ItemsSource = m_variations;
             m_variationsComboBox.SelectedIndex = m_selectedVariationsIndex;
+            FillVariations();
         }
 
         private MeshMaterialCollection GetVariation(int index)
@@ -1511,7 +1785,10 @@ namespace MeshSetPlugin
             }
 
             m_selectedPreviewIndex = newSelectedIndex;
-            return new MeshMaterialCollection(asset, variation.Variation);
+            MarkPreviewed();
+            shownDetails = variation;
+            shownMaterials = new MeshMaterialCollection(asset, variation.Variation);
+            return shownMaterials;
         }
 
         private List<MeshSetVariationDetails> LoadVariations()
@@ -1662,7 +1939,11 @@ namespace MeshSetPlugin
                         // collect all additional meshes added to the viewport
                         foreach (var previewMesh in m_previewSettings.PreviewMeshes)
                         {
-                            meshSets.Add(m_screen.GetMesh(previewMesh.MeshId));
+                            MeshSet mesh = m_screen.GetMesh(previewMesh.MeshId);
+                            if (mesh != null)
+                                meshSets.Add(mesh);
+                            else if (previewMesh.Mesh.Type == PointerRefType.External)
+                                logger.LogWarning("{0} isn't in the preview, so it isn't in the exported file. Clear it under Additional Meshes and pick it again.", GetPreviewMeshName(previewMesh));
                         }
                     }
 
@@ -1675,7 +1956,14 @@ namespace MeshSetPlugin
                     });
 
                     if (!FrostyTaskWindow.LastTaskFailed)
+                    {
                         logger.Log("Exported {0} to {1}", entry.Name, sfd.FileName);
+                        if (m_meshSet.Type == MeshType.MeshType_Skinned)
+                        {
+                            ResAssetEntry meshRes = App.AssetManager.GetResEntry(((dynamic)RootObject).MeshSetResource);
+                            DavSkeletonCheck.WarnExport(logger, skeleton, DavSkeletonCheck.GameBones(meshRes, m_meshSet), meshRes.HasModifiedData);
+                        }
+                    }
 
                     // save settings
                     Config.Add("MeshSetExportVersion", settings.Version.ToString(), ConfigScope.Game);
@@ -1882,6 +2170,7 @@ namespace MeshSetPlugin
             settings.SkeletonAsset = skeleton;
 
             FrostyOpenFileDialog ofd = new FrostyOpenFileDialog("Import MeshSet", "*.fbx (FBX Files)|*.fbx", "Mesh");
+            MeshImportReport report = new MeshImportReport(logger);
             if (ofd.ShowDialog())
             {
                 bool bOk = false;
@@ -1922,6 +2211,8 @@ namespace MeshSetPlugin
                     {
                         unfixed.Clear();
                         folded.Clear();
+                        report.Clear();
+                        ProjectHistory.Name("Import into {0}");
                         bool imported = false;
 
                         Application.Current.Dispatcher.Invoke(() =>
@@ -1931,7 +2222,7 @@ namespace MeshSetPlugin
                                 try
                                 {
                                     // import
-                                    FBXImporter importer = new FBXImporter(logger) { DaiKeepBoneWeights = keepBoneWeights, DavReshapeCloth = reshapeCloth && m_meshSet.Type == MeshType.MeshType_Skinned, DavLinkedDepthCopies = linkedDepthCopies };
+                                    FBXImporter importer = new FBXImporter(report) { DaiKeepBoneWeights = keepBoneWeights, DavReshapeCloth = reshapeCloth && m_meshSet.Type == MeshType.MeshType_Skinned, DavLinkedDepthCopies = linkedDepthCopies };
                                     importer.ImportFBX(ofd.FileName, m_meshSet, localAsset, localEntry, settings, task);
                                     unfixed.AddRange(importer.DaiUnfixed);
                                     folded.AddRange(importer.DaiFolded);
@@ -1940,16 +2231,16 @@ namespace MeshSetPlugin
                                 catch (Exception exp)
                                 {
                                     // [Editor fix] the importer changed nothing, so only the copy in this tab is reloaded
-                                    logger.LogError("{0}. {1}", exp.Message.TrimEnd('.'), keepBoneWeights
+                                    report.LogError("{0}. {1}", exp.Message.TrimEnd('.'), keepBoneWeights
                                         ? "Importing again without moving bone weights failed, so the import with moved bone weights is kept."
                                         : "Nothing was imported, the mesh is as it was.");
                                     try
                                     {
-                                        m_meshSet = LoadMeshSet();
+                                        m_meshSet = LoadMeshSet(RootObject);
                                     }
                                     catch (Exception reloadExp)
                                     {
-                                        logger.LogError("Could not reload the mesh, close and reopen its tab: {0}", reloadExp.Message);
+                                        report.LogError("Could not reload the mesh, close and reopen its tab: {0}", reloadExp.Message);
                                     }
                                 }
                             });
@@ -1957,7 +2248,7 @@ namespace MeshSetPlugin
                         return imported;
                     }
 
-                    RunImport(false);
+                    bool meshImported = RunImport(false);
 
                     // [DAI fix] moving bone weights is the modder's call; No imports again without it
                     bool declined = folded.Count > 0 && FrostyMessageBox.Show(MovedWeightsText(folded), "Frosty Editor", MessageBoxButton.YesNo) != MessageBoxResult.Yes;
@@ -1984,12 +2275,30 @@ namespace MeshSetPlugin
                     {
                         FrostyMessageBox.Show(CouldNotFixText(unfixed, declined), "Frosty Editor");
                     }
+                    if (meshImported)
+                    {
+                        StrandHairCheck.Warn(report, localEntry);
+                    }
 
                     // @todo: Reload the main mesh shader block depot
 
                     // update UI
                     m_screen.ClearMeshes(clearAll: true);
                     m_screen.AddMesh(m_meshSet, GetVariation(m_selectedPreviewIndex), Matrix.Identity /*Matrix.Scaling(1,1,-1)*/, LoadPose(AssetEntry.Filename, asset));
+
+                    // [Editor fix] the additional meshes stayed in the list, but were gone from the preview and the export
+                    foreach (PreviewMeshData meshData in m_previewSettings.PreviewMeshes.Where(a => a.MeshId != -1))
+                    {
+                        meshData.MeshId = -1;
+                        try
+                        {
+                            AddPreviewMesh(meshData);
+                        }
+                        catch (Exception)
+                        {
+                            logger.LogWarning("{0} couldn't be put back into the preview. Clear it under Additional Meshes and pick it again.", GetPreviewMeshName(meshData));
+                        }
+                    }
 
                     UpdateMeshSettings();
                     UpdateControls();
@@ -1999,6 +2308,7 @@ namespace MeshSetPlugin
             }
 
             m_viewport.SetPaused(false);
+            report.Show();
         }
 
         private void LodComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -2009,11 +2319,13 @@ namespace MeshSetPlugin
             }
 
             m_screen.CurrentLOD = m_lodComboBox.SelectedIndex;
+            ShownLod = m_lodComboBox.SelectedIndex;
+            OnShownLodChanged();
         }
 
         public override void Closed()
         {
-            m_viewport.Shutdown();
+            m_viewport?.Shutdown();
         }
 
         //private ShaderBlockEntry FindShaderBlockEntry(int lodIndex)

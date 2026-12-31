@@ -50,7 +50,7 @@ namespace FrostySdk.IO
             objs.Clear();
             objs.AddRange(asset.Objects);
             stableIds = EbxXmlReader.StableIds(asset, out string layout);
-            asset.DebugInformation.ResetWorkingVariables();
+            asset.DebugInformation?.ResetWorkingVariables();
 
             StringBuilder sb = new StringBuilder();
 
@@ -89,7 +89,7 @@ namespace FrostySdk.IO
         {
             if (!isDebugInformationEnabled) return;
 
-            asset.DebugInformation.PopDebugOffset();
+            asset.DebugInformation?.PopDebugOffset();
         }
 
         private string ClassToXml(object Obj, Type ObjType, int TabCount = 0)

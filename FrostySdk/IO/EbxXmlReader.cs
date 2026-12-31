@@ -607,6 +607,9 @@ namespace FrostySdk.IO
                 string name = Unquote(element, text, "TypeRef", path);
                 if (current is TypeRef tr && tr.Guid != Guid.Empty)
                     throw Error(element, path + ": changing a TypeRef isn't supported for this game.");
+                // older exports named a list type by its item type
+                if (!exactNumbers && current is TypeRef list && list.Name == "List<" + name + ">")
+                    return null;
                 value = name == "(null)" ? new TypeRef() : new TypeRef(name);
             }
             else if (type == typeof(ResourceRef))

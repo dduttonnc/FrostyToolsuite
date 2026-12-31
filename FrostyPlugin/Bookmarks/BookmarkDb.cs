@@ -127,7 +127,7 @@ namespace Frosty.Core.Bookmarks
             string name = "";
             if (parts.Length > 1)
             {
-                name = parts[1];
+                name = Unescape(parts[1]);
                 if (parts.Length > 2)
                     parent = allItems[int.Parse(parts[2])];
             }
@@ -138,6 +138,11 @@ namespace Frosty.Core.Bookmarks
             return result;
         }
 
+        // [Editor fix] a name with one of these signs broke the whole list at the next start
+        private static string Escape(string name) => (name ?? "").Replace("%", "%25").Replace("|", "%7C").Replace("$", "%24").Replace("\r", "").Replace("\n", " ");
+
+        private static string Unescape(string name) => name.Replace("%24", "$").Replace("%7C", "|").Replace("%25", "%");
+
         /// <summary>
         /// Recursively serializes a bookmark hierarchy into a <see cref="List{T}"/>.
         /// </summary>
@@ -147,7 +152,7 @@ namespace Frosty.Core.Bookmarks
         /// <returns></returns>
         private static List<string> SaveBookmark(BookmarkItem item, ref int count, Dictionary<BookmarkItem, int> indexes)
         {
-            List<string> result = new List<string> {item.Target.Serialize + "$" + item.Name + (item.Parent == null ? "" : ("$" + indexes[item.Parent]))};
+            List<string> result = new List<string> {item.Target.Serialize + "$" + Escape(item.Name) + (item.Parent == null ? "" : ("$" + indexes[item.Parent]))};
             indexes.Add(item, count);
             count++;
             foreach (BookmarkItem child in item.Children)

@@ -1,0 +1,24 @@
+﻿<ctrl:FrostyDockableWindow x:Class="FrostyEditor.Windows.ImportNoticeWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
+        Title="Before You Import" Width="410" SizeToContent="Height" ResizeMode="NoResize" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Icon="/FrostyEditor;component/AppIcon.ico" ShowAppLogo="True">
+    <Grid Background="{DynamicResource SurfaceBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="38"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Margin="12,24">
+            <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource FontColor}" Text="Import is for your own projects and mods, such as getting back a project you lost, and for work you have permission to use."/>
+            <!-- [Fork] a fixed red, so no theme changes it -->
+            <TextBlock Margin="0,16,0,0" TextWrapping="Wrap" Foreground="#F03C3C" FontWeight="SemiBold" Text="Please don't use someone else's mods or assets without their permission. We do not condone asset or mod theft."/>
+            <TextBlock Margin="0,16,0,0" TextWrapping="Wrap" Foreground="{DynamicResource FontColor}" Text="This message is only shown once."/>
+        </StackPanel>
+
+        <Border Grid.Row="1" Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0">
+            <Button Content="OK" Width="75" Margin="8,7,8,8" HorizontalAlignment="Right" IsDefault="True" IsCancel="True" Style="{StaticResource AccentButtonStyle}"/>
+        </Border>
+    </Grid>
+</ctrl:FrostyDockableWindow>

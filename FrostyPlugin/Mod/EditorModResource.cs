@@ -1,4 +1,6 @@
-﻿using FrostySdk.IO;
+﻿using Frosty.Core.IO;
+using FrostySdk;
+using FrostySdk.IO;
 using FrostySdk.Managers;
 using FrostySdk.Managers.Entries;
 
@@ -13,6 +15,17 @@ namespace Frosty.Core.Mod
         public EditorModResource(AssetEntry entry)
             : base(entry)
         {
+        }
+
+        // [Fork] a locked asset's data goes out as the imported mod had it
+        protected void WriteKept(AssetEntry entry, FrostyModWriter.Manifest manifest)
+        {
+            KeptAssetData kept = entry.ModifiedEntry.Kept;
+            sha1 = Utils.GenerateSha1(kept.Data);
+            resourceIndex = manifest.Add(sha1, kept.Data);
+            size = kept.Size;
+            handlerHash = kept.Handler;
+            userData = entry.ModifiedEntry.UserData;
         }
 
         public virtual void Write(NativeWriter writer)

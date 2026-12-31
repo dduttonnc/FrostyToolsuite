@@ -1,4 +1,5 @@
-﻿using FrostySdk.Attributes;
+﻿using FrostySdk;
+using FrostySdk.Attributes;
 using FrostySdk.IO;
 using FrostySdk.Managers;
 using System;
@@ -7,8 +8,10 @@ using System.IO;
 using System.Windows;
 using Frosty.Core;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Frosty.Core.Windows;
 using Frosty.Core.Controls;
+using Frosty.Core.Viewport;
 using FrostySdk.Interfaces;
 using FrostySdk.Managers.Entries;
 using MeshSetPlugin.Resources;
@@ -80,10 +83,20 @@ namespace MeshSetPlugin
             base.GetSupportedExportTypes(exportTypes);
         }
 
+        public override string[] EditorImports => new[] { "fbx" };
+
         public override FrostyAssetEditor GetEditor(ILogger logger)
         {
             return new FrostyMeshSetEditor(logger);
         }
+
+        public override int PictureVersion => 2;
+
+        public override int GetPictureState(AssetEntry entry) => MeshVariationDb.ChangeOf(((EbxAssetEntry)entry).Guid);
+
+        public override BitmapSource GetPicture(AssetEntry entry, PictureOrder order) => MeshPicture.Make((EbxAssetEntry)entry, order);
+
+        public override bool CanCompare(AssetEntry entry) => !entry.IsAdded && !entry.IsLocked && (entry.IsDataChanged || App.AssetManager.GetResEntry(entry.Name)?.IsDataChanged == true);
 
         public override bool Export(EbxAssetEntry entry, string path, string filterType)
         {
@@ -135,16 +148,29 @@ namespace MeshSetPlugin
 
             string skeleton = "";
             string note = "";
-            if (meshSet.Type == MeshType.MeshType_Skinned)
+            bool shapeOnly = false;
+            bool otherBones = false;
+            string doubt = "";
+            bool dav = ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard);
+            // an OBJ file never has a skeleton
+            if (meshSet.Type == MeshType.MeshType_Skinned && settings.MeshFormat == "fbx")
             {
-                skeleton = DaiSkeletonPicker.FromName(entry.Name);
-                if (skeleton == null)
+                string why = "no skeleton is known for its name";
+                if (dav)
                 {
-                    return DaiSkeletonPicker.HasRaceCode(entry.Name)
-                        ? BatchExportItemResult.Failed("the skeleton for the race code in its name wasn't found")
-                        : BatchExportItemResult.Skipped("no race code (hm, ef, qm ...) in the name to pick a skeleton from");
+                    skeleton = DavSkeletonPicker.Pick(entry.Name, rEntry, meshSet, out why, out doubt);
                 }
-                note = "skeleton " + skeleton.Substring(skeleton.LastIndexOf('/') + 1);
+                else
+                {
+                    skeleton = DaiSkeletonPicker.FromName(entry.Name);
+                    if (skeleton == null && DaiSkeletonPicker.HasRule(entry.Name))
+                    {
+                        return BatchExportItemResult.Failed("the skeleton its name asks for wasn't found");
+                    }
+                    skeleton = skeleton ?? "";
+                }
+                shapeOnly = skeleton == "";
+                note = shapeOnly ? why : "skeleton " + skeleton.Substring(skeleton.LastIndexOf('/') + 1);
             }
 
             string path = basePath + "." + settings.MeshFormat;
@@ -179,7 +205,31 @@ namespace MeshSetPlugin
             BatchExportTiming.Add(BatchExportTiming.Load, timing);
 
             FBXExporter exporter = new FBXExporter(null) { PreloadedChunks = chunks, Timing = timing, PreloadedSkeleton = skeletonAsset, UncompressedArrays = settings.FasterMeshes };
-            exporter.Prepare(settings.ExportSingleLod, false, skeleton != "" || meshSet.Type == MeshType.MeshType_Composite, meshSet);
+            bool davSkin = dav && meshSet.Type == MeshType.MeshType_Skinned;
+            exporter.Prepare(settings.ExportSingleLod, false, skeleton != "" || davSkin || meshSet.Type == MeshType.MeshType_Composite, meshSet);
+            // [DAV fix] the swarm meshes are stored in a way the exporter misreads, they come out as scrambled triangles
+            if (dav && exporter.HasBrokenTriangles() || davSkin && !rEntry.HasModifiedData && !exporter.FitsSkeleton(int.MaxValue, false))
+            {
+                return BatchExportItemResult.Skipped("its data is stored in a way that can't be read yet");
+            }
+            // a skeleton with too few bones is the wrong one
+            if (skeletonAsset != null && !exporter.FitsSkeleton(skeletonAsset.BoneNames.Count, !dav))
+            {
+                shapeOnly = true;
+                note = dav ? "its weights use bones its skeleton in the game doesn't have" : "its bones aren't all in " + skeleton.Substring(skeleton.LastIndexOf('/') + 1);
+                skeleton = "";
+            }
+            else if (skeletonAsset != null)
+            {
+                int differ = CountOtherBones(meshSet.Lods[0], skeletonAsset.BoneNames);
+                otherBones = differ > 0;
+                note += otherBones ? $", but {differ} of the mesh's {meshSet.Lods[0].BoneIndexArray.Count} bones have another name there" : "";
+                if (doubt != "")
+                {
+                    otherBones = true;
+                    note += ", " + doubt;
+                }
+            }
             BatchExportTiming.Add(BatchExportTiming.Decode, timing);
             if (System.Threading.Interlocked.Exchange(ref s_endHooked, 1) == 0)
             {
@@ -197,7 +247,24 @@ namespace MeshSetPlugin
             {
                 return BatchExportItemResult.Failed("the FBX library didn't write the file");
             }
-            return BatchExportItemResult.Exported(new[] { path }, note);
+            return shapeOnly ? BatchExportItemResult.ExportedShapeOnly(new[] { path }, note)
+                : otherBones ? BatchExportItemResult.ExportedOtherBones(new[] { path }, note)
+                : BatchExportItemResult.Exported(new[] { path }, note);
+        }
+
+        // a mesh stores the hashed name of each bone it uses, so a wrong skeleton shows
+        private static int CountOtherBones(MeshSetLod lod, dynamic boneNames)
+        {
+            int count = 0;
+            for (int i = 0; lod.BoneShortNameArray.Count == lod.BoneIndexArray.Count && i < lod.BoneIndexArray.Count; i++)
+            {
+                int bone = (int)lod.BoneIndexArray[i];
+                if (bone >= boneNames.Count || (uint)Frosty.Hash.Fnv1.HashString(((string)boneNames[bone]).ToLower()) != lod.BoneShortNameArray[i])
+                {
+                    count++;
+                }
+            }
+            return count;
         }
 
         public override BatchExportMeasure MeasureForBatchExport(EbxAssetEntry entry)
@@ -276,6 +343,12 @@ namespace MeshSetPlugin
                 FBXExporter exporter = new FBXExporter(task);
                 exporter.ExportFBX(meshAsset, path, settings.Version.ToString().Replace("FBX_", ""), settings.Scale.ToString(), settings.FlattenHierarchy, settings.ExportSingleLod, settings.ExportNonRenderable, skeleton, (filterType == "fbx") ? "binary" : "obj", meshSet);
             });
+
+            // an OBJ has no bones
+            if (skeleton != "" && filterType == "fbx" && !FrostyTaskWindow.LastTaskFailed)
+            {
+                DavSkeletonCheck.WarnExport(App.Logger, skeleton, DavSkeletonCheck.GameBones(rEntry, meshSet), rEntry.HasModifiedData);
+            }
         }
 
         private void PostExport(MeshExportSettings settings)

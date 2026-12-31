@@ -62,6 +62,15 @@
             <StackPanel HorizontalAlignment="Left" Orientation="Horizontal">
                 <CheckBox x:Name="RememberProfileCheckBox" VerticalAlignment="Center" IsChecked="False" Content="Remember Profile" ToolTip="Automatically load profile when starting the Editor. Hold Shift while the Editor starts to pick another game." Padding="4, 0, 0, 1" Margin="6,0,0,0" Foreground="{DynamicResource FontColor}"/>
             </StackPanel>
+            <!-- [Fork] the way back to Split View and Shelves -->
+            <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+                <TextBlock Text="Layout:" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}"/>
+                <ComboBox x:Name="LayoutComboBox" Width="90" Height="20" Margin="6,0,6,0" Padding="4,0,4,0" FontSize="11" SelectedIndex="0" ToolTip="How the Load Profile window looks." SelectionChanged="LayoutComboBox_SelectionChanged">
+                    <ComboBoxItem Content="Original"/>
+                    <ComboBoxItem Content="Split View"/>
+                    <ComboBoxItem Content="Shelves"/>
+                </ComboBox>
+            </StackPanel>
         </Grid>
         <Border Grid.Row="5" Background="{DynamicResource ControlBackground}"/>
 

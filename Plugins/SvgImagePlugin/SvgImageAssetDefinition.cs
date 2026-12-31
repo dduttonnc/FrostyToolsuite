@@ -91,6 +91,8 @@ namespace SvgImagePlugin
             return false;
         }
 
+        public override string[] EditorImports => new[] { "svg" };
+
         public override FrostyAssetEditor GetEditor(ILogger logger)
         {
             return new FrostySvgImageEditor(logger);

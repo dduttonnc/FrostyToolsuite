@@ -170,11 +170,27 @@ namespace FrostyModManager
         private void InstallNotInstalled(List<NotInstalledMod> mods)
         {
             List<string> files = mods.Select(mod => mod.Path).Where(File.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            if (files.Count < mods.Count)
-                FrostyMessageBox.Show("Some of these files are no longer in your input folders. Opening Not Installed again reads the folders again.", "Universal Frosty Mod Manager");
+            List<string> gone = mods.Where(mod => !File.Exists(mod.Path)).Select(mod => mod.Filename).ToList();
+            if (gone.Count > 0)
+            {
+                string names = string.Join("\r\n", gone.Take(10)) + (gone.Count > 10 ? $"\r\nand {gone.Count - 10} more" : "");
+                FrostyMessageBox.Show($"These files are no longer in your input folders, so they can't be installed:\r\n\r\n{names}\r\n\r\nOpening Not Installed again reads the folders again.", "Universal Frosty Mod Manager");
+            }
             if (files.Count > 0)
                 InstallMods(files.ToArray());
         }
+
+        // installed mods that were selected along with them are applied too
+        private void InstallAndApply(List<NotInstalledMod> notInstalled, List<IFrostyMod> installed)
+        {
+            HashSet<IFrostyMod> before = new HashSet<IFrostyMod>(availableMods);
+            InstallNotInstalled(notInstalled);
+            List<IFrostyMod> mods = installed.Where(availableMods.Contains).Concat(availableMods.Where(mod => !before.Contains(mod))).ToList();
+            if (mods.Count > 0)
+                ApplyMods(mods);
+        }
+
+        private static string InstallApplyHeader(int count) => count > 1 ? $"Install and Apply {count} Mods" : "Install and Apply";
 
         #region -- Not Installed drawer --
 
@@ -196,6 +212,7 @@ namespace FrostyModManager
                 OpenNotInstalledDrawer(false);
             else if (drawerOpen && InputFolders.Count == 0)
                 CloseNotInstalledDrawer();
+            UpdateNotInstalledButton();
         }
 
         private void OpenNotInstalledDrawer() => OpenNotInstalledDrawer(true);
@@ -207,12 +224,7 @@ namespace FrostyModManager
             drawerOpen = true;
 
             List<NotInstalledMod> selected = SelectedNotInstalled();
-            if (notInstalledDrawerList.ItemsSource == null)
-            {
-                notInstalledDrawerList.ItemsSource = notInstalledMods;
-                notInstalledDrawerList.Items.SortDescriptions.Add(new SortDescription("ModDetails.Title", ListSortDirection.Ascending));
-            }
-            UpdateDrawer();
+            FillDrawerList();
             foreach (NotInstalledMod mod in selected)
                 notInstalledDrawerList.SelectedItems.Add(mod);
 
@@ -237,7 +249,7 @@ namespace FrostyModManager
                 {
                     drawerSlide.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, null);
                     drawerSlide.X = 0;
-                    // UI Version 2: the drawer comes out of the mod list's side, so its contents slide right to left
+                    // Defunct layout: the drawer comes out of the mod list's side, so its contents slide right to left
                     bool fromRight = notInstalledDrawer.Parent == v2DrawerHost;
                     notInstalledDrawerPanel.HorizontalAlignment = fromRight ? HorizontalAlignment.Left : HorizontalAlignment.Right;
                     notInstalledDrawer.BeginAnimation(WidthProperty, new DoubleAnimation(DrawerWidth, TimeSpan.FromMilliseconds(fromRight ? 160 : 220)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
@@ -245,8 +257,7 @@ namespace FrostyModManager
                         drawerSlide.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, new DoubleAnimation(DrawerWidth, 0, TimeSpan.FromMilliseconds(260)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
                 });
             }
-            if (!inputScanning && (DateTime.Now - lastInputScan).TotalSeconds > 10)
-                StartInputModScan();
+            ScanInputFoldersIfOld();
         }
 
         private void CloseNotInstalledDrawer()
@@ -310,6 +321,22 @@ namespace FrostyModManager
             Config.Save();
         }
 
+        private void ScanInputFoldersIfOld()
+        {
+            if (!inputScanning && (DateTime.Now - lastInputScan).TotalSeconds > 10)
+                StartInputModScan();
+        }
+
+        private void FillDrawerList()
+        {
+            if (notInstalledDrawerList.ItemsSource == null)
+            {
+                notInstalledDrawerList.ItemsSource = notInstalledMods;
+                notInstalledDrawerList.Items.SortDescriptions.Add(new SortDescription("ModDetails.Title", ListSortDirection.Ascending));
+            }
+            UpdateDrawer();
+        }
+
         private void UpdateDrawer()
         {
             if (notInstalledDrawerList.ItemsSource == null)
@@ -335,6 +362,8 @@ namespace FrostyModManager
 
         private void notInstalledDrawerInstall_Click(object sender, RoutedEventArgs e) => InstallNotInstalled(DrawerSelection());
 
+        private void notInstalledDrawerInstallApply_Click(object sender, RoutedEventArgs e) => InstallAndApply(DrawerSelection(), new List<IFrostyMod>());
+
         private void notInstalledDrawerList_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
         {
             if (notInstalledDrawerList.SelectedItem is NotInstalledMod mod && !mod.IsPlaceholder)
@@ -359,6 +388,8 @@ namespace FrostyModManager
             int count = DrawerSelection().Count;
             notInstalledDrawerInstallMenuItem.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
             notInstalledDrawerInstallMenuItem.Header = count > 1 ? $"Install {count} Mods" : "Install";
+            notInstalledDrawerInstallApplyMenuItem.Visibility = notInstalledDrawerInstallMenuItem.Visibility;
+            notInstalledDrawerInstallApplyMenuItem.Header = InstallApplyHeader(count);
             notInstalledDrawerShowMenuItem.Visibility = count == 1 ? Visibility.Visible : Visibility.Collapsed;
             SetDeleteMenuItem(notInstalledDrawerDeleteMenuItem, count);
             notInstalledDrawerDeleteSeparator.Visibility = notInstalledDrawerDeleteMenuItem.Visibility;
@@ -375,6 +406,8 @@ namespace FrostyModManager
         #endregion
 
         private void availableModsInstallMenuItem_Click(object sender, RoutedEventArgs e) => InstallNotInstalled(SelectedNotInstalled());
+
+        private void availableModsInstallApplyMenuItem_Click(object sender, RoutedEventArgs e) => InstallAndApply(SelectedNotInstalled(), SelectedInstalled());
 
         private void ReadInputFoldersAgain()
         {

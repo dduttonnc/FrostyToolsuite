@@ -10,6 +10,7 @@ using SharpDX.Direct3D;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using FrostySdk.Managers.Entries;
 using D3D11 = SharpDX.Direct3D11;
 
@@ -74,6 +75,7 @@ namespace MeshSetPlugin.Render
                     renderSection.PrimitiveCount = (int)section.PrimitiveCount;
                     renderSection.VertexStride = (int)section.VertexStride;
                     renderSection.MeshSection = section;
+                    renderSection.IsVisible = !DeadSpaceMaterials.IsHiddenAtFirst(shaderAsset);
 
                     if (lod.Type == MeshType.MeshType_Composite)
                     {
@@ -102,6 +104,7 @@ namespace MeshSetPlugin.Render
                     }
                     sections.Add(renderSection);
 
+                    renderSection.PaintTiling = GetPaintTiling(material);
                     RebuildSection(state, renderSection, permutation, chunkData);
                     if (renderSection.IsFallback)
                     {
@@ -131,7 +134,9 @@ namespace MeshSetPlugin.Render
                 }
             }
 
-            bool bRequiresRebuild = (section.IsFallback && permutation != null) || (!section.IsFallback && permutation == null);
+            float paintTiling = GetPaintTiling(material);
+            bool bRequiresRebuild = (section.IsFallback && permutation != null) || (!section.IsFallback && permutation == null) || paintTiling != section.PaintTiling;
+            section.PaintTiling = paintTiling;
             if (bRequiresRebuild)
             {
                 RebuildSection(state, section, permutation, GetChunkData());
@@ -336,6 +341,50 @@ namespace MeshSetPlugin.Render
                         }
                     }
                 }
+            }
+        }
+
+        // 0 when the material has no paint from a palette, as only Dead Space has
+        private static float GetPaintTiling(MeshMaterial material)
+        {
+            if (!ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace))
+                return 0.0f;
+
+            DeadSpaceMaterial found = DeadSpaceMaterials.Get(material);
+            return found.Palette == Guid.Empty ? 0.0f : found.Tiling;
+        }
+
+        /// <summary>
+        /// Puts the palette's coordinates in TexCoord0 and the surface's in TexCoord1, where the fallback shader reads them
+        /// </summary>
+        private void AssignPaint(FallbackVertex[] vertices, MeshRenderSection section, NativeReader reader, long indexBufferOffset)
+        {
+            bool isShort = indexBufferFormat == SharpDX.DXGI.Format.R16_UInt;
+            bool hasTexCoord2 = section.MeshSection.GeometryDeclDesc[0].Elements.Any(e => e.Usage == VertexElementUsage.TexCoord2);
+            float[] rows = new float[vertices.Length];
+            int[] corners = new int[3];
+
+            reader.Position = indexBufferOffset + section.StartIndex * (isShort ? 2L : 4L);
+            for (int i = 0; i < section.PrimitiveCount; i++)
+            {
+                float middle = 0.0f;
+                for (int j = 0; j < 3; j++)
+                {
+                    corners[j] = isShort ? reader.ReadUShort() : reader.ReadInt();
+                    if (corners[j] < vertices.Length)
+                        middle += (hasTexCoord2 ? vertices[corners[j]].TexCoord2 : vertices[corners[j]].TexCoord0).Y / 3.0f;
+                }
+                foreach (int corner in corners)
+                {
+                    if (corner < rows.Length)
+                        rows[corner] = DeadSpaceMaterial.GetPaletteRow(middle);
+                }
+            }
+
+            for (int v = 0; v < vertices.Length; v++)
+            {
+                vertices[v].TexCoord1 = vertices[v].TexCoord0 * section.PaintTiling;
+                vertices[v].TexCoord0 = new Vector2(0.5f, (rows[v] + 0.5f) / DeadSpaceMaterials.PaletteRows);
             }
         }
 
@@ -730,6 +779,9 @@ namespace MeshSetPlugin.Render
                     vertices[v] = vertex;
                 }
             }
+
+            if (section.PaintTiling > 0.0f)
+                AssignPaint(vertices, section, reader, indexBufferOffset);
 
             section.VertexBuffers = new D3D11.Buffer[1];
             section.VertexBufferBindings = new D3D11.VertexBufferBinding[1];

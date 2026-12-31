@@ -28,6 +28,9 @@ namespace Frosty.Core.Mod
         public static uint Version = 7;
         public const string CutOffWarning = "The end of this mod's file is missing, so some of its changes will be broken in game. Please download it again.";
 
+        // [Editor fix] an Embedded resource with this name and no data: the creator doesn't want the mod imported into the Editor
+        public const string NoImportMarker = "NoEditorImport";
+
         public FrostyModDetails ModDetails { get; }
         public string Path { get; }
         public string Filename { get; }

@@ -1,11 +1,155 @@
 ﻿<ResourceDictionary 
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:core="clr-namespace:Frosty.Core.Controls;assembly=FrostyCore"
+    xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
     xmlns:bwctr="clr-namespace:BiowareLocalizationPlugin.Controls">
 
     <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="/FrostyControls;component/Themes/Generic.xaml"/>
+        <ResourceDictionary Source="/FrostyCore;component/Themes/ViewStyles.xaml"/>
     </ResourceDictionary.MergedDictionaries>
+
+    <!-- [Fork] the Unreal layout: the same parts, with a filter, the text open for typing, the game's text and the resources -->
+    <Style x:Key="TextHeadStyle" TargetType="{x:Type TextBlock}">
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Foreground" Value="{DynamicResource SecondaryFontBrush}"/>
+    </Style>
+    <DataTemplate x:Key="TextRowTemplate">
+        <Grid Background="Transparent" ToolTip="{Binding Text}" ToolTipService.InitialShowDelay="900">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="100"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="{Binding IdText}" FontFamily="Consolas" Margin="4,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
+            <TextBlock x:Name="text" Grid.Column="1" Text="{Binding OneLine}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+        </Grid>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding IsModified}" Value="True">
+                <Setter TargetName="text" Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+            </DataTrigger>
+            <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                    <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType={x:Type ListBoxItem}}}" Value="True"/>
+                    <Condition Binding="{Binding (Selector.IsSelectionActive), RelativeSource={RelativeSource AncestorType={x:Type ListBoxItem}}}" Value="True"/>
+                </MultiDataTrigger.Conditions>
+                <Setter TargetName="text" Property="Foreground" Value="{DynamicResource HeaderFontBrush}"/>
+            </MultiDataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+    <ControlTemplate x:Key="UnrealTextsTemplate" TargetType="{x:Type bwctr:BiowareLocalizedStringEditor}">
+        <Grid Background="{DynamicResource WindowBackground}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1.7*" MinWidth="300"/>
+                <ColumnDefinition Width="4"/>
+                <ColumnDefinition Width="*" MinWidth="220"/>
+            </Grid.ColumnDefinitions>
+
+            <DockPanel Background="{DynamicResource ListBackground}">
+                <Border DockPanel.Dock="Top" Background="{DynamicResource SurfaceBrush}" Padding="10,6,6,4">
+                    <StackPanel>
+                        <DockPanel Height="28">
+                            <ComboBox x:Name="PART_LanguageSelector" Width="256" Height="26" Padding="8,3,5,3" Margin="0,0,8,0" VerticalAlignment="Center" ToolTip="Language of the texts"/>
+                            <ComboBox x:Name="PART_ResourceSelector" Width="200" Height="26" Padding="8,3,5,3" Margin="0,0,8,0" VerticalAlignment="Center" ToolTip="Show the texts of one resource only"/>
+                            <Button x:Name="PART_RefreshButton" DockPanel.Dock="Right" Style="{DynamicResource UnrealIconButtonStyle}" ToolTip="Load the texts again"><ctrl:FrostyLineIcon Kind="refresh-cw"/></Button>
+                            <Button x:Name="PART_SearchTextButton" DockPanel.Dock="Right" Style="{DynamicResource UnrealIconButtonStyle}" ToolTip="Find the next text with a word, forwards or backwards"><ctrl:FrostyLineIcon Kind="search"/></Button>
+                            <ctrl:FrostyWatermarkTextBox x:Name="PART_FilterBox" Style="{DynamicResource UnrealSearchBoxStyle}" VerticalAlignment="Center" WatermarkText="Search the text or an ID" ToolTip="A part of the text, or an ID such as 0x0277"/>
+                        </DockPanel>
+                        <DockPanel Margin="0,6,0,0">
+                            <TextBlock x:Name="PART_CountText" DockPanel.Dock="Right" Style="{StaticResource TextHeadStyle}" Margin="10,0,6,0"/>
+                            <WrapPanel>
+                                <CheckBox Style="{DynamicResource UnrealCheckBoxStyle}" x:Name="PART_hexSearchCB" IsChecked="True" Content="0x" VerticalAlignment="Center" Margin="0,2,6,2" ToolTip="On: IDs are hexadecimal. Off: decimal"/>
+                                <TextBox x:Name="PART_Searchfield" Width="110" Height="26" FontFamily="Consolas" VerticalContentAlignment="Center" Margin="0,2,6,2" ToolTip="ID of a text"/>
+                                <Button x:Name="PART_SearchButton" ClickMode="Press" Style="{DynamicResource UnrealFilledButtonStyle}" Height="26" Margin="0,2,16,2" Content="Go To" ToolTip="Pick the text with this ID"/>
+                                <CheckBox Style="{DynamicResource UnrealCheckBoxStyle}" x:Name="PART_UpdateTextIdFieldCB" Content="Update text ID field" VerticalAlignment="Center" Margin="0,2,16,2" ToolTip="The ID box follows the picked text"/>
+                                <CheckBox Style="{DynamicResource UnrealCheckBoxStyle}" x:Name="PART_ModifiedOnlyCB" Content="Show only modified" VerticalAlignment="Center" Margin="0,2,16,2" ToolTip="Only texts that your project changed or added"/>
+                            </WrapPanel>
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+                <Border DockPanel.Dock="Top" Height="26" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1">
+                    <Grid>
+                        <TextBlock Text="ID" Style="{StaticResource TextHeadStyle}" Margin="10,0,0,0"/>
+                        <TextBlock Text="Text" Style="{StaticResource TextHeadStyle}" Margin="106,0,0,0"/>
+                    </Grid>
+                </Border>
+                <Border DockPanel.Dock="Bottom" Background="{DynamicResource SurfaceBrush}" Padding="6,3">
+                    <WrapPanel>
+                        <Button x:Name="PART_AddEdit" Style="{DynamicResource UnrealFilledButtonStyle}" Margin="3" ToolTip="Edit the picked text with its resources, or add a new one">
+                            <StackPanel Orientation="Horizontal"><ctrl:FrostyLineIcon Kind="plus" Margin="0,0,7,0"/><TextBlock Text="Add / Edit..." VerticalAlignment="Center"/></StackPanel>
+                        </Button>
+                        <Button x:Name="PART_Replace" Style="{DynamicResource UnrealFilledButtonStyle}" Margin="3" ToolTip="Replace words in the texts of this list">
+                            <StackPanel Orientation="Horizontal"><ctrl:FrostyLineIcon Kind="replace" Margin="0,0,7,0"/><TextBlock Text="Replace Texts..." VerticalAlignment="Center"/></StackPanel>
+                        </Button>
+                        <Button x:Name="PART_ShowTextInfo" Style="{DynamicResource UnrealFilledButtonStyle}" Margin="3" ToolTip="Resources, characters and other IDs of the picked text" ToolTipService.ShowOnDisabled="True">
+                            <StackPanel Orientation="Horizontal"><ctrl:FrostyLineIcon Kind="info" Margin="0,0,7,0"/><TextBlock Text="Text Info" VerticalAlignment="Center"/></StackPanel>
+                        </Button>
+                        <Border Style="{DynamicResource UnrealSeparatorStyle}"/>
+                        <Button x:Name="PART_Import" Style="{DynamicResource UnrealFilledButtonStyle}" Margin="3" ToolTip="Read texts from an .xml file">
+                            <StackPanel Orientation="Horizontal"><ctrl:FrostyLineIcon Kind="download" Margin="0,0,7,0"/><TextBlock Text="Import..." VerticalAlignment="Center"/></StackPanel>
+                        </Button>
+                        <Button x:Name="PART_Export" Style="{DynamicResource UnrealFilledButtonStyle}" Margin="3" ToolTip="Write the texts of this language to an .xml file">
+                            <StackPanel Orientation="Horizontal"><ctrl:FrostyLineIcon Kind="upload" Margin="0,0,7,0"/><TextBlock Text="Export..." VerticalAlignment="Center"/></StackPanel>
+                        </Button>
+                        <CheckBox Style="{DynamicResource UnrealCheckBoxStyle}" x:Name="PART_ExportSelection" Content="Only changed texts" VerticalAlignment="Center" Margin="6,3,6,3" ToolTip="Export only the texts your project changes. Without the tick, every text of the language goes into the file"/>
+                        <Button x:Name="PART_ToggleDisplayTextsOrAdjectives" Style="{DynamicResource UnrealFilledButtonStyle}" Margin="3"/>
+                    </WrapPanel>
+                </Border>
+                <Grid>
+                    <ListBox x:Name="PART_StringIdList" Style="{StaticResource ViewRowListStyle}" ItemTemplate="{StaticResource TextRowTemplate}" Tag="{Binding RelativeSource={RelativeSource TemplatedParent}}">
+                        <ListBox.ContextMenu>
+                            <ContextMenu DataContext="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource Self}}">
+                                <MenuItem Header="Add / Edit..." Command="{Binding EditCommand}"/>
+                                <MenuItem Header="Revert" Command="{Binding RevertCommand}"/>
+                                <MenuItem Header="Text Info" Command="{Binding InfoCommand}"/>
+                                <Separator/>
+                                <MenuItem Header="Copy Text" Command="{Binding CopyTextCommand}"/>
+                                <MenuItem Header="Copy ID" Command="{Binding CopyIdCommand}"/>
+                            </ContextMenu>
+                        </ListBox.ContextMenu>
+                    </ListBox>
+                    <TextBlock x:Name="PART_EmptyText" Margin="16" IsHitTestVisible="False" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                </Grid>
+            </DockPanel>
+
+            <GridSplitter Grid.Column="1" Style="{DynamicResource DockSplitterStyle}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ResizeBehavior="PreviousAndNext"/>
+
+            <DockPanel Grid.Column="2" Background="{DynamicResource ListBackground}">
+                <Border DockPanel.Dock="Top" Height="38" Padding="10,0,6,0" Background="{DynamicResource SurfaceBrush}">
+                    <DockPanel>
+                        <Button x:Name="PART_Remove" DockPanel.Dock="Right" Style="{DynamicResource UnrealFilledButtonStyle}" Height="26" ToolTip="Back to the game's text. A text that you added goes away" ToolTipService.ShowOnDisabled="True">
+                            <StackPanel Orientation="Horizontal"><ctrl:FrostyLineIcon Kind="rotate-ccw" Margin="0,0,7,0"/><TextBlock Text="Revert" VerticalAlignment="Center"/></StackPanel>
+                        </Button>
+                        <TextBlock x:Name="PART_TitleText" VerticalAlignment="Center" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource HeaderFontBrush}"/>
+                    </DockPanel>
+                </Border>
+                <DockPanel x:Name="PART_ResourcesPanel" DockPanel.Dock="Bottom">
+                    <Border DockPanel.Dock="Top" Height="26" Padding="10,0" Background="{DynamicResource SurfaceBrush}">
+                        <TextBlock Text="Resources with this text" Style="{StaticResource TextHeadStyle}"/>
+                    </Border>
+                    <ScrollViewer MinHeight="30" MaxHeight="120" VerticalScrollBarVisibility="Auto">
+                        <ItemsControl x:Name="PART_ResourcesList" Margin="0,3">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Height="24" Margin="12,0,8,0">
+                                        <ctrl:FrostyLineIcon Kind="file-text" Width="14" Height="14" Margin="0,0,8,0" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                                        <TextBlock Text="{Binding}" ToolTip="{Binding}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+                <DockPanel x:Name="PART_GameTextPanel" DockPanel.Dock="Bottom" Visibility="Collapsed">
+                    <Border DockPanel.Dock="Top" Height="26" Padding="10,0" Background="{DynamicResource SurfaceBrush}">
+                        <TextBlock Text="The game's text" Style="{StaticResource TextHeadStyle}"/>
+                    </Border>
+                    <TextBox x:Name="PART_GameText" MaxHeight="240" IsReadOnly="True" BorderThickness="0" Padding="12,8" FontSize="14" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Background="Transparent" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                </DockPanel>
+                <TextBox x:Name="PART_LocalizedString" AcceptsReturn="True" BorderThickness="0" Padding="12,10" FontSize="14" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" ToolTipService.InitialShowDelay="900" ToolTip="Type to change the text. It counts as soon as you click somewhere else or save"/>
+            </DockPanel>
+        </Grid>
+    </ControlTemplate>
 
     <!-- BiowareLocalizedStringEditor -->
     <Style TargetType="{x:Type bwctr:BiowareLocalizedStringEditor}">
@@ -72,7 +216,7 @@
                                 </Grid.ColumnDefinitions>
 
                                 <Grid Grid.Column="0">
-                                    <ListBox x:Name="PART_StringIdList" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
+                                    <ListBox x:Name="PART_StringIdList" DisplayMemberPath="Entry" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
                                 </Grid>
                                 <Border Grid.Column="1" Background="{DynamicResource ControlBackground}"/>
                                 <Grid Grid.Column="2" Background="{DynamicResource WindowBackground}">
@@ -103,10 +247,10 @@
                                         ToolTipService.ShowOnDisabled="True">Show Text Info</Button>
                                 <CheckBox Grid.Column="5" Name="PART_ExportSelection" IsThreeState="False" Margin="6,2,2,1">
                                     <Label Content="Export selection only" Margin="0,-5,0,0"
-                                                       ToolTip="Only export the currently selected text."/>
+                                                       ToolTip="Only export the texts your project changes. Without the tick, every text of the language goes into the file."/>
                                 </CheckBox>
                                 <Button Grid.Column="6" Name="PART_Export" ClickMode="Press" Margin="1,1,2,1" Padding="10,0,10,0"
-                                        ToolTip="Exports the modified text from the currently selected language into an .xml file">Export</Button>
+                                        ToolTip="Exports the texts of the currently selected language into an .xml file">Export</Button>
                                 <Button Grid.Column="7" Name="PART_Import" ClickMode="Press" Margin="1,1,2,1" Padding="10,0,10,0"
                                         ToolTip="Imports texts from an .xml file">Import</Button>
                             </Grid>
@@ -116,6 +260,11 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+        <Style.Triggers>
+            <Trigger Property="core:EditorLook.IsUnreal" Value="True">
+                <Setter Property="Template" Value="{StaticResource UnrealTextsTemplate}"/>
+            </Trigger>
+        </Style.Triggers>
     </Style>
     
 </ResourceDictionary>

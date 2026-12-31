@@ -1,0 +1,614 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
+                    xmlns:core="clr-namespace:Frosty.Core.Controls;assembly=FrostyCore"
+                    xmlns:conv="clr-namespace:Frosty.Core.Converters;assembly=FrostyCore"
+                    xmlns:windows="clr-namespace:FrostyEditor.Windows">
+
+    <!-- [Fork] the Content Browser of the Unreal layout. The names that start with PART_ are the ones of the Data Explorer -->
+
+    <!-- the outline of what has the keyboard. WPF only shows it after a key, a clicked button would look as if it is on -->
+    <Style x:Key="UnrealFocusStyle">
+        <Setter Property="Control.Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Border BorderThickness="1" CornerRadius="4" BorderBrush="{DynamicResource FocusBrush}" SnapsToDevicePixels="True"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="UnrealRoundFocusStyle">
+        <Setter Property="Control.Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Border BorderThickness="1" CornerRadius="12" BorderBrush="{DynamicResource FocusBrush}" SnapsToDevicePixels="True"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="UnrealBoxFocusStyle">
+        <Setter Property="Control.Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Border BorderThickness="1" CornerRadius="4" Margin="-3,-2" BorderBrush="{DynamicResource FocusBrush}" SnapsToDevicePixels="True"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- a row over the full width, moved in by its level -->
+    <ControlTemplate x:Key="UnrealTwistyTemplate" TargetType="{x:Type ToggleButton}">
+        <Border Background="Transparent" Width="18" Height="24">
+            <Path x:Name="arrow" Data="M0,0 L4,4 L0,8" Stroke="{DynamicResource ButtonImage}" StrokeThickness="1.3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5"/>
+        </Border>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="arrow" Property="RenderTransform">
+                    <Setter.Value>
+                        <RotateTransform Angle="90"/>
+                    </Setter.Value>
+                </Setter>
+            </Trigger>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="arrow" Property="Stroke" Value="{DynamicResource FontColor}"/>
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+    <Style x:Key="UnrealTreeItemStyle" TargetType="{x:Type TreeViewItem}">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource FontColor}"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type TreeViewItem}">
+                    <StackPanel>
+                        <Border x:Name="Row" Height="24" Background="{TemplateBinding Background}" SnapsToDevicePixels="True">
+                            <Grid Margin="{Binding Converter={x:Static windows:TreeIndentConverter.Instance}, RelativeSource={RelativeSource TemplatedParent}}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="18"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <ToggleButton x:Name="Expander" Template="{StaticResource UnrealTwistyTemplate}" Focusable="False" ClickMode="Press" IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}}"/>
+                                <ContentPresenter x:Name="PART_Header" Grid.Column="1" ContentSource="Header" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Border>
+                        <ItemsPresenter x:Name="ItemsHost"/>
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsExpanded" Value="False">
+                            <Setter TargetName="ItemsHost" Property="Visibility" Value="Collapsed"/>
+                        </Trigger>
+                        <Trigger Property="HasItems" Value="False">
+                            <Setter TargetName="Expander" Property="Visibility" Value="Hidden"/>
+                        </Trigger>
+                        <Trigger SourceName="Row" Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource SubItemHighlight}"/>
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource SubItemPressed}"/>
+                        </Trigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsSelected" Value="True"/>
+                                <Condition Property="IsSelectionActive" Value="False"/>
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="Row" Property="Background" Value="{DynamicResource AccentSubtleBrush}"/>
+                        </MultiTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="UnrealTreeStyle" TargetType="{x:Type TreeView}" BasedOn="{StaticResource {x:Type TreeView}}">
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="Background" Value="{DynamicResource ListBackground}"/>
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+    </Style>
+
+    <!-- the bar over a section, such as Folders -->
+    <Style x:Key="UnrealBookmarkTreeStyle" TargetType="{x:Type windows:BookmarkTree}" BasedOn="{StaticResource UnrealTreeStyle}">
+        <Setter Property="ItemContainerStyle">
+            <Setter.Value>
+                <Style TargetType="{x:Type TreeViewItem}" BasedOn="{StaticResource UnrealTreeItemStyle}">
+                    <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
+                </Style>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="ItemTemplate">
+            <Setter.Value>
+                <HierarchicalDataTemplate ItemsSource="{Binding Children}">
+                    <DockPanel x:Name="row" ToolTip="{Binding Text}">
+                        <core:AssetTypeIcon x:Name="icon" Entry="{Binding Target.Asset, FallbackValue={x:Null}}" Picture="{Binding Icon}" Margin="0,0,7,0"/>
+                        <ctrl:FrostyLineIcon x:Name="folder" Kind="folder-heart" Width="15" Height="15" Margin="0,0,7,0" Foreground="{DynamicResource WarningBrush}" Visibility="Collapsed"/>
+                        <TextBlock Text="{Binding Converter={x:Static windows:BookmarkNameConverter.Instance}}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                    </DockPanel>
+                    <HierarchicalDataTemplate.Triggers>
+                        <DataTrigger Binding="{Binding IsFolder}" Value="True">
+                            <Setter TargetName="icon" Property="Visibility" Value="Collapsed"/>
+                            <Setter TargetName="folder" Property="Visibility" Value="Visible"/>
+                            <Setter TargetName="row" Property="ToolTip" Value="{x:Null}"/>
+                        </DataTrigger>
+                    </HierarchicalDataTemplate.Triggers>
+                </HierarchicalDataTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="UnrealSectionStyle" TargetType="{x:Type Border}">
+        <Setter Property="Height" Value="26"/>
+        <Setter Property="Padding" Value="8,0,4,0"/>
+        <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}"/>
+        <Setter Property="BorderThickness" Value="0,0,0,1"/>
+    </Style>
+    <Style x:Key="UnrealSectionTextStyle" TargetType="{x:Type TextBlock}">
+        <Setter Property="Foreground" Value="{DynamicResource HeaderFontBrush}"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+    </Style>
+
+    <!-- a round search box, its icon in front -->
+    <Style x:Key="UnrealSearchBoxStyle" TargetType="{x:Type ctrl:FrostyWatermarkTextBox}" BasedOn="{StaticResource {x:Type ctrl:FrostyWatermarkTextBox}}">
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Height" Value="27"/>
+        <Setter Property="ShowClearButton" Value="True"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Background" Value="{DynamicResource InputBackgroundBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderBrush}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ctrl:FrostyWatermarkTextBox}">
+                    <Border x:Name="back" CornerRadius="13" BorderThickness="1" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" SnapsToDevicePixels="True">
+                        <Grid Margin="9,0,5,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <ctrl:FrostyLineIcon Kind="search" Width="14" Height="14" Foreground="{DynamicResource SecondaryFontBrush}" Margin="0,0,6,0"/>
+                            <ScrollViewer x:Name="PART_ContentHost" Grid.Column="1" Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="PART_Watermark" Grid.Column="1" IsHitTestVisible="False" Margin="3,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{TemplateBinding WatermarkText}" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                            <Button x:Name="PART_ClearButton" Grid.Column="2" Style="{DynamicResource UnrealTinyButtonStyle}" Visibility="Collapsed" Cursor="Arrow" ToolTip="Clear">
+                                <ctrl:FrostyLineIcon Kind="x" Width="11" Height="11"/>
+                            </Button>
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="back" Property="BorderBrush" Value="{DynamicResource ControlBorderHoverBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                            <Setter TargetName="back" Property="BorderBrush" Value="{DynamicResource FocusBrush}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- round buttons for what the list shows -->
+    <Style x:Key="UnrealChipStyle" TargetType="{x:Type ButtonBase}">
+        <Setter Property="OverridesDefaultStyle" Value="True"/>
+        <Setter Property="Foreground" Value="{DynamicResource FontColor}"/>
+        <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}"/>
+        <Setter Property="Height" Value="24"/>
+        <Setter Property="Margin" Value="0,2,5,2"/>
+        <Setter Property="Padding" Value="10,0,11,0"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource UnrealRoundFocusStyle}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ButtonBase}">
+                    <Border x:Name="back" CornerRadius="12" BorderThickness="1" BorderBrush="Transparent" Background="{TemplateBinding Background}" SnapsToDevicePixels="True">
+                        <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="back" Property="Background" Value="{DynamicResource ControlHighlight}"/>
+                        </Trigger>
+                        <Trigger Property="ToggleButton.IsChecked" Value="True">
+                            <Setter TargetName="back" Property="Background" Value="{DynamicResource AccentSubtleBrush}"/>
+                            <Setter TargetName="back" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <DataTemplate x:Key="UnrealTypeChipContent">
+        <StackPanel Orientation="Horizontal">
+            <Border Width="3" Height="12" CornerRadius="1" Margin="0,0,7,0" Background="{Binding Name, Converter={x:Static core:AssetKindConverter.Color}}"/>
+            <TextBlock Text="{Binding Name, Converter={x:Static core:AssetKindConverter.Name}}" VerticalAlignment="Center"/>
+        </StackPanel>
+    </DataTemplate>
+    <ItemsPanelTemplate x:Key="UnrealWrapPanel">
+        <WrapPanel/>
+    </ItemsPanelTemplate>
+
+    <!-- the popup of the type picker and the filter help -->
+    <Style x:Key="UnrealPopupBorderStyle" TargetType="{x:Type Border}">
+        <Setter Property="Margin" Value="6,2,10,12"/>
+        <Setter Property="Background" Value="{DynamicResource PopupBackgroundBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource PopupBorderBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="5"/>
+        <Setter Property="Padding" Value="8"/>
+    </Style>
+
+    <Style x:Key="UnrealTileListStyle" TargetType="{x:Type ListView}" BasedOn="{StaticResource {x:Type ListBox}}">
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Background" Value="{DynamicResource ListBackground}"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+        <Setter Property="core:AssetTile.Background" Value="{DynamicResource SurfaceAltBrush}"/>
+        <Setter Property="core:AssetTile.HotBrush" Value="{DynamicResource ControlHighlight}"/>
+        <Setter Property="core:AssetTile.PickedBrush" Value="{DynamicResource SubItemPressed}"/>
+        <Setter Property="core:AssetTile.TypeBrush" Value="{DynamicResource SecondaryFontBrush}"/>
+        <Setter Property="core:AssetTile.PickedTypeBrush" Value="{DynamicResource SelectedSecondaryFontBrush}"/>
+        <Setter Property="core:AssetTile.ChangedBrush" Value="{DynamicResource WarningBrush}"/>
+        <Setter Property="ItemTemplate" Value="{Binding (ListView.View).ItemTemplate, RelativeSource={RelativeSource Self}}"/>
+        <Setter Property="ItemsPanel">
+            <Setter.Value>
+                <ItemsPanelTemplate>
+                    <core:VirtualizingTilePanel ExtraHeight="62" WheelStep="66" ChildSize="{Binding (ListView.View).ItemHeight, RelativeSource={RelativeSource AncestorType=ListView}}"/>
+                </ItemsPanelTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="UnrealBrowserStyle" TargetType="{x:Type core:FrostyDataExplorer}">
+        <Setter Property="IsBrowser" Value="True"/>
+        <Setter Property="Foreground" Value="{DynamicResource FontColor}"/>
+        <Setter Property="FontFamily" Value="Segoe UI"/>
+        <Setter Property="TileTemplate">
+            <Setter.Value>
+                <DataTemplate>
+                    <core:AssetTile Entry="{Binding}" IsChanged="{Binding IsModified, Mode=OneWay}"
+                                    IsPicked="{Binding IsSelected, RelativeSource={RelativeSource AncestorType={x:Type ListViewItem}}}" IsHot="{Binding IsMouseOver, Mode=OneWay, RelativeSource={RelativeSource AncestorType={x:Type ListViewItem}}}"/>
+                </DataTemplate>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type core:FrostyDataExplorer}">
+                    <ControlTemplate.Resources>
+                        <Style x:Key="{ComponentResourceKey TypeInTargetAssembly={x:Type core:FrostyPropertyGrid}, ResourceId=TileViewDefaultStyle}" TargetType="{x:Type ListView}" BasedOn="{StaticResource UnrealTileListStyle}"/>
+                        <Style x:Key="{ComponentResourceKey TypeInTargetAssembly={x:Type core:FrostyPropertyGrid}, ResourceId=DetailViewDefaultStyle}" TargetType="{x:Type ListView}" BasedOn="{StaticResource {x:Type ListView}}">
+                            <Setter Property="BorderThickness" Value="0"/>
+                            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+                            <Setter Property="core:AssetTile.ChangedBrush" Value="{DynamicResource WarningBrush}"/>
+                            <Setter Property="ItemsPanel">
+                                <Setter.Value>
+                                    <ItemsPanelTemplate>
+                                        <core:VirtualizingTilePanel ChildSize="25" ExtraHeight="0" WheelStep="75" LeastWidth="1000"/>
+                                    </ItemsPanelTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                        <!-- a header for every set of columns, the code adds the others -->
+                        <Style x:Key="{x:Static GridView.GridViewScrollViewerStyleKey}" TargetType="ScrollViewer">
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ScrollViewer">
+                                        <DockPanel Background="{TemplateBinding Background}">
+                                            <ScrollBar x:Name="PART_VerticalScrollBar" DockPanel.Dock="Right" Maximum="{TemplateBinding ScrollableHeight}" ViewportSize="{TemplateBinding ViewportHeight}" Value="{TemplateBinding VerticalOffset}" Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"/>
+                                            <Border DockPanel.Dock="Top" Background="{DynamicResource SurfaceAltBrush}" ClipToBounds="True">
+                                                <StackPanel x:Name="PART_Headers" Orientation="Horizontal" Margin="2,0,0,0">
+                                                    <GridViewHeaderRowPresenter Columns="{Binding Path=TemplatedParent.View.Columns, RelativeSource={RelativeSource TemplatedParent}}" SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
+                                                </StackPanel>
+                                            </Border>
+                                            <ScrollContentPresenter x:Name="PART_ScrollContentPresenter" Margin="4" KeyboardNavigation.DirectionalNavigation="Local" CanContentScroll="True" CanHorizontallyScroll="False" CanVerticallyScroll="False"/>
+                                        </DockPanel>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                        <conv:TreeViewListSortConverter x:Key="treeViewListSortConverter"/>
+                        <BooleanToVisibilityConverter x:Key="whenTrue"/>
+                        <DataTemplate x:Key="DisplayNameCellTemplate"/>
+                        <DataTemplate x:Key="TypeCellTemplate"/>
+                        <DataTemplate x:Key="PathCellTemplate"/>
+                        <Style x:Key="DetailViewItemContainerStyle" TargetType="{x:Type ListViewItem}">
+                            <Setter Property="Foreground" Value="{DynamicResource FontColor}"/>
+                            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                            <Setter Property="ContextMenu" Value="{Binding Path=AssetContextMenu, RelativeSource={RelativeSource AncestorType={x:Type core:FrostyDataExplorer}}}"/>
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="{x:Type ListViewItem}">
+                                        <Border x:Name="Border" Background="Transparent" Margin="0,0,8,0" SnapsToDevicePixels="True">
+                                            <Border.InputBindings>
+                                                <MouseBinding Gesture="LeftDoubleClick" Command="{Binding Path=DoubleClickCommand, RelativeSource={RelativeSource AncestorType={x:Type core:FrostyDataExplorer}}}"/>
+                                            </Border.InputBindings>
+                                            <core:AssetRow Entry="{Binding}" IsChanged="{Binding IsModified, Mode=OneWay}"/>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Border" Property="Background" Value="{DynamicResource SubItemHighlight}"/>
+                                            </Trigger>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter TargetName="Border" Property="Background" Value="{DynamicResource SubItemPressed}"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                        <Style x:Key="TileViewItemContainerStyle" TargetType="{x:Type ListViewItem}">
+                            <Setter Property="Foreground" Value="{DynamicResource FontColor}"/>
+                            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                            <Setter Property="ContextMenu" Value="{Binding Path=AssetContextMenu, RelativeSource={RelativeSource AncestorType={x:Type core:FrostyDataExplorer}}}"/>
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="{x:Type ListViewItem}">
+                                        <Border x:Name="Border" Background="Transparent" Padding="3">
+                                            <Border.InputBindings>
+                                                <MouseBinding Gesture="LeftDoubleClick" Command="{Binding Path=DoubleClickCommand, RelativeSource={RelativeSource AncestorType={x:Type core:FrostyDataExplorer}}}"/>
+                                            </Border.InputBindings>
+                                            <ContentPresenter/>
+                                        </Border>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ControlTemplate.Resources>
+
+                    <DockPanel Background="{DynamicResource SurfaceBrush}">
+                        <!-- buttons and the path -->
+                        <DockPanel DockPanel.Dock="Top" Height="38" Margin="8,0,8,0">
+                            <ContentPresenter ContentSource="BarContent" VerticalAlignment="Center"/>
+                            <Button Style="{DynamicResource UnrealIconButtonStyle}" ToolTip="Back" Command="{Binding BackCommand, RelativeSource={RelativeSource TemplatedParent}}">
+                                <ctrl:FrostyLineIcon Kind="arrow-left"/>
+                            </Button>
+                            <Button Style="{DynamicResource UnrealIconButtonStyle}" ToolTip="Forward" Command="{Binding ForwardCommand, RelativeSource={RelativeSource TemplatedParent}}">
+                                <ctrl:FrostyLineIcon Kind="arrow-right"/>
+                            </Button>
+                            <Button Style="{DynamicResource UnrealIconButtonStyle}" ToolTip="Find Opened Asset" Command="{Binding FindOpenedAssetCommand, RelativeSource={RelativeSource TemplatedParent}}">
+                                <ctrl:FrostyLineIcon Kind="locate"/>
+                            </Button>
+                            <core:PathRow x:Name="PART_Path" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                        </DockPanel>
+
+                        <Grid x:Name="PART_BrowserGrid" Background="{DynamicResource ListBackground}">
+                            <!-- folders -->
+                            <DockPanel x:Name="PART_Side">
+                                <ContentPresenter ContentSource="SideContent" DockPanel.Dock="Top"/>
+                                <Border DockPanel.Dock="Top" Style="{StaticResource UnrealSectionStyle}">
+                                    <DockPanel>
+                                        <ctrl:FrostyLineIcon Kind="folder-tree" Width="14" Height="14" Margin="0,0,8,0"/>
+                                        <Button DockPanel.Dock="Right" Style="{DynamicResource UnrealTinyButtonStyle}" Width="22" Height="22" ToolTip="Collapse all folders" Command="{Binding CollapseAllCommand, RelativeSource={RelativeSource TemplatedParent}}">
+                                            <ctrl:FrostyLineIcon Kind="fold-vertical" Width="13" Height="13"/>
+                                        </Button>
+                                        <Button DockPanel.Dock="Right" Style="{DynamicResource UnrealTinyButtonStyle}" Width="22" Height="22" ToolTip="Expand all folders (stops at about 1000 rows)" Command="{Binding ExpandAllCommand, RelativeSource={RelativeSource TemplatedParent}}">
+                                            <ctrl:FrostyLineIcon Kind="unfold-vertical" Width="13" Height="13"/>
+                                        </Button>
+                                        <TextBlock Text="Folders" Style="{StaticResource UnrealSectionTextStyle}"/>
+                                    </DockPanel>
+                                </Border>
+                                <TextBlock x:Name="expandLimitNote" DockPanel.Dock="Bottom" Visibility="Collapsed" Margin="8,4,8,5" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryFontBrush}" Text="Too many folders to open them all. Narrow the search or open the rest by hand."/>
+                                <TreeView x:Name="PART_AssetTreeView" Style="{StaticResource UnrealTreeStyle}">
+                                    <TreeView.ItemContainerStyle>
+                                        <Style TargetType="{x:Type TreeViewItem}" BasedOn="{StaticResource UnrealTreeItemStyle}">
+                                            <Setter Property="IsExpanded" Value="{Binding Path=IsExpanded, Mode=TwoWay}"/>
+                                            <Setter Property="IsSelected" Value="{Binding Path=IsSelected, Mode=TwoWay}"/>
+                                            <Setter Property="ContextMenu" Value="{Binding Path=FolderContextMenu, RelativeSource={RelativeSource AncestorType={x:Type core:FrostyDataExplorer}}}"/>
+                                        </Style>
+                                    </TreeView.ItemContainerStyle>
+                                    <TreeView.ItemTemplate>
+                                        <HierarchicalDataTemplate ItemsSource="{Binding Path=Children, Converter={StaticResource treeViewListSortConverter}, ConverterParameter=PathName}">
+                                            <DockPanel>
+                                                <ctrl:FrostyLineIcon x:Name="icon" Kind="folder" Foreground="{x:Static core:AssetKind.FolderColor}" Margin="0,0,7,0"/>
+                                                <TextBlock x:Name="count" DockPanel.Dock="Right" Margin="6,0,8,0" Text="{Binding Path=Count, StringFormat={}{0:N0}}" FontSize="12" Opacity="0.6" VerticalAlignment="Center"/>
+                                                <TextBlock Text="{Binding Path=DisplayName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                            </DockPanel>
+                                            <HierarchicalDataTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding Path=IsExpanded}" Value="True">
+                                                    <Setter TargetName="icon" Property="Kind" Value="folder-open"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding Path=IsRoot}" Value="True">
+                                                    <Setter TargetName="icon" Property="Kind" Value="database"/>
+                                                </DataTrigger>
+                                            </HierarchicalDataTemplate.Triggers>
+                                        </HierarchicalDataTemplate>
+                                    </TreeView.ItemTemplate>
+                                </TreeView>
+                            </DockPanel>
+
+                            <GridSplitter x:Name="PART_SideSplitter" Style="{DynamicResource DockSplitterStyle}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ResizeBehavior="PreviousAndNext"/>
+
+                            <!-- search and the assets -->
+                            <DockPanel x:Name="PART_Main">
+                                <Border DockPanel.Dock="Top" Background="{DynamicResource SurfaceBrush}" Padding="8,5,8,3">
+                                    <StackPanel>
+                                        <WrapPanel>
+                                            <ctrl:FrostyWatermarkTextBox x:Name="PART_FilterTextBox" Style="{StaticResource UnrealSearchBoxStyle}" Width="330" Margin="0,2,2,2" WatermarkText="Name, or type:TextureAsset AND contains:hawke" ToolTip="Words the name has to contain, in any order, or a filter. Press Enter to search, or Down for your last searches"/>
+                                            <Button x:Name="PART_FilterHelpButton" Style="{DynamicResource UnrealIconButtonStyle}" Height="27" Margin="0,2,4,2" ToolTip="How to write a filter">
+                                                <ctrl:FrostyLineIcon Kind="circle-help"/>
+                                            </Button>
+                                            <ToggleButton Style="{StaticResource UnrealChipStyle}" ToolTip="Search the whole game, not only the open folder" IsChecked="{Binding WholeGame, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <ctrl:FrostyLineIcon Kind="database" Width="13" Height="13" Margin="0,0,6,0"/>
+                                                    <TextBlock Text="Whole game" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </ToggleButton>
+                                            <Button x:Name="PART_TypePickerButton" Style="{StaticResource UnrealChipStyle}" ToolTip="Pick from every asset type of the game">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <ctrl:FrostyLineIcon Kind="list-filter" Width="13" Height="13" Margin="0,0,6,0"/>
+                                                    <TextBlock Text="{Binding TypePickerLabel, RelativeSource={RelativeSource TemplatedParent}}" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </Button>
+                                            <ItemsControl x:Name="PART_QuickTypes" VerticalAlignment="Center" ItemsSource="{Binding QuickTypes, RelativeSource={RelativeSource TemplatedParent}}" ItemsPanel="{StaticResource UnrealWrapPanel}" Focusable="False">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <ToggleButton Style="{StaticResource UnrealChipStyle}" IsChecked="{Binding IsChecked, Mode=TwoWay}" ToolTip="{Binding Label}" Content="{Binding}" ContentTemplate="{StaticResource UnrealTypeChipContent}"/>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <!-- picked types without a button of their own -->
+                                            <ItemsControl x:Name="PART_TypeChips" VerticalAlignment="Center" ItemsPanel="{StaticResource UnrealWrapPanel}" Focusable="False">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <ToggleButton x:Name="chip" Style="{StaticResource UnrealChipStyle}" IsChecked="{Binding IsChecked, Mode=TwoWay}" ToolTip="{Binding Label}" Content="{Binding}" ContentTemplate="{StaticResource UnrealTypeChipContent}"/>
+                                                        <DataTemplate.Triggers>
+                                                            <DataTrigger Binding="{Binding IsQuick}" Value="True">
+                                                                <Setter TargetName="chip" Property="Visibility" Value="Collapsed"/>
+                                                            </DataTrigger>
+                                                        </DataTemplate.Triggers>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <ToggleButton x:Name="onlyChanged" Style="{StaticResource UnrealChipStyle}" ToolTip="Show only what your project changes" IsChecked="{Binding ShowOnlyModified, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Ellipse Width="7" Height="7" Margin="0,0,7,0" Fill="{DynamicResource WarningBrush}"/>
+                                                    <TextBlock Text="Only changed" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </ToggleButton>
+                                        </WrapPanel>
+                                        <WrapPanel Margin="0,2,0,3">
+                                            <TextBlock Text="{Binding CountText, RelativeSource={RelativeSource TemplatedParent}}" MinWidth="110" Margin="2,0,10,0" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                                            <ToggleButton x:Name="tiles" Style="{DynamicResource UnrealIconButtonStyle}" Height="24" ToolTip="Tiles (Ctrl and the mouse wheel changes their size)" IsChecked="{Binding GridView, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay, Converter={x:Static windows:NotConverter.Instance}}">
+                                                <ctrl:FrostyLineIcon Kind="grid-2x2" Width="14" Height="14"/>
+                                            </ToggleButton>
+                                            <ToggleButton Style="{DynamicResource UnrealIconButtonStyle}" Height="24" Margin="1,0,6,0" ToolTip="List" IsChecked="{Binding GridView, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                                                <ctrl:FrostyLineIcon Kind="list" Width="14" Height="14"/>
+                                            </ToggleButton>
+                                            <Slider x:Name="tileSize" Style="{DynamicResource ViewSliderStyle}" Width="108" Margin="2,0,12,0" VerticalAlignment="Center" Minimum="84" Maximum="220" ToolTip="Size of the tiles" Value="{Binding TileZoom, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"/>
+                                            <CheckBox Style="{DynamicResource UnrealCheckBoxStyle}" Margin="0,0,16,0" ToolTip="Also list what is in the folders below the open one" IsChecked="{Binding WithSubfolders, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                                                <TextBlock Text="With subfolders" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}"/>
+                                            </CheckBox>
+                                            <CheckBox Style="{DynamicResource UnrealCheckBoxStyle}" ToolTip="After a search, open the folders down to every match" IsChecked="{Binding ExpandMatches, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                                                <TextBlock Text="Open folders to matches" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}"/>
+                                            </CheckBox>
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </Border>
+
+                                <Grid>
+                                    <Grid Visibility="Hidden">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="5*"/>
+                                            <ColumnDefinition Width="2*"/>
+                                            <ColumnDefinition Width="4*"/>
+                                            <ColumnDefinition Width="18"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Grid x:Name="gridHelper1" Grid.Column="0"/>
+                                        <Grid x:Name="gridHelper2" Grid.Column="1"/>
+                                        <Grid x:Name="gridHelper3" Grid.Column="2"/>
+                                    </Grid>
+                                    <ListView x:Name="PART_AssetListView" HorizontalContentAlignment="Stretch" SelectionMode="Extended" ScrollViewer.CanContentScroll="True" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"/>
+                                    <StackPanel x:Name="empty" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="20">
+                                        <TextBlock Text="{Binding EmptyText, RelativeSource={RelativeSource TemplatedParent}}" TextWrapping="Wrap" TextAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                                        <Button x:Name="emptyAction" Style="{DynamicResource UnrealFilledButtonStyle}" HorizontalAlignment="Center" Margin="0,10,0,0" Content="{Binding EmptyActionText, RelativeSource={RelativeSource TemplatedParent}}" Command="{Binding EmptyActionCommand, RelativeSource={RelativeSource TemplatedParent}}"/>
+                                    </StackPanel>
+                                </Grid>
+                            </DockPanel>
+
+                            <!-- it closes by itself, so a click beside it still counts -->
+                            <Popup x:Name="PART_LastSearches" PlacementTarget="{Binding ElementName=PART_FilterTextBox}" Placement="Bottom" StaysOpen="True" AllowsTransparency="True" Focusable="False">
+                                <Border Style="{StaticResource UnrealPopupBorderStyle}" MinWidth="{Binding ActualWidth, ElementName=PART_FilterTextBox}" MaxWidth="560" Padding="4">
+                                    <StackPanel>
+                                        <TextBlock Text="Last searches" FontSize="12" Margin="8,3,8,5" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                                        <ListBox x:Name="PART_LastSearchList" Style="{DynamicResource ViewRowListStyle}" Focusable="False">
+                                            <ListBox.ItemContainerStyle>
+                                                <Style TargetType="{x:Type ListBoxItem}">
+                                                    <Setter Property="OverridesDefaultStyle" Value="True"/>
+                                                    <Setter Property="Focusable" Value="False"/>
+                                                    <Setter Property="Foreground" Value="{DynamicResource FontColor}"/>
+                                                    <Setter Property="Template">
+                                                        <Setter.Value>
+                                                            <ControlTemplate TargetType="{x:Type ListBoxItem}">
+                                                                <Border x:Name="back" Height="26" CornerRadius="4" Padding="8,0,10,0" Background="Transparent">
+                                                                    <DockPanel>
+                                                                        <ctrl:FrostyLineIcon Kind="history" Width="13" Height="13" Margin="0,0,8,0" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                                                                        <TextBlock Text="{Binding}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                                    </DockPanel>
+                                                                </Border>
+                                                                <ControlTemplate.Triggers>
+                                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                                        <Setter TargetName="back" Property="Background" Value="{DynamicResource SubItemHighlight}"/>
+                                                                    </Trigger>
+                                                                    <Trigger Property="IsSelected" Value="True">
+                                                                        <Setter TargetName="back" Property="Background" Value="{DynamicResource SubItemPressed}"/>
+                                                                        <Setter Property="Foreground" Value="{DynamicResource HeaderFontBrush}"/>
+                                                                    </Trigger>
+                                                                </ControlTemplate.Triggers>
+                                                            </ControlTemplate>
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                </Style>
+                                            </ListBox.ItemContainerStyle>
+                                        </ListBox>
+                                    </StackPanel>
+                                </Border>
+                            </Popup>
+
+                            <Popup x:Name="PART_TypePickerPopup" PlacementTarget="{Binding ElementName=PART_TypePickerButton}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True" Focusable="False">
+                                <Border Style="{StaticResource UnrealPopupBorderStyle}" Width="330">
+                                    <DockPanel>
+                                        <ctrl:FrostyWatermarkTextBox x:Name="PART_TypeSearchTextBox" Style="{StaticResource UnrealSearchBoxStyle}" DockPanel.Dock="Top" WatermarkText="Type to find a type, such as mesh" KeepWatermarkOnFocus="True" Margin="0,0,0,7"/>
+                                        <DockPanel DockPanel.Dock="Bottom" Margin="0,7,0,0">
+                                            <Button x:Name="PART_TypeClearButton" DockPanel.Dock="Right" Style="{DynamicResource UnrealFilledButtonStyle}" Content="Clear" Height="24"/>
+                                            <TextBlock Text="Ticked types show as buttons over the list." FontSize="12" Foreground="{DynamicResource SecondaryFontBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                        </DockPanel>
+                                        <ListBox x:Name="PART_TypeList" MaxHeight="360" MinHeight="60" BorderThickness="0" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <CheckBox Style="{DynamicResource UnrealCheckBoxStyle}" IsChecked="{Binding Path=IsChecked, Mode=TwoWay}" Focusable="False">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <core:AssetTypeIcon TypeName="{Binding Name}" Margin="0,0,7,0"/>
+                                                            <TextBlock Text="{Binding Path=Label}" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}"/>
+                                                        </StackPanel>
+                                                    </CheckBox>
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
+                                        </ListBox>
+                                    </DockPanel>
+                                </Border>
+                            </Popup>
+                            <Popup x:Name="PART_FilterHelpPopup" PlacementTarget="{Binding ElementName=PART_FilterHelpButton}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True" Focusable="False">
+                                <Border Style="{StaticResource UnrealPopupBorderStyle}" MaxWidth="440" Padding="12,10">
+                                    <StackPanel>
+                                        <StackPanel.Resources>
+                                            <Style TargetType="{x:Type TextBlock}">
+                                                <Setter Property="Foreground" Value="{DynamicResource FontColor}"/>
+                                                <Setter Property="TextWrapping" Value="Wrap"/>
+                                                <Setter Property="Margin" Value="0,0,0,4"/>
+                                            </Style>
+                                        </StackPanel.Resources>
+                                        <TextBlock Text="Filter words" FontWeight="Bold"/>
+                                        <TextBlock Text="hawke: the name contains hawke (same as contains:hawke)"/>
+                                        <TextBlock Text="type:SkinnedMeshAsset: assets of that exact type (or tick types with the Types button)"/>
+                                        <TextBlock Text="startswith:, endswith:, regex:, id: (guid or res id), hash: (hex name hash)"/>
+                                        <TextBlock Text="Joining" FontWeight="Bold" Margin="0,6,0,4"/>
+                                        <TextBlock Text="AND, OR and NOT work in any case. Two terms with nothing between them both have to match."/>
+                                        <TextBlock Text="Terms are read left to right: type:TextureAsset OR type:SkinnedMeshAsset AND contains:hawke gives textures and meshes with hawke in the name."/>
+                                        <TextBlock Text="Press Enter or click away to search. Ticked types are added on top of the filter. A search goes through the open folder and everything below it, or the whole game with that button on." Foreground="{DynamicResource SecondaryFontBrush}" Margin="0,6,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                    </DockPanel>
+
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="ExpandLimitHit" Value="True">
+                            <Setter TargetName="expandLimitNote" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                        <Trigger Property="GridView" Value="True">
+                            <Setter TargetName="tileSize" Property="IsEnabled" Value="False"/>
+                        </Trigger>
+                        <Trigger Property="EmptyText" Value="">
+                            <Setter TargetName="empty" Property="Visibility" Value="Collapsed"/>
+                        </Trigger>
+                        <Trigger Property="EmptyActionText" Value="">
+                            <Setter TargetName="emptyAction" Property="Visibility" Value="Collapsed"/>
+                        </Trigger>
+                        <Trigger Property="BarContent" Value="{x:Null}">
+                            <Setter TargetName="PART_Path" Property="Margin" Value="2,0,0,0"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

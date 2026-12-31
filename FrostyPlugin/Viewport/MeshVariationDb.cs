@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using FrostySdk.Ebx;
 using FrostySdk;
@@ -7,6 +8,7 @@ using FrostySdk.Managers;
 using Frosty.Core.Windows;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using FrostySdk.Managers.Entries;
 
 namespace Frosty.Core.Viewport
@@ -116,6 +118,27 @@ namespace Frosty.Core.Viewport
         public MeshVariation GetVariation(uint hash) => !Variations.ContainsKey(hash) ? null : Variations[hash];
 
         public bool ContainsVariation(uint hash) => Variations.ContainsKey(hash);
+
+        internal MeshVariationDbEntry Copy()
+        {
+            MeshVariationDbEntry copy = new MeshVariationDbEntry(Guid);
+            foreach (KeyValuePair<uint, MeshVariation> variation in Variations)
+                copy.Variations.Add(variation.Key, new MeshVariation(variation.Value.AssetNameHash, variation.Value.MeshGuid, variation.Value.DbLocations, variation.Value.Materials.Select(Copy).ToList()));
+            return copy;
+        }
+
+        private static MeshVariationMaterial Copy(MeshVariationMaterial material)
+        {
+            List<dynamic> parameters = new List<dynamic>();
+            foreach (dynamic parameter in (dynamic)material.TextureParameters ?? new object[0])
+            {
+                dynamic copy = TypeLibrary.CreateObject("TextureShaderParameter");
+                copy.ParameterName = parameter.ParameterName;
+                copy.Value = parameter.Value;
+                parameters.Add(copy);
+            }
+            return new MeshVariationMaterial(material.MaterialGuid, material.MaterialVariationAssetGuid, material.MaterialVariationClassGuid, parameters);
+        }
     }
 
     public static class MeshVariationDb
@@ -128,7 +151,58 @@ namespace Frosty.Core.Viewport
 
         private static Dictionary<Guid, MeshVariationDbEntry> modifiedentries = new Dictionary<Guid, MeshVariationDbEntry>();
 
+        // [Fork] the pictures on the tiles load them on a thread of their own. New lists are swapped in when they're complete
+        private static readonly object sync = new object(), changeSync = new object();
+        private static Dictionary<Guid, int> changes = new Dictionary<Guid, int>();
+        private static readonly ConcurrentDictionary<Guid, MeshVariationDbEntry> originals = new ConcurrentDictionary<Guid, MeshVariationDbEntry>();
+        private static int changedState;
+        private static DateTime nextLook;
+        private static uint progressNow;
+
+        // a file that was cut off would be read on and on
+        private class WholeReader : NativeReader
+        {
+            public WholeReader(Stream inStream) : base(inStream) { }
+
+            protected override void FillBuffer(int numBytes)
+            {
+                if (stream.Read(buffer, 0, numBytes) < numBytes)
+                    throw new EndOfStreamException();
+            }
+        }
+
+        private static string CachePath => System.AppDomain.CurrentDomain.BaseDirectory + @"\Caches\" + ProfilesLibrary.CacheName + "_mvdb.cache";
+
+        // no task when nothing shows the progress
         public static void LoadVariations(FrostyTaskWindow task)
+        {
+            bool wasLoaded = IsLoaded;
+            // the other thread shows its progress here meanwhile
+            while (!Monitor.TryEnter(sync, 200))
+                task?.Update("Loading variation databases", progressNow);
+            try
+            {
+                if (!wasLoaded && IsLoaded)
+                    return;
+                try
+                {
+                    ReadVariations(task);
+                }
+                // a damaged cache file is made again
+                catch (Exception e) when (File.Exists(CachePath))
+                {
+                    DiagnosticLog.Detail($"The variations are read again: {e.Message}");
+                    File.Delete(CachePath);
+                    ReadVariations(task);
+                }
+            }
+            finally
+            {
+                Monitor.Exit(sync);
+            }
+        }
+
+        private static void ReadVariations(FrostyTaskWindow task)
         {
             int mvdbVersion = 1;
 
@@ -147,15 +221,15 @@ namespace Frosty.Core.Viewport
             uint totalCount = App.AssetManager.GetEbxCount("MeshVariationDatabase");
             uint index = 0;
 
-            entries.Clear();
-            task.Update("Loading variation databases");
+            Dictionary<Guid, MeshVariationDbEntry> entries = new Dictionary<Guid, MeshVariationDbEntry>();
+            task?.Update("Loading variation databases");
 
-            string cache = System.AppDomain.CurrentDomain.BaseDirectory + @"\Caches\" + ProfilesLibrary.CacheName + "_mvdb.cache";
+            string cache = CachePath;
             bool generateMVDB = true;
 
             if (File.Exists(cache))
             {
-                using (NativeReader reader = new NativeReader(new FileStream(System.AppDomain.CurrentDomain.BaseDirectory + @"\Caches\" + ProfilesLibrary.CacheName + "_mvdb.cache", FileMode.Open)))
+                using (NativeReader reader = new WholeReader(new FileStream(cache, FileMode.Open, FileAccess.Read, FileShare.Read)))
                 {
                     if (reader.ReadInt() == mvdbVersion)
                     {
@@ -214,8 +288,8 @@ namespace Frosty.Core.Viewport
             {
                 foreach (EbxAssetEntry ebx in App.AssetManager.EnumerateEbx("MeshVariationDatabase"))
                 {
-                    uint progress = (uint)((index / (float)totalCount) * 100);
-                    task.Update(progress: progress);
+                    progressNow = (uint)((index / (float)totalCount) * 100);
+                    task?.Update(progress: progressNow);
                     if (ebx.IsAdded)
                         continue;
                     EbxAsset asset = App.AssetManager.GetEbx(ebx, true);
@@ -234,8 +308,7 @@ namespace Frosty.Core.Viewport
                             }
                             catch (Exception ex)
                             {
-                                System.Diagnostics.Debug.WriteLine(ex.ToString());
-                                System.Diagnostics.Debugger.Break();
+                                DiagnosticLog.Detail($"A variation in {ebx.Name} can't be read: {ex.Message}");
                             }
 
                             j++;
@@ -244,57 +317,132 @@ namespace Frosty.Core.Viewport
                     index++;
                 }
 
-                using (NativeWriter writer = new NativeWriter(new FileStream(System.AppDomain.CurrentDomain.BaseDirectory + @"\Caches\" + ProfilesLibrary.CacheName + "_mvdb.cache", FileMode.Create)))
+                Entries = entries;
+                IsLoaded = true;
+                try
                 {
-                    writer.Write(mvdbVersion);
-                    writer.Write(entries.Count);
-                    foreach (MeshVariationDbEntry mvdbEntry in entries.Values)
-                    {
-                        writer.Write(mvdbEntry.Guid);
-                        writer.Write(mvdbEntry.Variations.Count);
-                        foreach (uint var in mvdbEntry.Variations.Keys)
-                        {
-                            writer.Write(var);
-                            writer.Write(mvdbEntry.Variations[var].AssetNameHash);
-                            writer.Write(mvdbEntry.Variations[var].MeshGuid);
-                            writer.Write(mvdbEntry.Variations[var].DbLocations.Count);
-                            foreach (Tuple<EbxImportReference, int> tup in mvdbEntry.Variations[var].DbLocations)
-                            {
-                                writer.Write(tup.Item1.FileGuid);
-                                writer.Write(tup.Item1.ClassGuid);
-                                writer.Write(tup.Item2);
-                            }
-                            writer.Write(mvdbEntry.Variations[var].Materials.Count);
-                            foreach (MeshVariationMaterial mvMat in mvdbEntry.Variations[var].Materials)
-                            {
-                                writer.Write(mvMat.MaterialGuid);
-                                writer.Write(mvMat.MaterialVariationAssetGuid);
-                                writer.Write(mvMat.MaterialVariationClassGuid);
-                                dynamic texParams = mvMat.TextureParameters;
-                                if (texParams == null)
-                                {
-                                    writer.Write(0);
-                                    continue;
-                                }
-                                writer.Write(texParams.Count);
-                                foreach (dynamic texParam in texParams)
-                                {
-                                    writer.Write(texParam.Value.External.FileGuid);
-                                    writer.Write(texParam.Value.External.ClassGuid);
-                                    writer.WriteNullTerminatedString(texParam.ParameterName);
-                                }
-                            }
-                        }
-
-                    }
+                    WriteCache(cache, mvdbVersion, entries);
+                }
+                // then it takes as long again at the next start
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    DiagnosticLog.Detail($"The variations can't be kept: {e.Message}");
                 }
             }
+            Entries = entries;
             IsLoaded = true;
         }
 
+        private static void WriteCache(string cache, int mvdbVersion, Dictionary<Guid, MeshVariationDbEntry> entries)
+        {
+            using (NativeWriter writer = new NativeWriter(new FileStream(cache + ".new", FileMode.Create)))
+            {
+                writer.Write(mvdbVersion);
+                writer.Write(entries.Count);
+                foreach (MeshVariationDbEntry mvdbEntry in entries.Values)
+                {
+                    writer.Write(mvdbEntry.Guid);
+                    writer.Write(mvdbEntry.Variations.Count);
+                    foreach (uint var in mvdbEntry.Variations.Keys)
+                    {
+                        writer.Write(var);
+                        writer.Write(mvdbEntry.Variations[var].AssetNameHash);
+                        writer.Write(mvdbEntry.Variations[var].MeshGuid);
+                        writer.Write(mvdbEntry.Variations[var].DbLocations.Count);
+                        foreach (Tuple<EbxImportReference, int> tup in mvdbEntry.Variations[var].DbLocations)
+                        {
+                            writer.Write(tup.Item1.FileGuid);
+                            writer.Write(tup.Item1.ClassGuid);
+                            writer.Write(tup.Item2);
+                        }
+                        writer.Write(mvdbEntry.Variations[var].Materials.Count);
+                        foreach (MeshVariationMaterial mvMat in mvdbEntry.Variations[var].Materials)
+                        {
+                            writer.Write(mvMat.MaterialGuid);
+                            writer.Write(mvMat.MaterialVariationAssetGuid);
+                            writer.Write(mvMat.MaterialVariationClassGuid);
+                            dynamic texParams = mvMat.TextureParameters;
+                            if (texParams == null)
+                            {
+                                writer.Write(0);
+                                continue;
+                            }
+                            writer.Write(texParams.Count);
+                            foreach (dynamic texParam in texParams)
+                            {
+                                writer.Write(texParam.Value.External.FileGuid);
+                                writer.Write(texParam.Value.External.ClassGuid);
+                                writer.WriteNullTerminatedString(texParam.ParameterName);
+                            }
+                        }
+                    }
+
+                }
+            }
+            // half a file would be taken for a whole one
+            File.Delete(cache);
+            File.Move(cache + ".new", cache);
+        }
+
+        // [Fork] call it before an asset takes the parameters of an entry over. An edit of them there changes them here too, and Compare needs the game's
+        public static void KeepOriginal(Guid meshGuid)
+        {
+            if (Entries.TryGetValue(meshGuid, out MeshVariationDbEntry entry))
+                originals.GetOrAdd(meshGuid, guid => entry.Copy());
+        }
+
+        // [Fork] reads the changed databases again when the project has other ones than the last time. It looks every few seconds at most
+        public static void FollowProject(bool now = false)
+        {
+            lock (changeSync)
+            {
+                if (!now && DateTime.UtcNow < nextLook)
+                    return;
+                nextLook = DateTime.UtcNow.AddSeconds(5);
+                int state = ChangedState();
+                if (state == changedState)
+                    return;
+                nextLook = DateTime.MinValue;
+                ReadModifiedVariations(false);
+                changedState = state;
+                nextLook = DateTime.UtcNow.AddSeconds(5);
+            }
+        }
+
+        // [Fork] 0 for a mesh that isn't in a changed database, else a number for what these say about it
+        public static int ChangeOf(Guid meshGuid) => ChangeIn(changes, meshGuid);
+
+        private static int ChangeIn(Dictionary<Guid, int> changes, Guid meshGuid) => changes.TryGetValue(meshGuid, out int change) ? change : 0;
+
+        private static int ChangedState() => Controls.PictureOrder.StateOf(App.AssetManager.EnumerateEbx("MeshVariationDatabase", modifiedOnly: true).ToList());
+
         public static void LoadModifiedVariations()
         {
+            lock (changeSync)
+            {
+                int state = ChangedState();
+                ReadModifiedVariations(true);
+                changedState = state;
+            }
+        }
 
+        private static void ReadModifiedVariations(bool log)
+        {
+            // [Fork] DeadSpaceMaterials reads these databases itself, only the pictures on the tiles need to know about a change
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.DeadSpace))
+            {
+                Dictionary<Guid, int> found = new Dictionary<Guid, int>();
+                foreach (EbxAssetEntry ebx in App.AssetManager.EnumerateEbx("MeshVariationDatabase", modifiedOnly: true).Where(e => e.HasModifiedData).ToList())
+                {
+                    int state = Controls.PictureOrder.StateOf(ebx);
+                    foreach (dynamic v in ((dynamic)App.AssetManager.GetEbx(ebx).RootObject).Entries)
+                    {
+                        Guid meshGuid = ((PointerRef)v.Mesh).External.FileGuid;
+                        found[meshGuid] = ChangeIn(found, meshGuid) * 31 + state | 1;
+                    }
+                }
+                changes = found;
+            }
             if (ProfilesLibrary.IsLoaded(ProfileVersion.Fifa19, ProfileVersion.Madden20,
                 ProfileVersion.Fifa20, ProfileVersion.PlantsVsZombiesBattleforNeighborville,
                 ProfileVersion.NeedForSpeedHeat,
@@ -306,11 +454,12 @@ namespace Frosty.Core.Viewport
                 return;
             }
 
-            modifiedentries.Clear();
+            Dictionary<Guid, MeshVariationDbEntry> modifiedentries = new Dictionary<Guid, MeshVariationDbEntry>();
 
             foreach (EbxAssetEntry ebx in App.AssetManager.EnumerateEbx("MeshVariationDatabase").ToList().Where(o => o.IsModified == true))
             {
-                App.Logger.Log(ebx.Name);
+                if (log)
+                    App.Logger.Log(ebx.Name);
                 EbxAsset asset = App.AssetManager.GetEbx(ebx);
                 {
                     dynamic db = asset.RootObject;
@@ -327,18 +476,49 @@ namespace Frosty.Core.Viewport
                         }
                         catch (Exception ex)
                         {
-                            System.Diagnostics.Debug.WriteLine(ex.ToString());
-                            System.Diagnostics.Debugger.Break();
+                            DiagnosticLog.Detail($"A variation in {ebx.Name} can't be read: {ex.Message}");
                         }
 
                         j++;
                     }
                 }
             }
+            changes = modifiedentries.Values.ToDictionary(m => m.Guid, StateOf);
+            ModifiedEntries = modifiedentries;
+        }
+
+        private static int StateOf(MeshVariationDbEntry entry)
+        {
+            int state = 0;
+            Entries.TryGetValue(entry.Guid, out MeshVariationDbEntry game);
+            foreach (KeyValuePair<uint, MeshVariation> variation in entry.Variations)
+            {
+                // a changed database has all its other meshes as they were
+                int own = StateOf(variation.Value);
+                if (game?.GetVariation(variation.Key) is MeshVariation same && StateOf(same) == own)
+                    continue;
+                state = state * 31 + own | 1;
+            }
+            return state;
+        }
+
+        private static int StateOf(MeshVariation variation)
+        {
+            int state = 0;
+            foreach (MeshVariationMaterial material in variation.Materials)
+            {
+                state = ((state * 31 + material.MaterialGuid.GetHashCode()) * 31 + material.MaterialVariationAssetGuid.GetHashCode()) * 31 + material.MaterialVariationClassGuid.GetHashCode();
+                foreach (dynamic parameter in (dynamic)material.TextureParameters ?? new object[0])
+                    state = (state * 31 + (((string)parameter.ParameterName)?.GetHashCode() ?? 0)) * 31 + ((PointerRef)parameter.Value).External.FileGuid.GetHashCode();
+            }
+            return state;
         }
 
         public static MeshVariationDbEntry GetVariations(Guid meshGuid)
         {
+            Dictionary<Guid, MeshVariationDbEntry> entries = Entries, modifiedentries = ModifiedEntries;
+            if (App.AssetManager.IsReadingOriginals)
+                return originals.TryGetValue(meshGuid, out MeshVariationDbEntry original) || entries.TryGetValue(meshGuid, out original) ? original : null;
             if ((entries.Count == 0 & modifiedentries.Count == 0) || (!entries.ContainsKey(meshGuid) & !modifiedentries.ContainsKey(meshGuid)))
                 return null;
             if (!modifiedentries.ContainsKey(meshGuid))
@@ -350,10 +530,13 @@ namespace Frosty.Core.Viewport
                     return modifiedDBEntry;
 
                 MeshVariationDbEntry originalDBEntry = entries[meshGuid];
-                foreach(uint key in originalDBEntry.Variations.Keys)
+                lock (modifiedDBEntry)
                 {
-                    if (!modifiedDBEntry.Variations.ContainsKey(key))
-                        modifiedDBEntry.Variations.Add(key, originalDBEntry.Variations[key]);
+                    foreach(uint key in originalDBEntry.Variations.Keys)
+                    {
+                        if (!modifiedDBEntry.Variations.ContainsKey(key))
+                            modifiedDBEntry.Variations.Add(key, originalDBEntry.Variations[key]);
+                    }
                 }
                 return modifiedDBEntry;
             }

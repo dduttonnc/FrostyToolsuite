@@ -41,6 +41,29 @@ namespace Frosty.Core
             return string.Equals(ext, ".fbmod", StringComparison.OrdinalIgnoreCase) || string.Equals(ext, ".daimod", StringComparison.OrdinalIgnoreCase);
         }
 
+        private static bool HasNoImportMarker(BaseModResource[] resources)
+        {
+            return resources.Any(r => r.Type == ModResourceType.Embedded && r.Name == FrostyMod.NoImportMarker);
+        }
+
+        public sealed class ImportOffException : IOException
+        {
+            public ImportOffException() : base("its creator turned off importing for this mod") { }
+        }
+
+        // lets File > Open refuse the mod before the open project is closed
+        public static bool IsRefused(string path)
+        {
+            try
+            {
+                return OpenMod(path).Items.Count == 0;
+            }
+            catch (Exception)
+            {
+                return true;
+            }
+        }
+
         private sealed class ModContents
         {
             public ProjectFile File;
@@ -87,6 +110,20 @@ namespace Frosty.Core
             return import;
         }
 
+        // the icon and up to four screenshots, null where there is none
+        public byte[][] ReadModImages()
+        {
+            if (modKind != ".fbmod")
+                return new byte[0][];
+            using (FrostyModReader reader = new FrostyModReader(new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.Read)))
+            {
+                if (!reader.IsValid)
+                    return new byte[0][];
+                reader.ReadModDetails();
+                return reader.ReadResources().Take(5).Where(r => r.Type == ModResourceType.Embedded).Select(reader.GetResourceData).ToArray();
+            }
+        }
+
         // Throws InvalidDataException with a readable reason. Data is read from the stream when asked for.
         private static ModContents ReadMod(string path, Stream stream)
         {
@@ -125,6 +162,10 @@ namespace Frosty.Core
                 throw new InvalidDataException(string.Format("it is a {0} mod, and {1} is loaded", ProfilesLibrary.FindDisplayName(reader.ProfileName), ProfilesLibrary.DisplayName));
             }
 
+            const string damaged = "the file is damaged or was not downloaded completely";
+            if (reader.IsCutShort)
+                throw new InvalidDataException(damaged);
+
             mod.Version = reader.Version;
             FrostyModDetails details = reader.ReadModDetails();
             mod.Title = details.Title;
@@ -134,6 +175,10 @@ namespace Frosty.Core
             mod.Description = details.Description ?? "";
             mod.Link = details.Link ?? "";
             BaseModResource[] resources = reader.ReadResources();
+            if (HasNoImportMarker(resources))
+                throw new ImportOffException();
+            if (!reader.HasAllData())
+                throw new InvalidDataException(damaged);
 
             Dictionary<int, string> bundleNames = new Dictionary<int, string>();
             foreach (BundleEntry bundle in App.AssetManager.EnumerateBundles())
@@ -190,9 +235,9 @@ namespace Frosty.Core
                         if (record.IsModified)
                         {
                             Func<byte[]> load = Loader(ebx);
-                            record.Data = mod.Keep(() => Decompress(load()));
+                            record.Data = mod.Keep(load);
                             if (ebx.IsAdded && App.AssetManager.GetEbxEntry(name) == null)
-                                mod.File.AddedEbxAssets.Add(new ProjectFile.AddedEbx { Name = name, Guid = ReadEbxGuid(mod.Load(record.Data)) });
+                                mod.File.AddedEbxAssets.Add(new ProjectFile.AddedEbx { Name = name, Guid = ReadEbxGuid(Decompress(mod.Load(record.Data))) });
                         }
                         mod.File.Ebx.Add(record);
                         mod.Bundles[record] = Bundles(ebx);
@@ -212,16 +257,25 @@ namespace Frosty.Core
                             record.Data = mod.Keep(Loader(res));
                             if (res.HasHandler)
                             {
-                                // the plugin's own edit list, read by the plugin when imported
-                                try
+                                // the plugin's own edit list, read by the plugin when imported. [Fork] without the plugin it is kept as it is
+                                string reason = null;
+                                if (App.PluginManager?.GetCustomHandler((ResourceType)entry.ResType) == null)
                                 {
-                                    ModifiedResource.Read(mod.Load(record.Data));
+                                    reason = "it was saved by a plugin that isn't loaded for this game";
                                 }
-                                catch (Exception)
+                                else
                                 {
-                                    mod.LeftOut.Add(string.Format("{0}: saved by a plugin this Editor doesn't have", name));
-                                    continue;
+                                    try
+                                    {
+                                        ModifiedResource.Read(mod.Load(record.Data));
+                                    }
+                                    catch (Exception)
+                                    {
+                                        reason = "it was saved by a plugin this Editor doesn't have";
+                                    }
                                 }
+                                if (reason != null)
+                                    record.Kept = new KeptAssetData { Size = res.Size, Handler = res.Handler, Reason = reason };
                                 record.Sha1 = Sha1.Zero;
                             }
                             else
@@ -287,8 +341,35 @@ namespace Frosty.Core
 
         private static Guid ReadEbxGuid(byte[] data)
         {
-            using (EbxReader reader = EbxReader.CreateReader(new MemoryStream(data)))
+            // [Fork] RIFF games read the shared type list through it, unless an ebx was already read this session
+            using (EbxReader reader = EbxReader.CreateReader(new MemoryStream(data), App.FileSystemManager))
                 return reader.FileGuid;
+        }
+
+        // [Fork] an ebx this Editor can't read completely comes back as the mod's own bytes
+        private static object ReadModEbx(byte[] data)
+        {
+            byte[] ebx = Decompress(data);
+            using (EbxReader reader = EbxReader.CreateReader(new MemoryStream(ebx), App.FileSystemManager))
+            {
+                string reason;
+                try
+                {
+                    EbxAsset asset = reader.ReadAsset<EbxAsset>();
+                    if (asset.IsValid && !asset.HasReadErrors)
+                        return asset;
+                    reason = asset.HasReadErrors ? "it can't be read completely (" + asset.ReadErrors[0].TrimEnd('.') + ")" : "it is damaged or in a format this Editor doesn't know";
+                }
+                catch (EbxMissingTypeException e)
+                {
+                    reason = e.Message;
+                }
+                catch (Exception e) when (!(e is OutOfMemoryException))
+                {
+                    reason = "it can't be read (" + e.Message.TrimEnd('.') + ")";
+                }
+                return new KeptAssetData { Data = data, Size = ebx.Length, Reason = reason.Replace("\r", "").Replace("\n", " "), Dependencies = reader.Dependencies };
+            }
         }
 
         // .daimod files are DAI only: <resource> entries in the XML, data blocks after it
@@ -299,6 +380,21 @@ namespace Frosty.Core
                 throw new InvalidDataException(string.Format("it is a Dragon Age Inquisition mod, and {0} is loaded", ProfilesLibrary.DisplayName));
 
             NativeReader reader = new NativeReader(stream);
+
+            // ReadNullTerminatedString never stops in a file that ends inside the text
+            string ReadText()
+            {
+                StringBuilder text = new StringBuilder();
+                while (reader.Position < stream.Length)
+                {
+                    char c = (char)reader.ReadByte();
+                    if (c == 0)
+                        return text.ToString();
+                    text.Append(c);
+                }
+                throw new InvalidDataException("it is not a .daimod file, or it is damaged");
+            }
+
             string xml, code;
             List<(long Offset, int Length)> blocks = new List<(long, int)>();
             try
@@ -306,9 +402,9 @@ namespace Frosty.Core
                 if (stream.Length < 12 || reader.ReadSizedString(8) != "DAIMODV2")
                     throw new InvalidDataException("it is not a .daimod file, or it is damaged");
                 reader.ReadInt();
-                reader.ReadNullTerminatedString();
-                xml = reader.ReadNullTerminatedString();
-                code = reader.ReadNullTerminatedString();
+                ReadText();
+                xml = ReadText();
+                code = ReadText();
 
                 int count = reader.ReadInt();
                 for (int i = 0; i < count; i++)
@@ -425,9 +521,9 @@ namespace Frosty.Core
                     EbxAssetEntry existing = App.AssetManager.GetEbxEntry(name);
                     name = existing?.Name ?? name;
                     ProjectFile.EbxRecord record = new ProjectFile.EbxRecord { Name = name, IsModified = true, Linked = new List<ProjectFile.LinkedAsset>() };
-                    record.Data = mod.Keep(() => Decompress(load()));
+                    record.Data = mod.Keep(load);
                     if (existing == null)
-                        mod.File.AddedEbxAssets.Add(new ProjectFile.AddedEbx { Name = name, Guid = ReadEbxGuid(mod.Load(record.Data)) });
+                        mod.File.AddedEbxAssets.Add(new ProjectFile.AddedEbx { Name = name, Guid = ReadEbxGuid(Decompress(mod.Load(record.Data))) });
                     mod.File.Ebx.Add(record);
                     mod.Bundles[record] = bundles;
                 }

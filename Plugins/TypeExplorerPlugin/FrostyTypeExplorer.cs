@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 using System.Windows.Documents;
 using System.Windows.Input;
 using Frosty.Core.Controls;
@@ -43,6 +44,11 @@ namespace TypeExplorerPlugin
 
         private ILogger logger;
 
+        // [Fork] the Unreal layout has a template with none of the parts above
+        private TypeView view;
+        public TypeView View => view ?? (view = new TypeView());
+        private bool isHooked;
+
         public class TypeItem
         {
             public Type Type { get; }
@@ -70,18 +76,46 @@ namespace TypeExplorerPlugin
         public override void OnApplyTemplate()
         {
             base.OnApplyTemplate();
+            Type picked = typesListBox != null ? (typesListBox.SelectedItem as TypeItem)?.Type : view?.Picked?.Type;
+            if (!isHooked)
+            {
+                Loaded += FrostyTypeExplorer_Loaded;
+                isHooked = true;
+            }
 
             typesListBox = GetTemplateChild(PART_TypesListBox) as ListBox;
             typeFilterTextBox = GetTemplateChild(PART_TypeFilter) as TextBox;
             typeFieldsTextBox = GetTemplateChild(PART_TypeFieldsTextBox) as RichTextBox;
             hideEmptyCheckBox = GetTemplateChild(PART_HideEmptyCheckBox) as CheckBox;
 
-            Loaded += FrostyTypeExplorer_Loaded;
+            if (typesListBox == null)
+            {
+                if (picked != null)
+                    View.Go(picked);
+                return;
+            }
+
             typesListBox.SelectionChanged += TypesListBox_SelectionChanged;
             typeFilterTextBox.LostFocus += TypeFilterTextBox_LostFocus;
             typeFilterTextBox.KeyUp += TypeFilterTextBox_KeyUp;
             hideEmptyCheckBox.Checked += HideEmptyCheckBox_Checked;
             hideEmptyCheckBox.Unchecked += HideEmptyCheckBox_Unchecked;
+
+            if (IsLoaded)
+            {
+                FrostyTypeExplorer_Loaded(this, null);
+                Pick(picked);
+            }
+            else if (picked != null)
+                Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => Pick(picked)));
+        }
+
+        private void Pick(Type type)
+        {
+            if (typesListBox == null || type == null)
+                return;
+            typesListBox.SelectedItem = TypeItems.Find(item => item.Type == type);
+            typesListBox.ScrollIntoView(typesListBox.SelectedItem);
         }
 
         private void TypeFilterTextBox_KeyUp(object sender, KeyEventArgs e)
@@ -90,8 +124,15 @@ namespace TypeExplorerPlugin
                 TypeFilterTextBox_LostFocus(this, new RoutedEventArgs());
         }
 
+        private string appliedFilter = "";
+
         private void TypeFilterTextBox_LostFocus(object sender, RoutedEventArgs e)
         {
+            // [Editor fix] filtering again for the same text made the list lose the click that took the focus
+            if (typeFilterTextBox.Text == appliedFilter)
+                return;
+            appliedFilter = typeFilterTextBox.Text;
+
             if (!string.IsNullOrEmpty(typeFilterTextBox.Text))
             {
                 if (hideEmptyCheckBox.IsChecked == true)
@@ -211,7 +252,7 @@ namespace TypeExplorerPlugin
             }
         }
 
-        private static SolidColorBrush GetTypeColor(Type type)
+        internal static SolidColorBrush GetTypeColor(Type type)
         {
             if (type.IsEnum)
                 return EnumColor;
@@ -259,6 +300,9 @@ namespace TypeExplorerPlugin
 
         private void FrostyTypeExplorer_Loaded(object sender, RoutedEventArgs e)
         {
+            if (typesListBox == null)
+                return;
+
             TypeItems = new List<TypeItem>();
 
             foreach (Type type in TypeLibrary.GetConcreteTypes())
@@ -269,6 +313,10 @@ namespace TypeExplorerPlugin
             typesListBox.ItemsSource = TypeItems;
             typesListBox.Items.SortDescriptions.Add(new System.ComponentModel.SortDescription("Name", System.ComponentModel.ListSortDirection.Ascending));
             typesListBox.Items.Refresh();
+
+            // the new list isn't filtered yet
+            appliedFilter = null;
+            TypeFilterTextBox_LostFocus(this, new RoutedEventArgs());
         }
     }
 }

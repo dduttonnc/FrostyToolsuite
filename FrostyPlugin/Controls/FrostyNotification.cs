@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Timers;
 using System.Windows;
+using System.Windows.Controls;
 
 namespace Frosty.Core.Controls
 {
@@ -33,7 +34,10 @@ namespace Frosty.Core.Controls
             // styling
             WindowStyle = WindowStyle.None;
             Width = Math.Max(300, Math.Min(500, textToDisplay.Length * 8));
-            Height = 50;
+            // [Editor fix] a text of three lines was cut off
+            TextBlock text = new TextBlock { Text = textToDisplay, FontSize = 16, TextWrapping = TextWrapping.Wrap };
+            text.Measure(new Size(Width - 64, double.PositiveInfinity));
+            Height = Math.Max(50, Math.Ceiling(text.DesiredSize.Height) + 14);
             ShowInTaskbar = false;
             Focusable = false;
             IsHitTestVisible = false;

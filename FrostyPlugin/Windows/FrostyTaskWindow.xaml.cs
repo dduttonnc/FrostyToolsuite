@@ -250,13 +250,13 @@ namespace Frosty.Core.Windows
 
         public static void Show(string task, string initialStatus, FrostyTaskCallback callback, bool showCancelButton = false, FrostyTaskCancelCallback cancelCallback = null)
         {
-            Show(Application.Current.MainWindow, task, initialStatus, callback, showCancelButton, cancelCallback);
+            Show(App.WorkWindow, task, initialStatus, callback, showCancelButton, cancelCallback);
         }
 
         // [Fork] new overload so plugins built against the old Show still load
         public static void ShowWithHeader(string task, string initialStatus, UIElement header, FrostyTaskCallback callback, bool showCancelButton = false, FrostyTaskCancelCallback cancelCallback = null)
         {
-            FrostyTaskWindow win = new FrostyTaskWindow(Application.Current.MainWindow, task, initialStatus, callback, showCancelButton, cancelCallback, header);
+            FrostyTaskWindow win = new FrostyTaskWindow(App.WorkWindow, task, initialStatus, callback, showCancelButton, cancelCallback, header);
             win.ShowDialog();
             LastTaskFailed = win.error != null;
             win.ReportError();

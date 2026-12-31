@@ -12,6 +12,7 @@ using System.IO;
 using System.Windows.Shapes;
 using Frosty.Core.Controls;
 using Frosty.Core;
+using Frosty.Core.Managers;
 using Frosty.Core.Windows;
 using FrostySdk.Managers.Entries;
 
@@ -50,6 +51,7 @@ namespace AtlasTexturePlugin
         private D3D11.PixelShader pixelShader;
         private D3D11.Buffer vertexBuffer;
         private D3D11.Buffer constantBuffer;
+        private bool recreateTexture;
 
         public AtlasTexture TextureAsset
         {
@@ -83,6 +85,15 @@ namespace AtlasTexturePlugin
 
         public override void Render()
         {
+            if (recreateTexture)
+            {
+                textureSRV?.Dispose();
+                texture?.Dispose();
+
+                CreateTextureResources();
+                recreateTexture = false;
+            }
+
             SharpDX.ViewportF[] viewports = Viewport.Context.Rasterizer.GetViewports<SharpDX.ViewportF>();
 
             Constants constants = new Constants
@@ -222,7 +233,7 @@ namespace AtlasTexturePlugin
             D3D11.Texture2DDescription desc = new D3D11.Texture2DDescription()
             {
                 BindFlags = D3D11.BindFlags.ShaderResource,
-                Format = SharpDX.DXGI.Format.BC3_UNorm,
+                Format = textureAsset.Format,
                 Width = textureAsset.Width,
                 Height = textureAsset.Height,
                 MipLevels = 1,
@@ -277,12 +288,10 @@ namespace AtlasTexturePlugin
                 D3D11.BindFlags.ConstantBuffer, D3D11.CpuAccessFlags.None, D3D11.ResourceOptionFlags.None, 0);
         }
 
+        // [Editor fix] made on the render thread, where an error only stops the preview
         private void ResetTexture()
         {
-            textureSRV.Dispose();
-            texture.Dispose();
-
-            CreateTextureResources();
+            recreateTexture = true;
         }
     }
     #endregion
@@ -316,12 +325,25 @@ namespace AtlasTexturePlugin
         {
         }
 
+        // [Editor fix] the texture stayed in memory after its tab was closed
+        public override void Closed()
+        {
+            renderer?.Shutdown();
+        }
+
         public override void OnApplyTemplate()
         {
             base.OnApplyTemplate();
 
             renderer = GetTemplateChild(PART_Renderer) as FrostyViewport;
             Loaded += FrostyAtlasTextureEditor_Loaded;
+        }
+
+        protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
+        {
+            base.OnPropertyChanged(e);
+            if (e.Property == EditorLook.IsUnrealProperty)
+                GridVisible = !(bool)e.NewValue;
         }
 
         public override List<ToolbarItem> RegisterToolbarItems()
@@ -353,8 +375,16 @@ namespace AtlasTexturePlugin
                         data = reader.ReadToEnd();
                     }
 
+                    if (texture.Format == SharpDX.DXGI.Format.BC6H_Uf16)
+                    {
+                        if (!header.HasExtendedHeader || header.ExtendedHeader.dxgiFormat != texture.Format)
+                        {
+                            bFailed = true;
+                            logger.LogError("This atlas texture is a light cookie and must be BC6H_UF16 format.");
+                        }
+                    }
                     // DXT5 (BC3) format check
-                    if (header.dwMagic != 0x35545844 && (header.HasExtendedHeader && header.ExtendedHeader.dxgiFormat != SharpDX.DXGI.Format.BC3_UNorm))
+                    else if (header.dwMagic != 0x35545844 && (header.HasExtendedHeader && header.ExtendedHeader.dxgiFormat != SharpDX.DXGI.Format.BC3_UNorm))
                     {
                         bFailed = true;
                         logger.LogError("Atlas textures must be DXT5 (BC3) format.");
@@ -376,6 +406,8 @@ namespace AtlasTexturePlugin
                         // revert any modifications
                         //App.AssetManager.RevertAsset(assetEntry, dataOnly: true);
 
+                        ProjectHistory.Name("Import into {0}");
+
                         // modify chunk (for now)
                         App.AssetManager.ModifyChunk(chunkEntry.Id, data);
 
@@ -395,6 +427,7 @@ namespace AtlasTexturePlugin
                 if (!bFailed && !FrostyTaskWindow.LastTaskFailed)
                 {
                     screen.TextureAsset = texture;
+                    renderer.SetPaused(false);
 
                     UpdateView();
                     InvokeOnAssetModified();
@@ -411,14 +444,7 @@ namespace AtlasTexturePlugin
             {
                 FrostyTaskWindow.Show("Exporting Atlas texture", AssetEntry.Filename, (task) =>
                 {
-                    TextureUtils.DDSHeader header = new TextureUtils.DDSHeader
-                    {
-                        dwHeight = texture.Height,
-                        dwWidth = texture.Width,
-                        dwMipMapCount = texture.MipCount,
-                        dwPitchOrLinearSize = (int)texture.Data.Length,
-                        ddspf = {dwFourCC = 0x35545844}
-                    };
+                    TextureUtils.DDSHeader header = texture.CreateDDSHeader();
 
                     texture.Data.Position = 0;
                     using (NativeWriter writer = new NativeWriter(new FileStream(sfd.FileName, FileMode.Create)))
@@ -443,7 +469,16 @@ namespace AtlasTexturePlugin
             {
                 ulong resRid = ((dynamic)RootObject).Resource;
 
-                texture = App.AssetManager.GetResAs<AtlasTexture>(App.AssetManager.GetResEntry(resRid));
+                // [Editor fix] a texture that can't be read closed the Editor
+                try
+                {
+                    texture = App.AssetManager.GetResAs<AtlasTexture>(App.AssetManager.GetResEntry(resRid)) ?? throw new InvalidDataException("Its data was not found");
+                }
+                catch (Exception ex)
+                {
+                    logger.LogError("Unable to show {0}: {1}", AssetEntry.Name, ex.Message.TrimEnd('.'));
+                    return;
+                }
                 screen = new AtlasTextureScreen(texture);
 
                 firstTimeLoad = false;
@@ -471,6 +506,9 @@ namespace AtlasTexturePlugin
 
             renderer.Width = newWidth;
             renderer.Height = newHeight;
+
+            if (GetTemplateChild("picture") is PictureView picture)
+                picture.Info = $"{texture.Width} x {texture.Height}";
 
             // @todo: cleanup lines and re-add on refresh
 

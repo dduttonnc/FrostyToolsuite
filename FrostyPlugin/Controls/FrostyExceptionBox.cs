@@ -96,7 +96,7 @@ namespace Frosty.Core.Controls
             Width = 900;
 
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
-            Window mainWin = Application.Current.MainWindow;
+            Window mainWin = App.WorkWindow;
 
             if (mainWin != null)
             {
@@ -132,6 +132,19 @@ namespace Frosty.Core.Controls
             if (header != null)
                 window.HeaderText = header;
 
+            WriteCrashLog(e, window.ExceptionText, window.LogText);
+
+            return (window.ShowDialog() == true) ? MessageBoxResult.OK : MessageBoxResult.Cancel;
+        }
+
+        // [Editor fix] the log on its own, for a crash where the window can't be shown
+        public static void WriteCrashLog(Exception e)
+        {
+            WriteCrashLog(e, UnlocalizeException(e), (App.Logger as FrostyCore.FrostyLogger).LogText);
+        }
+
+        private static void WriteCrashLog(Exception e, string exceptionText, string logText)
+        {
             // Write crash log
             try
             {
@@ -139,9 +152,9 @@ namespace Frosty.Core.Controls
                 using (StreamWriter writer = new StreamWriter(new FileStream($"{Environment.CurrentDirectory}\\CrashLogs\\{DateTime.Now:ddMMyyyy_HHmmss}_{e.Source}.txt", FileMode.Create)))
                 {
                     writer.WriteLine("[Exception]");
-                    writer.WriteLine(window.ExceptionText);
+                    writer.WriteLine(exceptionText);
                     writer.WriteLine("[Log]");
-                    writer.Write(window.LogText);
+                    writer.Write(logText);
                 }
             }
             catch (IOException)
@@ -149,17 +162,15 @@ namespace Frosty.Core.Controls
                 using (StreamWriter writer = new StreamWriter(new FileStream($"crashlog_{DateTime.Now:ddMMyyyy_HHmmss}_{e.Source}.txt", FileMode.Create)))
                 {
                     writer.WriteLine("[Exception]");
-                    writer.WriteLine(window.ExceptionText);
+                    writer.WriteLine(exceptionText);
                     writer.WriteLine("[Log]");
-                    writer.Write(window.LogText);
+                    writer.Write(logText);
                 }
             }
             catch
             {
                 App.Logger.LogError("Failed to write crash log");
             }
-
-            return (window.ShowDialog() == true) ? MessageBoxResult.OK : MessageBoxResult.Cancel;
         }
 
         /// <summary>

@@ -15,6 +15,17 @@ namespace FrostyCore
         public string LogText { get { lock (sb) return sb.ToString(); } }
         private StringBuilder sb = new StringBuilder();
 
+        // [Fork] only the lines that came after an earlier read
+        public string ReadFrom(ref int position)
+        {
+            lock (sb)
+            {
+                string added = sb.ToString(position, sb.Length - position);
+                position = sb.Length;
+                return added;
+            }
+        }
+
         // [Fork] lets the plugin manager reword a plugin's log line
         internal Func<string, string> TextOverride;
 

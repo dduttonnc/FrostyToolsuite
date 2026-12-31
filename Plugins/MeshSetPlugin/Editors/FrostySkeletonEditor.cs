@@ -5,6 +5,7 @@ using FrostySdk.Managers;
 using System;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using FrostySdk.Managers.Entries;
 
 namespace MeshSetPlugin.Editors
@@ -61,6 +62,7 @@ namespace MeshSetPlugin.Editors
         {
             base.OnApplyTemplate();
 
+            dataExplorer = null;
             popupComboBox = GetTemplateChild(PART_Popup) as ComboBox;
             moreOptionsButton = GetTemplateChild(PART_MoreOptionsButton) as Button;
             clearButton = GetTemplateChild(PART_ClearButton) as Button;
@@ -80,9 +82,20 @@ namespace MeshSetPlugin.Editors
 
         private void Popup_DropDownOpened(object sender, EventArgs e)
         {
-            dataExplorer = popupComboBox.Template.FindName(PART_DataExplorer, popupComboBox) as FrostyDataExplorer;
+            if (dataExplorer == null)
+            {
+                dataExplorer = popupComboBox.Template.FindName(PART_DataExplorer, popupComboBox) as FrostyDataExplorer;
+                dataExplorer.SelectionChanged += DataExplorer_SelectionChanged;
+                dataExplorer.KeyDown += DataExplorer_KeyDown;
+            }
             dataExplorer.ItemsSource = App.AssetManager.EnumerateEbx(type: "SkeletonAsset");
-            dataExplorer.SelectionChanged += DataExplorer_SelectionChanged;
+        }
+
+        // [Editor fix] Enter in the filter closed the list
+        private void DataExplorer_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter)
+                e.Handled = true;
         }
 
         private void DataExplorer_SelectionChanged(object sender, RoutedEventArgs e)
