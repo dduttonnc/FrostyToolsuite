@@ -28,7 +28,12 @@ namespace Frosty.Core.Controls
             undoCommand = new RoutedCommand();
             undoCommand.InputGestures.Add(new KeyGesture(Key.Z, ModifierKeys.Control));
 
-            CommandBindings.Add(new CommandBinding(undoCommand, BaseAssetEditor_Undo));
+            // [Fork] with nothing to undo in here the keys are for the project's Undo
+            CommandBindings.Add(new CommandBinding(undoCommand, BaseAssetEditor_Undo, (s, e) =>
+            {
+                e.CanExecute = UndoManager.Instance?.CanUndo == true;
+                e.ContinueRouting = !e.CanExecute;
+            }));
         }
         
         private void BaseAssetEditor_Loaded(object sender, RoutedEventArgs e)

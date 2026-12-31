@@ -25,6 +25,9 @@ namespace FrostySdk.Managers.Entries
         public bool IsTransientModified = false;
         public int H32;
 
+        // [Fork] counts the edits, since DataObject can stay the same object
+        public int Changes;
+
         public List<Guid> DependentAssets = new List<Guid>();
         public string UserData = "";
     }

@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -12,13 +13,15 @@ using System.Windows.Threading;
 
 namespace Frosty.Core.Windows
 {
-    // [Fork] the Mod Manager's Options page: groups in a sidebar, the picked one's settings on the right; the Editor keeps the tabs
+    // [Fork] the Mod Manager's Options page: groups in a sidebar, the picked one's settings on the right. The Editor has it in both layouts, with icons
     public partial class OptionsWindow
     {
         public class SidebarEntry
         {
             public string Name { get; set; }
             public string Group { get; set; }
+            // line icon, only in the Editor
+            public string Icon { get; set; }
             public FrostyPropertyGrid Grid { get; set; }
             // null shows the whole page
             public string[] Categories { get; set; }
@@ -27,6 +30,7 @@ namespace Frosty.Core.Windows
         }
 
         private const string ManagerGroup = "MOD MANAGER";
+        private const string EditorGroup = "EDITOR";
         private const string GameGroup = "GAME";
         private const string PluginGroup = "PLUGINS";
         private const string SidebarPageKey = "OptionsSidebarPage";
@@ -41,10 +45,24 @@ namespace Frosty.Core.Windows
             new[] { "System", "Performance", "Logging", "Updates" },
         };
 
+        private static readonly string[][] editorEntries =
+        {
+            new[] { "Editor", "Editor", "Autosave", "Text Editor" },
+            new[] { "Layout and Theme", "Interface" },
+            new[] { "Mods and Launch", "Mod Settings", "Launch", "Mods & ModData" },
+            new[] { "System", "Performance", "Logging", "Updates", "Export to XML", "Discord RPC" },
+        };
+
         private static readonly Type[] gamePageTypes = { typeof(DaiPatchVersionOptionsData), typeof(VeilguardOptionsData), typeof(DeadSpaceOptionsData), typeof(MirrorsEdgeOptionsData) };
 
-        private bool sidebar;
-        private string SizeKey => sidebar ? "OptionsSidebarWindow" : "OptionsWindow";
+        private static readonly Dictionary<string, string> entryIcons = new Dictionary<string, string>
+        {
+            { "Editor", "pencil" }, { "Layout and Theme", "layout-dashboard" }, { "Mods and Launch", "play" }, { "System", "gauge" }, { "Bioware Localization Options", "languages" }, { "Launch Options", "play" },
+            { "Mesh Options", "box" }, { "Sound Options", "audio-lines" },
+        };
+
+        private readonly bool isEditor = App.PluginManager.IsManagerType(PluginManagerType.Editor);
+        private string SizeKey => isEditor ? "OptionsUnrealWindow" : "OptionsSidebarWindow";
         private readonly ObservableCollection<SidebarEntry> sidebarEntries = new ObservableCollection<SidebarEntry>();
         private ListCollectionView sidebarView;
         private SidebarEntry pickedEntry;
@@ -54,19 +72,55 @@ namespace Frosty.Core.Windows
         private bool selectingForSearch;
         private string searchText = "";
 
+        public class Setting
+        {
+            public string Name { get; set; }
+            public string About { get; set; }
+            // the entry in the sidebar, and the title above the setting
+            public string Page { get; set; }
+            public string Group { get; set; }
+        }
+
+        // the setting to open with, null for the page from last time
+        public Setting Start { get; set; }
+
+        // every setting of every page, for a search from outside
+        public static List<Setting> ListSettings()
+        {
+            List<Setting> found = new List<Setting>();
+            foreach (OptionsExtension data in CreateOptions())
+            {
+                string[][] layout = (data as IPropertyGridLayout)?.GetCategoryLayout();
+                foreach (PropertyInfo setting in data.GetType().GetProperties())
+                {
+                    if (setting.GetCustomAttribute<FrostySdk.Attributes.IsHiddenAttribute>() != null || setting.GetIndexParameters().Length > 0)
+                        continue;
+                    string group = layout?.FirstOrDefault(row => row.Skip(1).Contains(setting.Name))?[0] ?? setting.GetCustomAttribute<FrostySdk.Attributes.CategoryAttribute>()?.Name ?? "Misc";
+                    group = group.Split('/')[0];
+                    found.Add(new Setting
+                    {
+                        Name = setting.GetCustomAttribute<FrostySdk.Attributes.DisplayNameAttribute>()?.Name ?? setting.Name,
+                        About = setting.GetCustomAttribute<FrostySdk.Attributes.DescriptionAttribute>()?.Description ?? "",
+                        Group = group,
+                        Page = data is EditorOptionsData ? editorEntries.FirstOrDefault(row => row.Skip(1).Contains(group))?[0] ?? group : HeaderOf(data),
+                    });
+                }
+            }
+            return found;
+        }
+
+        private static string HeaderOf(OptionsExtension data) => (string)new OptionsDisplayNameToStringConverter().Convert(data, null, null, null);
+
         private void SetUpSidebar()
         {
-            sidebar = !App.PluginManager.IsManagerType(PluginManagerType.Editor);
-            if (!sidebar)
-                return;
-
-            bannerRow.Height = new GridLength(0);
-            banner.Visibility = Visibility.Collapsed;
-            optionsTabControl.Visibility = Visibility.Collapsed;
-            sidebarRoot.Visibility = Visibility.Visible;
-            Width = 780;
-            Height = 600;
-            MinWidth = 600;
+            if (isEditor)
+            {
+                Width = 940;
+                Height = 700;
+                sidebarColumn.Width = new GridLength(228);
+                sidebarGlass.Visibility = Visibility.Collapsed;
+                sidebarSearchBox.WatermarkText = "Search every setting";
+            }
 
             sidebarView = new ListCollectionView(sidebarEntries);
             sidebarView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(SidebarEntry.Group)));
@@ -83,24 +137,28 @@ namespace Frosty.Core.Windows
             pg.Visibility = Visibility.Collapsed;
             sidebarPageHost.Children.Add(pg);
 
-            if (!(optionData is ModManagerOptionsData))
+            if (!(optionData is ModManagerOptionsData) && !(optionData is EditorOptionsData))
             {
                 string group = gamePageTypes.Contains(optionData.GetType()) ? GameGroup : PluginGroup;
-                sidebarEntries.Add(new SidebarEntry { Name = header, Group = group, Grid = pg });
+                sidebarEntries.Add(new SidebarEntry { Name = header, Group = group, Grid = pg, Icon = IconOf(header, group == GameGroup ? "gamepad-2" : "puzzle") });
                 return;
             }
 
             // every group of the page gets an entry, the ones not in the table their own
             List<string> groups = pg.GetCategoryNames().Where(name => !name.Contains("/")).ToList();
-            foreach (string[] row in managerEntries)
+            string[][] table = isEditor ? editorEntries : managerEntries;
+            string mainGroup = isEditor ? EditorGroup : ManagerGroup;
+            foreach (string[] row in table)
             {
                 string[] shown = row.Skip(1).Where(groups.Contains).ToArray();
                 if (shown.Length > 0)
-                    sidebarEntries.Add(new SidebarEntry { Name = row[0], Group = ManagerGroup, Grid = pg, Categories = shown });
+                    sidebarEntries.Add(new SidebarEntry { Name = row[0], Group = mainGroup, Grid = pg, Categories = shown, Icon = IconOf(row[0], "settings") });
             }
-            foreach (string name in groups.Where(name => !managerEntries.Any(row => row.Skip(1).Contains(name))))
-                sidebarEntries.Add(new SidebarEntry { Name = name, Group = ManagerGroup, Grid = pg, Categories = new[] { name } });
+            foreach (string name in groups.Where(name => !table.Any(row => row.Skip(1).Contains(name))))
+                sidebarEntries.Add(new SidebarEntry { Name = name, Group = mainGroup, Grid = pg, Categories = new[] { name }, Icon = IconOf(name, "settings") });
         }
+
+        private string IconOf(string entry, string other) => !isEditor ? null : entryIcons.TryGetValue(entry, out string icon) ? icon : other;
 
         // [Fork] the Original layout has its own colors, so the themes are greyed out while it is picked
         private static void LockThemes(FrostyPropertyGrid pg)
@@ -158,7 +216,7 @@ namespace Frosty.Core.Windows
 
         private bool SaveSidebarPage()
         {
-            if (!sidebar || pickedEntry == null || pickedEntry.Name == openedSidebarPage)
+            if (pickedEntry == null || pickedEntry.Name == openedSidebarPage)
                 return false;
             Config.Add(SidebarPageKey, pickedEntry.Name);
             return true;
@@ -166,7 +224,7 @@ namespace Frosty.Core.Windows
 
         private void OptionsWindow_PreviewKeyDown(object sender, KeyEventArgs e)
         {
-            if (sidebar && e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
+            if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
             {
                 sidebarSearchBox.Focus();
                 sidebarSearchBox.SelectAll();

@@ -3,6 +3,7 @@ using FrostySdk.Attributes;
 using FrostySdk.IO;
 using FrostySdk.Managers;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
@@ -687,6 +688,9 @@ namespace FrostySdk
 
         // [Editor fix] filled by several threads at once, a Dictionary can loop forever
         private static readonly object m_mappingLock = new object();
+        // [Fork] looked up for every value of an asset
+        private static readonly ConcurrentDictionary<string, Type> m_sdkTypes = new ConcurrentDictionary<string, Type>();
+        private static readonly ConcurrentDictionary<Type, Type> m_createdTypes = new ConcurrentDictionary<Type, Type>();
         private static volatile Dictionary<Guid, Type> m_guidTypeMapping;
         
         public static void Initialize(bool loadSdk = true)
@@ -1235,7 +1239,12 @@ namespace FrostySdk
         {
             if (m_existingAssembly == null)
                 return null;
-            return m_existingAssembly.GetType(Namespace + name) ?? m_existingAssembly.GetType(Namespace + "Reflection." + name);
+            if (name != null && m_sdkTypes.TryGetValue(name, out Type known))
+                return known;
+            Type type = m_existingAssembly.GetType(Namespace + name) ?? m_existingAssembly.GetType(Namespace + "Reflection." + name);
+            if (name != null && type != null)
+                m_sdkTypes[name] = type;
+            return type;
         }
 
         public static Type GetType(Guid guid)
@@ -1271,7 +1280,9 @@ namespace FrostySdk
 
         public static Type GetType(uint hash) => Reflection.LookupType(hash);
 
-        internal static dynamic CreateObject(Type inType)
+        internal static dynamic CreateObject(Type inType) => Activator.CreateInstance(m_createdTypes.GetOrAdd(inType, CreatedType));
+
+        private static Type CreatedType(Type inType)
         {
             EbxClassMetaAttribute attr = inType.GetCustomAttribute<EbxClassMetaAttribute>();
             if (attr != null)
@@ -1300,8 +1311,7 @@ namespace FrostySdk
                 }
             }
 
-            object obj = Activator.CreateInstance(inType);
-            return obj;
+            return inType;
         }
 
         internal static void InitializeArrays(object obj)

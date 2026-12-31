@@ -1,6 +1,7 @@
 ﻿using Frosty.Controls;
 using Frosty.Core;
 using Frosty.Core.Controls;
+using Frosty.Core.Windows;
 using FrostySdk.Managers;
 using System;
 using System.Collections.Generic;
@@ -10,9 +11,21 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using FrostySdk.Managers.Entries;
+using System.Windows.Input;
 
 namespace ReferencesPlugin
 {
+    // [Fork] the rows of the Unreal layout: a heading, or an asset under it
+    public class ReferenceRow
+    {
+        public EbxAssetEntry Entry { get; set; }
+        public string Title { get; set; }
+        public string Icon { get; set; }
+        public int Count { get; set; }
+        public bool IsOpen { get; set; }
+        public bool IsHeading => Title != null;
+    }
+
     [TemplatePart(Name = PART_RefExplorerToTextBlock, Type = typeof(TextBlock))]
     [TemplatePart(Name = PART_RefExplorerFromTextBlock, Type = typeof(TextBlock))]
     [TemplatePart(Name = PART_RefExplorerToListView, Type = typeof(FrostyAssetListView))]
@@ -39,6 +52,77 @@ namespace ReferencesPlugin
         private MenuItem refExplorerToFindItem;
         private MenuItem refExplorerFromFindItem;
 
+        #region -- Unreal layout --
+        public static readonly DependencyProperty EntryProperty = DependencyProperty.Register("Entry", typeof(EbxAssetEntry), typeof(ReferenceTabItem), new FrameworkPropertyMetadata(null));
+        public EbxAssetEntry Entry
+        {
+            get => (EbxAssetEntry)GetValue(EntryProperty);
+            set => SetValue(EntryProperty, value);
+        }
+
+        public static readonly DependencyProperty RowsProperty = DependencyProperty.Register("Rows", typeof(IList<ReferenceRow>), typeof(ReferenceTabItem), new FrameworkPropertyMetadata(null));
+        public IList<ReferenceRow> Rows
+        {
+            get => (IList<ReferenceRow>)GetValue(RowsProperty);
+            set => SetValue(RowsProperty, value);
+        }
+
+        public static readonly DependencyProperty PickedRowProperty = DependencyProperty.Register("PickedRow", typeof(ReferenceRow), typeof(ReferenceTabItem), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault));
+        public ReferenceRow PickedRow
+        {
+            get => (ReferenceRow)GetValue(PickedRowProperty);
+            set => SetValue(PickedRowProperty, value);
+        }
+
+        public static readonly DependencyProperty RowFilterProperty = DependencyProperty.Register("RowFilter", typeof(string), typeof(ReferenceTabItem), new FrameworkPropertyMetadata("", FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, (o, e) => ((ReferenceTabItem)o).FillRows()));
+        public string RowFilter
+        {
+            get => (string)GetValue(RowFilterProperty);
+            set => SetValue(RowFilterProperty, value);
+        }
+
+        public ICommand OpenCommand { get; }
+        public ICommand NewTabCommand { get; }
+        public ICommand FindCommand { get; }
+        public ICommand FoldCommand { get; }
+
+        private List<EbxAssetEntry> uses = new List<EbxAssetEntry>();
+        private List<EbxAssetEntry> usedBy = new List<EbxAssetEntry>();
+        private bool usesFolded;
+        private bool usedByFolded;
+
+        private void FillRows()
+        {
+            string filter = RowFilter?.Trim() ?? "";
+            List<ReferenceRow> rows = new List<ReferenceRow>();
+            if (Entry != null)
+            {
+                AddRows(rows, "Uses", "arrow-right", uses, usesFolded, filter);
+                AddRows(rows, "Used by", "arrow-left", usedBy, usedByFolded, filter);
+            }
+            Rows = rows;
+        }
+
+        private static void AddRows(List<ReferenceRow> rows, string title, string icon, List<EbxAssetEntry> entries, bool isFolded, string filter)
+        {
+            List<EbxAssetEntry> shown = entries.Where(entry => entry.Name.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0).OrderBy(entry => entry.Filename, StringComparer.OrdinalIgnoreCase).ToList();
+            rows.Add(new ReferenceRow { Title = title, Icon = icon, Count = shown.Count, IsOpen = !isFolded });
+            if (!isFolded)
+                rows.AddRange(shown.Select(entry => new ReferenceRow { Entry = entry }));
+        }
+
+        private void Fold(ReferenceRow row)
+        {
+            if (row == null)
+                return;
+            if (row.Title == "Uses")
+                usesFolded = !usesFolded;
+            else
+                usedByFolded = !usedByFolded;
+            FillRows();
+        }
+        #endregion
+
         static ReferenceTabItem()
         {
             DefaultStyleKeyProperty.OverrideMetadata(typeof(ReferenceTabItem), new FrameworkPropertyMetadata(typeof(ReferenceTabItem)));
@@ -46,11 +130,35 @@ namespace ReferencesPlugin
 
         public ReferenceTabItem()
         {
+            OpenCommand = new RelayCommand(o =>
+            {
+                if (PickedRow?.Entry != null)
+                    App.EditorWindow.OpenAsset(PickedRow.Entry);
+            });
+            NewTabCommand = new RelayCommand(o => OpenInNewTab(PickedRow), o => EditorOptionsData.GetPreviewTab());
+            FindCommand = new RelayCommand(o =>
+            {
+                if (PickedRow?.Entry != null)
+                    App.EditorWindow.DataExplorer.SelectAsset(PickedRow.Entry);
+            });
+            FoldCommand = new RelayCommand(o => Fold(o as ReferenceRow));
+            EditorLinks.ShownAssetChanged += () =>
+            {
+                if (refExplorerToList != null)
+                    RefreshReferences(EditorLinks.ShownAsset);
+            };
+        }
+
+        private static void OpenInNewTab(ReferenceRow row)
+        {
+            if (row?.Entry != null)
+                EditorLinks.OpenInNewTab(row.Entry);
         }
 
         public override void OnApplyTemplate()
         {
             base.OnApplyTemplate();
+            ViewList.OnMiddleClick(GetTemplateChild("rows") as ListBox, row => OpenInNewTab((ReferenceRow)row));
 
             // Bind References Asset List View Elements
             refExplorerToList = GetTemplateChild(PART_RefExplorerToListView) as FrostyAssetListView;
@@ -83,18 +191,22 @@ namespace ReferencesPlugin
             Loaded += ReferenceTabItem_Loaded;
 
             App.EditorWindow.DataExplorer.SelectionChanged += dataExplorer_SelectionChanged;
+
+            // a panel that starts hidden gets its template after Loaded
+            if (IsLoaded)
+                RefreshReferences(EditorLinks.ShownAsset);
         }
 
         private void ReferenceTabItem_Loaded(object sender, RoutedEventArgs e)
         {
-            EbxAssetEntry selectedEntry = App.SelectedAsset;
+            EbxAssetEntry selectedEntry = EditorLinks.ShownAsset;
 
             RefreshReferences(selectedEntry);
         }
 
         private void dataExplorer_SelectionChanged(object sender, RoutedEventArgs e)
         {
-            EbxAssetEntry selectedEntry = App.SelectedAsset;
+            EbxAssetEntry selectedEntry = EditorLinks.ShownAsset;
 
             RefreshReferences(selectedEntry);
         }
@@ -147,6 +259,8 @@ namespace ReferencesPlugin
                 refExplorerToText.Text = "No asset selected";
                 refExplorerFromList.ItemsSource = null;
                 refExplorerToList.ItemsSource = null;
+                Entry = null;
+                FillRows();
                 return;
             }
 
@@ -166,6 +280,11 @@ namespace ReferencesPlugin
 
             refExplorerToList.ItemsSource = refToItems;
             refExplorerFromList.ItemsSource = refFromItems;
+
+            uses = refFromItems.Where(item => item != null).Distinct().ToList();
+            usedBy = refToItems;
+            Entry = entry;
+            FillRows();
         }
     }
 }

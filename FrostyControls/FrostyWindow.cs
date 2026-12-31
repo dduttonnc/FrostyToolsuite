@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -78,6 +79,9 @@ namespace Frosty.Controls
 
         [DllImport("dwmapi.dll", EntryPoint = "DwmFlush")]
         public static extern int DwmFlush();
+
+        [DllImport("dwmapi.dll", EntryPoint = "DwmSetWindowAttribute")]
+        public static extern int DwmSetWindowAttribute(IntPtr hWnd, int attribute, ref int value, int size);
 
         [DllImport("user32.dll", EntryPoint = "SetWindowPos", SetLastError = true)]
         public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, SetWindowPosFlags uFlags);
@@ -301,27 +305,45 @@ namespace Frosty.Controls
         // [Fork] dragging the left or top edge showed the old frame at the new place (ghosting), and the X covered the top right corner
         public static bool SmoothResize { get; set; } = true;
 
+        // [Fork] all edges are as easy to grab as those of other Windows programs. The Editor turns it on
+        public static bool HasWideEdges { get; set; }
+
+        // [Fork] SmoothResize for all edges, and what isn't drawn yet has the color of the window. The Editor turns it on
+        public static bool SmoothAllEdges { get; set; }
+
         private const int WM_GETOBJECT = 0x003D;
         private const int WM_NCCALCSIZE = 0x0083;
         private const int WM_NCHITTEST = 0x0084;
         private const int WM_SIZING = 0x0214;
+        private const int WM_ENTERSIZEMOVE = 0x0231;
         private const int WM_EXITSIZEMOVE = 0x0232;
+        private const int DWMWA_CAPTION_COLOR = 35;
         private const int WVR_VALIDRECTS = 0x0400;
         private const int WVR_REDRAW = 0x0300;
+        private const int HTLEFT = 10;
         private const int HTRIGHT = 11;
         private const int HTTOP = 12;
         private const int HTTOPLEFT = 13;
         private const int HTTOPRIGHT = 14;
+        private const int HTBOTTOM = 15;
+        private const int HTBOTTOMLEFT = 16;
+        private const int HTBOTTOMRIGHT = 17;
 
         // test switches: -resizetest1 only changes the client area, -resizetest2 only waits for the screen refresh
         private static readonly int resizeTest = Array.IndexOf(Environment.GetCommandLineArgs(), "-resizetest1") >= 0 ? 1 : (Array.IndexOf(Environment.GetCommandLineArgs(), "-resizetest2") >= 0 ? 2 : 0);
-        private bool sizingLeftOrTop;
+        private bool isSmoothEdge;
+
+        // [Fork] the border of the window beside it is pulled, and this one gives way
+        public bool IsSizedAlong { get; set; }
 
         protected override void OnSourceInitialized(EventArgs e)
         {
             base.OnSourceInitialized(e);
             // added after the window chrome's own hook, so this one gets each message first
-            (PresentationSource.FromVisual(this) as HwndSource)?.AddHook(ResizeWndProc);
+            HwndSource source = PresentationSource.FromVisual(this) as HwndSource;
+            source?.AddHook(ResizeWndProc);
+            if (source != null && SmoothAllEdges)
+                SetFrameColor(source.Handle);
         }
 
         private IntPtr ResizeWndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -337,18 +359,27 @@ namespace Frosty.Controls
             {
                 // WMSZ_LEFT, WMSZ_TOP, WMSZ_TOPLEFT, WMSZ_TOPRIGHT and WMSZ_BOTTOMLEFT move the window's top left corner
                 int edge = wParam.ToInt32();
-                sizingLeftOrTop = edge == 1 || edge == 3 || edge == 4 || edge == 5 || edge == 7;
+                isSmoothEdge = SmoothAllEdges || edge == 1 || edge == 3 || edge == 4 || edge == 5 || edge == 7;
+            }
+            else if (msg == WM_ENTERSIZEMOVE)
+            {
+                if (SmoothAllEdges)
+                    SetFrameColor(hwnd);
             }
             else if (msg == WM_EXITSIZEMOVE)
             {
-                sizingLeftOrTop = false;
+                bool wasSmoothEdge = isSmoothEdge;
+                isSmoothEdge = false;
+                // the inside is still one pixel taller than the window, see below
+                if (wasSmoothEdge && SmoothAllEdges)
+                    Native.SetWindowPos(hwnd, IntPtr.Zero, 0, 0, 0, 0, Native.SetWindowPosFlags.SWP_FRAMECHANGED | Native.SetWindowPosFlags.SWP_NOMOVE | Native.SetWindowPosFlags.SWP_NOSIZE | Native.SetWindowPosFlags.SWP_NOZORDER | Native.SetWindowPosFlags.SWP_NOACTIVATE);
             }
             else if (msg == WM_NCCALCSIZE)
             {
-                if (SmoothResize && sizingLeftOrTop && wParam != IntPtr.Zero && WindowState == WindowState.Normal)
+                if (SmoothResize && (isSmoothEdge || IsSizedAlong) && wParam != IntPtr.Zero && WindowState == WindowState.Normal)
                 {
                     // the new size starts right after a screen refresh, so the new frame has the most time to be ready
-                    if (resizeTest != 1)
+                    if (resizeTest != 1 && !IsSizedAlong)
                         Native.DwmFlush();
                     if (resizeTest == 2)
                         return IntPtr.Zero;
@@ -363,7 +394,7 @@ namespace Frosty.Controls
             }
             else if (msg == WM_NCHITTEST)
             {
-                int hit = TopRightHitTest(hwnd, lParam);
+                int hit = EdgeHitTest(hwnd, lParam);
                 if (hit != 0)
                 {
                     handled = true;
@@ -373,8 +404,17 @@ namespace Frosty.Controls
             return IntPtr.Zero;
         }
 
+        // Windows 11 fills a part that isn't drawn yet with the color of its title bars, which can be bright blue
+        private void SetFrameColor(IntPtr hwnd)
+        {
+            Brush brush = TryFindResource("WindowBackground") as Brush ?? Background;
+            Color color = brush is SolidColorBrush solid ? solid.Color : brush is GradientBrush gradient && gradient.GradientStops.Count > 0 ? gradient.GradientStops[0].Color : Colors.Black;
+            int value = color.R | color.G << 8 | color.B << 16;
+            Native.DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, ref value, sizeof(int));
+        }
+
         // the top edge and the top right corner also resize where the caption buttons cover them
-        private int TopRightHitTest(IntPtr hwnd, IntPtr lParam)
+        private int EdgeHitTest(IntPtr hwnd, IntPtr lParam)
         {
             if (WindowState != WindowState.Normal || (ResizeMode != ResizeMode.CanResize && ResizeMode != ResizeMode.CanResizeWithGrip))
                 return 0;
@@ -390,11 +430,40 @@ namespace Frosty.Controls
             if (x < rect.left || x >= rect.right || y < rect.top || y >= rect.bottom)
                 return 0;
 
+            if (HasWideEdges)
+            {
+                int left = x - rect.left, right = rect.right - 1 - x, top = y - rect.top, bottom = rect.bottom - 1 - y;
+                int nearest = Math.Min(Math.Min(left, right), Math.Min(top, bottom));
+                // a scroll bar or a button at the edge keeps most of its size
+                bool isGrip = nearest < (int)Math.Round(3 * winDpiScale.DpiScaleX) || nearest < (int)Math.Round(7 * winDpiScale.DpiScaleX) && !IsOnControl(new Point(x, y));
+                if (isGrip)
+                {
+                    int reach = (int)Math.Round(16 * winDpiScale.DpiScaleX);
+                    if (top < reach && nearest != bottom)
+                        return left < reach ? HTTOPLEFT : right < reach ? HTTOPRIGHT : HTTOP;
+                    if (bottom < reach)
+                        return left < reach ? HTBOTTOMLEFT : right < reach ? HTBOTTOMRIGHT : HTBOTTOM;
+                    return left == nearest ? HTLEFT : HTRIGHT;
+                }
+            }
+
             if (y < rect.top + grip)
                 return (x >= rect.right - corner) ? HTTOPRIGHT : ((x < rect.left + corner) ? HTTOPLEFT : HTTOP);
             if (x >= rect.right - grip && y < rect.top + (int)Math.Round(CaptionAreaHeight * FrostyFontScale.Scale * winDpiScale.DpiScaleY))
                 return (y < rect.top + corner) ? HTTOPRIGHT : HTRIGHT;
             return 0;
+        }
+
+        private bool IsOnControl(Point screen)
+        {
+            DependencyObject at = InputHitTest(PointFromScreen(screen)) as DependencyObject;
+            while (at != null && at != this)
+            {
+                if (at is ScrollBar || at is ButtonBase || at is MenuItem || at is TextBoxBase || at is ComboBox || at is Slider)
+                    return true;
+                at = at is Visual ? VisualTreeHelper.GetParent(at) : LogicalTreeHelper.GetParent(at);
+            }
+            return false;
         }
 
         public override void OnApplyTemplate()
@@ -443,19 +512,13 @@ namespace Frosty.Controls
 
         private void FrostyWindow_Initialized(object sender, EventArgs e)
         {
-            if (ResizeMode == ResizeMode.NoResize)
-            {
-                Button minimizeButton = FindChild<Button>(this, "minimizeButton");
-                Button maximizeButton = FindChild<Button>(this, "maximizeButton");
-
+            // [Fork] a window with a title bar of its own may not have these buttons
+            Button minimizeButton = FindChild<Button>(this, "minimizeButton");
+            Button maximizeButton = FindChild<Button>(this, "maximizeButton");
+            if (minimizeButton != null && ResizeMode == ResizeMode.NoResize)
                 minimizeButton.Visibility = Visibility.Collapsed;
+            if (maximizeButton != null && (ResizeMode == ResizeMode.NoResize || ResizeMode == ResizeMode.CanMinimize))
                 maximizeButton.Visibility = Visibility.Collapsed;
-            }
-            else if (ResizeMode == ResizeMode.CanMinimize)
-            {
-                Button maximizeButton = FindChild<Button>(this, "maximizeButton");
-                maximizeButton.Visibility = Visibility.Collapsed;
-            }
 
             if (WindowState == WindowState.Maximized)
                 OnStateChanged(new EventArgs());

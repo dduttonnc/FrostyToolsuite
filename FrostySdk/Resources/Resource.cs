@@ -21,7 +21,9 @@ namespace FrostySdk.Resources
 
         public virtual void Read(NativeReader reader, AssetManager am, ResAssetEntry entry, ModifiedResource modifiedData)
         {
-            resMeta = entry.ResMeta;
+            // [Editor fix] saving a resource writes into this, and that changed the game's own copy, which a revert then read
+            byte[] edited = entry.ModifiedEntry?.Data != null && (entry.IsAdded || am?.IsReadingOriginals != true) ? entry.ModifiedEntry.ResMeta : null;
+            resMeta = (byte[])(edited ?? entry.ResMeta)?.Clone();
             resRid = entry.ResRid;
 
         }

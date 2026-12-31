@@ -8,8 +8,10 @@ using System.IO;
 using System.Windows;
 using Frosty.Core;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using Frosty.Core.Windows;
 using Frosty.Core.Controls;
+using Frosty.Core.Viewport;
 using FrostySdk.Interfaces;
 using FrostySdk.Managers.Entries;
 using MeshSetPlugin.Resources;
@@ -81,10 +83,20 @@ namespace MeshSetPlugin
             base.GetSupportedExportTypes(exportTypes);
         }
 
+        public override string[] EditorImports => new[] { "fbx" };
+
         public override FrostyAssetEditor GetEditor(ILogger logger)
         {
             return new FrostyMeshSetEditor(logger);
         }
+
+        public override int PictureVersion => 2;
+
+        public override int GetPictureState(AssetEntry entry) => MeshVariationDb.ChangeOf(((EbxAssetEntry)entry).Guid);
+
+        public override BitmapSource GetPicture(AssetEntry entry, PictureOrder order) => MeshPicture.Make((EbxAssetEntry)entry, order);
+
+        public override bool CanCompare(AssetEntry entry) => !entry.IsAdded && !entry.IsLocked && (entry.IsDataChanged || App.AssetManager.GetResEntry(entry.Name)?.IsDataChanged == true);
 
         public override bool Export(EbxAssetEntry entry, string path, string filterType)
         {

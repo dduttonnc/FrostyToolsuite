@@ -1,4 +1,5 @@
 ﻿using System;
+using System.ComponentModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -14,6 +15,7 @@ using System.Linq;
 using Frosty.Hash;
 using Frosty.Core.Controls;
 using Frosty.Core;
+using Frosty.Core.Managers;
 using Frosty.Core.Windows;
 using Frosty.Core.Screens;
 using System.Runtime.InteropServices;
@@ -68,7 +70,7 @@ namespace TexturePlugin
     [TemplatePart(Name = PART_MipsComboBox, Type = typeof(ComboBox))]
     [TemplatePart(Name = PART_SliceComboBox, Type = typeof(ComboBox))]
     [TemplatePart(Name = PART_SliceToolBarItem, Type = typeof(Border))]
-    public class FrostyTextureEditor : FrostyAssetEditor
+    public partial class FrostyTextureEditor : FrostyAssetEditor
     {
         [DllImport("thirdparty/dxtex.dll", EntryPoint = "ConvertDDSToImage")]
         public static extern void ConvertDDSToImage(byte[] pData, long iDataSize, ImageFormat format, ref BlobData pOutData);
@@ -100,6 +102,82 @@ namespace TexturePlugin
         }
         #endregion
 
+        #region -- [Fork] Grayscale --
+        private const string GrayscaleKey = "TextureGrayscale";
+
+        public static readonly DependencyProperty GrayscaleProperty = DependencyProperty.Register("Grayscale", typeof(bool), typeof(FrostyTextureEditor), new FrameworkPropertyMetadata(false, (d, e) => ((FrostyTextureEditor)d).OnGrayscaleChanged()));
+        public bool Grayscale { get => (bool)GetValue(GrayscaleProperty); set => SetValue(GrayscaleProperty, value); }
+
+        private void OnGrayscaleChanged()
+        {
+            Config.Add(GrayscaleKey, Grayscale);
+            if (m_renderer?.Screen is TextureScreen screen)
+                screen.Grayscale = Grayscale;
+        }
+        #endregion
+
+        #region -- [Fork] for the round buttons of the Unreal layout --
+        public static readonly DependencyProperty InfoTextProperty = DependencyProperty.Register("InfoText", typeof(string), typeof(FrostyTextureEditor), new FrameworkPropertyMetadata(""));
+        public string InfoText { get => (string)GetValue(InfoTextProperty); private set => SetValue(InfoTextProperty, value); }
+
+        public static readonly DependencyProperty MipRowsProperty = DependencyProperty.Register("MipRows", typeof(IList<ViewChoice>), typeof(FrostyTextureEditor), new FrameworkPropertyMetadata(null));
+        public IList<ViewChoice> MipRows { get => (IList<ViewChoice>)GetValue(MipRowsProperty); private set => SetValue(MipRowsProperty, value); }
+
+        public static readonly DependencyProperty SliceRowsProperty = DependencyProperty.Register("SliceRows", typeof(IList<ViewChoice>), typeof(FrostyTextureEditor), new FrameworkPropertyMetadata(null));
+        public IList<ViewChoice> SliceRows { get => (IList<ViewChoice>)GetValue(SliceRowsProperty); private set => SetValue(SliceRowsProperty, value); }
+
+        public static readonly DependencyProperty HasSlicesProperty = DependencyProperty.Register("HasSlices", typeof(bool), typeof(FrostyTextureEditor), new FrameworkPropertyMetadata(false));
+        public bool HasSlices { get => (bool)GetValue(HasSlicesProperty); private set => SetValue(HasSlicesProperty, value); }
+
+        public static readonly DependencyProperty ShownSliceProperty = DependencyProperty.Register("ShownSlice", typeof(int), typeof(FrostyTextureEditor), new FrameworkPropertyMetadata(0, (d, e) => ((FrostyTextureEditor)d).OnShownSliceChanged()));
+        public int ShownSlice { get => (int)GetValue(ShownSliceProperty); set => SetValue(ShownSliceProperty, value); }
+
+        private void OnShownSliceChanged()
+        {
+            if (HasSlices && ShownSlice >= 0 && m_sliceComboBox.SelectedIndex != ShownSlice)
+                m_sliceComboBox.SelectedIndex = ShownSlice;
+        }
+
+        private string m_shownFormat;
+
+        private static string GetFormatName(Texture texture)
+        {
+            string format = texture.PixelFormat;
+            return format.StartsWith("BC") && texture.Flags.HasFlag(TextureFlags.SrgbGamma) ? format.Replace("UNORM", "SRGB") : format;
+        }
+
+        private static string Describe(Texture texture) => $"{texture.Width} x {texture.Height}, {GetFormatName(texture)}, {(texture.MipCount == 1 ? "1 mip" : texture.MipCount + " mips")}";
+
+        private void ShowInfo(string format)
+        {
+            m_shownFormat = format;
+            m_textureFormatText.Text = format;
+            InfoText = Describe(m_textureAsset);
+            if (!(m_renderer.Screen is TextureScreen screen) || !screen.IsAlphaEmpty)
+                return;
+            string note = (screen.HighestAlpha == 0 ? "0 everywhere" : $"{Math.Ceiling(screen.HighestAlpha.Value * 100)}% at most") + ", so it starts with A off";
+            m_textureFormatText.Text += "   (alpha is " + note + ")";
+            InfoText += Environment.NewLine + "Alpha is " + note;
+        }
+
+        private void Screen_PropertyChanged(object sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(TextureScreen.HighestAlpha))
+                Dispatcher.BeginInvoke(new Action(() => ShowInfo(m_shownFormat)));
+        }
+
+        private void UpdateRows(string format)
+        {
+            ShowInfo(format);
+            MipRows = m_mipsComboBox.Items.Cast<string>().Select((size, i) => new ViewChoice { Name = "Mip " + i, Detail = size.Replace("x", " x ") }).ToList();
+            m_mipsComboBox.SelectedIndex = 0;
+
+            HasSlices = m_textureAsset.Depth > 1;
+            SliceRows = (HasSlices ? m_sliceComboBox.Items.Cast<string>() : new[] { "0" }).Select(name => new ViewChoice { Name = "Slice " + name }).ToList();
+            ShownSlice = 0;
+        }
+        #endregion
+
         private FrostyViewport m_renderer;
         private TextBlock m_textureFormatText;
         //private Label textureGroupText;
@@ -118,6 +196,18 @@ namespace TexturePlugin
         public FrostyTextureEditor(ILogger inLogger)
             : base(inLogger)
         {
+            // it can have changed in another tab
+            Loaded += (s, e) =>
+            {
+                Grayscale = Config.Get(GrayscaleKey, false);
+                UpdateCompare();
+            };
+        }
+
+        // [Editor fix] the texture stayed in memory after its tab was closed
+        public override void Closed()
+        {
+            m_renderer?.Shutdown();
         }
 
         public override void OnApplyTemplate()
@@ -131,7 +221,9 @@ namespace TexturePlugin
                 m_textureAsset = App.AssetManager.GetResAs<Texture>(App.AssetManager.GetResEntry(resRid));
                 m_textureIsSrgb = m_textureAsset.PixelFormat.Contains("SRGB") || ((m_textureAsset.Flags & TextureFlags.SrgbGamma) != 0);
 
-                m_renderer.Screen = new TextureScreen(m_textureAsset);
+                TextureScreen screen = new TextureScreen(m_textureAsset) { Grayscale = Grayscale };
+                screen.PropertyChanged += Screen_PropertyChanged;
+                m_renderer.Screen = screen;
             }
 
             m_textureFormatText = GetTemplateChild(PART_TextureFormat) as TextBlock;
@@ -150,6 +242,14 @@ namespace TexturePlugin
             }
 
             UpdateControls();
+            SetUpCompare();
+        }
+
+        protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
+        {
+            base.OnPropertyChanged(e);
+            if (e.Property == EditorLook.IsUnrealProperty)
+                GridVisible = !(bool)e.NewValue;
         }
 
         public override List<ToolbarItem> RegisterToolbarItems()
@@ -165,6 +265,8 @@ namespace TexturePlugin
         {
             TextureScreen screen = m_renderer.Screen as TextureScreen;
             screen.SliceLevel = m_sliceComboBox.SelectedIndex;
+            if (m_sliceComboBox.SelectedIndex >= 0)
+                ShownSlice = m_sliceComboBox.SelectedIndex;
         }
 
         private void MipsComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -447,6 +549,8 @@ namespace TexturePlugin
                                 ResAssetEntry resEntry = App.AssetManager.GetResEntry(resRid);
                                 ChunkAssetEntry chunkEntry = App.AssetManager.GetChunkEntry(m_textureAsset.ChunkId);
 
+                                ProjectHistory.Name("Import into {0}");
+
                                 // revert any modifications
                                 //App.AssetManager.RevertAsset(resEntry, dataOnly: true);
 
@@ -594,6 +698,7 @@ namespace TexturePlugin
 
                     UpdateControls();
                     InvokeOnAssetModified();
+                    UpdateCompare();
 
                     message = "Texture " + ofd.FileName + " successfully imported";
                 }
@@ -621,11 +726,8 @@ namespace TexturePlugin
             m_renderer.Width = newWidth;
             m_renderer.Height = newHeight;
 
-            string pf = m_textureAsset.PixelFormat;
-            if (pf.StartsWith("BC") && m_textureAsset.Flags.HasFlag(TextureFlags.SrgbGamma))
-                pf = pf.Replace("UNORM", "SRGB");
+            string pf = GetFormatName(m_textureAsset);
 
-            m_textureFormatText.Text = pf;
             //textureGroupText.Content = textureAsset.TextureGroup;
             //debugTextBox.Text = textureAsset.ToDebugString();
 
@@ -661,6 +763,7 @@ namespace TexturePlugin
                 }
                 m_sliceComboBox.SelectedIndex = 0;
             }
+            UpdateRows(pf);
         }
 
         private void ExportButton_Click(object sender, RoutedEventArgs e)

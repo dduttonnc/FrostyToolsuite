@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
 using Frosty.Core;
+using Frosty.Core.Managers;
 using FrostySdk.IO;
 using FrostySdk.Managers.Entries;
 
@@ -39,10 +40,13 @@ namespace FrostyEditor.Scenery
         public void Go(bool back)
         {
             EbxAsset wanted = back ? before : after;
-            if (wanted != null)
-                App.AssetManager.ModifyEbx(Entry.Name, wanted);
-            else
-                App.AssetManager.RevertAsset(Entry, Entry.AddedBundles.Count != 0);
+            using (ProjectHistory.Skip())
+            {
+                if (wanted != null)
+                    App.AssetManager.ModifyEbx(Entry.Name, wanted);
+                else
+                    App.AssetManager.RevertAsset(Entry, Entry.AddedBundles.Count != 0);
+            }
         }
 
         private byte[] HashOf(EbxAsset asset) => HashOf(RoomFile.Write(Entry, asset, EbxWriteFlags.None));

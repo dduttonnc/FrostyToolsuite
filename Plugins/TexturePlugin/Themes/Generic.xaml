@@ -9,6 +9,7 @@
 
     <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="/FrostyControls;component/Themes/Generic.xaml"/>
+        <ResourceDictionary Source="/FrostyCore;component/Themes/ViewStyles.xaml"/>
     </ResourceDictionary.MergedDictionaries>
 
     <DrawingBrush x:Key="gridBackground" Viewport="0,0,64,64" ViewportUnits="Absolute" TileMode="Tile">
@@ -39,17 +40,17 @@
                         <ctrl:FrostyDockablePanel Grid.Column="0" Title="" TitleBarVisible="False">
                             <Grid>
                                 <Grid.RowDefinitions>
-                                    <RowDefinition Height="26"/>
+                                    <RowDefinition x:Name="toolRow" Height="26"/>
                                     <RowDefinition Height="*"/>
                                 </Grid.RowDefinitions>
                                 <Border Margin="1">
                                     <DockPanel>
                                         <Border Background="{DynamicResource ControlBackground}" Margin="0,0,0,0">
                                             <StackPanel VerticalAlignment="Center" Orientation="Horizontal" Margin="6,0,6,0">
-                                                <ToggleButton Content="R" Width="22" Margin="0,0,0,0" IsChecked="{Binding Path=RedChannelEnabled}" DataContext="{Binding Path=Screen, ElementName=PART_Renderer}" ToolTip="Show Red"/>
-                                                <ToggleButton Content="G" Width="22" Margin="2,0,0,0" IsChecked="{Binding Path=GreenChannelEnabled}" DataContext="{Binding Path=Screen, ElementName=PART_Renderer}" ToolTip="Show Green"/>
-                                                <ToggleButton Content="B" Width="22" Margin="2,0,0,0" IsChecked="{Binding Path=BlueChannelEnabled}" DataContext="{Binding Path=Screen, ElementName=PART_Renderer}" ToolTip="Show Blue"/>
-                                                <ToggleButton Content="A" Width="22" Margin="2,0,0,0" IsChecked="{Binding Path=AlphaChannelEnabled}" DataContext="{Binding Path=Screen, ElementName=PART_Renderer}" ToolTip="Show Alpha"/>
+                                                <ToggleButton x:Name="redButton" Content="R" Width="22" Margin="0,0,0,0" IsChecked="{Binding Path=RedChannelEnabled}" DataContext="{Binding Path=Screen, ElementName=PART_Renderer}" ToolTip="Show Red"/>
+                                                <ToggleButton x:Name="greenButton" Content="G" Width="22" Margin="2,0,0,0" IsChecked="{Binding Path=GreenChannelEnabled}" DataContext="{Binding Path=Screen, ElementName=PART_Renderer}" ToolTip="Show Green"/>
+                                                <ToggleButton x:Name="blueButton" Content="B" Width="22" Margin="2,0,0,0" IsChecked="{Binding Path=BlueChannelEnabled}" DataContext="{Binding Path=Screen, ElementName=PART_Renderer}" ToolTip="Show Blue"/>
+                                                <ToggleButton x:Name="alphaButton" Content="A" Width="22" Margin="2,0,0,0" IsChecked="{Binding Path=AlphaChannelEnabled}" DataContext="{Binding Path=Screen, ElementName=PART_Renderer}" ToolTip="Show Alpha"/>
 
                                                 <ToggleButton Width="22" Margin="12,0,0,0" IsChecked="{Binding Path=GridVisible, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" ToolTip="Show checkerboard background">
                                                     <ToggleButton.Content>
@@ -57,6 +58,8 @@
                                                     </ToggleButton.Content>
                                                 </ToggleButton>
                                                 <ToggleButton x:Name="PART_SrgbButton" Content="γ" Width="22" Margin="2,0,0,0" Padding="0,-5,0,0" IsChecked="{Binding Path=SrgbEnabled}" DataContext="{Binding Path=Screen, ElementName=PART_Renderer}" ToolTip="Override display of linear data in gamma space"/>
+                                                <ToggleButton Content="Gray" Margin="2,0,0,0" Padding="5,0" IsChecked="{Binding Grayscale, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" ToolTip="Show every texture in gray. Exports keep their colors"/>
+                                                <ToggleButton Content="Compare" Margin="2,0,0,0" Padding="5,0" IsEnabled="{Binding CanCompare, RelativeSource={RelativeSource TemplatedParent}}" IsChecked="{Binding IsComparing, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" ToolTip="{Binding CompareTip, RelativeSource={RelativeSource TemplatedParent}}" ToolTipService.ShowOnDisabled="True"/>
                                             </StackPanel>
                                         </Border>
                                         <Border Background="{DynamicResource ControlBackground}" Margin="1,0,0,0">
@@ -79,10 +82,47 @@
                                     </DockPanel>
                                 </Border>
                                 <Grid Grid.Row="1" x:Name="bkgnd" Background="{StaticResource gridBackground}">
-                                    <Viewbox>
-                                        <core:FrostyViewport x:Name="PART_Renderer"/>
-                                    </Viewbox>
+                                    <core:PictureView x:Name="picture" LinePosition="{Binding Position, ElementName=PART_CompareLine}" ShowCheckerboard="{Binding GridVisible, RelativeSource={RelativeSource TemplatedParent}}" Info="{Binding InfoText, RelativeSource={RelativeSource TemplatedParent}}">
+                                        <Viewbox x:Name="fitBox">
+                                            <core:FrostyViewport x:Name="PART_Renderer"/>
+                                        </Viewbox>
+                                    </core:PictureView>
+                                    <!-- [Fork] the game's version left of the line, yours right of it -->
+                                    <core:CompareLine x:Name="PART_CompareLine" IsOpen="{Binding IsComparing, RelativeSource={RelativeSource TemplatedParent}}" View="{Binding ElementName=picture}"
+                                                      GameNote="{Binding GameInfoText, RelativeSource={RelativeSource TemplatedParent}}" OwnNote="{Binding OwnInfoText, RelativeSource={RelativeSource TemplatedParent}}"/>
                                 </Grid>
+
+                                <!-- [Fork] the same buttons over the picture, for the Unreal layout -->
+                                <StackPanel x:Name="viewPills" Grid.Row="1" Visibility="Collapsed" VerticalAlignment="Top">
+                                    <WrapPanel Margin="10,10,4,0">
+                                        <ToggleButton Style="{StaticResource ViewPillStyle}" ToolTip="Show Red" IsChecked="{Binding IsChecked, ElementName=redButton, Mode=TwoWay}">
+                                            <StackPanel Orientation="Horizontal"><Ellipse Width="8" Height="8" Margin="0,0,7,0" Fill="#E2604F"/><TextBlock Text="R"/></StackPanel>
+                                        </ToggleButton>
+                                        <ToggleButton Style="{StaticResource ViewPillStyle}" ToolTip="Show Green" IsChecked="{Binding IsChecked, ElementName=greenButton, Mode=TwoWay}">
+                                            <StackPanel Orientation="Horizontal"><Ellipse Width="8" Height="8" Margin="0,0,7,0" Fill="#8AC858"/><TextBlock Text="G"/></StackPanel>
+                                        </ToggleButton>
+                                        <ToggleButton Style="{StaticResource ViewPillStyle}" ToolTip="Show Blue" IsChecked="{Binding IsChecked, ElementName=blueButton, Mode=TwoWay}">
+                                            <StackPanel Orientation="Horizontal"><Ellipse Width="8" Height="8" Margin="0,0,7,0" Fill="#5A8BE0"/><TextBlock Text="B"/></StackPanel>
+                                        </ToggleButton>
+                                        <ToggleButton Style="{StaticResource ViewPillStyle}" ToolTip="Show Alpha" IsChecked="{Binding IsChecked, ElementName=alphaButton, Mode=TwoWay}">
+                                            <StackPanel Orientation="Horizontal"><Ellipse Width="8" Height="8" Margin="0,0,7,0" Fill="#FFFFFF"/><TextBlock Text="A"/></StackPanel>
+                                        </ToggleButton>
+                                        <ToggleButton Style="{StaticResource ViewPillStyle}" ToolTip="Show a checkerboard behind the picture" IsChecked="{Binding GridVisible, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                                            <StackPanel Orientation="Horizontal"><ctrl:FrostyLineIcon Kind="grid-2x2" Margin="0,0,7,0"/><TextBlock Text="Checkerboard"/></StackPanel>
+                                        </ToggleButton>
+                                        <ToggleButton Style="{StaticResource ViewPillStyle}" ToolTip="Override display of linear data in gamma space" IsChecked="{Binding IsChecked, ElementName=PART_SrgbButton, Mode=TwoWay}"><TextBlock Text="Gamma"/></ToggleButton>
+                                        <ToggleButton Style="{StaticResource ViewPillStyle}" ToolTip="Show every texture in gray. Exports keep their colors" IsChecked="{Binding Grayscale, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"><TextBlock Text="Grayscale"/></ToggleButton>
+                                        <ComboBox Style="{StaticResource ViewPillComboStyle}" ToolTip="Mip level" ItemTemplate="{StaticResource ViewChoiceTemplate}" ItemsSource="{Binding MipRows, RelativeSource={RelativeSource TemplatedParent}}" SelectedIndex="{Binding SelectedIndex, ElementName=PART_MipsComboBox, Mode=TwoWay}"/>
+                                        <ComboBox Style="{StaticResource ViewPillComboStyle}" ToolTip="Slice, for cube maps and textures with several layers" ItemTemplate="{StaticResource ViewChoiceTemplate}" ItemsSource="{Binding SliceRows, RelativeSource={RelativeSource TemplatedParent}}" SelectedIndex="{Binding ShownSlice, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" IsEnabled="{Binding HasSlices, RelativeSource={RelativeSource TemplatedParent}}"/>
+                                        <ToggleButton Style="{StaticResource ViewPillStyle}" IsEnabled="{Binding CanCompare, RelativeSource={RelativeSource TemplatedParent}}" IsChecked="{Binding IsComparing, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" ToolTip="{Binding CompareTip, RelativeSource={RelativeSource TemplatedParent}}">
+                                            <StackPanel Orientation="Horizontal"><ctrl:FrostyLineIcon Kind="columns-2" Margin="0,0,7,0"/><TextBlock Text="Compare"/></StackPanel>
+                                        </ToggleButton>
+                                        <Button Style="{StaticResource ViewPillStyle}" ToolTip="Show the whole picture (double-click does the same). The mouse wheel zooms, a drag moves it" Command="{Binding FitCommand, ElementName=picture}">
+                                            <StackPanel Orientation="Horizontal"><ctrl:FrostyLineIcon Kind="maximize" Margin="0,0,7,0"/><TextBlock Text="Fit"/></StackPanel>
+                                        </Button>
+                                    </WrapPanel>
+                                    <ContentControl Style="{StaticResource ViewStatsStyle}" Content="{Binding StatsText, ElementName=picture}"/>
+                                </StackPanel>
                             </Grid>
                         </ctrl:FrostyDockablePanel>
 
@@ -104,6 +144,13 @@
                     <ControlTemplate.Triggers>
                         <Trigger Property="GridVisible" Value="False">
                             <Setter Property="Background" TargetName="bkgnd" Value="Black"/>
+                        </Trigger>
+                        <Trigger Property="core:EditorLook.IsUnreal" Value="True">
+                            <Setter TargetName="toolRow" Property="Height" Value="0"/>
+                            <Setter TargetName="PART_Renderer" Property="FocusVisualStyle" Value="{x:Null}"/>
+                            <Setter TargetName="viewPills" Property="Visibility" Value="Visible"/>
+                            <Setter TargetName="bkgnd" Property="Background" Value="#1B1B1C"/>
+                            <Setter TargetName="fitBox" Property="Margin" Value="46"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

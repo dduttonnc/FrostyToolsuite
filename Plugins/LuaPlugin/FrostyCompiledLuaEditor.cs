@@ -6,6 +6,7 @@ using System.IO;
 using FrostySdk.Managers;
 using Frosty.Core.Controls;
 using Frosty.Core;
+using Frosty.Core.Managers;
 using FrostySdk.IO;
 using FrostySdk.Managers.Entries;
 
@@ -29,6 +30,9 @@ namespace LuaPlugin
 
         private ResAssetEntry ResEntry;
         private CompiledLuaResource Resource;
+        private string compiledText;
+
+        public override bool IsUnfinished => IsNotReadOnly && compiledText != null && TextEditor.Text != compiledText;
 
         static FrostyCompiledLuaEditor()
         {
@@ -49,6 +53,7 @@ namespace LuaPlugin
             Resource = App.AssetManager.GetResAs<CompiledLuaResource>(ResEntry);
 
             TextEditor = GetTemplateChild(PART_TextEditor) as CodeEditor.CodeEditor;
+            TextEditor.HasUndo = true;
             try
             {
                 TextEditor.Text = Resource.DecompileBytecode();
@@ -68,13 +73,19 @@ namespace LuaPlugin
             CompileButton.Click += CompileButton_Click;
 
             TextEditor.IndentText();
+            compiledText = TextEditor.Text;
         }
 
         private void UpdateLua(string[] newSource)
         {
             try
             {
-                Resource.CompileSource(newSource, logger);
+                // [Editor fix] this went on and put the old code back over the text
+                if (!Resource.CompileSource(newSource, logger))
+                {
+                    App.NotificationManager.Show("The code has a mistake, the log says where");
+                    return;
+                }
             }
             catch (Exception ex)
             {
@@ -85,6 +96,7 @@ namespace LuaPlugin
             {
                 TextEditor.Text = Resource.DecompileBytecode(logger);
                 TextEditor.IndentText();
+                compiledText = TextEditor.Text;
             }
             catch (Exception ex)
             {
@@ -96,7 +108,7 @@ namespace LuaPlugin
             App.AssetManager.RevertAsset(AssetEntry, dataOnly: true);
             App.AssetManager.ModifyRes(ResEntry.ResRid, Resource);
 
-            AssetEntry.LinkedAssets.Add(ResEntry);
+            AssetEntry.LinkAsset(ResEntry);
             InvokeOnAssetModified();
         }
 
@@ -132,6 +144,12 @@ namespace LuaPlugin
             }
         }
 
+        public override bool ImportDropped(object over)
+        {
+            ImportButton_Click(this, null);
+            return true;
+        }
+
         private void ImportButton_Click(object sender, RoutedEventArgs e)
         {
             string filter = "Lua file (*.lua)|*.lua";
@@ -142,6 +160,7 @@ namespace LuaPlugin
             FrostyOpenFileDialog ofd = new FrostyOpenFileDialog("open Lua file", filter, "Lua");
             if (ofd.ShowDialog())
             {
+                ProjectHistory.Name("Import into {0}");
                 if (ofd.FilterIndex == 1) // Lua source
                 {
                     UpdateLua(File.ReadAllLines(ofd.FileName));
@@ -150,7 +169,7 @@ namespace LuaPlugin
                 else if (ofd.FilterIndex == 2) // Raw resource
                 {
                     App.AssetManager.ModifyRes(ResEntry.ResRid, File.ReadAllBytes(ofd.FileName));
-                    AssetEntry.LinkedAssets.Add(ResEntry);
+                    AssetEntry.LinkAsset(ResEntry);
                 }
             }
         }

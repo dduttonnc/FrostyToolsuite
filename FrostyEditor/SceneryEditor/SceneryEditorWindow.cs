@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -13,6 +14,7 @@ using System.Windows.Threading;
 using Frosty.Controls;
 using Frosty.Core;
 using Frosty.Core.Controls;
+using FrostyEditor.Docking;
 using FrostyEditor.Windows;
 using Forms = System.Windows.Forms;
 
@@ -43,10 +45,14 @@ namespace FrostyEditor.Scenery
         private static SceneryEditorWindow opened;
         private static bool isWatching;
 
+        // it opened at its place, or closed
+        public static event EventHandler Placed;
+
         private readonly SceneryEditor editor = new SceneryEditor();
         private readonly MainWindow mainWindow = (MainWindow)Application.Current.MainWindow;
         private FrostyProject project;
         private bool wasInMainWindow;
+        private bool areMonitorsNew;
 
         private static DependencyPropertyDescriptor ExplorerItems => DependencyPropertyDescriptor.FromProperty(FrostyDataExplorer.ItemsSourceProperty, typeof(FrostyDataExplorer));
 
@@ -140,6 +146,7 @@ namespace FrostyEditor.Scenery
 
             project = mainWindow.Project;
             mainWindow.Activated += MainWindow_Activated;
+            Microsoft.Win32.SystemEvents.DisplaySettingsChanged += MonitorsChanged;
             ExplorerItems.AddValueChanged(Frosty.Core.App.EditorWindow.DataExplorer, Explorer_ItemsChanged);
         }
 
@@ -246,8 +253,10 @@ namespace FrostyEditor.Scenery
         {
             base.OnClosed(e);
             opened = null;
+            Placed?.Invoke(this, EventArgs.Empty);
             Frosty.Core.App.WorkWindow = null;
             mainWindow.Activated -= MainWindow_Activated;
+            Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= MonitorsChanged;
             if (Frosty.Core.App.EditorWindow != null)
                 ExplorerItems.RemoveValueChanged(Frosty.Core.App.EditorWindow.DataExplorer, Explorer_ItemsChanged);
         }
@@ -259,7 +268,39 @@ namespace FrostyEditor.Scenery
             base.OnSourceInitialized(e);
             PlaceWindow();
             // again once it shows, since a screen with another scale can resize it
-            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(PlaceWindow));
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+            {
+                PlaceWindow();
+                Placed?.Invoke(this, EventArgs.Empty);
+            }));
+        }
+
+        // Windows moves it off a monitor that went away, but it can end up where the mouse doesn't get to
+        private async void MonitorsChanged(object sender, EventArgs e)
+        {
+            areMonitorsNew = true;
+            await Task.Delay(1500);
+            CheckMonitor();
+        }
+
+        private void CheckMonitor()
+        {
+            if (opened != this || !areMonitorsNew || WindowState == WindowState.Minimized)
+                return;
+            areMonitorsNew = false;
+            if (!DockScreen.IsReachable(DockScreen.GetBounds(this)))
+            {
+                StoreBounds();
+                PlaceWindow();
+            }
+            Placed?.Invoke(this, EventArgs.Empty);
+        }
+
+        // Windows can minimize it along with its monitor
+        protected override void OnStateChanged(EventArgs e)
+        {
+            base.OnStateChanged(e);
+            Dispatcher.BeginInvoke(new Action(CheckMonitor));
         }
 
         private void StoreBounds()
@@ -280,7 +321,7 @@ namespace FrostyEditor.Scenery
                 return;
 
             // the screen it was on can be gone or smaller now
-            System.Drawing.Rectangle screen = Forms.Screen.FromRectangle(new System.Drawing.Rectangle(saved[0], saved[1], saved[2], saved[3])).WorkingArea;
+            System.Drawing.Rectangle screen = DockScreen.NearestTo(new Int32Rect(saved[0], saved[1], saved[2], saved[3])).WorkingArea;
             // a placement counts from the corner of the main screen's work area
             Forms.Screen main = Forms.Screen.PrimaryScreen;
             screen.Offset(main.Bounds.X - main.WorkingArea.X, main.Bounds.Y - main.WorkingArea.Y);

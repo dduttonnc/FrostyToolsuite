@@ -7,7 +7,6 @@
         xmlns:core="clr-namespace:Frosty.Core.Controls;assembly=FrostyCore"
         xmlns:conv="clr-namespace:Frosty.Core.Converters;assembly=FrostyCore"
         xmlns:cmd="clr-namespace:FrostyEditor.Commands"
-        xmlns:ext="clr-namespace:FrostyEditor.Extensions"
         xmlns:windows="clr-namespace:FrostyEditor.Windows"
         mc:Ignorable="d" MinWidth="500" MinHeight="250"
         Icon="/FrostyEditor;component/AppIcon.ico"
@@ -117,8 +116,12 @@
                         </MenuItem.Icon>
                     </MenuItem>
                 </MenuItem>
+                <!-- [Fork] every theme and both UI layouts, as in the Mod Manager -->
+                <MenuItem x:Name="themesMenuItem" Header="Themes" Height="22"/>
                 <MenuItem Header="Help" Height="22">
                     <MenuItem x:Name="guidesMenuItem" Header="Guides" Visibility="Collapsed"/>
+                    <MenuItem x:Name="toursMenuItem" Header="Guided Tours" ToolTip="Shows what is where, one place at a time"/>
+                    <MenuItem Header="First Start Setup..." ToolTip="The questions from the first start: layout, monitors, theme and files" Click="setupMenuItem_Click"/>
                     <MenuItem x:Name="AboutMenuItem" Header="About Universal Frosty Editor" Click="aboutMenuItem_Click"/>
                 </MenuItem>
             </Menu>
@@ -501,7 +504,7 @@
                                                             </DataTemplate>
                                                         </GridViewColumn.CellTemplate>
                                                     </GridViewColumn>
-                                                    <GridViewColumn Header="Version">
+                                                    <GridViewColumn Header="Version" Width="74">
                                                         <GridViewColumn.CellTemplate>
                                                             <DataTemplate>
                                                                 <StackPanel Orientation="Horizontal" Height="24">
@@ -519,16 +522,9 @@
 
                             <GridSplitter HorizontalAlignment="Right" VerticalAlignment="Stretch" Width="3" Background="Transparent"/>
 
-                            <!-- Changelog -->
+                            <!-- [Fork] What's New, with the change log behind a link -->
                             <Grid Grid.Column="1" Margin="2" Background="{DynamicResource ListBackground}">
-                                <ScrollViewer  HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Padding="4">
-                                    <StackPanel Orientation="Vertical">
-                                        <TextBlock Text="Change Log" Foreground="{DynamicResource FontColor}" Margin="8" FontWeight="Bold"/>
-                                        <StackPanel Orientation="Vertical" Margin="8,8,0,0">
-                                            <TextBlock x:Name="changeLogTextBlock" Foreground="{DynamicResource FontColor}" Text="{ext:Text 'EditorChangeLog.txt'}" FontFamily="Consolas" TextWrapping="Wrap" Margin="0,0,8,0"/>
-                                        </StackPanel>
-                                    </StackPanel>
-                                </ScrollViewer>
+                                <windows:WhatsNewPanel/>
                             </Grid>
                         </Grid>
                     </Grid>
@@ -706,6 +702,11 @@
                                                     <Image Source="/FrostyEditor;component/Images/OpenAsset.png" RenderOptions.BitmapScalingMode="Fant"/>
                                                 </MenuItem.Icon>
                                             </MenuItem>
+                                            <MenuItem Header="Open in New Tab" InputGestureText="Middle click" Click="contextMenuOpenInNewTab_Click" Loaded="contextMenuOpenInNewTab_Loaded">
+                                                <MenuItem.Icon>
+                                                    <Image Source="/FrostyEditor;component/Images/OpenAsset.png" RenderOptions.BitmapScalingMode="Fant"/>
+                                                </MenuItem.Icon>
+                                            </MenuItem>
                                             <MenuItem Header="Open Unmodified" Click="contextMenuOpenUnmodified_Click">
                                                 <MenuItem.Icon>
                                                     <Image Source="/FrostyEditor;component/Images/OpenAsset.png" RenderOptions.BitmapScalingMode="Fant" Opacity="0.5"/>
@@ -750,6 +751,11 @@
                                     <core:FrostyDataExplorer.AssetContextMenu>
                                         <ContextMenu>
                                             <MenuItem Header="Open" Click="contextMenuOpen_Click">
+                                                <MenuItem.Icon>
+                                                    <Image Source="/FrostyEditor;component/Images/OpenAsset.png" RenderOptions.BitmapScalingMode="Fant"/>
+                                                </MenuItem.Icon>
+                                            </MenuItem>
+                                            <MenuItem Header="Open in New Tab" InputGestureText="Middle click" Click="contextMenuOpenInNewTab_Click" Loaded="contextMenuOpenInNewTab_Loaded">
                                                 <MenuItem.Icon>
                                                     <Image Source="/FrostyEditor;component/Images/OpenAsset.png" RenderOptions.BitmapScalingMode="Fant"/>
                                                 </MenuItem.Icon>

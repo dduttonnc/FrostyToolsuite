@@ -1,6 +1,7 @@
 ﻿using FrostySdk.Attributes;
 using FrostySdk.Ebx;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -26,6 +27,10 @@ namespace FrostySdk.IO
         internal static bool patched = false;
 
         private static readonly object s_stdLock = new object();
+        // [Fork] reading the attributes again for every value took most of the time
+        private static readonly ConcurrentDictionary<Type, Guid[]> s_guids = new ConcurrentDictionary<Type, Guid[]>();
+        private static readonly ConcurrentDictionary<Type, Dictionary<uint, PropertyInfo>> s_properties = new ConcurrentDictionary<Type, Dictionary<uint, PropertyInfo>>();
+        private static readonly ConcurrentDictionary<PropertyInfo, bool> s_isReference = new ConcurrentDictionary<PropertyInfo, bool>();
 
         // [Editor fix] std comes last, so another thread's first read doesn't miss the patch's types
         protected static void LoadSharedTypeDescriptors(FileSystemManager fs)
@@ -225,11 +230,11 @@ namespace FrostySdk.IO
             
             if (patchStd != null)
             {
-                foreach (TypeInfoGuidAttribute attr in objType.GetCustomAttributes<TypeInfoGuidAttribute>())
+                foreach (Guid guid in GuidsOf(objType))
                 {
-                    if (classGuids.Contains(attr.Guid))
+                    if (classGuids.Contains(guid))
                     {
-                        classType = patchStd.GetClass(attr.Guid);
+                        classType = patchStd.GetClass(guid);
 
                         if (classType.HasValue)
                         {
@@ -239,11 +244,11 @@ namespace FrostySdk.IO
                 }
             }
             
-            foreach (TypeInfoGuidAttribute attr in objType.GetCustomAttributes<TypeInfoGuidAttribute>())
+            foreach (Guid guid in GuidsOf(objType))
             {
-                if (classGuids.Contains(attr.Guid))
+                if (classGuids.Contains(guid))
                 {
-                    classType = std.GetClass(attr.Guid);
+                    classType = std.GetClass(guid);
 
                     if (classType.HasValue)
                     {
@@ -253,8 +258,13 @@ namespace FrostySdk.IO
             }
 
             if (!classType.HasValue)
-                throw new EbxMissingTypeException(objType.GetCustomAttributes<TypeInfoGuidAttribute>().Select(a => a.Guid).FirstOrDefault());
+                throw new EbxMissingTypeException(GuidsOf(objType).FirstOrDefault());
             return classType.Value;
+        }
+
+        private static Guid[] GuidsOf(Type type)
+        {
+            return s_guids.GetOrAdd(type, t => t.GetCustomAttributes<TypeInfoGuidAttribute>().Select(a => a.Guid).ToArray());
         }
 
         internal override PropertyInfo GetProperty(Type objType, EbxField field)
@@ -264,17 +274,25 @@ namespace FrostySdk.IO
                 return null;
             }
 
-            foreach (PropertyInfo pi in objType.GetProperties())
+            return s_properties.GetOrAdd(objType, PropertiesOf).TryGetValue(field.NameHash, out PropertyInfo property) ? property : null;
+        }
+
+        private static Dictionary<uint, PropertyInfo> PropertiesOf(Type type)
+        {
+            Dictionary<uint, PropertyInfo> properties = new Dictionary<uint, PropertyInfo>();
+            foreach (PropertyInfo pi in type.GetProperties())
             {
                 HashAttribute attr = pi.GetCustomAttribute<HashAttribute>();
-                if (attr == null)
-                    continue;
-
-                int hash = attr.Hash;
-                if (hash == (int)field.NameHash)
-                    return pi;
+                // the first one counts
+                if (attr != null && !properties.ContainsKey((uint)attr.Hash))
+                    properties.Add((uint)attr.Hash, pi);
             }
-            return null;
+            return properties;
+        }
+
+        internal static bool IsReference(PropertyInfo property)
+        {
+            return property != null && s_isReference.GetOrAdd(property, p => p.GetCustomAttribute<IsReferenceAttribute>() != null);
         }
 
         internal override EbxClass GetClass(EbxClass? classType, int index)

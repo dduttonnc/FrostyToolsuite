@@ -117,8 +117,14 @@ namespace Frosty.Core
         // loads the variation data the mesh to texture links come from; needs a task window the first time
         public static void EnsureVariationsLoaded(Window owner = null)
         {
-            if (MeshVariationDb.IsLoaded || !TexturesFromVariations)
+            if (!TexturesFromVariations)
                 return;
+            if (MeshVariationDb.IsLoaded)
+            {
+                // the project can have changed some since, finding out takes a moment
+                MeshVariationDb.FollowProject(true);
+                return;
+            }
 
             FrostyTaskCallback load = task =>
             {

@@ -10,6 +10,7 @@
 
     <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="/FrostyControls;component/Themes/Generic.xaml"/>
+        <ResourceDictionary Source="/FrostyCore;component/Themes/ViewStyles.xaml"/>
     </ResourceDictionary.MergedDictionaries>
 
     <!-- FrostyCompiledLuaEditor -->
@@ -22,13 +23,13 @@
                         <ctrl:FrostyDockablePanel Grid.Column="0" TitleBarVisible="False" Margin="0">
                             <Grid>
                                 <Grid.RowDefinitions>
-                                    <RowDefinition Height="26"/>
+                                    <RowDefinition x:Name="toolRow" Height="26"/>
                                     <RowDefinition Height="1*"/>
                                 </Grid.RowDefinitions>
 
-                                <Border Margin="1">
+                                <Border x:Name="tools" Margin="1">
                                     <DockPanel>
-                                        <Border Background="{DynamicResource ControlBackground}" CornerRadius="2">
+                                        <Border x:Name="tools1" Background="{DynamicResource ControlBackground}" CornerRadius="2">
                                             <StackPanel VerticalAlignment="Center" Orientation="Horizontal" Margin="0,0,6,0">
                                                 <Button x:Name="PART_ExportButton" ToolTip="Export Lua bytecode" Margin="6,0,0,0">
                                                     <Button.Content>
@@ -56,7 +57,7 @@
                                                 </Button>
                                             </StackPanel>
                                         </Border>
-                                        <Border Background="{DynamicResource ControlBackground}" CornerRadius="2" Margin="1,0,0,0">
+                                        <Border x:Name="tools2" Background="{DynamicResource ControlBackground}" CornerRadius="2" Margin="1,0,0,0">
                                             <StackPanel VerticalAlignment="Center" Orientation="Horizontal" Margin="6,0,6,0">
                                                 <Button x:Name="PART_CompileButton" ToolTip="Compile Lua source">
                                                     <Button.Content>
@@ -72,7 +73,7 @@
                                                 </Button>
                                             </StackPanel>
                                         </Border>
-                                        <Border Background="{DynamicResource ControlBackground}" CornerRadius="2" Margin="1,0,0,0"/>
+                                        <Border x:Name="tools3" Background="{DynamicResource ControlBackground}" CornerRadius="2" Margin="1,0,0,0"/>
                                     </DockPanel>
                                 </Border>
                                 <ScrollViewer VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Auto" Grid.Row="1" Focusable="False">
@@ -82,6 +83,31 @@
                         </ctrl:FrostyDockablePanel>
 
                     </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="core:EditorLook.IsUnreal" Value="True">
+                            <Setter TargetName="toolRow" Property="Height" Value="40"/>
+                            <Setter TargetName="tools" Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+                            <Setter TargetName="tools" Property="Margin" Value="0"/>
+                            <Setter TargetName="tools1" Property="Background" Value="Transparent"/>
+                            <Setter TargetName="tools2" Property="Background" Value="Transparent"/>
+                            <Setter TargetName="tools3" Property="Background" Value="Transparent"/>
+                            <Setter TargetName="PART_ExportButton" Property="Style" Value="{DynamicResource UnrealFilledButtonStyle}"/>
+                            <Setter TargetName="PART_ExportButton" Property="ContentTemplate" Value="{StaticResource ViewIconTextTemplate}"/>
+                            <Setter TargetName="PART_ExportButton" Property="Tag" Value="upload"/>
+                            <Setter TargetName="PART_ExportButton" Property="Content" Value="Export..."/>
+                            <Setter TargetName="PART_ExportButton" Property="Margin" Value="6,0,0,0"/>
+                            <Setter TargetName="PART_ImportButton" Property="Style" Value="{DynamicResource UnrealFilledButtonStyle}"/>
+                            <Setter TargetName="PART_ImportButton" Property="ContentTemplate" Value="{StaticResource ViewIconTextTemplate}"/>
+                            <Setter TargetName="PART_ImportButton" Property="Tag" Value="download"/>
+                            <Setter TargetName="PART_ImportButton" Property="Content" Value="Import..."/>
+                            <Setter TargetName="PART_ImportButton" Property="Margin" Value="6,0,0,0"/>
+                            <Setter TargetName="PART_CompileButton" Property="Style" Value="{DynamicResource UnrealFilledButtonStyle}"/>
+                            <Setter TargetName="PART_CompileButton" Property="ContentTemplate" Value="{StaticResource ViewIconTextTemplate}"/>
+                            <Setter TargetName="PART_CompileButton" Property="Tag" Value="play"/>
+                            <Setter TargetName="PART_CompileButton" Property="Content" Value="Compile"/>
+                            <Setter TargetName="PART_CompileButton" Property="Margin" Value="6,0,0,0"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -94,13 +120,13 @@
                 <ControlTemplate TargetType="{x:Type local:FrostyLuaEditor}">
                     <Grid>
                         <Grid.RowDefinitions>
-                            <RowDefinition Height="26"/>
+                            <RowDefinition x:Name="toolRow" Height="26"/>
                             <RowDefinition Height="1*"/>
                         </Grid.RowDefinitions>
 
-                        <Border Margin="1">
+                        <Border x:Name="tools" Margin="1">
                             <DockPanel>
-                                <Border Background="{DynamicResource ControlBackground}" CornerRadius="2">
+                                <Border x:Name="tools1" Background="{DynamicResource ControlBackground}" CornerRadius="2">
                                     <StackPanel VerticalAlignment="Center" Orientation="Horizontal" Margin="0,0,6,0">
                                         <Button x:Name="PART_ExportButton" ToolTip="Export Lua bytecode" Margin="6,0,0,0">
                                             <Button.Content>
@@ -135,6 +161,24 @@
                             <codeeditor:CodeEditor x:Name="PART_TextEditor" Grid.Row="1"/>
                         </ScrollViewer>
                     </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="core:EditorLook.IsUnreal" Value="True">
+                            <Setter TargetName="toolRow" Property="Height" Value="40"/>
+                            <Setter TargetName="tools" Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+                            <Setter TargetName="tools" Property="Margin" Value="0"/>
+                            <Setter TargetName="tools1" Property="Background" Value="Transparent"/>
+                            <Setter TargetName="PART_ExportButton" Property="Style" Value="{DynamicResource UnrealFilledButtonStyle}"/>
+                            <Setter TargetName="PART_ExportButton" Property="ContentTemplate" Value="{StaticResource ViewIconTextTemplate}"/>
+                            <Setter TargetName="PART_ExportButton" Property="Tag" Value="upload"/>
+                            <Setter TargetName="PART_ExportButton" Property="Content" Value="Export..."/>
+                            <Setter TargetName="PART_ExportButton" Property="Margin" Value="6,0,0,0"/>
+                            <Setter TargetName="PART_ImportButton" Property="Style" Value="{DynamicResource UnrealFilledButtonStyle}"/>
+                            <Setter TargetName="PART_ImportButton" Property="ContentTemplate" Value="{StaticResource ViewIconTextTemplate}"/>
+                            <Setter TargetName="PART_ImportButton" Property="Tag" Value="download"/>
+                            <Setter TargetName="PART_ImportButton" Property="Content" Value="Import..."/>
+                            <Setter TargetName="PART_ImportButton" Property="Margin" Value="6,0,0,0"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

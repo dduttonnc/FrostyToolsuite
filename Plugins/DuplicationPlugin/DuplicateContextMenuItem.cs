@@ -2,6 +2,7 @@
 using DuplicationPlugin.Windows;
 using Frosty.Controls;
 using Frosty.Core;
+using Frosty.Core.Managers;
 using Frosty.Core.Viewport;
 using Frosty.Core.Windows;
 using FrostySdk;
@@ -146,6 +147,7 @@ namespace DuplicationPlugin
                 if (!entry.IsDirectlyModified)
                 {
                     MeshVariationDb.LoadModifiedVariations();
+                    MeshVariationDb.KeepOriginal(entry.Guid);
                     MeshVariation mvdbVariation = MeshVariationDb.GetVariations(entry.Guid).Variations[0];
                     for (int i = 0; i < newRoot.Materials.Count; i++)
                     {
@@ -682,11 +684,11 @@ namespace DuplicationPlugin
                 {
                     if (dupeResult == true)
                     {
-                        newEntry = App.AssetManager.AddRes(name, resType, entry.ResMeta, reader.ReadToEnd(), entry.EnumerateBundles().ToArray());
+                        newEntry = App.AssetManager.AddRes(name, resType, entry.CurrentMeta, reader.ReadToEnd(), entry.EnumerateBundles().ToArray());
                     }
                     else
                     {
-                        newEntry = App.AssetManager.AddRes(name, resType, entry.ResMeta, reader.ReadToEnd());
+                        newEntry = App.AssetManager.AddRes(name, resType, entry.CurrentMeta, reader.ReadToEnd());
                     }  
                 }
 
@@ -762,6 +764,7 @@ namespace DuplicationPlugin
                         }
                     }
 
+                    ProjectHistory.Name("Duplicate " + entry.Filename);
                     EbxAssetEntry newEntry = extensions[key].DuplicateAsset(entry, newName, newType != null, newType);
                     newAsset = App.AssetManager.GetEbx(newEntry);
                 }

@@ -38,7 +38,8 @@ namespace FrostyEditor.Scenery
         public RoomFile(EbxAssetEntry entry, bool forEditing, EbxAsset asset = null)
         {
             Entry = entry;
-            Asset = asset ?? App.AssetManager.GetEbx(entry);
+            // the project's own copy only gets read here, so Undo doesn't have to know it
+            Asset = asset ?? entry.ModifiedEntry?.DataObject as EbxAsset ?? App.AssetManager.GetEbx(entry);
             if (forEditing && Entry.HasModifiedData && CanChange)
                 Asset = Read(Write(Entry, Asset, EbxWriteFlags.IncludeTransient));
         }

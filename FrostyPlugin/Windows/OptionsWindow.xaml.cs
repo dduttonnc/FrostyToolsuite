@@ -138,7 +138,7 @@ namespace Frosty.Core.Windows
         // [Fork] color theme for Frosty's windows, applied as soon as the options are saved
         [Category("Interface")]
         [DisplayName("Theme")]
-        [Description("Colors of Frosty's windows: Dark (the default), Light, Frosty, Dark Frosty, Original (the classic Frosty greys), Workbench (slate greys with a steel blue), Unreal (near-black greys with blue) or Dragon Age 1 to 4. The new theme shows as soon as the options are saved.")]
+        [Description("Only changes the colors of Frosty's windows. Where things are is picked under Layout. The themes are Dark (the default), Light, Frosty, Dark Frosty, Original (the classic Frosty greys), Workbench (slate greys with a steel blue), Unreal (near-black greys with blue) or Dragon Age 1 to 4. The new theme shows as soon as the options are saved.")]
         [EbxFieldMeta(EbxFieldType.Struct)]
         [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
         public CustomComboData<string, string> Theme { get; set; }
@@ -151,11 +151,16 @@ namespace Frosty.Core.Windows
         [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
         public CustomComboData<string, string> DragonAgeDayTheme { get; set; }
 
-        private const string DragonAgeDayOff = "Off";
+        protected const string DragonAgeDayOff = "Off";
+
+        // [Fork] the Editor's Unreal layout has a theme of its own, so the Original layout and the Mod Manager keep theirs
+        protected static string ThemeKey => App.PluginManager?.ManagerType == PluginManagerType.Editor && EditorOptionsData.GetLayout() == EditorOptionsData.UnrealLayout ? "EditorUnrealTheme" : "Theme";
+
+        protected static string GetTheme() => Config.Get<string>(ThemeKey, ThemeKey == "Theme" ? FrostyThemeManager.DefaultTheme : "Unreal");
 
         public static void ApplyTheme()
         {
-            string theme = Config.Get<string>("Theme", FrostyThemeManager.DefaultTheme);
+            string theme = GetTheme();
             string dayTheme = Config.Get<string>("DragonAgeDayTheme", FrostyThemeManager.DragonAgeDayDefaultTheme);
             if (FrostyThemeManager.IsDragonAgeDayEvent && Array.IndexOf(FrostyThemeManager.DragonAgeDayThemes, dayTheme) >= 0)
                 theme = dayTheme;
@@ -322,7 +327,7 @@ namespace Frosty.Core.Windows
 
             List<string> themeNames = FrostyThemeManager.ThemeNames.ToList();
             Theme = new CustomComboData<string, string>(themeNames, themeNames.Select((t, i) => FrostyThemeManager.ThemeDisplayNames[i] + ((t == FrostyThemeManager.DefaultTheme) ? " (default)" : "")).ToList());
-            Theme.SelectedIndex = Math.Max(0, themeNames.IndexOf(Config.Get<string>("Theme", FrostyThemeManager.DefaultTheme)));
+            Theme.SelectedIndex = Math.Max(0, themeNames.IndexOf(GetTheme()));
 
             List<string> dayThemes = FrostyThemeManager.DragonAgeDayThemes.ToList();
             List<string> dayThemeNames = dayThemes.Select((t, i) => FrostyThemeManager.ThemeDisplayNames[themeNames.IndexOf(t)] + ((t == FrostyThemeManager.DragonAgeDayDefaultTheme) ? " (default)" : "")).ToList();
@@ -359,7 +364,7 @@ namespace Frosty.Core.Windows
             Config.Add("WorkerThreads", WorkerThreads.SelectedValue);
             Config.Add("WorkerPriority", WorkerPriority.SelectedValue);
             Config.Add("ProgressView", ProgressView.SelectedValue);
-            Config.Add("Theme", Theme.SelectedValue);
+            Config.Add(ThemeKey, Theme.SelectedValue);
             Config.Add("DragonAgeDayTheme", DragonAgeDayTheme.SelectedValue);
             Config.Add("ColumnDividers", ColumnDividers);
             Config.Add("SmoothResize", SmoothResize);
@@ -391,12 +396,117 @@ namespace Frosty.Core.Windows
             new[] { "Launch", nameof(UseSteamProtocol), nameof(DisableShaderCacheSymLink), nameof(DisableLaunchProcessCheck), nameof(TerminateStuckGame), nameof(CommandLineArgs) },
             new[] { "Mods & ModData", nameof(MaxCasFileSize), nameof(UseAltSymLink) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
-            new[] { "Interface", nameof(Theme), nameof(DragonAgeDayTheme), nameof(ColumnDividers), nameof(SmoothResize), nameof(ProgressView) },
+            new[] { "Interface", nameof(Layout), nameof(StartWith), nameof(Snapping), nameof(TilePictures), nameof(PreviewTab), nameof(Theme), nameof(DragonAgeDayTheme), nameof(ColumnDividers), nameof(SmoothResize), nameof(ProgressView) },
             new[] { "Performance", nameof(WorkerPriority), nameof(WorkerThreads) },
             new[] { "Updates", nameof(UpdateCheck) },
         };
 
         public string[][] GetCategoryLayout() => categoryLayout;
+
+        // [Fork] how the main window is laid out, changed as soon as the options are saved
+        [Category("Interface")]
+        [DisplayName("Layout")]
+        [Description("How the Editor's main window is laid out. Original (default) is the window as it always was. Unreal has a Content Browser along the bottom, a big view of the open asset and panels you can drag to any place, into tabs or out into windows of their own on other monitors. Each layout remembers its own theme. The change shows as soon as the options are saved, and open assets stay open.")]
+        [EbxFieldMeta(EbxFieldType.Struct)]
+        [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
+        public CustomComboData<string, string> Layout { get; set; }
+
+        [Category("Interface")]
+        [DisplayName("Start With")]
+        [Description("Where the panels of the Unreal layout are when the Editor starts. The way it was left (default) brings everything back where it was when you closed the Editor. Pick one of your saved layouts to start with that one every time, with all of its windows and monitors. You save them in the Layout menu at the bottom right. A layout that gets deleted counts as the way it was left.")]
+        [EbxFieldMeta(EbxFieldType.Struct)]
+        [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
+        public CustomComboData<string, string> StartWith { get; set; }
+
+        [Category("Interface")]
+        [DisplayName("Snap Floating Panels")]
+        [Description("How panels in windows of their own line up while you drag them. Snap (default) pulls them to the edges of other panels and of the monitor, and they keep their size. Snap and match the size also gives a panel the height of the one it lands beside, or the width of the one it lands above or below. A blue outline shows where it will land. Take a panel to the edge of the monitor or between two others and they make room for it. Panels side by side also share their border when you pull it. Hold Alt to place or resize a panel freely, or Shift to match the size just this once. With Off, Windows does its own snapping.")]
+        [EbxFieldMeta(EbxFieldType.Struct)]
+        [Editor(typeof(FrostyLocalizationLanguageDataEditor))]
+        public CustomComboData<string, string> Snapping { get; set; }
+
+        public const string SnapOff = "Off";
+        public const string SnapOnly = "Snap";
+        public const string SnapAndMatch = "Match";
+        private const string SnappingKey = "EditorSnapping";
+        private static readonly List<string> snappingValues = new List<string>() { SnapOff, SnapOnly, SnapAndMatch };
+
+        public static string GetSnapping()
+        {
+            string snapping = Config.Get<string>(SnappingKey, SnapOnly);
+            return snappingValues.Contains(snapping) ? snapping : SnapOnly;
+        }
+
+        public static void SetSnapping(string snapping) => Config.Add(SnappingKey, snapping);
+
+        [Category("Interface")]
+        [DisplayName("Pictures on the Tiles")]
+        [Description("The tiles of the Content Browser show the textures themselves (default). They are read while you scroll, so turn it off when the game is on a slow drive. Only the Unreal layout has tiles.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool TilePictures { get; set; } = true;
+
+        private const string TilePicturesKey = "EditorTilePictures";
+
+        public static bool GetTilePictures() => Config.Get(TilePicturesKey, true);
+
+        [Category("Interface")]
+        [DisplayName("One Preview Tab")]
+        [Description("Assets you open to look around share one tab, with its name in italics, so the Editor doesn't fill up with tabs. Click the pin on the tab to keep it, or middle-click an asset to open it in a tab of its own. Assets your project changes always get a normal tab. Turn it off to open every asset in a tab of its own. The Unreal layout starts with it on, the Original layout with it off.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool PreviewTab { get; set; } = GetLayout() == UnrealLayout;
+
+        private const string PreviewTabKey = "EditorPreviewTab";
+
+        public static bool GetPreviewTab() => Config.Get(PreviewTabKey, GetLayout() == UnrealLayout);
+
+        // the saved arrangements of the panels. A field, since the options page would list a property as a setting
+        public static Func<IEnumerable<string>> SavedLayouts = () => new string[0];
+
+        private const string StartLayoutKey = "EditorStartLayout";
+
+        public static string GetStartLayout() => SavedLayouts().FirstOrDefault(name => name == Config.Get<string>(StartLayoutKey, "")) ?? "";
+
+        public static void SetStartLayout(string name)
+        {
+            if (string.IsNullOrEmpty(name))
+                Config.Remove(StartLayoutKey);
+            else
+                Config.Add(StartLayoutKey, name);
+        }
+
+        public const string OriginalLayout = "Original";
+        public const string UnrealLayout = "Unreal";
+        private const string LayoutKey = "EditorLayout";
+        private static readonly List<string> layoutValues = new List<string>() { OriginalLayout, UnrealLayout };
+
+        public static string GetLayout()
+        {
+            string layout = Config.Get<string>(LayoutKey, OriginalLayout);
+            return layoutValues.Contains(layout) ? layout : OriginalLayout;
+        }
+
+        public static void SetLayout(string layout) => Config.Add(LayoutKey, layout);
+
+        public static string GetThemeOf(string layout) => layout == UnrealLayout ? Config.Get<string>("EditorUnrealTheme", "Unreal") : Config.Get<string>("Theme", FrostyThemeManager.DefaultTheme);
+
+        // during Dragon Age Day the event theme would win at the next start, so a pick also sets the event's theme
+        public static void SetTheme(string theme)
+        {
+            Config.Add(ThemeKey, theme);
+            if (FrostyThemeManager.IsDragonAgeDayEvent)
+                Config.Add("DragonAgeDayTheme", Array.IndexOf(FrostyThemeManager.DragonAgeDayThemes, theme) >= 0 ? theme : DragonAgeDayOff);
+            FrostyThemeManager.Apply(theme);
+        }
+
+        public static bool OpensProjects() => CheckFileAssociation();
+
+        public static void SetOpensProjects(bool value)
+        {
+            if (value)
+                CreateFileAssociation();
+            else
+                RemoveFileAssociation();
+        }
 
         // [Fork] off gives the old behaviour: the Editor keeps its own copy of every setting
         [Category("Editor")]
@@ -549,6 +659,18 @@ namespace Frosty.Core.Windows
                 Language = new CustomComboData<string, string>(emptyLangs, emptyLangs);
             }
 
+            Layout = new CustomComboData<string, string>(layoutValues, layoutValues.Select(name => name == OriginalLayout ? name + " (default)" : name).ToList());
+            Layout.SelectedIndex = layoutValues.IndexOf(GetLayout());
+
+            List<string> starts = new[] { "" }.Concat(SavedLayouts()).ToList();
+            StartWith = new CustomComboData<string, string>(starts, starts.Select(name => name == "" ? "The way it was left (default)" : name).ToList());
+            StartWith.SelectedIndex = starts.IndexOf(GetStartLayout());
+
+            Snapping = new CustomComboData<string, string>(snappingValues, new List<string>() { "Off", "Snap (default)", "Snap and match the size" });
+            Snapping.SelectedIndex = snappingValues.IndexOf(GetSnapping());
+            TilePictures = GetTilePictures();
+            PreviewTab = GetPreviewTab();
+
             AutosaveEnabled = Config.Get<bool>("AutosaveEnabled", true);
             AutosavePeriod = Config.Get<int>("AutosavePeriod", 5);
             AutosaveMaxSaves = Config.Get<int>("AutosaveMaxCount", 10);
@@ -580,8 +702,25 @@ namespace Frosty.Core.Windows
 
         public override void Save()
         {
+            // only a pick is kept, else each layout goes on with its own default
+            if (PreviewTab != GetPreviewTab())
+                Config.Add(PreviewTabKey, PreviewTab);
+
+            // a theme picked together with the layout goes to the new layout, else each keeps its own
+            bool isOtherTheme = Theme.SelectedValue != GetTheme();
+            if (Layout.SelectedValue != GetLayout())
+            {
+                if (!isOtherTheme)
+                    Config.Add(ThemeKey, Theme.SelectedValue);
+                SetLayout(Layout.SelectedValue);
+                if (!isOtherTheme)
+                    Theme.SelectedIndex = Math.Max(0, Theme.Values.IndexOf(GetTheme()));
+            }
             base.Save();
             
+            SetStartLayout(StartWith.SelectedValue);
+            SetSnapping(Snapping.SelectedValue);
+            Config.Add(TilePicturesKey, TilePictures);
             Config.Add("AutosaveEnabled", AutosaveEnabled);
             Config.Add("AutosavePeriod", AutosavePeriod);
             Config.Add("AutosaveMaxCount", AutosaveMaxSaves);
@@ -1643,30 +1782,28 @@ namespace Frosty.Core.Windows
         private void OptionsWindow_Loaded(object sender, RoutedEventArgs e)
         {
             LoadPages();
+            if (Start != null)
+            {
+                ReselectSidebar(Start.Page);
+                sidebarSearchBox.Text = Start.Name;
+            }
             SharedConfig.Changed += SharedConfig_Changed;
         }
 
         // [Fork] the other tool saved a shared setting while this window was open, so show the new values
         private void SharedConfig_Changed(object sender, EventArgs e)
         {
-            int selected = optionsTabControl.SelectedIndex;
             string selectedEntry = pickedEntry?.Name;
             Config.Add(FoldedGroupsKey, GetFoldedGroups());
             optionDataList.Clear();
             pages.Clear();
-            optionsTabControl.Items.Clear();
             ClearSidebar();
             LoadPages();
-            if (sidebar)
-                ReselectSidebar(selectedEntry);
-            else
-                optionsTabControl.SelectedIndex = Math.Max(0, Math.Min(selected, optionsTabControl.Items.Count - 1));
+            ReselectSidebar(selectedEntry);
         }
 
-        // [Fork] folded groups are remembered, as "page/group" entries; the sidebar page keeps its own
-        private string FoldedGroupsKey => sidebar ? "OptionsSidebarFoldedGroups" : "OptionsFoldedGroups";
-        // [Fork] once for everyone: every group starts folded except Launch, then the folds are remembered as before
-        private const string FoldedOnceKey = "OptionsFoldedOnce";
+        // [Fork] folded groups are remembered, as "page/group" entries
+        private const string FoldedGroupsKey = "OptionsSidebarFoldedGroups";
 
         private string GetFoldedGroups()
         {
@@ -1676,10 +1813,9 @@ namespace Frosty.Core.Windows
             return string.Join("|", folded);
         }
 
-        private void LoadPages()
+        private static List<OptionsExtension> CreateOptions()
         {
-            string[] foldedGroups = Config.Get<string>(FoldedGroupsKey, "").Split('|');
-            bool foldOnce = !sidebar && !Config.Get<bool>(FoldedOnceKey, false);
+            List<OptionsExtension> optionDataList = new List<OptionsExtension>();
 
             // Add default settings
             if (App.PluginManager.IsManagerType(PluginManagerType.Editor))
@@ -1700,42 +1836,33 @@ namespace Frosty.Core.Windows
             // Add plugin settings
             foreach (var optionExtType in App.PluginManager.OptionsExtensions)
                 optionDataList.Add((OptionsExtension)Activator.CreateInstance(optionExtType));
+            return optionDataList;
+        }
+
+        private void LoadPages()
+        {
+            string[] foldedGroups = Config.Get<string>(FoldedGroupsKey, "").Split('|');
+            optionDataList.AddRange(CreateOptions());
 
             foreach (var optionData in optionDataList)
             {
                 optionData.Load();
 
-                FrostyPropertyGrid pg = new FrostyPropertyGrid() { Object = optionData, DescriptionResizable = true, FilterDisplayText = true, FoldButtons = !sidebar, FilterBarVisible = !sidebar };
+                FrostyPropertyGrid pg = new FrostyPropertyGrid() { Object = optionData, DescriptionResizable = true, FilterDisplayText = true, FilterBarVisible = false };
                 pg.MarkSaved();
                 pg.SetBinding(FrostyPropertyGrid.DescriptionHeightProperty, new Binding(nameof(DescriptionHeight)) { Source = this, Mode = BindingMode.TwoWay });
 
-                string header = (string)new OptionsDisplayNameToStringConverter().Convert(optionData, null, null, null);
+                string header = HeaderOf(optionData);
                 string page = header + "/";
-                if (foldOnce)
-                    pg.SetCollapsedCategories(pg.GetCategoryNames().Where(group => group != "Launch").ToList());
-                else
-                    pg.SetCollapsedCategories(foldedGroups.Where(group => group.StartsWith(page)).Select(group => group.Substring(page.Length)).ToList());
+                pg.SetCollapsedCategories(foldedGroups.Where(group => group.StartsWith(page)).Select(group => group.Substring(page.Length)).ToList());
                 pages.Add(new KeyValuePair<string, FrostyPropertyGrid>(header, pg));
 
                 if (optionData is ModManagerOptionsData)
                     LockThemes(pg);
-                if (sidebar)
-                    AddSidebarPage(header, pg, optionData);
-                else
-                    optionsTabControl.Items.Add(new FrostyTabItem { Header = header, Content = pg });
+                AddSidebarPage(header, pg, optionData);
             }
 
-            if (foldOnce)
-            {
-                Config.Add(FoldedOnceKey, true);
-                Config.Add(FoldedGroupsKey, GetFoldedGroups());
-                Config.Save();
-            }
-
-            if (sidebar)
-                ReselectSidebar(Config.Get<string>(SidebarPageKey, ""));
-            else
-                optionsTabControl.SelectedIndex = 0;
+            ReselectSidebar(Config.Get<string>(SidebarPageKey, ""));
         }
 
         private void cancelButton_Click(object sender, RoutedEventArgs e)

@@ -15,6 +15,7 @@ using FrostySdk.Attributes;
 using Frosty.Hash;
 using Frosty.Core.Controls;
 using Frosty.Core;
+using Frosty.Core.Managers;
 using Frosty.Core.Controls.Editors;
 using Frosty.Core.Windows;
 using SharpDX;
@@ -220,7 +221,7 @@ namespace MeshSetPlugin
         [Category("Camera")]
         [DisplayName("Speed Multiplier")]
         [Editor(typeof(FrostySliderEditor))]
-        [SliderMinMax(1.0f, 8.0f, 1.0f, 1.0f, true)]
+        [SliderMinMax(0.25f, 4.0f, 0.25f, 0.25f, true)]
         [EbxFieldMeta(EbxFieldType.Float32)]
         public float CameraSpeedMultiplier { get; set; } = 1.0f;
 
@@ -681,7 +682,7 @@ namespace MeshSetPlugin
 #if FROSTY_DEVELOPER
     [TemplatePart(Name = PART_RenderDocButton, Type = typeof(Button))]
 #endif
-    public class FrostyMeshSetEditor : FrostyAssetEditor
+    public partial class FrostyMeshSetEditor : FrostyAssetEditor
     {
         public struct MeshSetElementItem
         {
@@ -747,11 +748,13 @@ namespace MeshSetPlugin
         public FrostyMeshSetEditor()
             : base(null)
         {
+            InitView();
         }
 
         public FrostyMeshSetEditor(ILogger inLogger)
             : base(inLogger)
         {
+            InitView();
         }
 
         public override void OnApplyTemplate()
@@ -787,6 +790,7 @@ namespace MeshSetPlugin
 
             m_variationsComboBox = GetTemplateChild(PART_VariationComboBox) as ComboBox;
             m_variationsComboBox.SelectionChanged += VariationsComboBox_SelectionChanged;
+            ((UIElement)GetTemplateChild("PART_VariationTiles")).PreviewMouseLeftButtonUp += Tiles_PreviewMouseLeftButtonUp;
 
             m_meshTabContent = GetTemplateChild(PART_MeshTabContent) as FrostyDetachedTabControl;
             m_meshTabControl = GetTemplateChild(PART_MeshTabControl) as FrostyTabControl;
@@ -808,13 +812,17 @@ namespace MeshSetPlugin
                 int lodIdx = GetArrayIndexFromPath("Lods", e.Item.Path);
                 int sectionIdx = GetArrayIndexFromPath("Sections", e.Item.Path);
 
-                if (e.Item.Name == "Highlight")
+                // [Editor fix] by the section itself, the preview counts them in its own way
+                MeshSectionRow row = FindSection(lodIdx, sectionIdx);
+                if (row != null && e.Item.Name == "Highlight")
                 {
-                    m_screen.SetMeshSectionSelected(0, lodIdx, sectionIdx, (bool)e.NewValue);
+                    m_screen.SetMeshSectionSelected(0, lodIdx, row.Section, (bool)e.NewValue);
+                    row.Refresh();
                 }
-                else if (e.Item.Name == "Visible")
+                else if (row != null && e.Item.Name == "Visible")
                 {
-                    m_screen.SetMeshSectionVisible(0, lodIdx, sectionIdx, (bool)e.NewValue);
+                    m_screen.SetMeshSectionVisible(0, lodIdx, row.Section, (bool)e.NewValue);
+                    row.Refresh();
                 }
             }
         }
@@ -979,7 +987,9 @@ namespace MeshSetPlugin
 #endif
             else if (e.Item.Name.Contains("CameraSpeedMultiplier"))
             {
-                m_screen.camera?.SetMoveScaler((float)Math.Pow(m_previewSettings.CameraSpeedMultiplier, 5));
+                m_screen.CameraSpeed = m_previewSettings.CameraSpeedMultiplier;
+                ShowCameraSpeed();
+                KeepCameraSpeed();
             }
             else if (e.Item.Name.Contains("ColorLookupTable"))
             {
@@ -1133,6 +1143,7 @@ namespace MeshSetPlugin
             m_selectedVariationsIndex = m_variationsComboBox.SelectedIndex;
             MeshSetVariationDetails variation = m_variations[m_selectedVariationsIndex];
             m_pgDetails.SetClass(variation);
+            ShowPickedVariation();
         }
 
         private void ExtractButton_Click(object sender, RoutedEventArgs e)
@@ -1222,16 +1233,20 @@ namespace MeshSetPlugin
         {
             if (m_pgDetails.SelectedClass is MeshSetVariationDetails variation && variation.Preview)
             {
-                m_screen.LoadMaterials(0, GetVariation(variation));
+                ShowVariation(variation);
             }
         }
 
         protected override void InvokeOnAssetModified()
         {
             base.InvokeOnAssetModified();
-            if (m_selectedPreviewIndex != -1)
+            if (m_selectedPreviewIndex != -1 && m_selectedPreviewIndex < m_variations.Count)
             {
-                m_screen.LoadMaterials(0, GetVariation(m_selectedPreviewIndex));
+                ShowVariation(m_variations[m_selectedPreviewIndex]);
+            }
+            else
+            {
+                UpdateCompare();
             }
         }
 
@@ -1245,16 +1260,16 @@ namespace MeshSetPlugin
             m_screen.RenderMode = (DebugRenderMode)m_renderModeComboBox.SelectedIndex;
         }
 
-        private MeshSet LoadMeshSet()
+        private static MeshSet LoadMeshSet(dynamic root)
         {
-            ulong resRid = ((dynamic)RootObject).MeshSetResource;
+            ulong resRid = root.MeshSetResource;
             ResAssetEntry rEntry = App.AssetManager.GetResEntry(resRid);
 
             MeshSet meshSet = App.AssetManager.GetResAs<MeshSet>(rEntry);
             // not needed?
             if (ProfilesLibrary.IsLoaded(ProfileVersion.Madden19, ProfileVersion.Madden20))
             {
-                meshSet.TangentSpaceCompressionType = (TangentSpaceCompressionType)((dynamic)RootObject).TangentSpaceCompressionType;
+                meshSet.TangentSpaceCompressionType = (TangentSpaceCompressionType)root.TangentSpaceCompressionType;
             }
             return meshSet;
         }
@@ -1263,7 +1278,7 @@ namespace MeshSetPlugin
         {
             if (m_firstTimeLoad)
             {
-                m_meshSet = LoadMeshSet();
+                m_meshSet = LoadMeshSet(RootObject);
 
                 m_meshGuid = App.AssetManager.GetEbxEntry(m_meshSet.FullName).Guid;
 
@@ -1299,6 +1314,7 @@ namespace MeshSetPlugin
                         }
                     }
 
+                    MeshVariationDb.KeepOriginal(m_meshGuid);
                     MeshSetVariationDetails variation = m_variations[0];
                     int index = 0;
 
@@ -1318,28 +1334,63 @@ namespace MeshSetPlugin
                 }
 
                 m_firstTimeLoad = false;
+                UpdateCompare();
+            }
+            else
+            {
+                RefreshLook();
             }
 
             UpdateControls();
         }
 
+        private void NameMaterials()
+        {
+            dynamic materials = ((dynamic)RootObject).Materials;
+            foreach (MeshSetLod lod in m_meshSet.Lods)
+            {
+                foreach (MeshSetSection section in lod.Sections.Where(s => lod.IsSectionRenderable(s) && s.PrimitiveCount > 0))
+                {
+                    if (section.MaterialId < materials.Count && materials[section.MaterialId].Internal != null)
+                        materials[section.MaterialId].Internal.__Id = section.Name;
+                }
+            }
+        }
+
+        // [Fork] after an undo of values, which also takes the names back
+        public override bool ShowRestored()
+        {
+            // there the tab adds the textures to the materials as it opens
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.StarWarsBattlefrontII))
+                return false;
+            if (m_firstTimeLoad)
+                return true;
+            NameMaterials();
+            RefreshValues();
+            return true;
+        }
+
         private void UpdateMeshSettings()
         {
+            NameMaterials();
             m_meshSettings = new MeshSetMeshSettings();
             dynamic materials = ((dynamic)RootObject).Materials;
+            List<List<MeshSetSection>> shownSections = new List<List<MeshSetSection>>();
 
             foreach (MeshSetLod lod in m_meshSet.Lods)
             {
                 PreviewMeshLodData lodData = new PreviewMeshLodData() { Name = lod.ShortName };
+                shownSections.Add(new List<MeshSetSection>());
                 foreach (MeshSetSection section in lod.Sections)
                 {
                     if (lod.IsSectionRenderable(section) && section.PrimitiveCount > 0)
                     {
                         dynamic material = materials[section.MaterialId].Internal;
-                        material.__Id = section.Name;
 
-                        PreviewMeshSectionData sectionData = new PreviewMeshSectionData() { Visible = true, MaterialId = materials[section.MaterialId], MaxBonesPerVertex = section.BonesPerVertex };
+                        EbxAssetEntry shader = App.AssetManager.GetEbxEntry(((PointerRef)material.Shader.Shader).External.FileGuid);
+                        PreviewMeshSectionData sectionData = new PreviewMeshSectionData() { Visible = !DeadSpaceMaterials.IsHiddenAtFirst(shader), MaterialId = materials[section.MaterialId], MaxBonesPerVertex = section.BonesPerVertex };
                         lodData.Sections.Add(sectionData);
+                        shownSections[shownSections.Count - 1].Add(section);
 
                         foreach (var elem in section.GeometryDeclDesc[0].Elements)
                         {
@@ -1380,6 +1431,7 @@ namespace MeshSetPlugin
             }
 
             m_pgMeshSettings.SetClass(m_meshSettings);
+            FillParts(shownSections);
         }
 
         private MeshRenderAnim LoadAnim(string name)
@@ -1700,6 +1752,7 @@ namespace MeshSetPlugin
 
             m_variationsComboBox.ItemsSource = m_variations;
             m_variationsComboBox.SelectedIndex = m_selectedVariationsIndex;
+            FillVariations();
         }
 
         private MeshMaterialCollection GetVariation(int index)
@@ -1732,7 +1785,10 @@ namespace MeshSetPlugin
             }
 
             m_selectedPreviewIndex = newSelectedIndex;
-            return new MeshMaterialCollection(asset, variation.Variation);
+            MarkPreviewed();
+            shownDetails = variation;
+            shownMaterials = new MeshMaterialCollection(asset, variation.Variation);
+            return shownMaterials;
         }
 
         private List<MeshSetVariationDetails> LoadVariations()
@@ -2156,6 +2212,7 @@ namespace MeshSetPlugin
                         unfixed.Clear();
                         folded.Clear();
                         report.Clear();
+                        ProjectHistory.Name("Import into {0}");
                         bool imported = false;
 
                         Application.Current.Dispatcher.Invoke(() =>
@@ -2179,7 +2236,7 @@ namespace MeshSetPlugin
                                         : "Nothing was imported, the mesh is as it was.");
                                     try
                                     {
-                                        m_meshSet = LoadMeshSet();
+                                        m_meshSet = LoadMeshSet(RootObject);
                                     }
                                     catch (Exception reloadExp)
                                     {
@@ -2262,6 +2319,8 @@ namespace MeshSetPlugin
             }
 
             m_screen.CurrentLOD = m_lodComboBox.SelectedIndex;
+            ShownLod = m_lodComboBox.SelectedIndex;
+            OnShownLodChanged();
         }
 
         public override void Closed()

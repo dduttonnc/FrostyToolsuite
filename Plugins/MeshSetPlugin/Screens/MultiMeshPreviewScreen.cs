@@ -5,8 +5,11 @@ using MeshSetPlugin.Render;
 using MeshSetPlugin.Resources;
 using SharpDX;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
+using Frosty.Core;
 using FrostySdk.Managers.Entries;
 using DXUT = Frosty.Core.Viewport.DXUT;
 
@@ -43,7 +46,10 @@ namespace MeshSetPlugin.Screens
 
         private int currentMeshId = 0;
         private int currentLightId = 0;
-        private Queue<RenderAction> renderTasks = new Queue<RenderAction>();
+        private ConcurrentQueue<RenderAction> renderTasks = new ConcurrentQueue<RenderAction>();
+
+        // [Fork] the game's version of the first mesh while they are compared, drawn left of the line
+        private MeshAndPreviewContainer gameMesh;
 
         // @temp
         private MeshRenderAnim anim;
@@ -74,10 +80,100 @@ namespace MeshSetPlugin.Screens
                 // [Editor fix] this task runs again when it was stopped right after the add
                 renderMeshes.RemoveAll((MeshAndPreviewContainer a) => a == null || a.MeshId == meshId);
                 renderMeshes.Add(new MeshAndPreviewContainer(meshId, mesh, renderMesh, transform, materials));
+                CopySectionStates();
                 IsLoading = false;
             });
 
             return currentMeshId++;
+        }
+
+        // [Fork] it comes from the render thread
+        public Action<Exception> GameMeshFailed { get; set; }
+
+        // [Fork] null takes it away again
+        public void SetGameMesh(MeshSet mesh, MeshMaterialCollection materials = null, MeshRenderSkeleton skeleton = null)
+        {
+            renderTasks.Enqueue((RenderCreateState state) =>
+            {
+                MeshAndPreviewContainer newMesh = null;
+                if (mesh != null)
+                {
+                    try
+                    {
+                        using (App.AssetManager.ReadOriginals())
+                        {
+                            newMesh = new MeshAndPreviewContainer(-1, mesh, new MeshRenderMesh(state, mesh, materials, skeleton), Matrix.Identity, materials);
+                        }
+                    }
+                    catch (Exception e) when (!(e.GetBaseException() is ThreadAbortException))
+                    {
+                        // the own mesh stays
+                        GameMeshFailed?.Invoke(e);
+                    }
+                }
+
+                MeshAndPreviewContainer oldMesh = gameMesh;
+                gameMesh = newMesh;
+                oldMesh?.Preview.UnloadTextures(state);
+                oldMesh?.Preview.Dispose();
+                CopySectionStates();
+            });
+        }
+
+        public void LoadGameMaterials(MeshMaterialCollection materials)
+        {
+            renderTasks.Enqueue((RenderCreateState state) =>
+            {
+                using (App.AssetManager.ReadOriginals())
+                {
+                    gameMesh?.Preview.SetMaterials(state, materials);
+                }
+            });
+        }
+
+        private void CopySectionStates()
+        {
+            MeshAndPreviewContainer first = renderMeshes.FirstOrDefault();
+            if (gameMesh == null || first == null)
+            {
+                return;
+            }
+
+            int lodId = 0;
+            foreach (MeshRenderLod lod in first.Preview.LODs)
+            {
+                foreach (MeshRenderSection section in lod.Sections)
+                {
+                    MeshRenderSection gameSection = GetGameSection(lodId, section.MeshSection);
+                    if (gameSection != null)
+                    {
+                        gameSection.IsVisible = section.IsVisible;
+                        gameSection.IsSelected = section.IsSelected;
+                    }
+                }
+                lodId++;
+            }
+        }
+
+        // an import can change the order of the sections and leave some out
+        private MeshRenderSection GetGameSection(int lodId, MeshSetSection meshSection)
+        {
+            MeshAndPreviewContainer game = gameMesh;
+            if (game == null || lodId >= game.Mesh.Lods.Count)
+            {
+                return null;
+            }
+
+            // several sections can have the same name and material, then it goes by their order
+            bool IsAlike(MeshRenderSection a) => a.MeshSection.Name == meshSection.Name && a.MeshSection.MaterialId == meshSection.MaterialId;
+            List<MeshRenderSection> alike = game.Preview.GetLod(lodId).Sections.Where(IsAlike).ToList();
+            if (alike.Count == 0)
+            {
+                return game.Preview.GetLod(lodId).Sections.FirstOrDefault((MeshRenderSection a) => a.MeshSection.Name == meshSection.Name);
+            }
+
+            int index = renderMeshes[0].Preview.GetLod(lodId).Sections.Where(IsAlike).ToList().FindIndex((MeshRenderSection a) => a.MeshSection == meshSection);
+            return index < 0 ? alike[0] : index < alike.Count ? alike[index] : null;
         }
 
         public int AddLight(LightRenderType type, Matrix transform, Vector3 color, float intensity, float attenuationRadius, float sphereRadius)
@@ -186,28 +282,36 @@ namespace MeshSetPlugin.Screens
             });
         }
 
-        public void SetMeshSectionSelected(int meshId, int lodId, int sectionId, bool newSelected)
+        public void SetMeshSectionSelected(int meshId, int lodId, MeshSetSection meshSection, bool newSelected)
         {
-            MeshRenderSection section = GetSection(meshId, lodId, sectionId);
+            MeshRenderSection section = GetSection(meshId, lodId, meshSection);
             if (section != null)
             {
                 section.IsSelected = newSelected;
             }
+            if (meshId == 0 && GetGameSection(lodId, meshSection) is MeshRenderSection gameSection)
+            {
+                gameSection.IsSelected = newSelected;
+            }
         }
 
-        public void SetMeshSectionVisible(int meshId, int lodId, int sectionId, bool newVisible)
+        public void SetMeshSectionVisible(int meshId, int lodId, MeshSetSection meshSection, bool newVisible)
         {
-            MeshRenderSection section = GetSection(meshId, lodId, sectionId);
+            MeshRenderSection section = GetSection(meshId, lodId, meshSection);
             if (section != null)
             {
                 section.IsVisible = newVisible;
             }
+            if (meshId == 0 && GetGameSection(lodId, meshSection) is MeshRenderSection gameSection)
+            {
+                gameSection.IsVisible = newVisible;
+            }
         }
 
-        // [Editor fix] null when the preview has no such mesh, or fewer sections than the mesh
-        private MeshRenderSection GetSection(int meshId, int lodId, int sectionId)
+        // [Editor fix] null when the preview has no such mesh, or left that section out
+        private MeshRenderSection GetSection(int meshId, int lodId, MeshSetSection meshSection)
         {
-            return renderMeshes.Find((MeshAndPreviewContainer a) => a.MeshId == meshId)?.Preview.GetLod(lodId).GetSection(sectionId);
+            return renderMeshes.Find((MeshAndPreviewContainer a) => a.MeshId == meshId)?.Preview.GetLod(lodId).Sections.FirstOrDefault((MeshRenderSection a) => a.MeshSection == meshSection);
         }
 
         public void SetDistantLightProbeTexture(EbxAssetEntry entry)
@@ -288,11 +392,25 @@ namespace MeshSetPlugin.Screens
             //    UnloadTexture(srv);
         }
 
+        // [Fork] 1 is the speed that fits the size of the model
+        private float cameraSpeed = 1;
+        public float CameraSpeed
+        {
+            get => cameraSpeed;
+            set
+            {
+                cameraSpeed = value;
+                camera?.SetMoveScaler(value);
+            }
+        }
+        public Action<int> CameraSpeedAsked { get; set; }
+
         public override void CreateBuffers()
         {
             if (camera == null)
             {
-                camera = new DXUT.FirstPersonCamera();
+                camera = new DXUT.FirstPersonCamera { ModelBounds = CalcWorldBoundingBox, SpeedAsked = steps => CameraSpeedAsked?.Invoke(steps) };
+                camera.SetMoveScaler(cameraSpeed);
                 camera.SetViewParams(new Vector3(0, 1.5f, 4.0f), new Vector3(0, 0, 0));
             }
 
@@ -306,6 +424,8 @@ namespace MeshSetPlugin.Screens
                 mesh.Preview?.Dispose();
             }
             renderMeshes.Clear();
+            gameMesh?.Preview.Dispose();
+            gameMesh = null;
 
             base.DisposeBuffers();
         }
@@ -322,7 +442,7 @@ namespace MeshSetPlugin.Screens
             if (anim != null)
             {
                 anim.Update(timestep);
-                foreach (MeshAndPreviewContainer mesh in renderMeshes)
+                foreach (MeshAndPreviewContainer mesh in AllMeshes())
                 {
                     foreach (MeshRenderSection section in mesh.Preview.GetLod(CurrentLOD).Sections)
                     {
@@ -335,19 +455,19 @@ namespace MeshSetPlugin.Screens
         bool oneTimeAction = true;
         public override void Render()
         {
-            while (renderTasks.Count > 0)
+            while (renderTasks.TryPeek(out RenderAction renderTask))
             {
                 try
                 {
-                    renderTasks.Peek().Invoke(RenderCreateState);
+                    renderTask.Invoke(RenderCreateState);
                 }
                 // [Editor fix] a task stopped by leaving the tab stays in the queue, so the mesh still loads on return
                 catch (Exception e) when (!(e.GetBaseException() is ThreadAbortException))
                 {
-                    renderTasks.Dequeue();
+                    renderTasks.TryDequeue(out _);
                     throw;
                 }
-                renderTasks.Dequeue();
+                renderTasks.TryDequeue(out _);
             }
 
             // @hack
@@ -363,17 +483,24 @@ namespace MeshSetPlugin.Screens
         public override List<MeshRenderInstance> CollectMeshInstances()
         {
             List<MeshRenderInstance> instances = new List<MeshRenderInstance>();
-            foreach (MeshAndPreviewContainer mesh in renderMeshes)
+            foreach (MeshAndPreviewContainer mesh in AllMeshes())
             {
                 MeshRenderLod lod = mesh.Preview.GetLod(CurrentLOD);
                 MeshRenderInstance inst = new MeshRenderInstance()
                 {
                     RenderMesh = lod,
-                    Transform = mesh.Transform
+                    Transform = mesh.Transform,
+                    Side = mesh == gameMesh ? SplitSide.Left : mesh.MeshId == 0 && gameMesh != null ? SplitSide.Right : SplitSide.Both
                 };
                 instances.Add(inst);
             }
             return instances;
+        }
+
+        private IEnumerable<MeshAndPreviewContainer> AllMeshes()
+        {
+            MeshAndPreviewContainer game = gameMesh;
+            return game == null ? renderMeshes : renderMeshes.Concat(new[] { game });
         }
 
         public override List<LightRenderInstance> CollectLightInstances()
@@ -384,10 +511,26 @@ namespace MeshSetPlugin.Screens
         public override void CharTyped(char ch)
         {
             base.CharTyped(ch);
-            if (ch == 'f')
+            if (ch == 'f' || ch == 'F')
             {
-                CenterView();
+                FitView();
             }
+        }
+
+        // [Fork] F as in the Unreal Editor: the whole model, from the side you look at. Home goes back to the first view
+        public void FitView()
+        {
+            renderTasks.Enqueue((RenderCreateState state) =>
+            {
+                if (renderMeshes.Count > 0 && camera is DXUT.FirstPersonCamera fpCamera)
+                {
+                    fpCamera.Fit(CalcWorldBoundingBox());
+                }
+                else if (renderMeshes.Count > 0)
+                {
+                    CenterView();
+                }
+            });
         }
 
         public void CenterView()
@@ -418,7 +561,7 @@ namespace MeshSetPlugin.Screens
             BoundingBox aabb = new BoundingBox();
             int i = 0;
 
-            foreach (MeshAndPreviewContainer mesh in renderMeshes)
+            foreach (MeshAndPreviewContainer mesh in AllMeshes())
             {
                 BoundingBox bb = mesh.Preview.Bounds;
                 bb.Minimum = (bb.Minimum + mesh.Transform.TranslationVector) * new Vector3(-1, 1, 1);

@@ -77,6 +77,12 @@ namespace FrostyEditor.Windows
                 }
             }
 
+            if (LoadProfileWindow.IsLayoutSwitch)
+            {
+                LoadProfileWindow.LayoutSwitched();
+                return;
+            }
+
             // [Editor fix] a project opened from Explorer loads its own game, as in Frosty 1.0.6.3
             if (App.OpenProject)
             {
@@ -387,6 +393,13 @@ namespace FrostyEditor.Windows
             }));
 
             ScanButton.IsEnabled = true;
+        }
+
+        private void LayoutComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            // the drop-down is still closing
+            if (IsLoaded && LayoutComboBox.SelectedIndex > LoadProfileWindow.OriginalLayout)
+                Dispatcher.BeginInvoke(new Action(() => LoadProfileWindow.SwitchLayout(this, LayoutComboBox.SelectedIndex)));
         }
 
         private void CancelButton_OnClick(object sender, RoutedEventArgs e)

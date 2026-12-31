@@ -110,6 +110,11 @@ namespace Frosty.Core
                 binary = ProjectFile.IsBinaryProject(stream);
                 if (binary && !InternalLoad(stream))
                     return false;
+                if (!binary && !IsEarlyProject(stream))
+                {
+                    LoadError = "it is not a Frosty project, or it is damaged";
+                    return false;
+                }
             }
             if (!binary && !LegacyLoad(inFilename))
                 return false;
@@ -119,6 +124,14 @@ namespace Frosty.Core
             if (moved > 0)
                 App.Logger.Log("Moved {0} textures from older Editors onto the game's own chunks so they work on Low and Very Low. Save the project to keep this.", moved);
             return true;
+        }
+
+        // [Editor fix] any other file could be read forever: an early project starts with an unnamed object whose size fits the file
+        private static bool IsEarlyProject(Stream stream)
+        {
+            stream.Position = 0;
+            NativeReader check = new NativeReader(stream);
+            return stream.Length >= 16 && check.ReadByte() == 0x82 && check.Read7BitEncodedLong() <= stream.Length;
         }
 
         // [Fork] set when a project could not be read
@@ -1126,6 +1139,9 @@ namespace Frosty.Core
                     actionHandler = App.PluginManager.GetCustomAssetHandler(test);
                     actionHandler.LoadFromProject(version, reader, typeString);
                 }
+                // [Editor fix] a project that was only opened said it had changes to save
+                foreach (AssetEntry entry in App.AssetManager.EnumerateCustomAssets(typeString, true))
+                    entry.IsDirty = false;
 
                 // @hack: fixes an issue where v11 projects incorrectly wrote a null custom handler
                 if (version < 12)

@@ -1,4 +1,5 @@
 ﻿using Frosty.Controls;
+using Frosty.Core.Managers;
 using Frosty.Core.Windows;
 using FrostySdk;
 using FrostySdk.Interfaces;
@@ -75,6 +76,12 @@ namespace Frosty.Core.Controls
             if (isModified)
             {
                 FrostyAssetEditor editor = o as FrostyAssetEditor;
+                if (editor is FrostyAssetPanel panel)
+                {
+                    panel.Owner.AssetModified = true;
+                    panel.AssetModified = false;
+                    return;
+                }
 
                 editor.asset.Update();
                 App.AssetManager.ModifyEbx(editor.AssetEntry.Name, editor.asset);
@@ -119,6 +126,26 @@ namespace Frosty.Core.Controls
         public FrostyAssetEditor(ILogger inLogger)
         {
             logger = inLogger;
+        }
+
+        // [Fork] the editor of the asset that a control belongs to, also from a panel or a window outside of the editor's tab
+        public static FrostyAssetEditor Of(DependencyObject element)
+        {
+            for (DependencyObject parent = element; parent != null; parent = (parent as FrostyDockableWindow)?.WindowParent ?? VisualTreeHelper.GetParent(parent))
+            {
+                if (parent is FrostyAssetPanel panel)
+                    return panel.Owner;
+                if (parent is FrostyAssetEditor editor)
+                    return editor;
+            }
+            return null;
+        }
+
+        protected void ShareAsset(FrostyAssetEditor owner)
+        {
+            asset = owner.asset;
+            dependentObjects = owner.dependentObjects;
+            AssetEntry = owner.AssetEntry;
         }
 
         public void AddDependentObject(Guid guid)
@@ -197,6 +224,8 @@ namespace Frosty.Core.Controls
                 void Open(FrostyTaskWindow task)
                 {
                     asset = LoadAsset(entry as EbxAssetEntry);
+                    if (!openUnmodifiedData)
+                        ProjectHistory.Current?.Know(asset);
 
                     if (openUnmodifiedData)
                     {
@@ -242,6 +271,35 @@ namespace Frosty.Core.Controls
         public virtual void Closed()
         {
         }
+
+        // [Fork] shows the values of the open asset after Undo or Redo changed them. False when the tab has to be opened again for that
+        public virtual bool ShowRestored()
+        {
+            if (GetType().Assembly != typeof(FrostyAssetEditor).Assembly)
+                return false;
+            RefreshValues();
+            return true;
+        }
+
+        protected void RefreshValues()
+        {
+            FrostyPropertyGrid.RefreshAll(asset);
+            InvokeOnAssetModified();
+        }
+
+        // [Fork] turns Compare on as soon as the asset is loaded, for editors that have it
+        public virtual void StartCompare()
+        {
+        }
+
+        // [Fork] what else the view can show, for Find Anything
+        public virtual IEnumerable<KeyValuePair<string, Action>> GetViewModes() => new KeyValuePair<string, Action>[0];
+
+        // [Fork] starts the import of an editor without an Import button in the toolbar. Over is what the file was dropped on inside the editor
+        public virtual bool ImportDropped(object over) => false;
+
+        // [Fork] text that only goes into the asset with a button, so this tab doesn't close along with others
+        public virtual bool IsUnfinished => false;
 
         public virtual List<ToolbarItem> RegisterToolbarItems()
         {

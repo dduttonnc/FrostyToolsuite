@@ -46,6 +46,13 @@ namespace FrostyEditor
 
         public static string LaunchArgs { get; private set; }
 
+        // the Editor opens with this project
+        internal static void StartWith(string project)
+        {
+            OpenProject = true;
+            LaunchArgs = project;
+        }
+
         private static bool m_openProject;
 
         private FrostyConfiguration m_defaultConfig;
@@ -170,7 +177,7 @@ namespace FrostyEditor
         private static Assembly CurrentDomain_AssemblyResolve(object sender, ResolveEventArgs args)
         {
             string dllName = args.Name.Contains(",") ? args.Name.Substring(0, args.Name.IndexOf(',')) : args.Name;
-            if (dllName.StartsWith("SharpDX") || dllName.StartsWith("Newtonsoft") || dllName.StartsWith("Ookii") || dllName == "Mono.Cecil")
+            if (dllName.StartsWith("SharpDX") || dllName.StartsWith("Newtonsoft") || dllName.StartsWith("Ookii") || dllName == "GongSolutions.WPF.DragDrop" || dllName == "Mono.Cecil")
             {
                 FileInfo fi = new FileInfo(Assembly.GetExecutingAssembly().FullName);
                 return Assembly.LoadFile(fi.DirectoryName + "/ThirdParty/" + dllName + ".dll");
@@ -258,6 +265,7 @@ namespace FrostyEditor
         {
             if (!File.Exists($"{Frosty.Core.App.GlobalSettingsPath}/editor_config.json"))
             {
+                FrostyEditor.Windows.SetupWindow.IsNewUser = !File.Exists("config.json");
                 Config.UpgradeConfigs();
             }
 
@@ -270,6 +278,11 @@ namespace FrostyEditor
             EditorOptionsData.ApplyTheme();
             EditorOptionsData.ApplyColumnDividers();
             EditorOptionsData.ApplySmoothResize();
+            FrostyWindow.HasWideEdges = true;
+            FrostyWindow.SmoothAllEdges = true;
+            ToolTipSwitch.Start();
+            if (LoadProfileWindow.ReadLayout() == LoadProfileWindow.OriginalLayout)
+                StartupUri = new Uri("/FrostyEditor;component/Windows/PrelaunchWindow2.xaml", UriKind.Relative);
 
             //check args to see if it is loading a project
             if (e.Args.Length > 0) {

@@ -180,12 +180,6 @@ namespace ConnectionPlugin.Editors
             return value;
         }
 
-        private FrostyAssetEditor GetParentEditor()
-        {
-            DependencyObject parent = System.Windows.Media.VisualTreeHelper.GetParent(this);
-            while (!(parent.GetType().IsSubclassOf(typeof(FrostyAssetEditor)) || parent is FrostyAssetEditor))
-                parent = System.Windows.Media.VisualTreeHelper.GetParent(parent);
-            return (parent as FrostyAssetEditor);
-        }
+        private FrostyAssetEditor GetParentEditor() => FrostyAssetEditor.Of(this);
     }
 }

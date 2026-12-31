@@ -1,12 +1,17 @@
-﻿using Frosty.Core.Viewport;
+﻿using Frosty.Core;
+using Frosty.Core.Controls;
+using Frosty.Core.Viewport;
 using FrostySdk.Attributes;
 using FrostySdk.Ebx;
 using FrostySdk.IO;
+using FrostySdk.Managers.Entries;
 using FrostySdk.Resources;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using D3D11 = SharpDX.Direct3D11;
 
 namespace TexturePlugin
@@ -272,9 +277,111 @@ namespace TexturePlugin
             }
         }
 
+        // [Fork] a small picture without the alpha, which mostly isn't for see-through parts. Only the small sizes in the file are unpacked
+        public BitmapSource MakePicture(ResAssetEntry entry, PictureOrder order)
+        {
+            int size = order.Size;
+            Texture texture = Texture.ReadHeader(App.AssetManager, entry);
+            ChunkAssetEntry chunk = App.AssetManager.GetChunkEntry(texture.ChunkId);
+            if (chunk == null)
+                return null;
+            order.Uses(chunk);
+            // of a volume the middle slice, of the others the first one. In the file each size has all its slices
+            bool isVolume = texture.Type == TextureType.TT_3d;
+            int slices = Math.Max(1, texture.Type == TextureType.TT_Cube ? 6 : texture.Type == TextureType.TT_CubeArray ? texture.Depth * texture.SliceCount : texture.Depth);
+
+            PackedFile file = new PackedFile(chunk);
+            int mip = 0, width = texture.Width, height = texture.Height;
+            // the file can lack the biggest ones
+            long at = 0, missing = Math.Max(0, texture.ChunkSize - file.Length);
+            while (!isVolume && mip < texture.MipCount - 1 && (Math.Max(width, height) > size || at < missing))
+            {
+                at += texture.MipSizes[mip++] * slices;
+                width = Math.Max(1, width / 2);
+                height = Math.Max(1, height / 2);
+            }
+            at -= missing;
+            int length = (int)texture.MipSizes[mip];
+            if (isVolume)
+            {
+                length /= slices;
+                at += slices / 2 * length;
+            }
+            if (at < 0 || at + length > file.Length)
+                return null;
+
+            byte[] pixels = new byte[length];
+            Array.Copy(file.Read(at, out int start), at - start, pixels, 0, pixels.Length);
+            BitmapSource image = null;
+            using (Texture small = new Texture(TextureType.TT_2d, texture.PixelFormat, (ushort)width, (ushort)height))
+            {
+                small.SetData(pixels);
+                small.CalculateMipData(1, 0, false, (uint)pixels.Length);
+                small.MipSizes[0] = (uint)pixels.Length;
+                small.Flags = texture.Flags;
+                // a PNG has the same pixels, but takes many times as long to pack and unpack
+                if (texture.PixelFormat.StartsWith("BC7") || texture.PixelFormat.StartsWith("BC1") || texture.PixelFormat.StartsWith("BC3"))
+                    image = FromTga(ConvertToImage(small, ImageFormat.TGA), width, height);
+                if (image == null)
+                {
+                    byte[] png = ConvertToImage(small, ImageFormat.PNG);
+                    if (png == null)
+                        return null;
+                    image = BitmapFrame.Create(new MemoryStream(png), BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.OnLoad);
+                    image = new FormatConvertedBitmap(image, PixelFormats.Bgra32, null, 0);
+                }
+            }
+            // without small mips it comes in full size
+            double by = size / (double)Math.Max(width, height);
+            if (by < 1)
+            {
+                image = new TransformedBitmap(image, new ScaleTransform(Math.Max(1, Math.Round(width * by)) / width, Math.Max(1, Math.Round(height * by)) / height));
+                width = image.PixelWidth;
+                height = image.PixelHeight;
+            }
+            byte[] colors = new byte[width * height * 4];
+            image.CopyPixels(colors, width * 4, 0);
+            // gray like in the texture view
+            if (TextureUtils.IsOneChannel(texture.PixelFormat))
+            {
+                for (int i = 0; i < colors.Length; i += 4)
+                    colors[i] = colors[i + 1] = colors[i + 2];
+            }
+            // the icon says more than one slice that is all dark, like the stored light of a room
+            if (slices > 1 && !HasSteps(colors, 0) && !HasSteps(colors, 1) && !HasSteps(colors, 2))
+                return null;
+            // icons can be one color, with their shape only in the alpha
+            PixelFormat format = order.WithAlpha ? PixelFormats.Bgra32 : HasSteps(colors, 0) || HasSteps(colors, 1) || HasSteps(colors, 2) || !HasSteps(colors, 3) ? PixelFormats.Bgr32 : PixelFormats.Bgra32;
+            return BitmapSource.Create(width, height, 96, 96, format, null, colors, width * 4);
+        }
+
+        // null when it isn't a plain one with 32 bits, from the top down
+        private static BitmapSource FromTga(byte[] tga, int width, int height)
+        {
+            if (tga == null || tga.Length < 18 || tga[1] != 0 || tga[2] != 2 || tga[16] != 32 || (tga[17] & 0x30) != 0x20 || (tga[12] | tga[13] << 8) != width || (tga[14] | tga[15] << 8) != height)
+                return null;
+            int start = 18 + tga[0], length = width * height * 4;
+            if (tga.Length < start + length)
+                return null;
+            byte[] colors = new byte[length];
+            Buffer.BlockCopy(tga, start, colors, 0, length);
+            return BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, colors, width * 4);
+        }
+
+        private static bool HasSteps(byte[] colors, int channel)
+        {
+            byte least = 255, most = 0;
+            for (int i = channel; i < colors.Length; i += 4)
+            {
+                least = Math.Min(least, colors[i]);
+                most = Math.Max(most, colors[i]);
+            }
+            return most - least > 16;
+        }
+
         private static readonly HashSet<string> s_noAlphaFormats = new HashSet<string>
         {
-            "BC1_SRGB", "BC1_UNORM", "NormalDXT1", "NormalDXN", "BC4_UNORM", "BC5_UNORM", "BC6U_FLOAT",
+            "BC1_SRGB", "BC1_UNORM", "NormalDXT1", "NormalDXN", "BC4_UNORM", "BC5_UNORM", "BC6U_FLOAT", "BC6S_FLOAT", "R16_UNORM",
             "R8_UNORM", "R9G9B9E5F", "R9G9B9E5_FLOAT", "L8", "L16"
         };
 
@@ -424,7 +531,10 @@ namespace TexturePlugin
                 case "L16": header.HasExtendedHeader = true; header.ExtendedHeader.dxgiFormat = SharpDX.DXGI.Format.R16_UNorm; break;
                 case "D16_UNORM": header.HasExtendedHeader = true; header.ExtendedHeader.dxgiFormat = SharpDX.DXGI.Format.R16_UNorm; break;
                 case "ARGB8888": header.HasExtendedHeader = true; header.ExtendedHeader.dxgiFormat = SharpDX.DXGI.Format.R8G8B8A8_UNorm; break;
-                default: header.ddspf.dwFourCC = 0x00000000; break;
+                default:
+                    header.ExtendedHeader.dxgiFormat = TextureUtils.ToFileFormat(textureAsset.PixelFormat);
+                    header.HasExtendedHeader = header.ExtendedHeader.dxgiFormat != SharpDX.DXGI.Format.Unknown;
+                    break;
             }
 
             if (header.HasExtendedHeader)

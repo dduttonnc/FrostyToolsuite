@@ -11,6 +11,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -24,11 +25,14 @@ using Frosty.Core.Converters;
 using Frosty.Core.Interfaces;
 using Frosty.Core.IO;
 using Frosty.Core.Legacy;
+using Frosty.Core.Managers;
 using Frosty.Core.Mod;
 using Frosty.Core.Windows;
 using Frosty.ModSupport;
 using FrostyCore;
+using FrostyEditor.Docking;
 using FrostyEditor.Scenery;
+using FrostyEditor.Tours;
 using FrostySdk;
 using FrostySdk.IO;
 using FrostySdk.Managers.Entries;
@@ -90,13 +94,22 @@ namespace FrostyEditor.Windows
             miscTabContent.HeaderControl = miscTabControl;
 
             UpdateWindowTitle();
+            StartHistory();
+            StartLayout();
+            PreviewGotKeyboardFocus += KeepPicked;
+            PreviewMouseDown += MouseBackOrForward;
+            TabControl.SelectionChanged += Places_TabChanged;
+            dataExplorer.AssetMiddleClick += OpenInNewTab;
+            legacyExplorer.AssetMiddleClick += OpenInNewTab;
+            EditorLinks.OpenInNewTab = OpenInNewTab;
             SourceInitialized += (s, e) =>
             {
                 RestoreWindowBounds();
+                (PresentationSource.FromVisual(this) as HwndSource)?.AddHook(BarWndProc);
                 // again once it shows, since a monitor with another scale can resize it or undo the maximizing then
                 Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(RestoreWindowBounds));
             };
-            StateChanged += (s, e) => m_wasMaximized = WindowState == WindowState.Minimized ? m_wasMaximized : WindowState == WindowState.Maximized;
+            StateChanged += (s, e) => m_wasMaximized = isBar ? m_wasMaximized : WindowState == WindowState.Minimized ? m_wasMaximized : WindowState == WindowState.Maximized;
 
             RoutedCommand newCmd = new RoutedCommand();
             RoutedCommand openCmd = new RoutedCommand();
@@ -107,6 +120,7 @@ namespace FrostyEditor.Windows
             RoutedCommand launchGameCmd = new RoutedCommand();
             RoutedCommand focusAssetFilterCmd = new RoutedCommand();
             RoutedCommand closeAllCmd = new RoutedCommand();
+            RoutedCommand reopenTabCmd = new RoutedCommand();
 
             newCmd.InputGestures.Add(new KeyGesture(Key.N, ModifierKeys.Control));
             openCmd.InputGestures.Add(new KeyGesture(Key.O, ModifierKeys.Control));
@@ -117,6 +131,7 @@ namespace FrostyEditor.Windows
             launchGameCmd.InputGestures.Add(new KeyGesture(Key.F5));
             focusAssetFilterCmd.InputGestures.Add(new KeyGesture(Key.F, ModifierKeys.Control));
             closeAllCmd.InputGestures.Add(new KeyGesture(Key.D, ModifierKeys.Control));
+            reopenTabCmd.InputGestures.Add(new KeyGesture(Key.T, ModifierKeys.Control | ModifierKeys.Shift));
 
             CommandBindings.Add(new CommandBinding(newCmd, newModMenuItem_Click));
             CommandBindings.Add(new CommandBinding(openCmd, openModMenuItem_Click));
@@ -124,8 +139,10 @@ namespace FrostyEditor.Windows
             CommandBindings.Add(new CommandBinding(saveAsCmd, saveAsModMenuItem_Click));
             CommandBindings.Add(new CommandBinding(addBookmarkCmd, BookmarkAddButton_Click));
             CommandBindings.Add(new CommandBinding(removeBookmarkCmd, BookmarkRemoveButton_Click));
-            CommandBindings.Add(new CommandBinding(focusAssetFilterCmd, (s, e) => dataExplorer.FocusFilter()));
+            CommandBindings.Add(new CommandBinding(focusAssetFilterCmd, (s, e) => FindInBrowser()));
             CommandBindings.Add(new CommandBinding(closeAllCmd, closeAllDocumentsMenuItem_Click));
+            CommandBindings.Add(new CommandBinding(reopenTabCmd, (s, e) => ReopenClosedTab()));
+            ConnectTab(HomeTab);
 
             CommandBindings.Add(new CommandBinding(launchGameCmd, launchButton_Click));
 
@@ -389,6 +406,8 @@ namespace FrostyEditor.Windows
             (App.Logger as FrostyLogger)?.AddBinding(tb, TextBox.TextProperty);
 
             ApplyAutosaveOptions();
+            // [Editor fix] else the list of a layout with floating panels is only filled once those windows are open, and they stay white meanwhile
+            dataExplorer.ApplyTemplate();
 
             // load profile through the project if it's apart of the launch args, if not choose on startup
             if (App.OpenProject)
@@ -535,6 +554,7 @@ namespace FrostyEditor.Windows
         private bool SaveProjectFile()
         {
             string error = null;
+            ProjectHistory.Current.Close();
             FrostyTaskWindow.Show("Saving Project", m_project.Filename, (task) =>
             {
                 try
@@ -565,6 +585,7 @@ namespace FrostyEditor.Windows
             }
             else
             {
+                ProjectHistory.Current.Saved();
                 App.Logger.Log("Project saved to {0}", m_project.Filename);
             }
             return true;
@@ -576,7 +597,7 @@ namespace FrostyEditor.Windows
             if (!SceneryEditorWindow.CommitTyped())
                 return false;
 
-            FrostyPropertyGrid.CommitPendingEdit(tabContent);
+            CommitTyped();
             string oldFilename = m_project.Filename;
             if (!SaveProject(forceSaveAs))
                 return false;
@@ -627,7 +648,7 @@ namespace FrostyEditor.Windows
             if (!ProfilesLibrary.EnableExecution)
                 return;
 
-            FrostyPropertyGrid.CommitPendingEdit(tabContent);
+            CommitTyped();
             if (!SceneryEditorWindow.CommitTyped())
                 return;
 
@@ -780,10 +801,12 @@ namespace FrostyEditor.Windows
             LoadedPluginsList.ItemsSource = App.PluginManager.LoadedPlugins;
 
             LoadPluginExtensions();
+            LoadPanels();
 
-            dataExplorer.ItemsSource = App.AssetManager.EnumerateEbx();
-            legacyExplorer.ItemsSource = App.AssetManager.EnumerateCustomAssets("legacy");
-            
+            // [Editor fix] the new project filled them already, and a second time takes as long again
+            if (dataExplorer.ItemsSource == null)
+                ResetItemsSources();
+
             if(ProfilesLibrary.EnableExecution)
             {
                 LaunchButton.IsEnabled = true;
@@ -803,6 +826,8 @@ namespace FrostyEditor.Windows
 
             CheckGameFlags();
             Notices.ShowAtStart();
+            if (SetupWindow.IsWanted)
+                SetupWindow.Open(this);
 
             // after the boxes, or the update window opens on top of one
             if (Config.Get<bool>("UpdateCheck", true) || Config.Get<bool>("UpdateCheckPrerelease", false))
@@ -845,7 +870,7 @@ namespace FrostyEditor.Windows
                 return false;
 
             StopAutosave();
-            FrostyPropertyGrid.CommitPendingEdit(tabContent);
+            CommitTyped();
 
             if (m_project.IsDirty)
             {
@@ -873,6 +898,7 @@ namespace FrostyEditor.Windows
 
             // create a new blank project
             m_project = new FrostyProject();
+            ProjectHistory.Current.Restart();
 
             App.Logger.Log("New project started");
             App.NotificationManager.Show("New project started");
@@ -949,7 +975,7 @@ namespace FrostyEditor.Windows
             if (!SceneryEditorWindow.CommitTyped())
                 return;
 
-            FrostyPropertyGrid.CommitPendingEdit(tabContent);
+            CommitTyped();
 
             if (m_project.IsDirty)
             {
@@ -1033,6 +1059,7 @@ namespace FrostyEditor.Windows
                         RemoveAllTabs();
                         ResetItemsSources();
                         m_project = new FrostyProject();
+                        ProjectHistory.Current.Restart();
                         UpdateWindowTitle();
                         UpdateDiscordState();
                         dataExplorer.ShowOnlyModified = false;
@@ -1082,6 +1109,8 @@ namespace FrostyEditor.Windows
             }
 
             string repaired = newProject != null ? HideRepair.Run() : null;
+            if (newProject != null)
+                ProjectHistory.Current.Restart();
             StartAutosave();
             if (repaired != null)
             {
@@ -1171,7 +1200,7 @@ namespace FrostyEditor.Windows
         private void ImportProjects(List<string> files, string folderNote = null, Action<ProjectImport> imported = null)
         {
             StopAutosave();
-            FrostyPropertyGrid.CommitPendingEdit(tabContent);
+            CommitTyped();
             try
             {
                 ImportProjectsNow(files, folderNote, imported);
@@ -1296,6 +1325,7 @@ namespace FrostyEditor.Windows
                     }
 
                     task.Update("Importing project...", 0);
+                    ProjectHistory.Name("Import " + title);
                     result = ProjectImport.Apply(parts, (status, progress) => task.Update(status, progress));
                 }
                 catch (Exception e)
@@ -1412,10 +1442,16 @@ namespace FrostyEditor.Windows
             ti.Content = editor;
             ti.Icon = editor.Icon;
             ti.CloseButtonVisible = true;
-            ti.CloseButtonClick += (o, e2) => { RemoveTab(ti); };
-            ti.MiddleMouseButtonClick += (s, o) => { RemoveTab(ti); };
+            void Close()
+            {
+                CommitTyped();
+                RemoveTab(ti);
+            }
+            ti.CloseButtonClick += (o, e2) => Close();
+            ti.MiddleMouseButtonClick += (s, o) => Close();
             ti.IsSelected = true;
-            editor.CommandBindings.Add(new CommandBinding(closeCmd, (o, e) => { RemoveTab(ti); }));
+            editor.CommandBindings.Add(new CommandBinding(closeCmd, (o, e) => Close()));
+            ConnectTab(ti);
 
             AddTab(ti);
         }
@@ -1442,6 +1478,10 @@ namespace FrostyEditor.Windows
                 return;
             }
 
+            // [Fork] also when its tab was in front already
+            if (unreal)
+                WhenShown(PickOpened);
+
             // [Fork] a locked asset can only show the game's own version
             bool isLocked = asset.IsLocked && !openUnmodifiedData;
             if (isLocked)
@@ -1454,7 +1494,7 @@ namespace FrostyEditor.Windows
                 openUnmodifiedData = true;
             }
 
-            foreach (FrostyTabItem currentTi in GetAssetTabs(asset))
+            foreach (FrostyTabItem currentTi in GetAssetTabs(asset).Where(tab => tab != tabToReplace))
             {
                 FrostyAssetEditor currentEditor = (FrostyAssetEditor)currentTi.Content;
                 if (currentEditor.AssetEntry != asset)
@@ -1508,6 +1548,7 @@ namespace FrostyEditor.Windows
             editor.OnAssetModified += (s, o) =>
             {
                 // update UI
+                KeepTab(ti);
                 RefreshTabTitle(ti);
                 ti.Icon = new AssetEntryToBitmapSourceConverter().Convert(asset, typeof(ImageSource), null, null) as ImageSource;
                 dataExplorer.RefreshItems();
@@ -1524,20 +1565,21 @@ namespace FrostyEditor.Windows
             ti.TabId = asset.Name;
             ti.IsSelected = true;
             ti.CloseButtonVisible = true;
-            ti.CloseButtonClick += (s, o) =>
+            // [Editor fix] a value that was still being typed counts too
+            void Close()
             {
-                ShutdownEditorAndRemoveTab(editor, ti);
-            };
-            ti.MiddleMouseButtonClick += (s, o) =>
-            {
-                ShutdownEditorAndRemoveTab(editor, ti);
-            };
-            editor.CommandBindings.Add(new CommandBinding(closeCmd, (o, e) => { ShutdownEditorAndRemoveTab(editor, ti); }));
+                CommitTyped();
+                RememberClosed(ti);
+                CloseTab(ti);
+            }
+            ti.CloseButtonClick += (s, o) => Close();
+            ti.MiddleMouseButtonClick += (s, o) => Close();
+            editor.CommandBindings.Add(new CommandBinding(closeCmd, (o, e) => Close()));
 
             editor.IsReadOnly = openUnmodifiedData;
             RefreshTabTitle(ti);
             
-            AddTab(ti);
+            AddAssetTab(ti);
 
             if (isLocked)
                 ShowLocked(asset, "\n\nThe tab shows the game's own version, read-only. Revert the asset if you want to edit that one instead.");
@@ -1549,16 +1591,37 @@ namespace FrostyEditor.Windows
                 asset.Filename, asset.ModifiedEntry.Kept.Reason, more), "Universal Frosty Editor");
         }
 
+        // [Fork] in the Unreal layout the asset in front opens again in the same place after a revert or an import
+        private int reopenPlace;
+
+        private int FindPlaceInFront(AssetEntry entry) => unreal && GetOpenedAssetEntry() == entry ? TabControl.SelectedIndex : 0;
+
+        private void OpenAgain(AssetEntry entry, int place, Action putPlacesBack)
+        {
+            if (place == 0)
+                return;
+            reopenPlace = place;
+            OpenAsset(entry, entry is EbxAssetEntry);
+            reopenPlace = 0;
+            putPlacesBack();
+        }
+
         private void AddTab(FrostyTabItem ti)
         {
-            TabControl.Items.Add(ti);
+            if (reopenPlace > 0 && reopenPlace < TabControl.Items.Count)
+                TabControl.Items.Insert(reopenPlace, ti);
+            else
+                TabControl.Items.Add(ti);
             FrostyTabItem welcomeTabItem = TabControl.Items[0] as FrostyTabItem;
-            welcomeTabItem.Visibility = Visibility.Collapsed;
+            welcomeTabItem.Visibility = unreal ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private void ShutdownEditorAndRemoveTab(FrostyAssetEditor editor, FrostyTabItem ti)
         {
             editor.Closed();
+            editorPanels.Remove(editor);
+            if (previewTab == ti)
+                previewTab = null;
             
             // [Editor fix] with a tab like the Bundle Editor in front, the buttons can still be the ones of this asset
             if (ti.IsSelected || !((TabControl.SelectedItem as FrostyTabItem)?.Content is FrostyAssetEditor))
@@ -1608,6 +1671,8 @@ namespace FrostyEditor.Windows
                     RemoveTab(tabItem);
                 }
             }
+            places.Clear();
+            placeAt = -1;
         }
 
         private void RefreshTabs()
@@ -1616,10 +1681,14 @@ namespace FrostyEditor.Windows
                 RefreshTabTitle(item);
         }
 
-        private static void RefreshTabTitle(FrostyTabItem ti)
+        private void RefreshTabTitle(FrostyTabItem ti)
         {
+            // changed by a tool or an import, not in its own tab, or assets don't share a tab any more
+            if (ti.IsPreview && (IsChanged(ti) || !EditorOptionsData.GetPreviewTab()))
+                KeepTab(ti);
             if (ti.Content is FrostyAssetEditor editor && editor.AssetEntry != null)
                 ti.Header = editor.AssetEntry.DisplayName + (editor.IsReadOnly ? " (Read-only)" : "");
+            ti.HasPin = EditorOptionsData.GetPreviewTab() && IsUnchangedAsset(ti);
         }
 
         private void TabItem_MouseMove(object sender, MouseEventArgs e) {
@@ -1627,10 +1696,13 @@ namespace FrostyEditor.Windows
                 return;
             }
 
-            if (Mouse.PrimaryDevice.LeftButton == MouseButtonState.Pressed) {
+            // [Fork] a press on the pin or the X is no drag
+            if (Mouse.PrimaryDevice.LeftButton == MouseButtonState.Pressed && !(Mouse.Captured is ButtonBase)) {
                 DragDrop.DoDragDrop(tabItem, tabItem, DragDropEffects.All);
             }
         }
+
+        private bool isMovingTab;
 
         private void TabItem_Move(object sender, DragEventArgs e)
         {
@@ -1642,11 +1714,21 @@ namespace FrostyEditor.Windows
             }
             
             int targetIndex = control.Items.IndexOf(tabItemTarget);
+            // [Fork] the Home tab stays the first one
+            if (control == TabControl && (targetIndex == 0 || tabItemSource == HomeTab))
+                return;
+            KeepTab(tabItemSource);
 
+            // the moved tab keeps its panels in the Unreal layout
+            isMovingTab = true;
             control.Items.Remove(tabItemSource);
             control.Items.Insert(targetIndex, tabItemSource);
             tabItemSource.IsSelected = true;
+            isMovingTab = false;
+            ShowEditorPanels();
         }
+
+        private void setupMenuItem_Click(object sender, RoutedEventArgs e) => SetupWindow.Open(this);
 
         private void aboutMenuItem_Click(object sender, RoutedEventArgs e)
         {
@@ -1693,7 +1775,7 @@ namespace FrostyEditor.Windows
                 return;
             }
 
-            FrostyPropertyGrid.CommitPendingEdit(tabContent);
+            CommitTyped();
             if (m_project.IsDirty)
             {
                 MessageBoxResult result = FrostyMessageBox.Show("Do you wish to save changes to " + m_project.DisplayName + "?", "Universal Frosty Editor", MessageBoxButton.YesNo);
@@ -1713,7 +1795,11 @@ namespace FrostyEditor.Windows
                 }
             }
 
+            // it closes the panels it opened
+            TourGuide.End();
             StoreWindowBounds();
+            if (layoutTimer?.IsEnabled == true)
+                StoreLayout();
             if (ProfilesLibrary.HasLoadedProfile)
             {
                 Bookmarks.BookmarkDb.SaveDb();
@@ -1729,6 +1815,11 @@ namespace FrostyEditor.Windows
         {
             if (!IsLoaded)
                 return;
+            if (isBar)
+            {
+                StoreBar();
+                return;
+            }
 
             Int32Rect bounds;
             IntPtr handle = new WindowInteropHelper(this).Handle;
@@ -1760,12 +1851,20 @@ namespace FrostyEditor.Windows
                 }
             }
 
-            Config.Add(BoundsKey, string.Format(CultureInfo.InvariantCulture, "{0},{1},{2},{3}", bounds.X, bounds.Y, bounds.Width, bounds.Height));
+            Config.Add(BoundsKey, BoundsText(bounds));
             Config.Add(MaximizedKey, m_wasMaximized);
         }
 
+        private static string BoundsText(Int32Rect bounds) => string.Format(CultureInfo.InvariantCulture, "{0},{1},{2},{3}", bounds.X, bounds.Y, bounds.Width, bounds.Height);
+
         private void RestoreWindowBounds()
         {
+            if (isBar)
+            {
+                PlaceBar();
+                return;
+            }
+
             bool found = LoadWindowBounds(out Int32Rect bounds);
             if (found && WindowState == WindowState.Normal)
             {
@@ -1782,8 +1881,33 @@ namespace FrostyEditor.Windows
         // false when nothing is saved or the title bar would not be on a screen
         private bool LoadWindowBounds(out Int32Rect bounds)
         {
+            if (!TryReadBounds(Config.Get<string>(BoundsKey, ""), out bounds))
+                return false;
+
+            System.Drawing.Rectangle titleBar = new System.Drawing.Rectangle(bounds.X, bounds.Y, bounds.Width, 32);
+            foreach (System.Windows.Forms.Screen screen in System.Windows.Forms.Screen.AllScreens)
+            {
+                System.Drawing.Rectangle area = screen.WorkingArea;
+                System.Drawing.Rectangle visible = System.Drawing.Rectangle.Intersect(area, titleBar);
+                if (visible.Width < 100 || visible.Height < 16)
+                    continue;
+
+                // too low to show a panel
+                if (unreal && bounds.Height < 400)
+                    bounds = FitInside(new Int32Rect(bounds.X, bounds.Y, bounds.Width, area.Height * 3 / 4), area);
+
+                // a smaller screen than last time would leave the close button, the part to drag or the lower part off it
+                if (!IsOnScreen(titleBar.Right - 40, titleBar.Y + 16) || !IsOnScreen(titleBar.Right - 300, titleBar.Y + 16) || (bounds.Height > area.Height && !IsOnScreen(titleBar.Right - 40, bounds.Y + bounds.Height - 16)))
+                    bounds = FitInside(bounds, area);
+                return true;
+            }
+            return false;
+        }
+
+        private static bool TryReadBounds(string text, out Int32Rect bounds)
+        {
             bounds = Int32Rect.Empty;
-            string[] parts = Config.Get<string>(BoundsKey, "").Split(',');
+            string[] parts = text.Split(',');
             int[] values = new int[4];
             if (parts.Length != 4)
                 return false;
@@ -1796,20 +1920,7 @@ namespace FrostyEditor.Windows
                 return false;
 
             bounds = new Int32Rect(values[0], values[1], values[2], values[3]);
-            System.Drawing.Rectangle titleBar = new System.Drawing.Rectangle(bounds.X, bounds.Y, bounds.Width, 32);
-            foreach (System.Windows.Forms.Screen screen in System.Windows.Forms.Screen.AllScreens)
-            {
-                System.Drawing.Rectangle area = screen.WorkingArea;
-                System.Drawing.Rectangle visible = System.Drawing.Rectangle.Intersect(area, titleBar);
-                if (visible.Width < 100 || visible.Height < 16)
-                    continue;
-
-                // a smaller screen than last time would leave the close button, the part to drag or the lower part off it
-                if (!IsOnScreen(titleBar.Right - 40, titleBar.Y + 16) || !IsOnScreen(titleBar.Right - 300, titleBar.Y + 16) || (bounds.Height > area.Height && !IsOnScreen(titleBar.Right - 40, bounds.Y + bounds.Height - 16)))
-                    bounds = FitInside(bounds, area);
-                return true;
-            }
-            return false;
+            return true;
         }
 
         private static bool IsOnScreen(int x, int y)
@@ -1857,6 +1968,12 @@ namespace FrostyEditor.Windows
             OpenAsset(m_currentExplorer.SelectedAsset, m_currentExplorer == dataExplorer);
         }
         
+        private void contextMenuOpenInNewTab_Click(object sender, RoutedEventArgs e)
+        {
+            if (m_currentExplorer.SelectedAsset != null)
+                OpenInNewTab(m_currentExplorer.SelectedAsset);
+        }
+
         private void contextMenuOpenUnmodified_Click(object sender, RoutedEventArgs e)
         {
             if (m_currentExplorer.SelectedAsset == null)
@@ -1866,28 +1983,7 @@ namespace FrostyEditor.Windows
 
         private void contextMenuRevert_Click(object sender, RoutedEventArgs e)
         {
-            AssetEntry entry = m_currentExplorer.SelectedAsset;
-            if (entry == null || !entry.IsModified)
-                return;
-
-            CloseAssetTab(entry);
-
-            FrostyTaskWindow.Show("Reverting Asset", "", (task) => { App.AssetManager.RevertAsset(entry, suppressOnModify: false); });
-            
-            if (entry.IsAdded)
-            {
-                if (!dataExplorer.ShowOnlyModified)
-                {
-                    dataExplorer.ShowOnlyModified = true;
-                }
-                
-                ResetItemsSources();
-            }
-            else
-            {
-                dataExplorer.RefreshItems();
-            }
-            RefreshTabs();
+            RevertAsset(m_currentExplorer.SelectedAsset);
         }
 
         private void contextMenuImportAsset_Click(object sender, RoutedEventArgs e)
@@ -1975,7 +2071,15 @@ namespace FrostyEditor.Windows
 
         private void contextMenuImportEbx_Click(object sender, RoutedEventArgs e)
         {
-            EbxAssetEntry entry = dataExplorer.SelectedAsset as EbxAssetEntry;
+            ImportAsset(dataExplorer.SelectedAsset as EbxAssetEntry);
+        }
+
+        private void ImportAsset(EbxAssetEntry entry)
+        {
+            if (entry == null)
+                return;
+            CommitTyped();
+
             if (entry.IsLocked)
             {
                 ShowLocked(entry, entry.IsAdded ? "" : "\n\nRevert the asset if you want to import something into the game's version instead.");
@@ -1999,16 +2103,23 @@ namespace FrostyEditor.Windows
                 if (assetDefinition.Import(entry, ofd.FileName, importType))
                 {
                     // [Editor fix] an open tab still shows the old data, and editing there would undo the import
+                    int place = FindPlaceInFront(entry);
+                    Action putPlacesBack = HoldPlaces();
                     CloseAssetTab(entry);
                     dataExplorer.RefreshItems();
                     App.Logger.Log("Imported {0} into {1}", ofd.FileName, entry.Name);
+                    OpenAgain(entry, place, putPlacesBack);
                 }
             }
         }
 
         private void contextMenuExportEbx_Click(object sender, RoutedEventArgs e)
         {
-            EbxAssetEntry entry = (EbxAssetEntry)dataExplorer.SelectedAsset;
+            ExportAsset((EbxAssetEntry)dataExplorer.SelectedAsset);
+        }
+
+        private void ExportAsset(EbxAssetEntry entry)
+        {
             if (entry != null && entry.IsLocked)
             {
                 FrostySaveFileDialog sfd = new FrostySaveFileDialog("Export the mod's version", "Binary File (*.bin)|*.bin", "LockedAsset", entry.Filename);
@@ -2130,6 +2241,8 @@ namespace FrostyEditor.Windows
                 newcxt.TargetUnavailable += CurrentBookmarkContext_TargetUnavailable;
             }
             BookmarkContextPicker.SelectedItem = newcxt;
+            if (newcxt != null)
+                bookmarksPanel?.ShowContext(newcxt);
         }
 
         private void CurrentBookmarkContext_TargetAvailable(object sender, EventArgs e)
@@ -2246,12 +2359,18 @@ namespace FrostyEditor.Windows
 
         private void BookmarkAddButton_Click(object sender, RoutedEventArgs e)
         {
-            AddSelectedBookmark();
+            if (unreal)
+                AddPickedBookmarks();
+            else
+                AddSelectedBookmark();
         }
 
         private void BookmarkRemoveButton_Click(object sender, RoutedEventArgs e)
         {
-            RemoveSelectedBookmark();
+            if (unreal)
+                RemovePickedBookmarks();
+            else
+                RemoveSelectedBookmark();
         }
 
         private void BookmarkAddFolderButton_Click(object sender, RoutedEventArgs e)
@@ -2361,6 +2480,8 @@ namespace FrostyEditor.Windows
             refreshing = true;
             BookmarkTreeView.Items.Refresh();
             refreshing = false;
+            browserSide?.RefreshBookmarks();
+            bookmarksPanel?.Refresh();
 
             if (string.IsNullOrEmpty(BookmarkFilterTextBox.Text))
             {
@@ -2389,11 +2510,22 @@ namespace FrostyEditor.Windows
 
         #endregion
 
-        private void optionsMenuItem_Click(object sender, RoutedEventArgs e)
+        private void optionsMenuItem_Click(object sender, RoutedEventArgs e) => ShowOptions(null);
+
+        private void ShowOptions(OptionsWindow.Setting start)
         {
-            OptionsWindow win = new OptionsWindow();
+            // the Original layout has the same Options window
+            Action<FrostyDockableWindow> look = FrostyDockableWindow.Created;
+            FrostyDockableWindow.Created = WindowLook.Dress;
+            OptionsWindow win = new OptionsWindow { Start = start };
+            FrostyDockableWindow.Created = look;
+            bool hadPictures = EditorOptionsData.GetTilePictures();
             win.ShowDialog();
             ApplyAutosaveOptions();
+            ApplyLayout();
+            RefreshTabs();
+            if (EditorOptionsData.GetTilePictures() != hadPictures)
+                dataExplorer.RefreshItems();
         }
 
         private void MiscTabControl_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -2421,8 +2553,7 @@ namespace FrostyEditor.Windows
 
         private void closeAllDocumentsMenuItem_Click(object sender, RoutedEventArgs e)
         {
-            FrostyPropertyGrid.CommitPendingEdit(tabContent);
-            RemoveAllTabs();
+            CloseTabs(tab => true);
         }
 
         private void BookmarkTreeView_MouseDown(object sender, MouseButtonEventArgs e) {
@@ -2469,7 +2600,7 @@ namespace FrostyEditor.Windows
             if (!SceneryEditorWindow.CommitTyped())
                 return MessageBoxResult.Cancel;
 
-            FrostyPropertyGrid.CommitPendingEdit(tabContent);
+            CommitTyped();
 
             // check if the project is modified, which determines whether or not execution should proceed
             if (!m_project.IsDirty)

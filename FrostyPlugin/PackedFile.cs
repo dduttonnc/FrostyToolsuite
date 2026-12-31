@@ -2,20 +2,21 @@
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
-using Frosty.Core;
 using FrostySdk.IO;
 using FrostySdk.Managers.Entries;
 
-namespace FrostyEditor.Scenery
+namespace Frosty.Core
 {
     // unpacks a file of the game straight into one array. The usual way leaves several times its size to clean up, and the window stands still meanwhile
-    internal sealed class PackedFile
+    public sealed class PackedFile
     {
         private struct Block
         {
             public long At;
             public int Size;
             public bool IsPacked;
+            // packed in a way that CasReader knows, starts with its head then
+            public bool IsOther;
         }
 
         private readonly AssetEntry entry;
@@ -53,11 +54,12 @@ namespace FrostyEditor.Scenery
                 raw.Position = at;
                 if (raw.Read(head, 0, head.Length) < head.Length)
                     return false;
-                int size = head[0] << 24 | head[1] << 16 | head[2] << 8 | head[3], kind = head[4] & 0x7F, packed = (head[5] & 15) << 16 | head[6] << 8 | head[7];
+                int size = head[1] << 16 | head[2] << 8 | head[3], kind = head[4], packed = (head[5] & 15) << 16 | head[6] << 8 | head[7];
                 at += head.Length;
-                if (size <= 0 || size > 1 << 24 || kind != 0 && kind != 2 || kind == 0 && packed != size || at + packed > raw.Length)
+                bool isOther = kind == 0x0F || kind == 0x11 || kind == 0x15 || kind == 0x19;
+                if (size == 0 || head[0] != 0 && kind != 0x0F || !isOther && kind != 0 && kind != 2 || kind == 0 && packed != size || at + packed > raw.Length)
                     return false;
-                blocks.Add(new Block { At = at, Size = size, IsPacked = kind == 2 });
+                blocks.Add(new Block { At = isOther ? at - head.Length : at, Size = size, IsPacked = kind == 2, IsOther = isOther });
                 Length += size;
                 at += packed;
             }
@@ -80,6 +82,14 @@ namespace FrostyEditor.Scenery
                 for (int i = first; i < blocks.Count; i++)
                 {
                     Block block = blocks[i];
+                    if (block.IsOther)
+                    {
+                        raw.Position = block.At;
+                        byte[] part = new CasReader(raw).ReadBlock();
+                        Buffer.BlockCopy(part, 0, data, at, block.Size);
+                        at += block.Size;
+                        continue;
+                    }
                     // the first two bytes only say how it was packed
                     raw.Position = block.At + (block.IsPacked ? 2 : 0);
                     if (block.IsPacked)

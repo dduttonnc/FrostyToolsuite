@@ -31,6 +31,7 @@ namespace Frosty.Core
             "PrintLog", "DiagnosticLogging", "AutoLogCleanup", "LogCleanupDays",
             "Theme", "DragonAgeDayTheme", "ColumnDividers", "SmoothResize", "ProgressView",
             "WorkerThreads", "WorkerPriority",
+            "ProfileCategories", "ProfileCategoryAssignments", "ProfileManualOrder",
             "UpdateCheck",
         };
 

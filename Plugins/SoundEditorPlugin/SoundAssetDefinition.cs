@@ -49,6 +49,8 @@ namespace SoundEditorPlugin
 
     public class SoundWaveAssetDefinition : SoundAssetDefinition
     {
+        public override string[] EditorImports => new[] { "wav", "mp3" };
+
         public override FrostyAssetEditor GetEditor(ILogger logger)
         {
             return new FrostySoundWaveEditor(logger);

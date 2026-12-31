@@ -1812,7 +1812,7 @@
                                           Width="11"
                                           Height="10"
                                           Stretch="None"
-                                          Stroke="{DynamicResource AccentBrush}"
+                                          Stroke="{DynamicResource AccentTextBrush}"
                                           StrokeThickness="1.6"
                                           StrokeStartLineCap="Round"
                                           StrokeEndLineCap="Round"
@@ -1969,7 +1969,7 @@
                                           Width="11"
                                           Height="10"
                                           Stretch="None"
-                                          Stroke="{DynamicResource AccentBrush}"
+                                          Stroke="{DynamicResource AccentTextBrush}"
                                           StrokeThickness="1.6"
                                           StrokeStartLineCap="Round"
                                           StrokeEndLineCap="Round"
@@ -3158,13 +3158,31 @@
                                                       VerticalAlignment="Center"
                                                       WindowChrome.IsHitTestVisibleInChrome="True" />
                                     <TextBlock Text="{Binding RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type Window}}, Path=Title}"
-                                               Foreground="{DynamicResource SecondaryFontBrush}"
                                                HorizontalAlignment="Right"
                                                VerticalAlignment="Center"
-                                               Margin="24,0,0,0"
                                                FontSize="12"
                                                TextTrimming="CharacterEllipsis"
-                                               IsHitTestVisible="False" />
+                                               IsHitTestVisible="False">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <!-- beside the art of the themes that have some -->
+                                                <Setter Property="Margin" Value="24,0,240,0" />
+                                                <Setter Property="Foreground" Value="{DynamicResource FontColor}" />
+                                                <Setter Property="Opacity" Value="0.8" />
+                                                <Style.Triggers>
+                                                    <MultiDataTrigger>
+                                                        <MultiDataTrigger.Conditions>
+                                                            <Condition Binding="{Binding Opacity, ElementName=titlebarFrost}" Value="0" />
+                                                            <Condition Binding="{Binding Opacity, ElementName=titlebarEventDeco}" Value="0" />
+                                                        </MultiDataTrigger.Conditions>
+                                                        <Setter Property="Margin" Value="24,0,0,0" />
+                                                        <Setter Property="Foreground" Value="{DynamicResource SecondaryFontBrush}" />
+                                                        <Setter Property="Opacity" Value="1" />
+                                                    </MultiDataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
                                 </DockPanel>
                                 <StackPanel Orientation="Horizontal"
                                             HorizontalAlignment="Right"
@@ -3847,23 +3865,44 @@
                                                HorizontalAlignment="Stretch"
                                                VerticalAlignment="Stretch"
                                                Grid.ColumnSpan="3" />
-                                        <Button x:Name="PART_CloseButton"
-                                                Style="{DynamicResource GhostButtonStyle}"
-                                                Background="Transparent"
-                                                Foreground="{TemplateBinding Foreground}"
-                                                Padding="0"
-                                                Grid.Column="2"
-                                                Width="16"
-                                                Height="16"
-                                                VerticalAlignment="Center"
-                                                HorizontalAlignment="Left"
-                                                Margin="4,0,-2,0">
-                                            <TextBlock Text="&#xE8BB;"
-                                                       FontFamily="{DynamicResource IconFontFamily}"
-                                                       FontSize="8"
-                                                       HorizontalAlignment="Center"
-                                                       VerticalAlignment="Center" />
-                                        </Button>
+                                        <StackPanel Grid.Column="2"
+                                                    Orientation="Horizontal"
+                                                    HorizontalAlignment="Left">
+                                            <Button x:Name="PART_PinButton"
+                                                    Style="{DynamicResource GhostButtonStyle}"
+                                                    Background="Transparent"
+                                                    Foreground="{TemplateBinding Foreground}"
+                                                    Padding="0"
+                                                    Width="16"
+                                                    Height="16"
+                                                    VerticalAlignment="Center"
+                                                    Margin="4,0,-3,0"
+                                                    Opacity="0"
+                                                    Focusable="False"
+                                                    ToolTip="Stop keeping this tab. The next asset you open takes its place">
+                                                <TextBlock x:Name="pin"
+                                                           Text="&#xE77A;"
+                                                           FontFamily="{DynamicResource IconFontFamily}"
+                                                           FontSize="10"
+                                                           HorizontalAlignment="Center"
+                                                           VerticalAlignment="Center" />
+                                            </Button>
+                                            <Button x:Name="PART_CloseButton"
+                                                    Style="{DynamicResource GhostButtonStyle}"
+                                                    Background="Transparent"
+                                                    Foreground="{TemplateBinding Foreground}"
+                                                    Padding="0"
+                                                    Width="16"
+                                                    Height="16"
+                                                    VerticalAlignment="Center"
+                                                    Margin="4,0,-2,0">
+                                                <TextBlock Text="&#xE8BB;"
+                                                           FontFamily="{DynamicResource IconFontFamily}"
+                                                           FontSize="8"
+                                                           HorizontalAlignment="Center"
+                                                           VerticalAlignment="Center" />
+                                            </Button>
+                                        </StackPanel>
                                     </Grid>
                                 </Grid>
                             </Border>
@@ -3882,6 +3921,34 @@
                             <Setter Property="Visibility"
                                     TargetName="PART_CloseButton"
                                     Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="HasPin"
+                                 Value="False">
+                            <Setter Property="Visibility"
+                                    TargetName="PART_PinButton"
+                                    Value="Collapsed" />
+                        </Trigger>
+                        <Trigger SourceName="mainBorder"
+                                 Property="IsMouseOver"
+                                 Value="True">
+                            <Setter Property="Opacity"
+                                    TargetName="PART_PinButton"
+                                    Value="1" />
+                        </Trigger>
+                        <Trigger Property="IsPreview"
+                                 Value="True">
+                            <Setter Property="TextElement.FontStyle"
+                                    TargetName="contentPresenter"
+                                    Value="Italic" />
+                            <Setter Property="Opacity"
+                                    TargetName="PART_PinButton"
+                                    Value="1" />
+                            <Setter Property="ToolTip"
+                                    TargetName="PART_PinButton"
+                                    Value="Keep this tab" />
+                            <Setter Property="Text"
+                                    TargetName="pin"
+                                    Value="&#xE718;" />
                         </Trigger>
                         <Trigger Property="Icon"
                                  Value="{x:Null}">

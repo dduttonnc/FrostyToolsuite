@@ -5,6 +5,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 using Frosty.Core;
+using Frosty.Core.Viewport;
 using FrostySdk.Ebx;
 using FrostySdk.IO;
 using FrostySdk.Managers.Entries;
@@ -124,64 +125,6 @@ namespace FrostyEditor.Scenery
         public const string Ice = "da3/factions/nature/caves/textures/lava_cave_ice_cracks_d";
 
         private const string SnowyRock = "da3/factions/nature/mountain/terrain_materials/rocksharp_b_d";
-        private const string Ferelden = "da3/factions/ferelden/architecture/tilesets/", Castle = Ferelden + "castle/interior/textures/", Playerbase = Ferelden + "playerbase/textures/", Props = "da3/factions/generic/props/textures/";
-
-        // some shaders have their textures built in, the files don't say which. These go by the names of the shaders and of the parts of the models
-        private static readonly Dictionary<string, string> BuiltIn = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-        {
-            { "Castle_Ext_WallBlend_01", Castle + "til_fer_stonewalla_d" },
-            { "Castle_Int_WallBlend_01", Castle + "til_fer_stonewalla_d" },
-            { "Castle_Int_Floor_01", Castle + "castle_int_stonefloor_d" },
-            { "Castle_Ext", Ferelden + "fortress/exterior/textures/til_fer_castle_exterior_d" },
-            { "Castle_Ext_Roof_01", Castle + "castle_ext_rooftile_d" },
-            { "basicStone", Castle + "castle_stoneblocks_d" },
-            { "basicStone_lighter", Castle + "castle_stoneblocks_d" },
-            { "StoneBlock", Castle + "til_fer_stoneblock_d" },
-            { "basicWood", Castle + "woodplanks_d" },
-            { "basicWoodTrim", Castle + "castle_woodtrim_d" },
-            { "til_fer_MainDoor", Castle + "til_fer_maindoor_d" },
-            { "til_fer_MainDoor_Seeker", Castle + "til_fer_maindoor_seeker_d" },
-            { "StainedGlass_Transparent", Castle + "til_fer_stainedglass_d" },
-            { "StainedGlass_MainHall_Transparent", Castle + "skyholdmainglass_d" },
-            { "StainedGlass_Transparent_Barbarian", Castle + "til_fer_stainedglassbarbarian_d" },
-            { "StainedGlass_Transparent_Avvar", Castle + "til_fer_stainedglassavvar_d" },
-            { "StainedGlassGonzalo_Transparent", Castle + "til_fer_stainedglassgonzalo_d" },
-            { "Playerbase_Stone", Playerbase + "til_playerbase_stone_d" },
-            { "Playerbase_Stone_Large", Playerbase + "til_playerbase_stone_large_d" },
-            { "Playerbase_Trim", Playerbase + "playerbase_trim_d" },
-            { "Playerbase_Plaster_02", Playerbase + "playerbase_ceilingplaster_d" },
-            { "Playerbase_Pillar_Plaster_01", Playerbase + "playerbase_ceilingplaster_d" },
-            { "Playerbase_Cobwebs_01", Playerbase + "playerbase_cobwebs_01_diff" },
-            { "Playerbase_HayClutter_01", Playerbase + "playerbase_hay_d" },
-            { "Temple", Ferelden + "temple/exterior/textures/til_temple_d" },
-            { "temple_stoneFloor", Ferelden + "temple/interior/textures/til_temple_stonefloor_d" },
-            { "Ferelden_Post", Ferelden + "settlements/exterior/textures/fer_post_d" },
-            { "Cave_Vines", "da3/factions/nature/caves/textures/cave_vines_d" },
-            { "Cave_Vines_Branch", "da3/factions/nature/caves/textures/cave_vines_d" },
-            { "detail_deposition_snow_rocks", SnowyRock },
-            { "Frozen_Lake_Skyhold", Ice },
-            { "Frozen_LakeIce_Skyhold", Ice },
-            { "prp_hay_scatter_decal_01", "da3/factions/generic/decals/prp_hay_decal" },
-            { "Flag_01_Mat", Props + "flags/prp_inqflag_01_d" },
-            { "Flag_Chan_01_Mat_Alpha_2Sided", Props + "flags/prp_chanflag_01_d" },
-
-            { "CastleWall_m", Castle + "til_fer_stonewalla_d" },
-            { "CastleWall_B_m", Castle + "til_fer_stonewalla_d" },
-            { "CastleFloor_M", Castle + "castle_int_stonefloor_d" },
-            { "StoneFloor_M", Castle + "castle_int_stonefloor_d" },
-            { "RoofTile_M", Castle + "castle_ext_rooftile_d" },
-            { "CastleTrimA", Castle + "til_fer_castletrima_d" },
-            { "CastleWood_m", Castle + "woodplanks_d" },
-            { "WoodPlanks_M", Castle + "woodplanks_d" },
-            { "WoodTrim_m", Castle + "castle_woodtrim_d" },
-            { "WoodTrim_B", Castle + "castle_woodtrim_d" },
-            { "prp_gen_mining_d", Props + "prp_gen_mining_d" },
-            { "FlagPole_Mat", Props + "flags/prp_inqflag_01_d" },
-            { "huntersTent", Props + "prp_hunterstent_da" },
-            { "highland_rock", "da3/factions/nature/highlands/props/textures/prp_highland_rocks_chunks_d" },
-            { "nat_chunks", "da3/factions/nature/highlands/props/textures/prp_highland_rocks_chunks_d" }
-        };
-
         public ResAssetEntry Entry { get; private set; }
 
         // leaves and the like are cut out of it
@@ -190,7 +133,7 @@ namespace FrostyEditor.Scenery
         // a rock outside, with snow where it is even
         public bool IsSnowy { get; private set; }
 
-        public static SkinTexture ByName(string name) => name != null && BuiltIn.TryGetValue(name, out string path) ? Of(path, false) : null;
+        public static SkinTexture ByName(string name) => MaterialColors.BuiltIn(name) is string path ? Of(path, false) : null;
 
         private static SkinTexture Of(string path, bool hasHoles)
         {

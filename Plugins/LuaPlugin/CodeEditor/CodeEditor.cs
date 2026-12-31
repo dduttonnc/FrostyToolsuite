@@ -2,6 +2,7 @@
 using Frosty.Core.Controls;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using System.Windows;
 using System.Windows.Input;
@@ -20,8 +21,11 @@ namespace LuaPlugin.CodeEditor
         }
         public static void OnTextChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
-            if (!((CodeEditor)d).NoFormat)
-                ((CodeEditor)d)?.FormatText();
+            if (((CodeEditor)d).NoFormat)
+                return;
+            ((CodeEditor)d).Undos.Clear();
+            ((CodeEditor)d).Redos.Clear();
+            ((CodeEditor)d).FormatText();
         }
 
         public static readonly DependencyProperty BackgroundProperty = DependencyProperty.Register("Background", typeof(Brush), typeof(CodeEditor), new FrameworkPropertyMetadata(new SolidColorBrush(Color.FromRgb(35, 35, 35)), FrameworkPropertyMetadataOptions.AffectsRender));
@@ -95,6 +99,20 @@ namespace LuaPlugin.CodeEditor
 
         public event RoutedEventHandler TextChanged;
 
+        // [Fork] for text that only goes into the project later, so the project's own undo knows nothing of it
+        public bool HasUndo { get; set; }
+
+        private sealed class TextState
+        {
+            public string Text;
+            public int Start, End;
+        }
+
+        private const int MostUndos = 200;
+        private readonly Stack<TextState> Undos = new Stack<TextState>();
+        private readonly Stack<TextState> Redos = new Stack<TextState>();
+        private int TypedTo = -1;
+
         public CodeEditor()
         {
             SelectionStart = new CodeLocation(0, 0, 0);
@@ -109,6 +127,52 @@ namespace LuaPlugin.CodeEditor
             Config.Add("TextEditorIndentOnEnter", IndentOnEnter);
             Config.Add("TextEditorTabSize", TabSize);
             Config.Save();
+
+            CommandBindings.Add(new CommandBinding(ApplicationCommands.Undo, (s, e) => Restore(Undos, Redos), (s, e) => e.CanExecute = CanRestore(Undos)));
+            CommandBindings.Add(new CommandBinding(ApplicationCommands.Redo, (s, e) => Restore(Redos, Undos), (s, e) => e.CanExecute = CanRestore(Redos)));
+            InputBindings.Add(new KeyBinding(ApplicationCommands.Redo, Key.Z, ModifierKeys.Control | ModifierKeys.Shift));
+        }
+
+        private TextState Now => new TextState { Text = Text, Start = SelectionStart.Index, End = SelectionEnd.Index };
+
+        // letters typed in a row are one step
+        private void Remember(bool isLetter = false)
+        {
+            if (!HasUndo)
+                return;
+            if (!isLetter || SelectionStart.Index != TypedTo || SelectionEnd.Index != TypedTo)
+            {
+                if (Undos.Count >= MostUndos)
+                {
+                    TextState[] kept = Undos.Take(MostUndos / 2).Reverse().ToArray();
+                    Undos.Clear();
+                    foreach (TextState state in kept)
+                        Undos.Push(state);
+                }
+                Undos.Push(Now);
+            }
+            Redos.Clear();
+            TypedTo = isLetter ? Math.Min(SelectionStart.Index, SelectionEnd.Index) + 1 : -1;
+        }
+
+        private bool CanRestore(Stack<TextState> from)
+        {
+            while (from.Count > 0 && from.Peek().Text == Text)
+                from.Pop();
+            return from.Count > 0;
+        }
+
+        private void Restore(Stack<TextState> from, Stack<TextState> to)
+        {
+            to.Push(Now);
+            TextState wanted = from.Pop();
+            TypedTo = -1;
+            NoFormat = true;
+            Text = wanted.Text;
+            NoFormat = false;
+            FormatText();
+            SelectText(wanted.Start, wanted.End);
+            TextChanged?.Invoke(this, new RoutedEventArgs());
         }
 
         private void Timer_Tick(object sender, EventArgs e)
@@ -203,6 +267,7 @@ namespace LuaPlugin.CodeEditor
             // Only use newlines, not carriage returns
             if (Text == "\r")
                 Text = "\n";
+            Remember(Text.Length == 1 && char.IsLetterOrDigit(Text[0]));
             
             if (Text == "\b")
             {
@@ -243,6 +308,9 @@ namespace LuaPlugin.CodeEditor
         protected override void OnKeyDown(KeyEventArgs e)
         {
             base.OnKeyDown(e);
+
+            if (e.Key == Key.Delete || e.Key == Key.Tab || (e.Key == Key.X || e.Key == Key.V) && Keyboard.Modifiers == ModifierKeys.Control)
+                Remember();
 
             if (e.Key == Key.Delete)
             {

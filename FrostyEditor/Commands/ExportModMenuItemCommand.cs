@@ -26,7 +26,7 @@ namespace FrostyEditor.Commands
 
         public void Execute(object parameter)
         {
-            FrostyPropertyGrid.CommitPendingEdit((parameter as MainWindow)?.tabContent);
+            (parameter as MainWindow)?.CommitTyped();
             if (!SceneryEditorWindow.CommitTyped() || !SceneryEditorWindow.MayExport())
                 return;
 

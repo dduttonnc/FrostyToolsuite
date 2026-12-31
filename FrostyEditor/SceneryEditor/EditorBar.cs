@@ -89,7 +89,11 @@ namespace FrostyEditor.Scenery
                 ToolTip = CopyOf(item.ToolTip),
                 Visibility = item.Visibility,
                 IsEnabled = item.IsEnabled,
-                IsChecked = item.IsChecked
+                IsChecked = item.IsChecked,
+                FontWeight = item.FontWeight,
+                Focusable = item.Focusable,
+                // a title can't be picked. The item's own IsHitTestVisible is false for everything in a closed menu
+                IsHitTestVisible = item.Focusable
             };
             if (item.HasItems)
             {

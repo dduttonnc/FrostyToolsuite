@@ -5,8 +5,10 @@ using FrostySdk.IO;
 using FrostySdk.Managers;
 using FrostySdk.Resources;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using FrostySdk.Managers.Entries;
 
 namespace TexturePlugin
@@ -62,6 +64,23 @@ namespace TexturePlugin
 
             return false;
         }
+
+        public override BitmapSource GetPicture(AssetEntry entry, PictureOrder order)
+        {
+            ResAssetEntry resEntry = entry.IsModified ? null : App.AssetManager.GetResEntry(entry.Name);
+            if (resEntry == null || resEntry.ResType != (uint)ResourceType.Texture && resEntry.ResType != (uint)ResourceType.DxTexture)
+            {
+                dynamic textureAsset = App.AssetManager.GetEbx((EbxAssetEntry)entry).RootObject;
+                resEntry = App.AssetManager.GetResEntry(textureAsset.Resource);
+            }
+            if (resEntry == null)
+                return null;
+            if (!resEntry.Name.Equals(entry.Name, System.StringComparison.OrdinalIgnoreCase))
+                order.Uses(resEntry);
+            return new TextureExporter().MakePicture(resEntry, order);
+        }
+
+        public override bool CanCompare(AssetEntry entry) => !entry.IsAdded && !entry.IsLocked && (entry.LinkedAssets.Any(linked => linked.IsDataChanged) || App.AssetManager.GetResEntry(entry.Name)?.IsDataChanged == true);
 
         // [Fork] skies and shadow textures take over 1 GB each while they are converted
         private const long BigTexturePixels = 4096L * 4096L;
@@ -185,6 +204,8 @@ namespace TexturePlugin
             }
             return new BatchExportMeasure { Pixels = (long)texture.Width * texture.Height * slices, DdsBytes = dds + 148 };
         }
+
+        public override string[] EditorImports => new[] { "png", "tga", "hdr", "dds" };
 
         public override FrostyAssetEditor GetEditor(ILogger logger)
         {

@@ -8,15 +8,64 @@ Not released yet
 The Editor has not been released yet. The changes below will be in the first Editor release.
 
 New:
+- Editor: a second layout, Unreal (Themes > UI Layout), that works like the Unreal Editor. The assets are along the bottom, the values of the open one on the right, and everything is a panel you can move. It does all the Original layout does. Original stays the default and works as before, and you can switch at any time without a restart
+- Editor (Unreal layout): drag a panel by its tab beside another one, into its row of tabs or out into its own window, also on another monitor. Window > Every Panel in Its Own Window spreads them all out, and Everything Back in One Window undoes it. The Content Browser, the open asset and Details stay on the monitor the Editor is on, from left to right, and the panels that help go to the others. They make room when the Scenery Editor opens there and come back when it closes. Your arrangement is there again at the next start, one for each set of monitors. When a monitor is switched off, its panels move to the others, and they go back when it is on again
+- Editor (Unreal layout): drop a tab onto another floating panel and the two share one window. Floating panels also snap to each other and to the edges of the monitor, and an outline shows where a dragged tab will land. Snap and Match the Size (Layout > Snap Floating Panels) also gives it the height or the width of its neighbor. While you drag, Shift matches the size just once and Alt places it freely
+- Editor (Unreal layout): drag a floating panel to the edge of the monitor or between two others and a blue area shows where it goes. When you let go, it takes that place and the others move over and resize. Pull the border between two panels and both change. With Snap and Match the Size, a panel now also stops at the next one on every side. Alt leaves the other panels alone
+- Editor (Unreal layout): Layout at the bottom right has five ready-made arrangements and Save This Layout for your own. A saved one comes back as it was, in one window or spread over your monitors. Use This at Every Start makes the Editor open with it, and Options > Layout and Theme > Start With has the same choice. Reset Layout puts the panels back to how the picked one had them
+- Editor (Unreal layout): the Content Browser takes the place of the Data Explorer. It shows the assets as tiles or as a list you can sort, with two or three sets of columns side by side when there is room. It goes through subfolders, has back and forward, and buttons for the most common types. The Content Browser button at the bottom left hides it and brings it back. Ctrl+Space jumps to its search, also when it's closed
+- Editor (Unreal layout): the tiles of the Content Browser show the textures and the models themselves, the models in color (some games leave a few of them gray). The pictures are made in the background while you scroll, and what you import or edit gets a new one. Those of the models are kept in the Caches folder, up to 1 GB, so they are there right away after a restart. Options > Interface > Pictures on the Tiles turns them off
+- Editor (Unreal layout): My Changes lists everything your project changes in one panel, with what is different about each: the texture, the mesh, the properties, the bundles and so on. Texts, InitFS files and chunks are in it too. A double-click opens an asset, and Compare opens it with the game's version next to yours. Revert works for one row or for all the ones you pick. You can filter and sort the list or see only what isn't saved yet. The count at the bottom left opens it
+- Editor (Unreal layout): Find Anything, with Ctrl+P or the box at the top, looks through everything at once: assets, folders, open tabs, panels, menu entries, tools, guides, recent projects and every option. Type a part of the name, pick with the arrow keys and press Enter. Ctrl+Enter shows an asset in the Content Browser, and an option opens Options right at that place. type:, NOT, OR and contains: work as in the Content Browser. With nothing typed it lists what you used last
+- Editor (Unreal layout): drag a file from Windows onto an asset to import it: onto its tile, its row in My Changes, its tab or the open view. A frame shows which asset gets the file, or which kinds of files it takes. Textures, models, sounds, Lua scripts and everything else with an import can do it, and most assets take an .xml or .bin made with Export. A sound with more than one track wants the file on the track. Drop a project or mod anywhere to open it, or hold Ctrl to import it into the open project
+- Editor: Undo and Redo for the whole project, with Ctrl+Z and Ctrl+Y (or Ctrl+Shift+Z): values, imports, reverts, duplicates, bundles, texts and whole projects you import. Every change is one step with a name, back to the moment you opened the project. An import that shows several windows is still one step. In a box you are typing in, Ctrl+Z takes back the typing first. The Lua script box does that too, until you compile. The Scenery Editor keeps its own Undo
+- Editor (Unreal layout): an Edit menu that says what Undo and Redo would do next, and an Undo History panel with every step. Click one to go back or forward to it
+- Editor: a Themes menu with every theme and both UI layouts, as in the Mod Manager. The current ones have a check mark, and a click changes them right away
+- Editor: the Home page shows What's New for the Editor and the Scenery Editor. All Changes opens the change log that used to be there
+- Editor: a few questions at the first start, such as which layout you want and whether the panels should go into windows of their own. One tick skips all of it, every page has a Skip, and Help > First Start Setup opens it again
+- Editor: guided tours that show you around, one each for the Editor, the 3D viewer, the Bundle Editor, the Scenery Editor (Dragon Age: Inquisition) and, in the Unreal layout, windows and monitors. The part a tour is about stays bright, a small card says what it does, and you can try it right there. Start them on the last page of First Start Setup or any time under Help > Guided Tours, and stop with End Tour or Esc
+- Editor: a new Load Profile window with Split View and Shelves, the two layouts the Mod Manager has. Search and sort your games, put them into categories of your own, and drag them into the order you like. It takes your categories over from the Mod Manager the first time. The recent projects of a game are listed beside it, and a click on one loads the game and opens it. The game you used last is picked already, so Enter is enough. Pick Original under Layout for the window from before
+- Editor: a sound player with a bar to click or drag to any place, skip back and forward, volume and the time. Space pauses, the arrow keys skip, and a click on the wave form jumps to that place. When you unplug your headphones, Play goes on with the speaker Windows uses then. It works in both layouts
 - Editor: batch export (Dragon Age: Inquisition) also exports sounds and EBX, both unticked to start. Sounds: one WAV per track, numbered like the tracks in the sound editor. Voice lines come in the language picked in the Editor's options, or English when its voices aren't installed. A box exports every installed language, and Export Selected takes every sound you picked. EBX: the data of every asset in the ticked folders as BIN, XML or YAML. BIN and XML can be imported back, YAML can't
 - Editor: batch export for Dragon Age: The Veilguard, meshes and textures: a folder, the whole game or what you select in the list. You don't have to pick skeletons: each mesh gets the one with the same bones as in the game. Head and body meshes come out the same as when you export them one by one, so heads still look distorted. 8 meshes where the skeleton isn't certain (cannons and a few prototypes) come out as shape only. 51 low-detail crowd copies (swarm) of characters, weapons and tools are skipped, because the Editor can't read them yet. The log lists all of those, and meshes in your project that were imported with another skeleton. Export With Textures takes the textures of a mesh's own materials, not the ones only another color of it uses
 - Editor (Veilguard): music, effects, ambient sounds and voice lines can be replaced and exported. Open the sound, right-click a track and pick Import (.wav or .mp3) or Export. Every track opens now, voice lines too. Your file is converted to the channels and sample rate of the track. Most music has 4 channels, and a mono or stereo file plays from the front speakers of those. The main menu music has an intro before its loop: the loop starts where it did, or at the loop point saved in your .wav. Mods with replaced sounds don't need DEX
 - Editor (Veilguard): batch export also does sounds, one WAV per track, with voice lines in the Editor's language or in every installed language
+- Editor (Veilguard): strand hair can be exported, changed in a 3D program and put back. Right-click a hair's strand asset (its name ends in _strand), pick Export and USD Curves, and open the file in Blender 4 or newer, where it shows up as hair curves. Move, comb, cut or delete strands, export from Blender as USD (.usdc and .usda both work), then pick Import on the same asset. The hair keeps its movement in the game. Strands you add yourself are left out, and roots have to stay where they are on the head. OBJ export is there too, for a look at the lines
 - Editor: warnings against asset and mod theft, in the same red on every theme. The box on the Home Page and the Import window say we don't condone it, and a message before your first import (Import Project, Import Folder or opening a mod) asks you to only use your own work or work you have permission to use. The message is shown once
 - Editor: a message at every start says this Editor is only for testing and to never work with an original project, only a copy. "Don't show this again" turns it off for every game. A note about a plugin that wasn't loaded goes in the same message, so you don't get two
 - Editor: mod creators can keep a mod they export from being imported again. Tick "Don't let this Editor import this mod" in the Export Mod window, and this Editor never imports or opens that mod, not even for you, so keep your project file. Import Project shows such a mod greyed out, with a red note that its creator turned off importing. The box is off by default. "Don't Let This Editor Import My Mods" (Options > Mod Settings) starts it ticked for every export. The mod works as before in the Mod Manager, older versions included. It is a request this Editor follows, not a lock, and other programs can still open the mod. It only counts for mods exported with the box ticked, so a mod you already published has to be exported and uploaded again
 
+UI:
+- Editor (Unreal layout): every viewer and tool got a look of its own there: meshes, textures, sounds, conversations, scripts, both string editors, the Bundle Editor, Chunk/Res Editor, InitFS Viewer, Type Explorer and Animation Editor. The small windows (Options, Import, Export and questions) match them
+- Editor (Unreal layout): the Bundle Editor has its three steps side by side: pick bundles, tick assets, add or remove. The buttons say how many assets and bundles they work on
+- Editor (Unreal layout): the two string editors show each text open for typing, with no Edit window. What you typed counts as soon as you go somewhere else, and Revert brings back the game's text
+- Editor (Unreal layout): a conversation is one list with the speakers in color and a search for a speaker or a line
+- Editor (Unreal layout): the mouse wheel zooms into a texture, a drag moves it, and Fit shows all of it again
+- Editor: textures with one channel (BC4, L8 and the like) show in gray and not in red, and a Grayscale button in the texture view shows every texture that way. Exports stay the same
+- Editor: Compare in the texture view and in the 3D view of a model puts the game's version next to yours, with a line you can drag between them. Both have the same camera, light and zoom, and a label says how big each one is. The button works once the texture, the model, its look or one of its textures is changed
+- Editor (Unreal layout): a box over the 3D view of a mesh lists the camera controls. Close it with the ×, and Show > Camera Controls brings it back
+- Editor (Unreal layout): Output Log has colors, a search and buttons for only the warnings or only the errors
+- Editor: Options has its groups on the left and a search. The Original layout gets the new Options window too. No one should be assaulted by that hot mess
+- Editor (Unreal layout): it starts with a dark theme of its own and works with every other one. The Original layout keeps the theme you had
+
 QoL:
+- Editor (Unreal layout): bookmark many assets at once with Ctrl+B, sort them into folders, and find them in the Content Browser and in a panel of their own
+- Editor (Unreal layout): assets you open to look around share one tab, with its name in italics, so the Editor doesn't fill up with tabs. A click on its pin keeps it, and another click makes it the shared tab again. It also stays when you change something in it or double-click it. Middle-click an asset, or pick Open in New Tab in its right-click menu, and it gets a tab of its own. Options > Interface > One Preview Tab turns all this off, or on for the Original layout
+- Editor: the back and forward buttons of your mouse bring back the files you looked at before, also when their tab is closed by now. Over the Content Browser they go through its folders and searches
+- Editor (Unreal layout): click into the search of the Content Browser to see your last searches, as long as the Editor stays open. Find Anything lists its own too
+- Editor: the edges and corners of its windows are easier to grab, floating panels too. A scroll bar or button right at the edge still works as before
+- Editor: tooltips change as soon as the mouse is over the next button. On newer Windows the first one stayed until the mouse stopped or was far enough away
+- Editor: right-click a tab to close the others, the unchanged ones or all of them. Reopen Closed Tab (Ctrl+Shift+T) brings the last one back
+- Editor: Enter opens the asset you picked in the Data Explorer or the Content Browser
+- Editor (Unreal layout): Revert asks first and says what goes away
+- Editor (Unreal layout): the Content Browser and My Changes both highlight the asset in the front tab if they show it, so it's clear which one you are working on. Your folder and your search stay as they are
+- Editor: "Open folders to matches" also works for Show Only Modified, and for Changed by your project in the Unreal layout. All folders open down to the assets you changed
+- Editor (Unreal layout): Enter takes over a value you typed under Details. Going to another tab, saving or closing the tab does that too
+- Editor (Unreal layout): Chunk/Res Editor: Export and Import also work with nothing picked and ask for the file or the ID then, and every column can be sorted
+- Editor (Unreal layout): Esc closes the small windows, and they open in the middle of the Editor
+- Editor: in the 3D view of a model, Alt + left drag turns around it, as in the Unreal Editor. F puts the whole model in view from the side you look at, and Home goes back to the first view. The mouse wheel goes closer in small steps and no longer flies past the model
+- Editor: the camera in the 3D view of a model flies at a speed that fits the size of the model. It was the same for all of them, so small ones were gone in no time. Pick 0.25x to 4x, or turn the mouse wheel while you hold the right button. The next model you open keeps that speed
+- Editor: lists filter while you type in View Instances, the type picker and the skeleton picker, with no Enter needed
 - Editor: when a mesh import has warnings, a message lists them when it's done, a wrong skeleton first. Until now they were only in the Log window, where they were easy to miss. A clean import shows nothing. "Don't show this again" turns it off, and Show Import Warnings (Options > Mesh Options) turns it back on. An import that fails says why in a message too. In Veilguard the message also tells you when the game has a strand version of the hair you imported, since the game draws that one instead of your mesh while Strand Hair is on in its settings. That line comes up once per hair until you close the Editor (thanks to flowersforthemachines)
 - Editor: old plugins the Editor has replaced with its own feature are no longer loaded, since they can slow it down or crash it. For now that's Project Merger (use File > Import Project...) and EBX XML Import (use right-click > Import, XML File). A message names each one the first time it's found and the Log window says it at every start. The files are left alone, so you can take them out of the Plugins folder yourself
 - Editor: the option 'Set as Default Installation' is now called 'Open .fbproject Files With This Editor' (Options > Editor). The box shows which program Windows really uses, so it is clear when another program or another copy of Frosty opens the files, and turning it off undoes it. Windows may ask once after you turn it on. Pick this Editor and Always
@@ -28,6 +77,11 @@ QoL:
 
 Performance:
 - Editor: folders with thousands of assets no longer freeze the Editor when you click them, leave them or edit an asset in them. The Data Explorer only draws the rows you can see now, and so do the lists on the References tab
+- Editor (DAI): the tab with the delay loaded bundles opens quickly, since it only draws the rows you can see
+- Editor (Unreal layout): the Content Browser can show all assets of a game at once, also the 834,654 of Veilguard
+- Editor (Veilguard, Dead Space): assets are read faster, which you notice most where the Editor needs many of them at once
+- Editor: no bright blue area at the edge of a window any more while you resize it with a model or a texture open
+- Editor: a closed texture tab no longer stays in memory
 
 Scenery Editor (SE Build 28.2):
 - A new window for Skyhold in Dragon Age: Inquisition (View > Scenery Editor), experimental. It stays open beside the Editor, also on a second screen, opens where you left it, and has the Editor's menus and icons. Its build number is in both title bars, since it gets new builds more often than the Editor
@@ -70,9 +124,14 @@ DAV:
 - Editor: voice files that closed the Editor when opened now open and play
 
 Bug Fixes:
+- Editor: opening a file that isn't a Frosty project, or one that is badly damaged, froze the Editor. A message says so now, and what you had open stays
 - Editor: exported and played sounds no longer miss 24 thousandths of a second right after their start. Voice lines and music in Dragon Age: Inquisition and Veilguard had that gap
 - Editor: very loud effects no longer crackle in their loudest spots when played or exported
 - Editor: 24-bit .wav files, and others with the newer kind of header, can be imported as sounds
+- Editor (Dead Space): atlas textures, such as the flames and flares, open, export, import and duplicate. They failed with "Object reference not set". Light cookies need a BC6H DDS to import, the others DXT5 (import untested in game)
+- Editor: textures without any alpha open with the A button off. They looked empty, as if they didn't open
+- Editor (Dead Space): 13 textures with rare pixel formats, such as SplatMatte_01 and the VAT ones of some effects, show and export. They failed with "The parameter is incorrect"
+- Editor (Dead Space): the 3D view shows models with their real colors. Most used to be gray or had light and dark patches. Walls, floors and props get their paint too. Decals on top of them, dirt and wear are not drawn, and eyelashes and the clear layer over the eyes start hidden (turn them on in the Mesh tab)
 - Editor: importing a mod keeps the assets this Editor can't read, like ones with a type the game's SDK doesn't have or a text table saved by a plugin that isn't loaded for the game. They are locked: you can't edit them, opening one of the game's assets shows the game's own version, read-only, and exporting your mod writes the imported mod's version back unchanged. Revert it to edit the game's version instead. An asset stays locked until you revert it or import the mod again, also after an SDK update. Asset edits a plugin saved in its own mod format (localization tables of some games) are still left out. Before, the first one stopped the whole import (Dead Space RE-ENGINEERED). Other Editors open the project without its locked assets, and saving it there drops them. Importing a project still leaves out assets it can't read, with a line in the log
 - Editor (Veilguard, Dead Space, NFS Unbound): importing a mod right after starting the Editor no longer fails with "Object reference not set"
 - Editor (Veilguard, Dead Space, NFS Unbound): an asset with an empty text stored as 0, the way some mod tools write it, is read completely. The reader stopped at it, so the rest of that object kept default values (23 assets of Dead Space RE-ENGINEERED)
@@ -82,12 +141,14 @@ Bug Fixes:
 - Editor: File > Open on a mod that can't be imported (damaged, or for another game) closed the open project first. It stays open now
 - Editor: autosave settings changed in Options (on or off, minutes, folder) only counted after a restart, so autosave could be off while the box was ticked. They apply right away now and the Log window says what autosave does
 - Editor: autosave failed every time for a project with { or } in its name or autosave folder
+- Mod Manager and Editor: on the Original theme the tick beside the picked entry of a menu was too dark to see
 - Mod Manager and Editor: a maximized window left an empty strip as high as the taskbar on a second monitor with its own taskbar. It fills the screen now, like on the main monitor
 - Editor: exporting an asset as BIN no longer crashes when only another asset linked to it was edited
 - Editor: an asset duplicated as another type can be exported as XML and YAML now
 - Editor: changes to localized strings (BioWare games) made after saving or opening a project count as unsaved again. The Editor used to close without asking, and they were lost
 - Editor: a project that needs a plugin you don't have still can't be opened, but the message names the asset and the plugin instead of "Value cannot be null"
 - Editor: removing an entry from a list in an asset removes the one you clicked. It used to remove the first entry with the same value
+- Editor: Compile in a compiled Lua script keeps the text you typed when there is a mistake in it. It put the old code back
 - Editor: deleting an instance that is still linked no longer closes the Editor. A message names what uses it. Instances that only link to each other can go together
 - Editor: in a read-only tab (Open Unmodified), View Instances no longer lets you delete, rename or duplicate instances. That replaced your own edits of the asset
 - Editor: Duplicate no longer accepts the name of an asset that already exists. A duplicate that fails leaves nothing half-made in the project, and the Log says why
@@ -105,6 +166,8 @@ Bug Fixes:
 - Editor: an error in background work shows the crash window and saves a copy of your project. The Editor used to just close
 - Editor: a sound import that fails no longer throws away your earlier changes to that sound, or a sound you duplicated
 - Editor: the 3D view of a model is no longer white on the light themes
+- Editor: a model shows the textures you imported when you go back to its tab. It kept the old ones until you closed the tab and opened it again
+- Editor: an sRGB texture imported over one that isn't sRGB shows with the right brightness at once. It was too dark until you opened the texture again
 - Editor: switching quickly between tabs with a model no longer crashes the Editor
 - Editor: the first model opened after a start no longer shows an empty 3D view now and then
 - Editor: reverting a change in a saved project counts as unsaved, so closing the Editor asks to save. The same for localized texts
@@ -120,6 +183,21 @@ Bug Fixes:
 - Editor: Extract Materials writes a file other programs can read
 - Editor: Export EBX to XML works on a PC with 1 or 2 processor threads
 - Editor: if a project was closed right after a revert, the old change may still be in it. Revert it again and save
+- Editor: opening several textures or meshes quickly one after the other no longer closes the Editor
+- Editor: Highlight in the Mesh tab marks the section you picked, also when parts of the mesh are hidden or other meshes are shown with it
+- Editor: removing assets from a bundle counts as a change, so closing the project asks to save
+- Editor: a project you only opened no longer says it has changes to save
+- Editor: InitFS Viewer: letters with accents stay as they are when you save a file, Revert shows the game's text again right away, and closing the project after a Revert asks to save
+- Editor: a project with InitFS changes opens again
+- Editor: Ctrl+Z in the BioWare string editor and the InitFS Viewer no longer brings back the text of the line or file you had picked before
+- Editor: BioWare string editor: Find opens one window and not a new one with each click
+- Editor: Localized String Editor: a text you typed without pressing Update is still there when you come back from another tab
+- Editor: a value you were still typing when you closed the asset's tab counts too
+- Editor: rows of a list show the right numbers after Insert or Remove
+- Editor: a bookmark folder with | or $ in its name no longer empties your bookmarks at the next start
+- Editor: changing the theme keeps the object whose properties you were looking at
+- Editor: messages in the corner show all of a long text
+- Editor: the type picker reacts to the first click after a search
 
 v1.8.1 - 2026.12.27.2
 --------

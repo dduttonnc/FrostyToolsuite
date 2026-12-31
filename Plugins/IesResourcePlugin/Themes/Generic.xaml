@@ -24,7 +24,7 @@
                         <ctrl:FrostyDockablePanel Grid.Column="0" Title="" TitleBarVisible="False">
                             <Grid>
                                 <Grid.RowDefinitions>
-                                    <RowDefinition Height="26"/>
+                                    <RowDefinition x:Name="toolRow" Height="26"/>
                                     <RowDefinition Height="*"/>
                                 </Grid.RowDefinitions>
                                 <Border Margin="1">
@@ -71,6 +71,12 @@
                             <core:FrostyPropertyGrid x:Name="PART_AssetPropertyGrid" Asset="{Binding Asset, RelativeSource={RelativeSource TemplatedParent}}" Modified="{Binding AssetModified, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"/>
                         </ctrl:FrostyDockablePanel>
                     </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="core:EditorLook.IsUnreal" Value="True">
+                            <Setter TargetName="toolRow" Property="Height" Value="0"/>
+                            <Setter TargetName="PART_Renderer" Property="FocusVisualStyle" Value="{x:Null}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

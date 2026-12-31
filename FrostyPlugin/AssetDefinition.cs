@@ -1,6 +1,7 @@
 ﻿using Frosty.Controls;
 using Frosty.Core.Attributes;
 using Frosty.Core.Controls;
+using Frosty.Core.Managers;
 using FrostySdk;
 using FrostySdk.Interfaces;
 using FrostySdk.IO;
@@ -8,6 +9,7 @@ using FrostySdk.Managers;
 using System.Collections.Generic;
 using System.IO;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using FrostySdk.Managers.Entries;
 using FrostySdk.Ebx;
 
@@ -116,6 +118,9 @@ namespace Frosty.Core
             importTypes.Add(new AssetImportType("xml", "XML File (from Export)"));
         }
 
+        // [Fork] the files that the Import button of the asset's own editor takes, for dropping one on the asset
+        public virtual string[] EditorImports => new string[0];
+
         /// <summary>
         /// When implemented in a derived class, returns a custom editor that is used to edit the asset defined by the asset definition. Must inherit from <see cref="FrostyAssetEditor"/>.
         /// </summary>
@@ -147,6 +152,18 @@ namespace Frosty.Core
         {
             return GetIcon();
         }
+
+        // [Fork] a small picture of the asset itself for the tiles of the Content Browser. Called on another thread, null for none
+        public virtual BitmapSource GetPicture(AssetEntry entry, PictureOrder order) => null;
+
+        // [Fork] above 0 for pictures that take a while. They are kept on disk until the plugin returns another number, since it draws them in another way
+        public virtual int PictureVersion => 0;
+
+        // [Fork] 0 while what the picture shows is as the game has it, for changes in assets that only the plugin knows. Asked at every drawing
+        public virtual int GetPictureState(AssetEntry entry) => 0;
+
+        // [Fork] true when the editor can show the game's version next to this changed asset. Called on another thread
+        public virtual bool CanCompare(AssetEntry entry) => false;
 
         /// <summary>
         /// When implemented in a derived class, performs the actual export of the asset, providing the filter type and path to export to.
@@ -375,6 +392,7 @@ namespace Frosty.Core
 
                 // same clean-up an edit in the Editor does: drops objects nothing points at, recounts dependencies
                 asset.Update();
+                ProjectHistory.Name("Import into {0}");
                 App.AssetManager.ModifyEbx(entry.Name, asset);
             }
             catch (InvalidDataException ex)
@@ -439,6 +457,7 @@ namespace Frosty.Core
                         newAsset.SetFileGuid(origAsset.FileGuid);
                         rootObj.SetInstanceGuid(new AssetClassGuid(origAsset.RootInstanceGuid, -1));
                     }
+                    ProjectHistory.Name("Import into {0}");
                     App.AssetManager.ModifyEbx(entry.Name, newAsset);
                 }
             }

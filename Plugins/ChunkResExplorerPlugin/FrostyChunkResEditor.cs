@@ -5,10 +5,12 @@ using System;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 using System.Windows.Input;
 using Frosty.Core.Controls;
 using Frosty.Core.Windows;
 using Frosty.Core;
+using Frosty.Core.Managers;
 using System.Windows.Media;
 using FrostySdk.Managers.Entries;
 
@@ -120,6 +122,13 @@ namespace ChunkResEditorPlugin
         private CheckBox chunkModifiedBox;
         private ILogger logger;
 
+        // [Fork] the Unreal layout has a template with none of the parts above
+        private ChunkResView view;
+        public ChunkResView View => view ?? (view = new ChunkResView(this));
+        private bool isHooked;
+        private ChunkAssetEntry SelectedChunk => (chunksListBox != null ? chunksListBox.SelectedItem : view?.Chunks.Picked?.Entry) as ChunkAssetEntry;
+        private ResAssetEntry SelectedRes => (resExplorer != null ? resExplorer.SelectedAsset : view?.Resources.Picked?.Entry) as ResAssetEntry;
+
         static FrostyChunkResEditor()
         {
             DefaultStyleKeyProperty.OverrideMetadata(typeof(FrostyChunkResEditor), new FrameworkPropertyMetadata(typeof(FrostyChunkResEditor)));
@@ -133,6 +142,13 @@ namespace ChunkResEditorPlugin
         public override void OnApplyTemplate()
         {
             base.OnApplyTemplate();
+            ChunkAssetEntry chunk = SelectedChunk;
+            ResAssetEntry res = SelectedRes;
+            if (!isHooked)
+            {
+                Loaded += FrostyChunkResEditor_Loaded;
+                isHooked = true;
+            }
 
             chunksBundleBox = GetTemplateChild(PART_ChunksBundlesBox) as ListBox;
             resBundleBox = GetTemplateChild(PART_ResBundlesBox) as ListBox;
@@ -140,6 +156,12 @@ namespace ChunkResEditorPlugin
             resExplorer = GetTemplateChild(PART_ResExplorer) as FrostyDataExplorer;
             chunkFilterTextBox = GetTemplateChild(PART_ChunkFilter) as TextBox;
             chunkModifiedBox = GetTemplateChild(PART_ChunkModified) as CheckBox;
+
+            if (chunksListBox == null)
+            {
+                FillView(chunk, res);
+                return;
+            }
 
             resExplorer.SelectionChanged += ResExplorer_SelectionChanged;
             MenuItem mi = GetTemplateChild(PART_ResExportMenuItem) as MenuItem;
@@ -151,12 +173,40 @@ namespace ChunkResEditorPlugin
             mi = GetTemplateChild(PART_RevertMenuItem) as MenuItem;
             mi.Click += ResRevertMenuItem_Click;
 
-            Loaded += FrostyChunkResEditor_Loaded;
             chunksListBox.SelectionChanged += ChunksListBox_SelectionChanged;
             chunkFilterTextBox.LostFocus += ChunkFilterTextBox_LostFocus;
             chunkFilterTextBox.KeyUp += ChunkFilterTextBox_KeyUp;
             chunkModifiedBox.Checked += ChunkFilterTextBox_LostFocus;
             chunkModifiedBox.Unchecked += ChunkFilterTextBox_LostFocus;
+
+            if (IsLoaded)
+            {
+                FrostyChunkResEditor_Loaded(this, null);
+                Pick(chunk, res);
+            }
+            else if (chunk != null || res != null)
+                Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => Pick(chunk, res)));
+        }
+
+        private void Pick(ChunkAssetEntry chunk, ResAssetEntry res)
+        {
+            if (chunksListBox == null)
+                return;
+            chunksListBox.SelectedItem = chunk;
+            if (chunk != null)
+                chunksListBox.ScrollIntoView(chunk);
+            // its folders are there once it has been drawn
+            if (res != null)
+                Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, new Action(() => resExplorer?.SelectAsset(res)));
+        }
+
+        private void FillView(ChunkAssetEntry chunk, ResAssetEntry res)
+        {
+            View.Load();
+            if (chunk != null)
+                View.Chunks.Show(row => row.Entry == chunk);
+            if (res != null)
+                View.Resources.Show(row => row.Entry == res);
         }
 
         private void ResExplorer_SelectionChanged(object sender, RoutedEventArgs e)
@@ -271,18 +321,57 @@ namespace ChunkResEditorPlugin
             }
         }
 
-        private void ResRevertMenuItem_Click(object sender, RoutedEventArgs e)
+        private void ResRevertMenuItem_Click(object sender, RoutedEventArgs e) => RevertRes();
+        private void ResImportMenuItem_Click(object sender, RoutedEventArgs e) => ImportRes();
+        private void ResExportMenuItem_Click(object sender, RoutedEventArgs e) => ExportRes();
+
+        public override void Reload()
         {
-            if (!(resExplorer.SelectedAsset is ResAssetEntry selectedAsset) || !selectedAsset.IsModified)
+            if (resExplorer == null)
+                View.Refresh();
+        }
+
+        public override void ShowFile(AssetEntry entry)
+        {
+            // the lists of a new tab are filled when it's drawn
+            Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, new Action(() =>
+            {
+                if (chunksListBox != null)
+                    return;
+                DataPane pane = entry is ChunkAssetEntry ? View.Chunks : View.Resources;
+                pane.Show(row => row.Entry == entry);
+                if (pane.Picked != null)
+                    return;
+                // added after the lists were filled
+                View.Load();
+                pane.Show(row => row.Entry == entry);
+            }));
+        }
+
+        private void RefreshRes()
+        {
+            if (resExplorer != null)
+                resExplorer.RefreshItems();
+            else
+                View.Refresh();
+        }
+
+        public void RevertRes()
+        {
+            ResAssetEntry selectedAsset = SelectedRes;
+            if (selectedAsset == null || !selectedAsset.IsModified)
                 return;
 
             FrostyTaskWindow.Show("Reverting Asset", "", (task) => { App.AssetManager.RevertAsset(selectedAsset, suppressOnModify: false); });
-            resExplorer.RefreshItems();
+            RefreshRes();
         }
 
-        private void ResImportMenuItem_Click(object sender, RoutedEventArgs e)
+        public void ImportRes()
         {
-            ResAssetEntry selectedAsset = resExplorer.SelectedAsset as ResAssetEntry;
+            ResAssetEntry selectedAsset = SelectedRes;
+            if (selectedAsset == null)
+                return;
+
             FrostyOpenFileDialog ofd = new FrostyOpenFileDialog("Open Resource", "*.res (Resource Files)|*.res", "Res");
 
             if (ofd.ShowDialog())
@@ -320,17 +409,21 @@ namespace ChunkResEditorPlugin
 
                         //else
                         {
+                            ProjectHistory.Name("Import into {0}");
                             App.AssetManager.ModifyRes(selectedAsset.Name, buffer, resMeta);
                         }
                     }
                 });
-                resExplorer.RefreshItems();
+                RefreshRes();
             }
         }
 
-        private void ResExportMenuItem_Click(object sender, RoutedEventArgs e)
+        public void ExportRes()
         {
-            ResAssetEntry selectedAsset = resExplorer.SelectedAsset as ResAssetEntry;
+            ResAssetEntry selectedAsset = SelectedRes;
+            if (selectedAsset == null)
+                return;
+
             FrostySaveFileDialog sfd = new FrostySaveFileDialog("Save Resource", "*.res (Resource Files)|*.res", "Res", selectedAsset.Filename);
 
             if (sfd.ShowDialog())
@@ -342,7 +435,7 @@ namespace ChunkResEditorPlugin
                     using (NativeWriter writer = new NativeWriter(new FileStream(sfd.FileName, FileMode.Create)))
                     {
                         // write res meta first
-                        writer.Write(selectedAsset.ResMeta);
+                        writer.Write(selectedAsset.CurrentMeta);
 
                         // followed by remaining data
                         using (NativeReader reader = new NativeReader(resStream))
@@ -356,7 +449,10 @@ namespace ChunkResEditorPlugin
 
         public void ImportChunk()
         {
-            ChunkAssetEntry selectedAsset = chunksListBox.SelectedItem as ChunkAssetEntry;
+            ChunkAssetEntry selectedAsset = SelectedChunk;
+            if (selectedAsset == null)
+                return;
+
             FrostyOpenFileDialog ofd = new FrostyOpenFileDialog("Open Chunk", "*.chunk (Chunk Files)|*.chunk", "Chunk");
 
             if (ofd.ShowDialog())
@@ -366,6 +462,7 @@ namespace ChunkResEditorPlugin
                     using (NativeReader reader = new NativeReader(new FileStream(ofd.FileName, FileMode.Open, FileAccess.Read)))
                     {
                         byte[] buffer = reader.ReadToEnd();
+                        ProjectHistory.Name("Import into {0}");
                         App.AssetManager.ModifyChunk(selectedAsset.Id, buffer);
                     }
                 });
@@ -375,7 +472,10 @@ namespace ChunkResEditorPlugin
 
         public void ExportChunk()
         {
-            ChunkAssetEntry selectedAsset = chunksListBox.SelectedItem as ChunkAssetEntry;
+            ChunkAssetEntry selectedAsset = SelectedChunk;
+            if (selectedAsset == null)
+                return;
+
             FrostySaveFileDialog sfd = new FrostySaveFileDialog("Save Chunk", "*.chunk (Chunk Files)|*.chunk", "Chunk", selectedAsset.Filename);
 
             if (sfd.ShowDialog())
@@ -397,7 +497,7 @@ namespace ChunkResEditorPlugin
 
         public void RevertChunk()
         {
-            ChunkAssetEntry selectedAsset = chunksListBox.SelectedItem as ChunkAssetEntry;
+            ChunkAssetEntry selectedAsset = SelectedChunk;
             if (selectedAsset == null || !selectedAsset.IsModified)
                 return;
 
@@ -407,6 +507,11 @@ namespace ChunkResEditorPlugin
 
         private void FrostyChunkResEditor_Loaded(object sender, RoutedEventArgs e)
         {
+            if (resExplorer == null)
+            {
+                View.Refresh();
+                return;
+            }
             if (resExplorer.ItemsSource != null)
                 return;
 
@@ -417,7 +522,10 @@ namespace ChunkResEditorPlugin
 
         private void RefreshChunksListBox(ChunkAssetEntry selectedAsset)
         {
-            chunksListBox.Items.Refresh();
+            if (chunksListBox != null)
+                chunksListBox.Items.Refresh();
+            else
+                View.Refresh();
         }
     }
 }

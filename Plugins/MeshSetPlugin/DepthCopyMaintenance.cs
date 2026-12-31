@@ -163,8 +163,8 @@ namespace MeshSetPlugin
                 return null;
             }
 
-            // the mesh holds the entry's own meta array and writes its offsets into it, so it is put back afterwards
-            byte[] metaBefore = (byte[])resEntry.ResMeta.Clone();
+            // the mesh writes its offsets into this one
+            byte[] metaBefore = (byte[])meshSet.ResourceMeta.Clone();
 
             byte[] oldRes;
             using (Stream stream = App.AssetManager.GetRes(resEntry))
@@ -197,40 +197,33 @@ namespace MeshSetPlugin
                 Now = new byte[meshSet.Lods.Count][]
             };
 
-            try
+            DepthCopyRepair.LodGeometry[] geometry = new DepthCopyRepair.LodGeometry[meshSet.Lods.Count];
+            bool fits = true;
+            for (int i = 0; i < meshSet.Lods.Count; i++)
             {
-                DepthCopyRepair.LodGeometry[] geometry = new DepthCopyRepair.LodGeometry[meshSet.Lods.Count];
-                bool fits = true;
-                for (int i = 0; i < meshSet.Lods.Count; i++)
-                {
-                    MeshSetLod lod = meshSet.Lods[i];
-                    rebuild.Was[i] = LodData(lod);
-                    geometry[i] = DepthCopyRepair.ReadLod(lod, rebuild.Was[i], lod.IndexUnitSize == 32);
-                    fits = fits && DepthCopyRepair.AlreadyFits(plan, meshSet, i, geometry[i]);
-                }
-
-                // every part already writes depth the way the game does it, so the mesh is left exactly as it is
-                if (fits)
-                {
-                    DiagnosticLog.Log($"Depth copies: {entry.Name} already holds every part");
-                    return null;
-                }
-
-                for (int i = 0; i < meshSet.Lods.Count; i++)
-                {
-                    MeshSetLod lod = meshSet.Lods[i];
-                    DepthCopyRepair.RebuildLod(plan, meshSet, i, geometry[i]);
-                    rebuild.Now[i] = DepthCopyRepair.WriteLod(lod, geometry[i], lod.IndexUnitSize == 32);
-                }
-
-                DepthCopyRepair.RenumberSections(meshSet);
-                rebuild.ResData = meshSet.SaveBytes();
-                rebuild.ResMeta = (byte[])meshSet.ResourceMeta.Clone();
+                MeshSetLod lod = meshSet.Lods[i];
+                rebuild.Was[i] = LodData(lod);
+                geometry[i] = DepthCopyRepair.ReadLod(lod, rebuild.Was[i], lod.IndexUnitSize == 32);
+                fits = fits && DepthCopyRepair.AlreadyFits(plan, meshSet, i, geometry[i]);
             }
-            finally
+
+            // every part already writes depth the way the game does it, so the mesh is left exactly as it is
+            if (fits)
             {
-                resEntry.ResMeta = metaBefore;
+                DiagnosticLog.Log($"Depth copies: {entry.Name} already holds every part");
+                return null;
             }
+
+            for (int i = 0; i < meshSet.Lods.Count; i++)
+            {
+                MeshSetLod lod = meshSet.Lods[i];
+                DepthCopyRepair.RebuildLod(plan, meshSet, i, geometry[i]);
+                rebuild.Now[i] = DepthCopyRepair.WriteLod(lod, geometry[i], lod.IndexUnitSize == 32);
+            }
+
+            DepthCopyRepair.RenumberSections(meshSet);
+            rebuild.ResData = meshSet.SaveBytes();
+            rebuild.ResMeta = (byte[])meshSet.ResourceMeta.Clone();
 
             // read our own output back: a mesh the writer cannot reproduce is not one to put in the project
             if (!DepthCopyRepair.WritesBackUnchanged(rebuild.ResData, rebuild.ResMeta))

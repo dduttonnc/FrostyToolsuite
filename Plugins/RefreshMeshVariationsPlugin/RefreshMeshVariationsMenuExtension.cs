@@ -45,6 +45,9 @@ namespace RefreshMeshVariationsPlugin
                     }
                     throw;
                 }
+                // a full disk leaves no new one
+                if (!File.Exists(cache) && File.Exists(oldCache))
+                    File.Move(oldCache, cache);
                 File.Delete(oldCache);
             });
         });

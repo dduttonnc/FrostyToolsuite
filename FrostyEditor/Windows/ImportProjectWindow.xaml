@@ -4,6 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
+        xmlns:core="clr-namespace:Frosty.Core.Controls;assembly=FrostyCore"
         mc:Ignorable="d"
         Title="Import Project" Height="640" Width="900" MinHeight="360" MinWidth="620"
         ResizeMode="CanResizeWithGrip" WindowStartupLocation="CenterOwner" Closing="Window_Closing">
@@ -134,8 +135,10 @@
                         <GridViewColumn.CellTemplate>
                             <DataTemplate>
                                 <StackPanel Orientation="Horizontal" Margin="{Binding Path=Indent}" ToolTip="{Binding Path=FullName}">
-                                    <TextBlock x:Name="expander" Text="{Binding Path=ExpanderText}" Width="14" Cursor="Hand" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}" Visibility="Hidden"
-                                               MouseLeftButtonUp="expander_MouseLeftButtonUp" ToolTip="Open or close this folder"/>
+                                    <Grid Width="14" Background="Transparent" Cursor="Hand" IsHitTestVisible="{Binding Path=IsFolder}" MouseLeftButtonUp="expander_MouseLeftButtonUp" ToolTip="Open or close this folder">
+                                        <TextBlock x:Name="expander" Text="{Binding Path=ExpanderText}" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}" Visibility="Hidden"/>
+                                        <ctrl:FrostyLineIcon x:Name="chevron" Kind="chevron-right" Width="12" Height="12" HorizontalAlignment="Left" Foreground="{DynamicResource FontColor}" Visibility="Collapsed"/>
+                                    </Grid>
                                     <CheckBox IsChecked="{Binding Path=IsChecked, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding Path=CanImport}" VerticalAlignment="Center" Margin="2,0,6,0" ToolTip="{Binding Path=StatusTip}"/>
                                     <TextBlock x:Name="label" Text="{Binding Path=Label}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{DynamicResource FontColor}"/>
                                 </StackPanel>
@@ -146,6 +149,20 @@
                                     </DataTrigger>
                                     <DataTrigger Binding="{Binding Path=IsProject}" Value="True">
                                         <Setter TargetName="label" Property="FontWeight" Value="Bold"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Path=IsExpanded}" Value="True">
+                                        <Setter TargetName="chevron" Property="Kind" Value="chevron-down"/>
+                                    </DataTrigger>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding Path=IsFolder}" Value="True"/>
+                                            <Condition Binding="{Binding ElementName=expander, Path=(core:EditorLook.IsUnreal)}" Value="True"/>
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter TargetName="expander" Property="Visibility" Value="Hidden"/>
+                                        <Setter TargetName="chevron" Property="Visibility" Value="Visible"/>
+                                    </MultiDataTrigger>
+                                    <DataTrigger Binding="{Binding Path=ExpanderText}" Value="">
+                                        <Setter TargetName="chevron" Property="Visibility" Value="Collapsed"/>
                                     </DataTrigger>
                                     <DataTrigger Binding="{Binding Path=IsBlocked}" Value="True">
                                         <Setter TargetName="label" Property="Foreground" Value="{DynamicResource SecondaryFontBrush}"/>

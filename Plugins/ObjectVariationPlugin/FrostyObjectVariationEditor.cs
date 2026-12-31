@@ -172,6 +172,7 @@ namespace ObjectVariationPlugin
 
                                 if (mm != null)
                                 {
+                                    MeshVariationDb.KeepOriginal(meshVariations[0].MeshGuid);
                                     dynamic texParams = mm.TextureParameters;
                                     foreach (dynamic param in texParams)
                                         obj.Shader.TextureParameters.Add(param);

@@ -13,7 +13,9 @@ namespace Frosty.Core.Managers
     {
         private readonly List<FrostyNotification> notifications = new List<FrostyNotification>();
 
-        private void AddNotification(FrostyNotification notification)
+        private FrostyNotification latest;
+
+        private void AddNotification(FrostyNotification notification, FrostyNotification replaced = null)
         {
             if (App.EditorWindow is Window)
             {
@@ -23,12 +25,15 @@ namespace Frosty.Core.Managers
                 Point corner = new Point(window.Left + window.ActualWidth, window.Top + window.ActualHeight);
                 if (window.WindowState == WindowState.Maximized && PresentationSource.FromVisual(window) is PresentationSource source)
                     corner = source.CompositionTarget.TransformFromDevice.Transform(window.PointToScreen(new Point(window.ActualWidth, window.ActualHeight)));
-                notification.Top = corner.Y - notification.Height - 10;
+                double bottom = replaced != null ? replaced.Top + replaced.Height : corner.Y - 10;
+                notification.Top = bottom - notification.Height;
                 notification.Left = corner.X - notification.Width - 10;
 
+                double added = notification.Height + 1 - (replaced != null ? replaced.Height + 1 : 0);
                 foreach (FrostyNotification existingNotification in notifications)
                 {
-                    existingNotification.Top -= 51;
+                    if (existingNotification != replaced && existingNotification.Top < bottom)
+                        existingNotification.Top -= added;
                 }
 
                 notifications.Add(notification);
@@ -50,6 +55,16 @@ namespace Frosty.Core.Managers
         {
             notifications.ForEach(notification => notification.Close());
             notifications.Clear();
+        }
+
+        // [Fork] takes the place of the last one shown this way, for something that can come many times in a row
+        public void ShowLatest(string text)
+        {
+            FrostyNotification last = notifications.Contains(latest) ? latest : null;
+            latest = new FrostyNotification(text, 3);
+            AddNotification(latest, last);
+            if (last != null)
+                RemoveNotification(last);
         }
 
         public async void Show(string text, int duration = 3)

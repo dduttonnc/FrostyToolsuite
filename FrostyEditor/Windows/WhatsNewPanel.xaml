@@ -1,0 +1,29 @@
+<UserControl x:Class="FrostyEditor.Windows.WhatsNewPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="12,12,12,4">
+            <TextBlock x:Name="titleText" Text="What's New" Foreground="{DynamicResource FontColor}" FontWeight="Bold"/>
+            <TextBlock Margin="20,0,0,0">
+                <Hyperlink x:Name="allLink" Foreground="{DynamicResource FontColor}" Click="allLink_Click"><Run x:Name="allText" Text="All Changes"/></Hyperlink>
+            </TextBlock>
+        </DockPanel>
+        <Grid>
+            <ScrollViewer x:Name="newView" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="12,4,12,12">
+                <Grid x:Name="groups" SizeChanged="groups_SizeChanged">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition/>
+                        <ColumnDefinition/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                </Grid>
+            </ScrollViewer>
+            <ScrollViewer x:Name="allView" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="12,4,12,4">
+                <TextBlock x:Name="changeLogTextBlock" Foreground="{DynamicResource FontColor}" FontFamily="Consolas" TextWrapping="Wrap"/>
+            </ScrollViewer>
+        </Grid>
+    </DockPanel>
+</UserControl>

@@ -53,12 +53,32 @@ namespace Frosty.Core.Windows
         private EbxAsset asset;
         private EbxAssetEntry entry;
         private bool isReadOnly;
+        private readonly ListBox list;
+
+        public static readonly DependencyProperty SortProperty = DependencyProperty.Register("Sort", typeof(string), typeof(AssetInstancesWindow), new FrameworkPropertyMetadata("", (o, e) => ((AssetInstancesWindow)o).SortRows()));
+        public string Sort
+        {
+            get => (string)GetValue(SortProperty);
+            set => SetValue(SortProperty, value);
+        }
 
         public AssetInstancesWindow(IEnumerable objects, object inSelected, EbxAsset inAsset, EbxAssetEntry inEntry, bool inIsReadOnly)
         {
             InitializeComponent();
             isReadOnly = inIsReadOnly;
             DoubleClickCommand = new ItemDoubleClickCommand(DoubleClickSelectedAsset);
+
+            bool isUnreal = EditorLook.GetIsUnreal(this);
+            list = isUnreal ? rowList : instancesListView;
+            if (isUnreal)
+            {
+                Title = "View Instances";
+                Width = 760;
+                Height = 560;
+                usualView.Visibility = Visibility.Collapsed;
+                unrealView.Visibility = Visibility.Visible;
+                ViewList.SetOpenCommand(rowList, DoubleClickCommand);
+            }
 
             instances = new ObservableCollection<AssetInstanceInfo>();
             AssetInstanceInfo selectedInfo = null;
@@ -72,10 +92,12 @@ namespace Frosty.Core.Windows
                     selectedInfo = info;
             }
 
-            instancesListView.ItemsSource = instances;
-            instancesListView.Items.Filter = InstanceFilter;
-            instancesListView.SelectedItem = selectedInfo;
-            instancesListView.ScrollIntoView(selectedInfo);
+            list.ItemsSource = instances;
+            list.Items.Filter = InstanceFilter;
+            list.SelectedItem = selectedInfo;
+            list.ScrollIntoView(selectedInfo);
+            instances.CollectionChanged += (s, e) => ShowCount();
+            ShowCount();
 
             Owner = Application.Current.MainWindow;
 
@@ -91,11 +113,22 @@ namespace Frosty.Core.Windows
             
             if (isReadOnly)
             {
-                createInstanceButton.IsEnabled = false;
-                deleteInstanceButton.IsEnabled = false;
-                renameInstanceButton.IsEnabled = false;
-                duplicateInstanceButton.IsEnabled = false;
+                foreach (Button button in new[] { createInstanceButton, deleteInstanceButton, renameInstanceButton, duplicateInstanceButton, createButton, deleteButton, renameButton, duplicateButton })
+                    button.IsEnabled = false;
             }
+        }
+
+        private void ShowCount()
+        {
+            string all = instances.Count == 1 ? "1 instance" : $"{instances.Count:N0} instances";
+            countText.Text = filterText == "" ? all : $"{instances.Count(InstanceFilter):N0} of {all}";
+        }
+
+        private void SortRows()
+        {
+            list.Items.SortDescriptions.Clear();
+            if (Sort != "")
+                list.Items.SortDescriptions.Add(new SortDescription(Sort.TrimStart('-'), Sort[0] == '-' ? ListSortDirection.Descending : ListSortDirection.Ascending));
         }
 
         private void cancelButton_Click(object sender, RoutedEventArgs e)
@@ -106,7 +139,7 @@ namespace Frosty.Core.Windows
 
         private void selectButton_Click(object sender, RoutedEventArgs e)
         {
-            if (instancesListView.SelectedItem is AssetInstanceInfo info)
+            if (list.SelectedItem is AssetInstanceInfo info)
                 SelectedItem = info.Data;
             DialogResult = true;
             Close();
@@ -114,13 +147,12 @@ namespace Frosty.Core.Windows
 
         private void instancesListView_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            selectButton.IsEnabled = instancesListView.SelectedItem != null;
+            selectButton.IsEnabled = pickButton.IsEnabled = list.SelectedItem != null;
 
             // [Editor fix] a change made in a read-only tab would replace the edits of the asset
-            bool canEdit = !isReadOnly && instancesListView.SelectedItem != null;
-            deleteInstanceButton.IsEnabled = canEdit;
-            renameInstanceButton.IsEnabled = canEdit;
-            duplicateInstanceButton.IsEnabled = canEdit;
+            bool canEdit = !isReadOnly && list.SelectedItem != null;
+            foreach (Button button in new[] { deleteInstanceButton, renameInstanceButton, duplicateInstanceButton, deleteButton, renameButton, duplicateButton })
+                button.IsEnabled = canEdit;
         }
 
         private void instancesListView_Click(object sender, RoutedEventArgs e)
@@ -150,25 +182,18 @@ namespace Frosty.Core.Windows
 
         private void DoubleClickSelectedAsset()
         {
-            if (instancesListView.SelectedItem is AssetInstanceInfo info)
+            if (list.SelectedItem is AssetInstanceInfo info)
                 SelectedItem = info.Data;
             DialogResult = true;
             Close();
         }
 
-        private void filterTextBox_LostFocus(object sender, RoutedEventArgs e)
+        // [Editor fix] the list only changed after Enter or a click somewhere else
+        private void Filter_TextChanged(object sender, TextChangedEventArgs e)
         {
-            if (filterText != filterTextBox.Text.ToLower())
-            {
-                filterText = filterTextBox.Text.ToLower();
-                CollectionViewSource.GetDefaultView(instancesListView.ItemsSource).Refresh();
-            }
-        }
-
-        private void filterTextBox_KeyUp(object sender, KeyEventArgs e)
-        {
-            if (e.Key == Key.Enter)
-                filterTextBox_LostFocus(this, new RoutedEventArgs());
+            filterText = ((TextBox)sender).Text.ToLower();
+            CollectionViewSource.GetDefaultView(instances).Refresh();
+            ShowCount();
         }
 
         private bool InstanceFilter(object item)
@@ -197,15 +222,14 @@ namespace Frosty.Core.Windows
                     dynamic obj = TypeLibrary.CreateObject(selectedType.Name);
 
                     NewlyCreatedObjects.Add(obj);
-                    instances.Add(new AssetInstanceInfo(obj));
-                    Modified = true;
+                    AddRow(obj);
                 }
             }
         }
 
         private void DeleteInstanceButton_Click(object sender, RoutedEventArgs e)
         {
-            AssetInstanceInfo selectedObj = instancesListView.SelectedItem as AssetInstanceInfo;
+            AssetInstanceInfo selectedObj = list.SelectedItem as AssetInstanceInfo;
             if (selectedObj == null)
                 return;
 
@@ -273,15 +297,16 @@ namespace Frosty.Core.Windows
 
         private void RenameInstanceButton_Click(object sender, RoutedEventArgs e)
         {
-            AssetInstanceInfo selectedObj = instancesListView.SelectedItem as AssetInstanceInfo;
+            AssetInstanceInfo selectedObj = list.SelectedItem as AssetInstanceInfo;
             dynamic obj = selectedObj.Data;
 
             RenameInstanceWindow win = new RenameInstanceWindow(obj.__Id);
             if (win.ShowDialog() == true)
             {
                 obj.__Id = win.InstanceName;
+                asset.Renames++;
                 selectedObj.Id = win.InstanceName;
-                instancesListView.Items.Refresh();
+                list.Items.Refresh();
 
                 Modified = true;
             }
@@ -289,7 +314,7 @@ namespace Frosty.Core.Windows
 
         private void DuplicateInstanceButton_Click(object sender, RoutedEventArgs e)
         {
-            AssetInstanceInfo selectedObj = instancesListView.SelectedItem as AssetInstanceInfo;
+            AssetInstanceInfo selectedObj = list.SelectedItem as AssetInstanceInfo;
             dynamic obj = selectedObj.Data;
             List<object> oldObjs = asset.Objects.ToList();
 
@@ -314,8 +339,18 @@ namespace Frosty.Core.Windows
             }
 
             NewlyCreatedObjects.Add(obj);
-            instances.Add(new AssetInstanceInfo(obj));
+            AddRow(obj);
+        }
+
+        private void AddRow(object obj)
+        {
+            AssetInstanceInfo info = new AssetInstanceInfo(obj);
+            instances.Add(info);
             Modified = true;
+            if (list != rowList || !InstanceFilter(info))
+                return;
+            list.SelectedItem = info;
+            list.ScrollIntoView(info);
         }
     }
 }

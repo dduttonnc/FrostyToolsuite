@@ -230,6 +230,9 @@ namespace FrostySdk.IO
         public bool IsValid => objects.Count != 0;
         public bool TransientEdit { get; set; }
 
+        // goes up when the user names an object, as reading the Id of one can also fill it in
+        public int Renames { get; set; }
+
         // objects the reader could not read to the end: a save would write their unread values as defaults
         public IReadOnlyList<string> ReadErrors => readErrors;
         public bool HasReadErrors => readErrors.Count != 0;

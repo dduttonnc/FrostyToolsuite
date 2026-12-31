@@ -158,6 +158,7 @@
     <Compile Include="FrostyTaskLogger.cs" />
     <Compile Include="Legacy\LegacyFileManagerV2.cs" />
     <Compile Include="Managers\NotificationManager.cs" />
+    <Compile Include="Managers\ProjectHistory.cs" />
     <Compile Include="Managers\UndoManager.cs" />
     <Compile Include="Misc\FrostyTimer.cs">
       <SubType>Component</SubType>
@@ -275,10 +276,36 @@
     <Compile Include="Controls\Editors\FrostyTypeEditor.cs" />
     <Compile Include="Controls\Editors\FrostyVectorEditor.cs" />
     <Compile Include="Controls\FrostyAssetEditor.cs" />
+    <Compile Include="Controls\AssetRow.cs" />
+    <Compile Include="Controls\AssetPictures.cs" />
+    <Compile Include="Controls\PictureFile.cs" />
+    <Compile Include="Controls\PictureOrder.cs" />
+    <Compile Include="Controls\AssetTile.cs" />
+    <Compile Include="PackedFile.cs" />
+    <Compile Include="Controls\DrawnText.cs" />
+    <Compile Include="Controls\AssetTypeIcon.cs" />
+    <Compile Include="Controls\EditorLook.cs" />
+    <Compile Include="Controls\EditorLinks.cs" />
+    <Compile Include="Controls\ViewKeyHelp.cs" />
+    <Compile Include="Controls\CompareLine.cs" />
+    <Compile Include="Controls\ViewPane.cs" />
+    <Compile Include="Controls\PathRow.cs" />
+    <Compile Include="Controls\LastSearches.cs" />
+    <Compile Include="Controls\PictureView.cs" />
+    <Compile Include="Controls\FrostyAssetPanel.cs" />
     <Compile Include="Controls\FrostyAssetListView.cs" />
     <Compile Include="Controls\FrostyClassSelector.cs" />
     <Compile Include="Controls\FrostyClipboard.cs" />
     <Compile Include="Controls\FrostyDataExplorer.cs" />
+    <Compile Include="Controls\FrostyDataExplorer.Rows.cs">
+      <DependentUpon>FrostyDataExplorer.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Controls\FrostyDataExplorer.Browser.cs">
+      <DependentUpon>FrostyDataExplorer.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Controls\FrostyDataExplorer.Searches.cs">
+      <DependentUpon>FrostyDataExplorer.cs</DependentUpon>
+    </Compile>
     <Compile Include="Controls\FrostyBaseEditor.cs" />
     <Compile Include="Controls\FrostyFileDialogs.cs" />
     <Compile Include="Controls\FrostyHighlightTextblock.cs" />
@@ -316,6 +343,8 @@
     <Compile Include="Screens\DeferredRenderScreen.cs" />
     <Compile Include="Viewport\FrostyShaderDb.cs" />
     <Compile Include="Viewport\IViewport.cs" />
+    <Compile Include="Viewport\MaterialColors.cs" />
+    <Compile Include="Viewport\DeadSpaceMaterials.cs" />
     <Compile Include="Viewport\MeshVariationDb.cs" />
     <Compile Include="Viewport\RenderMesh.cs" />
     <Compile Include="Viewport\Screen.cs" />
@@ -402,6 +431,10 @@
     <Page Include="Themes\Generic.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Themes\ViewStyles.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Themes\Icons.xaml">
       <Generator>MSBuild:Compile</Generator>

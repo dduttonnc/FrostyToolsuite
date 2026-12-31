@@ -12,6 +12,7 @@ using System.Runtime.InteropServices;
 using System.Windows.Input;
 using Frosty.Hash;
 using FrostySdk.Managers.Entries;
+using System.Linq;
 using DXUT = Frosty.Core.Viewport.DXUT;
 
 namespace Frosty.Core.Screens
@@ -1302,7 +1303,14 @@ namespace Frosty.Core.Screens
             return srv;
         }
 
-        public ShaderResourceView LoadTextureAsset(Guid AssetGuid, bool generateMips = false)
+        public ShaderResourceView LoadTextureAsset(Guid AssetGuid, bool generateMips = false) => LoadTextureAsset(AssetGuid, generateMips, false);
+
+        /// <summary>
+        /// Loads a texture without its conversion from sRGB
+        /// </summary>
+        public ShaderResourceView LoadTextureAsStored(Guid AssetGuid) => LoadTextureAsset(AssetGuid, false, true);
+
+        private ShaderResourceView LoadTextureAsset(Guid AssetGuid, bool generateMips, bool asStored)
         {
             if (AssetGuid == Guid.Empty)
                 return null;
@@ -1311,12 +1319,17 @@ namespace Frosty.Core.Screens
             if (entry == null)
                 return null;
 
-            if (textures.ContainsKey(entry.Name))
+            string name = asStored ? entry.Name + "|stored" : entry.Name;
+            // [Fork] an edited texture has a name for each version, so an import shows and Compare can have both
+            int version = App.AssetManager.IsReadingOriginals ? 0 : Controls.PictureOrder.StateOf(entry);
+            if (version != 0)
+                name += "|" + version;
+            if (textures.ContainsKey(name))
             {
-                int count = (int)textures[entry.Name].Item1.Tag;
-                textures[entry.Name].Item1.Tag = ++count;
+                int count = (int)textures[name].Item1.Tag;
+                textures[name].Item1.Tag = ++count;
 
-                return textures[entry.Name].Item2;
+                return textures[name].Item2;
             }
 
             EbxAsset asset = App.AssetManager.GetEbx(entry);
@@ -1326,7 +1339,7 @@ namespace Frosty.Core.Screens
 
             using (Texture texture = App.AssetManager.GetResAs<Texture>(App.AssetManager.GetResEntry(resourceId)))
             {
-                ShaderResourceViewDescription desc = new ShaderResourceViewDescription {Format = TextureUtils.ToShaderFormat(texture.PixelFormat, (texture.Flags & TextureFlags.SrgbGamma) != 0)};
+                ShaderResourceViewDescription desc = new ShaderResourceViewDescription {Format = TextureUtils.ToShaderFormat(asStored ? texture.PixelFormat.Replace("SRGB", "UNORM") : texture.PixelFormat, !asStored && (texture.Flags & TextureFlags.SrgbGamma) != 0)};
 
                 if (texture.Type == TextureType.TT_3d)
                 {
@@ -1377,7 +1390,7 @@ namespace Frosty.Core.Screens
                 ShaderResourceView srv = new ShaderResourceView(device, dxtex, desc);
 
                 dxtex.Tag = (int)1;
-                textures.Add(entry.Name, new Tuple<SharpDX.Direct3D11.Resource, ShaderResourceView>(dxtex, srv));
+                textures.Add(name, new Tuple<SharpDX.Direct3D11.Resource, ShaderResourceView>(dxtex, srv));
 
                 return srv;
             }
@@ -1617,6 +1630,15 @@ namespace Frosty.Core.Screens
     {
         public MeshRenderBase RenderMesh;
         public Matrix Transform;
+        public SplitSide Side;
+    }
+
+    // [Fork] the part of the picture a mesh is drawn in, while two versions are compared
+    public enum SplitSide
+    {
+        Both,
+        Left,
+        Right
     }
 
     public enum LightRenderType
@@ -2262,6 +2284,11 @@ namespace Frosty.Core.Screens
         public float fDistanceBiasThreshold { get; set; } = 700.0f;
         public float fDistanceBiasPower { get; set; } = 0.3f;
 
+        // [Fork] the line between two versions, as a part of the picture's width
+        public float SplitAt { get; set; } = 0.5f;
+        private float frameSplit;
+        private SplitSide frameSide;
+
         public bool ShadowsEnabled;
         public bool HBAOEnabled;
         public bool TXAAEnabled;
@@ -2535,7 +2562,9 @@ namespace Frosty.Core.Screens
 
             // clear the average luminance on return (this ensures that the luminance is not
             // skewed to a really dark value when switching between tabs)
-            toneMapTextures[5]?.Clear(Viewport.Context, new Color4(0.00177f, 0, 0, 0));
+            // [Editor fix] not for another size, the picture went dark at every step
+            if (!((Viewport as Controls.FrostyViewport)?.IsResizing ?? false))
+                toneMapTextures[5]?.Clear(Viewport.Context, new Color4(0.00177f, 0, 0, 0));
         }
 
         /// <summary>
@@ -2754,6 +2783,9 @@ namespace Frosty.Core.Screens
 
             BeginFrameActions();
             {
+                // the line can move while a frame is drawn
+                frameSplit = Math.Max(0, Math.Min(1, SplitAt));
+
                 // collect the meshes and lights to be rendered this frame
                 meshes = CollectMeshInstances();
                 lights = CollectLightInstances();
@@ -2820,8 +2852,22 @@ namespace Frosty.Core.Screens
                     bRecalculateLightProbe = false;
                 }
                 RenderBasePass();
-                RenderShadows();
-                RenderLights();
+                // [Fork] each version has its own shadow, which would also fall on the other one
+                if (ShadowsEnabled && meshes.Any(mesh => mesh.Side != SplitSide.Both))
+                {
+                    foreach (SplitSide side in new[] { SplitSide.Left, SplitSide.Right })
+                    {
+                        frameSide = side;
+                        RenderShadows();
+                        RenderLights();
+                    }
+                    frameSide = SplitSide.Both;
+                }
+                else
+                {
+                    RenderShadows();
+                    RenderLights();
+                }
                 RenderIBL();
                 ResolveNormalsForHBAO();
                 RenderEmissive();
@@ -2944,6 +2990,7 @@ namespace Frosty.Core.Screens
             editorCompositeDepthTexture.Dispose();
             editorCompositeTexture.Dispose();
             finalColorTexture.Dispose();
+            selectionOutlineTexture.Dispose();
             selectionDepthTexture.Dispose();
             worldNormalsForHBAOTexture.Dispose();
             brightPassTexture.Dispose();
@@ -3425,10 +3472,17 @@ namespace Frosty.Core.Screens
 
                 //renderParams.DepthBufferDesc.ReadOnlyDSV = todo
 
+                // [Fork] the lights of the first side change these
+                Viewport.Context.OutputMerger.DepthStencilState = D3DUtils.CreateDepthStencilState(depthComparison: Comparison.LessEqual);
+                Viewport.Context.OutputMerger.BlendState = D3DUtils.CreateBlendState(D3DUtils.CreateBlendStateRenderTarget());
+                Viewport.Context.VertexShader.SetConstantBuffer(0, viewConstants.Buffer);
+                Viewport.Context.PixelShader.SetConstantBuffer(0, viewConstants.Buffer);
+
                 int retVal = shadowContext.SetMapRenderParams(shadowMapHandle, renderParams);
                 retVal = shadowContext.UpdateMapBounds(shadowMapHandle, out GFSDK_ShadowLib.Matrix[] lightViewMatrices, out GFSDK_ShadowLib.Matrix[] lightProjMatrices, out GFSDK_ShadowLib.Frustum[] renderFrustums);
 
                 shadowContext.InitializeMapRendering(shadowMapHandle, GFSDK_ShadowLib.MapRenderType.Depth);
+                List<MeshRenderInstance> casters = frameSide == SplitSide.Both ? meshes : meshes.Where(mesh => mesh.Side == frameSide || mesh.Side == SplitSide.Both).ToList();
 
                 for (uint uView = 0; uView < GFSDK_ShadowLib.NumCSMLevels; uView++)
                 {
@@ -3443,7 +3497,7 @@ namespace Frosty.Core.Screens
                     });
 
                     shadowContext.BeginMapRendering(shadowMapHandle, GFSDK_ShadowLib.MapRenderType.Depth, uView);
-                    RenderMeshes(MeshRenderPath.Shadows, meshes);
+                    RenderMeshes(MeshRenderPath.Shadows, casters);
                     shadowContext.EndMapRendering(shadowMapHandle, GFSDK_ShadowLib.MapRenderType.Depth, uView);
                 }
                 shadowContext.ClearBuffer(shadowBufferHandle);
@@ -3465,6 +3519,12 @@ namespace Frosty.Core.Screens
                 {
                     D3DUtils.BeginPerfEvent(Viewport.Context, mesh.RenderMesh.DebugName);
                     {
+                        if (renderPath != MeshRenderPath.Shadows)
+                        {
+                            desc.IsScissorEnabled = SetSide(mesh.Side);
+                            Viewport.Context.Rasterizer.State = D3DUtils.CreateRasterizerState(desc);
+                        }
+
                         Matrix transform = mesh.Transform;                       
                         transform.Transpose();
 
@@ -3499,6 +3559,20 @@ namespace Frosty.Core.Screens
             D3DUtils.EndPerfEvent(Viewport.Context);
         }
 
+        // [Fork] true when the side is only a part of the picture, then the rasterizer state needs its scissor on
+        private bool SetSide(SplitSide side)
+        {
+            if (side == SplitSide.Both)
+                return false;
+
+            int width = Viewport.ViewportWidth, line = (int)Math.Round(frameSplit * width);
+            if (side == SplitSide.Left)
+                Viewport.Context.Rasterizer.SetScissorRectangle(0, 0, line, Viewport.ViewportHeight);
+            else
+                Viewport.Context.Rasterizer.SetScissorRectangle(line, 0, width, Viewport.ViewportHeight);
+            return true;
+        }
+
         /// <summary>
         /// 
         /// </summary>
@@ -3509,7 +3583,7 @@ namespace Frosty.Core.Screens
                 Viewport.Context.OutputMerger.SetRenderTargets(null, lightAccumulationTexture.RTV);
                 Viewport.Context.OutputMerger.DepthStencilState = D3DUtils.CreateDepthStencilState(false);
                 Viewport.Context.OutputMerger.BlendState = D3DUtils.CreateBlendState(new RenderTargetBlendDescription() { IsBlendEnabled = true, SourceBlend = BlendOption.One, DestinationBlend = BlendOption.One, BlendOperation = BlendOperation.Add, SourceAlphaBlend = BlendOption.One, DestinationAlphaBlend = BlendOption.One, AlphaBlendOperation = BlendOperation.Add, RenderTargetWriteMask = ColorWriteMaskFlags.All });
-                Viewport.Context.Rasterizer.State = D3DUtils.CreateRasterizerState(CullMode.None);
+                Viewport.Context.Rasterizer.State = D3DUtils.CreateRasterizerState(CullMode.None, scissor: SetSide(frameSide));
 
                 Viewport.Context.InputAssembler.SetIndexBuffer(null, SharpDX.DXGI.Format.Unknown, 0);
                 Viewport.Context.InputAssembler.SetVertexBuffers(0, new VertexBufferBinding());
@@ -4531,7 +4605,7 @@ namespace Frosty.Core.Screens
                 Viewport.Context.PixelShader.SetShaderResource(0, normalBasisCubemapTexture.SRV);
                 Viewport.Context.PixelShader.SetSampler(0, D3DUtils.CreateSamplerState(TextureAddressMode.Clamp, filter: Filter.MinMagMipPoint));
 
-                RenderMeshes(MeshRenderPath.Selection, new List<MeshRenderInstance>() { meshes[0] });
+                RenderMeshes(MeshRenderPath.Selection, meshes.Where((mesh, i) => i == 0 || mesh.Side != SplitSide.Both).ToList());
             }
             D3DUtils.EndPerfEvent(Viewport.Context);
         }

@@ -7,7 +7,55 @@
     <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="/FrostyControls;component/Themes/Generic.xaml"/>
         <ResourceDictionary Source="/AnimationEditorPlugin;component/Themes/Editors/ViewModels/AssetBankViewModel.xaml"/>
+        <ResourceDictionary Source="/FrostyCore;component/Themes/ViewStyles.xaml"/>
     </ResourceDictionary.MergedDictionaries>
+
+    <!-- [Fork] the Unreal layout -->
+    <DataTemplate x:Key="AnimationRowTemplate">
+        <DockPanel Background="Transparent" ToolTip="{Binding Name}" ToolTipService.InitialShowDelay="900">
+            <ctrl:FrostyLineIcon Kind="person-standing" Width="14" Height="14" Margin="4,0,6,0" Foreground="#FF66B7D6"/>
+            <TextBlock Text="{Binding Name}" Style="{StaticResource ViewNameStyle}"/>
+        </DockPanel>
+    </DataTemplate>
+    <ControlTemplate x:Key="UnrealAnimationsTemplate" TargetType="{x:Type editors:AnimationEditor}">
+        <Grid Background="{DynamicResource ListBackground}" DataContext="{Binding ViewModel, RelativeSource={RelativeSource TemplatedParent}}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="440" MinWidth="200"/>
+                <ColumnDefinition Width="4"/>
+                <ColumnDefinition MinWidth="200"/>
+            </Grid.ColumnDefinitions>
+            <DockPanel DataContext="{Binding Banks}">
+                <Border Style="{StaticResource ViewBarStyle}">
+                    <ctrl:FrostyWatermarkTextBox Style="{DynamicResource UnrealSearchBoxStyle}" VerticalAlignment="Center" WatermarkText="Filter" ToolTip="A part of the bank's name" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged, Delay=200}"/>
+                </Border>
+                <Border Style="{StaticResource ViewButtonBarStyle}">
+                    <TextBlock Text="{Binding CountText}" Style="{StaticResource ViewDimStyle}" HorizontalAlignment="Right"/>
+                </Border>
+                <Grid>
+                    <ListBox Style="{StaticResource ViewRowListStyle}" ItemTemplate="{StaticResource AnimationRowTemplate}" ItemsSource="{Binding Rows}" SelectedItem="{Binding Picked}" core:ViewList.ShowsPicked="True"/>
+                    <TextBlock Text="{Binding EmptyText}" Style="{StaticResource ViewEmptyStyle}"/>
+                </Grid>
+            </DockPanel>
+            <GridSplitter Grid.Column="1" Style="{DynamicResource DockSplitterStyle}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ResizeBehavior="PreviousAndNext"/>
+            <DockPanel Grid.Column="2">
+                <Border Style="{StaticResource ViewBarStyle}">
+                    <TextBlock Style="{StaticResource ViewTitleStyle}" Text="{Binding Banks.Picked.Name, FallbackValue='Pick an animation bank', TargetNullValue='Pick an animation bank'}"/>
+                </Border>
+                <Border>
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Data}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Hidden"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <core:FrostyPropertyGrid Object="{Binding Data}"/>
+                </Border>
+            </DockPanel>
+        </Grid>
+    </ControlTemplate>
 
     <Style TargetType="{x:Type editors:AnimationEditor}">
         <Setter Property="Template">
@@ -17,6 +65,11 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+        <Style.Triggers>
+            <Trigger Property="core:EditorLook.IsUnreal" Value="True">
+                <Setter Property="Template" Value="{StaticResource UnrealAnimationsTemplate}"/>
+            </Trigger>
+        </Style.Triggers>
     </Style>
     
 </ResourceDictionary>

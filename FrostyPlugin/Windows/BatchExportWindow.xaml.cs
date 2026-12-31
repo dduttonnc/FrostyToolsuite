@@ -106,6 +106,7 @@ namespace Frosty.Core.Windows
         private readonly List<Candidate> m_candidates;
         private readonly bool m_searchActive;
         private readonly Dictionary<EbxAssetEntry, List<EbxAssetEntry>> m_usedTextures = new Dictionary<EbxAssetEntry, List<EbxAssetEntry>>();
+        private bool m_variationsLoaded;
         private FolderNode m_rootNode;
         private FolderNode m_startNode;
         private bool m_treeTouched;
@@ -471,10 +472,15 @@ namespace Frosty.Core.Windows
         {
             if (!m_usedTextures.TryGetValue(mesh, out List<EbxAssetEntry> textures))
             {
-                BatchExporter.EnsureVariationsLoaded(this);
                 HashSet<EbxAssetEntry> kept = new HashSet<EbxAssetEntry>();
                 try
                 {
+                    // nothing in the project changes while this window is open
+                    if (!m_variationsLoaded)
+                    {
+                        m_variationsLoaded = true;
+                        BatchExporter.EnsureVariationsLoaded(this);
+                    }
                     textures = BatchExporter.TexturesUsedBy(mesh, true, kept);
                 }
                 catch (Exception e)
