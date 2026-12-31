@@ -100,7 +100,7 @@ Performance:
 - Editor: no bright blue area at the edge of a window any more while you resize it with a model or a texture open
 - Editor: a closed texture tab no longer stays in memory
 
-Scenery Editor (SE Build 28.2):
+Scenery Editor (SE Build 29):
 - A new window for Skyhold in Dragon Age: Inquisition (View > Scenery Editor), experimental. It stays open beside the Editor, also on a second screen, opens where you left it, and has the Editor's menus and icons. Its build number is in both title bars, since it gets new builds more often than the Editor
 - Work on a copy of your project. Adding, hiding and moving things is tested in game, story steps from this window aren't yet
 - The Scene list has the rooms and everything in them, with an eye beside each thing to hide it or bring it back. The search above it also finds a thing in all rooms, and Changes only leaves what your project changes. What you picked is under Details, right below

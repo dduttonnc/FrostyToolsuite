@@ -92,7 +92,7 @@ Code changes are marked with a `[DAI fix]` comment (`[MEA fix]`, `[DS fix]`, `[S
 - `MeshVariationDb` can load on another thread now. It swaps in complete lists, and `FollowProject` reads the databases a project changes
 - Data Explorer and References lists: the theme's GridView scroller had `CanContentScroll` off, so a list built a row for every asset. A trigger turns it on for lists with `VirtualizingPanel.ScrollUnit` Pixel, set on both (`FrostyControls/Themes/Generic.xaml`, `FrostyPlugin/Themes/Generic.xaml`)
 
-### Scenery Editor (SE Build 28.2)
+### Scenery Editor (SE Build 29)
 - Dragon Age: Inquisition, Skyhold only. Lists the `ObjectReferenceObjectData` a project adds to the layers of a room and edits them
 - `Wiring` ties a piece to the story the way the game does it, `LevelEventEntityData` to `PlotConditionsEntityData` to a `BoolEntityData` whose value goes to Enabled and Visible. "Never" uses a bool that both results of a check set to false. A bool that hides a fixed thing from the start has to begin as true (`Wiring.FindOrAddBool`), since the game leaves the thing there until the bool changes
 - `HideRepair` runs after a project was opened and after an import. It sets that start value in the rooms of a project or mod from a build before 28.1, where it was false. Only the open project changes, the file waits for the next save

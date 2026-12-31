@@ -22,7 +22,7 @@ namespace FrostyEditor.Scenery
 {
     public class SceneryEditorWindow : FrostyWindow
     {
-        public const string BuildNumber = "28.2", BuildName = "SE Build " + BuildNumber;
+        public const string BuildNumber = "29", BuildName = "SE Build " + BuildNumber;
 
         private const string BoundsKey = "SceneryEditorWindowBounds";
         private const string MaximizedKey = "SceneryEditorWindowMaximized";

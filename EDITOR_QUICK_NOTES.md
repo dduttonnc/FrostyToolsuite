@@ -75,7 +75,7 @@ The Editor has not been released yet. These changes will be in the first Editor 
 - Veilguard and Dead Space: assets are read faster
 - No bright blue area while you resize a window with a model or a texture open
 
-### Scenery Editor (SE Build 28.2)
+### Scenery Editor (SE Build 29)
 - A new window for Skyhold in DAI (View > Scenery Editor) that puts models into its rooms (experimental)
 - A search through all rooms, a catalog of the models, and undo with a list of the steps
 - A map with the game's textures that you can fly through and drag things on, with the ground, the mountains and the frozen lake. The mountains and textures load faster now
