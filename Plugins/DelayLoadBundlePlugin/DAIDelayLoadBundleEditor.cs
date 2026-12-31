@@ -30,6 +30,15 @@ namespace DelayLoadBundlePlugin
         private ListView lv;
         private FrostyWatermarkTextBox filterTb;
 
+        // [Fork] the Unreal layout has a template with none of the parts above
+        public static readonly DependencyProperty ViewProperty = DependencyProperty.Register("View", typeof(DelayView), typeof(DAIDelayLoadBundleEditor), new FrameworkPropertyMetadata(null));
+        public DelayView View
+        {
+            get => (DelayView)GetValue(ViewProperty);
+            set => SetValue(ViewProperty, value);
+        }
+        private bool isHooked;
+
         private Dictionary<uint, DelayLoadBundle> bundles = new Dictionary<uint, DelayLoadBundle>();
 
         static DAIDelayLoadBundleEditor()
@@ -45,11 +54,26 @@ namespace DelayLoadBundlePlugin
         public override void OnApplyTemplate()
         {
             base.OnApplyTemplate();
+            DelayLoadBundle picked = lv != null ? lv.SelectedItem as DelayLoadBundle : View?.Picked;
+            if (!isHooked)
+            {
+                Loaded += DAIDelayLoadBundleEditor_Loaded;
+                RoutedCommand copyCmd = new RoutedCommand();
+                copyCmd.InputGestures.Add(new KeyGesture(Key.C, ModifierKeys.Control));
+                CommandBindings.Add(new CommandBinding(copyCmd, CopyMenuItem_Click));
+                isHooked = true;
+            }
 
             lv = GetTemplateChild(PART_ListView) as ListView;
             filterTb = GetTemplateChild(PART_FilterTextBox) as FrostyWatermarkTextBox;
 
-            Loaded += DAIDelayLoadBundleEditor_Loaded;
+            if (lv == null)
+            {
+                if (IsLoaded)
+                    ShowBundles(picked);
+                return;
+            }
+
             filterTb.LostFocus += FilterTb_LostFocus;
             filterTb.KeyUp += FilterTb_KeyUp;
             lv.MouseDoubleClick += Lv_MouseDoubleClick;
@@ -70,15 +94,32 @@ namespace DelayLoadBundlePlugin
 
             MenuItem mi = GetTemplateChild(PART_CopyMenuItem) as MenuItem;
             mi.Click += CopyMenuItem_Click;
+            if (IsLoaded)
+                ShowBundles(picked);
+        }
 
-            RoutedCommand copyCmd = new RoutedCommand();
-            copyCmd.InputGestures.Add(new KeyGesture(Key.C, ModifierKeys.Control));
-            CommandBindings.Add(new CommandBinding(copyCmd, CopyMenuItem_Click));
+        private void ShowBundles(DelayLoadBundle picked)
+        {
+            if (lv == null)
+            {
+                View = View ?? new DelayView(bundles.Values);
+                if (picked != null)
+                    View.Show(row => row == picked);
+                return;
+            }
+            if (lv.ItemsSource != null)
+                return;
+            lv.ItemsSource = bundles.Values;
+            lv.Items.SortDescriptions.Clear();
+            lv.Items.SortDescriptions.Add(new SortDescription("Hash", ListSortDirection.Ascending));
+            lv.SelectedItem = picked;
+            if (picked != null)
+                lv.ScrollIntoView(picked);
         }
 
         private void CopyMenuItem_Click(object sender, RoutedEventArgs e)
         {
-            DelayLoadBundle selectedItem = lv.SelectedItem as DelayLoadBundle;
+            DelayLoadBundle selectedItem = lv != null ? lv.SelectedItem as DelayLoadBundle : View?.Picked;
             if (selectedItem == null)
                 return;
 
@@ -119,7 +160,7 @@ namespace DelayLoadBundlePlugin
             if (selectedItem == null)
                 return;
 
-            App.EditorWindow.DataExplorer.SelectAsset(App.AssetManager.GetEbxEntry(selectedItem.Name));
+            DelayView.Find(selectedItem);
         }
 
         private void FilterTb_KeyUp(object sender, System.Windows.Input.KeyEventArgs e)
@@ -166,8 +207,7 @@ namespace DelayLoadBundlePlugin
                 });
             }
 
-            lv.ItemsSource = bundles.Values;
-            lv.Items.SortDescriptions.Add(new System.ComponentModel.SortDescription("Hash", System.ComponentModel.ListSortDirection.Ascending));
+            ShowBundles(lv != null ? lv.SelectedItem as DelayLoadBundle : View?.Picked);
         }
     }
 }

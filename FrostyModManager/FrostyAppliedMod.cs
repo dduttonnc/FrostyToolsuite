@@ -111,7 +111,8 @@ namespace FrostyModManager
 
                 packList = pack.Split('|').ToList();
 
-                int index = packList.FindIndex(x => x == $"{modFilename}:{IsEnabled}");
+                string entry = $"{modFilename}:{IsEnabled}";
+                int index = packList.IndexOf(entry);
                 return index;
             }
         }
@@ -168,7 +169,19 @@ namespace FrostyModManager
             }
         }
 
-        public bool IsEnabled { get; set; }
+        private bool isEnabled;
+        public bool IsEnabled
+        {
+            get => isEnabled;
+            set
+            {
+                if (isEnabled == value)
+                    return;
+                isEnabled = value;
+                // the row turns grey right away
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsEnabled)));
+            }
+        }
         public bool IsFound { get; set; }
         public IFrostyMod Mod { get; }
 

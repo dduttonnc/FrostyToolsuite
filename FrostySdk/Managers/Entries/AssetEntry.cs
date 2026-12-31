@@ -63,6 +63,15 @@ namespace FrostySdk.Managers.Entries
         public List<AssetEntry> LinkedAssets = new List<AssetEntry>();
 
         private bool m_dirty;
+
+        // [Fork] tells the Editor's Undo about every file that is about to change or just did. Can come from any thread
+        public static Action<AssetEntry> Touched { get; set; }
+        public void Touch() => Touched?.Invoke(this);
+
+        // [Fork] for Undo: what a kind of file keeps besides the fields here, or null when it's as the game has it
+        public virtual object GetMoreState() => null;
+        public virtual void SetMoreState(object state) { }
+        public virtual bool IsSameMoreState(object a, object b) => Equals(a, b);
         
         /// <summary>
         /// returns true if this asset was added
@@ -83,6 +92,23 @@ namespace FrostySdk.Managers.Entries
         /// 
         /// </summary>
         public bool HasModifiedData => ModifiedEntry != null && (ModifiedEntry.Data != null || ModifiedEntry.DataObject != null);
+
+        // [Fork] also when the change is in a linked asset, but not for a change of bundles
+        public bool IsDataChanged
+        {
+            get
+            {
+                foreach (AssetEntry entry in LinkedAssets)
+                {
+                    if (entry.IsDataChanged)
+                        return true;
+                }
+                return HasModifiedData;
+            }
+        }
+
+        // [Fork] holds a mod's edit the Editor can't read; reads give the game's own data, and it can't be changed until it's reverted
+        public bool IsLocked => ModifiedEntry?.Kept != null;
 
         /// <summary>
         /// returns true if this asset is considered modified through another linked asset
@@ -124,6 +150,7 @@ namespace FrostySdk.Managers.Entries
             }
             set
             {
+                Touch();
                 if (m_dirty != value)
                 {
                     m_dirty = value;
@@ -140,6 +167,8 @@ namespace FrostySdk.Managers.Entries
         /// </summary>
         public void LinkAsset(AssetEntry assetToLink)
         {
+            Touch();
+            assetToLink?.Touch();
             if (!LinkedAssets.Contains(assetToLink))
             {
                 LinkedAssets.Add(assetToLink);
@@ -165,6 +194,8 @@ namespace FrostySdk.Managers.Entries
         /// </summary>
         public void ReplaceAsset(AssetEntry assetToLink, AssetEntry assetToUnlink)
         {
+            Touch();
+            assetToLink?.Touch();
             int index = LinkedAssets.IndexOf(assetToUnlink);
             
             if (!LinkedAssets.Contains(assetToLink))
@@ -248,6 +279,9 @@ namespace FrostySdk.Managers.Entries
                 yield return AddedBundles[i];
             }
         }
+
+        // the caller has just made the ModifiedEntry
+        public virtual void Lock(KeptAssetData kept) => ModifiedEntry.Kept = kept;
 
         public virtual void ClearModifications() => ModifiedEntry = null;
 

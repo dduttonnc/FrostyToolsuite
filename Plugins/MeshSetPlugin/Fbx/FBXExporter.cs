@@ -615,6 +615,29 @@ namespace MeshSetPlugin
             m_prepared = prepared;
         }
 
+        // [Fork] after Prepare: whether every bone the mesh is weighted to is in a skeleton of this size
+        public bool FitsSkeleton(int boneCount, bool proceduralBones = true)
+        {
+            foreach (KeyValuePair<MeshSetSection, SectionData> pair in m_prepared)
+            {
+                List<ushort> boneList = pair.Key.BoneList;
+                ushort[] indices = pair.Value.BoneIndices;
+                float[] weights = pair.Value.BoneWeights;
+                for (int i = 0; indices != null && i < indices.Length; i++)
+                {
+                    // 0x8000 marks a procedural bone, which comes from the mesh
+                    if (weights[i] > 0.0f && ((indices[i] & 0x8000) == 0 || !proceduralBones) && (indices[i] >= boneList.Count || boneList[indices[i]] >= boneCount))
+                    {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
+
+        // [Fork] after Prepare: triangles that ask for vertices the mesh doesn't have, so its data was misread
+        public bool HasBrokenTriangles() => m_prepared.Values.Any(d => d.Indices != null && d.Indices.Any(i => i < 0 || i >= d.VertexCount));
+
         private class SectionComparer : IEqualityComparer<MeshSetSection>
         {
             public bool Equals(MeshSetSection a, MeshSetSection b) => ReferenceEquals(a, b);

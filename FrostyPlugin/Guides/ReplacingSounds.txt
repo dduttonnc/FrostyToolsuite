@@ -1,6 +1,6 @@
 ﻿# Replacing sounds and voice lines
 
-You can replace a sound effect, a piece of music or a single voice line with your own .wav or .mp3. The import works on sounds of the type SoundWaveAsset, which is what Dragon Age: Inquisition and Mass Effect: Andromeda use. It has been tested in game in Dragon Age: Inquisition so far. Newer games, Veilguard among them, can't take imported sounds yet, and this guide isn't listed for them.
+You can replace a sound effect, a piece of music or a single voice line with your own .wav or .mp3. The import is made for Dragon Age: Inquisition, Dragon Age: The Veilguard and Mass Effect: Andromeda. It hasn't been tested in game in any older game yet.
 
 ## The short version
 
@@ -14,7 +14,7 @@ Only the track you import into changes. The other lines of the conversation stay
 ## Your audio file
 
 - Mono or stereo, and any sample rate. The Editor converts the file to the channels and sample rate of the track it replaces, so you don't have to match them yourself.
-- A sound with more than two channels needs a file with the same number of channels.
+- A sound with more than two channels needs a file with the same number of channels. In Veilguard a mono or stereo file works too, see below.
 - A replacement about as long as the original is the safe choice. Much longer or shorter lines haven't been tested in game yet.
 - The new track is stored as plain 16-bit audio, which takes more room than the game's own. A mod with replaced lines is bigger than you might expect, and that is normal.
 
@@ -26,15 +26,27 @@ Keep the Log open while you import. Anything the Editor couldn't do is written t
 
 With the old import, the replaced line could play while every other line of the conversation stayed silent, or the line cut off with a pop. To fix such a project, right-click the sound in the Data Explorer and pick Revert, then import your files into it again and export the mod.
 
+## Veilguard
+
+- Voice lines are in the `conversations` folder. Names ending in `.vo.en` are English, `.vo.fr` French and `.vo.de` German. Some conversations also have a `_stereo` sound with a stereo version of a few of the same lines. Replace such a line in both.
+- Music is in `Sound/MX` and nearly always has four channels, two for the front speakers and two for the back. A mono or stereo file plays from the front speakers.
+- Some cutscene sounds have six channels (5.1). An exported .wav names its speakers, so audio programs and players put each channel in the right place. If you edit a file with four or six channels, save it as a surround .wav with the speakers in it. A 5.1 file that doesn't name them is taken in the game's own order: front left, center, front right, back left, back right, bass.
+- The main menu music (`mus_maintheme_loop`) has an intro that plays once and a part that loops. Your file can say where its loop starts, if your audio program saves loop points in .wav files. Without a loop point the loop starts at the same second as in the original. What comes after the loop in your file is left out. The Editor's own export of it has the loop point in the .wav.
+- About 100 clothing, armor and weapon sounds are stored at full volume, and the game's own data says how loud each track really is. The Editor plays and exports them loud, and an import keeps the track's volume from the game. Make your file about as loud as the exported one.
+- The background of an area is many sounds playing at once. Replacing one of them leaves the rest as they are.
+- A mod with replaced sounds doesn't need DEX.
+
 ## Use the Import on the track
 
 Always replace a sound through the track's right-click menu. Don't import the sound's data through View > Chunk/Res Editor. Data imported there is stored compressed, and the game can't play a sound from it properly. That is what broke replaced voice lines before.
 
 ## Known limits
 
-- Veilguard and other newer games keep their sounds in another type. There the Log says `Importing isn't supported for this kind of sound yet`.
-- A few sounds have seek tables, which the import doesn't rewrite. Seeking is turned off for that sound and the Log says so. Voice lines in Dragon Age: Inquisition don't have them.
-- When two tracks of a sound share the same audio data, the Log says so and nothing is imported.
+- Dead Space and other newer games can't take imported sounds yet. There the Log says `Importing isn't supported for this kind of sound yet`.
+- Some sounds have seek tables, which the import doesn't rewrite. Seeking is turned off for that sound, and in Inquisition and Andromeda the Log says so. Voice lines in Inquisition and Veilguard don't have them.
+- When two tracks of a sound share the same audio data, the Log says so and nothing is imported. In Veilguard only the track you picked changes.
+- Voice lines in Veilguard: Mod Manager 1.8.2 and older can mix up voices when your mods change lines from both parts of the game's voice files. Some lines then stay silent or play the old voice. Version 1.9 fixes that.
+- A duplicated Veilguard sound has no tracks, because Duplicate doesn't copy them yet. Replace the game's own sound instead.
 - A very long file is cut off, and the Log says after how many seconds.
 
 ## When you ask for help

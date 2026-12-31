@@ -25,6 +25,7 @@ namespace Frosty.Core.Controls
         public ImageSource ImageSource => bmp;
 
         private static readonly object d3dLock = new object();
+        private readonly object pictureLock = new object();
         private static int refCount;
         private bool disposed;
 
@@ -33,6 +34,8 @@ namespace Frosty.Core.Controls
         private InteropBitmap bmp;
         private D3D11.Texture2D backBuffer;
         private D3D11.Texture2D staging;
+        private int rowSize;
+        private int rowCount;
 
         public FrostyRenderImage()
         {
@@ -52,15 +55,13 @@ namespace Frosty.Core.Controls
             if (disposed)
                 return;
 
-            if (fileMapping != IntPtr.Zero)
+            // [Editor fix] it stayed in memory at every change of size
+            lock (pictureLock)
             {
+                staging?.Dispose();
+                staging = null;
                 bmp = null;
-                UnmapViewOfFile(mapView);
-                CloseHandle(fileMapping);
-
-                mapView = IntPtr.Zero;
-                fileMapping = IntPtr.Zero;
-
+                FreeMemory();
             }
 
             if (texture == null)
@@ -82,6 +83,8 @@ namespace Frosty.Core.Controls
             texDesc.BindFlags = D3D11.BindFlags.None;
 
             staging = new D3D11.Texture2D(backBuffer.Device, texDesc);
+            rowSize = texDesc.Width * (format.BitsPerPixel / 8);
+            rowCount = texDesc.Height;
         }
 
         public void Invalidate()
@@ -89,19 +92,50 @@ namespace Frosty.Core.Controls
             if (disposed)
                 return;
 
-            D3D11.Device device = backBuffer.Device;
-            device.ImmediateContext.CopyResource(backBuffer, staging);
+            CopyPicture(backBuffer.Device.ImmediateContext);
+            ShowPicture();
+        }
 
-            DataBox db = device.ImmediateContext.MapSubresource(staging, 0, D3D11.MapMode.Read, D3D11.MapFlags.None);
+        // [Editor fix] waits for the graphics card, so the thread that draws does it. On the main thread it held up the whole window at every frame
+        public void CopyPicture(D3D11.DeviceContext context)
+        {
+            if (disposed || staging == null)
+                return;
+
+            // closing a preview ends its thread, which can't happen inside a finally
+            try
             {
-                int rowWidth = backBuffer.Description.Width * (PixelFormats.Pbgra32.BitsPerPixel / 8);
-                for (int i = 0; i < backBuffer.Description.Height; i++)
+            }
+            finally
+            {
+                lock (pictureLock)
                 {
-                    CopyMemory(mapView + (i * rowWidth), db.DataPointer + (i * db.RowPitch), (uint)rowWidth);
+                    if (staging != null)
+                    {
+                        context.CopyResource(backBuffer, staging);
+                        DataBox db = context.MapSubresource(staging, 0, D3D11.MapMode.Read, D3D11.MapFlags.None);
+                        for (int i = 0; i < rowCount; i++)
+                            CopyMemory(IntPtr.Add(mapView, i * rowSize), IntPtr.Add(db.DataPointer, i * db.RowPitch), (uint)rowSize);
+                        context.UnmapSubresource(staging, 0);
+                    }
                 }
             }
-            device.ImmediateContext.UnmapSubresource(staging, 0);
-            bmp.Invalidate();
+        }
+
+        public void ShowPicture()
+        {
+            if (!disposed)
+                bmp?.Invalidate();
+        }
+
+        private void FreeMemory()
+        {
+            if (mapView != IntPtr.Zero)
+                UnmapViewOfFile(mapView);
+            if (fileMapping != IntPtr.Zero)
+                CloseHandle(fileMapping);
+            mapView = IntPtr.Zero;
+            fileMapping = IntPtr.Zero;
         }
 
         public void Dispose()
@@ -117,6 +151,10 @@ namespace Frosty.Core.Controls
                 if (disposing)
                 {
                     SetBackBuffer(null);
+                }
+                else
+                {
+                    FreeMemory();
                 }
 
                 lock (d3dLock)

@@ -195,6 +195,8 @@ namespace Frosty.Core.Controls
             renderer.Height = newHeight;
 
             SrgbEnabled = textureAsset.PixelFormat.Contains("SRGB") || ((textureAsset.Flags & TextureFlags.SrgbGamma) != 0);
+            // the screen has set its own for the new texture
+            ((TextureScreen)renderer.Screen).SrgbEnabled = SrgbEnabled;
         }
 
         private Texture CreateTexture(byte[] textureData)

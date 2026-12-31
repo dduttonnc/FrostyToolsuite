@@ -1,12 +1,15 @@
-﻿using System.Windows;
+﻿using System;
+using System.Windows;
 using System.Windows.Controls;
 
 namespace Frosty.Controls
 {
     [TemplatePart(Name = PART_Watermark, Type = typeof(TextBlock))]
+    [TemplatePart(Name = PART_ClearButton, Type = typeof(Button))]
     public class FrostyWatermarkTextBox : TextBox
     {
         private const string PART_Watermark = "PART_Watermark";
+        private const string PART_ClearButton = "PART_ClearButton";
 
         #region -- Properties --
 
@@ -32,9 +35,24 @@ namespace Frosty.Controls
 
         #endregion
 
+        #region -- ShowClearButton --
+
+        // [Fork] a small X at the right edge while the box has text
+        public static readonly DependencyProperty ShowClearButtonProperty = DependencyProperty.Register("ShowClearButton", typeof(bool), typeof(FrostyWatermarkTextBox), new FrameworkPropertyMetadata(false));
+        public bool ShowClearButton
+        {
+            get => (bool)GetValue(ShowClearButtonProperty);
+            set => SetValue(ShowClearButtonProperty, value);
+        }
+
         #endregion
 
+        #endregion
+
+        public event EventHandler Cleared;
+
         private TextBlock watermarkTextBlock;
+        private Button clearButton;
 
         static FrostyWatermarkTextBox()
         {
@@ -49,6 +67,11 @@ namespace Frosty.Controls
             GotFocus += FrostyWatermarkTextBox_GotFocus;
             LostFocus += FrostyWatermarkTextBox_LostFocus;
             UpdateWatermark();
+
+            clearButton = GetTemplateChild(PART_ClearButton) as Button;
+            if (clearButton != null)
+                clearButton.Click += ClearButton_Click;
+            UpdateClearButton();
         }
 
         // [Fork] text set from code (not typed) also hides the watermark
@@ -56,6 +79,22 @@ namespace Frosty.Controls
         {
             base.OnTextChanged(e);
             UpdateWatermark();
+            UpdateClearButton();
+        }
+
+        private void UpdateClearButton()
+        {
+            if (clearButton != null)
+                clearButton.Visibility = ShowClearButton && Text != "" ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void ClearButton_Click(object sender, RoutedEventArgs e)
+        {
+            // not Clear(), so Ctrl+Z brings the text back
+            SelectAll();
+            SelectedText = "";
+            Focus();
+            Cleared?.Invoke(this, EventArgs.Empty);
         }
 
         private void UpdateWatermark()

@@ -208,9 +208,9 @@ namespace Frosty.Core
                 {
                     EbxAssetEntry existing = App.AssetManager.GetEbxEntry(name);
                     ProjectFile.EbxRecord record = new ProjectFile.EbxRecord { Name = existing?.Name ?? name, IsModified = true, UserData = "", Linked = new List<ProjectFile.LinkedAsset>() };
-                    record.Data = mod.Keep(() => Decompress(load()));
+                    record.Data = mod.Keep(load);
                     if (existing == null && added[i])
-                        mod.File.AddedEbxAssets.Add(new ProjectFile.AddedEbx { Name = name, Guid = ReadEbxGuid(mod.Load(record.Data)) });
+                        mod.File.AddedEbxAssets.Add(new ProjectFile.AddedEbx { Name = name, Guid = ReadEbxGuid(Decompress(mod.Load(record.Data))) });
                     mod.File.Ebx.Add(record);
                     mod.Bundles[record] = bundles[i];
                 }
@@ -323,7 +323,7 @@ namespace Frosty.Core
             foreach (ProjectFile.ResRecord res in mod.File.Res)
                 Search(res.Name, () => Decompress(mod.Load(res.Data)));
             foreach (ProjectFile.EbxRecord ebx in mod.File.Ebx)
-                Search(ebx.Name, () => mod.Load(ebx.Data));
+                Search(ebx.Name, () => Decompress(mod.Load(ebx.Data)));
         }
 
         private static bool Contains(byte[] data, byte[] id)

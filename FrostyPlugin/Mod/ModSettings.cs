@@ -118,6 +118,10 @@ namespace Frosty.Core.Mod
             }
         }
 
+        // [Editor fix] the box in the Export Mod window, never saved in the project. Null = the setting in Options
+        public bool? NoEditorImport { get; set; }
+        public bool BlocksImport => NoEditorImport ?? Config.Get<bool>(IO.FrostyModWriter.NoImportKey, false);
+
         private string title = "";
         private string author = "";
         private string category = "";

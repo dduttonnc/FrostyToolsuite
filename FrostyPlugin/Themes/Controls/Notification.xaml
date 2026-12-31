@@ -20,7 +20,7 @@
                             </Grid.ColumnDefinitions>
                             <Border Grid.Column="0" Background="{DynamicResource AccentBrush}"/>
                             <TextBlock Grid.Column="1" Text="&#xE946;" FontFamily="{DynamicResource IconFontFamily}" FontSize="16" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="12 0 0 0"/>
-                            <TextBlock Grid.Column="2" Text="{Binding Path=NotificationTitle, RelativeSource={RelativeSource AncestorType={x:Type local:FrostyNotification}}}" HorizontalAlignment="Left" VerticalAlignment="Center" FontSize="16 " Foreground="{DynamicResource HeaderFontBrush}" Margin="10 0 0 0" TextWrapping="Wrap"/>
+                            <TextBlock Grid.Column="2" Text="{Binding Path=NotificationTitle, RelativeSource={RelativeSource AncestorType={x:Type local:FrostyNotification}}}" HorizontalAlignment="Left" VerticalAlignment="Center" FontSize="16 " Foreground="{DynamicResource HeaderFontBrush}" Margin="10 0 10 0" TextWrapping="Wrap"/>
                         </Grid>
                     </Border>
                 </DataTemplate>

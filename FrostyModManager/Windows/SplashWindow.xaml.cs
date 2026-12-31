@@ -159,6 +159,7 @@ namespace FrostyModManager.Windows
 
         public SplashWindow()
         {
+            FrostyThemeManager.KeepUsualControls(this);
             InitializeComponent();
 
             // [Fork] also holds the height if a line comes out taller than the hidden ones

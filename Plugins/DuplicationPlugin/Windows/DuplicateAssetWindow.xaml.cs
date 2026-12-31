@@ -48,9 +48,9 @@ namespace DuplicationPlugin.Windows
         private void SaveButton_Click(object sender, RoutedEventArgs e)
         {
             string tmp = assetNameTextBox.Text.Replace('\\', '/').Trim('/');
-            string fullName = pathSelector.SelectedPath + "/" + tmp;
+            string fullName = (pathSelector.SelectedPath + "/" + tmp).Trim('/');
 
-            if (!string.IsNullOrEmpty(assetNameTextBox.Text) && !entry.Name.Equals(fullName, StringComparison.OrdinalIgnoreCase))
+            if (!string.IsNullOrEmpty(tmp) && !entry.Name.Equals(fullName, StringComparison.OrdinalIgnoreCase) && App.AssetManager.GetEbxEntry(fullName) == null)
             {
                 if (!tmp.Contains("//"))
                 {
@@ -67,7 +67,7 @@ namespace DuplicationPlugin.Windows
             }
             else
             {
-                FrostyMessageBox.Show("Name of asset must be unique", "Frosty Editor");
+                FrostyMessageBox.Show(tmp == "" ? "Type a name for the new asset." : "There is already an asset named " + fullName + ".\n\nPick another name or folder.", "Universal Frosty Editor");
             }
         }
 

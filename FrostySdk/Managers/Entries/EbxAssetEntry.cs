@@ -24,14 +24,23 @@ namespace FrostySdk.Managers.Entries
         public List<Guid> DependentAssets = new List<Guid>();
         public override string AssetType => "ebx";
 
+        public override void Lock(KeptAssetData kept)
+        {
+            base.Lock(kept);
+            ModifiedEntry.DependentAssets.AddRange(kept.Dependencies);
+            // an added one has no data to read, so nothing may pick it by its real type
+            if (IsAdded)
+                Type = "LockedAsset";
+        }
+
         public bool ContainsDependency(Guid guid)
         {
-            return HasModifiedData ? ModifiedEntry.DependentAssets.Contains(guid) : DependentAssets.Contains(guid);
+            return HasModifiedData || IsLocked ? ModifiedEntry.DependentAssets.Contains(guid) : DependentAssets.Contains(guid);
         }
 
         public IEnumerable<Guid> EnumerateDependencies()
         {
-            if (HasModifiedData)
+            if (HasModifiedData || IsLocked)
             {
                 foreach (Guid guid in ModifiedEntry.DependentAssets)
                 {

@@ -1,6 +1,7 @@
 ﻿using Frosty.Controls;
 using Frosty.Core.Controls;
 using Frosty.Core.Windows;
+using FrostyEditor.Scenery;
 using FrostyEditor.Windows;
 using System;
 using System.Threading;
@@ -25,7 +26,9 @@ namespace FrostyEditor.Commands
 
         public void Execute(object parameter)
         {
-            FrostyPropertyGrid.CommitPendingEdit((parameter as MainWindow)?.tabContent);
+            (parameter as MainWindow)?.CommitTyped();
+            if (!SceneryEditorWindow.CommitTyped() || !SceneryEditorWindow.MayExport())
+                return;
 
             if (App.AssetManager.GetModifiedCount() == 0)
             {
@@ -57,6 +60,7 @@ namespace FrostyEditor.Commands
 
                     // [Editor fix] Cancel stops the export, as in Frosty 1.0.6.3
                     CancellationTokenSource cancelToken = new CancellationTokenSource();
+                    string warning = null;
                     FrostyTaskWindow.Show("Saving Mod", "", (task) =>
                     {
                         try
@@ -66,8 +70,12 @@ namespace FrostyEditor.Commands
                         catch (OperationCanceledException)
                         {
                             App.Logger.Log("Mod export cancelled, nothing was written to {0}", System.IO.Path.GetFileName(filename));
+                            return;
                         }
+                        warning = SceneryReport.AfterExport(task, filename);
                     }, showCancelButton: true, cancelCallback: (task) => cancelToken.Cancel());
+                    if (warning != null)
+                        FrostyMessageBox.Show(warning, "Universal Frosty Editor");
                 }
             }
         }

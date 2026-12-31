@@ -1,5 +1,6 @@
 ﻿using FrostySdk;
 using FrostySdk.IO;
+using FrostySdk.Managers.Entries;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -14,6 +15,10 @@ namespace Frosty.Core.IO
         // optional block after the custom actions, for what the project's layout cannot hold
         public const ulong ExtraMagic = 0x02005954534F5246;
         public const uint ExtraVersion = 1;
+
+        // optional block at the very end, for mod edits this Editor can't read. Found by the footer (its offset and this magic), other Editors never see it
+        public const ulong KeptMagic = 0x03005954534F5246;
+        public const uint KeptVersion = 1;
 
         public struct Span
         {
@@ -64,6 +69,7 @@ namespace Frosty.Core.IO
             public bool IsTransientModified;
             public string UserData = "";
             public bool IsCustomHandler;
+            public KeptAssetData Kept;
             public Span Data;
         }
 
@@ -77,6 +83,7 @@ namespace Frosty.Core.IO
             public long OriginalSize;
             public byte[] ResMeta;
             public string UserData = "";
+            public KeptAssetData Kept;
             public Span Data;
         }
 
@@ -129,6 +136,9 @@ namespace Frosty.Core.IO
 
         // where the custom action list starts (its count), -1 when the file ends before it
         public long CustomActionOffset = -1;
+
+        // locked assets saved by a newer Editor, left out
+        public bool HasNewerKept { get; private set; }
 
         // what a layout could not hold: the mod page link and the superbundles chunks were added to
         public sealed class Extra
@@ -238,6 +248,7 @@ namespace Frosty.Core.IO
                     try
                     {
                         file.ReadBody(reader);
+                        file.ReadKept(reader);
                         return file;
                     }
                     catch (Exception e) when (e is InvalidDataException || e is EndOfStreamException)
@@ -459,6 +470,83 @@ namespace Frosty.Core.IO
             CustomActionOffset = reader.Position;
             if (reader.Strict)
                 reader.CheckCustomActions();
+        }
+
+        // adds the locked assets to the lists above, with Kept set
+        private void ReadKept(Reader reader)
+        {
+            if (CustomActionOffset < 0 || reader.Length - CustomActionOffset < 32)
+                return;
+
+            reader.Position = reader.Length - 16;
+            long offset = reader.ReadLong();
+            if (reader.ReadULong() != KeptMagic)
+                return;
+
+            reader.Section = "the locked assets";
+            if (offset < CustomActionOffset || offset > reader.Length - 28)
+                throw new InvalidDataException("unexpected position");
+
+            reader.Position = offset;
+            if (reader.ReadULong() != KeptMagic)
+                throw new InvalidDataException("unexpected data");
+            if (reader.ReadUInt() > KeptVersion)
+            {
+                HasNewerKept = true;
+                return;
+            }
+
+            int count = reader.ReadCount();
+            for (int i = 0; i < count; i++)
+            {
+                EbxRecord record = new EbxRecord { Name = reader.ReadNullTerminatedString(), IsModified = true };
+                if (reader.ReadFlag())
+                    AddedEbxAssets.Add(new AddedEbx { Name = record.Name, Guid = reader.ReadGuid() });
+                record.Linked = ReadLinkedAssets(reader);
+                record.Bundles = reader.ReadStrings();
+                record.UserData = reader.ReadNullTerminatedString();
+                record.Kept = ReadKeptData(reader, out record.Data);
+                Ebx.Add(record);
+            }
+
+            count = reader.ReadCount();
+            for (int i = 0; i < count; i++)
+            {
+                ResRecord record = new ResRecord { Name = reader.ReadNullTerminatedString(), IsModified = true };
+                if (reader.ReadFlag())
+                {
+                    AddedResAssets.Add(new AddedRes
+                    {
+                        Name = record.Name,
+                        ResRid = reader.ReadULong(),
+                        ResType = reader.ReadUInt(),
+                        ResMeta = reader.ReadBlock(0x10)
+                    });
+                }
+                record.Linked = ReadLinkedAssets(reader);
+                record.Bundles = reader.ReadStrings();
+                record.UserData = reader.ReadNullTerminatedString();
+                int length = reader.ReadInt();
+                if (length >= 0)
+                    record.ResMeta = reader.ReadBlock(length);
+                record.Kept = ReadKeptData(reader, out record.Data);
+                Res.Add(record);
+            }
+        }
+
+        private static KeptAssetData ReadKeptData(Reader reader, out Span data)
+        {
+            KeptAssetData kept = new KeptAssetData
+            {
+                Reason = reader.ReadNullTerminatedString(),
+                Handler = reader.ReadInt(),
+                Size = reader.ReadLong()
+            };
+            int count = reader.ReadCount();
+            for (int i = 0; i < count; i++)
+                kept.Dependencies.Add(reader.ReadGuid());
+            data = reader.ReadSpan();
+            return kept;
         }
 
         private static List<LinkedAsset> ReadLinkedAssets(Reader reader)

@@ -10,6 +10,8 @@
         <ResourceDictionary Source="/FrostyControls;component/Themes/Colors/Dark.xaml" />
     </ResourceDictionary.MergedDictionaries>
 
+    <!-- [Fork] the accent line under the title bar -->
+    <sys:Double x:Key="TitlebarLineHeight">2</sys:Double>
     <FontFamily x:Key="IconFontFamily">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
     <!-- [Fork] the Icons option replaces both: the Lucide font has no pixel hints, so it is drawn smooth -->
     <TextRenderingMode x:Key="IconTextRenderingMode">Aliased</TextRenderingMode>
@@ -1810,7 +1812,7 @@
                                           Width="11"
                                           Height="10"
                                           Stretch="None"
-                                          Stroke="{DynamicResource AccentBrush}"
+                                          Stroke="{DynamicResource AccentTextBrush}"
                                           StrokeThickness="1.6"
                                           StrokeStartLineCap="Round"
                                           StrokeEndLineCap="Round"
@@ -1967,7 +1969,7 @@
                                           Width="11"
                                           Height="10"
                                           Stretch="None"
-                                          Stroke="{DynamicResource AccentBrush}"
+                                          Stroke="{DynamicResource AccentTextBrush}"
                                           StrokeThickness="1.6"
                                           StrokeStartLineCap="Round"
                                           StrokeEndLineCap="Round"
@@ -2192,7 +2194,7 @@
                             <Grid Margin="4">
                                 <ScrollContentPresenter Name="PART_ScrollContentPresenter"
                                                         KeyboardNavigation.DirectionalNavigation="Local"
-                                                        CanContentScroll="False"
+                                                        CanContentScroll="{TemplateBinding ctrl:FrostyListRows.OnlyVisible}"
                                                         CanHorizontallyScroll="False"
                                                         CanVerticallyScroll="False" />
                             </Grid>
@@ -2211,6 +2213,15 @@
                                    Value="{TemplateBinding VerticalOffset}"
                                    Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}" />
                     </Grid>
+                    <ControlTemplate.Triggers>
+                        <!-- [Fork] a list with ScrollUnit Pixel only builds the rows on screen; the others still build them all -->
+                        <DataTrigger Binding="{Binding Path=TemplatedParent.(VirtualizingPanel.ScrollUnit), RelativeSource={RelativeSource Self}}"
+                                     Value="Pixel">
+                            <Setter TargetName="PART_ScrollContentPresenter"
+                                    Property="CanContentScroll"
+                                    Value="True" />
+                        </DataTrigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -2498,7 +2509,8 @@
                                     Value="{DynamicResource AccentSubtleBrush}" />
                             <Setter Property="Foreground"
                                     Value="{DynamicResource FontColor}" />
-                            <Setter Property="FontWeight"
+                            <Setter Property="TextElement.FontWeight"
+                                    TargetName="contentPresenter"
                                     Value="SemiBold" />
                             <Setter Property="Visibility"
                                     TargetName="underline"
@@ -3127,7 +3139,9 @@
                                         </Canvas>
                                     </Viewbox>
                                     <!--<Image x:Name="windowIcon" Source="{Binding RelativeSource={RelativeSource Mode=FindAncestor, AncestorType={x:Type Window}}, Path=Icon}" Width="16" Height="16" HorizontalAlignment="Left" Margin="3,0,3,0" RenderOptions.BitmapScalingMode="HighQuality" />-->
-                                    <TextBlock Text="{Binding RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type Window}}, Path=Title}"
+                                    <TextBlock x:Name="titleText"
+                                               Visibility="Collapsed"
+                                               Text="{Binding RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type Window}}, Path=Title}"
                                                Foreground="{DynamicResource FontColor}"
                                                VerticalAlignment="Center"
                                                Margin="8,0,3,0"
@@ -3137,6 +3151,39 @@
                                 </StackPanel>
                                 <Label x:Name="dragLabel"
                                        Margin="0" />
+                                <DockPanel x:Name="titleBarPanel"
+                                           Margin="38,0,194,0">
+                                    <ContentPresenter DockPanel.Dock="Left"
+                                                      Content="{TemplateBinding TitleBarContent}"
+                                                      VerticalAlignment="Center"
+                                                      WindowChrome.IsHitTestVisibleInChrome="True" />
+                                    <TextBlock Text="{Binding RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type Window}}, Path=Title}"
+                                               HorizontalAlignment="Right"
+                                               VerticalAlignment="Center"
+                                               FontSize="12"
+                                               TextTrimming="CharacterEllipsis"
+                                               IsHitTestVisible="False">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <!-- beside the art of the themes that have some -->
+                                                <Setter Property="Margin" Value="24,0,240,0" />
+                                                <Setter Property="Foreground" Value="{DynamicResource FontColor}" />
+                                                <Setter Property="Opacity" Value="0.8" />
+                                                <Style.Triggers>
+                                                    <MultiDataTrigger>
+                                                        <MultiDataTrigger.Conditions>
+                                                            <Condition Binding="{Binding Opacity, ElementName=titlebarFrost}" Value="0" />
+                                                            <Condition Binding="{Binding Opacity, ElementName=titlebarEventDeco}" Value="0" />
+                                                        </MultiDataTrigger.Conditions>
+                                                        <Setter Property="Margin" Value="24,0,0,0" />
+                                                        <Setter Property="Foreground" Value="{DynamicResource SecondaryFontBrush}" />
+                                                        <Setter Property="Opacity" Value="1" />
+                                                    </MultiDataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </DockPanel>
                                 <StackPanel Orientation="Horizontal"
                                             HorizontalAlignment="Right"
                                             WindowChrome.IsHitTestVisibleInChrome="True">
@@ -3202,7 +3249,7 @@
                                         </Button.Content>
                                     </Button>
                                 </StackPanel>
-                                <Border Height="2"
+                                <Border Height="{DynamicResource TitlebarLineHeight}"
                                         VerticalAlignment="Bottom"
                                         Background="{DynamicResource AccentGradientBrush}"
                                         IsHitTestVisible="False" />
@@ -3214,6 +3261,15 @@
                         </Grid>
                     </Grid>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="TitleBarContent"
+                                 Value="{x:Null}">
+                            <Setter Property="Visibility"
+                                    TargetName="titleBarPanel"
+                                    Value="Collapsed" />
+                            <Setter Property="Visibility"
+                                    TargetName="titleText"
+                                    Value="Visible" />
+                        </Trigger>
                         <Trigger Property="WindowState"
                                  Value="Maximized">
                             <Setter Property="Visibility"
@@ -3340,7 +3396,7 @@
                                                         Width="0" />
                                             </StackPanel>
                                             <Border Grid.ColumnSpan="2"
-                                                    Height="2"
+                                                    Height="{DynamicResource TitlebarLineHeight}"
                                                     VerticalAlignment="Bottom"
                                                     Background="{DynamicResource AccentGradientBrush}"
                                                     IsHitTestVisible="False" />
@@ -3438,7 +3494,7 @@
                                                 VerticalAlignment="Center"
                                                 Margin="0,-1,3,0">
                                         <Button x:Name="closeButton"
-                                                Style="{StaticResource GhostButtonStyle}"
+                                                Style="{DynamicResource GhostButtonStyle}"
                                                 Width="16"
                                                 Height="16"
                                                 Padding="0"
@@ -3809,23 +3865,44 @@
                                                HorizontalAlignment="Stretch"
                                                VerticalAlignment="Stretch"
                                                Grid.ColumnSpan="3" />
-                                        <Button x:Name="PART_CloseButton"
-                                                Style="{StaticResource GhostButtonStyle}"
-                                                Background="Transparent"
-                                                Foreground="{TemplateBinding Foreground}"
-                                                Padding="0"
-                                                Grid.Column="2"
-                                                Width="16"
-                                                Height="16"
-                                                VerticalAlignment="Center"
-                                                HorizontalAlignment="Left"
-                                                Margin="4,0,-2,0">
-                                            <TextBlock Text="&#xE8BB;"
-                                                       FontFamily="{DynamicResource IconFontFamily}"
-                                                       FontSize="8"
-                                                       HorizontalAlignment="Center"
-                                                       VerticalAlignment="Center" />
-                                        </Button>
+                                        <StackPanel Grid.Column="2"
+                                                    Orientation="Horizontal"
+                                                    HorizontalAlignment="Left">
+                                            <Button x:Name="PART_PinButton"
+                                                    Style="{DynamicResource GhostButtonStyle}"
+                                                    Background="Transparent"
+                                                    Foreground="{TemplateBinding Foreground}"
+                                                    Padding="0"
+                                                    Width="16"
+                                                    Height="16"
+                                                    VerticalAlignment="Center"
+                                                    Margin="4,0,-3,0"
+                                                    Opacity="0"
+                                                    Focusable="False"
+                                                    ToolTip="Stop keeping this tab. The next asset you open takes its place">
+                                                <TextBlock x:Name="pin"
+                                                           Text="&#xE77A;"
+                                                           FontFamily="{DynamicResource IconFontFamily}"
+                                                           FontSize="10"
+                                                           HorizontalAlignment="Center"
+                                                           VerticalAlignment="Center" />
+                                            </Button>
+                                            <Button x:Name="PART_CloseButton"
+                                                    Style="{DynamicResource GhostButtonStyle}"
+                                                    Background="Transparent"
+                                                    Foreground="{TemplateBinding Foreground}"
+                                                    Padding="0"
+                                                    Width="16"
+                                                    Height="16"
+                                                    VerticalAlignment="Center"
+                                                    Margin="4,0,-2,0">
+                                                <TextBlock Text="&#xE8BB;"
+                                                           FontFamily="{DynamicResource IconFontFamily}"
+                                                           FontSize="8"
+                                                           HorizontalAlignment="Center"
+                                                           VerticalAlignment="Center" />
+                                            </Button>
+                                        </StackPanel>
                                     </Grid>
                                 </Grid>
                             </Border>
@@ -3844,6 +3921,34 @@
                             <Setter Property="Visibility"
                                     TargetName="PART_CloseButton"
                                     Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="HasPin"
+                                 Value="False">
+                            <Setter Property="Visibility"
+                                    TargetName="PART_PinButton"
+                                    Value="Collapsed" />
+                        </Trigger>
+                        <Trigger SourceName="mainBorder"
+                                 Property="IsMouseOver"
+                                 Value="True">
+                            <Setter Property="Opacity"
+                                    TargetName="PART_PinButton"
+                                    Value="1" />
+                        </Trigger>
+                        <Trigger Property="IsPreview"
+                                 Value="True">
+                            <Setter Property="TextElement.FontStyle"
+                                    TargetName="contentPresenter"
+                                    Value="Italic" />
+                            <Setter Property="Opacity"
+                                    TargetName="PART_PinButton"
+                                    Value="1" />
+                            <Setter Property="ToolTip"
+                                    TargetName="PART_PinButton"
+                                    Value="Keep this tab" />
+                            <Setter Property="Text"
+                                    TargetName="pin"
+                                    Value="&#xE718;" />
                         </Trigger>
                         <Trigger Property="Icon"
                                  Value="{x:Null}">
@@ -3886,7 +3991,8 @@
                                  Value="True">
                             <Setter Property="Foreground"
                                     Value="{DynamicResource FontColor}" />
-                            <Setter Property="FontWeight"
+                            <Setter Property="TextElement.FontWeight"
+                                    TargetName="contentPresenter"
                                     Value="SemiBold" />
                             <Setter Property="Background"
                                     TargetName="mainBorder"
@@ -3943,7 +4049,7 @@
                                 BorderThickness="0,1,0,0">
                             <Grid>
                                 <Button x:Name="PART_MessageBoxOk"
-                                        Style="{StaticResource AccentButtonStyle}"
+                                        Style="{DynamicResource AccentButtonStyle}"
                                         Content="OK"
                                         Margin="8,7,8,8"
                                         HorizontalAlignment="Right"
@@ -3963,23 +4069,25 @@
                                             Command="{StaticResource messageBoxClickCommand}"
                                             CommandParameter="{Binding RelativeSource={RelativeSource Self}}" />
                                     <Button x:Name="PART_MessageBoxNo"
-                                            Content="No"
+                                            Content="{Binding NoText, RelativeSource={RelativeSource AncestorType={x:Type ctrl:FrostyMessageBox}}}"
                                             HorizontalAlignment="Left"
                                             Margin="8,7,8,8"
+                                            Padding="10,2"
                                             Grid.Row="1"
-                                            Width="75"
+                                            MinWidth="75"
                                             Visibility="Collapsed"
                                             Command="{StaticResource messageBoxClickCommand}"
                                             CommandParameter="{Binding RelativeSource={RelativeSource Self}}" />
                                 </StackPanel>
 
                                 <Button x:Name="PART_MessageBoxYes"
-                                        Style="{StaticResource AccentButtonStyle}"
-                                        Content="Yes"
+                                        Style="{DynamicResource AccentButtonStyle}"
+                                        Content="{Binding YesText, RelativeSource={RelativeSource AncestorType={x:Type ctrl:FrostyMessageBox}}}"
                                         HorizontalAlignment="Right"
                                         Margin="8,7,8,8"
+                                        Padding="10,2"
                                         Grid.Row="1"
-                                        Width="75"
+                                        MinWidth="75"
                                         Visibility="Collapsed"
                                         Command="{StaticResource messageBoxClickCommand}"
                                         CommandParameter="{Binding RelativeSource={RelativeSource Self}}" />
@@ -3993,6 +4101,12 @@
                             <Setter Property="Visibility"
                                     TargetName="PART_MessageBoxRemember"
                                     Value="Visible" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Path=Buttons, RelativeSource={RelativeSource AncestorType={x:Type ctrl:FrostyMessageBox}}}"
+                                     Value="OK">
+                            <Setter Property="Content"
+                                    TargetName="PART_MessageBoxRemember"
+                                    Value="Don't show this again" />
                         </DataTrigger>
                         <DataTrigger Binding="{Binding Path=Buttons, RelativeSource={RelativeSource AncestorType={x:Type ctrl:FrostyMessageBox}}}"
                                      Value="OKCancel">
@@ -4055,11 +4169,36 @@
                                 CornerRadius="4"
                                 SnapsToDevicePixels="True">
                             <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
                                 <ScrollViewer x:Name="PART_ContentHost"
                                               Focusable="False"
                                               HorizontalScrollBarVisibility="Hidden"
                                               VerticalScrollBarVisibility="{TemplateBinding VerticalScrollBarVisibility}"
                                               Padding="0" />
+                                <Button x:Name="PART_ClearButton"
+                                        Grid.Column="1"
+                                        Style="{StaticResource GhostButtonStyle}"
+                                        Visibility="Collapsed"
+                                        Width="18"
+                                        Height="18"
+                                        Margin="2"
+                                        Padding="0"
+                                        VerticalAlignment="Top"
+                                        Focusable="False"
+                                        Cursor="Arrow"
+                                        ToolTip="Clear">
+                                    <Path Data="M1,1 L7,7 M7,1 L1,7"
+                                          Stroke="{DynamicResource IconBrush}"
+                                          StrokeThickness="1.4"
+                                          StrokeStartLineCap="Round"
+                                          StrokeEndLineCap="Round"
+                                          Width="8"
+                                          Height="8"
+                                          Stretch="None" />
+                                </Button>
                                 <TextBlock x:Name="PART_Watermark"
                                            IsHitTestVisible="False"
                                            Margin="4"

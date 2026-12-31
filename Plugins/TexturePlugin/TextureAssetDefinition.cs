@@ -5,7 +5,10 @@ using FrostySdk.IO;
 using FrostySdk.Managers;
 using FrostySdk.Resources;
 using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using FrostySdk.Managers.Entries;
 
 namespace TexturePlugin
@@ -62,6 +65,27 @@ namespace TexturePlugin
             return false;
         }
 
+        public override BitmapSource GetPicture(AssetEntry entry, PictureOrder order)
+        {
+            ResAssetEntry resEntry = entry.IsModified ? null : App.AssetManager.GetResEntry(entry.Name);
+            if (resEntry == null || resEntry.ResType != (uint)ResourceType.Texture && resEntry.ResType != (uint)ResourceType.DxTexture)
+            {
+                dynamic textureAsset = App.AssetManager.GetEbx((EbxAssetEntry)entry).RootObject;
+                resEntry = App.AssetManager.GetResEntry(textureAsset.Resource);
+            }
+            if (resEntry == null)
+                return null;
+            if (!resEntry.Name.Equals(entry.Name, System.StringComparison.OrdinalIgnoreCase))
+                order.Uses(resEntry);
+            return new TextureExporter().MakePicture(resEntry, order);
+        }
+
+        public override bool CanCompare(AssetEntry entry) => !entry.IsAdded && !entry.IsLocked && (entry.LinkedAssets.Any(linked => linked.IsDataChanged) || App.AssetManager.GetResEntry(entry.Name)?.IsDataChanged == true);
+
+        // [Fork] skies and shadow textures take over 1 GB each while they are converted
+        private const long BigTexturePixels = 4096L * 4096L;
+        private static readonly SemaphoreSlim s_bigTextureSlots = new SemaphoreSlim(2);
+
         // [Fork] batch export; with the alpha option on, a 2D texture whose pixels use alpha goes out as TGA
         public override BatchExportItemResult BatchExport(EbxAssetEntry entry, string basePath, BatchExportSettings settings)
         {
@@ -84,6 +108,25 @@ namespace TexturePlugin
                 return BatchExportItemResult.Failed("its pixel data wasn't found");
             }
 
+            long slices = texture.Type == TextureType.TT_Cube ? 6 : texture.Type == TextureType.TT_2d ? 1 : TextureExporter.SliceImages(texture);
+            if ((long)texture.Width * texture.Height * slices <= BigTexturePixels)
+            {
+                return ConvertForBatch(entry, texture, basePath, format, settings);
+            }
+
+            s_bigTextureSlots.Wait();
+            try
+            {
+                return settings.ShouldStop() ? BatchExportItemResult.Skipped("stopped before it was exported") : ConvertForBatch(entry, texture, basePath, format, settings);
+            }
+            finally
+            {
+                s_bigTextureSlots.Release();
+            }
+        }
+
+        private static BatchExportItemResult ConvertForBatch(EbxAssetEntry entry, Texture texture, string basePath, string format, BatchExportSettings settings)
+        {
             TextureExporter exporter = new TextureExporter();
             string note = "";
             if (settings.AlphaTexturesAsTga && (format == "png" || format == "hdr") && texture.Type == TextureType.TT_2d && TextureExporter.MayHaveAlpha(texture.PixelFormat))
@@ -161,6 +204,8 @@ namespace TexturePlugin
             }
             return new BatchExportMeasure { Pixels = (long)texture.Width * texture.Height * slices, DdsBytes = dds + 148 };
         }
+
+        public override string[] EditorImports => new[] { "png", "tga", "hdr", "dds" };
 
         public override FrostyAssetEditor GetEditor(ILogger logger)
         {

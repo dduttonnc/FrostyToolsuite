@@ -64,6 +64,12 @@ namespace LegacyDdsPlugin
         {
         }
 
+        // [Editor fix] the texture stayed in memory after its tab was closed
+        public override void Closed()
+        {
+            renderer?.Shutdown();
+        }
+
         public override void OnApplyTemplate()
         {
             base.OnApplyTemplate();

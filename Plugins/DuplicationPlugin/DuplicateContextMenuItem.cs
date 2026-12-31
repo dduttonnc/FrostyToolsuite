@@ -2,6 +2,7 @@
 using DuplicationPlugin.Windows;
 using Frosty.Controls;
 using Frosty.Core;
+using Frosty.Core.Managers;
 using Frosty.Core.Viewport;
 using Frosty.Core.Windows;
 using FrostySdk;
@@ -146,6 +147,7 @@ namespace DuplicationPlugin
                 if (!entry.IsDirectlyModified)
                 {
                     MeshVariationDb.LoadModifiedVariations();
+                    MeshVariationDb.KeepOriginal(entry.Guid);
                     MeshVariation mvdbVariation = MeshVariationDb.GetVariations(entry.Guid).Variations[0];
                     for (int i = 0; i < newRoot.Materials.Count; i++)
                     {
@@ -421,7 +423,11 @@ namespace DuplicationPlugin
             // Duplicate the chunks
             foreach (dynamic chunk in newRoot.Chunks)
             {
+                // [Editor fix] the chunks of a language that isn't installed are missing
                 ChunkAssetEntry soundChunk = App.AssetManager.GetChunkEntry(chunk.ChunkId);
+                if (soundChunk == null)
+                    continue;
+
                 ChunkAssetEntry newChunkEntry = DuplicateChunk(soundChunk);
 
                 chunk.ChunkId = newChunkEntry.Id;
@@ -513,7 +519,6 @@ namespace DuplicationPlugin
             newEntry.AddedBundles.Add(App.AssetManager.GetBundleId(newBundle));
 
             newBundle.Blueprint = newEntry;
-            newEntry.LinkAsset(entry);
 
             return newEntry;
         }
@@ -623,6 +628,10 @@ namespace DuplicationPlugin
 
         public static ChunkAssetEntry DuplicateChunk(ChunkAssetEntry entry, Texture texture = null)
         {
+            Stream data = entry != null ? App.AssetManager.GetChunk(entry) : null;
+            if (data == null)
+                throw new FileNotFoundException("a chunk of the original was not found");
+
             byte[] random = new byte[16];
             RNGCryptoServiceProvider rng = new RNGCryptoServiceProvider();
             while (true)
@@ -641,7 +650,7 @@ namespace DuplicationPlugin
                 }
             }
             Guid newGuid;
-            using (NativeReader reader = new NativeReader(App.AssetManager.GetChunk(entry)))
+            using (NativeReader reader = new NativeReader(data))
             {
                 if (dupeResult == true)
                 {
@@ -666,16 +675,20 @@ namespace DuplicationPlugin
         {
             if (App.AssetManager.GetResEntry(name) == null)
             {
+                Stream data = entry != null ? App.AssetManager.GetRes(entry) : null;
+                if (data == null)
+                    throw new FileNotFoundException("no res to copy was found for " + name);
+
                 ResAssetEntry newEntry;
-                using (NativeReader reader = new NativeReader(App.AssetManager.GetRes(entry)))
+                using (NativeReader reader = new NativeReader(data))
                 {
                     if (dupeResult == true)
                     {
-                        newEntry = App.AssetManager.AddRes(name, resType, entry.ResMeta, reader.ReadToEnd(), entry.EnumerateBundles().ToArray());
+                        newEntry = App.AssetManager.AddRes(name, resType, entry.CurrentMeta, reader.ReadToEnd(), entry.EnumerateBundles().ToArray());
                     }
                     else
                     {
-                        newEntry = App.AssetManager.AddRes(name, resType, entry.ResMeta, reader.ReadToEnd());
+                        newEntry = App.AssetManager.AddRes(name, resType, entry.CurrentMeta, reader.ReadToEnd());
                     }  
                 }
 
@@ -684,8 +697,7 @@ namespace DuplicationPlugin
             }
             else
             {
-                App.Logger.Log(name + " already has a res files");
-                return null;
+                throw new InvalidOperationException("there is already a res named " + name);
             }
         }
     }
@@ -714,6 +726,12 @@ namespace DuplicationPlugin
         public override RelayCommand ContextItemClicked => new RelayCommand((o) =>
         {
             EbxAssetEntry entry = App.SelectedAsset as EbxAssetEntry;
+            if (entry != null && entry.IsLocked)
+            {
+                FrostyMessageBox.Show(entry.Filename + " can't be duplicated: it is locked, as it holds a mod's edit this Editor can't read." + (entry.IsAdded ? "" : "\n\nRevert it to duplicate the game's version."), "Universal Frosty Editor");
+                return;
+            }
+
             EbxAsset asset = App.AssetManager.GetEbx(entry);
             EbxAsset newAsset = null;
 
@@ -730,24 +748,32 @@ namespace DuplicationPlugin
                 if (!MeshVariationDb.IsLoaded)
                     MeshVariationDb.LoadVariations(task);
 
+                HashSet<AssetEntry> oldEntries = new HashSet<AssetEntry>(EnumerateAdded());
+                HashSet<BundleEntry> oldBundles = new HashSet<BundleEntry>(App.AssetManager.EnumerateBundles(modifiedOnly: true));
+
                 try
                 {
                     string key = "null";
                     foreach (string typekey in extensions.Keys)
                     {
-                        if (TypeLibrary.IsSubClassOf(entry.Type, typekey))
+                        // [Editor fix] a type picked with Change Type can lack the resource or chunks of the original's type
+                        if (TypeLibrary.IsSubClassOf(entry.Type, typekey) && (newType == null || TypeLibrary.IsSubClassOf(newType, typekey)))
                         {
                             key = typekey;
                             break;
                         }
                     }
 
+                    ProjectHistory.Name("Duplicate " + entry.Filename);
                     EbxAssetEntry newEntry = extensions[key].DuplicateAsset(entry, newName, newType != null, newType);
                     newAsset = App.AssetManager.GetEbx(newEntry);
                 }
                 catch (Exception e)
                 {
-                    App.Logger.Log($"Failed to duplicate {entry.Name}: {e.Message}");
+                    RemoveNew(oldEntries, oldBundles);
+                    DiagnosticLog.Detail("Duplicate error: " + e);
+                    string reason = e.GetBaseException() is NullReferenceException ? "a part of the original could not be found" : e.GetBaseException().Message;
+                    App.Logger.LogError("Could not duplicate {0} to {1}, nothing was added: {2}", entry.Name, newName, reason);
                 }
             });
 
@@ -757,5 +783,26 @@ namespace DuplicationPlugin
                 App.EditorWindow.DataExplorer.SelectAsset(App.AssetManager.GetEbxEntry(newAsset.FileGuid));
             }
         });
+
+        private static IEnumerable<AssetEntry> EnumerateAdded()
+        {
+            return App.AssetManager.EnumerateEbx().Cast<AssetEntry>()
+                .Concat(App.AssetManager.EnumerateRes())
+                .Concat(App.AssetManager.EnumerateChunks())
+                .Where(e => e.IsAdded);
+        }
+
+        private static void RemoveNew(HashSet<AssetEntry> oldEntries, HashSet<BundleEntry> oldBundles)
+        {
+            foreach (AssetEntry entry in EnumerateAdded().Where(e => !oldEntries.Contains(e)).ToList())
+            {
+                // [Editor fix] a revert follows the links, and they can lead to assets that were there before
+                entry.LinkedAssets.Clear();
+                App.AssetManager.RevertAsset(entry);
+            }
+
+            foreach (BundleEntry bundle in App.AssetManager.EnumerateBundles(modifiedOnly: true).Where(b => !oldBundles.Contains(b)).ToList())
+                App.AssetManager.RevertBundle(bundle);
+        }
     }
 }

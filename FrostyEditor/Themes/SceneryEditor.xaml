@@ -1,0 +1,650 @@
+﻿<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="clr-namespace:FrostyEditor.Scenery"
+    xmlns:ctrl="clr-namespace:Frosty.Controls;assembly=FrostyControls"
+    xmlns:core="clr-namespace:Frosty.Core.Controls;assembly=FrostyCore">
+
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/FrostyControls;component/Themes/Generic.xaml"/>
+    </ResourceDictionary.MergedDictionaries>
+
+    <BooleanToVisibilityConverter x:Key="BooleanToVisibility"/>
+
+    <!-- the colors and the styles by name are in SceneryStyle.xaml, the window brings them along -->
+
+    <Style TargetType="{x:Type local:SceneryEditorWindow}" BasedOn="{StaticResource {x:Type ctrl:FrostyWindow}}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type local:SceneryEditorWindow}">
+                    <ControlTemplate.Resources>
+                        <ctrl:WindowMinimizeCommand x:Key="MinimizeCommand"/>
+                        <ctrl:WindowMaximizeCommand x:Key="MaximizeCommand"/>
+                        <ctrl:WindowCloseCommand x:Key="CloseCommand"/>
+                    </ControlTemplate.Resources>
+                    <Grid x:Name="mainGrid" Background="{DynamicResource WindowBackground}">
+                        <Grid x:Name="WindowBorder">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="32"/>
+                                <RowDefinition/>
+                            </Grid.RowDefinitions>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Orientation="Horizontal">
+                                    <Viewbox x:Name="windowIcon" Width="22" Height="22" Margin="9,0,6,0">
+                                        <Canvas Width="440" Height="440">
+                                            <Canvas Clip="{DynamicResource AppLogoClip}">
+                                                <Path Data="{StaticResource AppLogoMoon}" Fill="{DynamicResource AccentGradientBrush}"/>
+                                                <Path Data="{StaticResource AppLogoFlake}" Stroke="{DynamicResource IconBrush}" StrokeThickness="34" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                            </Canvas>
+                                            <Path Data="{DynamicResource AppLogoBadge}" Fill="{DynamicResource IconBrush}"/>
+                                            <Path Data="{DynamicResource AppLogoBadgeAccent}" Fill="{DynamicResource AccentGradientBrush}"/>
+                                        </Canvas>
+                                    </Viewbox>
+                                    <ContentPresenter Content="{TemplateBinding MenuBar}" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True"/>
+                                </StackPanel>
+                                <Label x:Name="dragLabel" Grid.ColumnSpan="3" IsHitTestVisible="False"/>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" IsHitTestVisible="False">
+                                    <TextBlock Text="{TemplateBinding Title}" VerticalAlignment="Center" Foreground="{DynamicResource HeaderFontBrush}"/>
+                                    <TextBlock Text="{TemplateBinding ProjectName}" Margin="10,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" WindowChrome.IsHitTestVisibleInChrome="True">
+                                    <Button x:Name="minimizeButton" Style="{StaticResource FrostyCaptionButtonStyle}" Command="{StaticResource MinimizeCommand}" CommandParameter="{Binding RelativeSource={RelativeSource TemplatedParent}}" Width="46" Height="32" ToolTip="Minimize">
+                                        <TextBlock Text="&#xE921;" FontFamily="{DynamicResource IconFontFamily}" FontSize="10px" TextOptions.TextRenderingMode="{DynamicResource IconTextRenderingMode}" TextOptions.TextFormattingMode="Display"/>
+                                    </Button>
+                                    <Button x:Name="maximizeButton" Style="{StaticResource FrostyCaptionButtonStyle}" Command="{StaticResource MaximizeCommand}" CommandParameter="{Binding RelativeSource={RelativeSource TemplatedParent}}" Width="46" Height="32" ToolTip="Maximize">
+                                        <TextBlock Text="&#xE922;" FontFamily="{DynamicResource IconFontFamily}" FontSize="10px" TextOptions.TextRenderingMode="{DynamicResource IconTextRenderingMode}" TextOptions.TextFormattingMode="Display"/>
+                                    </Button>
+                                    <Button x:Name="restoreButton" Style="{StaticResource FrostyCaptionButtonStyle}" Command="{StaticResource MaximizeCommand}" CommandParameter="{Binding RelativeSource={RelativeSource TemplatedParent}}" Width="46" Height="32" Visibility="Collapsed" ToolTip="Restore Down">
+                                        <TextBlock Text="&#xE923;" FontFamily="{DynamicResource IconFontFamily}" FontSize="10px" TextOptions.TextRenderingMode="{DynamicResource IconTextRenderingMode}" TextOptions.TextFormattingMode="Display"/>
+                                    </Button>
+                                    <Button x:Name="closeButton" Style="{StaticResource FrostyCaptionCloseButtonStyle}" Command="{StaticResource CloseCommand}" CommandParameter="{Binding RelativeSource={RelativeSource TemplatedParent}}" Width="46" Height="32" ToolTip="Close">
+                                        <TextBlock Text="&#xE8BB;" FontFamily="{DynamicResource IconFontFamily}" FontSize="10px" TextOptions.TextRenderingMode="{DynamicResource IconTextRenderingMode}" TextOptions.TextFormattingMode="Display"/>
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+                            <AdornerDecorator Grid.Row="1">
+                                <ContentPresenter/>
+                            </AdornerDecorator>
+                        </Grid>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="WindowState" Value="Maximized">
+                            <Setter TargetName="maximizeButton" Property="Visibility" Value="Collapsed"/>
+                            <Setter TargetName="restoreButton" Property="Visibility" Value="Visible"/>
+                        </Trigger>
+                        <Trigger Property="IsActive" Value="False">
+                            <Setter TargetName="mainGrid" Property="TextElement.Foreground" Value="{DynamicResource SecondaryFontBrush}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="{x:Type local:ValueSlider}">
+        <Setter Property="Height" Value="21"/>
+        <Setter Property="Foreground" Value="#E6E6E6"/>
+        <Setter Property="Cursor" Value="SizeWE"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type local:ValueSlider}">
+                    <Border x:Name="edge" Background="{DynamicResource InputBackgroundBrush}" BorderBrush="{DynamicResource ControlBorderBrush}" BorderThickness="1" CornerRadius="4" SnapsToDevicePixels="True">
+                        <Grid>
+                            <Border x:Name="full" HorizontalAlignment="Left" CornerRadius="3" Background="#474747" Width="{TemplateBinding Fill}"/>
+                            <TextBlock Text="{TemplateBinding Text}" Margin="8,0" VerticalAlignment="Center"/>
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="edge" Property="BorderBrush" Value="#575757"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="edge" Property="BorderBrush" Value="{DynamicResource FocusBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Foreground" Value="{DynamicResource DisabledFontBrush}"/>
+                            <Setter TargetName="full" Property="Background" Value="#2A2A2A"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="{x:Type local:SceneryEditor}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type local:SceneryEditor}">
+                    <Grid Background="{DynamicResource WindowBackground}" TextElement.Foreground="{DynamicResource FontColor}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="42"/>
+                            <RowDefinition Height="3"/>
+                            <RowDefinition/>
+                            <RowDefinition Height="28"/>
+                        </Grid.RowDefinitions>
+
+                        <Border Background="{DynamicResource SurfaceBrush}">
+                            <StackPanel Orientation="Horizontal" Margin="8,0">
+                                <ContentPresenter Content="{TemplateBinding FileBar}" VerticalAlignment="Center"/>
+                                <Border Width="1" Height="20" Margin="8,0" Background="{DynamicResource DividerBrush}"/>
+                                <Button x:Name="PART_Undo" Style="{DynamicResource SceneryFlat}" Tag="Undo"/>
+                                <Button x:Name="PART_Redo" Style="{DynamicResource SceneryFlat}" Tag="Redo"/>
+                                <ToggleButton x:Name="PART_Steps" Style="{DynamicResource SceneryArrow}" ToolTip="The last changes. A click on one goes back or forward to it"/>
+                                <Popup x:Name="PART_StepsList" PlacementTarget="{Binding ElementName=PART_Undo}" Placement="Bottom" VerticalOffset="4" StaysOpen="False" AllowsTransparency="True">
+                                    <Border Style="{DynamicResource SceneryListPanel}">
+                                        <ScrollViewer x:Name="PART_StepsScroller" MaxHeight="460" MinWidth="240" MaxWidth="460" VerticalScrollBarVisibility="Auto">
+                                            <StackPanel x:Name="PART_StepRows"/>
+                                        </ScrollViewer>
+                                    </Border>
+                                </Popup>
+                                <Button x:Name="PART_Refresh" Style="{DynamicResource SceneryFlat}" Tag="Refresh" ToolTip="Reads the rooms again from the open project"/>
+                                <Border Width="1" Height="20" Margin="8,0" Background="{DynamicResource DividerBrush}"/>
+                                <Button x:Name="PART_Add" Style="{DynamicResource SceneryFlat}" Tag="Add" Content="Add Piece" ToolTip="Puts another model into the picked room"/>
+                                <Border Width="1" Height="20" Margin="8,0" Background="{DynamicResource DividerBrush}"/>
+                                <ToggleButton x:Name="PART_Check" Style="{DynamicResource SceneryFlatToggle}" Tag="Check" Content="Check" ToolTip="Looks for mistakes in your changes, like two pieces in the same spot. Export to Mod does it too"/>
+                                <Popup x:Name="PART_CheckList" PlacementTarget="{Binding ElementName=PART_Check}" Placement="Bottom" VerticalOffset="4" StaysOpen="False" AllowsTransparency="True">
+                                    <Border Style="{DynamicResource SceneryListPanel}">
+                                        <ScrollViewer x:Name="PART_CheckScroller" MaxHeight="520" Width="430" VerticalScrollBarVisibility="Auto">
+                                            <StackPanel x:Name="PART_CheckRows"/>
+                                        </ScrollViewer>
+                                    </Border>
+                                </Popup>
+                                <ContentPresenter Content="{TemplateBinding ModBar}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Grid Grid.Row="2">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition x:Name="PART_LeftColumn" Width="312" MinWidth="240" MaxWidth="700"/>
+                                <ColumnDefinition Width="3"/>
+                                <ColumnDefinition x:Name="PART_CatalogColumn" Width="264"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition MinWidth="240"/>
+                            </Grid.ColumnDefinitions>
+
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition x:Name="PART_SceneRow" Height="1.25*" MinHeight="140"/>
+                                    <RowDefinition Height="3"/>
+                                    <RowDefinition x:Name="PART_DetailsRow" Height="*" MinHeight="140"/>
+                                </Grid.RowDefinitions>
+
+                                <DockPanel>
+                                    <ContentControl DockPanel.Dock="Top" Style="{DynamicResource SceneryPaneTab}" Content="Scene"/>
+                                    <StackPanel DockPanel.Dock="Top" Background="{DynamicResource SurfaceBrush}">
+                                        <ctrl:FrostyWatermarkTextBox x:Name="PART_Search" Style="{DynamicResource ScenerySearch}" Margin="7,7,7,0" WatermarkText="Find a room or a thing" ToolTip="Lists the rooms with that name, and those with things of that name. The picked room shows the things it found"/>
+                                        <DockPanel Height="32" Margin="7,0">
+                                            <ToggleButton x:Name="PART_SceneOptions" DockPanel.Dock="Right" Style="{DynamicResource SceneryGear}" ToolTip="What clicks, flying and Changes only do, and what your mod gets"/>
+                                            <CheckBox x:Name="PART_OnlyChanges" Content="Changes only" VerticalAlignment="Center" ToolTip="Lists only the rooms your project changes, and in the picked one only what it adds, moves or hides. The gear can leave out one of the two"/>
+                                        </DockPanel>
+                                        <Popup x:Name="PART_SceneOptionsList" PlacementTarget="{Binding ElementName=PART_SceneOptions}" Placement="Bottom" VerticalOffset="2" StaysOpen="False" AllowsTransparency="True">
+                                            <Border Style="{DynamicResource SceneryListPanel}">
+                                                <StackPanel>
+                                                    <CheckBox x:Name="PART_FollowsCamera" Style="{DynamicResource SceneryRowCheck}" Content="Pick the Room I Fly Into" ToolTip="Picks the room the camera is in as soon as it stands still, so you can add pieces right away. A room you click in the list stays picked until you fly into another one"/>
+                                                    <CheckBox x:Name="PART_GoesToRoom" Style="{DynamicResource SceneryRowCheck}" Content="Clicks Take Me There" ToolTip="The map goes to the room or the thing you click in the list. When off the map stays where it is, and a double click takes you there"/>
+                                                    <CheckBox x:Name="PART_ClicksGoToLevel" Style="{DynamicResource SceneryRowCheck}" Content="Clicks Change Floor" ToolTip="Goes to the floor of the thing you click on the map. When off, the map stays on the floor you see, also when the thing is in another room"/>
+                                                    <Border Style="{DynamicResource SceneryListLine}"/>
+                                                    <TextBlock Style="{DynamicResource SceneryListHeading}" Text="Changes Only Hides"/>
+                                                    <CheckBox x:Name="PART_ChangesInRooms" Style="{DynamicResource SceneryRowCheck}" Content="Rooms Without Changes" ToolTip="When off, Changes only still lists every room"/>
+                                                    <CheckBox x:Name="PART_ChangesInThings" Style="{DynamicResource SceneryRowCheck}" Content="Things Without Changes" ToolTip="When off, Changes only still lists everything in the picked room"/>
+                                                    <Border Style="{DynamicResource SceneryListLine}"/>
+                                                    <TextBlock Style="{DynamicResource SceneryListHeading}" Text="In Your Mod"/>
+                                                    <CheckBox x:Name="PART_FitsLight" Style="{DynamicResource SceneryRowCheck}" Content="Fit the Light of Added Things" ToolTip="Added things get soft light in the game that fits the walls and floors around them. It is worked out again for every mod you export, your project stays as it is. When off they only get the light of the room around them"/>
+                                                </StackPanel>
+                                            </Border>
+                                        </Popup>
+                                    </StackPanel>
+                                    <Border DockPanel.Dock="Top" Height="22" Background="{DynamicResource SurfaceAltBrush}">
+                                        <DockPanel TextElement.Foreground="{DynamicResource SecondaryFontBrush}">
+                                            <local:SceneIcon Kind="Eye" Width="14" Height="14" Margin="6,0" VerticalAlignment="Center"/>
+                                            <TextBlock DockPanel.Dock="Right" Text="State" Margin="0,0,24,0" VerticalAlignment="Center"/>
+                                            <TextBlock Text="Name" Margin="22,0,0,0" VerticalAlignment="Center"/>
+                                        </DockPanel>
+                                    </Border>
+                                    <ListBox x:Name="PART_Scene" BorderThickness="0" Background="{DynamicResource ListBackground}" ItemContainerStyle="{DynamicResource ScenerySceneRow}" IsTextSearchEnabled="False" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.ScrollUnit="Item" VirtualizingPanel.VirtualizationMode="Recycling"/>
+                                </DockPanel>
+
+                                <GridSplitter x:Name="PART_RowSplitter" Grid.Row="1" Style="{DynamicResource ScenerySplitter}" ResizeDirection="Rows"/>
+
+                                <DockPanel Grid.Row="2">
+                                    <ContentControl DockPanel.Dock="Top" Style="{DynamicResource SceneryPaneTab}" Content="Details"/>
+                                    <Border Background="{DynamicResource SurfaceBrush}">
+                                        <Grid>
+                                            <ScrollViewer x:Name="PART_RoomPanel" VerticalScrollBarVisibility="Auto">
+                                                <StackPanel Margin="10,10,10,12">
+                                                    <TextBlock x:Name="PART_Title" FontWeight="SemiBold" FontSize="14" TextWrapping="Wrap" Foreground="{DynamicResource HeaderFontBrush}"/>
+                                                    <TextBlock x:Name="PART_Note" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                                                    <TextBlock x:Name="PART_Limits" Margin="0,10,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                                                </StackPanel>
+                                            </ScrollViewer>
+                                            <DockPanel x:Name="PART_Form" Visibility="Collapsed">
+                                                <UniformGrid x:Name="PART_Buttons" DockPanel.Dock="Bottom" Columns="2" Margin="5,5,5,6">
+                                                    <Button x:Name="PART_Move" Style="{DynamicResource SceneryButton}" Tag="Move" Margin="3,2" ToolTip="The next click on the map says where it goes. You can also drag it there"/>
+                                                    <Button x:Name="PART_Drop" Style="{DynamicResource SceneryButton}" Tag="Drop" Margin="3,2" Content="Drop to Floor"/>
+                                                    <Button x:Name="PART_Copy" Style="{DynamicResource SceneryButton}" Tag="Copy" Margin="3,2" Content="Copy" ToolTip="Puts another one like this in the same spot. Then click on the map where it goes, or drag it there"/>
+                                                    <Button x:Name="PART_Hide" Style="{DynamicResource SceneryButton}" Tag="EyeOff" Margin="3,2"/>
+                                                    <Button x:Name="PART_PutBack" Style="{DynamicResource SceneryButton}" Tag="Undo" Margin="3,2" Content="Put It Back"/>
+                                                    <Button x:Name="PART_Remove" Style="{DynamicResource SceneryButton}" Tag="Remove" Margin="3,2" Content="Remove" ToolTip="Takes this piece out of the room again. What the project hid of the game to make room for it stays hidden"/>
+                                                </UniformGrid>
+                                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                                    <StackPanel>
+                                                        <DockPanel Margin="10,9,10,8">
+                                                            <Border Width="34" Height="34" CornerRadius="4" Background="{DynamicResource ListBackground}" Margin="0,0,10,0" VerticalAlignment="Top">
+                                                                <local:SceneIcon x:Name="PART_FormIcon" Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                            </Border>
+                                                            <StackPanel VerticalAlignment="Center">
+                                                                <TextBlock x:Name="PART_FormTitle" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource HeaderFontBrush}"/>
+                                                                <TextBlock x:Name="PART_FormState" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                                                            </StackPanel>
+                                                        </DockPanel>
+                                                        <TextBlock x:Name="PART_ThingNote" Margin="10,0,10,9" TextWrapping="Wrap"/>
+                                                        <Expander x:Name="PART_Story" Style="{DynamicResource ScenerySection}" Header="Piece">
+                                                            <Grid Margin="10,5,10,6">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="62"/>
+                                                                    <ColumnDefinition/>
+                                                                </Grid.ColumnDefinitions>
+                                                                <Grid.RowDefinitions>
+                                                                    <RowDefinition Height="Auto"/>
+                                                                    <RowDefinition Height="Auto"/>
+                                                                    <RowDefinition Height="Auto"/>
+                                                                    <RowDefinition Height="Auto"/>
+                                                                </Grid.RowDefinitions>
+                                                                <TextBlock Text="Model" VerticalAlignment="Center"/>
+                                                                <DockPanel Grid.Column="1" Height="27">
+                                                                    <Button x:Name="PART_OpenModel" DockPanel.Dock="Right" Style="{DynamicResource SceneryFlat}" Tag="View" MinWidth="26" Width="26" Height="22" Padding="0" Margin="4,0,0,0" ToolTip="Opens the model in its own tab, in 3D"/>
+                                                                    <Button x:Name="PART_ChooseModel" DockPanel.Dock="Right" Style="{DynamicResource SceneryButton}" Height="22" Margin="4,0,0,0" Content="Choose..."/>
+                                                                    <TextBox x:Name="PART_Model" Style="{DynamicResource SceneryField}" IsReadOnly="True"/>
+                                                                </DockPanel>
+                                                                <TextBlock Grid.Row="1" Text="Shown" VerticalAlignment="Center"/>
+                                                                <DockPanel Grid.Row="1" Grid.Column="1" Height="27">
+                                                                    <ComboBox x:Name="PART_Shown" Width="76" Height="22">
+                                                                        <ComboBoxItem Content="Always"/>
+                                                                        <ComboBoxItem Content="From"/>
+                                                                        <ComboBoxItem Content="Until"/>
+                                                                        <ComboBoxItem Content="Never"/>
+                                                                    </ComboBox>
+                                                                    <ComboBox x:Name="PART_Step" Height="22" Margin="4,0,0,0" ToolTip="The point in the story when the piece comes or goes"/>
+                                                                </DockPanel>
+                                                                <TextBlock x:Name="PART_StepNote" Grid.Row="2" Grid.Column="1" Margin="0,2,0,4" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                                                                <StackPanel Grid.Row="3" Grid.Column="1">
+                                                                    <CheckBox x:Name="PART_Look" Height="25" VerticalContentAlignment="Center" Content="Clean look" ToolTip="The same clean surface as the game's own ones here. Without it walls get moss and rougher stone"/>
+                                                                    <CheckBox x:Name="PART_Shadow" Height="25" VerticalContentAlignment="Center" Content="Casts a sun shadow"/>
+                                                                </StackPanel>
+                                                            </Grid>
+                                                        </Expander>
+                                                        <Expander x:Name="PART_Placing" Style="{DynamicResource ScenerySection}" Header="Transform">
+                                                            <StackPanel Margin="10,4,6,5">
+                                                                <Grid>
+                                                                    <Grid.ColumnDefinitions>
+                                                                        <ColumnDefinition Width="62"/>
+                                                                        <ColumnDefinition/>
+                                                                    </Grid.ColumnDefinitions>
+                                                                    <StackPanel>
+                                                                        <TextBlock Text="Position" Height="26" Padding="0,5,0,0" ToolTip="In meters. X is red, Y is green and goes up, Z is blue"/>
+                                                                        <TextBlock x:Name="PART_TurnLabel" Text="Rotation" Height="26" Padding="0,5,0,0" ToolTip="In degrees, Y turns it on the floor"/>
+                                                                        <TextBlock x:Name="PART_SizeLabel" Text="Size" Height="26" Padding="0,5,0,0" ToolTip="1 is the model's normal size"/>
+                                                                    </StackPanel>
+                                                                    <UniformGrid x:Name="PART_Numbers" Grid.Column="1" Columns="3">
+                                                                        <TextBox Style="{DynamicResource SceneryNumber}" Tag="{DynamicResource SceneryX}"/>
+                                                                        <TextBox Style="{DynamicResource SceneryNumber}" Tag="{DynamicResource SceneryY}"/>
+                                                                        <TextBox Style="{DynamicResource SceneryNumber}" Tag="{DynamicResource SceneryZ}"/>
+                                                                        <TextBox Style="{DynamicResource SceneryNumber}" Tag="{DynamicResource SceneryX}"/>
+                                                                        <TextBox Style="{DynamicResource SceneryNumber}" Tag="{DynamicResource SceneryY}"/>
+                                                                        <TextBox Style="{DynamicResource SceneryNumber}" Tag="{DynamicResource SceneryZ}"/>
+                                                                        <TextBox Style="{DynamicResource SceneryNumber}" Tag="{DynamicResource SceneryX}"/>
+                                                                        <TextBox Style="{DynamicResource SceneryNumber}" Tag="{DynamicResource SceneryY}"/>
+                                                                        <TextBox Style="{DynamicResource SceneryNumber}" Tag="{DynamicResource SceneryZ}"/>
+                                                                    </UniformGrid>
+                                                                </Grid>
+                                                                <TextBlock x:Name="PART_SpotNote" Margin="0,3,0,2" TextWrapping="Wrap"/>
+                                                            </StackPanel>
+                                                        </Expander>
+                                                    </StackPanel>
+                                                </ScrollViewer>
+                                            </DockPanel>
+                                        </Grid>
+                                    </Border>
+                                </DockPanel>
+                            </Grid>
+
+                            <GridSplitter x:Name="PART_LeftSplitter" Grid.Column="1" Style="{DynamicResource ScenerySplitter}" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"/>
+
+                            <DockPanel x:Name="PART_CatalogPane" Grid.Column="2">
+                                <ContentControl DockPanel.Dock="Top" Style="{DynamicResource SceneryPaneTab}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="Catalog" VerticalAlignment="Center" Foreground="{DynamicResource HeaderFontBrush}"/>
+                                        <Button x:Name="PART_CloseCatalog" Style="{DynamicResource SceneryFlat}" Tag="Close" MinWidth="18" Width="18" Height="18" Padding="0" Margin="8,0,-6,0" ToolTip="Closes the Catalog. The button at the bottom brings it back"/>
+                                    </StackPanel>
+                                </ContentControl>
+                                <local:Catalog x:Name="PART_Catalog"/>
+                            </DockPanel>
+                            <GridSplitter x:Name="PART_CatalogSplitter" Grid.Column="3" Width="3" Style="{DynamicResource ScenerySplitter}" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext"/>
+
+                            <DockPanel Grid.Column="4">
+                                <Border x:Name="PART_LogPane" DockPanel.Dock="Bottom" Height="170" Background="{DynamicResource SurfaceBrush}" Visibility="Collapsed">
+                                    <TextBox x:Name="PART_LogText" Margin="6" BorderThickness="0" Background="{DynamicResource ListBackground}" Foreground="{DynamicResource FontColor}" IsReadOnly="True" TextWrapping="NoWrap" FontFamily="Consolas" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
+                                </Border>
+                                <Grid x:Name="PART_View" ClipToBounds="True">
+                                    <local:RoomMap x:Name="PART_Map"/>
+                                    <StackPanel x:Name="PART_Pills" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="10,10,4,0">
+                                        <WrapPanel x:Name="PART_PillRow">
+                                            <Border x:Name="PART_ToolsBar" Height="26" CornerRadius="13" Background="{DynamicResource SceneryPillBrush}" BorderBrush="{DynamicResource SceneryPillEdge}" BorderThickness="1" Margin="0,0,6,6">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <StackPanel x:Name="PART_Tools" Orientation="Horizontal">
+                                                        <RadioButton Style="{DynamicResource SceneryTool}" Tag="Select" GroupName="SceneryTools" ToolTip="Only picks things (Q)"/>
+                                                        <RadioButton Style="{DynamicResource SceneryTool}" Tag="Move" GroupName="SceneryTools" ToolTip="Arrows to move the picked thing one way, squares for two ways, and the dot slides it over the floor (W)"/>
+                                                        <RadioButton Style="{DynamicResource SceneryTool}" Tag="Turn" GroupName="SceneryTools" ToolTip="Rings to turn the picked thing (E)"/>
+                                                        <RadioButton Style="{DynamicResource SceneryTool}" Tag="Resize" GroupName="SceneryTools" ToolTip="Handles to make the picked thing bigger or smaller, the one in the middle keeps its shape (R)"/>
+                                                    </StackPanel>
+                                                    <Border Width="1" Margin="4,5" Background="{DynamicResource SceneryPillEdge}"/>
+                                                    <CheckBox x:Name="PART_OwnAxes" Style="{DynamicResource SceneryToolText}" ToolTip="World: the arrows, rings and steps go along north, east and up.&#10;Local: they go along the picked thing itself, good for a wall in a turned tower. Resizing always does (Ctrl+`)&#10;&#10;The numbers under Details always count along north, east and up"/>
+                                                </StackPanel>
+                                            </Border>
+                                            <ToggleButton x:Name="PART_SnapPill" Style="{DynamicResource SceneryPill}" Tag="Snap" ToolTip="Steps for moving, turning and resizing">
+                                                <TextBlock x:Name="PART_SnapName" Text="Snap"/>
+                                            </ToggleButton>
+                                            <ToggleButton x:Name="PART_ViewPill" Style="{DynamicResource SceneryPill}" Tag="Camera" ToolTip="How you look at the map and fly over it">
+                                                <TextBlock x:Name="PART_ViewName" Text="From Above"/>
+                                            </ToggleButton>
+                                            <ToggleButton x:Name="PART_Show" Style="{DynamicResource SceneryPill}" Tag="Eye" ToolTip="What this map shows. Your project and your mod stay the same">
+                                                <TextBlock Text="Show"/>
+                                            </ToggleButton>
+                                            <ToggleButton x:Name="PART_FloorPill" Style="{DynamicResource SceneryPill}" Tag="Floors" ToolTip="Shows one floor and hides those above it">
+                                                <TextBlock><Run Text="Floor " Foreground="{DynamicResource SecondaryFontBrush}"/><Run x:Name="PART_FloorName" Text="All"/></TextBlock>
+                                            </ToggleButton>
+                                            <ToggleButton x:Name="PART_StoryPill" Style="{DynamicResource SceneryPill}" Tag="Story" ToolTip="Takes the map forward and back through the story">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock VerticalAlignment="Center"><Run Text="Story " Foreground="{DynamicResource SecondaryFontBrush}"/><Run x:Name="PART_MomentName" Text="All steps"/></TextBlock>
+                                                    <Border x:Name="PART_StoryMode" CornerRadius="7" Padding="7,0" Height="16" Margin="8,0,0,0" VerticalAlignment="Center">
+                                                        <TextBlock x:Name="PART_StoryModeName" Foreground="Black" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                    </Border>
+                                                </StackPanel>
+                                            </ToggleButton>
+                                            <CheckBox x:Name="PART_EditsStep" Style="{DynamicResource SceneryPillCheck}">
+                                                <TextBlock x:Name="PART_EditsStepName" Text="Change at this step"/>
+                                            </CheckBox>
+                                        </WrapPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Border x:Name="PART_FloorList" Style="{DynamicResource SceneryListPanel}" VerticalAlignment="Top" Margin="0,0,6,0" MinWidth="210" Visibility="{Binding IsChecked, ElementName=PART_FloorPill, Converter={StaticResource BooleanToVisibility}}">
+                                                <DockPanel>
+                                                    <CheckBox x:Name="PART_AllFloors" DockPanel.Dock="Bottom" Style="{DynamicResource SceneryRowCheck}" Content="Floors of the Whole Level" ToolTip="Lists the floors of the whole level, not only those in the picked room"/>
+                                                    <Border DockPanel.Dock="Bottom" Style="{DynamicResource SceneryListLine}"/>
+                                                    <ScrollViewer x:Name="PART_FloorScroller" VerticalScrollBarVisibility="Auto">
+                                                        <StackPanel x:Name="PART_Floors"/>
+                                                    </ScrollViewer>
+                                                </DockPanel>
+                                            </Border>
+                                            <Border x:Name="PART_StoryList" Style="{DynamicResource SceneryListPanel}" VerticalAlignment="Top" Width="318" Visibility="{Binding IsChecked, ElementName=PART_StoryPill, Converter={StaticResource BooleanToVisibility}}">
+                                                <ScrollViewer x:Name="PART_StoryScroller" VerticalScrollBarVisibility="Auto">
+                                                    <StackPanel>
+                                                        <Slider x:Name="PART_Moment" Style="{DynamicResource SceneryTimeline}" Margin="8,4,8,2" SmallChange="1" LargeChange="1" TickFrequency="1" TickPlacement="BottomRight" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" ToolTip="Slides the map forward and back through the story. The picked piece is always on it, and so is everything with a story check the editor doesn't know"/>
+                                                        <RadioButton x:Name="PART_AnyTime" Style="{DynamicResource SceneryRowRadio}" GroupName="SceneryMoments" IsChecked="True" Content="All steps at once" ToolTip="Shows the things of all story steps at once. Changes count for the whole story"/>
+                                                        <StackPanel x:Name="PART_Moments"/>
+                                                        <TextBlock x:Name="PART_StoryModeHint" Margin="12,6,12,4" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                                                        <TextBlock x:Name="PART_MomentHint" Margin="12,6,12,4" TextWrapping="Wrap" Foreground="{DynamicResource WarningBrush}"/>
+                                                        <Border Style="{DynamicResource SceneryListLine}"/>
+                                                        <StackPanel ToolTip="Only changes this map, so you can see what the game builds when the player picks an upgrade. It isn't saved in your project or your mod. Each place has two to pick from">
+                                                            <TextBlock Style="{DynamicResource SceneryListHeading}" Text="Show Game Upgrades (this map only)"/>
+                                                            <Grid Height="27" Margin="10,0">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="84"/>
+                                                                    <ColumnDefinition/>
+                                                                </Grid.ColumnDefinitions>
+                                                                <TextBlock Text="Courtyard" VerticalAlignment="Center"/>
+                                                                <ComboBox x:Name="PART_CourtyardUpgrade" Grid.Column="1" Height="22">
+                                                                    <ComboBoxItem Content="None"/>
+                                                                    <ComboBoxItem Content="Infirmary, stables"/>
+                                                                    <ComboBoxItem Content="Sparring ring, stables"/>
+                                                                </ComboBox>
+                                                            </Grid>
+                                                            <Grid Height="27" Margin="10,0">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="84"/>
+                                                                    <ColumnDefinition/>
+                                                                </Grid.ColumnDefinitions>
+                                                                <TextBlock Text="Tower" VerticalAlignment="Center"/>
+                                                                <ComboBox x:Name="PART_TowerUpgrade" Grid.Column="1" Height="22">
+                                                                    <ComboBoxItem Content="None"/>
+                                                                    <ComboBoxItem Content="Mages"/>
+                                                                    <ComboBoxItem Content="Templars"/>
+                                                                </ComboBox>
+                                                            </Grid>
+                                                            <Grid Height="27" Margin="10,0">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="84"/>
+                                                                    <ColumnDefinition/>
+                                                                </Grid.ColumnDefinitions>
+                                                                <TextBlock Text="Garden" VerticalAlignment="Center"/>
+                                                                <ComboBox x:Name="PART_GardenUpgrade" Grid.Column="1" Height="22">
+                                                                    <ComboBoxItem Content="None"/>
+                                                                    <ComboBoxItem Content="Chantry"/>
+                                                                    <ComboBoxItem Content="Herbs"/>
+                                                                </ComboBox>
+                                                            </Grid>
+                                                        </StackPanel>
+                                                    </StackPanel>
+                                                </ScrollViewer>
+                                            </Border>
+                                        </StackPanel>
+                                    </StackPanel>
+
+                                    <Popup x:Name="PART_SnapList" PlacementTarget="{Binding ElementName=PART_SnapPill}" Placement="Bottom" VerticalOffset="4" StaysOpen="False" AllowsTransparency="True">
+                                        <Border Style="{DynamicResource SceneryListPanel}">
+                                            <StackPanel>
+                                                <StackPanel x:Name="PART_SnapSteps">
+                                                    <CheckBox x:Name="PART_Snap" Style="{DynamicResource SceneryRowCheck}" Content="Snap to Steps" ToolTip="With the Unreal controls: moves, turns and resizes in steps of the sizes below (X)"/>
+                                                    <Grid Height="27" Margin="10,0" ToolTip="How far a step moves">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="84"/>
+                                                            <ColumnDefinition/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Text="Moving" VerticalAlignment="Center"/>
+                                                        <ComboBox x:Name="PART_MoveSnap" Grid.Column="1" Height="22" Width="100">
+                                                            <ComboBoxItem Content="1 cm"/>
+                                                            <ComboBoxItem Content="5 cm"/>
+                                                            <ComboBoxItem Content="10 cm"/>
+                                                            <ComboBoxItem Content="25 cm"/>
+                                                            <ComboBoxItem Content="50 cm"/>
+                                                            <ComboBoxItem Content="1 m"/>
+                                                            <ComboBoxItem Content="2 m"/>
+                                                            <ComboBoxItem Content="4 m"/>
+                                                        </ComboBox>
+                                                    </Grid>
+                                                    <Grid Height="27" Margin="10,0" ToolTip="How far a step turns">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="84"/>
+                                                            <ColumnDefinition/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Text="Turning" VerticalAlignment="Center"/>
+                                                        <ComboBox x:Name="PART_TurnSnap" Grid.Column="1" Height="22" Width="100">
+                                                            <ComboBoxItem Content="1°"/>
+                                                            <ComboBoxItem Content="5°"/>
+                                                            <ComboBoxItem Content="10°"/>
+                                                            <ComboBoxItem Content="15°"/>
+                                                            <ComboBoxItem Content="30°"/>
+                                                            <ComboBoxItem Content="45°"/>
+                                                            <ComboBoxItem Content="90°"/>
+                                                        </ComboBox>
+                                                    </Grid>
+                                                    <Grid Height="27" Margin="10,0" ToolTip="How much a step changes the size">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="84"/>
+                                                            <ColumnDefinition/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Text="Resizing" VerticalAlignment="Center"/>
+                                                        <ComboBox x:Name="PART_SizeSnap" Grid.Column="1" Height="22" Width="100">
+                                                            <ComboBoxItem Content="0.1"/>
+                                                            <ComboBoxItem Content="0.25"/>
+                                                            <ComboBoxItem Content="0.5"/>
+                                                        </ComboBox>
+                                                    </Grid>
+                                                </StackPanel>
+                                                <Border Style="{DynamicResource SceneryListLine}"/>
+                                                <CheckBox x:Name="PART_StickToFloor" Style="{DynamicResource SceneryRowCheck}" Content="Stick to Floor" ToolTip="A thing you drag stays on the floor, up and down stairs and onto other floors too. Shift lifts or sinks it, and it keeps that height over the floor. When off, only Shift changes its height. Home and End take a thing to the next floor, or exactly 4 m up or down when this is off"/>
+                                                <CheckBox x:Name="PART_UseTables" Style="{DynamicResource SceneryRowCheck}" Content="Land on Tables and Shelves" ToolTip="A small thing you drag or place lands on tables, shelves, barrels and boxes under the mouse. When off, it goes onto the floor below them. Dragging needs Stick to Floor for it"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </Popup>
+
+                                    <Popup x:Name="PART_ViewList" PlacementTarget="{Binding ElementName=PART_ViewPill}" Placement="Bottom" VerticalOffset="4" StaysOpen="False" AllowsTransparency="True">
+                                        <Border Style="{DynamicResource SceneryListPanel}">
+                                            <StackPanel Width="290">
+                                                <RadioButton x:Name="PART_Perspective" Style="{DynamicResource SceneryRowRadio}" GroupName="SceneryViews" Content="Perspective" ToolTip="Shows the map like a camera would, with far things smaller. Greyed out when the graphics card can't draw the map"/>
+                                                <RadioButton x:Name="PART_FromAbove" Style="{DynamicResource SceneryRowRadio}" GroupName="SceneryViews" Content="From Above (Deprecated)" ToolTip="The old view, where everything keeps its true size. It always has the basic controls, gets nothing new anymore and will be removed one day"/>
+                                                <Border Style="{DynamicResource SceneryListLine}"/>
+                                                <Button x:Name="PART_GoThere" Style="{DynamicResource SceneryRowButton}" Content="Go to the Picked Thing"/>
+                                                <Button x:Name="PART_FitMap" Style="{DynamicResource SceneryRowButton}" Content="Whole Room" ToolTip="Shows the whole room again, straight from above. The mouse wheel zooms, dragging moves the map"/>
+                                                <Button x:Name="PART_FitLevel" Style="{DynamicResource SceneryRowButton}" Content="Whole Skyhold" ToolTip="Shows all of Skyhold, straight from above"/>
+                                                <Button x:Name="PART_TurnLeft" Style="{DynamicResource SceneryRowButton}" Content="Turn Left" ToolTip="Turns the map by 45 degrees. Dragging with the right mouse button turns it freely, and tilts it when you drag up or down"/>
+                                                <Button x:Name="PART_TurnRight" Style="{DynamicResource SceneryRowButton}" Content="Turn Right" ToolTip="Turns the map by 45 degrees. Dragging with the right mouse button turns it freely, and tilts it when you drag up or down"/>
+                                                <Button x:Name="PART_GoToSpot" Style="{DynamicResource SceneryRowButton}" Content="Go to a Spot..." Tag="Ctrl+G" ToolTip="Takes you to a spot by its X, Y and Z"/>
+                                                <Border Style="{DynamicResource SceneryListLine}"/>
+                                                <TextBlock Style="{DynamicResource SceneryListHeading}" Text="Camera Spots"/>
+                                                <ScrollViewer MaxHeight="129" VerticalScrollBarVisibility="Auto">
+                                                    <StackPanel x:Name="PART_Cameras"/>
+                                                </ScrollViewer>
+                                                <Button x:Name="PART_SaveCamera" Style="{DynamicResource SceneryRowButton}" Content="Save This View" Tag="Ctrl+1 to 9" ToolTip="Saves where the camera is, up to nine for each area. The keys 1 to 9 take you back"/>
+                                                <Border Style="{DynamicResource SceneryListLine}"/>
+                                                <Grid Height="27" Margin="10,0" ToolTip="Tilts the map, all the way to the left looks straight down">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="110"/>
+                                                        <ColumnDefinition/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="Tilt" VerticalAlignment="Center"/>
+                                                    <local:ValueSlider x:Name="PART_Tilt" Grid.Column="1" SmallChange="5" LargeChange="15" Standard="0"/>
+                                                </Grid>
+                                                <Grid Height="27" Margin="10,0" IsEnabled="{Binding IsChecked, ElementName=PART_Perspective}" ToolTip="How much you see at once with Perspective. A high number shows more, a low one is like looking through a telescope. A double click sets it back to 50°">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="110"/>
+                                                        <ColumnDefinition/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="Field of view" VerticalAlignment="Center"/>
+                                                    <local:ValueSlider x:Name="PART_FieldOfView" Grid.Column="1" Minimum="20" Maximum="100" SmallChange="5" LargeChange="10" TickFrequency="5" IsSnapToTickEnabled="True" Standard="50"/>
+                                                </Grid>
+                                                <Grid Height="27" Margin="10,0" ToolTip="How fast WASD and the arrow keys move you. With Perspective also how far a drag with the left mouse button goes when you are close to things. Holding Shift is three times as fast. A double click sets it back to 1x">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="110"/>
+                                                        <ColumnDefinition/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="Camera speed" VerticalAlignment="Center"/>
+                                                    <local:ValueSlider x:Name="PART_Speed" Grid.Column="1" Minimum="-4" Maximum="7" SmallChange="1" LargeChange="2" TickFrequency="1" IsSnapToTickEnabled="True" Standard="0"/>
+                                                </Grid>
+                                                <Grid Height="27" Margin="10,0" IsEnabled="{Binding IsChecked, ElementName=PART_Perspective}" ToolTip="How much flying forward or back also takes you up or down when you look up or down. Plus climbs and sinks more, minus less, and at -5 you stay level. A double click sets it back to 0">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="110"/>
+                                                        <ColumnDefinition/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="Climb Offset" VerticalAlignment="Center"/>
+                                                    <local:ValueSlider x:Name="PART_Climb" Grid.Column="1" Minimum="-5" Maximum="5" SmallChange="1" LargeChange="1" TickFrequency="1" IsSnapToTickEnabled="True" Standard="0"/>
+                                                </Grid>
+                                                <Grid Height="27" Margin="10,0" ToolTip="Shows things with the color textures of the game. Higher settings are sharper up close, but they load longer and need more memory on the graphics card">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="110"/>
+                                                        <ColumnDefinition/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="Textures" VerticalAlignment="Center"/>
+                                                    <ComboBox x:Name="PART_Textures" Grid.Column="1" Height="22">
+                                                        <ComboBoxItem Content="Off"/>
+                                                        <ComboBoxItem Content="Low"/>
+                                                        <ComboBoxItem Content="Medium"/>
+                                                        <ComboBoxItem Content="High"/>
+                                                        <ComboBoxItem Content="Ultra"/>
+                                                        <ComboBoxItem Content="Fade Touched"/>
+                                                    </ComboBox>
+                                                </Grid>
+                                                <Border Style="{DynamicResource SceneryListLine}"/>
+                                                <CheckBox x:Name="PART_UnrealControls" Style="{DynamicResource SceneryRowCheck}" Content="Unreal Controls" IsEnabled="{Binding IsChecked, ElementName=PART_Perspective}" ToolTip="Works the map like the Unreal editor does.&#10;&#10;Right mouse button: look around, and fly with WASD, Q and E while you hold it. The wheel changes the speed then&#10;Left drag: slides the map. Middle drag too&#10;Alt and left drag: turns around the picked thing&#10;Q: select, W: move, E: turn, R: resize, Space: the next one&#10;F: center on the picked thing, Shift+F: bring it here, X: steps on or off&#10;Home, End: up or down a floor&#10;Alt while you grab an arrow: drags a copy. Shift: the camera comes along&#10;Delete: hides an original, deletes a copy or added one&#10;&#10;Untick it for the basic controls. From Above always has those"/>
+                                                <CheckBox x:Name="PART_GroundOpen" Style="{DynamicResource SceneryRowCheck}" Content="Fly Through Ground" IsEnabled="{Binding IsChecked, ElementName=PART_Ground}" ToolTip="With Perspective the mouse wheel takes you through the ground, and from below you see the castle instead of the ground"/>
+                                                <CheckBox x:Name="PART_InvertTurn" Style="{DynamicResource SceneryRowCheck}" Content="Invert Left and Right" ToolTip="Turns the other way when you drag left or right with the right mouse button"/>
+                                                <CheckBox x:Name="PART_InvertTilt" Style="{DynamicResource SceneryRowCheck}" Content="Invert Up and Down" ToolTip="Tilts the other way when you drag up or down with the right mouse button"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </Popup>
+
+                                    <Popup x:Name="PART_ShowList" PlacementTarget="{Binding ElementName=PART_Show}" Placement="Bottom" VerticalOffset="4" StaysOpen="False" AllowsTransparency="True">
+                                        <Border Style="{DynamicResource SceneryListPanel}">
+                                            <StackPanel>
+                                                <CheckBox x:Name="PART_Ground" Style="{DynamicResource SceneryRowCheck}" Content="Ground" ToolTip="The ground outside, like in the garden and the courtyards. Things that are put down there stand on it while this is on"/>
+                                                <CheckBox x:Name="PART_Plants" Style="{DynamicResource SceneryRowCheck}" Content="Plants" ToolTip="Trees, bushes, vines and flowers"/>
+                                                <CheckBox x:Name="PART_RoomFrame" Style="{DynamicResource SceneryRowCheck}" Content="Room Outline" ToolTip="A dashed line around everything in the picked room"/>
+                                                <CheckBox x:Name="PART_Dim" Style="{DynamicResource SceneryRowCheck}" Content="Dim Other Rooms" ToolTip="Draws everything outside the picked room darker"/>
+                                                <Border Style="{DynamicResource SceneryListLine}"/>
+                                                <CheckBox x:Name="PART_Compass" Style="{DynamicResource SceneryRowCheck}" Content="Compass" ToolTip="Shows which way X, Y and Z go. Y is up"/>
+                                                <CheckBox x:Name="PART_KeyHelp" Style="{DynamicResource SceneryRowCheck}" Content="Help With the Keys" ToolTip="A box with what the keys and the mouse do on the map"/>
+                                                <CheckBox x:Name="PART_DragHelp" Style="{DynamicResource SceneryRowCheck}" Content="Controls While Dragging" ToolTip="A box with everything you can do with a thing while you drag it"/>
+                                                <CheckBox x:Name="PART_SpeedTable" Style="{DynamicResource SceneryRowCheck}" Content="Speed Table" ToolTip="How long the graphics card and the rest take for a picture, in milliseconds"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </Popup>
+
+                                    <Border VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="104,0,20,40" CornerRadius="14" Padding="14,6" Background="{DynamicResource SceneryPillBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1" IsHitTestVisible="False">
+                                        <Border.Style>
+                                            <Style TargetType="{x:Type Border}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Text, ElementName=PART_Picked}" Value="">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <TextBlock x:Name="PART_Picked" Foreground="White" TextWrapping="Wrap"/>
+                                    </Border>
+                                </Grid>
+                            </DockPanel>
+                        </Grid>
+
+                        <DockPanel Grid.Row="3" Background="{DynamicResource WindowBackground}">
+                            <ToggleButton x:Name="PART_CatalogButton" Style="{DynamicResource SceneryStatusButton}" Tag="Catalog" Content="Catalog" Margin="6,0,0,0" ToolTip="Finds a model in all rooms, like the Data Explorer does"/>
+                            <ToggleButton x:Name="PART_LogButton" Style="{DynamicResource SceneryStatusButton}" Tag="Log" Content="Log" ToolTip="The Editor's log"/>
+                            <TextBlock x:Name="PART_Unsaved" Margin="10,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource WarningBrush}"/>
+                            <TextBlock x:Name="PART_Speeds" DockPanel.Dock="Right" Margin="16,0,12,0" VerticalAlignment="Center" Foreground="{DynamicResource SecondaryFontBrush}" ToolTip="How many pictures a second the map drew while it last moved"/>
+                            <TextBlock x:Name="PART_RoomName" Margin="14,0,0,0" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="PART_UnderMouse" Margin="14,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource SecondaryFontBrush}"/>
+                        </DockPanel>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="{x:Type local:Catalog}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type local:Catalog}">
+                    <Grid Background="{DynamicResource SurfaceBrush}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="3*" MinHeight="120"/>
+                            <RowDefinition Height="3"/>
+                            <RowDefinition Height="*" MinHeight="120"/>
+                        </Grid.RowDefinitions>
+                        <CheckBox x:Name="PART_OnlyFitting" Height="32" Margin="8,0" VerticalContentAlignment="Center" Content="Usable in this room" ToolTip="Lists only models that can be added to the picked room, those the game has loaded there"/>
+                        <core:FrostyDataExplorer x:Name="PART_Models" Grid.Row="1" InitialHeight="2*" ToolbarVisible="False"/>
+                        <GridSplitter Grid.Row="2" Style="{DynamicResource ScenerySplitter}" ResizeDirection="Rows"/>
+                        <DockPanel Grid.Row="3">
+                            <TextBlock x:Name="PART_About" DockPanel.Dock="Top" Margin="10,8,10,6" TextWrapping="Wrap" Foreground="{DynamicResource FontColor}"/>
+                            <Button x:Name="PART_AddModel" DockPanel.Dock="Top" Style="{DynamicResource SceneryButton}" Tag="Add" Content="Add to This Room" Margin="10,0,10,8" HorizontalAlignment="Left" ToolTip="Puts the model into the picked room. Then click on the map where it goes. A double click on the model does the same"/>
+                            <ListBox x:Name="PART_Places" BorderThickness="0" Background="{DynamicResource ListBackground}" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel Margin="4,2" ToolTip="Click to go there and pick it">
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Position}" Margin="8,0,4,0" Opacity="0.7" Foreground="{DynamicResource FontColor}"/>
+                                            <TextBlock Text="{Binding Room}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource FontColor}"/>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </DockPanel>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

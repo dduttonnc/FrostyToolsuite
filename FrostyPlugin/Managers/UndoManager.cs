@@ -106,6 +106,8 @@ namespace Frosty.Core.Managers
         private Stack<IUndoUnit> redoStack = new Stack<IUndoUnit>();
         private bool isUndoing;
 
+        public bool CanUndo => undoStack.Count > 0;
+
         public void CommitUndo(IUndoUnit undoUnit)
         {
             undoStack.Push(undoUnit);

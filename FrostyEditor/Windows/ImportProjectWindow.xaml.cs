@@ -23,6 +23,8 @@ namespace FrostyEditor.Windows
             public abstract bool IsFolder { get; }
             public bool IsWarning { get; internal set; }
             public bool IsProject { get; set; }
+            // a mod whose creator turned off importing: greyed out, with a red status
+            public bool IsBlocked { get; set; }
             public virtual bool CanFixHair => false;
             public virtual bool FixHair { get => false; set { } }
 
@@ -245,8 +247,9 @@ namespace FrostyEditor.Windows
         private bool filesAscending;
 
         // leftOut: projects that can't be imported, with the reason, shown at the bottom of the list
+        // blocked: those of leftOut whose creator turned off importing
         // folderNote: for Import Folder, says whether subfolders were taken and where that is set
-        public ImportProjectWindow(IList<ProjectImport> imports, IList<KeyValuePair<string, string>> leftOut, bool canBackup, string backupText, string backupTip, string folderNote = null)
+        public ImportProjectWindow(IList<ProjectImport> imports, IList<KeyValuePair<string, string>> leftOut, bool canBackup, string backupText, string backupTip, string folderNote = null, ICollection<string> blocked = null)
         {
             InitializeComponent();
 
@@ -267,7 +270,10 @@ namespace FrostyEditor.Windows
             }
             LinkRivals();
             foreach (KeyValuePair<string, string> project in leftOut)
-                leftOutRows.Add(new FolderRow(project.Key, System.IO.Path.GetFileNameWithoutExtension(project.Key)) { Owner = this, IsProject = true, IsExpanded = false, Note = project.Value, NoteTip = project.Value, IsWarning = true });
+            {
+                bool off = blocked != null && blocked.Contains(project.Key);
+                leftOutRows.Add(new FolderRow(project.Key, System.IO.Path.GetFileNameWithoutExtension(project.Key)) { Owner = this, IsProject = true, IsExpanded = false, Note = off ? "Import turned off by its creator" : project.Value, NoteTip = project.Value, IsWarning = true, IsBlocked = off });
+            }
             roots.AddRange(leftOutRows);
 
             foreach (Row row in rows)
@@ -275,7 +281,15 @@ namespace FrostyEditor.Windows
             Refresh();
 
             conflicts = rows.Count(r => r.IsConflict);
-            if (!several)
+            if (imports.Count == 0)
+            {
+                headerText.Text = leftOut.Count == 1 ? string.Format("{0} can't be imported", System.IO.Path.GetFileName(leftOut[0].Key)) : string.Format("None of these {0} can be imported", Kind(leftOut.Select(p => p.Key), false));
+                infoText.Text = (leftOut.Count == 1 ? "Its creator turned off importing for this mod, so this Editor never imports or opens it." : "The status says why.") + " Your project has not been changed.";
+                tickAllButton.IsEnabled = untickAllButton.IsEnabled = false;
+                backupCheckBox.Visibility = countText.Visibility = Visibility.Collapsed;
+                cancelButton.Content = "Close";
+            }
+            else if (!several)
             {
                 ProjectImport import = imports[0];
                 headerText.Text = string.Format("Pick what to bring over from {0}", import.DisplayName);
@@ -331,7 +345,7 @@ namespace FrostyEditor.Windows
             backupCheckBox.ToolTip = backupTip;
 
             // the file order column only means something with several files
-            if (!several)
+            if (!several || imports.Count == 0)
             {
                 ((GridView)itemList.View).Columns.Remove(orderColumn);
                 ((GridView)itemList.View).Columns.Remove(priorityColumn);

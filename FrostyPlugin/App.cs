@@ -36,12 +36,21 @@ namespace Frosty.Core
 
         public static string Version = "";
         public static readonly int MinorVersion = 1;
-        public static readonly string BuildVersion = "2026.12.23.2";
+        public static readonly string BuildVersion = "2026.12.30.2";
 
         public static string ProfileSettingsPath => Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) + "/Frosty/" + ProfilesLibrary.ProfileName;
         public static string GlobalSettingsPath => Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) + "/Frosty";
 
         public static IEditorWindow EditorWindow => Application.Current.MainWindow as IEditorWindow;
+
+        // [Fork] owns the dialogs and messages, since an owned window pulls its owner to the front
+        public static Window WorkWindow
+        {
+            get => workWindow != null && workWindow.IsVisible && workWindow.WindowState != WindowState.Minimized ? workWindow : Application.Current.MainWindow;
+            set => workWindow = value;
+        }
+
+        private static Window workWindow;
 
         public static void ClearProfileData()
         {

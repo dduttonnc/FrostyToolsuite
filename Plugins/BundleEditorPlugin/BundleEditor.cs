@@ -319,7 +319,10 @@ namespace BundleEditPlugin
         public virtual string AssetType => null;
         public virtual void RemoveFromBundle(EbxAssetEntry entry, BundleEntry bentry)
         {
+            entry.Touch();
             entry.AddedBundles.Remove(App.AssetManager.GetBundleId(bentry));
+            // [Editor fix] closing the project right after this didn't ask to save
+            App.AssetManager.HasUnsavedRevert = true;
         }
     }
     #endregion
@@ -622,7 +625,7 @@ namespace BundleEditPlugin
     [TemplatePart(Name = PART_BundleFilterTextBox, Type = typeof(TextBox))]
     [TemplatePart(Name = PART_MarkedComboBox, Type = typeof(ComboBox))]
     [TemplatePart(Name = PART_MarkedListBox, Type = typeof(ListBox))]
-    public class BundleEditor : FrostyBaseEditor
+    public partial class BundleEditor : FrostyBaseEditor
     {
         private const string PART_BundleTypeComboBox = "PART_BundleTypeComboBox";
         private const string PART_BundlesListBox = "PART_BundlesListBox";
@@ -652,8 +655,8 @@ namespace BundleEditPlugin
         private FrostyDataExplorer dataExplorer;
         private TextBox superBundleTextBox;
         private TextBox bundleFilterTextBox;
-        private List<EbxAssetEntry> MarkedAssets = new List<EbxAssetEntry>();
-        private List<BundleEntry> MarkedBundles = new List<BundleEntry>();
+        internal List<EbxAssetEntry> MarkedAssets = new List<EbxAssetEntry>();
+        internal List<BundleEntry> MarkedBundles = new List<BundleEntry>();
         private ComboBox markedComboBox;
         private ListBox markedListBox;
 
@@ -1128,6 +1131,8 @@ namespace BundleEditPlugin
 
             bundleTypeComboBox.SelectedIndex = 2;
             markedComboBox.SelectedIndex = 0;
+
+            ConnectView();
         }
 
         private void BundleFilterTextBox_LostFocus(object sender, RoutedEventArgs e)

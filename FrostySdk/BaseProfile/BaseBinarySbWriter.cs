@@ -66,7 +66,7 @@ namespace FrostySdk.BaseProfile
                     {
                         stringsToPrint.Add(name);
                         stringToOffsetMap.Add(name, nameOffset);
-                        nameOffset += (uint)name.Length + 1;
+                        nameOffset += (uint)NativeWriter.GetStringBytes(name).Length + 1;
                     }
                     uint offset = stringToOffsetMap[name];
                     int originalSize = ebx.GetValue<int>("originalSize");
@@ -80,7 +80,7 @@ namespace FrostySdk.BaseProfile
                     {
                         stringsToPrint.Add(name);
                         stringToOffsetMap.Add(name, nameOffset);
-                        nameOffset += (uint)name.Length + 1;
+                        nameOffset += (uint)NativeWriter.GetStringBytes(name).Length + 1;
                     }
                     uint offset = stringToOffsetMap[name];
                     int originalSize = res.GetValue<int>("originalSize");

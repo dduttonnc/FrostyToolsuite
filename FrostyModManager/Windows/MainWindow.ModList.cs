@@ -33,6 +33,7 @@ namespace FrostyModManager
             LoadManualCategories();
             modCategories.Manual = ManualCategories;
             modCategories.RootGroup = RootGroupWanted;
+            modCategories.RootGroupLast = RootGroupLast;
             ModCategoryGrouping.Nested = modCategories.Manual;
             ModCategoryGrouping.Current = modCategories;
             modCategories.Update(availableMods);
@@ -56,7 +57,7 @@ namespace FrostyModManager
                 if (!V2FlatList)
                     view.GroupDescriptions.Add(groups);
                 v2Sort.Grouping = V2FlatList ? null : modCategories;
-                view.CustomSort = AvailableModsSort(v2 ? (IComparer)v2Sort : modCategories);
+                view.CustomSort = AvailableModsSort(HasCategoryList ? (IComparer)v2Sort : modCategories);
             }
 
             GongSolutions.Wpf.DragDrop.DragDrop.SetIsDragSource(availableModsList, modCategories.Manual);
@@ -435,16 +436,35 @@ namespace FrostyModManager
 
         #endregion
 
+        // the Filter box can hold text that the list doesn't follow yet
+        private bool listSearched;
+
+        // Not Installed starts folded every time Frosty opens
+        private bool ModGroupOpen(string name)
+        {
+            return listSearched || foldedModGroups == null || (IsNotInstalledGroup(name) ? notInstalledOpen : !foldedModGroups.Contains(name));
+        }
+
+        // a subcategory inside a folded one
+        private bool ModGroupHidden(string name)
+        {
+            if (!ModCategoryGrouping.Nested)
+                return false;
+            for (string parent = ModCategoryGrouping.ParentOf(name); parent != null; parent = ModCategoryGrouping.ParentOf(parent))
+            {
+                if (!ModGroupOpen(parent))
+                    return true;
+            }
+            return false;
+        }
+
         private void ModGroup_Loaded(object sender, RoutedEventArgs e)
         {
             Expander expander = (Expander)sender;
             if (!IsAvailableModsGroup(expander, out string name))
                 return;
-            if (IsNotInstalledGroup(name))
-                NotInstalledGroupLoaded(expander);
-            else
-                // only the groups on screen are built, and one built again can come back with an old state, so it's set both ways
-                expander.IsExpanded = availableModsFilterTextBox.Text != "" || !foldedModGroups.Contains(name);
+            // only the groups on screen are built, and one built again can come back with an old state, so it's set both ways
+            expander.IsExpanded = ModGroupOpen(name);
             UpdateSubcategoryVisibility();
             DeselectHiddenMods();
         }
@@ -460,9 +480,20 @@ namespace FrostyModManager
             if (IsNotInstalledGroup(name))
                 NotInstalledGroupToggled(expander);
             // not while a search shows every group open
-            else if (availableModsFilterTextBox.Text == "" && (expander.IsExpanded ? foldedModGroups.Remove(name) : foldedModGroups.Add(name)))
+            else if (!listSearched && (expander.IsExpanded ? foldedModGroups.Remove(name) : foldedModGroups.Add(name)))
                 Config.Add(FoldedGroupsKey, string.Join("|", foldedModGroups), ConfigScope.Game);
             DeselectHiddenMods();
+        }
+
+        private void CollectionMods_Toggled(object sender, RoutedEventArgs e)
+        {
+            Expander expander = (Expander)sender;
+            if (e.OriginalSource != sender || !((expander.DataContext as FrostyModCollection)?.Filename is string file))
+                return;
+            if (expander.IsExpanded)
+                CollectionOpenConverter.Open.Add(file);
+            else
+                CollectionOpenConverter.Open.Remove(file);
         }
 
         private bool deselectingHiddenMods;
@@ -477,14 +508,13 @@ namespace FrostyModManager
             if (view?.Groups == null)
                 return false;
 
-            bool searching = availableModsFilterTextBox.Text != "";
             List<string> folded = new List<string>();
             HashSet<object> shown = new HashSet<object>();
             foreach (CollectionViewGroup group in view.Groups.OfType<CollectionViewGroup>())
             {
                 string path = group.Name as string;
                 bool isFolded;
-                if (searching)
+                if (listSearched)
                     isFolded = availableModsList.ItemContainerGenerator.ContainerFromItem(group) is GroupItem item && FindExpander(item) is Expander expander && !expander.IsExpanded;
                 else
                     isFolded = IsNotInstalledGroup(path) ? !notInstalledOpen : foldedModGroups.Contains(path);
@@ -532,7 +562,7 @@ namespace FrostyModManager
                 item.Visibility = hidden ? Visibility.Collapsed : Visibility.Visible;
 
                 Expander expander = FindExpander(item);
-                bool isFolded = expander != null ? !expander.IsExpanded : foldedModGroups != null && availableModsFilterTextBox.Text == "" && foldedModGroups.Contains(path);
+                bool isFolded = expander != null ? !expander.IsExpanded : foldedModGroups != null && !listSearched && foldedModGroups.Contains(path);
                 if (isFolded)
                     folded.Add(path);
             }
@@ -543,10 +573,13 @@ namespace FrostyModManager
         {
             ICollectionView view = CollectionViewSource.GetDefaultView(availableModsList.ItemsSource);
             if (view?.Groups == null)
+            {
+                if (V2FlatList)
+                    SetAllV2CategoriesFolded(!expanded);
                 return;
+            }
 
-            // hidden subcategories have no expander yet, so they are remembered here and folded when they show
-            if (availableModsFilterTextBox.Text == "" && foldedModGroups != null)
+            if (!listSearched && foldedModGroups != null)
             {
                 foreach (string path in view.Groups.OfType<CollectionViewGroup>().Select(group => group.Name).OfType<string>().Where(path => !IsNotInstalledGroup(path)))
                 {
@@ -556,6 +589,13 @@ namespace FrostyModManager
                         foldedModGroups.Add(path);
                 }
                 Config.Add(FoldedGroupsKey, string.Join("|", foldedModGroups), ConfigScope.Game);
+
+                // toggling the headers one by one would build the first rows of every category at once
+                if (view.Groups.OfType<CollectionViewGroup>().Any(group => IsNotInstalledGroup(group.Name as string)))
+                    SetNotInstalledOpen(expanded);
+                view.Refresh();
+                DeselectHiddenMods();
+                return;
             }
 
             foreach (object group in view.Groups)
@@ -609,6 +649,7 @@ namespace FrostyModManager
 
         private void SaveColumnWidths()
         {
+            SaveWorkbenchColumns();
             List<string> widths = new List<string>();
             foreach (GridViewColumn column in availableGridView.Columns)
             {
@@ -622,6 +663,12 @@ namespace FrostyModManager
 
         private void resetColumnsMenuItem_Click(object sender, RoutedEventArgs e)
         {
+            if (workbench)
+            {
+                wb.ResetColumns();
+                return;
+            }
+
             foreach (GridViewColumn column in availableGridView.Columns)
             {
                 if (column.Header is string header && defaultColumnWidths.TryGetValue(header, out double width))
@@ -755,11 +802,13 @@ namespace FrostyModManager
             return all;
         }
 
-        // [DAV fix] root description mods also get their own group at the top, keyed by a name no category can have since the player can rename it (RootGroupName)
+        // [DAV fix] root description mods also get their own group at the top or bottom, keyed by a name no category can have since the player can rename it (RootGroupName)
         public const string RootDescriptionCategory = "<Root Description>";
         public bool RootGroup { get; set; }
+        public bool RootGroupLast { get; set; }
         public bool InRootGroup(IFrostyMod mod) => RootGroup && MainWindow.HasRootDescription(mod);
-        public string GroupOf(IFrostyMod mod) => InRootGroup(mod) ? RootDescriptionCategory : CategoryOf(mod);
+        // the first group the mod is listed in, where the list scrolls to
+        public string GroupOf(IFrostyMod mod) => InRootGroup(mod) && !RootGroupLast ? RootDescriptionCategory : CategoryOf(mod);
 
         // a list puts the mod in both groups
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
@@ -770,7 +819,7 @@ namespace FrostyModManager
             return InRootGroup(mod) ? (object)new[] { RootDescriptionCategory, CategoryOf(mod) } : CategoryOf(mod);
         }
 
-        // group order: the swap library group first, Not Installed last, the categories in between
+        // group order: the swap library group first or last, Not Installed after the categories
         public IComparer GroupOrder => new GroupComparer(this);
 
         private class GroupComparer : IComparer
@@ -778,7 +827,7 @@ namespace FrostyModManager
             private readonly ModCategoryGrouping owner;
             public GroupComparer(ModCategoryGrouping owner) => this.owner = owner;
 
-            private static int Rank(string name) => name == RootDescriptionCategory ? 0 : name == InputMods.Category ? 2 : 1;
+            private int Rank(string name) => name == RootDescriptionCategory ? (owner.RootGroupLast ? 3 : 0) : name == InputMods.Category ? 2 : 1;
 
             public int Compare(object x, object y)
             {
@@ -823,6 +872,36 @@ namespace FrostyModManager
         }
     }
 
+    // [Fork] a folded category is folded before its rows are built, not after
+    public class ModGroupOpenConverter : IValueConverter
+    {
+        internal static Func<string, bool> IsOpen;
+
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => !(value is string name) || IsOpen == null || IsOpen(name);
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
+    }
+
+    // [Fork] and so is a subcategory inside a folded category
+    public class ModGroupVisibilityConverter : IValueConverter
+    {
+        internal static Func<string, bool> IsHidden;
+
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => value is string name && IsHidden?.Invoke(name) == true ? Visibility.Collapsed : Visibility.Visible;
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
+    }
+
+    // [Fork] rows that scroll away are thrown out, so an opened collection is remembered here
+    public class CollectionOpenConverter : IValueConverter
+    {
+        internal static readonly HashSet<string> Open = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => value is string file && Open.Contains(file);
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
+    }
+
     // [Fork] a subcategory's header shows its own name, moved in one step per level
     public class ModGroupHeaderConverter : IValueConverter
     {
@@ -838,7 +917,10 @@ namespace FrostyModManager
             string path = value as string;
             bool nested = ModCategoryGrouping.Nested && path != null;
             if (parameter as string == "margin")
-                return new Thickness(6 + (nested ? 18 * (ModCategoryGrouping.Depth(path) - 1) : 0), 5, 0, 3);
+            {
+                double left = nested ? 18 * (ModCategoryGrouping.Depth(path) - 1) : 0;
+                return OriginalLook.IsOn ? new Thickness(left + 1, 1, 1, 1) : new Thickness(left + 6, 5, 0, 3);
+            }
             if (parameter as string == "tip")
                 return path == ModCategoryGrouping.RootDescriptionCategory ? MainWindow.SwapLibraryGroupTip : null;
             if (parameter as string == "swapLink")
