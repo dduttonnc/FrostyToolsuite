@@ -65,6 +65,7 @@ Bug Fixes:
 - The Themes menu no longer opens and closes by itself until you move the mouse
 - Turning a mod on or off in a duplicated pack no longer does the same in the pack it was made from
 - A drive that drops out while a game loads can no longer leave you with an incomplete cache, which would hide some of the game's files from your mods. The same goes for a full drive while the cache is being saved
+- DAI, DAV, MEA and Dead Space: a translation, or any mod that replaces a game's whole text file, now works together with mods that change single lines of the same text. Before, one of the two was left out, and with the translation loaded last most of the text went back to the game's own language. If both change the same line, your load order decides (tested with DAI text files only, reported by Padme4000)
 
 v1.8.3 - 2026.12.30.2
 --------
