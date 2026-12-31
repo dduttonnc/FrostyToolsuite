@@ -49,6 +49,9 @@ namespace FrostyEditor.Scenery
 
             internal Texture2D Color;
 
+            // how big its textures are, the page is a corner of them
+            internal int RoomWidth, RoomHeight;
+
             // for every pixel the number of what is seen, the same for added pieces, and how near it is
             internal Texture2D[] Numbers;
             internal RenderTargetView[] Targets;
@@ -103,6 +106,21 @@ namespace FrostyEditor.Scenery
             public CardGround.Cover Ground;
             public int Level, Count, First;
             public bool IsWhole;
+
+            // of a square of the ground, how near its nearest corner can be
+            public double Near;
+        }
+
+        private sealed class NearestFirst : IComparer<Batch>
+        {
+            public static readonly NearestFirst Order = new NearestFirst();
+
+            // as near as another one, then in the order they had
+            public int Compare(Batch a, Batch b)
+            {
+                int order = b.Near.CompareTo(a.Near);
+                return order != 0 ? order : a.First.CompareTo(b.First);
+            }
         }
 
         // what the things are drawn to before the colors are mixed
@@ -113,6 +131,9 @@ namespace FrostyEditor.Scenery
             public DepthStencilView Depth;
             public ShaderResourceView[] Drawn;
             public readonly List<IDisposable> Parts = new List<IDisposable>();
+
+            // something is drawn there, or they are new. Otherwise they are still clear from the last picture
+            public bool HasAdded = true, HasLines = true;
 
             public void Dispose() => Parts.ForEach(p => p.Dispose());
         }
@@ -209,8 +230,10 @@ namespace FrostyEditor.Scenery
 
         // kept from picture to picture, new ones all the time would make the garbage collector busy
         private readonly List<Batch> batches = new List<Batch>();
+        private readonly List<Batch> grounds = new List<Batch>();
         private readonly Stack<Batch> spare = new Stack<Batch>();
         private int[] levels = new int[0], batchOf = new int[0];
+        private double[] nearOf = new double[0];
 
         // null for things without textures
         private CardSkins skins;
@@ -219,7 +242,9 @@ namespace FrostyEditor.Scenery
         private readonly long memory;
         private Thing[] things = new Thing[0];
         private uint[] looks = new uint[0];
-        private Buffer places, lookBuffer, settingsBuffer;
+        private CutLine[] lines = new CutLine[0];
+        private Buffer places, lookBuffer, settingsBuffer, lineBuffer;
+        private int lineRoom;
         private byte[] settingsData;
         private ShaderResourceView lookView;
         private int round;
@@ -261,6 +286,17 @@ namespace FrostyEditor.Scenery
             {
                 device = new Device(DriverType.Hardware, DeviceCreationFlags.BgraSupport, FeatureLevel.Level_11_0);
                 context = device.ImmediateContext;
+                // all at once. One that fails is tried again below, which says why
+                Parallel.ForEach(ShaderNames, name =>
+                {
+                    try
+                    {
+                        Compile(name, name.EndsWith("Vertex") ? "vs_5_0" : "ps_5_0");
+                    }
+                    catch
+                    {
+                    }
+                });
                 byte[] thing = Compile("ThingVertex", "vs_5_0"), skin = Compile("SkinVertex", "vs_5_0"), cut = Compile("LineVertex", "vs_5_0");
                 thingVertex = new VertexShader(device, thing);
                 skinVertex = new VertexShader(device, skin);
@@ -346,10 +382,23 @@ namespace FrostyEditor.Scenery
             App.Logger.Log("Scenery Editor: the graphics card can't draw right into the window, so the map is copied there: {0}", e.Message);
         }
 
+        // one that is missing here still works, it is only compiled alone
+        private static readonly string[] ShaderNames =
+        {
+            "ThingVertex", "SkinVertex", "RockVertex", "LineVertex", "ScreenVertex", "ThingPixel", "WholePixel", "LinePixel", "ColorPixel", "PlainPixel", "SkinPixel", "WholeSkinPixel", "HolePixel", "BlackHolePixel",
+            "GroundPixel", "EarthPixel", "RockPixel", "WholeRockPixel"
+        };
+
+        // the next Scenery Editor doesn't have to wait for them again
+        private static readonly ConcurrentDictionary<string, byte[]> compiled = new ConcurrentDictionary<string, byte[]>();
+
         private static byte[] Compile(string name, string profile)
         {
-            using (CompilationResult result = ShaderBytecode.Compile(Shaders, name, profile, ShaderFlags.OptimizationLevel3))
-                return result.Bytecode?.Data ?? throw new InvalidOperationException(result.Message);
+            return compiled.GetOrAdd(name, n =>
+            {
+                using (CompilationResult result = ShaderBytecode.Compile(Shaders, n, profile, ShaderFlags.OptimizationLevel3))
+                    return result.Bytecode?.Data ?? throw new InvalidOperationException(result.Message);
+            });
         }
 
         // the textures of the game, with at most so many pixels on a side. 0 for none
@@ -428,7 +477,6 @@ namespace FrostyEditor.Scenery
             settings.ViewX.W = (float)(view.Size.Width * perDip / 2);
             settings.ViewY.W = (float)(view.Size.Height * perDip / 2);
 
-            List<IDisposable> used = new List<IDisposable>();
             context.Begin(clock);
             context.End(started);
             page.Things = items.Count;
@@ -447,7 +495,7 @@ namespace FrostyEditor.Scenery
                 DrawThings(page, view, scale, settings, items, null, stage.Seen, stage.Near, stage.Skin);
                 DrawThings(page, view, scale, settings, items, paints, stage.SeenAdded, stage.NearAdded);
                 at = Stopwatch.GetTimestamp();
-                DrawLines(view, cut, items, paints, whole, used);
+                DrawLines(view, cut, items, paints, whole);
                 SetLooks(items, paints, isDim);
                 context.OutputMerger.SetDepthStencilState(noDepth);
                 context.OutputMerger.SetTargets((DepthStencilView)null, page.Targets);
@@ -467,7 +515,6 @@ namespace FrostyEditor.Scenery
                 context.End(ended);
                 context.End(clock);
                 context.ClearState();
-                used.ForEach(u => u.Dispose());
             }
         }
 
@@ -568,6 +615,7 @@ namespace FrostyEditor.Scenery
                 batchOf = new int[levels.Length];
                 skinOf = new CardSkins.Skin[levels.Length];
                 colorOf = new uint[levels.Length];
+                nearOf = new double[levels.Length];
             }
             skins?.StartPicture(IsBackdrop);
             Row toEye = RowOf(view, new Vector3D(0, 0, 1), scale);
@@ -582,6 +630,7 @@ namespace FrostyEditor.Scenery
                 double reach = (box.SizeX * reachX + box.SizeY * reachY + box.SizeZ * reachZ) / 2;
                 low = Math.Min(low, middle - reach);
                 high = Math.Max(high, middle + reach);
+                nearOf[i] = middle + reach;
 
                 int level = Cells.Length;
                 double depth = 1 - (middle + reach) * perNear, size = item.Size * scale / samples;
@@ -605,14 +654,21 @@ namespace FrostyEditor.Scenery
         private void DrawThings(Page page, MapView view, double scale, Settings settings, List<MapItem> items, MapPaint[] paints, RenderTargetView numbers, RenderTargetView nears, RenderTargetView skin = null)
         {
             long at = Stopwatch.GetTimestamp();
-            if (skin != null)
-                context.ClearRenderTargetView(skin, new SharpDX.Mathematics.Interop.RawColor4(0, 0, 0, 0));
-            context.ClearRenderTargetView(numbers, new SharpDX.Mathematics.Interop.RawColor4(0, 0, 0, 0));
-            context.ClearRenderTargetView(nears, new SharpDX.Mathematics.Interop.RawColor4(float.MinValue, 0, 0, 0));
-            context.ClearDepthStencilView(stage.Depth, DepthStencilClearFlags.Depth, 0, 0);
-            page.Calling += Since(ref at);
             FindBatches(items, paints);
             page.Batching += Since(ref at);
+            // most of the time nothing is added, then they are still clear from the last picture
+            bool isAdded = paints != null;
+            if (!isAdded || batches.Count != 0 || stage.HasAdded)
+            {
+                if (skin != null)
+                    context.ClearRenderTargetView(skin, new SharpDX.Mathematics.Interop.RawColor4(0, 0, 0, 0));
+                context.ClearRenderTargetView(numbers, new SharpDX.Mathematics.Interop.RawColor4(0, 0, 0, 0));
+                context.ClearRenderTargetView(nears, new SharpDX.Mathematics.Interop.RawColor4(float.MinValue, 0, 0, 0));
+                context.ClearDepthStencilView(stage.Depth, DepthStencilClearFlags.Depth, 0, 0);
+            }
+            if (isAdded)
+                stage.HasAdded = batches.Count != 0;
+            page.Calling += Since(ref at);
             if (batches.Count == 0)
                 return;
 
@@ -684,16 +740,22 @@ namespace FrostyEditor.Scenery
         private void DrawGround(Page page)
         {
             ShaderResourceView[] textures = skins?.Ground?.Textures;
-            if (textures == null || batches.All(b => b.Ground == null))
+            grounds.Clear();
+            foreach (Batch batch in batches)
+            {
+                if (batch.Ground != null)
+                    grounds.Add(batch);
+            }
+            if (textures == null || grounds.Count == 0)
                 return;
+            // near to far, then the card doesn't color in what ends up behind a hill
+            grounds.Sort(NearestFirst.Order);
             context.InputAssembler.InputLayout = thingLayout;
             context.VertexShader.Set(thingVertex);
             context.PixelShader.SetSampler(1, coverSampler);
             context.PixelShader.SetShaderResources(9, textures);
-            foreach (Batch batch in batches)
+            foreach (Batch batch in grounds)
             {
-                if (batch.Ground == null)
-                    continue;
                 batch.Ground.Constants = batch.Ground.Constants ?? ConstantsOf(SquareOf(batch.Ground.Area));
                 context.PixelShader.SetConstantBuffer(1, batch.Ground.Constants);
                 context.PixelShader.Set(batch.Ground.HasEarth ? earthPixel : groundPixel);
@@ -812,7 +874,10 @@ namespace FrostyEditor.Scenery
                     shape.Batches[kind] = batches.Count;
                 }
                 batchOf[i] = shape.Batches[kind] - 1;
-                batches[batchOf[i]].Count++;
+                Batch found = batches[batchOf[i]];
+                found.Count++;
+                if (found.Ground != null && nearOf[i] > found.Near)
+                    found.Near = nearOf[i];
             }
         }
 
@@ -824,6 +889,7 @@ namespace FrostyEditor.Scenery
             batch.IsWhole = isWhole;
             batch.Count = 0;
             batch.First = 0;
+            batch.Near = double.MinValue;
             batches.Add(batch);
             return batch;
         }
@@ -909,44 +975,57 @@ namespace FrostyEditor.Scenery
 
         #region -- Lines --
 
-        private void DrawLines(MapView view, double cut, List<MapItem> items, MapPaint[] paints, int whole, List<IDisposable> used)
+        private void DrawLines(MapView view, double cut, List<MapItem> items, MapPaint[] paints, int whole)
         {
-            context.ClearRenderTargetView(stage.Line, new SharpDX.Mathematics.Interop.RawColor4(0, 0, 0, 0));
-            context.ClearDepthStencilView(stage.Depth, DepthStencilClearFlags.Depth, 0, 0);
             if (cutsAt != cut || cuts.Count > 20000)
                 cuts.Clear();
             cutsAt = cut;
+            int count = 0;
+            double centerX = view.Center.X, centerZ = view.Center.Y;
             // from below the cut they would show through everything
-            if (view.RiseOver(cut) <= 0)
-                return;
-            List<CutLine> lines = new List<CutLine>();
-            for (int i = 0; i < items.Count; i++)
+            bool isOver = view.RiseOver(cut) > 0;
+            for (int i = 0; isOver && i < items.Count; i++)
             {
                 if (i == whole || paints[i] <= MapPaint.Floor || skinOf[i] != null && items[i].IsPlant || items[i].Top <= cut || items[i].Floor >= cut)
                     continue;
                 if (!cuts.TryGetValue(items[i], out float[] ends))
                     cuts[items[i]] = ends = CutOf(items[i], cut);
+                if (lines.Length < count + ends.Length / 4)
+                    Array.Resize(ref lines, Math.Max(1024, (count + ends.Length / 4) * 5 / 4));
+                Matrix3D place = items[i].Place;
+                double x = place.OffsetX, z = place.OffsetZ;
                 for (int e = 0; e < ends.Length; e += 4)
                 {
-                    lines.Add(new CutLine
+                    lines[count++] = new CutLine
                     {
-                        X1 = (float)(ends[e] + items[i].Place.OffsetX - view.Center.X), Z1 = (float)(ends[e + 1] + items[i].Place.OffsetZ - view.Center.Y),
-                        X2 = (float)(ends[e + 2] + items[i].Place.OffsetX - view.Center.X), Z2 = (float)(ends[e + 3] + items[i].Place.OffsetZ - view.Center.Y),
+                        X1 = (float)(ends[e] + x - centerX), Z1 = (float)(ends[e + 1] + z - centerZ), X2 = (float)(ends[e + 2] + x - centerX), Z2 = (float)(ends[e + 3] + z - centerZ),
                         Number = (uint)i + 1, Paint = (float)paints[i]
-                    });
+                    };
                 }
             }
-            if (lines.Count == 0)
+            if (count == 0 && !stage.HasLines)
                 return;
-            Buffer buffer = Keep(used, Buffer.Create(device, BindFlags.VertexBuffer, lines.ToArray()));
+            context.ClearRenderTargetView(stage.Line, new SharpDX.Mathematics.Interop.RawColor4(0, 0, 0, 0));
+            stage.HasLines = count != 0;
+            if (count == 0)
+                return;
+            context.ClearDepthStencilView(stage.Depth, DepthStencilClearFlags.Depth, 0, 0);
+            if (lineRoom < count || lineBuffer == null)
+            {
+                lineBuffer?.Dispose();
+                lineBuffer = null;
+                lineRoom = lines.Length;
+                lineBuffer = new Buffer(device, lineRoom * Marshal.SizeOf<CutLine>(), ResourceUsage.Dynamic, BindFlags.VertexBuffer, CpuAccessFlags.Write, ResourceOptionFlags.None, 0);
+            }
+            Write(lineBuffer, lines, count);
             context.OutputMerger.SetDepthStencilState(nearest);
             context.OutputMerger.SetTargets(stage.Depth, stage.Line);
             context.InputAssembler.InputLayout = lineLayout;
             context.InputAssembler.PrimitiveTopology = PrimitiveTopology.TriangleStrip;
-            context.InputAssembler.SetVertexBuffers(0, new VertexBufferBinding(buffer, Marshal.SizeOf<CutLine>(), 0));
+            context.InputAssembler.SetVertexBuffers(0, new VertexBufferBinding(lineBuffer, Marshal.SizeOf<CutLine>(), 0));
             context.VertexShader.Set(lineVertex);
             context.PixelShader.Set(linePixel);
-            context.DrawInstanced(4, lines.Count, 0, 0);
+            context.DrawInstanced(4, count, 0, 0);
         }
 
         // X and Z of both ends of every line, from where the thing stands
@@ -983,8 +1062,13 @@ namespace FrostyEditor.Scenery
 
         private static readonly Format[] NumberFormats = { Format.R32_UInt, Format.R32_UInt, Format.R32_Float };
 
+        // in steps, or a window that gets resized would need new ones for every pixel
+        private static int RoomFor(int size) => Math.Max(size, Math.Min(16384, (size + 127) / 128 * 128));
+
         private Stage StageOf(int width, int height)
         {
+            width = RoomFor(width);
+            height = RoomFor(height);
             Stage found = stages.Find(s => s.Width == width && s.Height == height);
             stages.Remove(found);
             while (stages.Count > 1)
@@ -1039,21 +1123,24 @@ namespace FrostyEditor.Scenery
 
         private Page TakePage(int width, int height)
         {
+            int roomWidth = RoomFor(width), roomHeight = RoomFor(height);
             lock (freePages)
             {
-                Page free = freePages.Find(p => p.Width == width && p.Height == height);
+                Page free = freePages.Find(p => p.RoomWidth == roomWidth && p.RoomHeight == roomHeight);
                 if (free != null)
                 {
                     freePages.Remove(free);
+                    free.Width = width;
+                    free.Height = height;
                     return free;
                 }
             }
             List<IDisposable> made = new List<IDisposable>();
             try
             {
-                Texture2D[] parts = new[] { Format.B8G8R8A8_UNorm }.Concat(NumberFormats).Select(f => Keep(made, new Texture2D(device, Sized(width, height, f, BindFlags.RenderTarget)))).ToArray();
+                Texture2D[] parts = new[] { Format.B8G8R8A8_UNorm }.Concat(NumberFormats).Select(f => Keep(made, new Texture2D(device, Sized(roomWidth, roomHeight, f, BindFlags.RenderTarget)))).ToArray();
                 RenderTargetView[] targets = parts.Select(p => Keep(made, new RenderTargetView(device, p))).ToArray();
-                return new Page { Card = this, Width = width, Height = height, Color = parts[0], Numbers = parts.Skip(1).ToArray(), Targets = targets };
+                return new Page { Card = this, Width = width, Height = height, RoomWidth = roomWidth, RoomHeight = roomHeight, Color = parts[0], Numbers = parts.Skip(1).ToArray(), Targets = targets };
             }
             catch
             {
@@ -1138,7 +1225,7 @@ namespace FrostyEditor.Scenery
                 int[] colors = new int[page.Width * page.Height];
                 using (Texture2D copy = new Texture2D(device, Readable(page.Width, page.Height, Format.B8G8R8A8_UNorm)))
                 {
-                    context.CopyResource(page.Color, copy);
+                    context.CopySubresourceRegion(page.Color, 0, new ResourceRegion(0, 0, 0, page.Width, page.Height, 1), copy, 0);
                     SharpDX.DataBox box = context.MapSubresource(copy, 0, MapMode.Read, MapFlags.None);
                     for (int y = 0; y < page.Height; y++)
                         Marshal.Copy(box.DataPointer + y * box.RowPitch, colors, y * page.Width, page.Width);
@@ -1199,7 +1286,7 @@ namespace FrostyEditor.Scenery
                     page.Locking = watch.Elapsed.TotalMilliseconds;
                     try
                     {
-                        context.CopyResource(page.Color, shown.Texture);
+                        context.CopySubresourceRegion(page.Color, 0, new ResourceRegion(0, 0, 0, page.Width, page.Height, 1), shown.Texture, 0);
                         Finish(200);
                         if (isNew)
                             image.SetBackBuffer(D3DResourceType.IDirect3DSurface9, shown.Surface, true);
@@ -1241,7 +1328,7 @@ namespace FrostyEditor.Scenery
                 window?.Dispose();
                 foreach (Texture2D pixel in pixels)
                     pixel?.Dispose();
-                foreach (IDisposable part in new IDisposable[] { lookView, lookBuffer, settingsBuffer, places, finished, clock, started, ended, waker, done, thingVertex, skinVertex, lineVertex, screenVertex, thingPixel, wholePixel, linePixel, colorPixel, plainPixel, skinPixel, wholeSkinPixel, holePixel, blackHolePixel, groundPixel, earthPixel, rockVertex, rockPixel, wholeRockPixel, thingLayout, skinLayout, lineLayout, skinSampler, coverSampler, bothSides, nearest, noDepth, context, device })
+                foreach (IDisposable part in new IDisposable[] { lookView, lookBuffer, settingsBuffer, places, lineBuffer, finished, clock, started, ended, waker, done, thingVertex, skinVertex, lineVertex, screenVertex, thingPixel, wholePixel, linePixel, colorPixel, plainPixel, skinPixel, wholeSkinPixel, holePixel, blackHolePixel, groundPixel, earthPixel, rockVertex, rockPixel, wholeRockPixel, thingLayout, skinLayout, lineLayout, skinSampler, coverSampler, bothSides, nearest, noDepth, context, device })
                     part?.Dispose();
             }
         }
@@ -1579,15 +1666,20 @@ float4 ScreenVertex(uint corner : SV_VertexID) : SV_Position
     return float4(corner == 1 ? 3 : -1, corner == 2 ? -3 : 1, 0, 1);
 }
 
-bool IsOver(Texture2D<uint> numbers, Texture2D<float> nears, int2 at, int2 other)
-{
-    other = clamp(other, 0, int2(Width - 1, Height - 1));
-    return (numbers[at] & 0xFFFFFF) != (numbers[other] & 0xFFFFFF) && nears[at] >= nears[other];
-}
-
 bool IsEdge(Texture2D<uint> numbers, Texture2D<float> nears, int2 at)
 {
-    return IsOver(numbers, nears, at, at + int2(-1, 0)) || IsOver(numbers, nears, at, at + int2(1, 0)) || IsOver(numbers, nears, at, at + int2(0, -1)) || IsOver(numbers, nears, at, at + int2(0, 1));
+    int2 last = int2(Width - 1, Height - 1);
+    int2 left = clamp(at + int2(-1, 0), 0, last), right = clamp(at + int2(1, 0), 0, last), up = clamp(at + int2(0, -1), 0, last), down = clamp(at + int2(0, 1), 0, last);
+    uint number = numbers[at] & 0xFFFFFF;
+    bool4 isOther = bool4((numbers[left] & 0xFFFFFF) != number, (numbers[right] & 0xFFFFFF) != number, (numbers[up] & 0xFFFFFF) != number, (numbers[down] & 0xFFFFFF) != number);
+    bool isEdge = false;
+    // inside of a thing there is nothing more to read
+    [branch] if (any(isOther))
+    {
+        float near = nears[at];
+        isEdge = isOther.x && near >= nears[left] || isOther.y && near >= nears[right] || isOther.z && near >= nears[up] || isOther.w && near >= nears[down];
+    }
+    return isEdge;
 }
 
 float3 ColorAt(int2 at)
@@ -1626,8 +1718,12 @@ float3 ColorAt(int2 at)
         }
         if (look & 256)
             strength *= 0.65;
-        if (!isGround && !isLeaf && IsEdge(Seen, Near, at))
-            strength *= (look & 255) == 1 ? 0.85 : skin.a > 0 ? 0.7 : 0.45;
+        // the ground and the leaves have no edges
+        [branch] if (!isGround && !isLeaf)
+        {
+            if (IsEdge(Seen, Near, at))
+                strength *= (look & 255) == 1 ? 0.85 : skin.a > 0 ? 0.7 : 0.45;
+        }
         color = Fills[look & 255].rgb;
         // the picked one and what the project adds still stand out
         if (skin.a > 0)
