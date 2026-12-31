@@ -18,9 +18,11 @@ Editor
 - Sound player: A bar to drag, skip buttons, volume and the time
 - Batch export: Meshes, textures and sounds from Veilguard, sounds and EBX from Inquisition
 - Veilguard sounds: Replace music, effects and voice lines from the track's right-click menu
-- Veilguard strand hair: Export the strands to Blender, comb, cut or delete them there and import them back
+- Veilguard strand hair: Export the strands to Blender, comb, cut or delete them there and import them back. The tiles show which hair is which
 - Bookmarks: Add many assets at once with Ctrl+B and sort them into folders
 - 3D view: Alt and left drag turn around a model, F puts all of it in view, and the camera flies at a speed that fits its size
+- First start: Building the cache and indexing a game is up to 6 times faster
+- Shared cache folder: One folder for every Frosty version that has this option, so a new one doesn't build the cache again (Options > Performance)
 - Big folders: Folders with thousands of assets open without a freeze
 Scenery Editor
 - Build in Skyhold: Put models into the rooms of Dragon Age: Inquisition's castle on a map with the game's textures (View > Scenery Editor, experimental)

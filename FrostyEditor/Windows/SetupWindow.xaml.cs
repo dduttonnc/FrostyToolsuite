@@ -1,5 +1,6 @@
 using Frosty.Controls;
 using Frosty.Core;
+using Frosty.Core.Controls;
 using Frosty.Core.IO;
 using Frosty.Core.Windows;
 using FrostyEditor.Docking;
@@ -318,6 +319,14 @@ namespace FrostyEditor.Windows
             autosaveTitle.Text = "Autosave every " + Config.Get<int>("AutosavePeriod", 5) + " minutes";
             autosaveText.Text = "Keeps the last " + Config.Get<int>("AutosaveMaxCount", 10) + " in the Autosave folder.";
             projectBox.IsChecked = EditorOptionsData.OpensProjects();
+            FillCacheFolder();
+        }
+
+        private void FillCacheFolder()
+        {
+            string folder = Config.Get<string>("SharedCacheFolder", "");
+            cacheBox.IsChecked = folder != "";
+            cacheText.Text = folder != "" ? folder + ", from the next start on." : "Then a new version of Frosty can use them too, and a game's first start is only slow once.";
         }
 
         private void Files_Click(object sender, RoutedEventArgs e)
@@ -331,6 +340,13 @@ namespace FrostyEditor.Windows
             }
             else if (sender == autosaveBox)
                 main.SetAutosave(isOn);
+            else if (sender == cacheBox)
+            {
+                FrostyOpenFolderDialog dialog = new FrostyOpenFolderDialog("Pick a folder for the caches", "SharedCache");
+                Config.Add("SharedCacheFolder", isOn && dialog.ShowDialog() ? dialog.SelectedPath : "");
+                Config.Save();
+                FillCacheFolder();
+            }
             else
             {
                 EditorOptionsData.SetOpensProjects(isOn);

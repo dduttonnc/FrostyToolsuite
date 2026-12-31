@@ -272,6 +272,12 @@
                             </CheckBox>
                             <TextBlock x:Name="autosaveText" Style="{StaticResource Small}" Margin="26,3,0,0"/>
                         </StackPanel>
+                        <StackPanel Margin="0,0,0,18">
+                            <CheckBox x:Name="cacheBox" Click="Files_Click">
+                                <TextBlock Style="{StaticResource CardTitle}" FontSize="13" Margin="3,0,0,0" Text="Keep the game caches in a shared folder"/>
+                            </CheckBox>
+                            <TextBlock x:Name="cacheText" Style="{StaticResource Small}" Margin="26,3,0,0"/>
+                        </StackPanel>
                         <StackPanel x:Name="projectPanel" Margin="0,0,0,18">
                             <CheckBox x:Name="projectBox" Click="Files_Click">
                                 <TextBlock Style="{StaticResource CardTitle}" FontSize="13" Margin="3,0,0,0" Text="Open .fbproject files with this Editor"/>
