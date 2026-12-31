@@ -413,10 +413,7 @@ namespace Frosty.ModSupport
                                                 chunk.SetValue("patch", true);
                                             }
 
-                                            if (entry.FirstMip != -1)
-                                            {
-                                                meta?.GetValue<DbObject>("meta").SetValue("firstMip", entry.FirstMip);
-                                            }
+                                            SetFirstMip(meta, entry);
 
                                             casWriter.Write(data);
                                         }
@@ -470,10 +467,7 @@ namespace Frosty.ModSupport
                                     meta.SetValue("meta", new DbObject());
                                     chunkMeta.Add(meta);
 
-                                    if (entry.FirstMip != -1)
-                                    {
-                                        meta?.GetValue<DbObject>("meta").SetValue("firstMip", entry.FirstMip);
-                                    }
+                                    SetFirstMip(meta, entry);
 
                                     casWriter.Write(data);
 
@@ -1773,6 +1767,15 @@ namespace Frosty.ModSupport
                         found.Add(entry);
                 }
                 return found;
+            }
+
+            // [DAV fix] the game's own Veilguard bundles never hold a firstMip
+            private static void SetFirstMip(DbObject meta, ChunkAssetEntry entry)
+            {
+                if (entry.FirstMip != -1 && !ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard))
+                {
+                    meta?.GetValue<DbObject>("meta").SetValue("firstMip", entry.FirstMip);
+                }
             }
 
             // [Fork] one open cas per catalog: a toc entry names the catalog's own folder
