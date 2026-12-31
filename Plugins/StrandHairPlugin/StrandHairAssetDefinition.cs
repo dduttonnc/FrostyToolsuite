@@ -3,7 +3,9 @@ using Frosty.Core;
 using Frosty.Core.Controls;
 using Frosty.Core.Managers;
 using Frosty.Core.Windows;
+using FrostySdk;
 using FrostySdk.Attributes;
+using FrostySdk.Ebx;
 using FrostySdk.IO;
 using FrostySdk.Managers.Entries;
 using System;
@@ -13,6 +15,7 @@ using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace StrandHairPlugin
 {
@@ -41,6 +44,78 @@ namespace StrandHairPlugin
         public override ImageSource GetIcon()
         {
             return s_icon;
+        }
+
+        // drawn like a mesh's own, so it goes with that version
+        public override int PictureVersion => App.PluginManager.GetAssetDefinition("SkinnedMeshAsset")?.PictureVersion ?? 0;
+
+        // the picture of the mesh that the game shows for the same hair while Strand Hair is off
+        public override BitmapSource GetPicture(AssetEntry entry, PictureOrder order)
+        {
+            EbxAssetEntry mesh = GetMesh((EbxAssetEntry)entry, order);
+            if (mesh == null)
+                return null;
+            order.Uses(mesh);
+            return App.PluginManager.GetAssetDefinition(mesh.Type)?.GetPicture(mesh, order);
+        }
+
+        private static EbxAssetEntry GetMesh(EbxAssetEntry hair, PictureOrder order)
+        {
+            HashSet<string> binds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            List<EbxAssetEntry> items = new List<EbxAssetEntry>();
+            foreach (EbxAssetEntry entry in App.AssetManager.EnumerateEbx())
+            {
+                if (entry.Type == "BWHairItemData")
+                    items.Add(entry);
+                // also one that an edit took away from this hair
+                else if (entry.Type == "StrandHairBindAsset" && (entry.ContainsDependency(hair.Guid) || entry.DependentAssets.Contains(hair.Guid)))
+                {
+                    order.Uses(entry);
+                    if (entry.ContainsDependency(hair.Guid))
+                        binds.Add(entry.Name);
+                }
+            }
+            if (binds.Count == 0)
+                return null;
+
+            // an item names its strands only in its data, and nearly always lies next to them. The shorter name is the plain hair, not one character's version of it
+            foreach (EbxAssetEntry entry in items.OrderByDescending(i => GetShared(i.Name, hair.Name)).ThenBy(i => i.Name.Length))
+            {
+                order.Uses(entry);
+                dynamic item = App.AssetManager.GetEbx(entry)?.RootObject;
+                if (item == null || !binds.Contains((string)item.AssetName ?? ""))
+                    continue;
+                EbxAssetEntry mesh = GetMesh((PointerRef)item.ClothHairMesh, (PointerRef)item.WrapHairMesh, order);
+                if (mesh != null)
+                    return mesh;
+            }
+            return null;
+        }
+
+        // with a cloth mesh the wrapped one is only the cap under it
+        private static EbxAssetEntry GetMesh(PointerRef cloth, PointerRef wrapped, PictureOrder order)
+        {
+            if (cloth.Type == PointerRefType.External)
+            {
+                EbxAssetEntry blueprint = App.AssetManager.GetEbxEntry(cloth.External.FileGuid);
+                order.Uses(blueprint);
+                return blueprint?.EnumerateDependencies().Select(d => App.AssetManager.GetEbxEntry(d)).FirstOrDefault(IsMesh);
+            }
+            if (wrapped.Type != PointerRefType.Internal)
+                return null;
+            PointerRef model = ((dynamic)wrapped.Internal).WrappedMesh;
+            EbxAssetEntry mesh = model.Type == PointerRefType.External ? App.AssetManager.GetEbxEntry(model.External.FileGuid) : null;
+            return IsMesh(mesh) ? mesh : null;
+        }
+
+        private static bool IsMesh(EbxAssetEntry entry) => entry != null && TypeLibrary.IsSubClassOf(entry.Type, "MeshAsset");
+
+        private static int GetShared(string a, string b)
+        {
+            int count = 0;
+            while (count < a.Length && count < b.Length && char.ToLowerInvariant(a[count]) == char.ToLowerInvariant(b[count]))
+                count++;
+            return count;
         }
 
         public override void GetSupportedExportTypes(List<AssetExportType> exportTypes)

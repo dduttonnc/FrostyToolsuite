@@ -27,7 +27,7 @@ The Editor has not been released yet. These changes will be in the first Editor 
 - DAI batch export also does sounds (WAV, one file per track, voice lines in your language or all of them) and EBX (BIN, XML or YAML)
 - DAV batch export: meshes, textures and sounds, a folder or the whole game, without having to pick skeletons
 - DAV sounds: replace or export music, effects, ambient sounds and voice lines from the track's right-click menu. No DEX needed
-- DAV strand hair: export a hair's strands to Blender as USD curves, comb, cut or delete them, and import them back. No new strands yet
+- DAV strand hair: export a hair's strands to Blender as USD curves, comb, cut or delete them, and import them back. No new strands yet. The tiles show the normal mesh of each hair
 - Red warnings against asset and mod theft: on the Home Page, in the Import window, and once in a message before your first import
 - A message at every start says the Editor is only for testing and to work on a copy of your project. Tick "Don't show this again" to turn it off
 - Mod creators: tick "Don't let this Editor import this mod" when you export, and this Editor never imports or opens that mod, not even for you. It shows greyed out with a red note. Off by default, and Options > Mod Settings can start it ticked. The mod works as before in the Mod Manager
