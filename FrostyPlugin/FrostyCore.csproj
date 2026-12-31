@@ -183,6 +183,7 @@
     <Compile Include="Mod\EmbeddedModResource.cs" />
     <Compile Include="Mod\FrostyModLoadException.cs" />
     <Compile Include="Mod\HandlerExtraData.cs" />
+    <Compile Include="Mod\IFullVersionHandler.cs" />
     <Compile Include="Mod\HandlerUsage.cs" />
     <Compile Include="Mod\ICustomHandler.cs" />
     <Compile Include="Mod\IFrostyMod.cs" />

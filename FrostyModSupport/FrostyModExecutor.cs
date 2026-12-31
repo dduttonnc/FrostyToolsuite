@@ -655,6 +655,11 @@ namespace Frosty.ModSupport
             App.Logger.LogWarning("{0}: {1} was saved by a plugin that isn't loaded for this game, so it is left unchanged", mod, resource.Name);
         }
 
+        private bool IsGameCopy(AssetEntry plain, AssetEntry original)
+        {
+            return original != null && (plain.Sha1 == original.Sha1 || (original.Sha1 == Sha1.Zero && plain.Sha1 == Utils.GenerateSha1(NativeReader.ReadInStream(m_am.GetRawStream(original)))));
+        }
+
         // [Fork] an earlier mod that only adds the game's file to more bundles leaves a plain copy of it, which an edit takes the place of
         private bool CanEditOver(AssetEntry plain, AssetEntry original, bool hasHandler, IResourceContainer fmod, BaseModResource resource)
         {
@@ -664,7 +669,7 @@ namespace Frosty.ModSupport
                 return false;
             }
 
-            if (original != null && (plain.Sha1 == original.Sha1 || (original.Sha1 == Sha1.Zero && plain.Sha1 == Utils.GenerateSha1(NativeReader.ReadInStream(m_am.GetRawStream(original))))))
+            if (IsGameCopy(plain, original))
                 return true;
 
             App.Logger.LogWarning("{0}: an earlier mod has its own full version of {1}, so this mod's edits to it are left out", (fmod as IFrostyMod)?.ModDetails?.Title ?? "A mod", resource.Name);
@@ -833,9 +838,14 @@ namespace Frosty.ModSupport
 
                             byte[] data = fmod.GetResourceData(resource);
 
+                            object fullVersion = null;
                             if (m_modifiedRes.TryGetValue(resource.Name, out ResAssetEntry plain) && !(plain.ExtraData is HandlerExtraData))
                             {
-                                if (!CanEditOver(plain, m_am.GetResEntry(resource.Name), App.PluginManager.GetCustomHandler((ResourceType)plain.ResType) != null, fmod, resource))
+                                ResAssetEntry gameEntry = m_am.GetResEntry(resource.Name);
+                                ICustomActionHandler plainHandler = App.PluginManager.GetCustomHandler((ResourceType)plain.ResType);
+                                if (plainHandler is IFullVersionHandler fullHandler && gameEntry != null && !IsGameCopy(plain, gameEntry) && m_archiveData.TryGetValue(plain.Sha1, out ArchiveInfo plainInfo))
+                                    fullVersion = fullHandler.LoadFullVersion(null, plain, plainInfo.Data);
+                                else if (!CanEditOver(plain, gameEntry, plainHandler != null, fmod, resource))
                                     goto label_add_bundles;
 
                                 ReleaseArchiveRef(plain.Sha1);
@@ -862,6 +872,7 @@ namespace Frosty.ModSupport
                                     return;
                                 }
                                 extraData.Handler = handler;
+                                extraData.Data = fullVersion;
 
                                 // add in existing bundles
                                 var resEntry = m_am.GetResEntry(resource.Name);
@@ -887,6 +898,12 @@ namespace Frosty.ModSupport
                         {
                             if (m_modifiedRes.TryGetValue(resource.Name, out ResAssetEntry existingEntry))
                             {
+                                if (existingEntry.ExtraData is HandlerExtraData edits && edits.Handler is IFullVersionHandler fullHandler && fmod.GetResourceData(resource) is byte[] fullData)
+                                {
+                                    ResAssetEntry fullEntry = new ResAssetEntry();
+                                    resource.FillAssetEntry(fullEntry);
+                                    edits.Data = fullHandler.LoadFullVersion(edits.Data, fullEntry, fullData);
+                                }
                                 if (existingEntry.ExtraData != null)
                                     goto label_add_bundles;
                                 if (existingEntry.Sha1 == resource.Sha1)
@@ -1469,6 +1486,20 @@ namespace Frosty.ModSupport
                     if (m_modifiedRes.ContainsKey(name))
                     {
                         ResAssetEntry existingEntry = m_modifiedRes[name];
+                        if (existingEntry.ExtraData is HandlerExtraData edits && edits.Handler is IFullVersionHandler fullHandler)
+                        {
+                            ResAssetEntry fullEntry = new ResAssetEntry
+                            {
+                                Name = name,
+                                Sha1 = resourceData[resourceIndex].Sha1,
+                                OriginalSize = resource.GetValue<long>("uncompressedSize"),
+                                ResRid = (ulong)resource.GetValue<long>("resRid"),
+                                ResType = (uint)resource.GetValue<int>("resType"),
+                                ResMeta = resource.GetValue<byte[]>("resMeta")
+                            };
+                            edits.Data = fullHandler.LoadFullVersion(edits.Data, fullEntry, resourceData[resourceIndex].Buffer);
+                            continue;
+                        }
                         if (existingEntry.Sha1 == resource.GetValue<Sha1>("sha1"))
                             continue;
 

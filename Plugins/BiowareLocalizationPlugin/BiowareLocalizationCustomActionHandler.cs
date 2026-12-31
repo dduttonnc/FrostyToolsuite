@@ -14,7 +14,7 @@ using System.Text;
 
 namespace BiowareLocalizationPlugin
 {
-    public class BiowareLocalizationCustomActionHandler : ICustomActionHandler
+    public class BiowareLocalizationCustomActionHandler : ICustomActionHandler, IFullVersionHandler
     {
 
         public HandlerUsage Usage => HandlerUsage.Merge;
@@ -135,8 +135,15 @@ namespace BiowareLocalizationPlugin
         public object Load(object existing, byte[] newData)
         {
 
-            ModifiedLocalizationResource edited = (ModifiedLocalizationResource)existing;
             ModifiedLocalizationResource newTexts = (ModifiedLocalizationResource) ModifiedResource.Read(newData);
+
+            if (existing is FullVersionTexts fullVersion)
+            {
+                fullVersion.AddEdits(newTexts);
+                return fullVersion;
+            }
+
+            ModifiedLocalizationResource edited = (ModifiedLocalizationResource)existing;
 
             if(edited == null)
             {
@@ -146,6 +153,13 @@ namespace BiowareLocalizationPlugin
             edited.Merge(newTexts);
 
             return edited;
+        }
+
+        public object LoadFullVersion(object existing, ResAssetEntry fullEntry, byte[] data)
+        {
+            FullVersionTexts texts = existing as FullVersionTexts ?? new FullVersionTexts(existing as ModifiedLocalizationResource);
+            texts.SetFullVersion(fullEntry, data);
+            return texts;
         }
 
         // This function is invoked at the end of the mod loading, to actually modify the existing game data with the end
@@ -163,8 +177,36 @@ namespace BiowareLocalizationPlugin
 
             // load the original resource
             ResAssetEntry originalResAsset = am.GetResEntry(origEntry.Name);
-            ModifiedLocalizationResource modified = data as ModifiedLocalizationResource;
-            LocalizedStringResource resource = am.GetResAs<LocalizedStringResource>(originalResAsset, modified);
+            LocalizedStringResource resource;
+            byte[] uncompressedData = null;
+            if (data is FullVersionTexts fullVersion)
+            {
+                try
+                {
+                    resource = fullVersion.Combine(am, originalResAsset);
+                    uncompressedData = resource?.SaveBytes();
+                }
+                catch (Exception e)
+                {
+                    App.Logger.LogWarning("A mod's full version of {0} can't be combined with the texts other mods change, so those are left out", origEntry.Name);
+                    DiagnosticLog.Log(e.ToString());
+                    resource = null;
+                }
+
+                if (resource == null)
+                {
+                    outData = fullVersion.Data;
+                    ((ResAssetEntry)origEntry).ResMeta = fullVersion.Entry.ResMeta;
+                    origEntry.OriginalSize = fullVersion.Entry.OriginalSize;
+                    origEntry.Size = outData.Length;
+                    origEntry.Sha1 = fullVersion.Entry.Sha1;
+                    return;
+                }
+            }
+            else
+            {
+                resource = am.GetResAs<LocalizedStringResource>(originalResAsset, data as ModifiedLocalizationResource);
+            }
 
             // read about some weird null reference exception in here, so _maybe_ it was the resource?
             if(resource == null)
@@ -172,7 +214,7 @@ namespace BiowareLocalizationPlugin
                 throw new ArgumentNullException("resource", string.Format("Resource in BwLocalizationHandler Modify(...) is null after GetResAs call for <{0}>!", origEntry.Name));
             }
 
-            byte[] uncompressedData = resource.SaveBytes();
+            uncompressedData = uncompressedData ?? resource.SaveBytes();
             outData = Utils.CompressFile(uncompressedData);
 
             // update the metadata

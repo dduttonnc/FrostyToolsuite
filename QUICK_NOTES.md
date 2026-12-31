@@ -41,6 +41,7 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 ### Bug fixes
 - A drive that drops out or is full can no longer leave an incomplete cache behind
+- DAI, DAV, MEA and Dead Space: translations now work together with mods that change single lines of text, in any load order (tested with DAI text files only)
 
 ## 1.8.3
 

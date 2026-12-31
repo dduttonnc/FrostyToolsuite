@@ -40,6 +40,7 @@ The step names are the ones in the log and the progress window.
    - `m_addedBundles`, `m_modifiedSuperBundles`, `m_addedSuperBundles`
    - `m_archiveData`: sha1 to compressed data, with a reference count so data no mod uses any more is dropped
    - A handler edit replaces an unchanged game file that an earlier mod only added to bundles. Another mod's full file stays, and the log warns.
+   - Text tables are the exception (`IFullVersionHandler`, `FullVersionTexts` in BiowareLocalizationPlugin): a mod's full table, like a translation, is combined with other mods' single texts in load order. A full table wins over an earlier edit only where its text differs from the game's, and a later full table replaces an earlier one.
 
    Then, for DAI only, `CombineDaiBundleLists` combines the bundle lists of areas that several mods change (it doesn't add bundles that no mod lists), see [dai.md](dai.md).
 3. **Applying handlers.** Custom handlers (from plugins) turn their merged data into the final asset. Then, for DAI only, `ReconcileTextureChunks` and the outfit repair (`RepairDaiShadowSections`), see [dai.md](dai.md).
