@@ -527,6 +527,11 @@ namespace Frosty.ModSupport
                                 modWriter.Write(0xDEADBABE, Endian.Big); // dataOffset
                                 modWriter.Write(0xDEADBABE, Endian.Big); // dataOffset
                                 modWriter.Write(0, Endian.Big);
+                                // [DAV fix] the game's own Veilguard bundles hold the count once more here
+                                if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard))
+                                {
+                                    modWriter.Write(totalCount, Endian.Big);
+                                }
 
                                 if (tocFlags.HasFlag(InternalFlags.HasInlineBundle))
                                 {
@@ -643,7 +648,8 @@ namespace Frosty.ModSupport
                                 modWriter.Write(dataOffset, Endian.Big);
                                 modWriter.Write(dataOffset, Endian.Big);
 #if FROSTY_DEVELOPER
-                                Debug.Assert(tocFlags.HasFlag(InternalFlags.HasInlineBundle) ? (modWriter.Position + 4 - bundleInfo.Offset) == bundleOffset : (modWriter.Position + 4 - bundleInfo.Offset) == dataOffset);
+                                long headerSize = modWriter.Position + (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard) ? 8 : 4) - bundleInfo.Offset;
+                                Debug.Assert(headerSize == (tocFlags.HasFlag(InternalFlags.HasInlineBundle) ? bundleOffset : dataOffset));
 #endif
                                 modWriter.Position = modWriter.Length;
                                 bundleInfo.Size = size;

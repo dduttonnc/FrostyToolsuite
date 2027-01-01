@@ -25,7 +25,7 @@
                 {
                     case ProfileVersion.DragonAgeInquisition: return 14;
                     case ProfileVersion.MassEffectAndromeda: return 4;
-                    case ProfileVersion.DragonAgeTheVeilguard: return 7;
+                    case ProfileVersion.DragonAgeTheVeilguard: return 9;
                     case ProfileVersion.DeadSpace: return 5;
                     case ProfileVersion.NeedForSpeedUnbound: return 5;
                     case ProfileVersion.PlantsVsZombiesGardenWarfare2: return 2;
