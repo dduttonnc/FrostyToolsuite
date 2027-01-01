@@ -725,7 +725,7 @@ namespace FrostyModManager
             if (!floating)
                 return;
             if (V2PageOverPanes)
-                v2ModsTab.IsChecked = true;
+                ModsPageTab.IsChecked = true;
 
             Width = dockedBounds.Width;
             DefaultPaneBounds(out Rect available, out Rect applied);

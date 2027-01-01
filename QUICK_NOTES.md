@@ -16,10 +16,12 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 - New Unreal theme. The Unreal layout remembers its own theme
 - New Workbench layout: two plain tables, your mods on the left and the load order on the right, with the details below it (Options > Appearance)
 - New Workbench theme. The Workbench layout remembers its own theme too
+- New Reset Layout at the end of the Themes menu: your layout looks like on the first start again
 - Layouts have names: Original, Modern Frosty (was UI Version 1), Workbench, Unreal and Defunct (was UI Version 2)
 
 ### QoL
 - Right-click mods and pick Apply, or Install and Apply for mods in Not Installed
+- Enable All can be undone
 
 ### Bug fixes
 - A maximized window no longer leaves an empty strip above the taskbar on a second monitor
@@ -32,12 +34,17 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 ### QoL
 - The title bar, About, the logs and the crash report name the exact build
 
+### Performance
+- Changing the theme or the layout stays fast, also with hundreds of mods and after hours
+
 ### DAV
 - New 'Fill In Missing IDs' option, off by default: some older mods, like music mods for Arlathan and Dock Town, no longer need DEX to keep the game from crashing
 - New option to show the Swap Mods group at the bottom of Available Mods (Options > Main Window > Mod Lists)
 
 ### Bug fixes
 - Some mouse and window tools no longer crash Frosty with an overflow error
+- When two mods have the same title, only the one in your pack gets the check mark
+- The Themes menu no longer opens and closes by itself
 
 ## 1.8.3
 

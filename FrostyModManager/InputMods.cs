@@ -516,6 +516,7 @@ namespace FrostyModManager
         public bool HasWarnings => false;
         public object Mods => null;
         public List<string> ModNames { get; } = new List<string>();
+        internal List<string> InstalledNames { get; } = new List<string>();
         internal List<string> Keys { get; } = new List<string>();
         internal bool IsArchive { get; }
         internal long Modified { get; }
@@ -525,6 +526,7 @@ namespace FrostyModManager
             Path = source.Path;
             Filename = System.IO.Path.GetFileName(source.Path);
             ModNames.AddRange(mods.Select(mod => mod.Name));
+            InstalledNames.AddRange(mods.Select(InputMods.InstalledName));
             Keys.AddRange(mods.Select(InputMods.DuplicateKey));
             IsArchive = InputMods.IsArchive(source.Path);
             Modified = source.Modified;

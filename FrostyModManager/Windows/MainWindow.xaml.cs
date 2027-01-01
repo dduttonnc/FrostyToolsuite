@@ -456,18 +456,8 @@ namespace FrostyModManager
     {
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
         {
-            Window mainWindow = Application.Current.MainWindow;
-            String title = (String)value;
-
-            if ((mainWindow as MainWindow).selectedPack != null)
-            {
-                if ((mainWindow as MainWindow).selectedPack.AppliedMods.Exists(x => x.ModName == title))
-                {
-                    return Visibility.Visible;
-                }
-            }
-
-            return Visibility.Collapsed;
+            // [Fork] goes by the file, two mods can have the same title
+            return value is IFrostyMod mod && (Application.Current.MainWindow as MainWindow).selectedPack?.Find(mod) != null ? Visibility.Visible : Visibility.Collapsed;
         }
 
         public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
@@ -597,7 +587,7 @@ namespace FrostyModManager
             (App.Logger as FrostyLogger).AddBinding(tb, TextBox.TextProperty);
 
             Config.Save();
-            Title = "Universal Frosty Mod Manager - " + Frosty.Core.App.FullVersion + " (" + ProfilesLibrary.DisplayName + ")";
+            Title = "Universal Frosty Mod Manager - " + Frosty.Core.App.FullVersion.Replace(" - " + Frosty.Core.App.BuildVersion, "") + " (" + ProfilesLibrary.DisplayName + ")";
             startupHead = fs.Head;
 
             LoadMenuExtensions();
@@ -1038,6 +1028,8 @@ namespace FrostyModManager
                 
                 packs.Add(newPack);
                 packs.Remove(oldPack);
+                if (enabledAllPack == oldPack)
+                    enabledAllPack = newPack;
 
                 packsComboBox.Items.Refresh();
                 packsComboBox.SelectedItem = newPack;
@@ -1060,7 +1052,8 @@ namespace FrostyModManager
                 FrostyPack newPack = new FrostyPack(newPackName);
                 foreach (FrostyAppliedMod mod in oldPack.AppliedMods)
                 {
-                    newPack.AppliedMods.Add(mod);
+                    // [Fork] with the same entries, turning a mod off did it in both packs
+                    newPack.LoadMod(mod.Mod, mod.IsEnabled, mod.BackupFileName);
                 }
                 
                 packs.Add(newPack);
@@ -3138,7 +3131,7 @@ namespace FrostyModManager
             List<IFrostyMod> selected = SelectedInstalled();
             int installed = selected.Count;
             // greyed out when the pack already has all of them
-            int apply = selected.Count(picked => !selectedPack.AppliedMods.Any(applied => applied.Mod == picked));
+            int apply = selected.Count(picked => selectedPack.Find(picked) == null);
             availableModsApplyMenuItem.Visibility = installed > 0 && !install ? Visibility.Visible : Visibility.Collapsed;
             availableModsApplyMenuItem.IsEnabled = apply > 0;
             availableModsApplyMenuItem.Header = apply > 1 ? $"Apply {apply} Mods" : "Apply";
@@ -4432,7 +4425,8 @@ namespace FrostyModManager
         }
 
         // [Fork] description of the selected applied mod, under the Applied Mods list
-        private double appliedModDescHeight = 150;
+        private const double DescDefaultHeight = 150;
+        private double appliedModDescHeight = DescDefaultHeight;
         private readonly ModDescriptionConverter appliedModDescConverter = new ModDescriptionConverter();
 
         private void updateAppliedModDescription()
@@ -4538,6 +4532,13 @@ namespace FrostyModManager
             ApplyMods(SelectedInstalled());
         }
 
+        // [Fork] an open Resources tab has just been updated and stays open
+        private void ShowLoadOrder()
+        {
+            if (!conflictsTabItem.IsSelected)
+                appliedModsTabItem.IsSelected = true;
+        }
+
         private List<IFrostyMod> SelectedInstalled() => availableModsList.SelectedItems.OfType<IFrostyMod>().Distinct().ToList();
 
         private void ApplyMods(List<IFrostyMod> mods)
@@ -4564,16 +4565,12 @@ namespace FrostyModManager
             AppliedModsChangedForFilter();
             UpdateAppliedCategories();
             UpdateV2Counts();
+            UpdateEnableAllBar();
             // [Fork] Delete Everywhere changes the pack once per mod, so the Resources tab updates once when it ends
             if (deletingMods)
                 conflictsSkipped = true;
             else if (tabControl.SelectedItem.Equals(conflictsTabItem))
-            {
-                if (workbench)
-                    QueueConflicts();
-                else
-                    UpdateConflicts();
-            }
+                UpdateConflicts();
 
             conflictsTabItem.Visibility = Visibility.Visible;
         }
@@ -4877,10 +4874,6 @@ namespace FrostyModManager
             {
                 UpdateConflicts();
             }
-            else if (workbench)
-            {
-                ShowWorkbenchFiles();
-            }
         }
 
         private void launchConfigurationWindow_Click(object sender, RoutedEventArgs e)
@@ -4917,11 +4910,11 @@ namespace FrostyModManager
             {
                 if (appliedModsFilterButton.IsChecked.GetValueOrDefault())
                 {
-                    return selectedPack.AppliedMods.Exists(x => x.ModName == ((IFrostyMod)a).ModDetails.Title);
+                    return selectedPack.Find(a) != null;
                 }
                 else if (notAppliedModsFilterButton.IsChecked.GetValueOrDefault())
                 {
-                    return !selectedPack.AppliedMods.Exists(x => x.ModName == ((IFrostyMod)a).ModDetails.Title);
+                    return selectedPack.Find(a) == null;
                 }
 
                 return true;

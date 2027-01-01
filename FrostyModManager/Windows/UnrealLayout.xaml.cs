@@ -22,9 +22,14 @@ namespace FrostyModManager
         internal event MouseButtonEventHandler ChevronClicked;
         internal event RequestNavigateEventHandler LinkClicked;
 
+        private readonly object descriptionHeight;
+        private readonly object filesHeight;
+
         public UnrealLayout()
         {
             InitializeComponent();
+            descriptionHeight = Resources["DescriptionHeight"];
+            filesHeight = Resources["FilesHeight"];
             Toolbar.SizeChanged += (s, e) => FitToolbars();
             CollectionBar.SizeChanged += (s, e) => FitToolbars();
             OrderBar.SizeChanged += (s, e) => FitToolbars();
@@ -50,6 +55,12 @@ namespace FrostyModManager
             Resources["FilesHeight"] = new GridLength(Math.Max(1, files.ActualHeight), GridUnitType.Star);
             description.ClearValue(RowDefinition.HeightProperty);
             files.ClearValue(RowDefinition.HeightProperty);
+        }
+
+        internal void ResetDetails()
+        {
+            Resources["DescriptionHeight"] = descriptionHeight;
+            Resources["FilesHeight"] = filesHeight;
         }
 
         // buttons drop their text, last one first, when the bar is too narrow for all of them

@@ -32,7 +32,7 @@ namespace FrostyModManager
             string[] saved = Config.Get<string>(ColumnSortKey, "").Split('|');
             columnSort.Column = ModColumnSort.Columns.Contains(saved[0]) ? saved[0] : null;
             columnSort.Descending = saved.Length > 1 && saved[1] == "desc";
-            columnSort.IsApplied = mod => selectedPack != null && selectedPack.AppliedMods.Exists(x => x.ModName == mod.ModDetails.Title);
+            columnSort.IsApplied = mod => selectedPack?.Find(mod) != null;
             availableModsList.AddHandler(GridViewColumnHeader.ClickEvent, new RoutedEventHandler(AvailableColumnHeader_Click));
             NewMods.Current.PropertyChanged += (s, e) => UpdateClearNewButton();
             Activated += (s, e) => ReadInputFoldersOnReturn();

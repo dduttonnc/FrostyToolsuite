@@ -204,7 +204,7 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <Style x:Key="DetailsTabStyle" TargetType="{x:Type ctrl:FrostyTabItem}">
+        <Style x:Key="OrderTabStyle" TargetType="{x:Type ctrl:FrostyTabItem}">
             <Setter Property="OverridesDefaultStyle" Value="True"/>
             <Setter Property="Foreground" Value="{DynamicResource SecondaryFontBrush}"/>
             <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
@@ -231,9 +231,9 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <Style x:Key="DetailsTabsStyle" TargetType="{x:Type ctrl:FrostyTabControl}">
+        <Style x:Key="OrderTabsStyle" TargetType="{x:Type ctrl:FrostyTabControl}">
             <Setter Property="OverridesDefaultStyle" Value="True"/>
-            <Setter Property="ItemContainerStyle" Value="{StaticResource DetailsTabStyle}"/>
+            <Setter Property="ItemContainerStyle" Value="{StaticResource OrderTabStyle}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="{x:Type ctrl:FrostyTabControl}">
@@ -477,7 +477,7 @@
                 <GridViewColumn.CellTemplate>
                     <DataTemplate>
                         <Grid Height="25" VerticalAlignment="Top">
-                            <Path Data="M0,4 L3.5,7.5 L10,0.5" Stroke="{DynamicResource FontColor}" StrokeThickness="1.5" Width="11" Height="9" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding Path=ModDetails.Title, Converter={StaticResource ModAppliedConverter}, Mode=OneWay}"/>
+                            <Path Data="M0,4 L3.5,7.5 L10,0.5" Stroke="{DynamicResource FontColor}" StrokeThickness="1.5" Width="11" Height="9" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding Converter={StaticResource ModAppliedConverter}, Mode=OneWay}"/>
                         </Grid>
                     </DataTemplate>
                 </GridViewColumn.CellTemplate>
@@ -895,6 +895,16 @@
                 <DockPanel x:Name="OrderPanel" Grid.Column="2" Background="{DynamicResource SurfaceBrush}">
                     <Border x:Name="OrderBar" DockPanel.Dock="Bottom" Height="36" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="6,0,6,0">
                         <DockPanel LastChildFill="False">
+                            <DockPanel.Style>
+                                <Style TargetType="{x:Type DockPanel}">
+                                    <Style.Triggers>
+                                        <!-- nothing here works on the Resources tab -->
+                                        <DataTrigger Binding="{Binding IsVisible, ElementName=LoadOrderPage}" Value="False">
+                                            <Setter Property="Visibility" Value="Hidden"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DockPanel.Style>
                             <StackPanel x:Name="MoveHost" DockPanel.Dock="Right" Orientation="Horizontal"/>
                             <Button x:Name="OrderCategoriesButton" Content="Categories" Style="{StaticResource MenuButtonStyle}" ToolTip="Make a category in the load order, or expand or collapse them"/>
                         </DockPanel>
@@ -905,36 +915,29 @@
                             <RowDefinition x:Name="SplitRow" Height="5"/>
                             <RowDefinition x:Name="DetailsRow" Height="180"/>
                         </Grid.RowDefinitions>
-                        <DockPanel x:Name="OrderPage" Background="{DynamicResource ListBackground}">
-                            <DockPanel x:Name="OrderHeader" DockPanel.Dock="Top" Height="36" LastChildFill="False" Margin="6,0,6,0">
-                                <StackPanel x:Name="OrderLeft" Orientation="Horizontal">
-                                    <TextBlock x:Name="OrderTitle" Text="Load Order" Style="{StaticResource PaneTitleStyle}"/>
-                                    <Button x:Name="EnableAllButton" Content="Enable All" Style="{StaticResource TextButtonStyle}" ToolTip="Turn on every mod in this pack"/>
-                                    <Border x:Name="NewCategoryHost"/>
-                                </StackPanel>
-                                <StackPanel x:Name="OrderRight" DockPanel.Dock="Right" Orientation="Horizontal">
-                                    <TextBlock x:Name="ConflictsLabel" Text="Conflicts" Style="{StaticResource DimTextStyle}" Margin="0,0,8,0"/>
-                                </StackPanel>
-                            </DockPanel>
-                            <Border DockPanel.Dock="Top" Height="23" Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
-                                <Grid x:Name="OrderColumns">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="30"/>
-                                        <ColumnDefinition Width="40"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="{Binding Author, Source={StaticResource Columns}}"/>
-                                        <ColumnDefinition Width="{Binding Version, Source={StaticResource Columns}}"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="1" Text="#" Style="{StaticResource DimTextStyle}" HorizontalAlignment="Right" Margin="0,0,9,0"/>
-                                    <Border Grid.Column="2" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1,0,0,0"><TextBlock Text="Name" Style="{StaticResource DimTextStyle}" Margin="6,0,0,0"/></Border>
-                                    <Border Grid.Column="3" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1,0,0,0"><TextBlock Text="Author" Style="{StaticResource DimTextStyle}" Margin="5,0,0,0"/></Border>
-                                    <Border Grid.Column="4" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1,0,0,0"><TextBlock Text="Version" Style="{StaticResource DimTextStyle}" Margin="5,0,0,0"/></Border>
-                                </Grid>
-                            </Border>
-                            <Border x:Name="OrderListHost"/>
+                        <!-- Load Order and Resources -->
+                        <DockPanel x:Name="OrderPane" Background="{DynamicResource ListBackground}">
+                            <Grid x:Name="OrderHeader" DockPanel.Dock="Top" Height="36" Background="{DynamicResource SurfaceBrush}">
+                                <Border Height="1" VerticalAlignment="Bottom" Background="{DynamicResource DividerBrush}"/>
+                                <DockPanel Margin="10,0,6,0">
+                                    <StackPanel x:Name="OrderRight" DockPanel.Dock="Right" Orientation="Horizontal">
+                                        <TextBlock x:Name="ConflictsLabel" Text="Conflicts" Style="{StaticResource DimTextStyle}" Margin="8,0,8,0"/>
+                                        <Border x:Name="OrderComboHost" VerticalAlignment="Center"/>
+                                        <Button x:Name="MoreButton" Style="{StaticResource TextButtonStyle}" Width="30" Padding="0" Margin="4,0,0,0" ToolTip="Make a category, or turn on every mod in this pack">
+                                            <Path Data="M0,1.5 A1.5,1.5 0 1 1 3,1.5 A1.5,1.5 0 1 1 0,1.5 Z M6,1.5 A1.5,1.5 0 1 1 9,1.5 A1.5,1.5 0 1 1 6,1.5 Z M12,1.5 A1.5,1.5 0 1 1 15,1.5 A1.5,1.5 0 1 1 12,1.5 Z" Fill="{DynamicResource IconBrush}" Width="15" Height="3"/>
+                                        </Button>
+                                    </StackPanel>
+                                    <Border x:Name="OrderTabsHost" HorizontalAlignment="Left" VerticalAlignment="Bottom"/>
+                                </DockPanel>
+                            </Grid>
+                            <Border x:Name="OrderContentHost"/>
                         </DockPanel>
                         <GridSplitter x:Name="DetailsSplitter" Grid.Row="1" ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" Style="{StaticResource SplitterStyle}"/>
-                        <Border x:Name="DetailsContentHost" Grid.Row="2" Margin="0,31,0,0" Background="{DynamicResource ListBackground}"/>
+                        <Grid Grid.Row="2" Margin="0,31,0,0" Background="{DynamicResource ListBackground}">
+                            <Border x:Name="DetailsHost"/>
+                            <Border x:Name="FilesHost" Visibility="Collapsed"/>
+                            <TextBlock x:Name="NoDetails" Text="Pick a mod to see its details" Style="{StaticResource DimTextStyle}" HorizontalAlignment="Center"/>
+                        </Grid>
                         <Grid Grid.Row="2" Height="31" VerticalAlignment="Top">
                             <Border Height="1" VerticalAlignment="Bottom" Background="{DynamicResource DividerBrush}"/>
                             <ToggleButton x:Name="DetailsMaximize" Style="{StaticResource TextButtonStyle}" HorizontalAlignment="Right" Width="26" Height="24" Padding="0" Margin="0,0,4,0" Content="">
@@ -949,7 +952,10 @@
                                     </DataTemplate>
                                 </ToggleButton.ContentTemplate>
                             </ToggleButton>
-                            <Border x:Name="DetailsTabsHost" VerticalAlignment="Bottom" Margin="10,0,36,0"/>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom" Margin="10,0,36,0">
+                                <RadioButton x:Name="DetailsTab" Content="Details" GroupName="workbenchDetails" Style="{StaticResource PageTabStyle}" IsChecked="True"/>
+                                <RadioButton x:Name="FilesTab" Content="Affected Files" GroupName="workbenchDetails" Style="{StaticResource PageTabStyle}"/>
+                            </StackPanel>
                         </Grid>
                         <Control Grid.RowSpan="3" Style="{StaticResource PaneArtStyle}" Tag="{DynamicResource PaneDecoRightGeometry}" Foreground="{DynamicResource PaneDecoRightBrush}" Background="{DynamicResource PaneTintRightBrush}"/>
                     </Grid>
@@ -967,12 +973,26 @@
             </DockPanel>
         </Border>
 
-        <!-- taken out of here and shown as the content of the Details and Affected Files tabs -->
-        <Border x:Name="DetailsKeeper" Visibility="Collapsed">
-            <Grid x:Name="DetailsPage">
-                <TextBlock x:Name="NoDetails" Text="Pick a mod to see its details" Style="{StaticResource DimTextStyle}" HorizontalAlignment="Center"/>
-                <Border x:Name="DetailsHost"/>
-            </Grid>
+        <!-- taken out of here and shown as the content of the Load Order tab -->
+        <Border x:Name="LoadOrderKeeper" Visibility="Collapsed">
+            <DockPanel x:Name="LoadOrderPage">
+                <Border DockPanel.Dock="Top" Height="23" Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1">
+                    <Grid x:Name="OrderColumns">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="30"/>
+                            <ColumnDefinition Width="40"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="{Binding Author, Source={StaticResource Columns}}"/>
+                            <ColumnDefinition Width="{Binding Version, Source={StaticResource Columns}}"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="1" Text="#" Style="{StaticResource DimTextStyle}" HorizontalAlignment="Right" Margin="0,0,9,0"/>
+                        <Border Grid.Column="2" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1,0,0,0"><TextBlock Text="Name" Style="{StaticResource DimTextStyle}" Margin="6,0,0,0"/></Border>
+                        <Border Grid.Column="3" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1,0,0,0"><TextBlock Text="Author" Style="{StaticResource DimTextStyle}" Margin="5,0,0,0"/></Border>
+                        <Border Grid.Column="4" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1,0,0,0"><TextBlock Text="Version" Style="{StaticResource DimTextStyle}" Margin="5,0,0,0"/></Border>
+                    </Grid>
+                </Border>
+                <Border x:Name="OrderListHost"/>
+            </DockPanel>
         </Border>
     </Grid>
 </UserControl>
