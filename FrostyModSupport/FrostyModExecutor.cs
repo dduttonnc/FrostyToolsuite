@@ -267,6 +267,7 @@ namespace Frosty.ModSupport
             {
                 try
                 {
+                    writer.WriteLine($"Frosty {App.FullVersion}");
                     writer.WriteLine($"{ProfilesLibrary.DisplayName}, pack '{modPackName}', {DateTime.Now}");
                     writer.WriteLine(string.Empty);
 

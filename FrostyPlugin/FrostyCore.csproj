@@ -603,4 +603,5 @@
     <EmbeddedResource Include="CreditsFMM.txt" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+  <Import Project="GitVersion.targets" />
 </Project>

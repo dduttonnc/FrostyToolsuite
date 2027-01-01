@@ -38,10 +38,16 @@ Bug Fixes:
 
 v1.9 (not released yet)
 --------
+QoL:
+- The title bar, the About window, the logs and the crash report name the exact build, such as 1.9.1600 (57ed360b). That is the version with the number of commits and the Git commit. "+ local changes" means it was built with edits that aren't committed
+
 DAV:
 - New 'Fill In Missing IDs' option (Options > Dragon Age The Veilguard), off by default. Some older mods, like music mods for Arlathan and Dock Town, crash the game unless DAVExtender (DEX) is installed. Their files have no IDs on their lists, because Frosty only writes those since J-Lyt's December 2025 version. With the option on, Frosty fills them in while it applies mods. Nothing else in the mod changes. Mods with a DEX script still need DEX
 - With the option off, the log says how many applied mods have no IDs and names the first five
 - New 'Swap Library Group at the Bottom' option (Options > Main Window > Mod Lists), off by default. It moves the Swap Mods or Needs Custom Swap Library group from the top of Available Mods to the very bottom. Your load order stays the same
+
+Bug Fixes:
+- Some mouse and window tools no longer crash Frosty with "Arithmetic operation resulted in an overflow" while the mouse is over one of its windows
 
 v1.8.3 - 2026.12.30.2
 --------

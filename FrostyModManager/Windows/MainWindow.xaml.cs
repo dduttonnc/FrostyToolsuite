@@ -597,7 +597,7 @@ namespace FrostyModManager
             (App.Logger as FrostyLogger).AddBinding(tb, TextBox.TextProperty);
 
             Config.Save();
-            Title = "Universal Frosty Mod Manager - " + Frosty.Core.App.Version + " (" + ProfilesLibrary.DisplayName + ")";
+            Title = "Universal Frosty Mod Manager - " + Frosty.Core.App.FullVersion + " (" + ProfilesLibrary.DisplayName + ")";
             startupHead = fs.Head;
 
             LoadMenuExtensions();
