@@ -84,6 +84,7 @@ The Editor has not been released yet. These changes will be in the first Editor 
 - Ctrl and a number saves the view you have, the number brings you back
 - Check looks for mistakes in your changes, also before every export
 - The map is about a third faster than in build 28.1
+- Resizing its window is smoother, and the map is easier on the graphics card
 - A report you can send when something doesn't look right in the game. It also checks the exported mod
 
 ### DAV
