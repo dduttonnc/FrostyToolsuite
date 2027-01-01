@@ -37,6 +37,9 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 ### Performance
 - Changing the theme or the layout stays fast, also with hundreds of mods and after hours
 
+### General
+- The log now says if Rebuild changed anything in your ModData
+
 ### DAV
 - New 'Fill In Missing IDs' option, off by default: some older mods, like music mods for Arlathan and Dock Town, no longer need DEX to keep the game from crashing
 - New option to show the Swap Mods group at the bottom of Available Mods (Options > Main Window > Mod Lists)
@@ -45,6 +48,7 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 - Some mouse and window tools no longer crash Frosty with an overflow error
 - When two mods have the same title, only the one in your pack gets the check mark
 - The Themes menu no longer opens and closes by itself
+- Duplicated packs no longer share their ticks with the pack they were made from
 
 ## 1.8.3
 

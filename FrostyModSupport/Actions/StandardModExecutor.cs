@@ -946,7 +946,7 @@ namespace Frosty.ModSupport
                                             isModified = true;
                                         }
                                     }
-                                    // [Fork] name order, since the set is in the order the threads finished
+                                    // [Fork] name order, as in every version since 1.8.1
                                     foreach (string name in modifiedBundle.Add.Res.OrderBy(n => n, StringComparer.Ordinal))
                                     {
                                         ResAssetEntry entry = parent.m_modifiedRes[name];

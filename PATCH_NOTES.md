@@ -48,6 +48,10 @@ Performance:
 - Changing the theme or the layout no longer gets slower and slower while the Mod Manager is open. It was worst with hundreds of mods, after scrolling through them
 - Applying a mod while Resources is open no longer builds that tab twice
 
+General:
+- After you press Rebuild on ModData that was already up to date, the log now says if the old one was any different. If it was, please send us the log
+- Files that mods add are now listed in the same order every time ModData is built. Before, the order changed from build to build. What's in ModData stays the same, so nothing is rebuilt because of this
+
 DAV:
 - New 'Fill In Missing IDs' option (Options > Dragon Age The Veilguard), off by default. Some older mods, like music mods for Arlathan and Dock Town, crash the game unless DAVExtender (DEX) is installed. Their files have no IDs on their lists, because Frosty only writes those since J-Lyt's December 2025 version. With the option on, Frosty fills them in while it applies mods. Nothing else in the mod changes. Mods with a DEX script still need DEX
 - With the option off, the log says how many applied mods have no IDs and names the first five
