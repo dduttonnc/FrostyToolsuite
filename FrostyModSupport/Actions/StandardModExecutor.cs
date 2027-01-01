@@ -1391,7 +1391,9 @@ namespace Frosty.ModSupport
                                         if (modBundle.Remove.Ebx.Contains(name))
                                         {
                                             ebxToRemove.Add(ebxIndex - 1);
-                                            ebxBundleSize -= ebx.GetValue<long>("size");
+                                            // [DAI fix] a removed file was never counted, so there's nothing to take off
+                                            if (ProfilesLibrary.DataVersion != (int)ProfileVersion.DragonAgeInquisition)
+                                                ebxBundleSize -= ebx.GetValue<long>("size");
                                             continue;
                                         }
 
@@ -1464,7 +1466,8 @@ namespace Frosty.ModSupport
                                         if (modBundle.Remove.Res.Contains(name))
                                         {
                                             resToRemove.Add(resIndex - 1);
-                                            resBundleSize -= res.GetValue<long>("size");
+                                            if (ProfilesLibrary.DataVersion != (int)ProfileVersion.DragonAgeInquisition)
+                                                resBundleSize -= res.GetValue<long>("size");
                                             continue;
                                         }
 
@@ -1613,7 +1616,7 @@ namespace Frosty.ModSupport
 
                                             chunkBundleSize += (ProfilesLibrary.DataVersion == (int)ProfileVersion.MassEffectAndromeda || ProfilesLibrary.DataVersion == (int)ProfileVersion.Fifa18 || ProfilesLibrary.DataVersion == (int)ProfileVersion.StarWarsBattlefrontII || ProfilesLibrary.DataVersion == (int)ProfileVersion.Madden19)
                                                 ? chunk.GetValue<long>("bundledSize")
-                                                : chunk.GetValue<long>("size");
+                                                : LoadedChunkSize(chunk);
                                         }
                                     }
 
@@ -1686,7 +1689,7 @@ namespace Frosty.ModSupport
 
                                         chunkBundleSize += (ProfilesLibrary.DataVersion == (int)ProfileVersion.MassEffectAndromeda || ProfilesLibrary.DataVersion == (int)ProfileVersion.Fifa18 || ProfilesLibrary.DataVersion == (int)ProfileVersion.StarWarsBattlefrontII || ProfilesLibrary.DataVersion == (int)ProfileVersion.Madden19)
                                             ? chunk.GetValue<long>("bundledSize")
-                                            : chunk.GetValue<long>("size");
+                                            : LoadedChunkSize(chunk);
                                     }
 
                                     if (ProfilesLibrary.DataVersion != (int)ProfileVersion.DragonAgeInquisition && ProfilesLibrary.DataVersion != (int)ProfileVersion.Battlefield4 && ProfilesLibrary.DataVersion != (int)ProfileVersion.NeedForSpeed && ProfilesLibrary.DataVersion != (int)ProfileVersion.NeedForSpeedRivals)
@@ -1802,6 +1805,15 @@ namespace Frosty.ModSupport
                     Seconds = runWatch.Elapsed.TotalSeconds;
                     Phase = null;
                 }
+            }
+
+            // [DAI fix] the game's totalSize only counts the part of a chunk in its range, not the whole chunk
+            private static long LoadedChunkSize(DbObject chunk)
+            {
+                long rangeEnd = chunk.GetValue<long>("rangeEnd");
+                if (ProfilesLibrary.DataVersion == (int)ProfileVersion.DragonAgeInquisition && rangeEnd > 0)
+                    return rangeEnd - chunk.GetValue<long>("rangeStart");
+                return chunk.GetValue<long>("size");
             }
 
             private static uint ResTypeOf(AssetInfo info) => (uint)info.Asset.GetValue<int>("resType");

@@ -43,6 +43,7 @@ DAI:
 - Every new hair keeps its spot on the slider when you add or remove other hair mods, because saves remember the spot. If you turn off one hair mod, its spot can show one of the game's own hairs instead. A mod with its own slider, like Enhanced Character Creation, can move the new hairs while it is applied, and the log says so
 - Every race can get up to 100 new hairs, men and women each. Frosty leaves out what goes over that, and the log says so. Hairs you already had go first, then the mods that win the load order. Once 100 spots are taken, a new hair gets the spot of a hair that isn't applied, also one from another pack
 - Mods that replace one of the game's hairs still follow the load order
+- Frosty no longer writes a much too big size into the bundles that mods change. One in Skyhold said 1 GB instead of 81 MB. We don't know yet if the game loads any different with the right size
 - DAI's ModData is rebuilt once on the next launch
 
 DAV:

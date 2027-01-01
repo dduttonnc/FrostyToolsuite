@@ -23,7 +23,7 @@
             {
                 switch ((ProfileVersion)ProfilesLibrary.DataVersion)
                 {
-                    case ProfileVersion.DragonAgeInquisition: return 15;
+                    case ProfileVersion.DragonAgeInquisition: return 16;
                     case ProfileVersion.MassEffectAndromeda: return 4;
                     case ProfileVersion.DragonAgeTheVeilguard: return 5;
                     case ProfileVersion.DeadSpace: return 5;

@@ -39,6 +39,8 @@ For profiles with an `Update` source (DAI and MEA among them), `FileSystemManage
   - `rangeStart` / `rangeEnd`: a range in the compressed data. As far as we understand, this is the part a bundle carries itself (the small mips), while the rest is streamed from the cas file. **Our reading of the code, not confirmed against the engine.**
   - `firstMip`: for textures, the first mip in the bundled part.
 
+A DAI cas bundle also has a `totalSize`: the compressed size of all its ebx and res, plus each chunk's range, or the whole chunk when it has no range. True for all 4,400 of the game's bundles we checked. What the game uses it for is **unverified**.
+
 Data in cas files and mods is compressed in blocks, each with an 8 byte header (`CasReader`, `Utils.CompressFile`).
 
 ## Game profiles
