@@ -479,6 +479,7 @@ namespace MeshSetPlugin.Resources
 
         // [DAV fix] what the depth copy repair needs to build a copy of a section
         internal int SectionIndex { get => m_sectionIndex; set => m_sectionIndex = value; }
+        internal long PaddedStartIndex => m_unknownHash1;
         internal long DepthLayoutHash { get => m_unknownHash2; set => m_unknownHash2 = value; }
         internal byte RawBonesPerVertex { get => m_bonesPerVertex; set => m_bonesPerVertex = value; }
         internal List<float> TexCoordRatios => m_texCoordRatios;

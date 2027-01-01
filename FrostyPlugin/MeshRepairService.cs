@@ -21,6 +21,15 @@ namespace Frosty.Core
             /// <summary>The mod's own ebx by asset name, or null when the mod does not hold it.</summary>
             public Func<string, byte[]> Ebx;
 
+            /// <summary>The names of all ebx the mods hold.</summary>
+            public IEnumerable<string> EbxNames;
+
+            /// <summary>The mods' own res by its resource id, or null when no mod holds it.</summary>
+            public Func<ulong, byte[]> ResByRid;
+
+            /// <summary>The resource ids of all res the mods hold.</summary>
+            public IEnumerable<ulong> ResRids;
+
             /// <summary>The names of the mesh variation databases the mod holds.</summary>
             public IEnumerable<string> Databases;
 
@@ -47,6 +56,17 @@ namespace Frosty.Core
             public string LeftAlone;
             public int CopiesPerLod;
             public int SectionsAdded;
+
+            /// <summary>All chunks the mesh uses, also when nothing changed.</summary>
+            public List<Guid> LodChunks = new List<Guid>();
+
+            /// <summary>The cloth that has to change along with the mesh, by resource id.</summary>
+            public Dictionary<ulong, byte[]> Cloth = new Dictionary<ulong, byte[]>();
+            public int PartsFilled;
+            public int StartsCorrected;
+
+            /// <summary>A part keeps no triangles, for the reason in LeftAlone.</summary>
+            public bool StillEmpty;
         }
     }
 }

@@ -242,7 +242,7 @@ namespace MeshSetPlugin
             return links;
         }
 
-        private static EbxAsset FromMod(MeshRepairService.Request request, string name, ref Guid fileGuid)
+        internal static EbxAsset FromMod(MeshRepairService.Request request, string name, ref Guid fileGuid)
         {
             byte[] data = request.Ebx?.Invoke(name);
             if (data == null)

@@ -1650,6 +1650,7 @@ namespace Frosty.Core.Windows
         public const string CombineSwapModsKey = "DavCombineSwapMods";
         public const string DepthRepairKey = "DavDepthRepair";
         public const string FillListIdsKey = "DavFillListIds";
+        public const string FillEmptyPartsKey = "DavFillEmptyParts";
 
         [Category("Launch")]
         [DisplayName("Early Mod Loader")]
@@ -1677,6 +1678,12 @@ namespace Frosty.Core.Windows
         public CustomComboData<string, string> DepthRepair { get; set; }
 
         [Category("Mods")]
+        [DisplayName("Fill Empty Mesh Parts")]
+        [Description("Some outfit and body mods have a mesh part without any triangles, and the game crashes with ray tracing on when it shows one. When on, Frosty gives each of those parts one tiny triangle while applying mods. You won't see it in the game, and the mod files aren't changed.\r\n\r\nChanging this rebuilds ModData on the next launch.")]
+        [EbxFieldMeta(EbxFieldType.Boolean)]
+        public bool FillEmptyParts { get; set; } = true;
+
+        [Category("Mods")]
         [DisplayName("Fill In Missing IDs (Experimental)")]
         [Description("Some older Veilguard mods crash the game unless DAVExtender (DEX) is installed, because their files have no IDs on their lists. When on, Frosty fills in the IDs from the game's own type list while applying mods. Nothing else in the mod is changed or removed, and the mod files stay as they are.\r\n\r\nMods that come with a DEX script still need DEX.\r\n\r\nChanging this rebuilds ModData on the next launch.")]
         [EbxFieldMeta(EbxFieldType.Boolean)]
@@ -1696,6 +1703,7 @@ namespace Frosty.Core.Windows
             SteamNoRestartAsk = Config.Get<bool>(SteamNoRestartAskKey, true);
             CombineSwapMods = Config.Get<bool>(CombineSwapModsKey, true);
             FillListIds = Config.Get<bool>(FillListIdsKey, false, ConfigScope.Game);
+            FillEmptyParts = Config.Get<bool>(FillEmptyPartsKey, true, ConfigScope.Game);
 
             // the same list as the dropdown on the Load Profile window
             DepthRepair = new CustomComboData<string, string>(new List<string> { "1", "0" },
@@ -1712,6 +1720,7 @@ namespace Frosty.Core.Windows
             Config.Add(CombineSwapModsKey, CombineSwapMods);
             Config.Add(DepthRepairKey, int.Parse(DepthRepair.SelectedValue), ConfigScope.Game);
             Config.Add(FillListIdsKey, FillListIds, ConfigScope.Game);
+            Config.Add(FillEmptyPartsKey, FillEmptyParts, ConfigScope.Game);
         }
     }
 

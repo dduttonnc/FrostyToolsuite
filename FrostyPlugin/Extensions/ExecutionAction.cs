@@ -20,6 +20,9 @@ namespace Frosty.Core
         // because it cannot reference the plugin
         public virtual Func<MeshRepairService.Request, MeshRepairService.Result> MeshRepair { get; }
 
+        // [DAV fix] the same for a routine that gives empty mesh parts a triangle
+        public virtual Func<MeshRepairService.Request, MeshRepairService.Result> EmptyPartFill { get; }
+
         public ExecutionAction()
         {
         }

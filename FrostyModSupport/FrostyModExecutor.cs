@@ -300,6 +300,21 @@ namespace Frosty.ModSupport
                         writer.WriteLine(string.Empty);
                     }
 
+                    // [DAV fix] which meshes Fill Empty Mesh Parts changed or had to leave
+                    if (m_emptyPartLog.Count > 0)
+                    {
+                        writer.WriteLine("Fill Empty Mesh Parts:");
+                        foreach (IGrouping<string, KeyValuePair<string, string>> mod in m_emptyPartLog.GroupBy(l => l.Key).OrderBy(g => g.Key))
+                        {
+                            writer.WriteLine($"  {mod.Key}:");
+                            foreach (string line in mod.Select(l => l.Value).OrderBy(l => l))
+                            {
+                                writer.WriteLine($"    - {line}");
+                            }
+                        }
+                        writer.WriteLine(string.Empty);
+                    }
+
                     if (m_addedSuperBundles.Count > 0)
                     {
                         writer.WriteLine("Added SuperBundles:");
@@ -598,6 +613,7 @@ namespace Frosty.ModSupport
         // 0 off, 1 repair the copies the mod has, 2 also fill copies a creator emptied on purpose
         private static int DavDepthRepairMode => Config.Get<int>(Frosty.Core.Windows.VeilguardOptionsData.DepthRepairKey, 0, ConfigScope.Game);
         private static bool DavFillListIdsOn => Config.Get<bool>(Frosty.Core.Windows.VeilguardOptionsData.FillListIdsKey, false, ConfigScope.Game);
+        private static bool DavFillEmptyPartsOn => Config.Get<bool>(Frosty.Core.Windows.VeilguardOptionsData.FillEmptyPartsKey, true, ConfigScope.Game);
 
         // [DAV fix] set when two or more mods change the root description file, so their bundle lists are combined
         private SwapLibraryActionHandler m_swapLibrary;
@@ -626,7 +642,7 @@ namespace Frosty.ModSupport
             return modsJson.Exists ? "mods.json " + modsJson.LastWriteTimeUtc.Ticks + " " + modsJson.Length : "";
         }
 
-        private string ModDataMarker => DataVersions.ModDataVersion.ToString() + ((IsDai && !DaiShadowRepairOn) ? " shadow repair off" : "") + ((IsDai && DaiHairLodFixOn) ? " hair lods" : "") + ((IsDai && !DaiBundleLists.Enabled) ? " bundle edits not combined" : "") + ((IsDav && !DavCombineSwapModsOn) ? " swap mods not combined" : "") + ((IsDav && DavDepthRepairMode > 0) ? " depth repair on" : "") + ((IsDav && DavFillListIdsOn) ? " list ids filled" : "")
+        private string ModDataMarker => DataVersions.ModDataVersion.ToString() + ((IsDai && !DaiShadowRepairOn) ? " shadow repair off" : "") + ((IsDai && DaiHairLodFixOn) ? " hair lods" : "") + ((IsDai && !DaiBundleLists.Enabled) ? " bundle edits not combined" : "") + ((IsDav && !DavCombineSwapModsOn) ? " swap mods not combined" : "") + ((IsDav && DavDepthRepairMode > 0) ? " depth repair on" : "") + ((IsDav && DavFillListIdsOn) ? " list ids filled" : "") + ((IsDav && !DavFillEmptyPartsOn) ? " empty mesh parts left" : "")
             + ((ProfilesLibrary.IsLoaded(ProfileVersion.NeedForSpeedUnbound) && Config.Get<bool>("DisableShaderCacheSymLink", false)) ? " no shader cache" : "") // [NFSU fix]
             + (BattlefrontModelMemory.Enabled ? BattlefrontModelMemory.Marker(m_fs.BasePath) : "");
 
@@ -2222,6 +2238,10 @@ namespace Frosty.ModSupport
                 // the Editor puts its own project right when it exports, so this is the Mod Manager's pass
                 if (IsDav && !App.IsEditor && DavDepthRepairMode > 0)
                     RepairDavDepthCopies();
+
+                // after the blur repair, whose depth copies of an empty part are empty too
+                if (IsDav && !App.IsEditor && DavFillEmptyPartsOn)
+                    FillEmptyMeshParts();
 
                 if (IsDav && !App.IsEditor)
                     FillMissingListIds();
@@ -5579,7 +5599,7 @@ namespace Frosty.ModSupport
         }
 
         // [DAI fix] the mod each mesh came from and one line per mesh, for the Fix Stretched Mod Outfits list in the ModData Build Log
-        // [DAV fix] Veilguard notes them too, for the Repair Blurry Mod Outfits list
+        // [DAV fix] Veilguard notes them too, for the Repair Blurry Mod Outfits and Fill Empty Mesh Parts lists
         private string m_loadingMod;
         private ConcurrentDictionary<string, string> m_meshMods = new ConcurrentDictionary<string, string>();
         private List<KeyValuePair<string, string>> m_shadowRepairLog = new List<KeyValuePair<string, string>>();
@@ -5952,6 +5972,154 @@ namespace Frosty.ModSupport
                 App.Logger.Log("{0} outfit mesh(es) could not be repaired{1}", failed, where);
             else if (untouched > 0)
                 DiagnosticLog.Log($"Outfit blur repair: {untouched} mesh(es) looked at, none needed repairing");
+        }
+
+        // [DAV fix] with ray tracing on, a mesh part without triangles crashes the game; the mesh plugin gives each
+        // a tiny one while mods are applied, the mod files are left as they are
+        private List<KeyValuePair<string, string>> m_emptyPartLog = new List<KeyValuePair<string, string>>();
+
+        private class FilledMesh
+        {
+            public ResAssetEntry Res;
+            public string Mod;
+            public MeshRepairService.Result Result;
+            public string Problem;
+            public Dictionary<AssetEntry, (byte[] Data, int Length)> Files = new Dictionary<AssetEntry, (byte[] Data, int Length)>();    // packed, with the unpacked length
+        }
+
+        private void FillEmptyMeshParts()
+        {
+            m_emptyPartLog.Clear();
+            Func<MeshRepairService.Request, MeshRepairService.Result> fill = App.PluginManager.ExecutionActions.Select(a => a.EmptyPartFill).FirstOrDefault(f => f != null);
+            if (fill == null)
+            {
+                DiagnosticLog.Log("Empty mesh parts: the mesh plugin is not loaded, so nothing was filled");
+                return;
+            }
+
+            byte[] Data(AssetEntry entry) => entry != null && entry.ExtraData == null && m_archiveData.TryGetValue(entry.Sha1, out ArchiveInfo info) ? DecompressArchiveData(info.Data) : null;
+            ResAssetEntry ByRid(ulong resRid) => m_modifiedRes.Values.FirstOrDefault(r => r.ResRid == resRid);
+            object session = new object();
+
+            List<FilledMesh> meshes = new List<FilledMesh>();
+            Dictionary<Guid, int> chunkUsers = new Dictionary<Guid, int>();
+            foreach (ResAssetEntry res in m_modifiedRes.Values.Where(r => r.ResType == (uint)ResourceType.MeshSet && r.ResMeta != null).OrderBy(r => r.Name).ToList())
+            {
+                m_cancelToken.ThrowIfCancellationRequested();
+                FilledMesh mesh = new FilledMesh { Res = res, Mod = m_meshMods.TryGetValue(res.Name, out string modName) ? modName : "(unknown mod)" };
+                try
+                {
+                    byte[] data = Data(res);
+                    if (data == null)
+                        continue;
+
+                    mesh.Result = fill(new MeshRepairService.Request
+                    {
+                        Name = res.Name,
+                        Res = data,
+                        Meta = res.ResMeta,
+                        // only whole chunks a mod supplies
+                        Chunk = id => m_modifiedChunks.TryGetValue(id, out ChunkAssetEntry chunk) && chunk.LogicalOffset == 0 && chunk.RangeStart == 0 ? Data(chunk) : null,
+                        Ebx = name => m_modifiedEbx.TryGetValue(name, out EbxAssetEntry ebx) ? Data(ebx) : null,
+                        EbxNames = m_modifiedEbx.Keys,
+                        ResByRid = resRid => Data(ByRid(resRid)),
+                        ResRids = m_modifiedRes.Values.Select(r => r.ResRid),
+                        Game = m_am,
+                        FileSystem = m_fs,
+                        Session = session
+                    });
+                    foreach (Guid id in mesh.Result.LodChunks)
+                        chunkUsers[id] = chunkUsers.TryGetValue(id, out int count) ? count + 1 : 1;
+
+                    mesh.Problem = mesh.Result.LeftAlone;
+                    if (mesh.Result.Res != null)
+                    {
+                        List<(AssetEntry Entry, byte[] Data)> files = new List<(AssetEntry Entry, byte[] Data)> { (res, mesh.Result.Res) };
+                        files.AddRange(mesh.Result.Chunks.Select(c => ((AssetEntry)m_modifiedChunks[c.Key], c.Value)));
+                        files.AddRange(mesh.Result.Cloth.Select(c => ((AssetEntry)ByRid(c.Key), c.Value)));
+
+                        byte[][] compressed = new byte[files.Count][];
+                        WorkerPool.For(files.Count, i => compressed[i] = Utils.CompressFile(files[i].Data));
+                        for (int i = 0; i < files.Count; i++)
+                            mesh.Files.Add(files[i].Entry, (compressed[i], files[i].Data.Length));
+                    }
+                }
+                catch (Exception e)
+                {
+                    mesh.Problem = e.Message;
+                    mesh.Files.Clear();
+                    if (mesh.Result != null)
+                        mesh.Result.StillEmpty |= mesh.Result.PartsFilled > 0;
+                }
+
+                // only the packed data is needed from here on
+                if (mesh.Result != null)
+                {
+                    mesh.Result.Res = null;
+                    mesh.Result.Chunks.Clear();
+                    mesh.Result.Cloth.Clear();
+                }
+                if (mesh.Files.Count > 0 || mesh.Problem != null)
+                    meshes.Add(mesh);
+            }
+
+            HashSet<AssetEntry> written = new HashSet<AssetEntry>();
+            SortedSet<string> filledMods = new SortedSet<string>(), leftMods = new SortedSet<string>();
+            foreach (FilledMesh mesh in meshes)
+            {
+                // a mesh gets all of its files or none
+                if (mesh.Files.Count > 0 && (mesh.Result.LodChunks.Any(id => chunkUsers[id] > 1) || mesh.Files.Keys.Any(written.Contains)))
+                {
+                    mesh.Problem = "it shares its data with another mesh";
+                    mesh.Result.StillEmpty |= mesh.Result.PartsFilled > 0;
+                    mesh.Files.Clear();
+                }
+
+                foreach (KeyValuePair<AssetEntry, (byte[] Data, int Length)> file in mesh.Files)
+                {
+                    AssetEntry entry = file.Key;
+                    written.Add(entry);
+                    ReleaseArchiveRef(entry.Sha1);
+                    entry.Sha1 = Utils.GenerateSha1(file.Value.Data);
+                    entry.Size = file.Value.Data.Length;
+                    AddArchiveRef(entry.Sha1, file.Value.Data);
+
+                    if (entry is ChunkAssetEntry chunk)
+                    {
+                        chunk.LogicalSize = (uint)file.Value.Length;
+                        if (chunk.RangeEnd != 0)
+                            chunk.RangeEnd = (uint)file.Value.Data.Length;
+                    }
+                    else
+                        entry.OriginalSize = file.Value.Length;
+                }
+
+                int parts = mesh.Result?.PartsFilled ?? 0, starts = mesh.Result?.StartsCorrected ?? 0;
+                if (mesh.Files.Count > 0)
+                {
+                    mesh.Res.ResMeta = mesh.Result.Meta;
+                    if (parts > 0)
+                        filledMods.Add(mesh.Mod);
+                    string done = parts > 0 ? $"{parts} part(s) filled" : $"{starts} start number(s) corrected";
+                    m_emptyPartLog.Add(new KeyValuePair<string, string>(mesh.Mod, $"{mesh.Res.Name}: {done}"));
+                }
+                DiagnosticLog.Log($"Empty mesh parts: {mesh.Res.Name} from '{mesh.Mod}', {parts} part(s) filled, {starts} start number(s) corrected{(mesh.Files.Count > 0 ? "" : ", not used")}{(mesh.Problem == null ? "" : ": " + mesh.Problem)}");
+
+                if (mesh.Problem != null)
+                {
+                    bool stillEmpty = mesh.Result?.StillEmpty == true;
+                    if (stillEmpty)
+                        leftMods.Add(mesh.Mod);
+                    m_emptyPartLog.Add(new KeyValuePair<string, string>(mesh.Mod, $"{mesh.Res.Name}: {(stillEmpty ? "still has an empty part" : "left as it is")} ({mesh.Problem})"));
+                }
+            }
+
+            string where = Config.Get<bool>("PrintLog", false) ? "" : " (turn on ModData Build Log in Options to list them)";
+            string Names(SortedSet<string> mods) => string.Join(", ", mods.Take(5)) + (mods.Count > 5 ? $" and {mods.Count - 5} more{where}" : "");
+            if (filledMods.Count > 0)
+                App.Logger.Log("Filled empty mesh parts in {0} mod(s), which could crash the game with ray tracing on: {1}", filledMods.Count, Names(filledMods));
+            if (leftMods.Count > 0)
+                App.Logger.LogWarning("{0} mod(s) still have an empty mesh part, so the game can crash with ray tracing on: {1}", leftMods.Count, Names(leftMods));
         }
 
         // [DAV fix] older mods have no ids on their lists, and the game can crash on that without DEX
