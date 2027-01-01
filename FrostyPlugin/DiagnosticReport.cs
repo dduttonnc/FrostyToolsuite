@@ -783,6 +783,9 @@ namespace Frosty.Core
             };
             if (!string.IsNullOrEmpty(gameFolder))
                 folders.Add(gameFolder);
+            // [DAV fix] Veilguard writes its own here
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard))
+                folders.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "BioWare", "Dragon Age The Veilguard", "CrashDumps"));
 
             List<string> dumps = new List<string>();
             foreach (string folder in folders.Where(Directory.Exists))

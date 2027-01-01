@@ -45,6 +45,7 @@ DAV:
 - With the option off, the log says how many applied mods have no IDs and names the first five
 - New 'Swap Library Group at the Bottom' option (Options > Main Window > Mod Lists), off by default. It moves the Swap Mods or Needs Custom Swap Library group from the top of Available Mods to the very bottom. Your load order stays the same
 - Texture mods no longer get an extra streaming number that the game's own textures don't have. ModData is rebuilt once on the next launch
+- Diagnostic Logging also lists the crash files that Veilguard saves in your Documents folder
 
 v1.8.3 - 2026.12.30.2
 --------
