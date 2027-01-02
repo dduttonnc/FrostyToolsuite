@@ -62,7 +62,7 @@ DAV:
 - With the option off, the log says how many applied mods have no IDs and names the first five
 - New 'Swap Library Group at the Bottom' option (Options > Main Window > Mod Lists), off by default. It moves the Swap Mods or Needs Custom Swap Library group from the top of Available Mods to the very bottom. Your load order stays the same
 - Texture mods use less video memory, about 0.5 GB less with four large retexture mods on. They no longer get an extra streaming number that the game's own textures don't have. ModData is rebuilt once on the next launch
-- Diagnostic Logging also lists the crash files that Veilguard saves in your Documents folder
+- Diagnostic Logging also lists the crash files that Veilguard saves in your Documents folder. Closing the game with Alt+F4 can leave the same exit code as a crash, and the log now says so
 - Applying mods no longer stops with "Object reference not set to an instance of an object" when a mod adds a model or texture to a part of the game that has none of its own, like the empty cape and hair pieces in the character creator
 
 Bug Fixes:
