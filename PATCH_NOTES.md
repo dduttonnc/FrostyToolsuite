@@ -41,6 +41,9 @@ Bug Fixes:
 
 v1.9 (not released yet)
 --------
+UI:
+- New Gamma slider (Options > Appearance) makes the colors of Frosty's windows lighter or darker, for monitors where the shades of a theme are hard to tell apart. The windows follow while you drag it, and Reset brings back the theme's own colors. It works with every theme and layout. Mod pictures keep their colors
+
 QoL:
 - The title bar, the About window, the logs and the crash report name the exact build, such as 1.9.1600 (57ed360b). That is the version with the number of commits and the Git commit. "+ local changes" means it was built with edits that aren't committed
 - The title bar no longer shows the build date. Help > About still does

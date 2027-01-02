@@ -31,6 +31,9 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 ## 1.9 (not released yet)
 
+### UI
+- New Gamma slider makes Frosty's windows lighter or darker, for monitors where a theme is hard to see (Options > Appearance)
+
 ### QoL
 - The title bar, About, the logs and the crash report name the exact build
 - A game drive that stops answering for a moment no longer ends in an error: Frosty tries again by itself, then shows a clear message with a Try Again button

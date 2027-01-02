@@ -1,3 +1,4 @@
+using Frosty.Controls;
 using Frosty.Core.Controls;
 using Frosty.Core.Misc;
 using System;
@@ -175,6 +176,25 @@ namespace Frosty.Core.Windows
             }
 
             layout.PropertyChanged += (s, e) =>
+            {
+                if (e.PropertyName == "Value")
+                    Update();
+            };
+            Update();
+        }
+
+        // [Fork] the colors change while the Gamma slider moves
+        private void FollowGamma(FrostyPropertyGrid pg)
+        {
+            FrostyPropertyGridItemData gamma = pg.Categories.SelectMany(group => group.Children).First(item => item.Name == nameof(ModManagerOptionsData.Gamma));
+
+            void Update()
+            {
+                FrostyThemeManager.SetGamma((double)gamma.Value);
+                FrostyThemeManager.KeepUsualControls(this);
+            }
+
+            gamma.PropertyChanged += (s, e) =>
             {
                 if (e.PropertyName == "Value")
                     Update();
