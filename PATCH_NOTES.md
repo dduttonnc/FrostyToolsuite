@@ -43,12 +43,14 @@ v1.9 (not released yet)
 QoL:
 - The title bar, the About window, the logs and the crash report name the exact build, such as 1.9.1600 (57ed360b). That is the version with the number of commits and the Git commit. "+ local changes" means it was built with edits that aren't committed
 - The title bar no longer shows the build date. Help > About still does
+- If the drive your game is on stops answering for a moment while the game loads, Frosty waits and tries again by itself. If the drive still doesn't answer, a message names the drive and the file and has a Try Again button. Before, this ended in a long error
 
 Performance:
 - Changing the theme or the layout no longer gets slower and slower while the Mod Manager is open. It was worst with hundreds of mods, after scrolling through them
 - Applying a mod while Resources is open no longer builds that tab twice
 
 General:
+- Launch Options no longer lists Origin, since EA shut it down in 2025 and replaced it with the EA app (EADesktop). If you still have Origin picked with Platform Launching on, it stays as it is and is marked as old
 - After you press Rebuild on ModData that was already up to date, the log now says if the old one was any different. If it was, please send us the log
 - Files that mods add are now listed in the same order every time ModData is built. Before, the order changed from build to build. What's in ModData stays the same, so nothing is rebuilt because of this
 
@@ -62,6 +64,8 @@ Bug Fixes:
 - When two mods have the same title, only the one in your pack gets the check mark under Applied. The buttons that show only applied or only unapplied mods get it right too
 - The Themes menu no longer opens and closes by itself until you move the mouse
 - Turning a mod on or off in a duplicated pack no longer does the same in the pack it was made from
+- A drive that drops out while a game loads can no longer leave you with an incomplete cache, which would hide some of the game's files from your mods. The same goes for a full drive while the cache is being saved
+- DAI, DAV, MEA and Dead Space: a translation, or any mod that replaces a game's whole text file, now works together with mods that change single lines of the same text. Before, one of the two was left out, and with the translation loaded last most of the text went back to the game's own language. If both change the same line, your load order decides (tested with DAI text files only, reported by Padme4000)
 
 v1.8.3 - 2026.12.30.2
 --------

@@ -33,11 +33,13 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 ### QoL
 - The title bar, About, the logs and the crash report name the exact build
+- A game drive that stops answering for a moment no longer ends in an error: Frosty tries again by itself, then shows a clear message with a Try Again button
 
 ### Performance
 - Changing the theme or the layout stays fast, also with hundreds of mods and after hours
 
 ### General
+- Origin is gone from Launch Options, since the EA app replaced it
 - The log now says if Rebuild changed anything in your ModData
 
 ### DAV
@@ -49,6 +51,8 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 - When two mods have the same title, only the one in your pack gets the check mark
 - The Themes menu no longer opens and closes by itself
 - Duplicated packs no longer share their ticks with the pack they were made from
+- A drive that drops out or is full can no longer leave an incomplete cache behind
+- DAI, DAV, MEA and Dead Space: translations now work together with mods that change single lines of text, in any load order (tested with DAI text files only)
 
 ## 1.8.3
 

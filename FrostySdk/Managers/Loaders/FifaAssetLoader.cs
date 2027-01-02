@@ -68,7 +68,7 @@ namespace FrostySdk.Managers
                             int chunksOffset = 0;
                             byte[] buffer = null;
 
-                            using (NativeReader reader = new NativeReader(new FileStream(tocPath, FileMode.Open, FileAccess.Read), parent.m_fileSystem.CreateDeobfuscator()))
+                            using (NativeReader reader = new NativeReader(new GameFileStream(tocPath), parent.m_fileSystem.CreateDeobfuscator()))
                             {
                                 uint magic = reader.ReadUInt();
                                 bundlesOffset = reader.ReadInt() - 0x0C;
@@ -126,7 +126,7 @@ namespace FrostySdk.Managers
                                                 int fileOffset = reader.ReadInt();
                                                 int fileSize = reader.ReadInt();
 
-                                                using (NativeReader casReader = new NativeReader(new FileStream(parent.m_fileSystem.ResolvePath(parent.m_fileSystem.GetFilePath(fileIndex & 0x7FFFFFFF)), FileMode.Open, FileAccess.Read)))
+                                                using (NativeReader casReader = new NativeReader(new GameFileStream(parent.m_fileSystem.ResolvePath(parent.m_fileSystem.GetFilePath(fileIndex & 0x7FFFFFFF)))))
                                                 {
                                                     casReader.Position = fileOffset;
                                                     ms.Write(casReader.ReadBytes(fileSize), 0, fileSize);
