@@ -6041,6 +6041,9 @@ namespace Frosty.ModSupport
                     if (!m_archiveData.TryGetValue(res.Sha1, out ArchiveInfo resInfo))
                         continue;
 
+                    // a mod's own mesh goes into every bundle, data that's only added to more of them doesn't, so the two can't change together
+                    bool gameMesh = IsGameCopy(res, m_am.GetResEntry(res.Name));
+
                     MeshRepairService.Result result = repair(new MeshRepairService.Request
                     {
                         Name = res.Name,
@@ -6055,7 +6058,7 @@ namespace Frosty.ModSupport
                                 return null;
                             }
 
-                            if (!m_modifiedChunks.TryGetValue(id, out ChunkAssetEntry chunk) || chunk.ExtraData != null || chunk.LogicalOffset != 0 || chunk.RangeStart != 0)
+                            if (!m_modifiedChunks.TryGetValue(id, out ChunkAssetEntry chunk) || chunk.ExtraData != null || chunk.LogicalOffset != 0 || chunk.RangeStart != 0 || IsGameCopy(chunk, m_am.GetChunkEntry(id)) != gameMesh)
                                 return null;
                             return m_archiveData.TryGetValue(chunk.Sha1, out ArchiveInfo chunkInfo) ? DecompressArchiveData(chunkInfo.Data) : null;
                         },
@@ -6161,6 +6164,8 @@ namespace Frosty.ModSupport
 
             byte[] Data(AssetEntry entry) => entry != null && entry.ExtraData == null && m_archiveData.TryGetValue(entry.Sha1, out ArchiveInfo info) ? DecompressArchiveData(info.Data) : null;
             ResAssetEntry ByRid(ulong resRid) => m_modifiedRes.Values.FirstOrDefault(r => r.ResRid == resRid);
+            // a file that's only added to more bundles stays the game's in all others, so it can't be changed here
+            byte[] OwnData(AssetEntry entry, AssetEntry original) => entry != null && !IsGameCopy(entry, original) ? Data(entry) : null;
             object session = new object();
 
             List<FilledMesh> meshes = new List<FilledMesh>();
@@ -6181,10 +6186,10 @@ namespace Frosty.ModSupport
                         Res = data,
                         Meta = res.ResMeta,
                         // only whole chunks a mod supplies
-                        Chunk = id => m_modifiedChunks.TryGetValue(id, out ChunkAssetEntry chunk) && chunk.LogicalOffset == 0 && chunk.RangeStart == 0 ? Data(chunk) : null,
+                        Chunk = id => m_modifiedChunks.TryGetValue(id, out ChunkAssetEntry chunk) && chunk.LogicalOffset == 0 && chunk.RangeStart == 0 ? OwnData(chunk, m_am.GetChunkEntry(id)) : null,
                         Ebx = name => m_modifiedEbx.TryGetValue(name, out EbxAssetEntry ebx) ? Data(ebx) : null,
                         EbxNames = m_modifiedEbx.Keys,
-                        ResByRid = resRid => Data(ByRid(resRid)),
+                        ResByRid = resRid => OwnData(ByRid(resRid), m_am.GetResEntry(resRid)),
                         ResRids = m_modifiedRes.Values.Select(r => r.ResRid),
                         Game = m_am,
                         FileSystem = m_fs,
