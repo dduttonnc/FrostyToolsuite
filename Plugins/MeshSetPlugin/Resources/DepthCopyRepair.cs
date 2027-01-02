@@ -260,7 +260,8 @@ namespace MeshSetPlugin.Resources
                 }
             }
 
-            if (!restoreEmptied && !meshSet.Lods.Any(lod => plan.Depth.Any(i => lod.Sections[i].VertexCount > 0)))
+            // an emptied one that went through a mod has a single triangle (EmptyPartFill)
+            if (!restoreEmptied && !meshSet.Lods.Any(lod => plan.Depth.Any(i => lod.Sections[i].PrimitiveCount > 1)))
             {
                 plan.LeftAlone = "its depth copies hold nothing, which may be on purpose";
                 return plan;
@@ -661,7 +662,7 @@ namespace MeshSetPlugin.Resources
         }
 
         // the section's positions as numbers, three to a vertex
-        private static float[] PositionFloats(byte[] block, GeometryDeclarationDesc decl, int vertexCount)
+        internal static float[] PositionFloats(byte[] block, GeometryDeclarationDesc decl, int vertexCount)
         {
             int index = FindElement(decl, VertexElementUsage.Pos);
             if (index < 0 || vertexCount == 0)
@@ -834,7 +835,7 @@ namespace MeshSetPlugin.Resources
             return lod.CategorySubsetIndices[category].Contains((byte)section);
         }
 
-        private static int FindElement(GeometryDeclarationDesc decl, VertexElementUsage usage)
+        internal static int FindElement(GeometryDeclarationDesc decl, VertexElementUsage usage)
         {
             for (int i = 0; i < decl.ElementCount; i++)
             {

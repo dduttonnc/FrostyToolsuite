@@ -654,7 +654,8 @@ namespace Frosty.Core
             {
                 case 0: meaning = "normal exit"; break;
                 case 1: meaning = "ended from outside, e.g. Task Manager, or the game reported an error"; break;
-                case 0xC0000005: meaning = "access violation, a crash"; break;
+                // [DAV fix] Alt+F4 can end Veilguard with it too, without a dump
+                case 0xC0000005: meaning = ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard) ? "access violation: a crash, or Alt+F4 if no crash dump is listed below" : "access violation, a crash"; break;
                 case 0xC0000409: meaning = "stack buffer overrun or fail-fast, a crash"; break;
                 case 0xC0000374: meaning = "heap corruption, a crash"; break;
                 case 0xC000001D: meaning = "illegal instruction, a crash"; break;
@@ -783,6 +784,9 @@ namespace Frosty.Core
             };
             if (!string.IsNullOrEmpty(gameFolder))
                 folders.Add(gameFolder);
+            // [DAV fix] Veilguard writes its own here
+            if (ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard))
+                folders.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "BioWare", "Dragon Age The Veilguard", "CrashDumps"));
 
             List<string> dumps = new List<string>();
             foreach (string folder in folders.Where(Directory.Exists))

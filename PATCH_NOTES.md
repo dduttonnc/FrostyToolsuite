@@ -56,9 +56,14 @@ General:
 - Files that mods add are now listed in the same order every time ModData is built. Before, the order changed from build to build. What's in ModData stays the same, so nothing is rebuilt because of this
 
 DAV:
+- Some outfit and body mods no longer crash the game with ray tracing on. Their models have a part without any triangles, and the game can't handle that with ray tracing. Frosty gives each of those parts one tiny triangle while it applies mods, so older mods work without an update from their author. You won't see it in the game, and the mod files aren't changed. Turn it off with 'Fill Empty Mesh Parts' (Options > Dragon Age The Veilguard)
+- If a model can't be corrected, the log names the mod
 - New 'Fill In Missing IDs' option (Options > Dragon Age The Veilguard), off by default. Some older mods, like music mods for Arlathan and Dock Town, crash the game unless DAVExtender (DEX) is installed. Their files have no IDs on their lists, because Frosty only writes those since J-Lyt's December 2025 version. With the option on, Frosty fills them in while it applies mods. Nothing else in the mod changes. Mods with a DEX script still need DEX
 - With the option off, the log says how many applied mods have no IDs and names the first five
 - New 'Swap Library Group at the Bottom' option (Options > Main Window > Mod Lists), off by default. It moves the Swap Mods or Needs Custom Swap Library group from the top of Available Mods to the very bottom. Your load order stays the same
+- Texture mods use less video memory, about 0.5 GB less with four large retexture mods on. They no longer get an extra streaming number that the game's own textures don't have. ModData is rebuilt once on the next launch
+- Diagnostic Logging also lists the crash files that Veilguard saves in your Documents folder. Closing the game with Alt+F4 can leave the same exit code as a crash, and the log now says so
+- Applying mods no longer stops with "Object reference not set to an instance of an object" when a mod adds a model or texture to a part of the game that has none of its own, like the empty cape and hair pieces in the character creator
 
 Bug Fixes:
 - Some mouse and window tools no longer crash Frosty with "Arithmetic operation resulted in an overflow" while the mouse is over one of its windows
