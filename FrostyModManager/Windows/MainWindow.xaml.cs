@@ -4606,6 +4606,7 @@ namespace FrostyModManager
             List<ModResourceInfo> totalResourceList = new List<ModResourceInfo>();
             Dictionary<int, int> resourceIndex = new Dictionary<int, int>();
             List<string> replacementTitles = new List<string>();
+            HashSet<string> fullVersions = new HashSet<string>();
 
             CancellationTokenSource cancelToken = new CancellationTokenSource();
 
@@ -4687,6 +4688,8 @@ namespace FrostyModManager
                                         }
                                     }
                                     else if (resource.IsAdded) primaryAction = ModPrimaryActionType.Add;
+                                    // [Fork] single edits go on top of a full version, only a second full version replaces it
+                                    else if (resource.IsModified && resource is ResResource full && App.PluginManager.GetCustomHandler((ResourceType)full.ResType) is IFullVersionHandler && fullVersions.Add(resource.Name)) primaryAction = ModPrimaryActionType.Merge;
                                     else if (resource.IsModified) primaryAction = ModPrimaryActionType.Modify;
 
                                     totalResourceList[index].AddMod(mod.Filename, mod.ModDetails.Title, primaryAction, resource.AddedBundles);

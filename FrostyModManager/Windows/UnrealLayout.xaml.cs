@@ -34,6 +34,9 @@ namespace FrostyModManager
             CollectionBar.SizeChanged += (s, e) => FitToolbars();
             OrderBar.SizeChanged += (s, e) => FitToolbars();
             FilterBar.SizeChanged += (s, e) => FitFilterBar();
+            CollectionHeader.SizeChanged += (s, e) => FitTabs();
+            foreach (RadioButton tab in PageTabs.Children.OfType<RadioButton>().Concat(CollectionTabs.Children.OfType<RadioButton>()))
+                tab.Checked += (s, e) => FitTabs();
             LoadOrderPage.SizeChanged += (s, e) => ((UnrealColumns)Resources["Columns"]).Fit(LoadOrderPage.ActualWidth);
             LoadOrderKeeper.Child = null;
         }
@@ -69,6 +72,20 @@ namespace FrostyModManager
             FitToolbar(Toolbar.ActualWidth - 16, ToolbarLeft, ToolbarRight);
             FitToolbar(CollectionBar.ActualWidth, CollectionLeft, CollectionRight);
             FitToolbar(OrderBar.ActualWidth, OrderLeft, OrderRight);
+            FitTabs();
+        }
+
+        // tabs lose their name the same way, the open one last
+        private void FitTabs()
+        {
+            Fit(TopBar.ActualWidth - PageTabs.Margin.Left - PageTabs.Margin.Right, TabNames(PageTabs), PageTabs);
+            double button = CollectionMaximize.Visibility == Visibility.Visible ? CollectionMaximize.Width + 4 : 0;
+            Fit(CollectionHeader.ActualWidth - CollectionTabs.Margin.Left - button, TabNames(CollectionTabs), CollectionTabs);
+        }
+
+        private static IEnumerable<UIElement> TabNames(Panel tabs)
+        {
+            return tabs.Children.OfType<RadioButton>().OrderBy(tab => tab.IsChecked == true ? 0 : 1).Select(tab => tab.Template?.FindName("name", tab)).OfType<UIElement>();
         }
 
         // the search box gets a row of its own when the panel is narrow
@@ -81,13 +98,15 @@ namespace FrostyModManager
             Grid.SetColumn(FilterHost, narrow ? 0 : 1);
         }
 
-        private static void FitToolbar(double width, params Panel[] sides)
+        private static void FitToolbar(double width, params Panel[] sides) => Fit(width, sides.SelectMany(Labels), sides);
+
+        private static void Fit(double width, IEnumerable<UIElement> texts, params Panel[] sides)
         {
             if (width <= 0)
                 return;
 
-            List<TextBlock> labels = sides.SelectMany(Labels).ToList();
-            foreach (TextBlock label in labels)
+            List<UIElement> labels = texts.ToList();
+            foreach (UIElement label in labels)
             {
                 label.ClearValue(VisibilityProperty);
                 InvalidateUp(label);
