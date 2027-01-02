@@ -12,7 +12,6 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Shapes;
 using System.Windows.Threading;
 
 namespace FrostyModManager
@@ -32,6 +31,8 @@ namespace FrostyModManager
         private const string LogHeightKey = "UnrealLogHeight";
         private const string UnrealThemeKey = "UnrealLayoutTheme";
         private const string OtherThemeKey = "OtherLayoutsTheme";
+        private const string LineHeightKey = "TitlebarLineHeight";
+        private const string WindowColorKey = "WindowBackground";
 
         private const double NarrowWidth = 640;
         private const double BesideListWidth = 360;
@@ -66,7 +67,7 @@ namespace FrostyModManager
             Grid.SetRowSpan(ui, 2);
             // under the large screenshot
             rootGrid.Children.Insert(rootGrid.Children.IndexOf(v2Root) + 1, ui);
-            unrealMenuHost = new Border();
+            unrealMenuHost = new Border { Margin = new Thickness(26, 0, 0, 0) }; // right of the logo
             unrealTiles = Config.Get<bool>(TilesKey, true);
 
             ui.EnabledClicked += enabledCheckBox_Click;
@@ -99,6 +100,7 @@ namespace FrostyModManager
             appliedModsList.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(OrderList_ScrollChanged));
             foreach (Button button in new[] { clearNewButton, showAvailableButton, showAppliedButton })
                 button.IsVisibleChanged += (s, e) => QueueFitToolbars();
+            FrostyThemeManager.ThemeChanged += (s, e) => ApplyUnrealColor();
         }
 
         private void EnterUnreal()
@@ -112,6 +114,9 @@ namespace FrostyModManager
             MoveTo(menu, unrealMenuHost);
             SetV2(menu, BackgroundProperty, Brushes.Transparent);
             TitleBarContent = unrealMenuHost;
+            Resources[LineHeightKey] = 0.0;
+            ApplyTitleBarLogo();
+            ApplyUnrealColor();
 
             // toolbar
             MoveTo(packsComboBox, ui.PackHost);
@@ -120,19 +125,19 @@ namespace FrostyModManager
             SetV2(packsComboBox, VerticalContentAlignmentProperty, VerticalAlignment.Center);
             SetV2(packsComboBox, MarginProperty, new Thickness(0));
             MoveTo(launchButton, ui.LaunchHost);
-            SetUnrealButton(launchButton, "LaunchButtonStyle");
+            SetUnrealButton(launchButton, IconAndText("play", "\uE768", "Launch", ToolbarIcon), "LaunchButtonStyle");
             MoveTo(toolbarToolsPanel, ui.ToolsHost);
             SetV2(toolbarToolsPanel, MarginProperty, new Thickness(0));
-            SetUnrealButton(buildModDataButton);
-            SetUnrealButton(advancedButton);
+            SetUnrealButton(buildModDataButton, IconAndText("box", null, "Build/Rebuild ModData", ToolbarIcon));
+            StackPanel advanced = IconAndText("wrench", null, "Advanced", ToolbarIcon);
+            advanced.Children.Add(new FrostyLineIcon { Kind = "chevron-down", Width = 12, Height = 12, Margin = new Thickness(6, 1, 0, 0) });
+            SetUnrealButton(advancedButton, advanced);
             MoveTo(createShortcutButton, ui.ToolsHost);
-            SetUnrealButton(createShortcutButton);
+            SetUnrealButton(createShortcutButton, IconAndText("monitor", null, "Desktop Shortcut", ToolbarIcon));
             MoveTo(showAvailableButton, ui.PaneButtonsHost);
             MoveTo(showAppliedButton, ui.PaneButtonsHost);
-            SetUnrealButton(showAvailableButton);
-            SetUnrealButton(showAppliedButton);
-            SetV2(showAvailableText, TextBlock.TextProperty, "Mod Collection");
-            SetV2(showAppliedText, TextBlock.TextProperty, "Load Order");
+            SetUnrealButton(showAvailableButton, IconAndText("picture-in-picture-2", "\uE923", "Mod Collection", ToolbarIcon));
+            SetUnrealButton(showAppliedButton, IconAndText("picture-in-picture-2", "\uE923", "Load Order", ToolbarIcon));
             SetV2(showAvailableButton, ToolTipProperty, "Show the Mod Collection window again");
             SetV2(showAppliedButton, ToolTipProperty, "Show the Load Order window again");
 
@@ -146,6 +151,8 @@ namespace FrostyModManager
             MoveTo(tabControl, ui.PanelTabsHost);
             SetV2(tabControl, StyleProperty, ui.FindResource("PanelTabsStyle"));
             SetV2(appliedModsTabItem, HeaderedContentControl.HeaderProperty, "Load Order");
+            SetV2(appliedModsTabItem, TagProperty, "list-checks");
+            SetV2(conflictsTabItem, TagProperty, "files");
             MoveTo(tabContent, ui.PanelContentHost);
             appliedModsTabItem.Content = ui.LoadOrderPage;
             ui.OrderListHost.Child = appliedTabGrid;
@@ -159,18 +166,20 @@ namespace FrostyModManager
             MoveTo(downButton, ui.OrderLeft, 1);
             MoveTo(removeButton, ui.OrderLeft, 2);
             MoveTo(separatorButton, ui.OrderLeft);
-            SetUnrealButton(upButton, "ToolButtonStyle", IconAndText("\uE74A", "Move Up"));
-            SetUnrealButton(downButton, "ToolButtonStyle", IconAndText("\uE74B", "Move Down"));
-            SetUnrealButton(removeButton, "ToolButtonStyle", IconAndText("\uE711", "Remove from Pack"));
-            SetUnrealButton(separatorButton, "ToolButtonStyle", IconAndText("\uE70F", "New Category"));
+            SetUnrealButton(upButton, IconAndText("arrow-up", "\uE74A", "Move Up"));
+            SetUnrealButton(downButton, IconAndText("arrow-down", "\uE74B", "Move Down"));
+            SetUnrealButton(removeButton, IconAndText("x", "\uE711", "Remove from Pack"));
+            SetUnrealButton(separatorButton, IconAndText("pencil", "\uE70F", "New Category"));
             MoveTo(appliedExpandAllButton, ui.OrderRight);
             MoveTo(appliedCollapseAllButton, ui.OrderRight);
-            SetUnrealButton(appliedExpandAllButton, "IconButtonStyle");
-            SetUnrealButton(appliedCollapseAllButton, "IconButtonStyle");
+            SetUnrealButton(appliedExpandAllButton, null, "IconButtonStyle");
+            SetUnrealButton(appliedCollapseAllButton, null, "IconButtonStyle");
+            SetV2(appliedExpandAllButton, WidthProperty, 28.0);
+            SetV2(appliedCollapseAllButton, WidthProperty, 28.0);
             MoveTo(orderComboBox, ui.OrderRight);
             SetV2(orderComboBox, HeightProperty, 26.0);
             SetV2(orderComboBox, VerticalContentAlignmentProperty, VerticalAlignment.Center);
-            SetV2(orderComboBox, WidthProperty, 112.0);
+            SetV2(orderComboBox, WidthProperty, 100.0);
             SetV2(orderComboBox, MarginProperty, new Thickness(8, 0, 0, 0));
             updateAppliedModDescription();
 
@@ -179,14 +188,16 @@ namespace FrostyModManager
             MoveTo(addModButton, ui.CollectionLeft);
             MoveTo(uninstallModButton, ui.CollectionLeft);
             MoveTo(clearNewButton, ui.CollectionLeft);
-            SetUnrealButton(installModButton);
-            SetUnrealButton(uninstallModButton);
-            SetUnrealButton(addModButton);
+            StackPanel apply = IconAndText("arrow-up", "\uE74A", "Apply Mod(s)");
+            ((FrameworkElement)apply.Children[0]).LayoutTransform = new RotateTransform(90); // the icon fonts have no arrow to the right
+            SetUnrealButton(installModButton, IconAndText("file-plus-2", "\uE8E5", "Add Mod(s)"));
+            SetUnrealButton(uninstallModButton, IconAndText("trash-2", "\uE74D", "Uninstall Mod(s)"));
+            SetUnrealButton(addModButton, apply);
             SetUnrealButton(clearNewButton);
             MoveTo(availableExpandAllButton, ui.CollectionRight);
             MoveTo(availableCollapseAllButton, ui.CollectionRight);
-            SetUnrealButton(availableExpandAllButton, "IconButtonStyle");
-            SetUnrealButton(availableCollapseAllButton, "IconButtonStyle");
+            SetUnrealButton(availableExpandAllButton, null, "IconButtonStyle");
+            SetUnrealButton(availableCollapseAllButton, null, "IconButtonStyle");
             SetV2(availableExpandAllButton, VisibilityProperty, Visibility.Visible);
             SetV2(availableCollapseAllButton, VisibilityProperty, Visibility.Visible);
             MoveTo(availableModsFilterTextBox, ui.SearchHost);
@@ -196,17 +207,11 @@ namespace FrostyModManager
             MoveTo(appliedModsFilterButton, ui.FilterHost);
             MoveTo(notAppliedModsFilterButton, ui.FilterHost);
             MoveTo(rootDescriptionFilterButton, ui.FilterHost);
+            SetUnrealButton(appliedModsFilterButton, new FrostyLineIcon { Kind = "check", Glyph = "\uE73E" }, "IconButtonStyle");
+            SetUnrealButton(notAppliedModsFilterButton, new FrostyLineIcon { Kind = "x", Glyph = "\uE711" }, "IconButtonStyle");
+            SetUnrealButton(rootDescriptionFilterButton, new FrostyLineIcon { Kind = "file" }, "IconButtonStyle");
             foreach (ToggleButton button in new[] { appliedModsFilterButton, notAppliedModsFilterButton, rootDescriptionFilterButton })
-            {
-                SetUnrealButton(button, "IconButtonStyle");
                 SetV2(button, MarginProperty, new Thickness(0, 0, 2, 0));
-
-                // the icons turn into the accent color when pressed, which is the button's own color here
-                DependencyObject icon = (DependencyObject)button.Content;
-                DependencyProperty color = icon is TextBlock ? TextBlock.ForegroundProperty : Shape.FillProperty;
-                SaveValue(v2Saved, icon, color);
-                BindingOperations.SetBinding(icon, color, new Binding("Foreground") { Source = button });
-            }
             MoveTo(v2SortComboBox, ui.SortHost);
             SetV2(v2SortComboBox, HeightProperty, 26.0);
             SetV2(v2SortComboBox, VerticalContentAlignmentProperty, VerticalAlignment.Center);
@@ -219,6 +224,7 @@ namespace FrostyModManager
             MoveTo(availableModsList, v2LibraryListHost);
             MoveTo(notInstalledDrawer, v2DrawerHost);
             SetV2(availableModsList, ListView.ViewProperty, availableGridView);
+            SetV2(availableGridView, GridView.ColumnHeaderContainerStyleProperty, ui.FindResource("ColumnNameStyle"));
             SetV2(availableModsList, ItemsControl.ItemTemplateProperty, null);
             SetV2(availableModsList, ItemsControl.ItemContainerStyleProperty, FindResource("ModTooltipListViewItemStyle"));
             SetV2(availableModsList, ScrollViewer.HorizontalScrollBarVisibilityProperty, ScrollBarVisibility.Auto);
@@ -275,6 +281,9 @@ namespace FrostyModManager
             ClearTabStyles();
             ApplyOrderStyle();
             TitleBarContent = null;
+            Resources.Remove(LineHeightKey);
+            ApplyTitleBarLogo();
+            ApplyUnrealColor();
             Resources["NoModIconImage"] = noModIcon;
             ui.DetailsHost.Child = null;
             detailsMod = null;
@@ -323,27 +332,64 @@ namespace FrostyModManager
                 Dispatcher.BeginInvoke(new Action(ui.FitToolbars), DispatcherPriority.Loaded);
         }
 
-        private void SetUnrealButton(ButtonBase button, string style = "ToolButtonStyle", object content = null)
+        #region -- Buttons --
+
+        // the sizes of the Editor's icons
+        private const double ToolbarIcon = 17;
+        private const double PanelIcon = 15;
+
+        private void SetUnrealButton(ButtonBase button, object content = null, string style = "ToolButtonStyle")
         {
+            bool iconOnly = style == "IconButtonStyle";
             SetV2(button, StyleProperty, ui.FindResource(style));
             SetV2(button, HeightProperty, 28.0);
-            SetV2(button, WidthProperty, style == "IconButtonStyle" ? 30.0 : double.NaN);
-            SetV2(button, PaddingProperty, style == "IconButtonStyle" ? new Thickness(0) : style == "LaunchButtonStyle" ? new Thickness(14, 0, 16, 0) : new Thickness(9, 0, 10, 0));
+            SetV2(button, WidthProperty, iconOnly ? 30.0 : double.NaN);
+            SetV2(button, PaddingProperty, iconOnly ? new Thickness(0) : style == "LaunchButtonStyle" ? new Thickness(13, 0, 15, 0) : new Thickness(9, 0, 9, 0));
             SetV2(button, MarginProperty, new Thickness(0));
             if (content != null)
                 SetV2(button, ContentProperty, content);
         }
 
-        private static StackPanel IconAndText(string glyph, string text)
+        private static StackPanel IconAndText(string icon, string glyph, string text, double size = PanelIcon)
         {
-            TextBlock icon = new TextBlock { Text = glyph };
-            icon.SetResourceReference(StyleProperty, "GlyphTextStyle");
-            icon.SetResourceReference(TextBlock.ForegroundProperty, "IconBrush");
             StackPanel panel = new StackPanel { Orientation = Orientation.Horizontal };
-            panel.Children.Add(icon);
+            panel.Children.Add(new FrostyLineIcon { Kind = icon, Glyph = glyph, Width = size, Height = size });
             panel.Children.Add(new TextBlock { Text = text, Margin = new Thickness(7, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
             return panel;
         }
+
+        #endregion
+
+        #region -- Title bar --
+
+        // the large logo of the layout stands in for the small one
+        private void ApplyTitleBarLogo()
+        {
+            if (!(Template?.FindName("windowIcon", this) is UIElement logo))
+                return;
+            if (unreal)
+                logo.Visibility = Visibility.Hidden;
+            else
+                logo.ClearValue(VisibilityProperty);
+        }
+
+        // the Workbench theme has one color for the window and its panels, no tab would show on it
+        private void ApplyUnrealColor()
+        {
+            if (Resources.Contains(WindowColorKey))
+                Resources.Remove(WindowColorKey);
+            if (unreal && FindResource(WindowColorKey) is SolidColorBrush window && FindResource("SurfaceBrush") is SolidColorBrush panel && window.Color == panel.Color)
+                Resources[WindowColorKey] = FindResource("TitlebarBackground");
+        }
+
+        // a new look brings a new title bar
+        public override void OnApplyTemplate()
+        {
+            base.OnApplyTemplate();
+            ApplyTitleBarLogo();
+        }
+
+        #endregion
 
         #region -- Pages --
 
@@ -408,7 +454,6 @@ namespace FrostyModManager
             Grid.SetRow(ui.CollectionPanel, listsBeside ? 0 : 2);
             Grid.SetRowSpan(ui.CollectionPanel, listsBeside ? 3 : 1);
             Grid.SetRowSpan(ui.LoadOrderPanel, listsBeside ? 3 : 1);
-            ui.CollectionHeader.Height = listsBeside ? 31 : 29;
 
             bool twoRows = floating ? sideBelow : !listsBeside && !orderOnly && !collectionOnly;
             ui.RowSplitter.Visibility = twoRows ? Visibility.Visible : Visibility.Collapsed;
@@ -562,6 +607,7 @@ namespace FrostyModManager
             ui.NotInstalledTab.Visibility = InputFolders.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             if (InputFolders.Count == 0 && ui.NotInstalledTab.IsChecked == true)
                 ui.CollectionTab.IsChecked = true;
+            QueueFitToolbars();
         }
 
         private void ApplyLowerTab()
@@ -665,7 +711,7 @@ namespace FrostyModManager
         private string DetailsPackText()
         {
             FrostyAppliedMod applied = selectedPack?.Find(detailsMod);
-            return applied == null ? "No" : applied.IsEnabled ? "Yes, number " + applied.ModIndex : "Yes, number " + applied.ModIndex + ", turned off";
+            return applied == null ? "No" : "Yes, # " + applied.ModIndex + " in the load order" + (applied.IsEnabled ? "" : ", turned off");
         }
 
         #endregion
