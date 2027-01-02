@@ -12,7 +12,7 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 
 ### UI
 - New Original layout: the look Frosty had before the themes, with every newer feature (Options > Appearance)
-- New Unreal layout: load order on top, your mods as picture tiles or a list, details and log on the right. The two lists can also be side by side, and the tiles come in three sizes (Options > Appearance)
+- New Unreal layout: load order on top, your mods as picture tiles or a list, details and log on the right, with the look of the Editor's Unreal layout. The two lists can also be side by side, and the tiles come in three sizes (Options > Appearance)
 - New Unreal theme. The Unreal layout remembers its own theme
 - New Workbench layout: two plain tables, your mods on the left and the load order on the right, with the details below it (Options > Appearance)
 - New Workbench theme. The Workbench layout remembers its own theme too
@@ -53,6 +53,7 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 - Some mouse and window tools no longer crash Frosty with an overflow error
 - When two mods have the same title, only the one in your pack gets the check mark
 - The Themes menu no longer opens and closes by itself
+- The numbers in Applied Mods no longer disappear after you make the window narrower
 - Duplicated packs no longer share their ticks with the pack they were made from
 - A drive that drops out or is full can no longer leave an incomplete cache behind
 - DAI, DAV, MEA and Dead Space: translations now work together with mods that change single lines of text, in any load order (tested with DAI text files only)

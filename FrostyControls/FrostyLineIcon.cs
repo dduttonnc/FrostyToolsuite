@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Documents;
 using System.Windows.Media;
@@ -33,6 +34,16 @@ namespace Frosty.Controls
             set => SetValue(IsFilledProperty, value);
         }
 
+        // the same icon in the icon fonts, drawn instead while the Icons option is on another set
+        public static readonly DependencyProperty GlyphProperty = DependencyProperty.Register("Glyph", typeof(string), typeof(FrostyLineIcon), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender, (d, e) => ((FrostyLineIcon)d).SetResourceReference(FontProperty, "IconFontFamily")));
+        public string Glyph
+        {
+            get => (string)GetValue(GlyphProperty);
+            set => SetValue(GlyphProperty, value);
+        }
+
+        private static readonly DependencyProperty FontProperty = DependencyProperty.Register("Font", typeof(FontFamily), typeof(FrostyLineIcon), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
         public static readonly DependencyProperty ForegroundProperty = TextElement.ForegroundProperty.AddOwner(typeof(FrostyLineIcon), new FrameworkPropertyMetadata(Brushes.White, FrameworkPropertyMetadataOptions.Inherits | FrameworkPropertyMetadataOptions.AffectsRender));
         public Brush Foreground
         {
@@ -65,6 +76,13 @@ namespace Frosty.Controls
             double scale = Math.Min(ActualWidth, ActualHeight) / Drawn;
             if (string.IsNullOrEmpty(Kind) || scale <= 0)
                 return;
+            if (Glyph != null && FrostyIconSet.Current != FrostyIconSet.Lucide && GetValue(FontProperty) is FontFamily font)
+            {
+                // the fonts fill their box, the shapes leave a margin
+                FormattedText text = new FormattedText(Glyph, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(font, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal), Drawn * scale * 0.88, Foreground, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+                context.DrawText(text, new Point((ActualWidth - text.Width) / 2, (ActualHeight - text.Height) / 2));
+                return;
+            }
             Pen pen = new Pen(Foreground, Line / scale) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
             context.PushTransform(new MatrixTransform(scale, 0, 0, scale, (ActualWidth - Drawn * scale) / 2, (ActualHeight - Drawn * scale) / 2));
             context.DrawGeometry(IsFilled ? Foreground : null, pen, GetShape(Kind));
@@ -75,10 +93,13 @@ namespace Frosty.Controls
         {
             { "app-window", "M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2zM14 4v4M18 4v4M2 8h20" },
             { "archive", "M3 3h18a1 1 0 0 1 1 1v3a1 1 0 0 1 -1 1h-18a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1zM4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4" },
+            { "arrow-down", "M12 5v14M19 12l-7 7-7-7" },
             { "arrow-down-to-line", "M12 17V3M6 11l6 6 6-6M19 21H5" },
             { "arrow-left", "M12 19l-7-7 7-7M19 12H5" },
+            { "arrow-left-right", "M8 3L4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4" },
             { "arrow-left-to-line", "M3 19V5M13 6l-6 6 6 6M7 12h14" },
             { "arrow-right", "M5 12h14M12 5l7 7-7 7" },
+            { "arrow-up", "M5 12l7-7 7 7M12 19V5" },
             { "arrow-up-to-line", "M5 3h14M18 13l-6-6-6 6M12 7v14" },
             { "audio-lines", "M2 10v3M6 6v11M10 3v18M14 8v7M18 5v13M22 10v3" },
             { "binary", "M16 14h0a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h0a2 2 0 0 1 -2 -2v-2a2 2 0 0 1 2 -2zM8 4h0a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h0a2 2 0 0 1 -2 -2v-2a2 2 0 0 1 2 -2zM6 20h4M14 10h4M6 14h2v6M14 4h2v6" },
@@ -238,6 +259,7 @@ namespace Frosty.Controls
             { "wand-sparkles", "M21.64 3.64l-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72M14 7l3 3M5 6v4M19 14v4M10 2v2M7 8H3M21 16h-4M11 3H9" },
             { "whole-word", "M4 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M10 9v6M14 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M14 7v8M22 17v1c0 .5-.5 1-1 1H3c-.5 0-1-.5-1-1v-1" },
             { "workflow", "M5 3h4a2 2 0 0 1 2 2v4a2 2 0 0 1 -2 2h-4a2 2 0 0 1 -2 -2v-4a2 2 0 0 1 2 -2zM7 11v4a2 2 0 0 0 2 2h4M15 13h4a2 2 0 0 1 2 2v4a2 2 0 0 1 -2 2h-4a2 2 0 0 1 -2 -2v-4a2 2 0 0 1 2 -2z" },
+            { "wrench", "M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z" },
             { "x", "M18 6 6 18M6 6l12 12" },
             { "x-square", "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM15 9l-6 6M9 9l6 6" }
         };

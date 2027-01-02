@@ -99,7 +99,7 @@ namespace FrostyModManager.Controls
             if (!buildingWhenIdle)
                 WaitForIdle();
             buildingWhenIdle = false;
-            return new Size(width, total);
+            return new Size(Math.Min(width, constraint.Width), total); // the far rows still have their old width
         }
 
         private void WaitForIdle()
