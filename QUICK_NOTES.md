@@ -50,6 +50,7 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 - Some mouse and window tools no longer crash Frosty with an overflow error
 - When two mods have the same title, only the one in your pack gets the check mark
 - The Themes menu no longer opens and closes by itself
+- The numbers in Applied Mods no longer disappear after you make the window narrower
 - Duplicated packs no longer share their ticks with the pack they were made from
 - A drive that drops out or is full can no longer leave an incomplete cache behind
 - DAI, DAV, MEA and Dead Space: translations now work together with mods that change single lines of text, in any load order (tested with DAI text files only)

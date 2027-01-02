@@ -64,6 +64,7 @@ Bug Fixes:
 - Some mouse and window tools no longer crash Frosty with "Arithmetic operation resulted in an overflow" while the mouse is over one of its windows
 - When two mods have the same title, only the one in your pack gets the check mark under Applied. The buttons that show only applied or only unapplied mods get it right too
 - The Themes menu no longer opens and closes by itself until you move the mouse
+- The numbers on the right of Applied Mods no longer disappear after you make the window or the list narrower. It happened with long mod names and came with 1.8.2
 - Turning a mod on or off in a duplicated pack no longer does the same in the pack it was made from
 - A drive that drops out while a game loads can no longer leave you with an incomplete cache, which would hide some of the game's files from your mods. The same goes for a full drive while the cache is being saved
 - DAI, DAV, MEA and Dead Space: a translation, or any mod that replaces a game's whole text file, now works together with mods that change single lines of the same text. Before, one of the two was left out, and with the translation loaded last most of the text went back to the game's own language. If both change the same line, your load order decides (tested with DAI text files only, reported by Padme4000)
