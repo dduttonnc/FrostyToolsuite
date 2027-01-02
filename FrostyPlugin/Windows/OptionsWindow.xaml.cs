@@ -958,7 +958,7 @@ namespace Frosty.Core.Windows
             new[] { "Mods & ModData", nameof(ConfirmStopApply), nameof(WarnModConflicts), nameof(ReportOtherGameVersions), nameof(ShowWarningsAgain), nameof(MinFreeSpace), nameof(MaxCasFileSize), nameof(UseAltSymLink) },
             new[] { "Mods & ModData/Mod Folders", nameof(UseCustomModsDirectory), nameof(CustomModsDirectory), nameof(InputModFolders), nameof(InputDuplicates), nameof(KeepDrawerOpen) },
             new[] { "Logging", nameof(PrintLog), nameof(DiagnosticLogging), nameof(AutoLogCleanup), nameof(LogCleanupDays) },
-            new[] { "Theme", nameof(Layout), nameof(Theme), nameof(IconSet), nameof(FontSize), nameof(ColumnDividers), nameof(CenterPaneArt) },
+            new[] { "Theme", nameof(Layout), nameof(Theme), nameof(Gamma), nameof(IconSet), nameof(FontSize), nameof(ColumnDividers), nameof(CenterPaneArt) },
             new[] { "Dragon Age Day", nameof(DragonAgeDayTheme), nameof(DragonAgeDaySplash) },
             new[] { "Main Window", nameof(FloatingPanes), nameof(MovePanesTogether), nameof(ToolbarTools), nameof(ShortcutButton), nameof(LogWrap), nameof(SmoothResize) },
             new[] { "Main Window/Mod Lists", nameof(ModTooltips), nameof(FollowSelection), nameof(HighlightNewMods), nameof(FilterAsYouType), nameof(RootDescriptionGroup), nameof(RootDescriptionGroupLast), nameof(ManualCategories) },
@@ -1238,6 +1238,22 @@ namespace Frosty.Core.Windows
             FrostyFontScale.Apply(int.Parse(value) / 100.0);
         }
 
+        // [Fork] the windows follow while the slider moves, see OptionsWindow.FollowGamma
+        [Category("Interface")]
+        [DisplayName("Gamma")]
+        [Description("Changes the brightness of Frosty's windows, for monitors where the shades of a theme are hard to tell apart. Higher is lighter, lower is darker, and 1.00 is the theme's own colors. Works with every theme and layout. Mod pictures keep their colors.")]
+        [EbxFieldMeta(EbxFieldType.Float64)]
+        [Editor(typeof(FrostyGammaEditor))]
+        public double Gamma { get; set; } = 1;
+
+        private static double GetGamma()
+        {
+            double value = Config.Get<double>("Gamma", 1);
+            return value >= FrostyThemeManager.MinGamma && value <= FrostyThemeManager.MaxGamma ? value : 1;
+        }
+
+        public static void ApplyGamma() => FrostyThemeManager.SetGamma(GetGamma());
+
         // [Fork] off gives the old Log tab: one line per entry with a scroll bar along the bottom
         [Category("Interface")]
         [DisplayName("Wrap Log Text")]
@@ -1321,6 +1337,7 @@ namespace Frosty.Core.Windows
             ReportOtherGameVersions = Config.Get<bool>("ReportOtherGameVersions", false);
             DragonAgeDaySplash = Config.Get<bool>("DragonAgeDaySplash", true);
             LogWrap = Config.Get<bool>("LogWrap", true);
+            Gamma = GetGamma();
             FloatingPanes = Config.Get<bool>("FloatingPanes", false);
             MovePanesTogether = Config.Get<bool>("FloatingPanesMoveTogether", false);
 
@@ -1387,6 +1404,8 @@ namespace Frosty.Core.Windows
             Config.Add("UILayout", Layout.SelectedValue);
             Config.Add("IconSet", IconSet.SelectedValue);
             Config.Add("FontSize", FontSize.SelectedValue);
+            Config.Add("Gamma", Gamma);
+            ApplyGamma();
             ApplyIconSet();
             ApplyFontSize();
             ApplyModTooltips();
@@ -1843,6 +1862,10 @@ namespace Frosty.Core.Windows
                 Config.Save();
 
             SharedConfig.Changed -= SharedConfig_Changed;
+
+            // without a save the slider only tried the colors
+            if (!isEditor)
+                ModManagerOptionsData.ApplyGamma();
         }
 
         private void OptionsWindow_Loaded(object sender, RoutedEventArgs e)
@@ -1926,7 +1949,10 @@ namespace Frosty.Core.Windows
                 pages.Add(new KeyValuePair<string, FrostyPropertyGrid>(header, pg));
 
                 if (optionData is ModManagerOptionsData)
+                {
                     LockThemes(pg);
+                    FollowGamma(pg);
+                }
                 AddSidebarPage(header, pg, optionData);
             }
 

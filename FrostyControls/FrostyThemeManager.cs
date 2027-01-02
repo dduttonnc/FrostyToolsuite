@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
+using System.Windows.Media;
 
 namespace Frosty.Controls
 {
@@ -45,9 +46,82 @@ namespace Frosty.Controls
         private static ResourceDictionary appliedTheme;
         private static string lookTheme;
         private static ResourceDictionary lookControls;
+        private static ResourceDictionary gammaColors;
         private static bool changingTogether;
 
         public static bool HasLook => lookControls != null;
+
+        // [Fork] 1 shows a theme's own colors. Higher makes dark colors lighter and lower makes them darker, like the gamma of a monitor
+        public const double MinGamma = 0.7;
+        public const double MaxGamma = 1.5;
+        public static double Gamma { get; private set; } = 1;
+
+        public static void SetGamma(double gamma)
+        {
+            if (gamma == Gamma)
+                return;
+
+            Gamma = gamma;
+            if (appliedTheme == null)
+                return;
+
+            ChangeTogether(() =>
+            {
+                AddGamma();
+                FrostyIconSet.Refresh();
+            });
+            ThemeChanged?.Invoke(null, EventArgs.Empty);
+        }
+
+        // the changed colors are a list of their own on top of the theme. At 1 there is none
+        private static void AddGamma()
+        {
+            ResourceDictionary resources = Application.Current.Resources;
+            if (gammaColors != null)
+                resources.MergedDictionaries.Remove(gammaColors);
+            gammaColors = null;
+            if (Gamma == 1)
+                return;
+
+            ResourceDictionary colors = new ResourceDictionary();
+            foreach (ResourceDictionary source in new[] { appliedTheme, lookControls })
+            {
+                foreach (string key in source?.Keys.OfType<string>() ?? Enumerable.Empty<string>())
+                {
+                    object value = source[key];
+                    if (value is Color || value is SolidColorBrush || value is GradientBrush)
+                        colors[key] = WithGamma(value);
+                }
+            }
+            resources.MergedDictionaries.Add(colors);
+            gammaColors = colors;
+        }
+
+        private static object WithGamma(object value)
+        {
+            if (Gamma == 1)
+                return value;
+
+            byte Channel(byte channel) => (byte)Math.Round(255 * Math.Pow(channel / 255.0, 1 / Gamma));
+            Color Changed(Color color) => Color.FromArgb(color.A, Channel(color.R), Channel(color.G), Channel(color.B));
+
+            if (value is Color plain)
+                return Changed(plain);
+
+            Brush brush = (value as Brush)?.Clone();
+            if (brush is SolidColorBrush solid)
+                solid.Color = Changed(solid.Color);
+            else if (brush is GradientBrush gradient)
+            {
+                foreach (GradientStop stop in gradient.GradientStops)
+                    stop.Color = Changed(stop.Color);
+            }
+            else
+                return value;
+
+            brush.Freeze();
+            return brush;
+        }
 
         // [Fork] each change to the application's resources goes through every element of every window, so a switch makes them all at once
         public static void ChangeTogether(Action change)
@@ -93,6 +167,7 @@ namespace Frosty.Controls
                     ReadAllCopies(app.Resources, new HashSet<object>(controls.Keys.OfType<string>()));
                 }
                 lookControls = controls;
+                AddGamma();
                 FrostyIconSet.Refresh();
             });
         }
@@ -107,7 +182,7 @@ namespace Frosty.Controls
             {
                 object value = FindUsual(Application.Current.Resources, key);
                 if (value != null)
-                    window.Resources[key] = value;
+                    window.Resources[key] = WithGamma(value);
             }
         }
 
@@ -115,7 +190,7 @@ namespace Frosty.Controls
         public static void UsePopupBar(FrameworkElement window)
         {
             if (lookControls?["PopupBarBrush"] is object bar)
-                window.Resources["SurfaceAltBrush"] = bar;
+                window.Resources["SurfaceAltBrush"] = WithGamma(bar);
         }
 
         private static object FindUsual(ResourceDictionary resources, object key)
@@ -123,7 +198,7 @@ namespace Frosty.Controls
             for (int i = resources.MergedDictionaries.Count - 1; i >= 0; i--)
             {
                 ResourceDictionary merged = resources.MergedDictionaries[i];
-                if (merged != lookControls && merged.Contains(key))
+                if (merged != lookControls && merged != gammaColors && merged.Contains(key))
                     return merged[key];
             }
             return null;
@@ -169,6 +244,7 @@ namespace Frosty.Controls
 
                 appliedTheme = theme;
                 CurrentTheme = themeName;
+                AddGamma();
                 FrostyIconSet.Refresh();
             });
             ThemeChanged?.Invoke(null, EventArgs.Empty);

@@ -264,6 +264,7 @@
     <Compile Include="Controls\Editors\FrostyCustomComboDataEditor.cs" />
     <Compile Include="Controls\Editors\FrostyEnumEditor.cs" />
     <Compile Include="Controls\Editors\FrostyFolderPathEditor.cs" />
+    <Compile Include="Controls\Editors\FrostyGammaEditor.cs" />
     <Compile Include="Controls\Editors\FrostyGuidEditor.cs" />
     <Compile Include="Controls\Editors\FrostyImagePathEditor.cs" />
     <Compile Include="Controls\Editors\FrostyLinearTransformEditor.cs" />

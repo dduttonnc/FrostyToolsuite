@@ -1418,6 +1418,21 @@
         </Setter>
     </Style>
 
+    <!-- FrostyGammaControl -->
+    <Style TargetType="{x:Type editors:FrostyGammaControl}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type editors:FrostyGammaControl}">
+                    <DockPanel Height="19">
+                        <TextBlock Text="{Binding Path=Value, StringFormat=0.00, RelativeSource={RelativeSource TemplatedParent}}" Width="30" Margin="4,0,0,0" VerticalAlignment="Center"/>
+                        <Button x:Name="PART_Reset" DockPanel.Dock="Right" Content="Reset" Padding="8,0" Margin="6,0,0,0" ToolTip="Back to 1.00, the colors of the theme"/>
+                        <Slider x:Name="PART_Slider" Minimum="0.7" Maximum="1.5" TickFrequency="0.05" SmallChange="0.05" LargeChange="0.1" IsSnapToTickEnabled="True"/>
+                    </DockPanel>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- FrostyAssetEditor -->
     <Style TargetType="{x:Type local:FrostyAssetEditor}">
         <Setter Property="Template">
