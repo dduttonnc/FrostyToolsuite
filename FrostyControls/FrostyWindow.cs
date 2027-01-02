@@ -89,6 +89,9 @@ namespace Frosty.Controls
         [DllImport("Shcore.dll", EntryPoint = "SetProcessDpiAwareness")]
         public static extern int SetProcessDpiAwareness(int value);
 
+        [DllImport("user32.dll", EntryPoint = "SendMessageW")]
+        public static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+
         [DllImport("user32.dll", EntryPoint = "MonitorFromWindow")]
         public static extern IntPtr MonitorFromWindow(IntPtr handle, Int32 flags);
 
@@ -314,12 +317,14 @@ namespace Frosty.Controls
         private const int WM_GETOBJECT = 0x003D;
         private const int WM_NCCALCSIZE = 0x0083;
         private const int WM_NCHITTEST = 0x0084;
+        private const int WM_NCRBUTTONUP = 0x00A5;
         private const int WM_SIZING = 0x0214;
         private const int WM_ENTERSIZEMOVE = 0x0231;
         private const int WM_EXITSIZEMOVE = 0x0232;
         private const int DWMWA_CAPTION_COLOR = 35;
         private const int WVR_VALIDRECTS = 0x0400;
         private const int WVR_REDRAW = 0x0300;
+        private const int HTCLIENT = 1;
         private const int HTLEFT = 10;
         private const int HTRIGHT = 11;
         private const int HTTOP = 12;
@@ -332,6 +337,7 @@ namespace Frosty.Controls
         // test switches: -resizetest1 only changes the client area, -resizetest2 only waits for the screen refresh
         private static readonly int resizeTest = Array.IndexOf(Environment.GetCommandLineArgs(), "-resizetest1") >= 0 ? 1 : (Array.IndexOf(Environment.GetCommandLineArgs(), "-resizetest2") >= 0 ? 2 : 0);
         private bool isSmoothEdge;
+        private bool isPlaceSent;
 
         // [Fork] the border of the window beside it is pulled, and this one gives way
         public bool IsSizedAlong { get; set; }
@@ -353,6 +359,28 @@ namespace Frosty.Controls
             {
                 handled = true;
                 return IntPtr.Zero;
+            }
+
+            // [Fork] some programs send a place above the main monitor without its sign, and .NET's window frame throws an overflow error on it
+            if (msg == WM_NCHITTEST || msg == WM_NCRBUTTONUP)
+            {
+                IntPtr place = new IntPtr(unchecked((int)lParam.ToInt64()));
+                if (place != lParam)
+                {
+                    handled = true;
+                    // a tool that sits in the window itself could take the sign away again every time
+                    if (isPlaceSent)
+                        return new IntPtr(msg == WM_NCHITTEST ? HTCLIENT : 0);
+                    isPlaceSent = true;
+                    try
+                    {
+                        return Native.SendMessage(hwnd, msg, wParam, place);
+                    }
+                    finally
+                    {
+                        isPlaceSent = false;
+                    }
+                }
             }
 
             if (msg == WM_SIZING)

@@ -23,7 +23,7 @@ Launch plugins (Launch Platform, DatapathFix) run before it, only when launching
 
 - `<patch folder>\mods.json` is missing, or its list differs from the applied mods. Each entry has the mod's name, version, category, file name and a hash made of the file's size and last write time. For legacy mods (converted .daimods too) the hash also covers the `_NN.archive` files, and for a collection the mods it lists and their archives. The list is made before the mods are read, so a mod file replaced during a build is picked up next time.
 - The game was patched: the `head` in ModData's layout.toc isn't the game's (`IsSamePatch`). The old ModData folder is deleted.
-- `<patch folder>\moddata_version.txt` doesn't match. Its first line is the game's `DataVersions.ModDataVersion`, plus a few words for some options that change what is written (DAI, DAV, NFS Unbound and SWBF2, see `ModDataMarker`). Its second line stamps mods.json's time and size, so ModData that another Frosty version rebuilt is caught too.
+- `<patch folder>\moddata_version.txt` doesn't match. Its first line is the game's `DataVersions.ModDataVersion`, plus a few words for some options that change what is written (DAI, DAV, NFS Unbound and SWBF2, see `ModDataMarker`). Its second line stamps mods.json's time and size, so ModData that another Frosty version rebuilt is caught too. Lines three and four are only for the log line after Rebuild: hashes of what the mods change and of the files that were written.
 - One of ModData's links to the game's data is missing or broken.
 - Rebuild was asked for.
 

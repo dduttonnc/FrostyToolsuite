@@ -38,6 +38,7 @@ The plugin projects are SDK-style. On a PC with only a newer .NET SDK installed,
 
 - Use **Rebuild Solution**. A plain Build has skipped changed projects before, FrostySdk in particular.
 - FrostyShaders runs `Shaders\Compile.bat` only in Developer - Debug, and nothing else depends on it. The batch file uses the `fxc.exe` committed in `Shaders`, then runs FrostyCmd with a hard-coded game path from the original authors' PC, so it fails on other PCs. That's harmless: FrostyCore embeds the committed `FrostyPlugin\Shaders.bin`, and the batch file never updates it. Rebuilding that file isn't documented yet.
+- FrostyCore asks Git for the commit at every build and adds it to the version in the logs, About and the crash report (`FrostyPlugin/GitVersion.targets`). Edits that aren't committed add "+ local changes", so commit before you build a release. Without Git, or from a source zip, it builds too and says "commit unknown".
 - Don't retarget FrostyHash if Visual Studio offers to. It needs v143.
 - After changing anything that affects what Frosty writes for a game, raise its number in `FrostySdk/DataVersions.cs` so players' caches or ModData rebuild once (see [cache.md](cache.md), [mod-apply.md](mod-apply.md)).
 

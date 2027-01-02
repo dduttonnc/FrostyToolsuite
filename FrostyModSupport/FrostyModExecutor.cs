@@ -267,6 +267,7 @@ namespace Frosty.ModSupport
             {
                 try
                 {
+                    writer.WriteLine($"Frosty {App.FullVersion}");
                     writer.WriteLine($"{ProfilesLibrary.DisplayName}, pack '{modPackName}', {DateTime.Now}");
                     writer.WriteLine(string.Empty);
 
@@ -630,6 +631,112 @@ namespace Frosty.ModSupport
             + ((ProfilesLibrary.IsLoaded(ProfileVersion.NeedForSpeedUnbound) && Config.Get<bool>("DisableShaderCacheSymLink", false)) ? " no shader cache" : "") // [NFSU fix]
             + (BattlefrontModelMemory.Enabled ? BattlefrontModelMemory.Marker(m_fs.BasePath) : "");
 
+        // [Fork] a hash per kind of what the mods change, in any order, so Rebuild can tell whether the old ModData was different
+        private string ContentStamp()
+        {
+            ulong ebx = 0, res = 0, chunks = 0, bundles = 0, initfs = 0;
+            foreach (EbxAssetEntry entry in m_modifiedEbx.Values)
+                ebx += StampHash($"{entry.Name} {entry.Sha1}", 0);
+            foreach (ResAssetEntry entry in m_modifiedRes.Values)
+                res += StampHash($"{entry.Name} {entry.Sha1} {entry.ResType} {entry.ResRid} {(entry.ResMeta != null ? BitConverter.ToString(entry.ResMeta) : "")}", 0);
+            foreach (ChunkAssetEntry entry in m_modifiedChunks.Values)
+                chunks += StampHash($"{entry.Id} {entry.Sha1} {entry.H32} {entry.FirstMip} {entry.LogicalOffset} {entry.LogicalSize} {entry.RangeStart} {entry.RangeEnd}", 0);
+
+            foreach (ModBundleInfo bundle in m_modifiedBundles.Values.Concat(m_modifiedSuperBundles.Values))
+            {
+                int kind = 0;
+                foreach (ModBundleInfo.ModBundleAction action in new[] { bundle.Add, bundle.Remove, bundle.Modify })
+                {
+                    ulong seed = ((ulong)(uint)bundle.Name << 8) + (ulong)kind++ * 4;
+                    foreach (string name in action.Ebx)
+                        bundles += StampHash(name, seed);
+                    foreach (string name in action.Res)
+                        bundles += StampHash(name, seed + 1);
+                    foreach (Guid id in action.Chunks)
+                        bundles += StampHash(id.ToString(), seed + 2);
+                }
+            }
+            foreach (KeyValuePair<int, HashSet<string>> added in m_addedBundles)
+            {
+                foreach (string name in added.Value)
+                    bundles += StampHash(name, ((ulong)(uint)added.Key << 8) + 255);
+            }
+
+            using (DbWriter writer = new DbWriter(new MemoryStream()))
+            {
+                foreach (KeyValuePair<string, DbObject> file in m_modifiedFs)
+                    initfs += StampHash($"{file.Key} {Utils.GenerateSha1(writer.WriteDbObject("", file.Value))}", 0);
+            }
+
+            return $"ebx:{ebx:x16} res:{res:x16} chunks:{chunks:x16} bundles:{bundles:x16} initfs:{initfs:x16}";
+        }
+
+        // path, size and time of the files Frosty wrote
+        private string WrittenFilesStamp(string modDataPath)
+        {
+            ulong files = 0;
+            foreach (FileInfo fi in WrittenFiles(modDataPath, out _))
+            {
+                if (s_gameDataFiles.Contains(fi.Extension.ToLowerInvariant()) || fi.Name.Equals("initfs_win32", StringComparison.OrdinalIgnoreCase))
+                {
+                    fi.Refresh();
+                    files += StampHash($"{fi.FullName.Substring(modDataPath.Length).ToLowerInvariant()} {fi.Length} {fi.LastWriteTimeUtc.Ticks}", 0);
+                }
+            }
+            return $"files:{files:x16}";
+        }
+
+        private static readonly string[] s_gameDataFiles = { ".cas", ".cat", ".toc", ".sb" };
+
+        private static ulong StampHash(string text, ulong seed)
+        {
+            ulong hash = 0xcbf29ce484222325 ^ seed;
+            hash *= 0x100000001b3;
+            foreach (char c in text)
+                hash = (hash ^ c) * 0x100000001b3;
+            hash ^= hash >> 32;
+            hash *= 0x9fb21c651e98df25;
+            return hash ^ (hash >> 32);
+        }
+
+        // never stops a build: without stamps the next Rebuild just can't compare
+        private string ReadStamp(Func<string> stamp)
+        {
+            try
+            {
+                return stamp();
+            }
+            catch (Exception e)
+            {
+                DiagnosticLog.Log($"ModData comparison skipped: {e.Message}");
+                return "";
+            }
+        }
+
+        private void LogRebuildResult(string[] oldMarker, string oldFiles, string newContent)
+        {
+            // a question during the build can turn an option on
+            if (oldMarker[0].Trim() != ModDataMarker)
+            {
+                App.Logger.Log("Rebuild: an option that changes ModData was changed during this build");
+                return;
+            }
+
+            if (oldMarker.Length < 4 || oldMarker[2] == "" || oldMarker[3] == "" || oldFiles == "" || newContent == "")
+            {
+                App.Logger.Log("Rebuild: the old ModData can't be compared with the new one. It was made before Mod Manager 1.9, or its files couldn't be read");
+                return;
+            }
+
+            string[] different = newContent.Split(' ').Except(oldMarker[2].Split(' ')).Select(part => part.Split(':')[0]).ToArray();
+            if (different.Length > 0)
+                App.Logger.LogWarning("Rebuild: the old ModData was different ({0}), even though it counted as up to date. Please report this together with this log", string.Join(", ", different));
+            else if (oldMarker[3] != oldFiles)
+                App.Logger.Log("Rebuild: files in the old ModData were changed, replaced or deleted after Frosty made them, the rebuild put them right");
+            else
+                App.Logger.Log("Rebuild: no difference found between the old ModData and the new one");
+        }
+
         private void AddChunkSuperBundles(ChunkAssetEntry chunkEntry, HashSet<int> bundles, List<int> superBundles)
         {
             if (IsDai)
@@ -684,8 +791,14 @@ namespace Frosty.ModSupport
                 App.WhitelistedBundles.Add(s_chunksBundleHash);
             }
 
-            WorkerPool.ForEach(fmod.Resources.ToList(), resource =>
+            // [Fork] handlers finish in any order, so what they add is put in name order
+            List<BaseModResource> resources = ((fmod is RuntimeResources) ? fmod.Resources.OrderBy(r => r.Name, StringComparer.Ordinal) : fmod.Resources).ToList();
+            Tuple<HashSet<int>, List<int>, List<int>>[] bundleLists = new Tuple<HashSet<int>, List<int>, List<int>>[resources.Count];
+
+            WorkerPool.For(resources.Count, index =>
             {
+                BaseModResource resource = resources[index];
+
                 // pull existing bundles from asset manager
                 HashSet<int> bundles = new HashSet<int>();
 
@@ -695,21 +808,7 @@ namespace Frosty.ModSupport
                 // get superbundles which have added chunks
                 List<int> addedSuperBundles = new List<int>();
 
-                if (resource.Type == ModResourceType.Bundle)
-                {
-                    BundleEntry bEntry = new BundleEntry();
-                    resource.FillAssetEntry(bEntry);
-
-                    m_addedBundles.TryAdd(bEntry.SuperBundleId, new HashSet<string>());
-
-                    HashSet<string> addedBundlesSet = m_addedBundles[bEntry.SuperBundleId];
-                    lock (addedBundlesSet)
-                    {
-                        addedBundlesSet.Add(bEntry.Name);
-                    }
-
-                }
-                else if (resource.Type == ModResourceType.Ebx)
+                if (resource.Type == ModResourceType.Ebx)
                 {
                     if (resource.IsModified || !m_modifiedEbx.ContainsKey(resource.Name))
                     {
@@ -1191,8 +1290,30 @@ namespace Frosty.ModSupport
                     m_modifiedFs[resource.Name] = fileStub;
                 }
 
+                label_add_bundles:
+                bundleLists[index] = Tuple.Create(bundles, superBundles, addedSuperBundles);
+            });
+
+            // [Fork] one file after the other, so every build lists added files in the same order
+            for (int i = 0; i < resources.Count; i++)
+            {
+                if (bundleLists[i] == null)
+                    continue;
+
+                BaseModResource resource = resources[i];
+                List<int> addedSuperBundles = bundleLists[i].Item3;
+
+                if (resource.Type == ModResourceType.Bundle)
+                {
+                    BundleEntry bEntry = new BundleEntry();
+                    resource.FillAssetEntry(bEntry);
+
+                    m_addedBundles.TryAdd(bEntry.SuperBundleId, new HashSet<string>());
+                    m_addedBundles[bEntry.SuperBundleId].Add(bEntry.Name);
+                }
+
                 // modified bundle actions (these are pulled from the asset manager during applying)
-                foreach (int bundleHash in bundles)
+                foreach (int bundleHash in bundleLists[i].Item1)
                 {
                     // Skips bundle if the whitelist has more than one element and doesn't contain the bundle hash
                     if (App.WhitelistedBundles.Count != 0 && !App.WhitelistedBundles.Contains(bundleHash))
@@ -1200,9 +1321,7 @@ namespace Frosty.ModSupport
                         continue;
                     }
 
-                    m_modifiedBundles.TryAdd(bundleHash, new ModBundleInfo() { Name = bundleHash });
-
-                    ModBundleInfo modBundle = m_modifiedBundles[bundleHash];
+                    ModBundleInfo modBundle = GetBundleInfo(m_modifiedBundles, bundleHash);
                     switch (resource.Type)
                     {
                         case ModResourceType.Ebx: modBundle.Modify.AddEbx(resource.Name); break;
@@ -1211,7 +1330,6 @@ namespace Frosty.ModSupport
                     }
                 }
 
-                label_add_bundles:
                 // add bundle actions (these are stored in the mod)
                 foreach (int bundleHash in resource.AddedBundles)
                 {
@@ -1222,9 +1340,7 @@ namespace Frosty.ModSupport
                         continue;
                     }
 
-                    m_modifiedBundles.TryAdd(bundleHash, new ModBundleInfo() { Name = bundleHash });
-
-                    ModBundleInfo modBundle = m_modifiedBundles[bundleHash];
+                    ModBundleInfo modBundle = GetBundleInfo(m_modifiedBundles, bundleHash);
                     switch (resource.Type)
                     {
                         case ModResourceType.Ebx: modBundle.Add.AddEbx(resource.Name); break;
@@ -1234,11 +1350,9 @@ namespace Frosty.ModSupport
                 }
 
                 // modified superbundle actions (these are pulled from the asset manager during applying)
-                foreach (int superBundleId in superBundles)
+                foreach (int superBundleId in bundleLists[i].Item2)
                 {
-                    m_modifiedSuperBundles.TryAdd(superBundleId, new ModBundleInfo() { Name = superBundleId });
-
-                    ModBundleInfo modBundle = m_modifiedSuperBundles[superBundleId];
+                    ModBundleInfo modBundle = GetBundleInfo(m_modifiedSuperBundles, superBundleId);
 
                     modBundle.Modify.AddChunk(new Guid(resource.Name));
                 }
@@ -1252,13 +1366,20 @@ namespace Frosty.ModSupport
 
                 foreach (int superBundleId in addedSuperBundles)
                 {
-                    m_modifiedSuperBundles.TryAdd(superBundleId, new ModBundleInfo() { Name = superBundleId });
-
-                    ModBundleInfo modBundle = m_modifiedSuperBundles[superBundleId];
+                    ModBundleInfo modBundle = GetBundleInfo(m_modifiedSuperBundles, superBundleId);
 
                     modBundle.Add.AddChunk(new Guid(resource.Name));
                 }
-            });
+
+                bundleLists[i] = null;
+            }
+        }
+
+        private static ModBundleInfo GetBundleInfo(ConcurrentDictionary<int, ModBundleInfo> bundles, int id)
+        {
+            if (!bundles.TryGetValue(id, out ModBundleInfo bundle))
+                bundle = bundles.GetOrAdd(id, new ModBundleInfo() { Name = id });
+            return bundle;
         }
 
         private void ProcessLegacyModResources(string modPath)
@@ -2017,8 +2138,10 @@ namespace Frosty.ModSupport
                 }
             }
 
+            string oldFilesStamp = null;
             if (ForceRebuild && !needsModding)
             {
+                oldFilesStamp = ReadStamp(() => WrittenFilesStamp(modDataPath));
                 App.Logger.Log("Rebuilding ModData even though it is up to date");
                 needsModding = true;
             }
@@ -3139,7 +3262,8 @@ namespace Frosty.ModSupport
 
                 // create the frosty mod list file
                 File.WriteAllText(Path.Combine(modDataPath, m_patchPath, "mods.json"), JsonConvert.SerializeObject(currentModInfoList, Formatting.Indented));
-                File.WriteAllText(dataVersionPath, ModDataMarker + Environment.NewLine + ModsJsonStamp(modDataPath));
+                string contentStamp = ReadStamp(ContentStamp);
+                File.WriteAllLines(dataVersionPath, new[] { ModDataMarker, ModsJsonStamp(modDataPath), contentStamp, ReadStamp(() => WrittenFilesStamp(modDataPath)) });
                 ModDataChanging = false;
                 ModDataBuilt = true;
                 logStepTime("Writing manifest");
@@ -3156,6 +3280,8 @@ namespace Frosty.ModSupport
                 {
                     App.Logger.Log($"Applied Mods in {watch.Elapsed.TotalSeconds:0.0}s ({WorkerPool.MaxThreads} CPU threads)");
                 }
+                if (oldFilesStamp != null)
+                    LogRebuildResult(marker, oldFilesStamp, contentStamp);
 
                 // [Fork] the most memory the build used and what is left once its data is let go, to see what a change does to memory
                 MemoryPeak memory = m_memory;
@@ -4274,8 +4400,16 @@ namespace Frosty.ModSupport
 
         private void LogModDataContents(string modDataPath)
         {
-            int links = 0;
-            long writtenBytes = 0;
+            List<FileInfo> written = WrittenFiles(modDataPath, out int links);
+
+            DiagnosticLog.Log($"ModData now holds {written.Count} files Frosty wrote ({DiagnosticLog.Size(written.Sum(fi => fi.Length))}) and {links} links to unchanged game files; the list is in the diagnostic log file");
+            foreach (FileInfo fi in written)
+                DiagnosticLog.Detail($"  wrote {fi.FullName} ({DiagnosticLog.Size(fi.Length)})");
+        }
+
+        private static List<FileInfo> WrittenFiles(string modDataPath, out int links)
+        {
+            links = 0;
             List<FileInfo> written = new List<FileInfo>();
 
             // linked folders (e.g. DAI's Data) point into the game, so they aren't walked
@@ -4298,14 +4432,11 @@ namespace Frosty.ModSupport
                             continue;
                         }
                         written.Add(fi);
-                        writtenBytes += fi.Length;
                     }
                 }
             }
 
-            DiagnosticLog.Log($"ModData now holds {written.Count} files Frosty wrote ({DiagnosticLog.Size(writtenBytes)}) and {links} links to unchanged game files; the list is in the diagnostic log file");
-            foreach (FileInfo fi in written)
-                DiagnosticLog.Detail($"  wrote {fi.FullName} ({DiagnosticLog.Size(fi.Length)})");
+            return written;
         }
 
         private void KillEADesktop()
@@ -5743,7 +5874,7 @@ namespace Frosty.ModSupport
             int repaired = 0, unrepaired = 0;
             m_shadowRepairLog.Clear();
 
-            foreach (ResAssetEntry res in m_modifiedRes.Values.ToList())
+            foreach (ResAssetEntry res in m_modifiedRes.Values.OrderBy(r => r.Name, StringComparer.Ordinal))
             {
                 if (res.ResType != (uint)ResourceType.MeshSet || res.ExtraData != null || res.ResMeta == null)
                     continue;
@@ -5867,7 +5998,7 @@ namespace Frosty.ModSupport
             }
 
             List<string> databases = new List<string>();
-            foreach (EbxAssetEntry ebx in m_modifiedEbx.Values)
+            foreach (EbxAssetEntry ebx in m_modifiedEbx.Values.OrderBy(e => e.Name, StringComparer.Ordinal))
             {
                 EbxAssetEntry game = m_am.GetEbxEntry(ebx.Name);
                 if ((game != null && game.Type == "MeshVariationDatabase")
@@ -5877,7 +6008,7 @@ namespace Frosty.ModSupport
                 }
             }
 
-            foreach (ResAssetEntry res in m_modifiedRes.Values.ToList())
+            foreach (ResAssetEntry res in m_modifiedRes.Values.OrderBy(r => r.Name, StringComparer.Ordinal))
             {
                 if (res.ResType != (uint)ResourceType.MeshSet || res.ExtraData != null || res.ResMeta == null)
                     continue;
@@ -6079,7 +6210,7 @@ namespace Frosty.ModSupport
             string ModOf(ResAssetEntry res) => m_meshMods.TryGetValue(res.Name, out string modName) ? modName : "(unknown mod)";
 
             List<KeyValuePair<ResAssetEntry, DaiHairLods.Fix>> found = new List<KeyValuePair<ResAssetEntry, DaiHairLods.Fix>>();
-            foreach (ResAssetEntry res in m_modifiedRes.Values.ToList())
+            foreach (ResAssetEntry res in m_modifiedRes.Values.OrderBy(r => r.Name, StringComparer.Ordinal))
             {
                 if (res.ResType != (uint)ResourceType.MeshSet || res.ExtraData != null || res.ResMeta == null || !DaiHairLods.IsHairMesh(res.Name))
                     continue;
