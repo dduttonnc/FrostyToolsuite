@@ -21,6 +21,8 @@ namespace MeshSetPlugin
         public override Action<ILogger, PluginManagerType, CancellationToken> PreExportAction => DepthCopyMaintenance.BeforeExport;
 
         public override Func<MeshRepairService.Request, MeshRepairService.Result> MeshRepair => DepthCopyModRepair.Run;
+
+        public override Func<MeshRepairService.Request, MeshRepairService.Result> EmptyPartFill => EmptyPartModFill.Run;
     }
 
     internal static class DepthCopyMaintenance
