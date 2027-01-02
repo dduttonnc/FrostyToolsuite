@@ -272,6 +272,7 @@ namespace FrostyModManager
             tabControl.SelectedIndex = Math.Max(0, orderTab);
             movingTabs = false;
             RestoreValues(v2Saved);
+            ClearTabStyles();
             ApplyOrderStyle();
             TitleBarContent = null;
             Resources["NoModIconImage"] = noModIcon;
@@ -663,7 +664,7 @@ namespace FrostyModManager
 
         private string DetailsPackText()
         {
-            FrostyAppliedMod applied = selectedPack?.AppliedMods.FirstOrDefault(mod => !mod.IsSeparator && (mod.Mod == detailsMod || mod.ModName == detailsMod.ModDetails.Title));
+            FrostyAppliedMod applied = selectedPack?.Find(detailsMod);
             return applied == null ? "No" : applied.IsEnabled ? "Yes, number " + applied.ModIndex : "Yes, number " + applied.ModIndex + ", turned off";
         }
 

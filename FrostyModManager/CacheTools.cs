@@ -13,8 +13,9 @@ namespace FrostyModManager
     {
         private const string MainEnding = ".cache";
         private const string DataEnding = "_sbdata.cas";
-        private static readonly string[] gameCacheEndings = { MainEnding, DataEnding, "_typeinfo.cache", "_mvdb.cache", "_rootinstances.cache" };
-        private static readonly string[] allCacheEndings = { MainEnding, DataEnding, ".sbdata" };
+        private const string UnfinishedEnding = ".cache.tmp";
+        private static readonly string[] gameCacheEndings = { MainEnding, DataEnding, "_typeinfo.cache", "_mvdb.cache", "_rootinstances.cache", UnfinishedEnding };
+        private static readonly string[] allCacheEndings = { MainEnding, DataEnding, ".sbdata", UnfinishedEnding };
 
         // the cache is read from the working folder, the Editor's mesh cache from the exe folder
         private static List<string> CacheFolders()

@@ -75,6 +75,7 @@ namespace FrostyModManager
             int sort = Config.Get<int>(SortKey, 0);
             v2Sort.Mode = (sort >= 0 && sort <= 2) ? sort : 0;
             v2SortComboBox.SelectedIndex = v2Sort.Mode;
+            FillThemeMenu(themesMenuItem.Items);
             orderComboBox.SelectionChanged += (s, e) => UpdateV2OrderHint();
             appliedModsList.IsKeyboardFocusWithinChanged += DetailsList_FocusChanged;
             availableModsList.IsKeyboardFocusWithinChanged += DetailsList_FocusChanged;
@@ -333,6 +334,13 @@ namespace FrostyModManager
             list.Add(new SavedValue { Target = target, Property = property, Value = value });
         }
 
+        // tabs that were moved out of a layout's own tab strip keep that layout's look
+        private void ClearTabStyles()
+        {
+            foreach (TabItem tab in tabControl.Items)
+                tab.ClearValue(StyleProperty);
+        }
+
         private static void RestoreValues(List<SavedValue> list)
         {
             for (int i = list.Count - 1; i >= 0; i--)
@@ -495,7 +503,9 @@ namespace FrostyModManager
             }
         }
 
-        private bool OnModsPage => workbench ? wb.ModsTab.IsChecked == true : unreal ? ui.ModsTab.IsChecked == true : v2ModsTab.IsChecked == true;
+        private RadioButton ModsPageTab => workbench ? wb.ModsTab : unreal ? ui.ModsTab : v2ModsTab;
+
+        private bool OnModsPage => ModsPageTab.IsChecked == true;
 
         private bool V2PageOverPanes => HasPages && floating && !OnModsPage;
 
@@ -554,6 +564,7 @@ namespace FrostyModManager
         {
             ContextMenu menu = new ContextMenu { PlacementTarget = (UIElement)sender, Placement = PlacementMode.Bottom };
             FillThemeMenu(menu.Items);
+            MarkThemeMenu(menu.Items);
             menu.IsOpen = true;
         }
 
@@ -561,16 +572,32 @@ namespace FrostyModManager
         private void themesMenuItem_SubmenuOpened(object sender, RoutedEventArgs e)
         {
             if (e.OriginalSource == themesMenuItem)
-                FillThemeMenu(themesMenuItem.Items);
+                MarkThemeMenu(themesMenuItem.Items);
+        }
+
+        // the entries stay the same, a menu that gets new ones while it opens can close and open again by itself
+        private static void MarkThemeMenu(ItemCollection items)
+        {
+            foreach (MenuItem item in items.OfType<MenuItem>())
+            {
+                if (item.Tag is string theme)
+                {
+                    item.IsChecked = theme == FrostyThemeManager.CurrentTheme;
+                    item.IsEnabled = !OriginalLook.IsOn;
+                }
+                else if (item.Tag is int layout)
+                {
+                    item.IsChecked = ModManagerOptionsData.LayoutValues[layout] == ModManagerOptionsData.GetLayout();
+                }
+            }
         }
 
         private void FillThemeMenu(ItemCollection items)
         {
-            items.Clear();
             for (int i = 0; i < FrostyThemeManager.ThemeNames.Length; i++)
             {
                 string name = FrostyThemeManager.ThemeNames[i];
-                MenuItem item = new MenuItem { Header = FrostyThemeManager.ThemeDisplayNames[i], IsChecked = name == FrostyThemeManager.CurrentTheme, IsEnabled = !OriginalLook.IsOn };
+                MenuItem item = new MenuItem { Header = FrostyThemeManager.ThemeDisplayNames[i], Tag = name };
                 item.Click += (s, a) => PickTheme(name);
                 items.Add(item);
             }
@@ -583,10 +610,15 @@ namespace FrostyModManager
             for (int i = 0; i < ModManagerOptionsData.LayoutValues.Count; i++)
             {
                 string layout = ModManagerOptionsData.LayoutValues[i];
-                MenuItem item = new MenuItem { Header = ModManagerOptionsData.LayoutNames[i], IsChecked = layout == ModManagerOptionsData.GetLayout() };
+                MenuItem item = new MenuItem { Header = ModManagerOptionsData.LayoutNames[i], Tag = i };
                 item.Click += (s, a) => PickLayout(layout);
                 items.Add(item);
             }
+
+            items.Add(new Separator());
+            MenuItem reset = V2MenuItem("Reset Layout", null, (s, a) => ResetLayout());
+            reset.ToolTip = "Put the sizes and views of this layout back the way they were at first. Your mods, packs and theme stay as they are.";
+            items.Add(reset);
         }
 
         // the same switch as Options > Theme > Layout; waits for the menu to close, since the switch moves the controls
@@ -604,6 +636,51 @@ namespace FrostyModManager
                 UpdateFilterWatermark();
                 GroupAvailableMods();
             }), DispatcherPriority.Background);
+        }
+
+        // [Fork] the open layout gets its first sizes and views back
+        private void ResetLayout()
+        {
+            string[] keys = unreal ? new[] { TilesKey, TileSizeKey, SideWidthKey, TopShareKey, MaximizedKey, SideBySideKey, CollectionShareKey, LogHeightKey, CategoryListKey, V2SidebarWidthKey, DrawerWidthKey }
+                : workbench ? new[] { WorkbenchShareKey, WorkbenchDetailsKey, DrawerWidthKey }
+                : v2 ? new[] { CompactHeaderKey, CategoryListKey, V2SidebarWidthKey, DrawerWidthKey }
+                : new[] { DrawerWidthKey };
+            foreach (string key in keys)
+                Config.Remove(key);
+
+            v2CategoryListOn = Config.Get<bool>(CategoryListKey, true);
+            unrealTiles = Config.Get<bool>(TilesKey, true);
+            resetColumnsMenuItem_Click(null, null);
+            paneSplit = 0.5;
+            DrawerWidth = DrawerDefaultWidth;
+            if (drawerOpen)
+                SetDrawerWidth(DrawerWidth);
+            if (unreal)
+            {
+                ui.ResetDetails();
+                ApplyUnrealSizes();
+                ScrollLogToEnd();
+            }
+            else if (workbench)
+            {
+                wb.DetailsMaximize.IsChecked = false;
+                ApplyWorkbenchSizes();
+            }
+            else
+            {
+                ColumnDefinitionCollection columns = (v2 ? v2ModsPage : contentGrid).ColumnDefinitions;
+                columns[0].Width = new GridLength(v2 ? 1.1 : 1, GridUnitType.Star);
+                columns[columns.Count - 1].Width = new GridLength(1, GridUnitType.Star);
+                appliedModDescHeight = DescDefaultHeight;
+                if (appliedModDescPanel.Visibility == Visibility.Visible)
+                    appliedModDescRow.Height = new GridLength(appliedModDescHeight);
+            }
+            if (HasCategoryList)
+                ApplyV2CategoryList();
+            ApplyLayout();
+            ApplyV2FloatingPage();
+            resetPanesMenuItem_Click(null, null);
+            Config.Save();
         }
 
         // during Dragon Age Day the event theme would win, so a pick here also sets the event's theme
@@ -1000,16 +1077,44 @@ namespace FrostyModManager
                 ui.OrderStatus.Text = v2OrderHint.Text;
         }
 
+        private FrostyPack enabledAllPack;
+        private List<FrostyAppliedMod> enabledAllMods = new List<FrostyAppliedMod>();
+
+        private List<FrostyAppliedMod> TurnedOffMods() => selectedPack?.AppliedMods.Where(mod => !mod.IsSeparator && mod.IsFound && !mod.IsEnabled).ToList() ?? new List<FrostyAppliedMod>();
+
         private void v2EnableAllButton_Click(object sender, RoutedEventArgs e)
         {
-            if (selectedPack == null)
+            List<FrostyAppliedMod> mods = TurnedOffMods();
+            if (mods.Count == 0)
                 return;
 
-            foreach (FrostyAppliedMod mod in selectedPack.AppliedMods.Where(mod => !mod.IsSeparator && mod.IsFound))
-                mod.IsEnabled = true;
+            enabledAllPack = selectedPack;
+            enabledAllMods = mods;
+            enableAllText.Text = mods.Count == 1 ? "Enable All turned on 1 mod." : "Enable All turned on " + mods.Count + " mods.";
+            SetModsEnabled(mods, true);
+        }
 
+        private void enableAllUndo_Click(object sender, RoutedEventArgs e) => SetModsEnabled(enabledAllMods, false);
+
+        private void enableAllClose_Click(object sender, RoutedEventArgs e)
+        {
+            enabledAllMods.Clear();
+            UpdateEnableAllBar();
+        }
+
+        private void SetModsEnabled(List<FrostyAppliedMod> mods, bool enabled)
+        {
+            foreach (FrostyAppliedMod mod in mods)
+                mod.IsEnabled = enabled;
             selectedPack.Refresh();
             appliedModsList.Items.Refresh();
+        }
+
+        // Undo leaves alone what was turned off or taken out of the pack by hand since then
+        private void UpdateEnableAllBar()
+        {
+            enabledAllMods.RemoveAll(mod => !mod.IsEnabled || !enabledAllPack.AppliedMods.Contains(mod));
+            enableAllBar.Visibility = enabledAllMods.Count > 0 && enabledAllPack == selectedPack ? Visibility.Visible : Visibility.Collapsed;
         }
 
         #endregion

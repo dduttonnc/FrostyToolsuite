@@ -21,13 +21,15 @@ UI:
 - New Unreal layout (Options > Appearance, or the Themes menu): a dark working layout in the style of Unreal Engine 5. The load order is on top with columns for category, author and version. Your mods are below it as picture tiles or as a list, with a tab for the mods that are not installed yet. The details of the picked mod and the log stay open on the right. The panels can be resized, a button makes the load order or the mods use all the room, and another one puts the two lists side by side (idea from flowersforthemachines)
 - The tiles in the Unreal layout come in three sizes: Small, Medium and Large. Small is the default, with the name next to a small icon, so many more mods fit on the screen. The small arrow next to the tiles button changes the size (idea from flowersforthemachines)
 - New Unreal theme, dark greys with blue. The Unreal layout starts with it and remembers its own theme, so your other layouts keep theirs. It works with every other theme too
-- New Workbench layout (Options > Appearance, or the Themes menu): a plain working layout with two tables. Your mods are on the left with columns for author, version, In pack and link, the load order is on the right with a tick box per mod. The details of the picked mod, its files and Resources are under the load order. The lines between the panels and the columns can be dragged, and Frosty remembers the sizes
+- New Workbench layout (Options > Appearance, or the Themes menu): a plain working layout with two tables. Your mods are on the left with columns for author, version, In pack and link. The load order is on the right with a tick box per mod, and Resources is a tab next to it. The details of the picked mod and its files are below. New Category and Enable All are in the menu with the three dots. The lines between the panels and the columns can be dragged, and Frosty remembers the sizes
 - New Workbench theme, slate greys with a steel blue. The Workbench layout starts with it and remembers its own theme too
+- New Reset Layout at the end of the Themes menu. It puts the sizes and views of the layout you're in back the way they were on the first start, and with Floating Panes on, its windows too. The layouts share a few of these, like the column widths, so the others can change a little as well. Your mods, packs, categories, sorting and theme stay as they are
 - The layouts have names now: Original, Modern Frosty (was UI Version 1, still the default), Workbench, Unreal and Defunct (was UI Version 2)
 
 QoL:
 - Right-click one or more mods and pick Apply to add them to the current pack. It does the same as the Apply Mod(s) button and works in every layout
-- Right-click mods in Not Installed and pick Install and Apply to do both in one go. If one of them can't be installed, the others still are, and the Installation Report names the one that failed
+- Right-click mods in Not Installed and pick Install and Apply to do both in one go. If one of them can't be installed, the others still are, and the Installation Report names the one that failed. If a file holds more than one mod, Frosty asks before it applies them all, since they can be versions of the same mod
+- Enable All can be undone. A line under the load order says how many mods it turned on, and Undo turns the same ones off again
 - The message about files that are gone from your input folders now names them
 
 Bug Fixes:
@@ -38,6 +40,20 @@ Bug Fixes:
 
 v1.9 (not released yet)
 --------
+QoL:
+- The title bar, the About window, the logs and the crash report name the exact build, such as 1.9.1600 (57ed360b). That is the version with the number of commits and the Git commit. "+ local changes" means it was built with edits that aren't committed
+- The title bar no longer shows the build date. Help > About still does
+- If the drive your game is on stops answering for a moment while the game loads, Frosty waits and tries again by itself. If the drive still doesn't answer, a message names the drive and the file and has a Try Again button. Before, this ended in a long error
+
+Performance:
+- Changing the theme or the layout no longer gets slower and slower while the Mod Manager is open. It was worst with hundreds of mods, after scrolling through them
+- Applying a mod while Resources is open no longer builds that tab twice
+
+General:
+- Launch Options no longer lists Origin, since EA shut it down in 2025 and replaced it with the EA app (EADesktop). If you still have Origin picked with Platform Launching on, it stays as it is and is marked as old
+- After you press Rebuild on ModData that was already up to date, the log now says if the old one was any different. If it was, please send us the log
+- Files that mods add are now listed in the same order every time ModData is built. Before, the order changed from build to build. What's in ModData stays the same, so nothing is rebuilt because of this
+
 DAV:
 - Some outfit and body mods no longer crash the game with ray tracing on. Their models have a part without any triangles, and the game can't handle that with ray tracing. Frosty gives each of those parts one tiny triangle while it applies mods, so older mods work without an update from their author. You won't see it in the game, and the mod files aren't changed. Turn it off with 'Fill Empty Mesh Parts' (Options > Dragon Age The Veilguard)
 - If a model can't be corrected, the log names the mod
@@ -46,6 +62,14 @@ DAV:
 - New 'Swap Library Group at the Bottom' option (Options > Main Window > Mod Lists), off by default. It moves the Swap Mods or Needs Custom Swap Library group from the top of Available Mods to the very bottom. Your load order stays the same
 - Texture mods no longer get an extra streaming number that the game's own textures don't have. ModData is rebuilt once on the next launch
 - Diagnostic Logging also lists the crash files that Veilguard saves in your Documents folder
+
+Bug Fixes:
+- Some mouse and window tools no longer crash Frosty with "Arithmetic operation resulted in an overflow" while the mouse is over one of its windows
+- When two mods have the same title, only the one in your pack gets the check mark under Applied. The buttons that show only applied or only unapplied mods get it right too
+- The Themes menu no longer opens and closes by itself until you move the mouse
+- Turning a mod on or off in a duplicated pack no longer does the same in the pack it was made from
+- A drive that drops out while a game loads can no longer leave you with an incomplete cache, which would hide some of the game's files from your mods. The same goes for a full drive while the cache is being saved
+- DAI, DAV, MEA and Dead Space: a translation, or any mod that replaces a game's whole text file, now works together with mods that change single lines of the same text. Before, one of the two was left out, and with the translation loaded last most of the text went back to the game's own language. If both change the same line, your load order decides (tested with DAI text files only, reported by Padme4000)
 
 v1.8.3 - 2026.12.30.2
 --------

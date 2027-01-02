@@ -341,7 +341,7 @@ namespace FrostySdk.Managers
             {
                 long start = LoadTimings.Now;
                 byte[] data = new byte[(int)size];
-                using (FileStream stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+                using (GameFileStream stream = new GameFileStream(path))
                 {
                     stream.Position = offset;
                     int total = 0;
@@ -462,8 +462,8 @@ namespace FrostySdk.Managers
                     bundleList.Add(bundle);
 
                 Stream[] streams = new Stream[bundleList.Count];
-                using (NativeReader baseMf = new NativeReader(new FileStream(parent.m_fileSystem.ResolvePath(string.Format("native_data/{0}.sb", superBundleName)), FileMode.Open, FileAccess.Read)))
-                using (NativeReader patchMf = (result.PatchToc != null) ? new NativeReader(new FileStream(parent.m_fileSystem.ResolvePath(string.Format("native_patch/{0}.sb", superBundleName)), FileMode.Open, FileAccess.Read)) : null)
+                using (NativeReader baseMf = new NativeReader(new GameFileStream(parent.m_fileSystem.ResolvePath(string.Format("native_data/{0}.sb", superBundleName)))))
+                using (NativeReader patchMf = (result.PatchToc != null) ? new NativeReader(new GameFileStream(parent.m_fileSystem.ResolvePath(string.Format("native_patch/{0}.sb", superBundleName)))) : null)
                 {
                     for (int i = 0; i < bundleList.Count; i++)
                     {
@@ -487,7 +487,7 @@ namespace FrostySdk.Managers
 
             private static DbObject ReadToc(AssetManager parent, string path)
             {
-                using (DbReader reader = new DbReader(new FileStream(path, FileMode.Open, FileAccess.Read), parent.m_fileSystem.CreateDeobfuscator()))
+                using (DbReader reader = new DbReader(new GameFileStream(path), parent.m_fileSystem.CreateDeobfuscator()))
                     return reader.ReadDbObject();
             }
 
@@ -542,9 +542,9 @@ namespace FrostySdk.Managers
                         DbObject bundle = tocBundles[start + i];
                         NativeReader mf;
                         if (bundle.GetValue<bool>("base") || patchPath == basePath)
-                            mf = baseMf ?? (baseMf = new NativeReader(new FileStream(basePath, FileMode.Open, FileAccess.Read)));
+                            mf = baseMf ?? (baseMf = new NativeReader(new GameFileStream(basePath)));
                         else
-                            mf = patchMf ?? (patchMf = new NativeReader(new FileStream(patchPath, FileMode.Open, FileAccess.Read)));
+                            mf = patchMf ?? (patchMf = new NativeReader(new GameFileStream(patchPath)));
                         streams[i] = mf.CreateViewStream(bundle.GetValue<long>("offset"), bundle.GetValue<long>("size"));
                     }
                 }

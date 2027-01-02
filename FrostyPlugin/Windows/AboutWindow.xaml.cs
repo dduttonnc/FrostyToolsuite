@@ -40,7 +40,7 @@ namespace Frosty.Core.Windows
                 originalFrostyPanel.Visibility = Visibility.Visible;
             }
 
-            versionTextBox.Text = "Version " + App.Version;
+            versionTextBox.Text = "Version " + App.FullVersion;
         }
 
         private void hyperlink_RequestNavigate(object sender, RequestNavigateEventArgs e)

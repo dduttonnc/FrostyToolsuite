@@ -41,12 +41,12 @@ namespace FrostyModManager
             CollectionView = (GridView)Resources["CollectionView"];
             Columns = CollectionView.Columns.ToList();
             defaultWidths = Columns.Select(column => column.Width).ToArray();
-            DetailsKeeper.Child = null;
+            LoadOrderKeeper.Child = null;
 
             Toolbar.SizeChanged += (s, e) => FitBars();
             CollectionHeader.SizeChanged += (s, e) => FitBars();
             OrderFrame.SizeChanged += (s, e) => FitBars();
-            OrderPage.SizeChanged += (s, e) => ((UnrealColumns)Resources["Columns"]).Set(0, OrderPage.ActualWidth < 420 ? 0 : OrderPage.ActualWidth < 700 ? 84 : 130, OrderPage.ActualWidth < 340 ? 0 : 62);
+            LoadOrderPage.SizeChanged += (s, e) => ((UnrealColumns)Resources["Columns"]).Set(0, LoadOrderPage.ActualWidth < 420 ? 0 : LoadOrderPage.ActualWidth < 700 ? 84 : 130, LoadOrderPage.ActualWidth < 340 ? 0 : 62);
             ListHost.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(List_ScrollChanged));
             ListHost.AddHandler(Thumb.DragCompletedEvent, new DragCompletedEventHandler(Column_DragCompleted), true);
         }
@@ -69,7 +69,7 @@ namespace FrostyModManager
 
         internal void FitBars()
         {
-            Fit(Toolbar.ActualWidth - 24, new Panel[] { ToolbarLeft, ToolbarRight },
+            Fit(Toolbar.ActualWidth - 24, new[] { ToolbarLeft, ToolbarRight },
                 small => Show(PackLabel, !small),
                 small => PackHost.Width = small ? 150 : 190,
                 small => Show(ShortcutHost, !small),
@@ -77,20 +77,17 @@ namespace FrostyModManager
                 small => PackHost.Width = small ? 110 : PackHost.Width);
 
             ShowButton.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            Fit(CollectionHeader.ActualWidth - ShowButton.DesiredSize.Width - 192, new Panel[] { CollectionLeft },
+            Fit(CollectionHeader.ActualWidth - ShowButton.DesiredSize.Width - 192, new[] { CollectionLeft },
                 small => PlaceSearch(small));
-            Fit(CollectionHeader.ActualWidth - 6, new Panel[] { CollectionLeft },
-                small => Show(CollectionTitle, !small && !TitlesHidden));
+            Fit(CollectionHeader.ActualWidth - 6, new[] { CollectionLeft },
+                small => Show(CollectionTitle, !small && !TitleHidden));
 
-            Fit(OrderFrame.ActualWidth - 20, new Panel[] { OrderLeft, OrderRight },
-                small => Show(OrderTitle, !TitlesHidden),
-                small => Show(ConflictsLabel, !small),
-                small => Show(NewCategoryHost, !small),
-                small => Show(OrderTitle, !small && !TitlesHidden));
+            Fit(OrderFrame.ActualWidth - 16, new FrameworkElement[] { OrderTabsHost, OrderRight },
+                small => Show(ConflictsLabel, !small));
         }
 
         // a floating pane has the name in its title bar
-        internal bool TitlesHidden { get; set; }
+        internal bool TitleHidden { get; set; }
 
         private void PlaceSearch(bool below)
         {
@@ -108,7 +105,7 @@ namespace FrostyModManager
         private static void Show(UIElement element, bool show) => element.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
 
         // the steps are taken one by one until everything fits
-        private static void Fit(double width, Panel[] sides, params Action<bool>[] steps)
+        private static void Fit(double width, FrameworkElement[] sides, params Action<bool>[] steps)
         {
             if (width <= 0)
                 return;
@@ -117,7 +114,7 @@ namespace FrostyModManager
                 step(false);
             foreach (Action<bool> step in steps)
             {
-                foreach (Panel side in sides)
+                foreach (FrameworkElement side in sides)
                     side.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                 if (sides.Sum(side => side.DesiredSize.Width) <= width)
                     return;

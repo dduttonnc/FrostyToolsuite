@@ -24,13 +24,13 @@ namespace LaunchPlatformPlugin.Options
     public class LaunchOptions : OptionsExtension
     {
         [Category("General")]
-        [Description("Enables the platform launching system. This is not needed if only Origin is being used. Skipped while DatapathFix is enabled for this game. Star Wars Battlefront II copies from the EA app start with this on, because mods are missing in the game's first start without it.")]
+        [Description("Starts the launcher below before the game, so the launcher passes your mods on to the game. Skipped while DatapathFix is enabled for this game. Star Wars Battlefront II copies from the EA app start with this on, because mods are missing in the game's first start without it.")]
         [DisplayName("Platform Launching Enabled")]
         [EbxFieldMeta(FrostySdk.IO.EbxFieldType.Boolean)]
         public bool PlatformLaunchingEnabled { get; set; } = false;
 
         [Category("General")]
-        [Description("Selects the specific platform Frosty should launch the game on.")]
+        [Description("The launcher Frosty should start the game with.")]
         [EbxFieldMeta(FrostySdk.IO.EbxFieldType.Struct)]
         [Editor(typeof(FrostyPlatformDataEditor))]
         [DependsOn("PlatformLaunchingEnabled")]
@@ -43,18 +43,33 @@ namespace LaunchPlatformPlugin.Options
         [DependsOn("PlatformLaunchingEnabled")]
         public bool ShouldRelaunchPlatform { get; set; } = false;
 
+        // [Fork] "Origin" saved with launching off only means that nobody picked a platform
+        private bool nothingPicked;
+
         public override void Load()
         {
-            List<string> platforms = Enum.GetNames(typeof(LaunchPlatform)).ToList();
-            Platform = new CustomComboData<string, string>(platforms, platforms) { SelectedIndex = platforms.IndexOf(Config.Get<string>("Platform", "Origin", ConfigScope.Game)) };
-
             ShouldRelaunchPlatform = Config.Get("ShouldRelaunchPlatform", false, ConfigScope.Game);
             PlatformLaunchingEnabled = Config.Get("PlatformLaunchingEnabled", false, ConfigScope.Game);
+
+            string origin = nameof(LaunchPlatform.Origin);
+            string saved = Config.Get("Platform", origin, ConfigScope.Game);
+            nothingPicked = saved == origin && !PlatformLaunchingEnabled;
+
+            // EA replaced Origin with the EA app, so only someone who still uses it sees it
+            List<string> platforms = Enum.GetNames(typeof(LaunchPlatform)).Where(x => x != origin || (saved == origin && PlatformLaunchingEnabled)).ToList();
+            List<string> names = platforms.Select(x => x == origin ? "Origin (old, replaced by EADesktop)" : x).ToList();
+            Platform = new CustomComboData<string, string>(platforms, names) { SelectedIndex = Math.Max(0, platforms.IndexOf(nothingPicked ? nameof(LaunchPlatform.EADesktop) : saved)) };
         }
 
         public override void Save()
         {
-            Config.Add("Platform", Platform.SelectedName, ConfigScope.Game);
+            string platform = Platform.SelectedValue;
+            if (nothingPicked && !PlatformLaunchingEnabled && platform == nameof(LaunchPlatform.EADesktop))
+                platform = nameof(LaunchPlatform.Origin);
+            else
+                nothingPicked = false;
+
+            Config.Add("Platform", platform, ConfigScope.Game);
             Config.Add("ShouldRelaunchPlatform", ShouldRelaunchPlatform, ConfigScope.Game);
             Config.Add("PlatformLaunchingEnabled", PlatformLaunchingEnabled, ConfigScope.Game);
         }

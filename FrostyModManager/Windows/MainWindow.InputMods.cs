@@ -173,8 +173,7 @@ namespace FrostyModManager
             List<string> gone = mods.Where(mod => !File.Exists(mod.Path)).Select(mod => mod.Filename).ToList();
             if (gone.Count > 0)
             {
-                string names = string.Join("\r\n", gone.Take(10)) + (gone.Count > 10 ? $"\r\nand {gone.Count - 10} more" : "");
-                FrostyMessageBox.Show($"These files are no longer in your input folders, so they can't be installed:\r\n\r\n{names}\r\n\r\nOpening Not Installed again reads the folders again.", "Universal Frosty Mod Manager");
+                FrostyMessageBox.Show($"These files are no longer in your input folders, so they can't be installed:\r\n\r\n{ShortList(gone)}\r\n\r\nOpening Not Installed again reads the folders again.", "Universal Frosty Mod Manager");
             }
             if (files.Count > 0)
                 InstallMods(files.ToArray());
@@ -185,10 +184,38 @@ namespace FrostyModManager
         {
             HashSet<IFrostyMod> before = new HashSet<IFrostyMod>(availableMods);
             InstallNotInstalled(notInstalled);
-            List<IFrostyMod> mods = installed.Where(availableMods.Contains).Concat(availableMods.Where(mod => !before.Contains(mod))).ToList();
+            List<IFrostyMod> added = availableMods.Where(mod => !before.Contains(mod)).ToList();
+            AskAboutVersions(notInstalled, added);
+            List<IFrostyMod> mods = installed.Where(availableMods.Contains).Concat(added).ToList();
             if (mods.Count > 0)
                 ApplyMods(mods);
         }
+
+        // one download can hold several versions of a mod, and only one of them is wanted
+        private void AskAboutVersions(List<NotInstalledMod> files, List<IFrostyMod> added)
+        {
+            List<IFrostyMod> several = new List<IFrostyMod>();
+            List<string> lines = new List<string>();
+            string titles = "";
+            foreach (NotInstalledMod file in files)
+            {
+                List<IFrostyMod> mods = added.Where(mod => file.InstalledNames.Contains(mod.Filename, StringComparer.OrdinalIgnoreCase) && selectedPack.Find(mod) == null).ToList();
+                if (mods.Count < 2)
+                    continue;
+                several.AddRange(mods);
+                lines.Add($"{file.Filename} ({mods.Count} mods)");
+                titles = $"{file.Filename} holds {mods.Count} mods:\r\n\r\n" + ShortList(mods.Select(mod => mod.ModDetails.Title).ToList());
+            }
+            if (several.Count == 0)
+                return;
+
+            string text = lines.Count == 1 ? titles : "These files hold more than one mod:\r\n\r\n" + ShortList(lines);
+            text += "\r\n\r\nApply all of them? If they are versions of the same mod, pick No and apply only the one you want.";
+            if (FrostyMessageBox.Show(text, "Universal Frosty Mod Manager", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+                added.RemoveAll(several.Contains);
+        }
+
+        private static string ShortList(List<string> names) => string.Join("\r\n", names.Take(10)) + (names.Count > 10 ? $"\r\nand {names.Count - 10} more" : "");
 
         private static string InstallApplyHeader(int count) => count > 1 ? $"Install and Apply {count} Mods" : "Install and Apply";
 
@@ -196,6 +223,7 @@ namespace FrostyModManager
 
         private const string DrawerWidthKey = "NotInstalledDrawerWidth";
         private const double DrawerMinWidth = 220;
+        private const double DrawerDefaultWidth = 340;
         private double DrawerWidth;
         private const string KeepDrawerOpenKey = "NotInstalledDrawerKeepOpen";
         private bool drawerOpen;
@@ -230,7 +258,7 @@ namespace FrostyModManager
 
             notInstalledDrawer.Visibility = Visibility.Visible;
             if (DrawerWidth <= 0)
-                DrawerWidth = Config.Get<double>(DrawerWidthKey, 340);
+                DrawerWidth = Config.Get<double>(DrawerWidthKey, DrawerDefaultWidth);
             DrawerWidth = Math.Max(DrawerMinWidth, Math.Min(DrawerWidth, DrawerMaxWidth()));
             notInstalledDrawerPanel.Width = DrawerWidth;
             if (!animate)
@@ -306,10 +334,13 @@ namespace FrostyModManager
 
         private void notInstalledDrawerGrip_DragDelta(object sender, System.Windows.Controls.Primitives.DragDeltaEventArgs e)
         {
-            if (!drawerOpen)
-                return;
+            if (drawerOpen)
+                SetDrawerWidth(DrawerWidth + e.HorizontalChange);
+        }
 
-            DrawerWidth = Math.Max(DrawerMinWidth, Math.Min(DrawerWidth + e.HorizontalChange, DrawerMaxWidth()));
+        private void SetDrawerWidth(double width)
+        {
+            DrawerWidth = Math.Max(DrawerMinWidth, Math.Min(width, DrawerMaxWidth()));
             notInstalledDrawer.BeginAnimation(WidthProperty, null);
             notInstalledDrawer.Width = DrawerWidth;
             notInstalledDrawerPanel.Width = DrawerWidth;

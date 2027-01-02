@@ -66,7 +66,7 @@ namespace FrostySdk.Managers
             {
                 private readonly AssetManager parent;
                 private string path;
-                private FileStream stream;
+                private GameFileStream stream;
 
                 public CasFile(AssetManager inParent)
                 {
@@ -78,7 +78,7 @@ namespace FrostySdk.Managers
                     if (casPath != path)
                     {
                         Dispose();
-                        stream = new FileStream(parent.m_fileSystem.ResolvePath(casPath), FileMode.Open, FileAccess.Read, FileShare.Read);
+                        stream = new GameFileStream(parent.m_fileSystem.ResolvePath(casPath));
                         path = casPath;
                     }
 

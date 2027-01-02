@@ -44,6 +44,8 @@ namespace FrostyModManager
         // [Fork] startup load: entries only, the caller writes every pack and saves the config once
         public bool LoadMod(IFrostyMod mod, bool isEnabled, string backupFileName) => AddEntry(mod, isEnabled, backupFileName);
 
+        public FrostyAppliedMod Find(IFrostyMod mod) => AppliedMods.Find(a => a.Mod != null && (a.Mod == mod || string.Equals(a.Mod.Path, mod.Path, StringComparison.OrdinalIgnoreCase)));
+
         public void WriteToConfig() => Config.Add(Name, ToConfigString(), ConfigScope.Pack);
 
         private bool AddEntry(IFrostyMod mod, bool isEnabled, string backupFileName)

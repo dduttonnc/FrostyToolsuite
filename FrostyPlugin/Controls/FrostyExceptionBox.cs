@@ -225,7 +225,7 @@ namespace Frosty.Core.Controls
                     AppText = "Universal Frosty Mod Manager v";
 
                 sb.Append("App=");
-                sb.AppendLine(AppText + App.Version.Replace(" (Developer)", ""));
+                sb.AppendLine(AppText + App.FullVersion.Replace(" (Developer)", ""));
                 sb.AppendLine();
                 sb.Append("Type=");
                 sb.AppendLine(ex.GetType().ToString());
@@ -289,7 +289,7 @@ namespace Frosty.Core.Controls
                     AppText = "Universal Frosty Mod Manager v";
 
                 sb.Append("App=");
-                sb.AppendLine(AppText + App.Version.Replace(" (Developer)", ""));
+                sb.AppendLine(AppText + App.FullVersion.Replace(" (Developer)", ""));
                 sb.AppendLine();
                 sb.Append("Type=");
                 sb.AppendLine(_ex.GetType().ToString());

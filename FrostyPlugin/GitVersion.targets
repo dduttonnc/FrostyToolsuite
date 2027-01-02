@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- Puts the Git commit into FrostyCore.dll for App.FullVersion. Without Git, or in a downloaded source zip, the build goes on and the commit is unknown -->
+  <PropertyGroup>
+    <!-- Visual Studio would skip the project when only the commit changed -->
+    <DisableFastUpToDateCheck>true</DisableFastUpToDateCheck>
+    <GitExe Condition="'$(GitExe)' == '' And Exists('$(ProgramW6432)\Git\cmd\git.exe')">$(ProgramW6432)\Git\cmd\git.exe</GitExe>
+    <GitExe Condition="'$(GitExe)' == '' And Exists('$(VsInstallRoot)\Common7\IDE\CommonExtensions\Microsoft\TeamFoundation\Team Explorer\Git\cmd\git.exe')">$(VsInstallRoot)\Common7\IDE\CommonExtensions\Microsoft\TeamFoundation\Team Explorer\Git\cmd\git.exe</GitExe>
+    <GitExe Condition="'$(GitExe)' == ''">git</GitExe>
+    <GitQuiet>2&gt;/dev/null</GitQuiet>
+    <GitQuiet Condition="'$(OS)' == 'Windows_NT'">2&gt;nul</GitQuiet>
+  </PropertyGroup>
+  <Target Name="WriteGitVersion" BeforeTargets="CoreCompile" Condition="'$(DesignTimeBuild)' != 'true'">
+    <ItemGroup>
+      <GitQuestion Include="Commit" Ask="rev-parse --short=8 HEAD" />
+      <GitQuestion Include="Count" Ask="rev-list --count HEAD" />
+      <GitQuestion Include="Shallow" Ask="rev-parse --is-shallow-repository" />
+      <GitQuestion Include="Changes" Ask="status --porcelain --untracked-files=no --ignore-submodules=untracked" />
+    </ItemGroup>
+    <Exec Condition="Exists('$(MSBuildThisFileDirectory)..\.git')" Command="&quot;$(GitExe)&quot; --no-optional-locks %(GitQuestion.Ask) $(GitQuiet)" WorkingDirectory="$(MSBuildThisFileDirectory).." ConsoleToMSBuild="true" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true" StandardOutputImportance="low" StandardErrorImportance="low" ContinueOnError="true">
+      <Output TaskParameter="ConsoleOutput" PropertyName="Git%(GitQuestion.Identity)" />
+      <Output TaskParameter="ExitCode" PropertyName="Git%(GitQuestion.Identity)Exit" />
+    </Exec>
+    <PropertyGroup>
+      <GitVersionFile>$(MSBuildProjectDirectory)\$(IntermediateOutputPath)GitVersion.cs</GitVersionFile>
+      <GitCommit Condition="'$(GitCommitExit)' != '0' Or !$([System.Text.RegularExpressions.Regex]::IsMatch('$(GitCommit)', '^[0-9a-f]+$'))"></GitCommit>
+      <GitCount Condition="'$(GitCountExit)' != '0' Or '$(GitShallow)' != 'false' Or !$([System.Text.RegularExpressions.Regex]::IsMatch('$(GitCount)', '^[0-9]+$'))"></GitCount>
+      <GitHasChanges>false</GitHasChanges>
+      <GitHasChanges Condition="'$(GitChangesExit)' == '0' And '$(GitChanges)' != ''">true</GitHasChanges>
+    </PropertyGroup>
+    <ItemGroup>
+      <GitVersionLine Include="[assembly: System.Reflection.AssemblyMetadata(&quot;GitCommit&quot;, &quot;$(GitCommit)&quot;)]" />
+      <GitVersionLine Include="[assembly: System.Reflection.AssemblyMetadata(&quot;GitCount&quot;, &quot;$(GitCount)&quot;)]" />
+      <GitVersionLine Include="[assembly: System.Reflection.AssemblyMetadata(&quot;GitChanges&quot;, &quot;$(GitHasChanges)&quot;)]" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(GitVersionFile)" Lines="@(GitVersionLine)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <Compile Include="$(GitVersionFile)" />
+      <FileWrites Include="$(GitVersionFile)" />
+    </ItemGroup>
+  </Target>
+</Project>

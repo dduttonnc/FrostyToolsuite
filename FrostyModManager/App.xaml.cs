@@ -73,7 +73,7 @@ namespace FrostyModManager
             Frosty.Core.App.Title = "Universal Frosty Mod Manager";
 
             Logger = new FrostyLogger();
-            Logger.Log("Universal Frosty Mod Manager v{0}", Frosty.Core.App.Version);
+            Logger.Log("Universal Frosty Mod Manager v{0}", Frosty.Core.App.FullVersion);
             if (WineSupport.IsWine)
             {
                 Logger.Log(WineSupport.Describe());
