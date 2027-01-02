@@ -60,7 +60,7 @@ DAV:
 - New 'Fill In Missing IDs' option (Options > Dragon Age The Veilguard), off by default. Some older mods, like music mods for Arlathan and Dock Town, crash the game unless DAVExtender (DEX) is installed. Their files have no IDs on their lists, because Frosty only writes those since J-Lyt's December 2025 version. With the option on, Frosty fills them in while it applies mods. Nothing else in the mod changes. Mods with a DEX script still need DEX
 - With the option off, the log says how many applied mods have no IDs and names the first five
 - New 'Swap Library Group at the Bottom' option (Options > Main Window > Mod Lists), off by default. It moves the Swap Mods or Needs Custom Swap Library group from the top of Available Mods to the very bottom. Your load order stays the same
-- Texture mods no longer get an extra streaming number that the game's own textures don't have. ModData is rebuilt once on the next launch
+- Texture mods use less video memory, about 0.5 GB less with four large retexture mods on. They no longer get an extra streaming number that the game's own textures don't have. ModData is rebuilt once on the next launch
 - Diagnostic Logging also lists the crash files that Veilguard saves in your Documents folder
 - Applying mods no longer stops with "Object reference not set to an instance of an object" when a mod adds a model or texture to a part of the game that has none of its own, like the empty cape and hair pieces in the character creator
 

@@ -46,7 +46,7 @@ Questions or problems? Join the Discord server: https://discord.gg/Fwxf3sxRu5
 - Some outfit and body mods no longer crash the game with ray tracing on, older ones included
 - New 'Fill In Missing IDs' option, off by default: some older mods, like music mods for Arlathan and Dock Town, no longer need DEX to keep the game from crashing
 - New option to show the Swap Mods group at the bottom of Available Mods (Options > Main Window > Mod Lists)
-- Texture mods no longer get an extra streaming number that the game's own textures don't have. ModData is rebuilt once on the next launch
+- Texture mods use less video memory, about 0.5 GB less with four large retexture mods on. ModData is rebuilt once on the next launch
 - Mods that add a model or texture to an empty part of the game, like the creator's empty cape piece, no longer stop with an error
 
 ### Bug fixes
