@@ -370,6 +370,13 @@ namespace Frosty.ModSupport
                                 }
 
                                 DbObject chunkMeta = bundleObj.GetValue<DbObject>("chunkMeta");
+                                // the game's bundles without chunks have none
+                                if (chunkMeta == null && modBundle.Add.Chunks.Count > 0)
+                                {
+                                    chunkMeta = DbObject.CreateList();
+                                    bundleObj.SetValue("chunkMeta", chunkMeta);
+                                }
+
                                 int chunkIndex = 0;
                                 List<(int, int)> chunksToRemove = new List<(int, int)>();
 

@@ -62,6 +62,7 @@ DAV:
 - New 'Swap Library Group at the Bottom' option (Options > Main Window > Mod Lists), off by default. It moves the Swap Mods or Needs Custom Swap Library group from the top of Available Mods to the very bottom. Your load order stays the same
 - Texture mods no longer get an extra streaming number that the game's own textures don't have. ModData is rebuilt once on the next launch
 - Diagnostic Logging also lists the crash files that Veilguard saves in your Documents folder
+- Applying mods no longer stops with "Object reference not set to an instance of an object" when a mod adds a model or texture to a part of the game that has none of its own, like the empty cape and hair pieces in the character creator
 
 Bug Fixes:
 - Some mouse and window tools no longer crash Frosty with "Arithmetic operation resulted in an overflow" while the mouse is over one of its windows
