@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 
 namespace Frosty.Controls
@@ -86,7 +88,10 @@ namespace Frosty.Controls
                 if (themeName != null)
                     Apply(themeName);
                 if (controls != null)
+                {
                     app.Resources.MergedDictionaries.Add(controls);
+                    ReadAllCopies(app.Resources, new HashSet<object>(controls.Keys.OfType<string>()));
+                }
                 lookControls = controls;
                 FrostyIconSet.Refresh();
             });
@@ -124,6 +129,18 @@ namespace Frosty.Controls
             return null;
         }
 
+        // [Fork] as long as a dictionary below the theme has an unread copy of a color, WPF adds every use of it to one list and searches that list each time
+        private static void ReadAllCopies(ResourceDictionary dictionary, HashSet<object> colors)
+        {
+            foreach (object key in dictionary.Keys)
+            {
+                if (colors.Contains(key))
+                    GC.KeepAlive(dictionary[key]);
+            }
+            foreach (ResourceDictionary merged in dictionary.MergedDictionaries)
+                ReadAllCopies(merged, colors);
+        }
+
         // Added last so its keys win over the defaults merged into Generic.xaml; DynamicResource users update live.
         public static void Apply(string themeName)
         {
@@ -148,6 +165,7 @@ namespace Frosty.Controls
                 if (appliedTheme != null)
                     app.Resources.MergedDictionaries.Remove(appliedTheme);
                 app.Resources.MergedDictionaries.Add(theme);
+                ReadAllCopies(app.Resources, new HashSet<object>(theme.Keys.Cast<object>()));
 
                 appliedTheme = theme;
                 CurrentTheme = themeName;

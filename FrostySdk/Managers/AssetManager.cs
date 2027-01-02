@@ -1807,7 +1807,7 @@ namespace FrostySdk.Managers
                 return null;
 
             DbObject toc = null;
-            using (DbReader reader = new DbReader(new FileStream(filename, FileMode.Open, FileAccess.Read), m_fileSystem.CreateDeobfuscator()))
+            using (DbReader reader = new DbReader(new GameFileStream(filename), m_fileSystem.CreateDeobfuscator()))
                 toc = reader.ReadDbObject();
 
             return ProcessTocChunks(toc, superBundleName, helper, isBase);
@@ -2335,16 +2335,51 @@ namespace FrostySdk.Managers
             return !isPatched;
         }
 
+        // [Fork] written next to it first, so an error halfway doesn't leave half a cache behind
         private void WriteToCache()
         {
             FileInfo fi = new FileInfo(m_fileSystem.CacheName + ".cache");
             if (!Directory.Exists(fi.DirectoryName))
                 Directory.CreateDirectory(fi.DirectoryName);
 
+            string unfinished = fi.FullName + ".tmp";
+            try
+            {
+                WriteCacheFile(unfinished);
+                MoveCacheFile(unfinished, fi.FullName);
+            }
+            catch
+            {
+                try { File.Delete(unfinished); }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
+                throw;
+            }
+        }
+
+        // a virus scanner can hold on to a new file for a moment
+        private static void MoveCacheFile(string from, string to)
+        {
+            for (int i = 0; ; i++)
+            {
+                try
+                {
+                    File.Delete(to);
+                    File.Move(from, to);
+                    return;
+                }
+                catch (Exception e) when (i < 20 && (e is IOException || e is UnauthorizedAccessException))
+                {
+                    Thread.Sleep(250);
+                }
+            }
+        }
+
+        private void WriteCacheFile(string path)
+        {
             // [DAV fix] Veilguard's cache is written in blocks, a string at a time instead of a letter at a time
             byte[] text = ProfilesLibrary.IsLoaded(ProfileVersion.DragonAgeTheVeilguard) ? new byte[1024] : null;
 
-            using (NativeWriter writer = new NativeWriter((text != null) ? new FileStream(fi.FullName, FileMode.Create, FileAccess.ReadWrite, FileShare.Read, 1 << 20) : new FileStream(fi.FullName, FileMode.Create)))
+            using (NativeWriter writer = new NativeWriter((text != null) ? new FileStream(path, FileMode.Create, FileAccess.ReadWrite, FileShare.Read, 1 << 20) : new FileStream(path, FileMode.Create)))
             {
                 void WriteString(string str)
                 {

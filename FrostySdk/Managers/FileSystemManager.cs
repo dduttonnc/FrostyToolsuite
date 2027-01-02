@@ -113,6 +113,7 @@ namespace FrostySdk
             if (!BasePath.EndsWith("\\") || !BasePath.EndsWith("/"))
                 BasePath += "\\";
 
+            GameDrive.Watch(BasePath + "Data\\layout.toc");
             CacheName = "Caches/" + ProfilesLibrary.CacheName;
             deobfuscatorType = ProfilesLibrary.Deobfuscator;
         }
@@ -128,17 +129,17 @@ namespace FrostySdk
 
         public void AddSource(string path, bool iterateSubPaths = false)
         {
-            if (!Directory.Exists(BasePath + path))
+            if (!GameDrive.Exists(BasePath + path))
                 return;
 
             if (iterateSubPaths)
             {
-                foreach (string subPath in Directory.EnumerateDirectories(BasePath + path, "*", SearchOption.AllDirectories))
+                foreach (string subPath in GameDrive.Retry(BasePath + path, () => Directory.GetDirectories(BasePath + path, "*", SearchOption.AllDirectories)))
                 {
                     if (subPath.ToLower().Contains("\\patch"))
                         continue;
 
-                    if (!File.Exists(subPath + "\\package.mft"))
+                    if (!GameDrive.Exists(subPath + "\\package.mft"))
                         continue;
 
                     paths.Add("\\" + subPath.Replace(BasePath, "").ToLower() + "\\data\\");
@@ -177,7 +178,7 @@ namespace FrostySdk
 
             for (int i = startCount; i < endCount; i++)
             {
-                if (File.Exists(BasePath + paths[i] + filename) || Directory.Exists(BasePath + paths[i] + filename))
+                if (GameDrive.Exists(BasePath + paths[i] + filename))
                     return (BasePath + paths[i] + filename).Replace("\\\\", "\\");
             }
             return "";
@@ -288,7 +289,7 @@ namespace FrostySdk
             if (path == "")
                 return;
 
-            using (DbReader reader = new DbReader(new FileStream(path, FileMode.Open, FileAccess.Read), CreateDeobfuscator()))
+            using (DbReader reader = new DbReader(new GameFileStream(path), CreateDeobfuscator()))
             {
                 DbObject initfs = reader.ReadDbObject();
 
@@ -486,7 +487,7 @@ namespace FrostySdk
 
             // Process base layout.toc
             DbObject baseLayout = null;
-            using (DbReader reader = new DbReader(new FileStream(baseLayoutPath, FileMode.Open, FileAccess.Read), CreateDeobfuscator()))
+            using (DbReader reader = new DbReader(new GameFileStream(baseLayoutPath), CreateDeobfuscator()))
                 baseLayout = reader.ReadDbObject();
 
             foreach (DbObject superBundle in baseLayout.GetValue<DbObject>("superBundles"))
@@ -496,7 +497,7 @@ namespace FrostySdk
             {
                 // Process patch layout.toc
                 DbObject patchLayout = null;
-                using (DbReader reader = new DbReader(new FileStream(patchLayoutPath, FileMode.Open, FileAccess.Read), CreateDeobfuscator()))
+                using (DbReader reader = new DbReader(new GameFileStream(patchLayoutPath), CreateDeobfuscator()))
                     patchLayout = reader.ReadDbObject();
 
                 foreach (DbObject superBundle in patchLayout.GetValue<DbObject>("superBundles"))
@@ -517,7 +518,7 @@ namespace FrostySdk
                 if (ProfilesLibrary.DataVersion == (int)ProfileVersion.Madden20)
                 {
                     string lcuLayoutPath = ResolvePath("LCU/layout.toc");
-                    using (DbReader reader = new DbReader(new FileStream(lcuLayoutPath, FileMode.Open, FileAccess.Read), CreateDeobfuscator()))
+                    using (DbReader reader = new DbReader(new GameFileStream(lcuLayoutPath), CreateDeobfuscator()))
                         patchLayout = reader.ReadDbObject();
 
                     baseNum = patchLayout.GetValue<uint>("base");
@@ -561,7 +562,7 @@ namespace FrostySdk
                         }
                     }
 
-                    if (!File.Exists(ResolvePath(path + "/cas.cat")))
+                    if (!GameDrive.Exists(ResolvePath(path + "/cas.cat")))
                     {
                         // FIFA19 - Doesnt have Cat files
                         if ((!installChunk.HasValue("files") || installChunk.GetValue<DbObject>("files").Count == 0) &&
@@ -701,13 +702,13 @@ namespace FrostySdk
                     CatalogInfo catalog = catalogs[fi.file.CatalogIndex];
 
                     string path = ResolvePath(fi.file);
-                    if (!File.Exists(path))
+                    if (!GameDrive.Exists(path))
                         continue;
 
                     if (path != openPath)
                     {
                         reader?.Dispose();
-                        reader = new NativeReader(new FileStream(path, FileMode.Open, FileAccess.Read));
+                        reader = new NativeReader(new GameFileStream(path));
                         openPath = path;
                     }
 
@@ -895,7 +896,7 @@ namespace FrostySdk
                 CatalogInfo catalog = catalogs[file.CatalogIndex];
 
                 string manifestPath = ResolvePath(file);
-                using (NativeReader reader = new NativeReader(new FileStream(manifestPath, FileMode.Open, FileAccess.Read)))
+                using (NativeReader reader = new NativeReader(new GameFileStream(manifestPath)))
                 {
                     long manifestOffset = manifest.GetValue<int>("offset");
                     long manifestSize = manifest.GetValue<int>("size");

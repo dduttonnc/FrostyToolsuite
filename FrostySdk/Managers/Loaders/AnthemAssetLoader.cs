@@ -47,7 +47,7 @@ namespace FrostySdk.Managers
                             int[] values = new int[12];
                             byte[] buffer = null;
 
-                            using (NativeReader reader = new NativeReader(new FileStream(tocPath, FileMode.Open, FileAccess.Read), parent.m_fileSystem.CreateDeobfuscator()))
+                            using (NativeReader reader = new NativeReader(new GameFileStream(tocPath), parent.m_fileSystem.CreateDeobfuscator()))
                             {
                                 for (int i = 0; i < 12; i++)
                                     values[i] = reader.ReadInt(Endian.Big);
@@ -163,7 +163,7 @@ namespace FrostySdk.Managers
                             int[] values = new int[12];
                             byte[] buffer = null;
 
-                            using (NativeReader reader = new NativeReader(new FileStream(tocPath, FileMode.Open, FileAccess.Read), parent.m_fileSystem.CreateDeobfuscator()))
+                            using (NativeReader reader = new NativeReader(new GameFileStream(tocPath), parent.m_fileSystem.CreateDeobfuscator()))
                             {
                                 for (int i = 0; i < 12; i++)
                                     values[i] = reader.ReadInt(Endian.Big);
@@ -172,7 +172,7 @@ namespace FrostySdk.Managers
 
                             if (buffer.Length != 0)
                             {
-                                NativeReader baseMf = new NativeReader(new FileStream(parent.m_fileSystem.ResolvePath(string.Format("{0}.sb", sbPath)), FileMode.Open, FileAccess.Read));
+                                NativeReader baseMf = new NativeReader(new GameFileStream(parent.m_fileSystem.ResolvePath(string.Format("{0}.sb", sbPath))));
                                 using (NativeReader reader = new NativeReader(new MemoryStream(buffer)))
                                 {
                                     List<int> unkList = new List<int>();
@@ -266,7 +266,7 @@ namespace FrostySdk.Managers
 
                         if (baseBundles.Count > 0)
                         {
-                            using (NativeReader baseMf = new NativeReader(new FileStream(parent.m_fileSystem.ResolvePath(string.Format("native_data/{0}.sb", sbPath)), FileMode.Open, FileAccess.Read)))
+                            using (NativeReader baseMf = new NativeReader(new GameFileStream(parent.m_fileSystem.ResolvePath(string.Format("native_data/{0}.sb", sbPath)))))
                             {
                                 foreach (BaseBundleInfo bi in baseBundles)
                                 {
@@ -374,7 +374,7 @@ namespace FrostySdk.Managers
 
                         if (patchBundles.Count > 0)
                         {
-                            using (NativeReader patchMf = new NativeReader(new FileStream(parent.m_fileSystem.ResolvePath(string.Format("native_patch/{0}.sb", sbPath)), FileMode.Open, FileAccess.Read)))
+                            using (NativeReader patchMf = new NativeReader(new GameFileStream(parent.m_fileSystem.ResolvePath(string.Format("native_patch/{0}.sb", sbPath)))))
                             {
                                 foreach (BaseBundleInfo bi in patchBundles)
                                 {

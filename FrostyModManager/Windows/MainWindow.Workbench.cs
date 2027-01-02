@@ -10,7 +10,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
-using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 
@@ -26,8 +25,6 @@ namespace FrostyModManager
 
         private WorkbenchLayout wb;
         private bool workbench;
-        private FrostyTabItem filesTabItem;
-        private Border filesHost;
         private MenuItem optionsTopMenuItem;
 
         internal static bool IsWorkbenchWanted => ModManagerOptionsData.GetLayout() == ModManagerOptionsData.WorkbenchLayout;
@@ -49,12 +46,14 @@ namespace FrostyModManager
             wb.CollectionWheel += ScrollViewer_PreviewMouseWheel;
             wb.GameButton.Click += launchConfigurationWindow_Click;
             wb.ManageButton.Click += v2ManagePackButton_Click;
-            wb.EnableAllButton.Click += v2EnableAllButton_Click;
+            wb.MoreButton.Click += (s, e) => OpenOrderMenu();
             wb.ShowButton.Click += (s, e) => OpenShowMenu();
             wb.CategoriesButton.Click += (s, e) => OpenCategoriesMenu();
             wb.OrderCategoriesButton.Click += (s, e) => OpenOrderCategoriesMenu();
             wb.NotInstalledButton.Click += (s, e) => ToggleNotInstalledDrawer();
             wb.DetailsMaximize.Click += (s, e) => ApplyWorkbenchSizes();
+            wb.DetailsTab.Checked += (s, e) => ShowDetailsPage();
+            wb.FilesTab.Checked += (s, e) => ShowDetailsPage();
             foreach (RadioButton tab in new[] { wb.ModsTab, wb.PluginsTab, wb.DexTab, wb.LogTab })
                 tab.Checked += WorkbenchPage_Checked;
             wb.PaneSplitter.DragCompleted += (s, e) => StoreWorkbenchSize(WorkbenchShareKey, wb.LeftColumn.ActualWidth / Math.Max(1, wb.LeftColumn.ActualWidth + wb.RightColumn.ActualWidth));
@@ -64,9 +63,6 @@ namespace FrostyModManager
             appliedModsList.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(WorkbenchOrder_ScrollChanged));
             foreach (Button button in new[] { clearNewButton, showAvailableButton, showAppliedButton })
                 button.IsVisibleChanged += (s, e) => QueueFitBars();
-
-            filesHost = new Border();
-            filesTabItem = new FrostyTabItem { Header = "Affected Files", Content = filesHost };
         }
 
         private void EnterWorkbench()
@@ -126,32 +122,27 @@ namespace FrostyModManager
             SetV2(availableModsList, ScrollViewer.HorizontalScrollBarVisibilityProperty, ScrollBarVisibility.Auto);
             SetV2(availableModsList, BorderThicknessProperty, new Thickness(0));
 
-            // Load Order
-            MoveTo(separatorButton, wb.NewCategoryHost);
-            MoveTo(orderComboBox, wb.OrderRight);
+            // Load Order and Resources
+            MoveTo(orderComboBox, wb.OrderComboHost);
             MoveTo(upButton, wb.MoveHost);
             MoveTo(downButton, wb.MoveHost);
             MoveTo(removeButton, wb.MoveHost);
-            SetWorkbenchButton(separatorButton, "New Category");
             SetWorkbenchButton(upButton, "Move Up");
             SetWorkbenchButton(downButton, "Move Down");
             SetWorkbenchButton(removeButton, "Remove from Pack");
             SetWorkbenchCombo(orderComboBox);
             SetV2(orderComboBox, WidthProperty, 108.0);
             SetV2(orderComboBox, MarginProperty, new Thickness(0));
-
-            // Details, Affected Files and Resources share the old tabs, the load order stays above them
-            bool resources = conflictsTabItem.IsSelected;
+            int orderTab = modDescTabItem.IsSelected ? 0 : tabControl.SelectedIndex;
             movingTabs = true;
             tabControl.SelectedIndex = -1;
             modDescTabItem.Visibility = Visibility.Collapsed;
             modDescTabItem.Content = null;
-            MoveTo(tabControl, wb.DetailsTabsHost);
-            SetV2(tabControl, StyleProperty, wb.FindResource("DetailsTabsStyle"));
-            SetV2(appliedModsTabItem, HeaderedContentControl.HeaderProperty, "Details");
-            MoveTo(tabContent, wb.DetailsContentHost);
-            appliedModsTabItem.Content = wb.DetailsPage;
-            tabControl.Items.Insert(tabControl.Items.IndexOf(modDescTabItem) + 1, filesTabItem);
+            MoveTo(tabControl, wb.OrderTabsHost);
+            SetV2(tabControl, StyleProperty, wb.FindResource("OrderTabsStyle"));
+            SetV2(appliedModsTabItem, HeaderedContentControl.HeaderProperty, "Load Order");
+            MoveTo(tabContent, wb.OrderContentHost);
+            appliedModsTabItem.Content = wb.LoadOrderPage;
             wb.OrderListHost.Child = appliedTabGrid;
             SetV2(appliedToolbar, VisibilityProperty, Visibility.Collapsed);
             SetV2(appliedTabGrid.RowDefinitions[0], RowDefinition.HeightProperty, new GridLength(0));
@@ -181,9 +172,9 @@ namespace FrostyModManager
             RefreshWorkbench();
             pickedMod = availableModsList.SelectedItem as IFrostyMod;
             detailsFromOrder = false;
-            tabControl.SelectedItem = resources ? conflictsTabItem : appliedModsTabItem;
-            movingTabs = false;
             UpdateDetails();
+            tabControl.SelectedIndex = Math.Max(0, orderTab);
+            movingTabs = false;
             ScrollLogToEnd();
         }
 
@@ -191,22 +182,22 @@ namespace FrostyModManager
         {
             workbench = false;
             SaveWorkbenchColumns();
-            bool resources = conflictsTabItem.IsSelected;
+            int orderTab = tabControl.SelectedIndex;
             movingTabs = true;
             tabControl.SelectedIndex = -1;
-            tabControl.Items.Remove(filesTabItem);
             wb.OrderListHost.Child = null;
             appliedModsTabItem.Content = appliedTabGrid;
             RestoreMoved();
-            tabControl.SelectedItem = resources ? conflictsTabItem : appliedModsTabItem;
+            tabControl.SelectedIndex = Math.Max(0, orderTab);
             movingTabs = false;
             RestoreValues(v2Saved);
+            ClearTabStyles();
             availableModsList.ForgetHeights();
             ApplyOrderStyle();
             menu.Items.Remove(optionsTopMenuItem);
             optionsTopMenuItem = null;
             wb.DetailsHost.Child = null;
-            filesHost.Child = null;
+            wb.FilesHost.Child = null;
             detailsMod = null;
             pickedMod = null;
             wb.Visibility = Visibility.Collapsed;
@@ -293,7 +284,7 @@ namespace FrostyModManager
             if (wb.LogTab.IsChecked == true)
                 ScrollLogToEnd();
 
-            wb.TitlesHidden = floating;
+            wb.TitleHidden = floating;
             QueueFitBars();
         }
 
@@ -305,8 +296,8 @@ namespace FrostyModManager
 
             bool maximized = wb.DetailsMaximize.IsChecked == true;
             wb.DetailsMaximize.ToolTip = maximized ? "Show the load order again" : "Use the whole height for this";
-            wb.OrderPage.Visibility = maximized ? Visibility.Collapsed : Visibility.Visible;
-            wb.DetailsSplitter.Visibility = wb.OrderPage.Visibility;
+            wb.OrderPane.Visibility = maximized ? Visibility.Collapsed : Visibility.Visible;
+            wb.DetailsSplitter.Visibility = wb.OrderPane.Visibility;
             wb.OrderRow.Height = maximized ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
             wb.SplitRow.Height = new GridLength(maximized ? 0 : 5);
             if (maximized)
@@ -438,32 +429,15 @@ namespace FrostyModManager
             menu.IsOpen = true;
         }
 
-        // the Workbench load order is always in view
-        private void ShowLoadOrder()
+        private void OpenOrderMenu()
         {
-            if (!workbench)
-                appliedModsTabItem.IsSelected = true;
-        }
-
-        private DispatcherTimer conflictsTimer;
-
-        // the load order can change while Resources is open, so several changes in a row share one update
-        private void QueueConflicts()
-        {
-            if (conflictsTimer == null)
-            {
-                conflictsTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-                conflictsTimer.Tick += (s, e) =>
-                {
-                    if (Mouse.LeftButton == MouseButtonState.Pressed)
-                        return;
-                    conflictsTimer.Stop();
-                    if (workbench && conflictsTabItem.IsSelected)
-                        UpdateConflicts();
-                };
-            }
-            conflictsTimer.Stop();
-            conflictsTimer.Start();
+            ContextMenu menu = new ContextMenu { PlacementTarget = wb.MoreButton, Placement = PlacementMode.Bottom };
+            menu.Items.Add(V2MenuItem("New Category...", null, separatorButton_Click));
+            menu.Items.Add(new Separator());
+            MenuItem enableAll = V2MenuItem("Enable All", null, v2EnableAllButton_Click);
+            enableAll.IsEnabled = TurnedOffMods().Count > 0;
+            menu.Items.Add(enableAll);
+            menu.IsOpen = true;
         }
 
         private void ShowWorkbenchDetails(IFrostyMod mod)
@@ -471,19 +445,22 @@ namespace FrostyModManager
             if (mod != detailsMod || mod == null)
             {
                 detailsMod = mod;
-                filesHost.Child = null;
+                wb.FilesHost.Child = null;
                 wb.DetailsHost.Child = mod == null ? null : NewWorkbenchDetails(mod, "DetailsStyle");
                 wb.NoDetails.Visibility = mod == null ? Visibility.Visible : Visibility.Collapsed;
             }
             UpdateDetailsPack();
-            ShowWorkbenchFiles();
+            ShowDetailsPage();
         }
 
         // the list of files is only read while its tab is open
-        private void ShowWorkbenchFiles()
+        private void ShowDetailsPage()
         {
-            if (filesTabItem.IsSelected && filesHost.Child == null)
-                filesHost.Child = detailsMod == null ? null : NewWorkbenchDetails(detailsMod, "FilesStyle");
+            bool files = wb.FilesTab.IsChecked == true;
+            wb.DetailsHost.Visibility = files ? Visibility.Collapsed : Visibility.Visible;
+            wb.FilesHost.Visibility = files ? Visibility.Visible : Visibility.Collapsed;
+            if (files && detailsMod != null && wb.FilesHost.Child == null)
+                wb.FilesHost.Child = NewWorkbenchDetails(detailsMod, "FilesStyle");
         }
 
         private Controls.FrostyModDescription NewWorkbenchDetails(IFrostyMod mod, string style)

@@ -20,7 +20,7 @@ namespace FrostySdk.Managers
                     parent.WriteToLog("Loading data ({0})", superBundleName);
                     parent.ReportProgress(parent.m_superBundles.Count, parent.m_fileSystem.SuperBundleCount);
 
-                    using (NativeReader sbReader = new NativeReader(new FileStream(parent.m_fileSystem.ResolvePath(string.Format("{0}.sb", superBundleName)), FileMode.Open, FileAccess.Read)))
+                    using (NativeReader sbReader = new NativeReader(new GameFileStream(parent.m_fileSystem.ResolvePath(string.Format("{0}.sb", superBundleName)))))
                     {
                         DbObject bundles = toc.GetValue<DbObject>("bundles");
                         for (int i = 0; i < bundles.GetValue<DbObject>("names").Count; i++)

@@ -8,6 +8,8 @@ using System.Windows;
 using Frosty.Controls;
 using Frosty.Core.Windows;
 using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
 using FrostySdk.Managers.Entries;
 
 namespace Frosty.Core
@@ -36,6 +38,29 @@ namespace Frosty.Core
 
         public static string Version = "";
         public static readonly int MinorVersion = 1;
+        // [Fork] the Scenery Editor's build number, which the testers' builds are named after. Empty in the Mod Manager
+        public static string SceneryBuild = "";
+
+        // [Fork] only for showing. Version stays as it is, mods and backups store it
+        public static string FullVersion
+        {
+            get
+            {
+                int at = Version.IndexOf(" - " + BuildVersion, StringComparison.Ordinal);
+                return at < 0 ? Version : Version.Insert(at, CommitText());
+            }
+        }
+
+        private static string CommitText()
+        {
+            // written by GitVersion.targets
+            Dictionary<string, string> git = typeof(App).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Where(data => data.Key.StartsWith("Git", StringComparison.Ordinal)).ToDictionary(data => data.Key, data => data.Value);
+            string Get(string key) => git.TryGetValue(key, out string value) ? value : "";
+
+            string commit = Get("GitCommit") == "" ? "commit unknown" : Get("GitCommit") + (Get("GitChanges") == "true" ? " + local changes" : "");
+            return (Get("GitCount") == "" ? "" : "." + Get("GitCount")) + " (" + (SceneryBuild == "" ? "" : "SE " + SceneryBuild + ", ") + commit + ")";
+        }
+
         public static readonly string BuildVersion = "2026.12.30.2";
 
         public static string ProfileSettingsPath => Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) + "/Frosty/" + ProfilesLibrary.ProfileName;
